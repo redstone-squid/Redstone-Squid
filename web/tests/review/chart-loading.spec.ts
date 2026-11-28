@@ -1,3 +1,4 @@
+import * as m from "@/locales/messages-chart.gen";
 import { expect, test } from "@tests/support/test";
 
 test("the first visible plot fits its reserved space", async ({ page }) => {
@@ -41,5 +42,14 @@ test.describe("without JavaScript", () => {
     await expect(
       page.getByRole("group", { name: "Record progression", exact: true }),
     ).toBeVisible();
+  });
+
+  test("the scaled plot leaves its data disclosure clickable", async ({ page }) => {
+    // A plot that overflows its frame covers "Show data", and Playwright refuses to click
+    // an obscured element.
+    await page.goto("/design-system/chart");
+    const figure = page.getByRole("figure", { name: "Record progression" });
+    await figure.getByText(m.storyShowData("en")).click();
+    await expect(figure.getByRole("table")).toBeVisible();
   });
 });

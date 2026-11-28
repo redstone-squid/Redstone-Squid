@@ -145,18 +145,22 @@
 
 <style>
   /*
-   * LayerChart sizes its layers in pixels. Until the plot has a measured width, as on the
-   * server, they flow instead so the SVG scales to the frame through its viewBox.
+   * LayerChart sizes its layers in pixels and stacks the SVG absolutely. Until the plot has a
+   * measured width, as on the server, they flow instead so the SVG scales to the frame
+   * through its viewBox and the frame grows with it.
    */
   /* stylelint-disable declaration-no-important -- LayerChart sets these sizes inline. */
   [data-unmeasured] :global(.lc-layout-svg) {
+    display: block;
+    position: relative;
     inline-size: 100% !important;
+    block-size: auto !important;
+  }
+  [data-unmeasured] :global(.lc-root-container) {
     block-size: auto !important;
   }
   [data-unmeasured] :global(:is(.lc-tooltip-context, .lc-tooltip-context-container)) {
     position: static !important;
-  }
-  [data-unmeasured] :global(.lc-tooltip-context-container) {
     inline-size: auto !important;
     block-size: auto !important;
   }
