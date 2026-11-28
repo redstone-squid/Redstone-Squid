@@ -86,18 +86,27 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
             name="notification_subscriptions_filter_complete",
         ),
         CheckConstraint(
-            "(kind IN ('creator', 'record')) = (subject_id IS NOT NULL)",
-            name="notification_subscriptions_subject_complete",
+            "(kind = 'creator') = (creator_id IS NOT NULL)", name="notification_subscriptions_creator_complete"
         ),
-        Index("notification_subscriptions_subject_idx", "kind", "subject_id"),
+        CheckConstraint(
+            "(kind = 'record') = (record_id IS NOT NULL)", name="notification_subscriptions_record_complete"
+        ),
+        Index("notification_subscriptions_creator_idx", "creator_id"),
+        Index("notification_subscriptions_record_idx", "record_id"),
         Index("notification_subscriptions_account_idx", "account_id", "created_at"),
         Index(
-            "notification_subscriptions_exact_key",
+            "notification_subscriptions_creator_key",
             "account_id",
-            "kind",
-            "subject_id",
+            "creator_id",
             unique=True,
-            postgresql_where=text("enabled AND subject_id IS NOT NULL"),
+            postgresql_where=text("enabled AND creator_id IS NOT NULL"),
+        ),
+        Index(
+            "notification_subscriptions_record_key",
+            "account_id",
+            "record_id",
+            unique=True,
+            postgresql_where=text("enabled AND record_id IS NOT NULL"),
         ),
         Index(
             "notification_subscriptions_filter_key",
@@ -116,13 +125,18 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
         nullable=False,
     )
     kind: Mapped[SubscriptionKind] = mapped_column(StrEnumText(SubscriptionKind), nullable=False)
-    subject_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None)
+    creator_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None)
+    record_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("record_titles.id", name="notification_subscriptions_record_id_fkey", ondelete="CASCADE"),
+        default=None,
+    )
     record_filter: Mapped[RecordSubscriptionFilter | None] = mapped_column("filter", RecordFilterJSON(), default=None)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"), default=True)
 
     @property
     def target(self) -> SubscriptionTarget:
-        return SubscriptionTarget(self.kind, self.subject_id, self.record_filter)
+        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, self.record_filter)
 
 
 class InboxNotification(CreatedAtMixin, Revisioned, Base, kw_only=True):

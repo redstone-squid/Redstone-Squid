@@ -5,7 +5,7 @@ CREATE FUNCTION public.enqueue_record_search_projection() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 DECLARE
-    record_ids uuid[];
+    record_ids bigint[];
 BEGIN
     IF TG_TABLE_NAME IN ('title_results', 'title_holder_history') THEN
         IF TG_OP = 'INSERT' THEN
@@ -33,12 +33,12 @@ BEGIN
             );
         END IF;
     ELSIF TG_OP = 'DELETE' THEN
-        record_ids := ARRAY(SELECT public_id FROM old_rows);
+        record_ids := ARRAY(SELECT id FROM old_rows);
     ELSE
         -- Records are updated by every recompute; only retirement and revival change their documents.
         record_ids := ARRAY(
-            SELECT n.public_id
-            FROM new_rows n JOIN old_rows o ON o.public_id = n.public_id
+            SELECT n.id
+            FROM new_rows n JOIN old_rows o ON o.id = n.id
             WHERE n.retired_at IS DISTINCT FROM o.retired_at
         );
     END IF;

@@ -6,7 +6,6 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from itertools import combinations, product
-from uuid import UUID
 
 import anyio
 
@@ -202,7 +201,7 @@ class RecordComputationService:
         self,
         snapshot: RecordSnapshot,
         proposed: CandidateBuild,
-        identities: dict[RecordKey, UUID],
+        identities: dict[RecordKey, int],
     ) -> tuple[PreviewRecord, ...]:
         """Resolve categories twice, before and after replacing the proposed build."""
 
@@ -598,7 +597,7 @@ class RecordService:
             return await uow.records.get_published_record(result_id)
 
     @application_operation
-    async def request_recompute(self, record_id: UUID, *, context: ActingContext) -> bool:
+    async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool:
         """Queue every criterion of a record's category; return False for an unknown record."""
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
@@ -645,7 +644,7 @@ class RecordService:
         return queued
 
     @application_operation
-    async def inspect(self, record_id: UUID, *, context: ActingContext) -> RecordInspection | None:
+    async def inspect(self, record_id: int, *, context: ActingContext) -> RecordInspection | None:
         """Compute one record from current builds and compare it with what is published.
 
         Nothing is published. The comparison covers holders, gaps and the members
@@ -705,7 +704,7 @@ class PublicRecordQueryService:
         items = tuple(PublicRecordSummary.with_builds(record, builds) for record in page.items)
         return Page(items, page.total, page.next, page.prev)
 
-    async def get(self, record_id: UUID, *, context: ActingContext) -> PublicRecordDetail | None:
+    async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
         """Return a record's current result, or its retired state, with the builds it names.
 
         Raise `DataIntegrityError` when a current result has no holders or any
@@ -719,7 +718,7 @@ class PublicRecordQueryService:
             siblings = await uow.records.list_siblings(record_id)
         if result.result_id is not None and not result.holder_build_ids:
             msg = "A current record result has no holders."
-            raise DataIntegrityError(msg, context={"record_id": str(record_id), "result_id": result.result_id})
+            raise DataIntegrityError(msg, context={"record_id": record_id, "result_id": result.result_id})
         gap_ids = dict.fromkeys(gap.build_id for gap in result.gaps)
         history_ids = dict.fromkeys(build_id for period in history for build_id in period.build_ids)
         named_ids = tuple(dict.fromkeys((*result.holder_build_ids, *result.tied_build_ids, *gap_ids, *history_ids)))
@@ -730,7 +729,7 @@ class PublicRecordQueryService:
             msg = "A published record references holder builds that are unavailable to the public catalogue."
             raise DataIntegrityError(
                 msg,
-                context={"record_id": str(record_id), "unavailable_holder_build_ids": unavailable_ids},
+                context={"record_id": record_id, "unavailable_holder_build_ids": unavailable_ids},
             )
         return PublicRecordDetail.with_builds(result, by_id, history, siblings)
 

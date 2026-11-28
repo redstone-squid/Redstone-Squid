@@ -142,14 +142,14 @@ class NotifiedDraft:
 class NotifiedRecord:
     """A record named by a notification, with its title when the notification was created."""
 
-    id: UUID
+    id: int
     catalogue_name: CatalogueName | None
     historical_label: str | None = None
 
 
 class _StoredRecord(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    title_id: UUID
+    title_id: int
     catalogue_name: CatalogueName | None = None
     title: str | None = None
 
@@ -430,16 +430,19 @@ class SubscriptionTarget:
     """The subject or filter that identifies an equivalent follow within one account."""
 
     kind: SubscriptionKind
-    subject_id: UUID | None = None
+    creator_id: UUID | None = None
+    record_id: int | None = None
     record_filter: RecordSubscriptionFilter | None = None
 
     def __post_init__(self) -> None:
-        if self.kind is SubscriptionKind.RECORD_FILTER:
-            if self.subject_id is not None or self.record_filter is None:
-                message = "A record-filter follow requires only a structured filter."
-                raise ValidationError(message)
-        elif self.subject_id is None or self.record_filter is not None:
-            message = "A creator or record follow requires only a subject ID."
+        present = (self.creator_id is not None, self.record_id is not None, self.record_filter is not None)
+        expected = (
+            self.kind is SubscriptionKind.CREATOR,
+            self.kind is SubscriptionKind.RECORD,
+            self.kind is SubscriptionKind.RECORD_FILTER,
+        )
+        if present != expected:
+            message = "A follow requires exactly its kind's subject: a creator ID, a record ID, or a structured filter."
             raise ValidationError(message)
 
     @staticmethod

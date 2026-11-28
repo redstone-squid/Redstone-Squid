@@ -134,7 +134,7 @@ const records = [
   {
     result_id: 11,
     definition_id: 4,
-    record_id: "11111111-1111-1111-1111-111111111111",
+    record_id: 11,
     catalogue_name: {
       formal: {
         first_line: "Fastest Smallest 5×5 seamless door",
@@ -163,7 +163,7 @@ const records = [
   {
     result_id: 12,
     definition_id: 5,
-    record_id: "22222222-2222-2222-2222-222222222222",
+    record_id: 22,
     catalogue_name: fixtureName("Smallest piston extender", null),
     criterion: "smallest",
     build_kind: "extender",
@@ -187,7 +187,7 @@ const recordDetail: PublicRecordDetail = { ...records[0], holder_builds: [builds
 const expandableRecord: PublicRecordDetail = {
   ...records[0],
   result_id: 13,
-  record_id: "33333333-3333-3333-3333-333333333333",
+  record_id: 33,
   catalogue_name: fixtureName("Smallest 6×3 door"),
   criterion: "smallest",
   door_evidence: doorEvidence,
@@ -464,7 +464,7 @@ async function routeRequest(request: Request): Promise<Response> {
   }
   if (url.pathname === "/v1/session" && cookie(request, "__Host-squid_session") === "outage")
     return problem(request, 503, "SERVICE_UNAVAILABLE");
-  if (url.pathname === "/v1/records/rate-limited") {
+  if (url.pathname === "/v1/records/429") {
     const response = problem(request, 429, "RATE_LIMITED");
     response.headers.set("Retry-After", "45");
     return response;

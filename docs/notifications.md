@@ -50,8 +50,8 @@ Disabling DMs cancels pending sends; enabling them later does not release a surp
 
 Subscriptions may target:
 
-- a public creator UUID, which intentionally groups every public alias claimed by the same account;
-- a stable record UUID, which survives rules revisions and recomputation; or
+- a creator (`creator_id`, a public account UUID), which groups every public alias claimed by the same account;
+- a record (`record_id`), which survives rules revisions and recomputation; or
 - a structured record filter with optional build-kind, base-title, version-scope, tag-presence, and exact tag-value
   predicates. Omitted fields are wildcards.
 

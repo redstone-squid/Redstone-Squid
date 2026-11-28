@@ -495,12 +495,12 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
         ).all()
     assert len(next_definitions) == 10
     for definition in next_definitions:
-        previous_id, previous_public_id = original[(definition.criterion, definition.category_key)]
+        previous_id, previous_record_id = original[(definition.criterion, definition.category_key)]
         assert definition.id != previous_id
         if definition.version_scope is VersionScope.ALL_TIME:
-            assert definition.record_id == previous_public_id
+            assert definition.record_id == previous_record_id
         else:
-            assert definition.record_id != previous_public_id
+            assert definition.record_id != previous_record_id
 
 
 async def test_unchanged_publication_preserves_ids_and_events(

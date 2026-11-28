@@ -41,6 +41,8 @@ from squid.core.permissions.models import (
 )
 from squid.core.persistence.base import Base
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.models import Record
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import record_queries
 from tests.support.unit_of_work import transact
@@ -57,6 +59,9 @@ _TABLES = [
     Base.metadata.tables["domain_events"],
     Base.metadata.tables["domain_event_deliveries"],
     Base.metadata.tables["notification_profiles"],
+    # Record follows reference record titles, which may name a version.
+    Base.metadata.tables["versions"],
+    Base.metadata.tables["record_titles"],
     Base.metadata.tables["notification_subscriptions"],
     Base.metadata.tables["notifications"],
     Base.metadata.tables["notification_deliveries"],
@@ -276,7 +281,7 @@ async def test_persisted_notification_and_subscription_kinds_round_trip_as_enums
             NotificationSubscription(
                 account_id=account_id,
                 kind=SubscriptionKind.CREATOR,
-                subject_id=UUID("11111111-1111-1111-1111-111111111111"),
+                creator_id=UUID("11111111-1111-1111-1111-111111111111"),
             )
         )
 
@@ -341,11 +346,20 @@ async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
     legacy_id = await _seed_delivery(async_session_factory)
     async with async_session_factory.begin() as session:
         account_id = (await session.scalars(select(NotificationProfile.account_id))).one()
-        first, second = [
-            NotificationSubscription(
-                account_id=account_id, kind=SubscriptionKind.RECORD, subject_id=UUID(int=record_id)
+        records = [
+            Record(
+                criterion=RecordCriterion.FASTEST,
+                build_kind=BuildKind.DOOR,
+                version_scope=VersionScope.ALL_TIME,
+                category_key=f"unfollow-test-{index}",
             )
-            for record_id in (1, 2)
+            for index in (1, 2)
+        ]
+        session.add_all(records)
+        await session.flush()
+        first, second = [
+            NotificationSubscription(account_id=account_id, kind=SubscriptionKind.RECORD, record_id=record.id)
+            for record in records
         ]
         event = DomainEvent(event_type="record_run.activated", aggregate_kind="record_run", aggregate_id=1)
         session.add_all([first, second, event])

@@ -11,7 +11,7 @@ from squid.bot.catalogue.record_display import record_result_line, record_standi
 from squid.bot.follows import follow_control
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.actors import ActingContext
-from squid.core.notifications.domain import SubscriptionKind
+from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.models import PublishedRecordResult, RecordListFilters, RecordListSort
@@ -88,7 +88,10 @@ def record_browser(
             build_kind=record.build_kind,
             details=(
                 *details,
-                sl.action_controls(follow_control(SubscriptionKind.RECORD, record.record_id), key="record-follow"),
+                sl.action_controls(
+                    follow_control(SubscriptionTarget(SubscriptionKind.RECORD, record_id=record.record_id)),
+                    key="record-follow",
+                ),
             ),
         )
 

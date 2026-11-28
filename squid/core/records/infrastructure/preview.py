@@ -165,7 +165,7 @@ class PostgresPreviewReader:
         identities = {
             (version, key, criterion): identifier
             for version, key, criterion, identifier in await session.execute(
-                select(Record.version_id, Record.category_key, Record.criterion, Record.public_id).where(
+                select(Record.version_id, Record.category_key, Record.criterion, Record.id).where(
                     Record.build_kind == kind
                 )
             )

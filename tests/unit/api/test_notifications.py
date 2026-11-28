@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from types import SimpleNamespace
 from typing import cast, override
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError as PydanticValidationError
@@ -43,6 +43,7 @@ from squid.core.notifications.domain import (
     NotificationMessage,
     NotifiedBuild,
     NotifiedRecord,
+    SubscriptionTarget,
 )
 from squid.core.notifications.models import NotificationSubscription
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, Page, PageSelector
@@ -61,7 +62,7 @@ class NotificationRecorder(NotificationService):
         self.follows: tuple[FollowedSubject, ...] = ()
         self.unread: tuple[int, ...] = ()
         self.preference_updates: list[tuple[int, bool, bool]] = []
-        self.subscription_calls: list[tuple[int, SubscriptionKind, UUID | None, RecordSubscriptionFilter | None]] = []
+        self.subscription_calls: list[tuple[int, SubscriptionTarget]] = []
         self.inbox_reads: list[tuple[ActingContext, PageSelector, int, bool]] = []
         self.read_changes: list[tuple[int, int, bool, InboxVisibility]] = []
 
@@ -73,15 +74,8 @@ class NotificationRecorder(NotificationService):
         self.preference_updates.append((account_id, web_enabled, dm_enabled))
         return self.preferences_result
 
-    async def subscribe(
-        self,
-        account_id: int,
-        *,
-        kind: SubscriptionKind,
-        subject_id: UUID | None = None,
-        record_filter: RecordSubscriptionFilter | None = None,
-    ) -> NotificationSubscription:
-        self.subscription_calls.append((account_id, kind, subject_id, record_filter))
+    async def subscribe(self, account_id: int, target: SubscriptionTarget) -> NotificationSubscription:
+        self.subscription_calls.append((account_id, target))
         assert self.subscription_result is not None
         return self.subscription_result
 
@@ -107,15 +101,11 @@ class NotificationRecorder(NotificationService):
 
     @override
     async def subscription_snapshot(
-        self,
-        *,
-        context: ActingContext,
-        kind: SubscriptionKind,
-        subject_id: UUID | None,
-        record_filter: RecordSubscriptionFilter | None,
+        self, target: SubscriptionTarget, *, context: ActingContext
     ) -> tuple[FollowedSubject | None, int]:
         if self.subscription_result is None:
             return None, 0
+        record_filter = target.record_filter
         return FollowedSubject(
             self.subscription_result, filter_summary=None if record_filter is None else record_filter.summary({})
         ), 1
@@ -157,7 +147,6 @@ async def test_record_filter_subscription_preserves_presence_and_exact_predicate
         id=9,
         account_id=7,
         kind=SubscriptionKind.RECORD_FILTER,
-        subject_id=None,
         record_filter=record_filter,
         created_at=Instant.now(),
     )
@@ -184,7 +173,9 @@ async def test_record_filter_subscription_preserves_presence_and_exact_predicate
     expected["criteria"] = expected.pop("base_titles")
     assert response.filter == expected
     assert response.filter_summary == "Tagged Tag #4 · Tag #7: slim"
-    assert notifications.subscription_calls == [(7, SubscriptionKind.RECORD_FILTER, None, record_filter)]
+    assert notifications.subscription_calls == [
+        (7, SubscriptionTarget(SubscriptionKind.RECORD_FILTER, record_filter=record_filter))
+    ]
 
 
 def test_empty_record_filter_is_rejected_at_the_api_boundary() -> None:
@@ -219,7 +210,7 @@ async def test_notification_writes_accept_latest_state() -> None:
 async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> None:
     notifications = NotificationRecorder()
     created = Instant.parse_iso("2026-11-01T12:00:00Z")
-    record = NotifiedRecord(UUID("11111111-1111-4111-8111-111111111111"), catalogue_name("Fastest 2x2"))
+    record = NotifiedRecord(11, catalogue_name("Fastest 2x2"))
     entries = (
         InboxEntry(
             5,
@@ -250,7 +241,7 @@ async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> 
             "ai_generated": None,
         },
         "records": [
-            {"id": str(record.id), "catalogue_name": asdict(catalogue_name("Fastest 2x2")), "historical_label": None}
+            {"id": record.id, "catalogue_name": asdict(catalogue_name("Fastest 2x2")), "historical_label": None}
         ],
     }
     assert retired["href"] == f"/records/{record.id}"
@@ -280,24 +271,24 @@ async def test_read_all_with_nothing_unread_makes_no_edit() -> None:
 
 async def test_subscriptions_filter_by_subject_and_name_their_subjects() -> None:
     notifications = NotificationRecorder()
-    creator, record = uuid4(), uuid4()
+    creator, record = uuid4(), 11
     notifications.follows = (
         FollowedSubject(
             NotificationSubscription(
-                id=1, account_id=7, kind=SubscriptionKind.CREATOR, subject_id=creator, created_at=Instant.now()
+                id=1, account_id=7, kind=SubscriptionKind.CREATOR, creator_id=creator, created_at=Instant.now()
             ),
             "Some Builder",
         ),
         FollowedSubject(
             NotificationSubscription(
-                id=2, account_id=7, kind=SubscriptionKind.RECORD, subject_id=record, created_at=Instant.now()
+                id=2, account_id=7, kind=SubscriptionKind.RECORD, record_id=record, created_at=Instant.now()
             ),
             "Fastest 2x2",
         ),
     )
 
     response = await list_subscriptions.fn(
-        notifications, ACCOUNT, kind=[SubscriptionKind.CREATOR], subject_id=[creator]
+        notifications, ACCOUNT, kind=[SubscriptionKind.CREATOR], creator_id=[creator]
     )
 
     (item,) = response.content.items

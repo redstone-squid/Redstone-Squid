@@ -6,7 +6,6 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Self
-from uuid import UUID
 
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain.expansion import DoorExpansion
@@ -260,7 +259,7 @@ class PublishedRecordResult:
 
     result_id: int | None
     definition_id: int
-    record_id: UUID
+    record_id: int
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     build_kind: BuildKind
@@ -335,7 +334,7 @@ class RecordLedgerState:
 class RecordSibling:
     """Another record of the same category, under a different criterion or version scope."""
 
-    record_id: UUID
+    record_id: int
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     version_scope: VersionScope
@@ -477,7 +476,7 @@ class RecomputeItem:
     kind: BuildKind
     target: RecomputeTarget
     build_id: int | None
-    record_id: UUID | None
+    record_id: int | None
     reasons: tuple[str, ...]
     enqueued_at: datetime
     attempts: int
@@ -490,7 +489,7 @@ class RecordDrift:
     """A backstop difference: a published record the affected sets missed."""
 
     id: int
-    record_id: UUID
+    record_id: int
     catalogue_name: CatalogueName | None
     run_id: int
     detected_at: datetime
@@ -507,7 +506,7 @@ class RecordInspection:
     stored membership index. A computed record without holders would retire.
     """
 
-    record_id: UUID
+    record_id: int
     catalogue_name: CatalogueName | None
     published_holder_ids: tuple[int, ...]
     computed_holder_ids: tuple[int, ...]

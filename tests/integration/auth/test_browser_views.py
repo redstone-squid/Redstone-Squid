@@ -13,7 +13,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.auth.application.viewer import SessionCounts, ViewerQueries
 from squid.core.errors import NotFoundError
-from squid.core.notifications.domain import SubscriptionKind
+from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.notifications.models import NotificationSubscription
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application.services import PermissionService
@@ -53,7 +53,7 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
         )
         session.add(submission)
         subscription = NotificationSubscription(
-            account_id=owner.id, kind=SubscriptionKind.CREATOR, subject_id=other.public_account_id
+            account_id=owner.id, kind=SubscriptionKind.CREATOR, creator_id=other.public_account_id
         )
         session.add(subscription)
         accounts = AccountRepository(lambda: session, "test-pepper")
@@ -76,7 +76,12 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
     assert counts == SessionCounts(0, 1, 0, 1)
     assert (await views.creator(other.public_account_id, context=owner_context)).subscription_id == subscription.id
     assert (await views.creator(other.public_account_id, context=staff_context)).is_self
-    assert await views.subscription(SubscriptionKind.CREATOR, other.public_account_id, context=staff_context) is None
+    assert (
+        await views.subscription(
+            SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=other.public_account_id), context=staff_context
+        )
+        is None
+    )
 
     limited = ActingContext.direct(replace(staff, credential_scopes=frozenset({ACCOUNT_SELF_READ.name})))
     _, counts, allowed = await views.session(context=limited)

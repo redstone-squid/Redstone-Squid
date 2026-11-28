@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol, override
+from typing import Protocol, Self, override
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, JsonValue, StrictBool
@@ -50,7 +50,9 @@ class NotificationEditRepository(NotificationRepository, Protocol):
         self, account_id: int, *, web_enabled: bool, dm_enabled: bool
     ) -> NotificationPreferences | None: ...
 
-    async def subscription_target_exists(self, kind: SubscriptionKind, subject_id: UUID) -> bool: ...
+    async def subscription_target_exists(self, target: SubscriptionTarget) -> bool:
+        """Whether a followed creator or record exists; always true for a filter."""
+        ...
 
     async def advance_settings(self, account_id: int) -> int: ...
 
@@ -159,8 +161,18 @@ class NotificationPreferencesEdit(
 class SubscriptionTargetValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: SubscriptionKind
-    subject_id: UUID | None = None
+    creator_id: UUID | None = None
+    record_id: int | None = None
     record_filter: dict[str, JsonValue] | None = None
+
+    @classmethod
+    def of(cls, target: SubscriptionTarget) -> Self:
+        return cls(
+            kind=target.kind,
+            creator_id=target.creator_id,
+            record_id=target.record_id,
+            record_filter=None if target.record_filter is None else target.record_filter.as_dict(),
+        )
 
     def to_target(self) -> SubscriptionTarget:
         try:
@@ -169,7 +181,7 @@ class SubscriptionTargetValues(BaseModel):
             )
         except DataIntegrityError as error:
             raise ValidationError(str(error)) from error
-        return SubscriptionTarget(self.kind, self.subject_id, record_filter)
+        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, record_filter)
 
 
 class SubscriptionValues(SubscriptionTargetValues):
@@ -181,7 +193,8 @@ class SubscriptionValues(SubscriptionTargetValues):
         return cls(
             id=row.id,
             kind=row.kind,
-            subject_id=row.subject_id,
+            creator_id=row.creator_id,
+            record_id=row.record_id,
             record_filter=None if row.record_filter is None else row.record_filter.as_dict(),
             enabled=row.enabled,
         )
@@ -203,9 +216,7 @@ class StatesValues(BaseModel):
 class NotificationSubscriptionsEdit(NotificationSettingsEdit):
     @staticmethod
     async def require_target(repository: NotificationEditRepository, target: SubscriptionTarget) -> None:
-        if target.subject_id is not None and not await repository.subscription_target_exists(
-            target.kind, target.subject_id
-        ):
+        if not await repository.subscription_target_exists(target):
             raise NotificationSubscriptionNotFoundError
 
     async def prepare(self, uow: NotificationEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedEdit:
@@ -224,7 +235,8 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     id=await uow.notifications.reserve_subscription_id(),
                     account_id=account_id,
                     kind=target.kind,
-                    subject_id=target.subject_id,
+                    creator_id=target.creator_id,
+                    record_id=target.record_id,
                     record_filter=target.record_filter,
                     enabled=False,
                 )
@@ -279,7 +291,8 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     id=desired.id,
                     account_id=account_id,
                     kind=desired.kind,
-                    subject_id=desired.subject_id,
+                    creator_id=desired.creator_id,
+                    record_id=desired.record_id,
                     record_filter=desired.to_target().record_filter,
                     enabled=desired.enabled,
                 )

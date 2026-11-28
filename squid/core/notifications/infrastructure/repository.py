@@ -94,7 +94,7 @@ def _most_recent_discord_identity_id(account_column):
 
 @dataclass(frozen=True, slots=True)
 class _RecordGain:
-    record_id: UUID
+    record_id: int
     build_id: int
     catalogue_name: CatalogueName
     criterion: str
@@ -159,7 +159,8 @@ class PostgresNotificationRepository:
             .where(
                 NotificationSubscription.account_id == account_id,
                 NotificationSubscription.kind == target.kind,
-                NotificationSubscription.subject_id.is_not_distinct_from(target.subject_id),
+                NotificationSubscription.creator_id.is_not_distinct_from(target.creator_id),
+                NotificationSubscription.record_id.is_not_distinct_from(target.record_id),
                 NotificationSubscription.record_filter.is_not_distinct_from(target.record_filter),
             )
             .order_by(NotificationSubscription.enabled.desc(), NotificationSubscription.id)
@@ -260,21 +261,22 @@ class PostgresNotificationRepository:
             await self._cancel_pending_deliveries(session, account_id)
         return _preferences(account_id, profile)
 
-    async def subscription_target_exists(self, kind: SubscriptionKind, subject_id: UUID) -> bool:
-        session = self._session()
-        if kind is SubscriptionKind.CREATOR:
+    async def subscription_target_exists(self, target: SubscriptionTarget) -> bool:
+        if target.creator_id is not None:
             credits = attributed_credits()
             statement = select(
                 exists().where(
-                    Account.public_account_id == subject_id,
+                    Account.public_account_id == target.creator_id,
                     credits.c.account_id == Account.id,
                     Build.id == credits.c.build_id,
                     Build.submission_status == BuildStatus.APPROVED,
                 )
             )
+        elif target.record_id is not None:
+            statement = select(exists().where(Record.id == target.record_id))
         else:
-            statement = select(exists().where(Record.public_id == subject_id))
-        return bool(await session.scalar(statement))
+            return True
+        return bool(await self._session().scalar(statement))
 
     async def list_subscriptions(self, account_id: int) -> Sequence[NotificationSubscription]:
         session = self._session()
@@ -314,13 +316,11 @@ class PostgresNotificationRepository:
             select(NotificationSubscription.id, label)
             .outerjoin(
                 latest,
-                (NotificationSubscription.kind == SubscriptionKind.RECORD)
-                & (latest.c.record_id == NotificationSubscription.subject_id),
+                latest.c.record_id == NotificationSubscription.record_id,
             )
             .outerjoin(
                 aliases,
-                (NotificationSubscription.kind == SubscriptionKind.CREATOR)
-                & (aliases.c.public_account_id == NotificationSubscription.subject_id),
+                aliases.c.public_account_id == NotificationSubscription.creator_id,
             )
             .where(NotificationSubscription.id.in_(subscription_ids), label.is_not(None))
         )
@@ -624,8 +624,7 @@ class PostgresNotificationRepository:
             subscriptions = (
                 await session.execute(
                     select(NotificationSubscription.account_id, NotificationSubscription.id).where(
-                        NotificationSubscription.kind == SubscriptionKind.CREATOR,
-                        NotificationSubscription.subject_id.in_(public_account_ids),
+                        NotificationSubscription.creator_id.in_(public_account_ids),
                         NotificationSubscription.enabled.is_(True),
                     )
                 )
@@ -749,18 +748,18 @@ class PostgresNotificationRepository:
         await self._insert_candidates(session, event=event, candidates=candidates)
 
     @staticmethod
-    async def _record_facts(session: AsyncSession, record_ids: set[UUID]) -> dict[UUID, _RecordGain]:
+    async def _record_facts(session: AsyncSession, record_ids: set[int]) -> dict[int, _RecordGain]:
         """Name each record by its newest definition; `build_id` is filled in per gain."""
         if not record_ids:
             return {}
         rows = await session.execute(
             select(Record, RecordDefinition)
-            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.public_id))
-            .where(Record.public_id.in_(record_ids))
+            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.id))
+            .where(Record.id.in_(record_ids))
         )
         return {
-            record.public_id: _RecordGain(
-                record.public_id,
+            record.id: _RecordGain(
+                record.id,
                 0,
                 definition.catalogue_name,
                 record.criterion,
@@ -790,16 +789,15 @@ class PostgresNotificationRepository:
         by_id = {record.record_id: record for record, _previous in retired}
         exact = await session.execute(
             select(
-                NotificationSubscription.account_id, NotificationSubscription.subject_id, NotificationSubscription.id
+                NotificationSubscription.account_id, NotificationSubscription.record_id, NotificationSubscription.id
             ).where(
-                NotificationSubscription.kind == SubscriptionKind.RECORD,
-                NotificationSubscription.subject_id.in_(by_id),
+                NotificationSubscription.record_id.in_(by_id),
                 NotificationSubscription.enabled.is_(True),
             )
         )
-        for account_id, subject_id, subscription_id in exact:
-            if subject_id is not None:
-                add(account_id, subscription_id, by_id[subject_id])
+        for account_id, record_id, subscription_id in exact:
+            if record_id is not None:
+                add(account_id, subscription_id, by_id[record_id])
         filters = (
             await session.execute(
                 select(
@@ -1000,30 +998,29 @@ class PostgresNotificationRepository:
         ):
             public_account_ids[build_id].add(public_id)
 
-        relevant_subjects: set[UUID] = set().union(*public_account_ids.values())
-        relevant_subjects.update(gain.record_id for build_gains in gains.values() for gain in build_gains)
+        relevant_creators: set[UUID] = set().union(*public_account_ids.values())
+        relevant_records = {gain.record_id for build_gains in gains.values() for gain in build_gains}
         exact_subscriptions = (
             await session.execute(
                 select(
                     NotificationSubscription.account_id,
-                    NotificationSubscription.kind,
-                    NotificationSubscription.subject_id,
+                    NotificationSubscription.creator_id,
+                    NotificationSubscription.record_id,
                     NotificationSubscription.id,
                 ).where(
-                    NotificationSubscription.kind.in_((SubscriptionKind.CREATOR, SubscriptionKind.RECORD)),
-                    NotificationSubscription.subject_id.in_(relevant_subjects),
+                    or_(
+                        NotificationSubscription.creator_id.in_(relevant_creators),
+                        NotificationSubscription.record_id.in_(relevant_records),
+                    ),
                     NotificationSubscription.enabled.is_(True),
                 )
             )
         ).all()
-        for account_id, kind, subject_id, subscription_id in exact_subscriptions:
+        for account_id, creator_id, record_id, subscription_id in exact_subscriptions:
             for build_id, build_gains in gains.items():
-                subjects = (
-                    public_account_ids[build_id]
-                    if kind is SubscriptionKind.CREATOR
-                    else {gain.record_id for gain in build_gains}
-                )
-                if subject_id in subjects:
+                if creator_id in public_account_ids[build_id] or any(
+                    gain.record_id == record_id for gain in build_gains
+                ):
                     follows = recipients[build_id].setdefault(account_id, set())
                     if follows is not None:
                         follows.add(subscription_id)
@@ -1076,16 +1073,12 @@ async def _build_tags(
     return tags_by_build
 
 
-def _record_changes(payload: dict[str, object]) -> list[tuple[UUID, str, tuple[int, ...], tuple[int, ...]]]:
+def _record_changes(payload: dict[str, object]) -> list[tuple[int, str, tuple[int, ...], tuple[int, ...]]]:
     """Parse `record_run.published` changes, skipping malformed entries."""
     raw = payload.get("changes")
-    changes: list[tuple[UUID, str, tuple[int, ...], tuple[int, ...]]] = []
+    changes: list[tuple[int, str, tuple[int, ...], tuple[int, ...]]] = []
     for entry in raw if isinstance(raw, list) else ():
-        if not isinstance(entry, dict):
-            continue
-        try:
-            record_id = UUID(str(entry["record_id"]))
-        except KeyError, ValueError:
+        if not isinstance(entry, dict) or type(record_id := entry.get("record_id")) is not int:
             continue
         ids = [
             tuple(value for value in values if type(value) is int) if isinstance(values := entry.get(key), list) else ()
@@ -1097,7 +1090,7 @@ def _record_changes(payload: dict[str, object]) -> list[tuple[UUID, str, tuple[i
 
 def _record_entry(record: _RecordGain) -> dict[str, object]:
     return {
-        "title_id": str(record.record_id),
+        "title_id": record.record_id,
         "catalogue_name": asdict(record.catalogue_name),
         "base_title": record.criterion,
         "build_kind": record.build_kind,

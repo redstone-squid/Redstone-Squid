@@ -3,7 +3,6 @@
 from dataclasses import replace
 from decimal import Decimal
 from functools import partial
-from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -23,8 +22,8 @@ from squid.core.search.infrastructure.projection import (
 from tests.support.catalogue import catalogue_name
 from tests.support.public_builds import NoPublicBuilds
 
-GENERAL = UUID(int=1)
-RESTRICTED = UUID(int=2)
+GENERAL = 1
+RESTRICTED = 2
 
 
 async def _builds(store: SearchProjectionRepository, *holders: RecordHolderProjectionSource) -> None:
@@ -235,7 +234,7 @@ async def test_record_category_order_across_openings(
         for index, (size, extra) in enumerate((("10x10", False), ("3x3", True), ("3x4", False), ("3x3", False)), 1):
             title = f"Smallest {size} No Clocks{' Contained' if extra else ''} Door"
             source = RecordProjectionSource(
-                record_id=UUID(int=index),
+                record_id=index,
                 result_id=index,
                 definition_id=index,
                 history_complete=True,
@@ -260,4 +259,4 @@ async def test_record_category_order_across_openings(
         result = await service.search(
             SearchRequest(query, scope=SearchScope.RECORDS), context=ActingContext.direct(AnonymousActor())
         )
-        assert [hit.source_id for hit in result.hits] == [f"record:{UUID(int=n)}" for n in expected]
+        assert [hit.source_id for hit in result.hits] == [f"record:{n}" for n in expected]

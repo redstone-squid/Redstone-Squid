@@ -57,7 +57,7 @@ export function buildName(build: NamedBuild): string {
 
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);
 
-export const recordHref = (id: string): string => localizePath(`/records/${id}`);
+export const recordHref = (id: number): string => localizePath(`/records/${String(id)}`);
 
 /** A creator's account when they claimed one, otherwise the page for the credited name. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>

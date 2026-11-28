@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from typing import Annotated
-from uuid import UUID
 
 from litestar import Response, Router, get, post
 from litestar.di import Provide
@@ -106,7 +105,7 @@ async def export_records(
 
 
 @get(
-    "/{record_id:uuid}",
+    "/{record_id:int}",
     responses=responses(404, 422, 500, 503),
     operation_id="records_get",
     response_headers={"Cache-Control": "private, no-store"},
@@ -115,7 +114,7 @@ async def export_records(
     opt=contract(cli=transport_only()),
 )
 async def get_record(
-    record_id: FromPath[UUID], records: PublicRecords, services: Services, caller: CurrentCaller
+    record_id: FromPath[int], records: PublicRecords, services: Services, caller: CurrentCaller
 ) -> PublicRecordDetail:
     """Return a record's current result, or its retired state with its holder history.
 
@@ -304,7 +303,7 @@ async def get_door_range_point(
 
 
 @post(
-    "/{record_id:uuid}/recompute",
+    "/{record_id:int}/recompute",
     status_code=202,
     responses=responses(401, 403, 404, 409, 422, 503),
     operation_id="records_recompute",
@@ -313,14 +312,14 @@ async def get_door_range_point(
     security=[SERVICE, WEB_WRITE, DEVICE],
     opt=contract(cli=transport_only(), scopes=("record.entry.inspect",)),
 )
-async def recompute_record(record_id: FromPath[UUID], records: Records, caller: CurrentCaller) -> None:
+async def recompute_record(record_id: FromPath[int], records: Records, caller: CurrentCaller) -> None:
     """Queue every criterion of the record's category for recomputation."""
     if not await records.request_recompute(record_id, context=caller.context()):
         raise RecordNotFoundError(record_id)
 
 
 @get(
-    "/{record_id:uuid}/inspection",
+    "/{record_id:int}/inspection",
     responses=responses(401, 403, 404, 422, 503),
     operation_id="records_inspect",
     response_headers={"Cache-Control": "private, no-store"},
@@ -328,7 +327,7 @@ async def recompute_record(record_id: FromPath[UUID], records: Records, caller: 
     security=[SERVICE, WEB, DEVICE],
     opt=contract(cli=transport_only(), scopes=("record.entry.inspect",)),
 )
-async def inspect_record(record_id: FromPath[UUID], records: Records, caller: CurrentCaller) -> RecordInspection:
+async def inspect_record(record_id: FromPath[int], records: Records, caller: CurrentCaller) -> RecordInspection:
     """Compute the record from current builds, without publishing, and compare it with its published result."""
     inspection = await records.inspect(record_id, context=caller.context())
     if inspection is None:

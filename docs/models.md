@@ -87,7 +87,7 @@ Architecture tests cover entity equality, explicit relationship loading, model d
 Repository integration tests check detached access, round trips, revision guards, preview isolation, and transaction behavior.
 
 A `Record` combines a criterion, build kind, version scope, and record category. The criteria are First,
-Fastest, Smallest, Fastest Smallest, and Smallest Fastest. Its UUID, `record_id`, survives recomputation and rules
+Fastest, Smallest, Fastest Smallest, and Smallest Fastest. Its integer `record_id` survives recomputation and rules
 changes. All-time records include every qualifying version. Up-to-date records are scoped to a Minecraft version.
 
 A `RecordDefinition` stores the record name and tags under a `RulesRevision`. A `ComputationRun` produces

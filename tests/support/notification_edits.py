@@ -1,7 +1,6 @@
 """Record notification transport commands; PostgreSQL tests cover revision enforcement."""
 
 from typing import Protocol
-from uuid import UUID
 
 from squid.core.actors import ActingContext
 from squid.core.edits.domain import EditCommand, EditOutcome, EditReceipt, EditResult, EditValues, Revision
@@ -9,8 +8,7 @@ from squid.core.notifications.domain import (
     DEFAULT_INBOX_VISIBILITY,
     InboxVisibility,
     NotificationPreferences,
-    RecordSubscriptionFilter,
-    SubscriptionKind,
+    SubscriptionTarget,
 )
 from squid.core.notifications.edits import (
     StatesValues,
@@ -26,14 +24,7 @@ class NotificationRecorder(Protocol):
     async def set_preferences(
         self, account_id: int, *, web_enabled: bool, dm_enabled: bool
     ) -> NotificationPreferences: ...
-    async def subscribe(
-        self,
-        account_id: int,
-        *,
-        kind: SubscriptionKind,
-        subject_id: UUID | None = None,
-        record_filter: RecordSubscriptionFilter | None = None,
-    ) -> NotificationSubscription: ...
+    async def subscribe(self, account_id: int, target: SubscriptionTarget) -> NotificationSubscription: ...
     async def mark_read(self, account_id: int, notification_id: int, *, visibility: InboxVisibility) -> None: ...
     async def mark_unread(self, account_id: int, notification_id: int, *, visibility: InboxVisibility) -> None: ...
 
@@ -63,9 +54,8 @@ class NotificationEditRecorder:
             case "notifications.subscriptions":
                 creation = values["create"]
                 assert isinstance(creation, dict)
-                desired = SubscriptionTargetValues.model_validate(creation).to_target()
                 row = await self.service.subscribe(
-                    account_id, kind=desired.kind, subject_id=desired.subject_id, record_filter=desired.record_filter
+                    account_id, SubscriptionTargetValues.model_validate(creation).to_target()
                 )
                 stored = SubscriptionValues.from_row(row)
                 before = SubscriptionsValues(subscriptions=(stored.model_copy(update={"enabled": False}),)).values()

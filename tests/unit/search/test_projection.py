@@ -3,7 +3,6 @@
 from dataclasses import replace
 from decimal import Decimal
 from unittest.mock import AsyncMock
-from uuid import UUID
 
 import pytest
 from sqlalchemy.engine import IteratorResult
@@ -28,13 +27,13 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition
 from tests.support.catalogue import catalogue_name
 
-_RECORD_ID = UUID("6f1c2a4e-0d3b-4c5a-9e7f-1a2b3c4d5e6f")
+_RECORD_ID = 61
 
 
-def test_records_are_keyed_by_their_public_id() -> None:
+def test_records_are_keyed_by_their_id() -> None:
     assert parse_projection_key("record", f"record:{_RECORD_ID}") == ("record", _RECORD_ID)
     assert parse_projection_key("record", "result:1") is None
-    assert parse_projection_key("record", "record:not-a-uuid") is None
+    assert parse_projection_key("record", "record:not-a-number") is None
 
 
 def _record_source(*, result_id: int | None = 3, **changes: object) -> RecordProjectionSource:

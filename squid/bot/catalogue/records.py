@@ -1,7 +1,7 @@
 """Inspect records that missing evidence could change, and request category lookups or rebuilds.
 
 Diagnostics identify a RecordDefinition by its integer definition ID. That rules_revision-specific
-definition is distinct from the stable Record record_title UUID used by record
+definition is distinct from the stable record ID used by record
 subscriptions. Lookup accepts a definition ID or an exact category; the record
 service persists the requested category and queues its records.
 """

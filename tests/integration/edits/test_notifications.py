@@ -20,6 +20,7 @@ from squid.core.notifications.domain import (
     NotificationSource,
     RecordSubscriptionFilter,
     SubscriptionKind,
+    SubscriptionTarget,
 )
 from squid.core.notifications.edits import (
     INBOX_EDIT,
@@ -69,7 +70,7 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
             await session.flush()
             session.add(
                 RecordDefinition(
-                    record_id=title.public_id,
+                    record_id=title.id,
                     rules_revision_id=revision.id,
                     first_line=wording,
                     inline_name=f"Observerless {wording} (Directional)",
@@ -80,10 +81,10 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
             await session.flush()
         follows = [
             NotificationSubscription(
-                account_id=owner.id, kind=SubscriptionKind.CREATOR, subject_id=creator.public_account_id
+                account_id=owner.id, kind=SubscriptionKind.CREATOR, creator_id=creator.public_account_id
             ),
-            NotificationSubscription(account_id=owner.id, kind=SubscriptionKind.RECORD, subject_id=title.public_id),
-            NotificationSubscription(account_id=creator.id, kind=SubscriptionKind.RECORD, subject_id=title.public_id),
+            NotificationSubscription(account_id=owner.id, kind=SubscriptionKind.RECORD, record_id=title.id),
+            NotificationSubscription(account_id=creator.id, kind=SubscriptionKind.RECORD, record_id=title.id),
         ]
         session.add_all(follows)
         await session.flush()
@@ -99,7 +100,7 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
         EditCommand(
             SUBSCRIPTIONS_EDIT,
             (Revision(notification_target(owner.id), snapshot.preferences.revision),),
-            EditValues.of({"create": {"kind": "creator", "subject_id": str(creator.public_account_id)}}),
+            EditValues.of({"create": {"kind": "creator", "creator_id": str(creator.public_account_id)}}),
         ),
         context=ActingContext.direct(UserActor(account_id=owner.id)),
     )
@@ -206,10 +207,10 @@ async def test_follow_creation_undo_and_redo_keep_identity_and_monotonic_revisio
     follow, revision = await NotificationService(
         uow_factory=factory, permissions=PermissionService(uow_factory=factory)
     ).subscription_snapshot(
+        SubscriptionTarget(
+            SubscriptionKind.RECORD_FILTER, record_filter=RecordSubscriptionFilter(build_kinds=frozenset({"door"}))
+        ),
         context=ActingContext.direct(actor),
-        kind=SubscriptionKind.RECORD_FILTER,
-        subject_id=None,
-        record_filter=RecordSubscriptionFilter(build_kinds=frozenset({"door"})),
     )
     assert follow is not None
     assert follow.subscription.id == subscription.id

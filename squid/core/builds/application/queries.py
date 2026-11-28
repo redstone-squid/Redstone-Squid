@@ -40,7 +40,7 @@ class CreatorYear:
 
 @dataclass(frozen=True, slots=True)
 class CreatorRecord:
-    id: UUID
+    id: int
     catalogue_name: CatalogueName
 
 

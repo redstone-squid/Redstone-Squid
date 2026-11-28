@@ -109,10 +109,10 @@ class RecordDefinition(Base, kw_only=True):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    record_id: Mapped[uuid.UUID] = mapped_column(
+    record_id: Mapped[int] = mapped_column(
         "title_id",
-        UUID(as_uuid=True),
-        ForeignKey("record_titles.public_id", name="title_definitions_title_id_fkey", ondelete="RESTRICT"),
+        BigInteger,
+        ForeignKey("record_titles.id", name="title_definitions_title_id_fkey", ondelete="RESTRICT"),
         nullable=False,
     )
     rules_revision_id: Mapped[int] = mapped_column(
@@ -136,7 +136,7 @@ class RecordDefinition(Base, kw_only=True):
     )
 
     @classmethod
-    def latest_id(cls, record_id: InstrumentedAttribute[uuid.UUID]):
+    def latest_id(cls, record_id: InstrumentedAttribute[int]):
         """Select the latest definition of a record in the outer query."""
         return (
             select(cls.id)
@@ -208,9 +208,7 @@ class Record(Base, kw_only=True):
         {"comment": "A stable public identity for a record title across rules revisions."},
     )
 
-    public_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"), default_factory=uuid.uuid4
-    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     criterion: Mapped[RecordCriterion] = mapped_column("base_title", StrEnumText(RecordCriterion), nullable=False)
     build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind), nullable=False)
     version_scope: Mapped[VersionScope] = mapped_column(StrEnumText(VersionScope), nullable=False)
@@ -319,10 +317,10 @@ class RecordResult(Base, kw_only=True):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    record_id: Mapped[uuid.UUID] = mapped_column(
+    record_id: Mapped[int] = mapped_column(
         "title_id",
-        UUID(as_uuid=True),
-        ForeignKey("record_titles.public_id", name="title_results_title_id_fkey", ondelete="CASCADE"),
+        BigInteger,
+        ForeignKey("record_titles.id", name="title_results_title_id_fkey", ondelete="CASCADE"),
         nullable=False,
     )
     run_id: Mapped[int] = mapped_column(
@@ -375,10 +373,10 @@ class RecordMember(Base, kw_only=True):
     __tablename__ = "record_members"
     __table_args__ = (Index("record_members_build_idx", "build_id"),)
 
-    record_id: Mapped[uuid.UUID] = mapped_column(
+    record_id: Mapped[int] = mapped_column(
         "title_id",
-        UUID(as_uuid=True),
-        ForeignKey("record_titles.public_id", name="record_members_title_id_fkey", ondelete="CASCADE"),
+        BigInteger,
+        ForeignKey("record_titles.id", name="record_members_title_id_fkey", ondelete="CASCADE"),
         primary_key=True,
     )
     build_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -447,10 +445,10 @@ class RecordHolderHistory(Base, kw_only=True):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    record_id: Mapped[uuid.UUID] = mapped_column(
+    record_id: Mapped[int] = mapped_column(
         "title_id",
-        UUID(as_uuid=True),
-        ForeignKey("record_titles.public_id", name="title_holder_history_title_id_fkey", ondelete="CASCADE"),
+        BigInteger,
+        ForeignKey("record_titles.id", name="title_holder_history_title_id_fkey", ondelete="CASCADE"),
         nullable=False,
     )
     definition_id: Mapped[int] = mapped_column(
@@ -497,10 +495,10 @@ class RecordLedgerEntry(Base, kw_only=True):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    record_id: Mapped[uuid.UUID] = mapped_column(
+    record_id: Mapped[int] = mapped_column(
         "title_id",
-        UUID(as_uuid=True),
-        ForeignKey("record_titles.public_id", name="title_ledger_title_id_fkey", ondelete="RESTRICT"),
+        BigInteger,
+        ForeignKey("record_titles.id", name="title_ledger_title_id_fkey", ondelete="RESTRICT"),
         nullable=False,
     )
     run_id: Mapped[int] = mapped_column(
@@ -534,10 +532,10 @@ class RecordDrift(Base, kw_only=True):
         ForeignKey("record_computation_runs.id", name="record_drift_run_id_fkey", ondelete="CASCADE"),
         nullable=False,
     )
-    record_id: Mapped[uuid.UUID] = mapped_column(
+    record_id: Mapped[int] = mapped_column(
         "title_id",
-        UUID(as_uuid=True),
-        ForeignKey("record_titles.public_id", name="record_drift_title_id_fkey", ondelete="CASCADE"),
+        BigInteger,
+        ForeignKey("record_titles.id", name="record_drift_title_id_fkey", ondelete="CASCADE"),
         nullable=False,
     )
     detected_at: Mapped[Instant] = mapped_column(
@@ -584,10 +582,10 @@ class RecordRecomputeQueueItem(QueueColumns, Base, kw_only=True):
     )
     # No foreign key: the deletion of a build is itself work to process.
     build_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    record_id: Mapped[uuid.UUID | None] = mapped_column(
+    record_id: Mapped[int | None] = mapped_column(
         "title_id",
-        UUID(as_uuid=True),
-        ForeignKey("record_titles.public_id", name="record_recompute_queue_title_id_fkey", ondelete="CASCADE"),
+        BigInteger,
+        ForeignKey("record_titles.id", name="record_recompute_queue_title_id_fkey", ondelete="CASCADE"),
         default=None,
     )
     reasons: Mapped[list[str]] = mapped_column(

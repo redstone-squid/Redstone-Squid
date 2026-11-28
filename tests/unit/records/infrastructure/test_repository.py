@@ -1,4 +1,3 @@
-import uuid
 from unittest.mock import AsyncMock, Mock
 
 from sqlalchemy import CheckConstraint
@@ -54,7 +53,7 @@ def test_requested_category_parser_ignores_malformed_legacy_key() -> None:
 
 def test_gap_rows_carry_the_definition_title() -> None:
     definition = RecordDefinition(
-        record_id=uuid.uuid4(),
+        record_id=1,
         rules_revision_id=1,
         first_line="Fastest 2x2 Door",
         second_line="All-time",

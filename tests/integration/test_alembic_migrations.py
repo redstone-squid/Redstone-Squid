@@ -3009,3 +3009,106 @@ def test_catalogue_name_upgrade_preserves_formal_and_inline_wording(
             )
     finally:
         engine.dispose()
+
+
+def test_record_numbering_rewrites_every_stored_record_id(
+    migration_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Numbering records moves their foreign keys and the IDs copied into keys and payloads, both ways."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "b5d17e2c9a43-1")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            first, second = connection.execute(
+                text("""
+                INSERT INTO record_titles (base_title, build_kind, version_scope, category_key, created_at)
+                VALUES ('fastest', 'door', 'all_time', 'a', now() - interval '1 day'),
+                    ('smallest', 'door', 'all_time', 'b', now())
+                RETURNING public_id
+            """)
+            ).scalars()
+            ids = {"first": str(first), "second": str(second)}
+            connection.execute(
+                text("""
+                INSERT INTO record_recompute_queue (scope_key, build_kind, target, title_id)
+                VALUES ('door:record:' || :second, 'door', 'record', CAST(:second AS uuid))
+            """),
+                ids,
+            )
+            connection.execute(
+                text("""
+                INSERT INTO search_documents
+                    (resource_kind, source_key, title, normalized_title, source_hash, embedding_hash, document_data, search_vector)
+                VALUES ('record', 'record:' || :first, 'Fastest', 'fastest', 'hash', 'hash',
+                    jsonb_build_object('record_id', :first), to_tsvector('fastest'))
+            """),
+                ids,
+            )
+            connection.execute(
+                text("""
+                INSERT INTO domain_events (event_type, aggregate_kind, aggregate_id, payload)
+                VALUES ('record_run.published', 'record_run', 1, jsonb_build_object('changes', jsonb_build_array(
+                    jsonb_build_object('record_id', :second, 'change', 'appeared'),
+                    jsonb_build_object('record_id', 'gone', 'change', 'retired'))))
+            """),
+                ids,
+            )
+            account_id = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
+            connection.execute(
+                text("""
+                INSERT INTO notification_subscriptions (account_id, kind, subject_id)
+                VALUES (:account_id, 'record', CAST(:first AS uuid)), (:account_id, 'record', gen_random_uuid())
+            """),
+                {"account_id": account_id, **ids},
+            )
+
+        command.upgrade(config, "b5d17e2c9a43")
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT id, category_key FROM record_titles ORDER BY id")).all() == [
+                (1, "a"),
+                (2, "b"),
+            ]
+            assert connection.execute(
+                text("SELECT scope_key, title_id FROM record_recompute_queue WHERE target = 'record'")
+            ).one() == (
+                "door:record:2",
+                2,
+            )
+            assert connection.execute(text("SELECT source_key, document_data FROM search_documents")).one() == (
+                "record:1",
+                {"record_id": 1},
+            )
+            assert connection.execute(text("SELECT payload FROM domain_events")).scalar_one() == {
+                "changes": [{"record_id": 2, "change": "appeared"}, {"record_id": "gone", "change": "retired"}]
+            }
+            # A follow of a record that no longer exists has nothing to follow.
+            assert connection.execute(
+                text("SELECT kind, creator_id, record_id FROM notification_subscriptions")
+            ).all() == [("record", None, 1)]
+            assert (
+                connection.execute(
+                    text(
+                        "INSERT INTO record_titles (base_title, build_kind, version_scope, category_key) "
+                        "VALUES ('first', 'door', 'all_time', 'c') RETURNING id"
+                    )
+                ).scalar_one()
+                == 3
+            )
+            connection.rollback()
+
+        command.downgrade(config, "b5d17e2c9a43-1")
+        with engine.connect() as connection:
+            public_id = connection.execute(
+                text("SELECT public_id FROM record_titles WHERE category_key = 'a'")
+            ).scalar_one()
+            assert connection.execute(text("SELECT source_key FROM search_documents")).scalar_one() == (
+                f"record:{public_id}"
+            )
+            assert connection.execute(text("SELECT subject_id FROM notification_subscriptions")).scalar_one() == (
+                public_id
+            )
+    finally:
+        engine.dispose()

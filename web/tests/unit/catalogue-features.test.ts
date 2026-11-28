@@ -31,7 +31,7 @@ describe("catalogue", () => {
     const records = recordFixtures();
     render(RecordList, { records, prevHref: null, nextHref: null });
     const heading = screen.getByRole("heading", { level: 2, name: m.storySmallestIris() });
-    expect(within(heading).getByRole("link")).toHaveAttribute("href", "/records/smallest-iris");
+    expect(within(heading).getByRole("link")).toHaveAttribute("href", "/records/902");
     expect(screen.getByText(m.recordRefreshPending(), { exact: false })).toBeVisible();
   });
 

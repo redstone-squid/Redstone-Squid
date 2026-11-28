@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import ClassVar
-from uuid import UUID
 
 
 class RecordChangeKind(StrEnum):
@@ -22,14 +21,14 @@ class RecordChangeKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RecordChange:
-    record_id: UUID
+    record_id: int
     kind: RecordChangeKind
     previous_holder_ids: tuple[int, ...]
     holder_ids: tuple[int, ...]
 
     def payload(self) -> dict[str, object]:
         return {
-            "record_id": str(self.record_id),
+            "record_id": self.record_id,
             "change": self.kind.value,
             "previous_holder_ids": list(self.previous_holder_ids),
             "holder_ids": list(self.holder_ids),

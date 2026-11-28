@@ -385,7 +385,7 @@ export type BuildPatch = {
  * BuildRecord
  */
 export type BuildRecord = {
-    record_id: string;
+    record_id: number;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     version_scope: VersionScope;
@@ -678,7 +678,7 @@ export type CreatorBuildNotification = {
  * CreatorRecord
  */
 export type CreatorRecord = {
-    id: string;
+    id: number;
     catalogue_name: CatalogueName;
 };
 
@@ -1942,7 +1942,8 @@ export type NotificationPreferencesDetail = {
  */
 export type NotificationSubscriptionCreate = {
     kind: SubscriptionKind;
-    subject_id?: string | null;
+    creator_id?: string | null;
+    record_id?: number | null;
     filter?: RecordFilterInput | null;
 };
 
@@ -1952,7 +1953,8 @@ export type NotificationSubscriptionCreate = {
 export type NotificationSubscriptionDetail = {
     id: number;
     kind: SubscriptionKind;
-    subject_id: string | null;
+    creator_id: string | null;
+    record_id: number | null;
     filter: {
         [key: string]: unknown;
     } | null;
@@ -1976,7 +1978,7 @@ export type NotifiedBuildDetail = {
  * NotifiedRecordDetail
  */
 export type NotifiedRecordDetail = {
-    id: string;
+    id: number;
     catalogue_name: CatalogueName | null;
     historical_label: string | null;
 };
@@ -2402,7 +2404,7 @@ export type PreviewHolder = {
  * PreviewRecord
  */
 export type PreviewRecord = {
-    record_id: string | null;
+    record_id: number | null;
     category_key: string;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
@@ -2624,7 +2626,7 @@ export type PublicBuildTag = {
 export type PublicRecordDetail = {
     result_id: number | null;
     definition_id: number;
-    record_id: string;
+    record_id: number;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
@@ -2658,7 +2660,7 @@ export type PublicRecordDetail = {
 export type PublicRecordSummary = {
     result_id: number | null;
     definition_id: number;
-    record_id: string;
+    record_id: number;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
@@ -2882,7 +2884,7 @@ export type RecomputeItem = {
     kind: BuildKind;
     target: RecomputeTarget;
     build_id: number | null;
-    record_id: string | null;
+    record_id: number | null;
     reasons: Array<string>;
     enqueued_at: string;
     attempts: number;
@@ -2921,7 +2923,7 @@ export type RecordCriterion = 'first' | 'fastest' | 'smallest' | 'fastest_smalle
  */
 export type RecordDrift = {
     id: number;
-    record_id: string;
+    record_id: number;
     catalogue_name: CatalogueName | null;
     run_id: number;
     detected_at: string;
@@ -2989,7 +2991,7 @@ export type RecordHolderSummary = {
  * RecordInspection
  */
 export type RecordInspection = {
-    record_id: string;
+    record_id: number;
     catalogue_name: CatalogueName | null;
     published_holder_ids: Array<number>;
     computed_holder_ids: Array<number>;
@@ -3057,7 +3059,7 @@ export type RecordRetiredNotification = {
  * RecordSearchEntry
  */
 export type RecordSearchEntry = {
-    record_id: string;
+    record_id: number;
     catalogue_name: CatalogueName;
     build_id: number;
     criterion: RecordCriterion;
@@ -3085,7 +3087,7 @@ export type RecordSearchResult = {
  * RecordSibling
  */
 export type RecordSibling = {
-    record_id: string;
+    record_id: number;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     version_scope: VersionScope;
@@ -8142,9 +8144,13 @@ export type NotificationSubscriptionsListData = {
          */
         kind?: Array<SubscriptionKind> | null;
         /**
-         * Only list follows of this creator or record.
+         * Only list follows of this creator.
          */
-        subject_id?: Array<string> | null;
+        creator_id?: Array<string> | null;
+        /**
+         * Only list follows of this record.
+         */
+        record_id?: Array<number> | null;
         sort?: ChronologicalSort;
         /**
          * Number of items to skip. Excludes cursor.
@@ -9612,7 +9618,7 @@ export type RecordsExportResponse = RecordsExportResponses[keyof RecordsExportRe
 export type RecordsGetData = {
     body?: never;
     path: {
-        record_id: string;
+        record_id: number;
     };
     query?: never;
     url: '/v1/records/{record_id}';
@@ -10021,7 +10027,7 @@ export type RecordsRecomputeData = {
         'Idempotency-Key'?: string | null;
     };
     path: {
-        record_id: string;
+        record_id: number;
     };
     query?: never;
     url: '/v1/records/{record_id}/recompute';
@@ -10070,7 +10076,7 @@ export type RecordsRecomputeResponses = {
 export type RecordsInspectData = {
     body?: never;
     path: {
-        record_id: string;
+        record_id: number;
     };
     query?: never;
     url: '/v1/records/{record_id}/inspection';

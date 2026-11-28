@@ -106,7 +106,7 @@ class RecordProjectionSource:
     A retired record has no result. Its title comes from its latest definition.
     """
 
-    record_id: uuid.UUID
+    record_id: int
     result_id: int | None
     definition_id: int
     history_complete: bool
@@ -355,7 +355,7 @@ class SearchProjectionLoader:
         if parsed is None:
             return None
         subtype, source_id = parsed
-        if isinstance(source_id, uuid.UUID):
+        if resource_kind == "record":
             return await self._record(source_id)
         if resource_kind == "build":
             return await self._build(source_id)
@@ -521,7 +521,7 @@ class SearchProjectionLoader:
             values=tuple(values),
         )
 
-    async def _record(self, record_id: uuid.UUID) -> SearchProjection | None:
+    async def _record(self, record_id: int) -> SearchProjection | None:
         """Load a current or retired record; a record that never had competitors is not searchable."""
         record = await self._session.get(Record, record_id)
         if record is None:
@@ -792,22 +792,17 @@ class PostgresSearchProjection:
             return await SearchProjectionWorker(self._session()).process_batch(limit=limit, context=context)
 
 
-def parse_projection_key(resource_kind: str, source_key: str) -> tuple[str, int | uuid.UUID] | None:
+def parse_projection_key(resource_kind: str, source_key: str) -> tuple[str, int] | None:
     """Return the subtype and ID encoded by a queue key.
 
-    Builds use a bare ID, records use `record:<public ID>`, and metadata uses
+    Builds use a bare ID, records use `record:ID`, and metadata uses
     `subtype:ID`. Return None for an unsupported resource kind or malformed key.
     Metadata subtypes are checked later by the loader.
     """
     if resource_kind == "build" and source_key.isdecimal():
         return "build", int(source_key)
     subtype, separator, raw_id = source_key.partition(":")
-    if resource_kind == "record" and separator and subtype == "record":
-        try:
-            return subtype, uuid.UUID(raw_id)
-        except ValueError:
-            return None
-    if resource_kind == "metadata" and separator and raw_id.isdecimal():
+    if separator and raw_id.isdecimal() and (resource_kind == "metadata" or subtype == resource_kind == "record"):
         return subtype, int(raw_id)
     return None
 
@@ -827,7 +822,7 @@ def build_record_projection(
         subtitle=source.catalogue_name.formal.second_line,
         status=state,
         document_data={
-            "record_id": str(source.record_id),
+            "record_id": source.record_id,
             "result_id": source.result_id,
             "definition_id": source.definition_id,
             "inline_name": source.catalogue_name.inline,

@@ -68,7 +68,7 @@ async def test_subscription_target_is_checked_before_persistence() -> None:
             EditCommand(
                 SUBSCRIPTIONS_EDIT,
                 (Revision(notification_target(7), 1),),
-                EditValues.of({"create": {"kind": "record", "subject_id": "11111111-1111-1111-1111-111111111111"}}),
+                EditValues.of({"create": {"kind": "record", "record_id": 11}}),
             ),
         )
     uow.notifications.save_subscription.assert_not_called()

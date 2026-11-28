@@ -42,8 +42,8 @@ class SubscriptionProvider:
 
 
 def _target(subscription: NotificationSubscription) -> str | None:
-    if subscription.subject_id is not None:
-        return str(subscription.subject_id)
+    if (subject := subscription.creator_id or subscription.record_id) is not None:
+        return str(subject)
     if subscription.record_filter is None:
         return None
     return ", ".join(f"{name}={value}" for name, value in sorted(subscription.record_filter.as_dict().items()))

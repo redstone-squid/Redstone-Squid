@@ -18,7 +18,7 @@ for (const [route, status] of [
 }
 
 test("rate-limited pages preserve the retry delay and locale", async ({ request }) => {
-  const response = await request.get("/zh-cn/records/rate-limited");
+  const response = await request.get("/zh-cn/records/429");
   expect(response.status()).toBe(429);
   expect(response.headers()["retry-after"]).toBe("45");
   expect(await response.text()).toContain(m.errorRateLimited("zh-CN"));

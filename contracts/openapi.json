@@ -5374,19 +5374,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -5734,19 +5734,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -11636,7 +11636,7 @@
             "allowReserved": false
           },
           {
-            "name": "subject_id",
+            "name": "creator_id",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -11651,9 +11651,32 @@
                   "type": "null"
                 }
               ],
-              "description": "Only list follows of this creator or record."
+              "description": "Only list follows of this creator."
             },
-            "description": "Only list follows of this creator or record.",
+            "description": "Only list follows of this creator.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "record_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only list follows of this record."
+            },
+            "description": "Only list follows of this record.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -16670,8 +16693,7 @@
             "name": "record_id",
             "in": "path",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "integer"
             },
             "required": true,
             "deprecated": false
@@ -18076,8 +18098,7 @@
             "name": "record_id",
             "in": "path",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "integer"
             },
             "required": true,
             "deprecated": false
@@ -18247,8 +18268,7 @@
             "name": "record_id",
             "in": "path",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "integer"
             },
             "required": true,
             "deprecated": false
@@ -34728,8 +34748,7 @@
       "BuildRecord": {
         "properties": {
           "record_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
@@ -35549,8 +35568,7 @@
       "CreatorRecord": {
         "properties": {
           "id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
@@ -39817,11 +39835,21 @@
           "kind": {
             "$ref": "#/components/schemas/SubscriptionKind"
           },
-          "subject_id": {
+          "creator_id": {
             "oneOf": [
               {
                 "type": "string",
                 "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "record_id": {
+            "oneOf": [
+              {
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -39853,11 +39881,21 @@
           "kind": {
             "$ref": "#/components/schemas/SubscriptionKind"
           },
-          "subject_id": {
+          "creator_id": {
             "oneOf": [
               {
                 "type": "string",
                 "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "record_id": {
+            "oneOf": [
+              {
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -39908,12 +39946,13 @@
         },
         "type": "object",
         "required": [
+          "creator_id",
           "filter",
           "filter_summary",
           "id",
           "kind",
+          "record_id",
           "subject_href",
-          "subject_id",
           "subject_label"
         ],
         "title": "NotificationSubscriptionDetail"
@@ -39970,8 +40009,7 @@
       "NotifiedRecordDetail": {
         "properties": {
           "id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "oneOf": [
@@ -41521,8 +41559,7 @@
           "record_id": {
             "oneOf": [
               {
-                "type": "string",
-                "format": "uuid"
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -42513,8 +42550,7 @@
             "type": "integer"
           },
           "record_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
@@ -42706,8 +42742,7 @@
             "type": "integer"
           },
           "record_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
@@ -43728,8 +43763,7 @@
           "record_id": {
             "oneOf": [
               {
-                "type": "string",
-                "format": "uuid"
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -43824,8 +43858,7 @@
             "type": "integer"
           },
           "record_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "oneOf": [
@@ -44057,8 +44090,7 @@
       "RecordInspection": {
         "properties": {
           "record_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "oneOf": [
@@ -44260,8 +44292,7 @@
       "RecordSearchEntry": {
         "properties": {
           "record_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
@@ -44350,8 +44381,7 @@
       "RecordSibling": {
         "properties": {
           "record_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"

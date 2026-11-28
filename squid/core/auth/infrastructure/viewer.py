@@ -20,7 +20,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build
-from squid.core.notifications.domain import InboxVisibility, RecordSubscriptionFilter, SubscriptionKind
+from squid.core.notifications.domain import InboxVisibility, SubscriptionTarget
 from squid.core.notifications.infrastructure.repository import inbox_predicates
 from squid.core.notifications.models import InboxNotification, NotificationSubscription
 from squid.core.pagination import Page, PageSelector
@@ -235,12 +235,11 @@ class PostgresViewerRepository:
 
     async def build_state(self, account_id: int, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]:
         follows = (
-            select(NotificationSubscription.subject_id, NotificationSubscription.id)
-            .join(Account, Account.public_account_id == NotificationSubscription.subject_id)
+            select(NotificationSubscription.creator_id, NotificationSubscription.id)
+            .join(Account, Account.public_account_id == NotificationSubscription.creator_id)
             .where(
                 NotificationSubscription.account_id == account_id,
                 NotificationSubscription.enabled,
-                NotificationSubscription.kind == SubscriptionKind.CREATOR,
                 Account.id.in_(build.credited_creator_account_ids),
             )
         )
@@ -259,16 +258,14 @@ class PostgresViewerRepository:
         row = (await session.execute(ballot)).one_or_none()
         return subscriptions, ViewerBallot(*row) if row else None
 
-    async def subscription(
-        self, account_id: int, kind: SubscriptionKind, target: UUID | RecordSubscriptionFilter
-    ) -> int | None:
+    async def subscription(self, account_id: int, target: SubscriptionTarget) -> int | None:
         query = select(NotificationSubscription.id).where(
             NotificationSubscription.enabled,
             NotificationSubscription.account_id == account_id,
-            NotificationSubscription.kind == kind,
-            NotificationSubscription.record_filter == target
-            if isinstance(target, RecordSubscriptionFilter)
-            else NotificationSubscription.subject_id == target,
+            NotificationSubscription.kind == target.kind,
+            NotificationSubscription.creator_id.is_not_distinct_from(target.creator_id),
+            NotificationSubscription.record_id.is_not_distinct_from(target.record_id),
+            NotificationSubscription.record_filter.is_not_distinct_from(target.record_filter),
         )
         session = self._session()
         return await session.scalar(query)
@@ -279,8 +276,7 @@ class PostgresViewerRepository:
             .where(
                 NotificationSubscription.account_id == account_id,
                 NotificationSubscription.enabled,
-                NotificationSubscription.kind == SubscriptionKind.CREATOR,
-                NotificationSubscription.subject_id == public_id,
+                NotificationSubscription.creator_id == public_id,
             )
             .scalar_subquery()
         )

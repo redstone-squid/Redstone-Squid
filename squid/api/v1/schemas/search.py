@@ -3,14 +3,12 @@
 from collections.abc import Mapping
 from decimal import Decimal
 from typing import Annotated, Literal, TypedDict
-from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from squid.api.pagination import PageAnchor
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.errors import ValidationError
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import RecordCriterion, VersionScope
 from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit
@@ -112,7 +110,7 @@ class RecordSearchEntry(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    record_id: UUID
+    record_id: int
     catalogue_name: CatalogueName
     build_id: int
     criterion: RecordCriterion
@@ -129,7 +127,7 @@ class RecordSearchEntry(BaseModel):
     @classmethod
     def from_domain(cls, hit: RecordSearchHit) -> RecordSearchEntry:
         return cls(
-            record_id=_record_id(hit.source_id),
+            record_id=hit.record_id,
             catalogue_name=hit.catalogue_name,
             build_id=hit.build_id,
             criterion=hit.criterion,
@@ -339,13 +337,3 @@ class SearchResultPage(BaseModel):
     counts: SearchCounts | None = Field(
         description="Present when requested with `counts=true`. Counts ignore grouping and ranking limits."
     )
-
-
-def _record_id(source_id: str) -> UUID:
-    """Parse the ``record:<public ID>`` key records are indexed under."""
-    _, separator, raw_id = source_id.partition(":")
-    try:
-        return UUID(raw_id if separator else source_id)
-    except ValueError as error:
-        msg = "search returned an invalid record identifier"
-        raise ValidationError(msg) from error

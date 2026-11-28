@@ -37,6 +37,7 @@ from squid.core.notifications.edits import (
     INBOX_EDIT,
     PREFERENCES_EDIT,
     SUBSCRIPTIONS_EDIT,
+    SubscriptionTargetValues,
     inbox_target,
     notification_target,
 )
@@ -121,9 +122,8 @@ async def list_subscriptions(
     kind: Annotated[
         list[SubscriptionKind] | None, QueryParameter(description="Only list follows of this kind.")
     ] = None,
-    subject_id: Annotated[
-        list[UUID] | None, QueryParameter(description="Only list follows of this creator or record.")
-    ] = None,
+    creator_id: Annotated[list[UUID] | None, QueryParameter(description="Only list follows of this creator.")] = None,
+    record_id: Annotated[list[int] | None, QueryParameter(description="Only list follows of this record.")] = None,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.OLDEST,
     offset: OffsetParam = None,
     cursor: CursorParam = None,
@@ -138,7 +138,7 @@ async def list_subscriptions(
     return Response(
         content=Page.from_domain(
             snapshot.subscriptions(
-                SubscriptionListFilters(tuple(kind or ()), tuple(subject_id or ())),
+                SubscriptionListFilters(tuple(kind or ()), tuple(creator_id or ()), tuple(record_id or ())),
                 sort=sort,
                 selector=resolve_selector(offset=offset, cursor=cursor),
                 page_size=page_size,
@@ -179,8 +179,8 @@ async def create_subscription(
 ) -> Response[NotificationSubscriptionDetail]:
     """Follow a creator, record, or filter against the notification settings revision."""
     account_id = _account_id(caller)
-    values = data.model_dump(mode="json")
-    values["record_filter"] = values.pop("filter")
+    target = data.to_target()
+    values = SubscriptionTargetValues.of(target).model_dump(mode="json")
     await services.edits.execute(
         EditCommand(
             SUBSCRIPTIONS_EDIT,
@@ -191,12 +191,7 @@ async def create_subscription(
         context=caller.context(),
     )
     # A replayed request also lands here, so read the follow back rather than trusting the receipt.
-    follow, revision = await notifications.subscription_snapshot(
-        context=caller.context(),
-        kind=data.kind,
-        subject_id=data.subject_id,
-        record_filter=None if data.filter is None else data.filter.to_domain(),
-    )
+    follow, revision = await notifications.subscription_snapshot(target, context=caller.context())
     if follow is None:
         raise NotificationSubscriptionNotFoundError
     return Response(

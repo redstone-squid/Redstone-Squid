@@ -14,7 +14,7 @@ from squid.bot.ui import card_node, tr
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import PublicCreatorProfile
 from squid.core.actors import ActingContext
-from squid.core.notifications.domain import SubscriptionKind
+from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.search.application.completion import render_value
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -100,7 +100,8 @@ class CreatorPage(sd.Screen[None, Any, RedstoneSquid]):
                     key="builds",
                     emphasis=sl.semantic.Emphasis.STRONG,
                 ),
-                not profile.hidden and follow_control(SubscriptionKind.CREATOR, self.public_id),
+                not profile.hidden
+                and follow_control(SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=self.public_id)),
                 key="creator-actions",
                 display=sl.semantic.ControlDisplay.INDIVIDUAL,
             )

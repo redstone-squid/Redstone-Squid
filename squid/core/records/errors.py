@@ -1,7 +1,5 @@
 """Record context errors."""
 
-from uuid import UUID
-
 from squid.core.errors import ErrorCode, NotFoundError
 from squid.core.i18n import tr
 
@@ -14,9 +12,8 @@ class RecordNotFoundError(NotFoundError):
     default_code = ErrorCode.RECORD_NOT_FOUND
     default_resource = "record"
 
-    def __init__(self, record_id: UUID | int) -> None:
-        identifier = str(record_id) if isinstance(record_id, UUID) else record_id
-        super().__init__(context={"record_id": identifier}, public_context={"record_id": identifier})
+    def __init__(self, record_id: int) -> None:
+        super().__init__(context={"record_id": record_id}, public_context={"record_id": record_id})
         self.record_id = record_id
 
 

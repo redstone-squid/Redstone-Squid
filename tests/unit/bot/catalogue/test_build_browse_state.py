@@ -271,7 +271,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
     record = PublishedRecordResult(
         result_id=10,
         definition_id=1,
-        record_id=uuid4(),
+        record_id=1,
         catalogue_name=catalogue_name("Smallest 2x2 door"),
         criterion=RecordCriterion.SMALLEST,
         build_kind=BuildKind.DOOR,
@@ -460,7 +460,7 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
             PublishedRecordResult(
                 result_id=10,
                 definition_id=1,
-                record_id=uuid4(),
+                record_id=1,
                 catalogue_name=catalogue_name("Smallest 2x2 door"),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
@@ -528,7 +528,7 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
             PublishedRecordResult(
                 result_id=index,
                 definition_id=index,
-                record_id=uuid4(),
+                record_id=index,
                 catalogue_name=catalogue_name(title),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
@@ -661,7 +661,7 @@ async def test_record_versions_filter_browse_and_search() -> None:
         record = PublishedRecordResult(
             result_id=2 if current else 1,
             definition_id=1,
-            record_id=uuid4(),
+            record_id=1,
             catalogue_name=catalogue_name("Fastest piston door" if current else "Smallest piston door"),
             criterion=RecordCriterion.FASTEST if current else RecordCriterion.SMALLEST,
             build_kind=BuildKind.DOOR,
@@ -977,7 +977,7 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
             PublishedRecordResult(
                 result_id=index,
                 definition_id=index,
-                record_id=uuid4(),
+                record_id=index,
                 catalogue_name=catalogue_name(f"Smallest door {index}"),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,

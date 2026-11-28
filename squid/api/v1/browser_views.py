@@ -15,7 +15,7 @@ from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.application.queries import PublicBuildPreview
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
-from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, TagPredicate
+from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
 from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
     BUILD_SUBMISSION_CREATE,
@@ -156,7 +156,7 @@ class BrowserViews:
         if self.account_id is None:
             return detail
         sub = await self.services.viewer_queries.subscription(
-            SubscriptionKind.RECORD, detail.record_id, context=self.caller.context()
+            SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id), context=self.caller.context()
         )
         return replace(detail, viewer=RecordViewer(sub))
 
@@ -170,9 +170,10 @@ class BrowserViews:
     async def tag(self, definition: TagDefinition) -> TagDetail:
         detail = TagDetail.model_validate(definition, from_attributes=True)
         if self.account_id is not None:
-            target = RecordSubscriptionFilter(tags=(TagPredicate(definition.id),))
+            record_filter = RecordSubscriptionFilter(tags=(TagPredicate(definition.id),))
             sub = await self.services.viewer_queries.subscription(
-                SubscriptionKind.RECORD_FILTER, target, context=self.caller.context()
+                SubscriptionTarget(SubscriptionKind.RECORD_FILTER, record_filter=record_filter),
+                context=self.caller.context(),
             )
             detail.viewer = TagViewer(sub)
         return detail

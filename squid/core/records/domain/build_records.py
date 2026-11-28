@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import UUID
 
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.domain import RecordCriterion, VersionScope
@@ -12,7 +11,7 @@ from squid.core.records.domain import RecordCriterion, VersionScope
 class BuildRecord:
     """A record a build holds or held; `retired` means no build competes for it any more."""
 
-    record_id: UUID
+    record_id: int
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     version_scope: VersionScope

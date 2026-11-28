@@ -20,7 +20,7 @@
    */
   type Props = {
     record: {
-      record_id: string;
+      record_id: number;
       catalogue_name: CatalogueName;
       criterion?: RecordCriterion;
       metrics?: Record<string, RecordMetric>;

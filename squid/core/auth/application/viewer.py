@@ -8,7 +8,7 @@ from squid.core.accounts.domain.profiles import CreatorViewer
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.models import Build
 from squid.core.errors import NotFoundError
-from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind
+from squid.core.notifications.domain import SubscriptionTarget
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.application.services import PermissionService
@@ -68,9 +68,7 @@ class ViewerRepository(Protocol):
     ) -> SubmissionDetail | None: ...
     async def session(self, account_id: int, *, staff: bool) -> tuple[SessionUser, SessionCounts]: ...
     async def build_state(self, account_id: int, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]: ...
-    async def subscription(
-        self, account_id: int, kind: SubscriptionKind, target: UUID | RecordSubscriptionFilter
-    ) -> int | None: ...
+    async def subscription(self, account_id: int, target: SubscriptionTarget) -> int | None: ...
     async def creator(self, account_id: int, public_id: UUID) -> CreatorViewer: ...
 
 
@@ -164,11 +162,10 @@ class ViewerQueries:
             return await uow.viewer.build_state(await self._reader(context, uow), build)
 
     @application_operation
-    async def subscription(
-        self, kind: SubscriptionKind, target: UUID | RecordSubscriptionFilter, *, context: ActingContext
-    ) -> int | None:
+    async def subscription(self, target: SubscriptionTarget, *, context: ActingContext) -> int | None:
+        """The caller's enabled follow of a target, if any."""
         async with self._uow_factory() as uow:
-            return await uow.viewer.subscription(await self._reader(context, uow), kind, target)
+            return await uow.viewer.subscription(await self._reader(context, uow), target)
 
     @application_operation
     async def creator(self, public_id: UUID, *, context: ActingContext) -> CreatorViewer:

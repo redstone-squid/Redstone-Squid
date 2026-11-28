@@ -585,7 +585,7 @@ class MockPublicRecords(PublicRecordQueryService):
         """Publish no records."""
 
     @override
-    async def get(self, record_id: UUID, *, context: ActingContext) -> PublicRecordDetail | None:
+    async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
         return None
 
     @override

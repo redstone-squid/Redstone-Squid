@@ -54,7 +54,7 @@ class PreviewHolder:
 
 @dataclass(frozen=True)
 class PreviewRecord:
-    record_id: UUID | None
+    record_id: int | None
     category_key: str
     catalogue_name: CatalogueName
     criterion: RecordCriterion
@@ -96,7 +96,7 @@ def preview_record(
     proposed: ComputedRecordResult,
     existing: ComputedRecordResult | None,
     build_id: int,
-    record_id: UUID | None,
+    record_id: int | None,
 ) -> PreviewRecord:
     resolution = proposed.resolution
     relevant = tuple(
@@ -178,7 +178,7 @@ class PreviewInputs:
     revision: int | None
     snapshot: RecordSnapshot
     candidate: CandidateBuild
-    identities: dict[RecordKey, UUID]
+    identities: dict[RecordKey, int]
 
 
 class PreviewReader(Protocol):

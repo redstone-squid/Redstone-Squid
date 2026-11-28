@@ -18,17 +18,19 @@ from squid.bot.ui import tr
 from squid.core.actors import ActingContext, Actor
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues, Revision
-from squid.core.notifications import (
+from squid.core.notifications.application import FollowedSubject, InboxEntry
+from squid.core.notifications.domain import (
     NotificationPreferences,
     RecordSubscriptionFilter,
     SubscriptionKind,
+    SubscriptionTarget,
     TagPredicate,
 )
-from squid.core.notifications.application import FollowedSubject, InboxEntry
 from squid.core.notifications.edits import (
     INBOX_EDIT,
     PREFERENCES_EDIT,
     SUBSCRIPTIONS_EDIT,
+    SubscriptionTargetValues,
     inbox_target,
     notification_target,
 )
@@ -307,25 +309,11 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                 tr(t"notification-history-unfollow = Unfollow"),
             )
 
-    async def _save_follow(
-        self,
-        kind: SubscriptionKind,
-        *,
-        subject_id: UUID | None = None,
-        record_filter: RecordSubscriptionFilter | None = None,
-    ) -> None:
+    async def _save_follow(self, target: SubscriptionTarget) -> None:
         await self._settings.save(
             self.edits,
             SUBSCRIPTIONS_EDIT,
-            EditValues.of(
-                {
-                    "create": {
-                        "kind": kind.value,
-                        "subject_id": None if subject_id is None else str(subject_id),
-                        "record_filter": None if record_filter is None else record_filter.as_dict(),
-                    }
-                }
-            ),
+            EditValues.of({"create": SubscriptionTargetValues.of(target).model_dump(mode="json")}),
             tr(t"notification-history-follow = Follow"),
         )
 
@@ -339,7 +327,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
         )
 
     async def _creator_picked(self, event: sd.ActionEvent, item: Suggestion) -> None:
-        await self._save_follow(kind=SubscriptionKind.CREATOR, subject_id=UUID(item.value))
+        await self._save_follow(SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=UUID(item.value)))
         await event.notice(tr(t"bot-notifications-view-following-that-creator = Following that creator."))
 
     async def _follow_record(self, event: sd.PressEvent[RedstoneSquid]) -> None:
@@ -352,8 +340,8 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
         )
 
     async def _record_picked(self, event: sd.ActionEvent, item: Suggestion) -> None:
-        # The lookup carries the stable title UUID, never a definition's numeric ID.
-        await self._save_follow(kind=SubscriptionKind.RECORD, subject_id=UUID(item.value))
+        # The lookup carries the record ID, never a definition's.
+        await self._save_follow(SubscriptionTarget(SubscriptionKind.RECORD, record_id=int(item.value)))
         await event.notice(tr(t"bot-notifications-view-following-that-record = Following that record."))
 
     async def _choose_filter_tag(self, event: sd.PressEvent[RedstoneSquid]) -> None:
@@ -393,10 +381,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
             if tag_id is None
             else (TagPredicate(tag_id, "present" if tag_value is None else "exact", tag_value),),
         )
-        await self._save_follow(
-            kind=SubscriptionKind.RECORD_FILTER,
-            record_filter=record_filter,
-        )
+        await self._save_follow(SubscriptionTarget(SubscriptionKind.RECORD_FILTER, record_filter=record_filter))
         await self._followed(
             event,
             tr(t"notifications-follow-filter-confirmation = Following records matching that filter."),

@@ -95,8 +95,8 @@ def test_delivery_renderer_uses_configured_public_site_link() -> None:
         payload={
             "build_id": 42,
             "records": [
-                {"title_id": "33333333-3333-4333-8333-333333333333", "title": "Fastest"},
-                {"title_id": "44444444-4444-4444-8444-444444444444", "title": "Smallest"},
+                {"title_id": 33, "title": "Fastest"},
+                {"title_id": 44, "title": "Smallest"},
             ],
         },
     )
@@ -187,12 +187,12 @@ def test_record_messages_require_their_records() -> None:
 
 def test_record_snapshot_requires_a_name() -> None:
     with pytest.raises(DataIntegrityError):
-        NotificationMessage.from_payload(NotificationKind.RECORD_RETIRED, {"records": [{"title_id": str(UUID(int=1))}]})
+        NotificationMessage.from_payload(NotificationKind.RECORD_RETIRED, {"records": [{"title_id": 1}]})
 
 
 def test_messages_parse_stored_payloads_and_link_to_their_subject() -> None:
-    record_id = UUID("33333333-3333-4333-8333-333333333333")
-    entry = {"title_id": str(record_id), "title": "Fastest door", "base_title": "fastest"}
+    record_id = 33
+    entry = {"title_id": record_id, "title": "Fastest door", "base_title": "fastest"}
     gained = NotificationMessage.from_payload(
         NotificationKind.RECORD_GAINED,
         {"build_id": 42, "records": [entry]},
@@ -221,7 +221,7 @@ def test_filter_summary_names_values_and_tags() -> None:
 
 
 def test_record_details_bound_large_groups_and_escape_markdown() -> None:
-    record = NotifiedRecord(UUID(int=1), catalogue_name("**Fastest** " + "x" * 300))
+    record = NotifiedRecord(1, catalogue_name("**Fastest** " + "x" * 300))
     message = NotificationMessage(NotificationKind.RECORD_GAINED, NotifiedBuild(42), (record,) * 20)
     rendered = discord_text(
         resolve_text(notification_details(message), localization_for("en")),

@@ -7,7 +7,6 @@ from datetime import datetime
 from decimal import Decimal
 from itertools import batched, pairwise
 from typing import Any, cast
-from uuid import UUID
 
 from sqlalchemy import (
     ColumnElement,
@@ -140,7 +139,7 @@ class _DefinitionWrite:
     source: MaterializationSource
     tags: tuple[tuple[RecordTagRole, int], ...]
 
-    def values(self, rules_revision_id: int, record_id: UUID) -> dict[str, object]:
+    def values(self, rules_revision_id: int, record_id: int) -> dict[str, object]:
         name = self.title.catalogue_name
         return {
             "rules_revision_id": rules_revision_id,
@@ -296,7 +295,7 @@ class PostgresRecordRepository:
         live = (
             await session.execute(
                 select(Record.version_id, Record.category_key)
-                .join(RecordResult, RecordResult.record_id == Record.public_id)
+                .join(RecordResult, RecordResult.record_id == Record.id)
                 .where(Record.build_kind == kind)
                 .distinct()
             )
@@ -305,7 +304,7 @@ class PostgresRecordRepository:
         if build_ids:
             rows = await session.execute(
                 select(RecordMember.build_id, Record.version_id, Record.category_key)
-                .join(Record, Record.public_id == RecordMember.record_id)
+                .join(Record, Record.id == RecordMember.record_id)
                 .where(Record.build_kind == kind, RecordMember.build_id.in_(build_ids))
                 .distinct()
             )
@@ -324,11 +323,11 @@ class PostgresRecordRepository:
         )
         return frozenset(build_id for build_id in builds if build_id is not None)
 
-    async def record_categories(self, record_ids: frozenset[UUID]) -> frozenset[ScopedCategory]:
+    async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]:
         if not record_ids:
             return frozenset()
         rows = await self._session().execute(
-            select(Record.version_id, Record.category_key).where(Record.public_id.in_(record_ids))
+            select(Record.version_id, Record.category_key).where(Record.id.in_(record_ids))
         )
         return frozenset((version_id, key) for version_id, key in rows)
 
@@ -354,7 +353,7 @@ class PostgresRecordRepository:
             raise ServiceUnavailableError(context={"reason": "record_rules_changed"})
         await _advisory_lock(session, f"record-publish:{batch.kind.value}")
         baseline = not await session.scalar(
-            select(exists().where(RecordResult.record_id == Record.public_id, Record.build_kind == batch.kind))
+            select(exists().where(RecordResult.record_id == Record.id, Record.build_kind == batch.kind))
         )
         run = ComputationRun(
             rules_revision_id=batch.rules_revision_id,
@@ -373,10 +372,7 @@ class PostgresRecordRepository:
         existing = await self._results_in(session, batch.kind, batch.categories)
         record_ids = computed.keys() | existing.keys()
         records = (
-            {
-                record.public_id: record
-                for record in await session.scalars(select(Record).where(Record.public_id.in_(record_ids)))
-            }
+            {record.id: record for record in await session.scalars(select(Record).where(Record.id.in_(record_ids)))}
             if record_ids
             else {}
         )
@@ -389,7 +385,7 @@ class PostgresRecordRepository:
         ledger: list[RecordLedgerEntry] = []
         changed = retired = 0
         member_writes: list[dict[str, object]] = []
-        member_deletes: list[tuple[UUID, int]] = []
+        member_deletes: list[tuple[int, int]] = []
         for record_id in sorted(record_ids):
             record = records[record_id]
             if record.input_generation is not None and record.input_generation > batch.input_generation:
@@ -538,13 +534,13 @@ class PostgresRecordRepository:
 
     async def _results_in(
         self, session: AsyncSession, kind: BuildKind, categories: frozenset[ScopedCategory]
-    ) -> dict[UUID, RecordResult]:
+    ) -> dict[int, RecordResult]:
         """Load the current results of the records in `categories`."""
         if not categories:
             return {}
         statement = (
             select(RecordResult, Record.version_id, Record.category_key)
-            .join(Record, Record.public_id == RecordResult.record_id)
+            .join(Record, Record.id == RecordResult.record_id)
             .where(Record.build_kind == kind)
             # Publication compares fingerprints and only ever overwrites the evidence.
             .options(defer(RecordResult.door_evidence))
@@ -594,7 +590,7 @@ class PostgresRecordRepository:
 
     @staticmethod
     async def _write_history(
-        session: AsyncSession, record_id: UUID, definition_id: int, computed: ComputedRecordResult
+        session: AsyncSession, record_id: int, definition_id: int, computed: ComputedRecordResult
     ) -> None:
         candidates_by_id = {candidate.build_id: candidate for candidate in computed.category.candidates}
         chain: list[RecordHolderHistory] = []
@@ -622,7 +618,7 @@ class PostgresRecordRepository:
         statement = (
             select(RecordDefinition, RecordResult)
             .options(selectinload(RecordDefinition.record))
-            .join(Record, Record.public_id == RecordDefinition.record_id)
+            .join(Record, Record.id == RecordDefinition.record_id)
             .join(RecordResult, RecordResult.definition_id == RecordDefinition.id)
             .where(func.jsonb_array_length(RecordResult.gap_reasons["missing"]) > 0)
         )
@@ -637,7 +633,7 @@ class PostgresRecordRepository:
         statement = (
             select(RecordDefinition)
             .options(selectinload(RecordDefinition.record))
-            .join(Record, Record.public_id == RecordDefinition.record_id)
+            .join(Record, Record.id == RecordDefinition.record_id)
             .join(RecordResult, RecordResult.definition_id == RecordDefinition.id)
             .where(RecordDefinition.title_diagnostics != [])
             .order_by(RecordDefinition.id)
@@ -659,7 +655,7 @@ class PostgresRecordRepository:
         """Return a current result by its identifier."""
         return await self._active_record(RecordResult.id == result_id)
 
-    async def get_latest_record(self, record_id: UUID) -> PublishedRecordResult | None:
+    async def get_latest_record(self, record_id: int) -> PublishedRecordResult | None:
         """Return the record's current result, or its retired state."""
         if (current := await self._active_record(RecordResult.record_id == record_id)) is not None:
             return current
@@ -668,8 +664,8 @@ class PostgresRecordRepository:
             await session.execute(
                 select(RecordDefinition, Record.retired_at, _refresh_pending())
                 .options(selectinload(RecordDefinition.record))
-                .join(Record, Record.public_id == RecordDefinition.record_id)
-                .where(Record.public_id == record_id, Record.retired_at.is_not(None))
+                .join(Record, Record.id == RecordDefinition.record_id)
+                .where(Record.id == record_id, Record.retired_at.is_not(None))
                 .order_by(RecordDefinition.id.desc())
                 .limit(1)
             )
@@ -694,7 +690,7 @@ class PostgresRecordRepository:
             retired_at=retired_at.to_stdlib(),
         )
 
-    async def get_record_history(self, record_id: UUID) -> tuple[RecordHolderPeriod, ...]:
+    async def get_record_history(self, record_id: int) -> tuple[RecordHolderPeriod, ...]:
         """Return holder periods in order; builds sharing a period are grouped."""
         rows = await self._session().execute(
             select(
@@ -704,7 +700,7 @@ class PostgresRecordRepository:
                 RecordHolderHistory.metric_snapshot,
                 Record.build_kind,
             )
-            .join(Record, Record.public_id == RecordHolderHistory.record_id)
+            .join(Record, Record.id == RecordHolderHistory.record_id)
             .where(RecordHolderHistory.record_id == record_id)
             .order_by(RecordHolderHistory.held_from, RecordHolderHistory.build_id)
         )
@@ -723,12 +719,12 @@ class PostgresRecordRepository:
             for (held_from, held_until), build_ids in periods.items()
         )
 
-    async def list_ledger(self, record_id: UUID) -> tuple[RecordLedgerState, ...]:
+    async def list_ledger(self, record_id: int) -> tuple[RecordLedgerState, ...]:
         """Return what Squid published for the record, oldest first."""
         rows = await self._session().execute(_ledger_states(record_id).order_by(RecordLedgerEntry.id))
         return tuple(_ledger_state(*row) for row in rows)
 
-    async def get_ledger_state_at(self, record_id: UUID, at: datetime) -> RecordLedgerState | None:
+    async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None:
         """Return the state published as of `at`, or None if the record's ledger starts later."""
         row = (
             await self._session().execute(
@@ -740,19 +736,17 @@ class PostgresRecordRepository:
         ).first()
         return _ledger_state(*row) if row is not None else None
 
-    async def list_siblings(self, record_id: UUID) -> tuple[RecordSibling, ...]:
+    async def list_siblings(self, record_id: int) -> tuple[RecordSibling, ...]:
         """Return the other records of the record's category, with their latest wording."""
         record = aliased(Record)
         rows = await self._session().execute(
             select(RecordDefinition, Record.retired_at)
-            .join(Record, Record.public_id == RecordDefinition.record_id)
+            .join(Record, Record.id == RecordDefinition.record_id)
             .join(record, (record.build_kind == Record.build_kind) & (record.category_key == Record.category_key))
             .options(selectinload(RecordDefinition.record))
-            .where(record.public_id == record_id, Record.public_id != record_id)
-            .distinct(Record.criterion, Record.version_scope, Record.version_id, Record.public_id)
-            .order_by(
-                Record.criterion, Record.version_scope, Record.version_id, Record.public_id, RecordDefinition.id.desc()
-            )
+            .where(record.id == record_id, Record.id != record_id)
+            .distinct(Record.criterion, Record.version_scope, Record.version_id, Record.id)
+            .order_by(Record.criterion, Record.version_scope, Record.version_id, Record.id, RecordDefinition.id.desc())
         )
         return tuple(
             RecordSibling(
@@ -765,7 +759,7 @@ class PostgresRecordRepository:
             for definition, retired_at in rows
         )
 
-    async def stored_record(self, record_id: UUID) -> StoredRecord | None:
+    async def stored_record(self, record_id: int) -> StoredRecord | None:
         session = self._session()
         record = await session.get(Record, record_id)
         if record is None:
@@ -809,9 +803,7 @@ class PostgresRecordRepository:
 
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
         """Count current results."""
-        statement = (
-            select(func.count()).select_from(RecordResult).join(Record, Record.public_id == RecordResult.record_id)
-        )
+        statement = select(func.count()).select_from(RecordResult).join(Record, Record.id == RecordResult.record_id)
         return await self._session().scalar(await self._filtered(statement, filters)) or 0
 
     async def _filtered[S: Select[*tuple[Any, ...]]](self, statement: S, filters: RecordListFilters) -> S:
@@ -847,7 +839,7 @@ class PostgresRecordRepository:
             select(RecordResult, RecordDefinition, _refresh_pending())
             .options(selectinload(RecordDefinition.record))
             .join(RecordDefinition, RecordDefinition.id == RecordResult.definition_id)
-            .join(Record, Record.public_id == RecordResult.record_id)
+            .join(Record, Record.id == RecordResult.record_id)
         )
         return statement if include_evidence else statement.options(defer(RecordResult.door_evidence))
 
@@ -931,7 +923,7 @@ class PostgresRecordRepository:
         keys = (
             await session.execute(
                 select(Record.category_key)
-                .join(RecordDefinition, RecordDefinition.record_id == Record.public_id)
+                .join(RecordDefinition, RecordDefinition.record_id == Record.id)
                 .where(
                     Record.build_kind == kind,
                     RecordDefinition.materialization_source == MaterializationSource.PUBLIC_LOOKUP,
@@ -946,7 +938,7 @@ class PostgresRecordRepository:
                 identities.append(identity)
         return tuple(identities)
 
-    async def definition_record_id(self, definition_id: int) -> UUID | None:
+    async def definition_record_id(self, definition_id: int) -> int | None:
         return await self._session().scalar(
             select(RecordDefinition.record_id).where(RecordDefinition.id == definition_id)
         )
@@ -991,9 +983,9 @@ class PostgresRecordRepository:
             queued += len(definitions)
         return queued
 
-    async def request_record_recompute(self, record_id: UUID) -> bool:
+    async def request_record_recompute(self, record_id: int) -> bool:
         session = self._session()
-        kind = await session.scalar(select(Record.build_kind).where(Record.public_id == record_id))
+        kind = await session.scalar(select(Record.build_kind).where(Record.id == record_id))
         if kind is None:
             return False
         await _enqueue(session, kind, RecomputeTarget.RECORD, "requested", record_id=record_id)
@@ -1197,7 +1189,7 @@ class PostgresRecordRepository:
         # RETURNING enables SQLAlchemy's paged insertmanyvalues path instead of one statement
         # per definition. Passing parameter rows separately keeps large catalogues below bind limits.
         await session.execute(
-            insert(Record).on_conflict_do_nothing(constraint="record_titles_identity_key").returning(Record.public_id),
+            insert(Record).on_conflict_do_nothing(constraint="record_titles_identity_key").returning(Record.id),
             identities,
         )
         categories = await session.scalars(
@@ -1209,7 +1201,7 @@ class PostgresRecordRepository:
                 Record.category_key.in_({write.category_key for write in ordered}),
             )
         )
-        public_ids = {(row.criterion, row.category_key): row.public_id for row in categories}
+        record_ids = {(row.criterion, row.category_key): row.id for row in categories}
         statement = insert(RecordDefinition)
         statement = statement.on_conflict_do_update(
             constraint="title_definitions_identity_key",
@@ -1229,11 +1221,11 @@ class PostgresRecordRepository:
         ).returning(RecordDefinition)
         definitions = await session.scalars(
             statement,
-            [write.values(rules_revision_id, public_ids[write.key]) for write in ordered],
+            [write.values(rules_revision_id, record_ids[write.key]) for write in ordered],
             execution_options={"render_nulls": True},
         )
         by_category = {row.record_id: row for row in definitions}
-        by_key = {key: by_category[public_id] for key, public_id in public_ids.items() if public_id in by_category}
+        by_key = {key: by_category[record_id] for key, record_id in record_ids.items() if record_id in by_category}
         tags = {
             (by_key[write.key].id, tag_role, tag_id): order
             for write in ordered
@@ -1508,7 +1500,7 @@ async def _enqueue(
     target: RecomputeTarget,
     reason: str,
     *,
-    record_id: UUID | None = None,
+    record_id: int | None = None,
 ) -> None:
     """Queue work, merging it into a pending item with the same scope and resetting its claim."""
     match target:
@@ -1571,11 +1563,11 @@ async def _holders_of(session: AsyncSession, result_ids: Sequence[int]) -> dict[
     return {result_id: tuple(build_ids) for result_id, build_ids in holders.items()}
 
 
-def _ledger_states(record_id: UUID) -> Select[RecordLedgerEntry, str, BuildKind]:
+def _ledger_states(record_id: int) -> Select[RecordLedgerEntry, str, BuildKind]:
     return (
         select(RecordLedgerEntry, RecordDefinition.inline_name, Record.build_kind)
         .join(RecordDefinition, RecordDefinition.id == RecordLedgerEntry.definition_id)
-        .join(Record, Record.public_id == RecordLedgerEntry.record_id)
+        .join(Record, Record.id == RecordLedgerEntry.record_id)
         .where(RecordLedgerEntry.record_id == record_id)
     )
 
@@ -1609,8 +1601,8 @@ async def _holder_snapshots_of(
     return holders
 
 
-async def _members_of(session: AsyncSession, record_ids: Sequence[UUID]) -> dict[UUID, frozenset[int]]:
-    members: dict[UUID, set[int]] = defaultdict(set)
+async def _members_of(session: AsyncSession, record_ids: Sequence[int]) -> dict[int, frozenset[int]]:
+    members: dict[int, set[int]] = defaultdict(set)
     for chunk in batched(record_ids, _CATEGORY_FILTER_LIMIT, strict=False):
         rows = await session.execute(
             select(RecordMember.record_id, RecordMember.build_id).where(RecordMember.record_id.in_(chunk))

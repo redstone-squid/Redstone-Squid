@@ -87,7 +87,7 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         )
         records = (
             select(func.count(RecordResult.id))
-            .join(Record, Record.public_id == RecordResult.record_id)
+            .join(Record, Record.id == RecordResult.record_id)
             .where(RecordResult.matches_tag(TagDefinition.id))
             .correlate(TagDefinition)
             .scalar_subquery()

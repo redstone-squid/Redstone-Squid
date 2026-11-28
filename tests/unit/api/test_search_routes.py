@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 from typing import NamedTuple, override
-from uuid import UUID
 
 import pytest
 
@@ -92,7 +91,7 @@ async def test_search_renders_each_resource_kind_and_hydrates_builds() -> None:
                 source_id="42", catalogue_name=catalogue_name("Stale projection title"), status="approved", score=1.5
             ),
             RecordSearchHit(
-                source_id="record:00000000-0000-0000-0000-000000000007",
+                source_id="record:7",
                 catalogue_name=catalogue_name("Smallest 2x2", "all-time"),
                 build_id=42,
                 build_title="A door",
@@ -119,7 +118,7 @@ async def test_search_renders_each_resource_kind_and_hydrates_builds() -> None:
     # The authoritative row wins over the projection snapshot's copy of the same facts.
     assert build_item.build.catalogue_name.formal.first_line != "Stale projection title"
     assert build_item.build.id == 42
-    assert record_item.record.record_id == UUID(int=7)
+    assert record_item.record.record_id == 7
     assert metadata_item.metadata.id == "tag:3"
     assert result.total == 9
     assert result.next is not None
@@ -128,7 +127,7 @@ async def test_search_renders_each_resource_kind_and_hydrates_builds() -> None:
 
 async def test_grouped_api_returns_record_context_and_origin() -> None:
     record = RecordSearchHit(
-        "record:00000000-0000-0000-0000-000000000007",
+        "record:7",
         catalogue_name("Smallest door"),
         42,
         "Seamless door",
@@ -142,7 +141,7 @@ async def test_grouped_api_returns_record_context_and_origin() -> None:
         catalogue_name("Stale title"),
         "approved",
         records=(record,),
-        matches=(SearchMatch("record", "record:00000000-0000-0000-0000-000000000007", ("full_text",)),),
+        matches=(SearchMatch("record", "record:7", ("full_text",)),),
         evidence=SearchEvidence((FieldMatch("title", "Stale title", ((0, 5),)),)),
     )
     graph = fakes(SearchPage((hit,), total=1, next=None, prev=None), [indexed_build()])

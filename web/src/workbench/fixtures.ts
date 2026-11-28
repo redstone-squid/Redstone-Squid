@@ -138,7 +138,7 @@ function record(
   return {
     result_id: id,
     definition_id: id,
-    record_id: `story-record-${id}`,
+    record_id: id,
     catalogue_name: fixtureName(title),
     criterion: "fastest",
     build_kind: "door",
@@ -160,11 +160,11 @@ function record(
 export function recordFixtures(): PublicRecordSummary[] {
   return [
     record(1, m.storyFastestFlushDoor(), {
-      record_id: "fastest-3x3-flush",
+      record_id: 901,
       catalogue_name: fixtureName(m.storyFastestFlushDoor(), m.storyFullFlushSeamless()),
     }),
     record(2, m.storySmallestIris(), {
-      record_id: "smallest-iris",
+      record_id: 902,
       criterion: "smallest",
       version_scope: "up_to_date",
       status: "unresolved",
@@ -181,7 +181,7 @@ export function recordTableFixtures(): PublicRecordSummary[] {
   return [
     ...recordFixtures(),
     record(3, m.storySmallestExtender(), {
-      record_id: "smallest-extender",
+      record_id: 903,
       criterion: "smallest",
       build_kind: "extender",
       holder_build_ids: [3],
@@ -189,7 +189,7 @@ export function recordTableFixtures(): PublicRecordSummary[] {
       holder_since: "2025-06-10T00:00:00Z",
     }),
     record(4, m.storyFirstIris(), {
-      record_id: "first-iris",
+      record_id: 904,
       criterion: "first",
       build_kind: "entrance",
       holder_build_ids: [],
@@ -311,14 +311,14 @@ export function recordDetailScenarios() {
       history: history(),
       siblings: [
         {
-          record_id: "smallest-3x3-flush",
+          record_id: 905,
           catalogue_name: fixtureName(m.storySmallestFlushDoor()),
           criterion: "smallest",
           version_scope: "all_time",
           retired: false,
         },
         {
-          record_id: "fastest-3x3-flush-current",
+          record_id: 906,
           catalogue_name: fixtureName(title),
           criterion: "fastest",
           version_scope: "up_to_date",
@@ -371,8 +371,8 @@ export function creatorFixtures() {
       { year: 2025, count: 1 },
     ],
     records_held: [
-      { id: "fastest-3x3-flush", catalogue_name: fixtureName(m.storyFastestFlushDoor()) },
-      { id: "smallest-iris", catalogue_name: fixtureName(m.storySmallestIris()) },
+      { id: 901, catalogue_name: fixtureName(m.storyFastestFlushDoor()) },
+      { id: 902, catalogue_name: fixtureName(m.storySmallestIris()) },
     ],
     records_ever: 4,
   };
@@ -435,7 +435,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       approved_at: "2026-01-14T00:00:00Z",
       records_held: [
         {
-          record_id: "fastest-3x3-flush",
+          record_id: 901,
           catalogue_name: fixtureName(m.storyFastestFlushDoor()),
           criterion: "fastest",
           version_scope: "all_time",
@@ -444,7 +444,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       ],
       records_former: [
         {
-          record_id: "smallest-iris",
+          record_id: 902,
           catalogue_name: fixtureName(m.storySmallestIris()),
           criterion: "smallest",
           version_scope: "up_to_date",

@@ -318,7 +318,7 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
                 session.add(record)
                 await session.flush()
                 definition = RecordDefinition(
-                    record_id=record.public_id,
+                    record_id=record.id,
                     rules_revision_id=rules.id,
                     first_line="Smallest",
                     inline_name="Smallest",
@@ -326,12 +326,10 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
                 )
                 session.add(definition)
                 await session.flush()
-                result = RecordResult(
-                    record_id=record.public_id, run_id=run.id, definition_id=definition.id, fingerprint=""
-                )
+                result = RecordResult(record_id=record.id, run_id=run.id, definition_id=definition.id, fingerprint="")
                 session.add(result)
                 await session.flush()
-                result_ids.append(f"record:{record.public_id}")
+                result_ids.append(f"record:{record.id}")
     await _refresh(migrated_session_factory)
 
     service = SearchService(

@@ -3,16 +3,17 @@ import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { load } from "@/server/api";
+import { ApiError } from "@/api-client/api-error";
 
-const record = await load(
-  recordsGet({ client: Astro.locals.api, path: { record_id: Astro.params.id ?? "" } }),
-);
+const id = Number(Astro.params.id);
+if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const record = await load(recordsGet({ client: Astro.locals.api, path: { record_id: id } }));
 ---
 
 <CatalogueLayout
   title={record.catalogue_name.inline}
   description={record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line}
-  canonicalPath={`/records/${record.record_id}`}
+  canonicalPath={`/records/${String(record.record_id)}`}
 >
   <RecordDetail {record} />
 </CatalogueLayout>

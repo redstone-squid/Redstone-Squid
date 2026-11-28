@@ -579,7 +579,7 @@ class TestTypedNotFound:
         assert problem["context"] == {"account_id": str(CREATOR_PUBLIC_ID)}
 
     def test_a_missing_record_names_its_identifier(self, client: TestClient) -> None:
-        record_id = "00000000-0000-0000-0000-000000000077"
+        record_id = 77
         response = client.get(f"/v1/records/{record_id}")
 
         assert response.status_code == 404

@@ -27,6 +27,8 @@ from squid.core.notifications.models import (
     NotificationSubscription,
 )
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.models import Record
 from squid.core.settings.models import RuntimeSettingChange, ServerSetting
 from squid.core.submissions.domain import SubmissionOrigin
 from squid.core.submissions.models.entities import SubmissionDraft
@@ -234,9 +236,17 @@ async def test_record_key_merge_replay_and_stale_delivery_completion_are_idempot
                 NotificationProfile(account_id=absorbed.id, web_enabled=True, dm_enabled=True),
             ]
         )
+        record = Record(
+            criterion=RecordCriterion.FASTEST,
+            build_kind=BuildKind.DOOR,
+            version_scope=VersionScope.ALL_TIME,
+            category_key="account-merge-test",
+        )
+        session.add(record)
+        await session.flush()
         event = DomainEvent(event_type="record_run.activated", aggregate_kind="record_run", aggregate_id=5)
         survivor_follow, absorbed_follow = [
-            NotificationSubscription(account_id=account_id, kind=SubscriptionKind.RECORD, subject_id=uuid.UUID(int=42))
+            NotificationSubscription(account_id=account_id, kind=SubscriptionKind.RECORD, record_id=record.id)
             for account_id in (survivor.id, absorbed.id)
         ]
         session.add_all([event, survivor_follow, absorbed_follow])
@@ -349,8 +359,8 @@ async def test_core_conflict_statements_collapse_claim_vote_and_subscription_col
     absorbed = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     assert survivor.id is not None
     assert absorbed.id is not None
-    subject_id = uuid.UUID("f0000000-0000-4000-8000-000000000002")
-    disabled_subject_id = uuid.UUID("f0000000-0000-4000-8000-000000000003")
+    creator_id = uuid.UUID("f0000000-0000-4000-8000-000000000002")
+    disabled_creator_id = uuid.UUID("f0000000-0000-4000-8000-000000000003")
     resolved_at = Instant.now()
     record_filter: dict[str, object] = {"build_kinds": ["door"]}
     async with build_edit_session(migrated_session_factory) as session:
@@ -424,23 +434,23 @@ async def test_core_conflict_statements_collapse_claim_vote_and_subscription_col
                 NotificationSubscription(
                     account_id=survivor.id,
                     kind=SubscriptionKind.CREATOR,
-                    subject_id=subject_id,
+                    creator_id=creator_id,
                 ),
                 NotificationSubscription(
                     account_id=absorbed.id,
                     kind=SubscriptionKind.CREATOR,
-                    subject_id=subject_id,
+                    creator_id=creator_id,
                 ),
                 NotificationSubscription(
                     account_id=survivor.id,
                     kind=SubscriptionKind.CREATOR,
-                    subject_id=disabled_subject_id,
+                    creator_id=disabled_creator_id,
                     enabled=False,
                 ),
                 NotificationSubscription(
                     account_id=absorbed.id,
                     kind=SubscriptionKind.CREATOR,
-                    subject_id=disabled_subject_id,
+                    creator_id=disabled_creator_id,
                     enabled=False,
                 ),
                 NotificationSubscription(
@@ -469,7 +479,8 @@ async def test_core_conflict_statements_collapse_claim_vote_and_subscription_col
                     select(
                         NotificationSubscription.account_id,
                         NotificationSubscription.kind,
-                        NotificationSubscription.subject_id,
+                        NotificationSubscription.creator_id,
+                        NotificationSubscription.record_id,
                         NotificationSubscription.record_filter,
                         NotificationSubscription.enabled,
                     ).order_by(NotificationSubscription.id)
@@ -493,7 +504,8 @@ async def test_core_conflict_statements_collapse_claim_vote_and_subscription_col
     record_subscription = next(
         subscription for subscription in subscriptions if subscription.kind is SubscriptionKind.RECORD_FILTER
     )
-    assert record_subscription.subject_id is None
+    assert record_subscription.creator_id is None
+    assert record_subscription.record_id is None
     assert record_subscription.record_filter == RecordSubscriptionFilter.from_dict(record_filter)
 
 

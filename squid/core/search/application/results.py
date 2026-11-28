@@ -13,7 +13,7 @@ from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, S
 
 @dataclass(frozen=True, slots=True)
 class RecordSearchHit:
-    """A record search result. `source_id` is `record:<public ID>`."""
+    """A record search result. `source_id` is `record:<record ID>`."""
 
     source_id: str
     catalogue_name: CatalogueName
@@ -33,6 +33,10 @@ class RecordSearchHit:
     retired: bool = False
     """A retired record has no competitors and no holders; only a `record_state` query finds it."""
     resource_kind: Literal["record"] = field(default="record", init=False)
+
+    @property
+    def record_id(self) -> int:
+        return int(self.source_id.removeprefix("record:"))
 
 
 @dataclass(frozen=True, slots=True)

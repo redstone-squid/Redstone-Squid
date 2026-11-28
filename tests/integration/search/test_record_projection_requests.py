@@ -1,7 +1,6 @@
-"""Record changes queue each affected record once, by its public ID."""
+"""Record changes queue each affected record once, by its ID."""
 
 from dataclasses import dataclass
-from uuid import UUID
 
 import pytest
 from sqlalchemy import delete, func, select, update
@@ -52,7 +51,7 @@ async def _queued(sessions: async_sessionmaker[AsyncSession]) -> set[tuple[str, 
 class HeldRecords:
     """Two indexed records whose results share one holder."""
 
-    records: tuple[UUID, UUID]
+    records: tuple[int, int]
     results: tuple[int, int]
     build_id: int
 
@@ -78,7 +77,7 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
         run = ComputationRun(rules_revision_id=rules.id, build_kind=BuildKind.DOOR, input_generation=1)
         session.add(run)
         await session.flush()
-        records: list[UUID] = []
+        records: list[int] = []
         results: list[int] = []
         for key in ("door:door|2x2|t[]|Door:r[]:p[]", "door:door|3x3|t[]|Door:r[]:p[]"):
             record = Record(
@@ -90,7 +89,7 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
             session.add(record)
             await session.flush()
             definition = RecordDefinition(
-                record_id=record.public_id,
+                record_id=record.id,
                 rules_revision_id=rules.id,
                 first_line="Smallest",
                 inline_name="Smallest",
@@ -98,13 +97,11 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
             )
             session.add(definition)
             await session.flush()
-            result = RecordResult(
-                record_id=record.public_id, run_id=run.id, definition_id=definition.id, fingerprint=""
-            )
+            result = RecordResult(record_id=record.id, run_id=run.id, definition_id=definition.id, fingerprint="")
             session.add(result)
             await session.flush()
             session.add(RecordHolder(result_id=result.id, build_id=build.id, rank=1, metric_snapshot={}, title="Door"))
-            records.append(record.public_id)
+            records.append(record.id)
             results.append(result.id)
     await _refresh(migrated_session_factory)
     return HeldRecords((records[0], records[1]), (results[0], results[1]), build.id)
@@ -145,7 +142,7 @@ async def test_a_retired_record_stays_searchable(
 ) -> None:
     first, second = held.records
     async with migrated_session_factory.begin() as session:
-        await session.execute(update(Record).where(Record.public_id == first).values(retired_at=Instant.now()))
+        await session.execute(update(Record).where(Record.id == first).values(retired_at=Instant.now()))
         await session.execute(delete(RecordResult).where(RecordResult.id == held.results[0]))
     await _refresh(migrated_session_factory)
 

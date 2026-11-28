@@ -57,7 +57,7 @@ def published_record(*holder_build_ids: int) -> PublishedRecordResult:
     return PublishedRecordResult(
         result_id=7,
         definition_id=3,
-        record_id=UUID("22222222-2222-2222-2222-222222222222"),
+        record_id=2222,
         catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
         criterion=RecordCriterion.FASTEST,
         build_kind=BuildKind.DOOR,
@@ -72,10 +72,10 @@ class PublicRecordFake(PublicRecordQueryService):
     def __init__(self, record: PublishedRecordResult, builds: list[Build]) -> None:
         self.record = record
         self.builds = tuple(PublicBuildSummary.from_build(build) for build in builds)
-        self.requests: list[UUID] = []
+        self.requests: list[int] = []
 
     @override
-    async def get(self, record_id: UUID, *, context: ActingContext) -> PublicRecordDetail | None:
+    async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
         self.requests.append(record_id)
         if record_id != self.record.record_id:
             return None

@@ -20,7 +20,6 @@ from squid.core.notifications.domain import (
     NotificationPreferences,
     NotifiedBuild,
     PendingNotificationDelivery,
-    RecordSubscriptionFilter,
     SubscriptionKind,
     SubscriptionTarget,
 )
@@ -51,9 +50,9 @@ class FollowedSubject:
         """The site path of the followed creator or record."""
         match self.subscription.kind:
             case SubscriptionKind.CREATOR if self.label is not None:
-                return f"/accounts/{self.subscription.subject_id}"
+                return f"/accounts/{self.subscription.creator_id}"
             case SubscriptionKind.RECORD:
-                return f"/records/{self.subscription.subject_id}"
+                return f"/records/{self.subscription.record_id}"
             case _:
                 return None
 
@@ -61,7 +60,8 @@ class FollowedSubject:
 @dataclass(frozen=True, slots=True)
 class SubscriptionListFilters:
     kinds: tuple[SubscriptionKind, ...]
-    subject_ids: tuple[UUID, ...]
+    creator_ids: tuple[UUID, ...] = ()
+    record_ids: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +76,8 @@ class NotificationEditorSnapshot:
             follow
             for follow in self.follows
             if all(follow.subscription.kind is kind for kind in filters.kinds)
-            and all(follow.subscription.subject_id == subject for subject in filters.subject_ids)
+            and all(follow.subscription.creator_id == creator for creator in filters.creator_ids)
+            and all(follow.subscription.record_id == record for record in filters.record_ids)
         ]
         return sort.page(
             follows,
@@ -225,21 +226,13 @@ class NotificationService:
 
     @application_operation
     async def subscription_snapshot(
-        self,
-        *,
-        context: ActingContext,
-        kind: SubscriptionKind,
-        subject_id: UUID | None,
-        record_filter: RecordSubscriptionFilter | None,
+        self, target: SubscriptionTarget, *, context: ActingContext
     ) -> tuple[FollowedSubject | None, int]:
         """Find a stable follow identity, including one disabled since a lost creation response."""
         account_id = await self._reader_account(context)
         async with self._uow_factory() as uow:
             revision = await uow.notifications.lock_settings(account_id)
-            row = await uow.notifications.matching_subscription(
-                account_id,
-                SubscriptionTarget(kind, subject_id, record_filter),
-            )
+            row = await uow.notifications.matching_subscription(account_id, target)
             return (None if row is None else (await self._describe(uow, (row,)))[0]), revision
 
     @application_operation

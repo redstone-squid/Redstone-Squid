@@ -89,7 +89,7 @@
   {captionHidden}
   {columns}
   rows={records}
-  getRowId={(record) => record.record_id}
+  getRowId={(record) => String(record.record_id)}
   rowHref={(record) => recordHref(record.record_id)}
   {sort}
   {sortHref}

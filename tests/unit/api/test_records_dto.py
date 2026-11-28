@@ -4,7 +4,6 @@ from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import create_autospec
-from uuid import UUID
 
 import httpx
 import pytest
@@ -54,7 +53,7 @@ from tests.support.catalogue import catalogue_name
 _RECORD = PublishedRecordResult(
     result_id=7,
     definition_id=3,
-    record_id=UUID("22222222-2222-2222-2222-222222222222"),
+    record_id=2222,
     catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
     criterion=RecordCriterion.FASTEST,
     build_kind=BuildKind.DOOR,
@@ -68,7 +67,7 @@ _RECORD = PublishedRecordResult(
 _RECORD_JSON = {
     "result_id": 7,
     "definition_id": 3,
-    "record_id": "22222222-2222-2222-2222-222222222222",
+    "record_id": 2222,
     "catalogue_name": asdict(catalogue_name("Fastest 2x3 door", "All versions")),
     "criterion": RecordCriterion.FASTEST.value,
     "build_kind": BuildKind.DOOR.value,
@@ -216,7 +215,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
         replace(_RECORD, door_evidence=evidence), {holder.id: holder}
     )
     handler = get(
-        "/records/{record_id:uuid}",
+        "/records/{record_id:int}",
         dependencies={
             "records": Provide(lambda: records, sync_to_thread=False),
             "services": Provide(lambda: None, sync_to_thread=False),

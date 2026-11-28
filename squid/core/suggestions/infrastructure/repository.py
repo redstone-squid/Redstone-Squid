@@ -132,7 +132,7 @@ class PostgresSuggestionRepository:
         """
         statement = (
             select(RecordDefinition.id, RecordDefinition.inline_name.label("title"), Record.build_kind)
-            .join(Record, Record.public_id == RecordDefinition.record_id)
+            .join(Record, Record.id == RecordDefinition.record_id)
             .where(Record.version_scope == VersionScope.ALL_TIME)
         )
         terms = query.strip()
@@ -279,7 +279,7 @@ class PostgresSuggestionRepository:
         return [value for value in (await session.scalars(statement)).all() if value is not None]
 
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
-        """Return record title UUIDs with the newest definition's readable title.
+        """Return record IDs with the newest definition's readable title.
 
         The highest definition ID supplies the inline name. Record titles
         without a definition are omitted.
@@ -290,14 +290,14 @@ class PostgresSuggestionRepository:
             .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
             .subquery()
         )
-        statement = select(Record.public_id, latest.c.title).join(latest, latest.c.record_id == Record.public_id)
+        statement = select(Record.id, latest.c.title).join(latest, latest.c.record_id == Record.id)
         terms = query.strip()
         if terms:
             statement = statement.where(latest.c.title.ilike(f"%{terms}%"))
-        statement = statement.order_by(latest.c.title, Record.public_id).limit(limit)
+        statement = statement.order_by(latest.c.title, Record.id).limit(limit)
         session = self._session()
         rows = (await session.execute(statement)).all()
-        return [(str(row.public_id), row.title) for row in rows]
+        return [(str(row.id), row.title) for row in rows]
 
     async def creators(self, query: str, *, limit: int) -> Sequence[str]:
         """Return names used on approved builds."""

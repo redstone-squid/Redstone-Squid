@@ -1,4 +1,3 @@
-import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -121,8 +120,8 @@ class FakeRuns:
         self.batches: list[ComputationBatch] = []
         self.requested: dict[BuildKind, list[CategoryIdentity]] = {}
         self.requested_titles: dict[str, dict[RecordCriterion, FormattedTitle]] = {}
-        self.definition_records: dict[int, uuid.UUID] = {}
-        self.record_requests: list[uuid.UUID] = []
+        self.definition_records: dict[int, int] = {}
+        self.record_requests: list[int] = []
         self.gap_rows: tuple[RecordGap, ...] = ()
         self.title_gap_rows: tuple[RecordNameDiagnostic, ...] = ()
         self.queued: tuple[RecomputeLease, ...] = ()
@@ -130,7 +129,7 @@ class FakeRuns:
         self.failed: tuple[BuildKind | None, str] | None = None
         self.current_version_id: int | None = None
         self.published_records: dict[int, PublishedRecordResult] = {}
-        self.history: dict[uuid.UUID, tuple[RecordHolderPeriod, ...]] = {}
+        self.history: dict[int, tuple[RecordHolderPeriod, ...]] = {}
 
     async def active_rules_revision_id(self) -> int:
         return 7
@@ -150,7 +149,7 @@ class FakeRuns:
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
         return frozenset()
 
-    async def record_categories(self, record_ids: frozenset[uuid.UUID]) -> frozenset[ScopedCategory]:
+    async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]:
         return frozenset()
 
     async def publish(self, batch: ComputationBatch) -> RebuildSummary:
@@ -166,22 +165,22 @@ class FakeRuns:
     async def get_published_record(self, result_id: int) -> PublishedRecordResult | None:
         return self.published_records.get(result_id)
 
-    async def get_latest_record(self, record_id: uuid.UUID) -> PublishedRecordResult | None:
+    async def get_latest_record(self, record_id: int) -> PublishedRecordResult | None:
         return next((result for result in self.published_records.values() if result.record_id == record_id), None)
 
-    async def get_record_history(self, record_id: uuid.UUID) -> tuple[RecordHolderPeriod, ...]:
+    async def get_record_history(self, record_id: int) -> tuple[RecordHolderPeriod, ...]:
         return self.history.get(record_id, ())
 
-    async def list_ledger(self, record_id: uuid.UUID) -> tuple[RecordLedgerState, ...]:
+    async def list_ledger(self, record_id: int) -> tuple[RecordLedgerState, ...]:
         return ()
 
-    async def get_ledger_state_at(self, record_id: uuid.UUID, at: datetime) -> RecordLedgerState | None:
+    async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None:
         return None
 
-    async def list_siblings(self, record_id: uuid.UUID) -> tuple[RecordSibling, ...]:
+    async def list_siblings(self, record_id: int) -> tuple[RecordSibling, ...]:
         return ()
 
-    async def stored_record(self, record_id: uuid.UUID) -> StoredRecord | None:
+    async def stored_record(self, record_id: int) -> StoredRecord | None:
         return None
 
     async def list_published_records(
@@ -215,7 +214,7 @@ class FakeRuns:
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
         return tuple(self.requested.get(kind, ()))
 
-    async def definition_record_id(self, definition_id: int) -> uuid.UUID | None:
+    async def definition_record_id(self, definition_id: int) -> int | None:
         return self.definition_records.get(definition_id)
 
     async def save_requested_category(
@@ -229,7 +228,7 @@ class FakeRuns:
         self.requested_titles[category.key] = dict(titles)
         return len(titles)
 
-    async def request_record_recompute(self, record_id: uuid.UUID) -> bool:
+    async def request_record_recompute(self, record_id: int) -> bool:
         self.record_requests.append(record_id)
         return True
 
@@ -300,7 +299,7 @@ def _published_record(*holder_build_ids: int) -> PublishedRecordResult:
     return PublishedRecordResult(
         result_id=7,
         definition_id=3,
-        record_id=uuid.UUID("22222222-2222-2222-2222-222222222222"),
+        record_id=2222,
         catalogue_name=catalogue_name("Fastest 2x3 door"),
         criterion=RecordCriterion.FASTEST,
         build_kind=BuildKind.DOOR,
@@ -563,7 +562,7 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
 @pytest.mark.asyncio
 async def test_definition_recompute_queues_the_record_it_names() -> None:
     runs = FakeRuns()
-    record_id = uuid.UUID(int=42)
+    record_id = 42
     runs.definition_records[42] = record_id
     service = RecordService(
         RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(()), runs)),
@@ -658,7 +657,7 @@ async def test_public_record_query_rejects_unavailable_holder() -> None:
         await service.get(runs.published_records[7].record_id, context=ActingContext.direct(AnonymousActor()))
 
     assert exc_info.value.context == {
-        "record_id": str(runs.published_records[7].record_id),
+        "record_id": runs.published_records[7].record_id,
         "unavailable_holder_build_ids": [42],
     }
 
@@ -696,7 +695,7 @@ async def test_public_record_query_rejects_a_current_result_without_holders() ->
 async def test_public_record_query_returns_none_for_unknown_record() -> None:
     service = PublicRecordQueryService(FakePublicBuilds(()), uow_factory=lambda: RecordQueryScope(FakeRuns()))
 
-    assert await service.get(uuid.UUID(int=999), context=ActingContext.direct(AnonymousActor())) is None
+    assert await service.get(999, context=ActingContext.direct(AnonymousActor())) is None
 
 
 @pytest.mark.asyncio
@@ -1116,7 +1115,7 @@ async def test_record_inspection_rejects_callers_outside_the_credential_ceiling_
     with pytest.raises(PermissionDeniedError):
         await service.request_definition_recompute(1, context=context)
     with pytest.raises(PermissionDeniedError):
-        await service.inspect(uuid.UUID(int=1), context=context)
+        await service.inspect(1, context=context)
     with pytest.raises(PermissionDeniedError):
         await service.lookup_or_materialize(
             RecordLookupRequest(kind=BuildKind.DOOR, base_key="door", restriction_ids=frozenset()), context=context

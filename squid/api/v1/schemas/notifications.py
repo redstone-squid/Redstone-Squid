@@ -9,9 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from squid.api.pagination import PageAnchor
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.errors import ValidationError
 from squid.core.notifications import NotificationPreferences, RecordSubscriptionFilter, SubscriptionKind, TagPredicate
 from squid.core.notifications.application import FollowedSubject, Inbox, InboxEntry
-from squid.core.notifications.domain import NotificationKind, NotifiedBuild, NotifiedRecord
+from squid.core.notifications.domain import NotificationKind, NotifiedBuild, NotifiedRecord, SubscriptionTarget
 
 
 class NotificationPreferencesDetail(BaseModel):
@@ -88,27 +89,29 @@ class RecordFilterInput(BaseModel):
 class NotificationSubscriptionCreate(BaseModel):
     """A subscription to a creator, a record, or a record filter.
 
-    Creator and record subscriptions require subject_id and forbid filter.
-    Record-filter subscriptions require filter and forbid subject_id.
+    Each kind requires its own subject and forbids the others: creator_id for a
+    creator, record_id for a record, and filter for a record filter.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     kind: SubscriptionKind
-    subject_id: UUID | None = None
+    creator_id: UUID | None = None
+    record_id: int | None = None
     filter: RecordFilterInput | None = None
 
     @model_validator(mode="after")
     def validate_shape(self) -> Self:
-        if self.kind is SubscriptionKind.RECORD_FILTER:
-            if self.subject_id is not None or self.filter is None:
-                msg = "record_filter requires filter and forbids subject_id"
-                raise ValueError(msg)
-            self.filter.to_domain()
-        elif self.subject_id is None or self.filter is not None:
-            msg = "creator and record require subject_id and forbid filter"
-            raise ValueError(msg)
+        try:
+            self.to_target()
+        except ValidationError as error:
+            raise ValueError(str(error)) from error
         return self
+
+    def to_target(self) -> SubscriptionTarget:
+        return SubscriptionTarget(
+            self.kind, self.creator_id, self.record_id, None if self.filter is None else self.filter.to_domain()
+        )
 
 
 class NotificationSubscriptionDetail(BaseModel):
@@ -122,7 +125,8 @@ class NotificationSubscriptionDetail(BaseModel):
 
     id: int
     kind: SubscriptionKind
-    subject_id: UUID | None
+    creator_id: UUID | None
+    record_id: int | None
     filter: dict[str, object] | None
     subject_label: str | None
     subject_href: str | None
@@ -137,7 +141,8 @@ class NotificationSubscriptionDetail(BaseModel):
         return cls(
             id=subscription.id,
             kind=subscription.kind,
-            subject_id=subscription.subject_id,
+            creator_id=subscription.creator_id,
+            record_id=subscription.record_id,
             filter=criteria_filter,
             subject_label=follow.label,
             subject_href=follow.href,
@@ -172,7 +177,7 @@ class NotifiedRecordDetail(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    id: UUID
+    id: int
     catalogue_name: CatalogueName | None
     historical_label: str | None
 

@@ -285,7 +285,7 @@
       {/each}
       <RecordRow
         record={{
-          record_id: "retired",
+          record_id: 907,
           catalogue_name: {
             formal: { first_line: m.storyFirstIris(), second_line: null },
             inline: m.storyFirstIris(),

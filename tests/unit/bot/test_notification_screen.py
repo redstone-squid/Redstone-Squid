@@ -16,7 +16,6 @@ from squid.core.notifications import (
     InboxVisibility,
     NotificationPreferences,
     NotificationService,
-    RecordSubscriptionFilter,
     SubscriptionKind,
 )
 from squid.core.notifications.application import FollowedSubject, Inbox, InboxEntry, NotificationEditorSnapshot
@@ -27,6 +26,7 @@ from squid.core.notifications.domain import (
     NotificationMessage,
     NotifiedBuild,
     NotifiedRecord,
+    SubscriptionTarget,
 )
 from squid.core.notifications.models import NotificationSubscription
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -40,18 +40,10 @@ from tests.support.catalogue import catalogue_name
 from tests.support.notification_edits import NotificationEditRecorder
 
 
-@dataclass(frozen=True)
-class SubscribeCall:
-    account_id: int
-    kind: SubscriptionKind
-    subject_id: UUID | None
-    record_filter: RecordSubscriptionFilter | None
-
-
 class NotificationRecorder(NotificationService):
     def __init__(self) -> None:
         self.subscription_reads = 0
-        self.subscribe_calls: list[SubscribeCall] = []
+        self.subscribe_calls: list[tuple[int, SubscriptionTarget]] = []
         self.inbox_reads: list[Actor] = []
         self.read_changes: list[tuple[int, int, bool, InboxVisibility]] = []
 
@@ -75,21 +67,15 @@ class NotificationRecorder(NotificationService):
     async def set_preferences(self, account_id: int, *, web_enabled: bool, dm_enabled: bool) -> NotificationPreferences:
         return NotificationPreferences(account_id, web_enabled=web_enabled, dm_enabled=dm_enabled)
 
-    async def subscribe(
-        self,
-        account_id: int,
-        *,
-        kind: SubscriptionKind,
-        subject_id: UUID | None = None,
-        record_filter: RecordSubscriptionFilter | None = None,
-    ) -> NotificationSubscription:
-        self.subscribe_calls.append(SubscribeCall(account_id, kind, subject_id, record_filter))
+    async def subscribe(self, account_id: int, target: SubscriptionTarget) -> NotificationSubscription:
+        self.subscribe_calls.append((account_id, target))
         return NotificationSubscription(
             id=1,
             account_id=account_id,
-            kind=kind,
-            subject_id=subject_id,
-            record_filter=record_filter,
+            kind=target.kind,
+            creator_id=target.creator_id,
+            record_id=target.record_id,
+            record_filter=target.record_filter,
             created_at=Instant.now(),
         )
 
@@ -183,7 +169,9 @@ async def test_following_a_creator_refreshes_the_subscription_browser() -> None:
             Suggestion(str(creator), "Builder"),
         )
 
-    assert harness.notifications.subscribe_calls == [SubscribeCall(7, SubscriptionKind.CREATOR, creator, None)]
+    assert harness.notifications.subscribe_calls == [
+        (7, SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=creator))
+    ]
     assert harness.notifications.subscription_reads == 2
     assert len(responder.notices) == 1
 
@@ -208,7 +196,7 @@ async def test_following_a_record_filter_uses_typed_tag_input() -> None:
             responder=responder,
         )
 
-    call = harness.notifications.subscribe_calls[-1]
+    _, call = harness.notifications.subscribe_calls[-1]
     assert call.kind is SubscriptionKind.RECORD_FILTER
     assert call.record_filter is not None
     record_filter = call.record_filter
@@ -307,7 +295,7 @@ async def test_follows_after_the_first_page_can_be_selected_and_named() -> None:
                 id=index,
                 account_id=7,
                 kind=SubscriptionKind.CREATOR,
-                subject_id=UUID(int=index),
+                creator_id=UUID(int=index),
                 created_at=Instant.now(),
             ),
             "Last builder" if index == 31 else None,
@@ -348,7 +336,7 @@ async def test_tag_filter_keeps_false_and_zero_as_exact_values(
     controls.filter_tag_type = value_type
     with sl.runtime.transaction():
         await submit(controls, "follow-filter", {"tag_value": value}, responder=RecordingResponder())
-    saved = harness.notifications.subscribe_calls[-1].record_filter
+    saved = harness.notifications.subscribe_calls[-1][1].record_filter
     assert saved is not None
     assert saved.tags[0].operator == "exact"
     assert saved.tags[0].value == value
@@ -376,7 +364,7 @@ async def test_inbox_hides_action_for_notification_without_a_build() -> None:
     screen = make_screen().screen
     await screen.on_load()
     retired = NotificationMessage(
-        NotificationKind.RECORD_RETIRED, records=(NotifiedRecord(UUID(int=1), catalogue_name("Fastest")),)
+        NotificationKind.RECORD_RETIRED, records=(NotifiedRecord(1, catalogue_name("Fastest")),)
     )
     screen.inbox._inbox = (replace(screen.inbox._inbox[0], message=retired),)
     await choose(screen.inbox, "inbox", "3")
