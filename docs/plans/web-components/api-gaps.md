@@ -39,6 +39,7 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
 79. **Public proposer on tag proposals (X3).** Tag proposals return `created_by_account_id` as an internal integer, against item 54. Return a public proposer summary.
 80. **Claim detail (X4).** `CreditClaimDetail` carries only IDs. Add the claimant, their identities, build titles and current credit owners.
+81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
 
 ## Finished
 

@@ -27,17 +27,16 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 **P2. Search `/search?q=&scope=&sort=&view=&offset=`**
 - *Goal:* answer a precise question, such as "flush 3x3 doors under 10 ticks", across builds and records.
-- *Layout:* title with a help link; the query box across the full width; filter chips; scope tabs (all, builds, records) with counts. In the builds and records scopes a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
+- *Layout:* title with a help link; the query box across the full width; filter chips; tabs (All, Builds, Records) with counts. Builds is P4: the tab links to `/builds` with the query carried over, so each view has one address. In the records scope a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
 - *Needs:*
   - Autocomplete while typing (JS). A rejected query shows its message under the box, marked at `context.position`, with each suggestion as a link that applies it.
   - Chips come from `filters`; each links to its `without` query.
   - The all scope groups by build (`group_by_build`): a build and its matching records are one card ("Holds 3 matching records"). Tag and creator hits are a "Did you mean" row linking to P12 and P17, not a tab: they are lookups, not results.
-  - A curated panel, not one control per field; rare fields are what the query language is for. Builds: kind, door opening size, opening time and build width as ranges with histograms, restrictions and types, version, creator. Records: kind, criterion, version scope (all-time default), restrictions and types, door size. Controls write query clauses; the histogram ranges use `*_min`/`*_max`.
+  - A curated panel, not one control per field; rare fields are what the query language is for. Records: kind, criterion, version scope (all-time default), restrictions and types, door size. Controls write query clauses.
   - Sort: relevance when the query has free text, otherwise newest, plus the scope's sortable fields.
-  - Builds: cards, or a table with fixed columns. Records: a table with `metric` columns and the title pinned. No column hiding.
+  - Records: a table with `metric` columns and the title pinned. No column hiding.
   - Build and tag hits highlight matched text. "Download results" (CSV, JSON) in the toolbar.
-- *States:* a blank query in the all scope shows example queries and a link to P3; in builds or records scope it lists everything. A tab whose count is null shows no count. No results: echo the query, and offer removing the last chip, the all scope, and P3.
-- No "Notify me about matching records": a `record_filter` subscription stores kinds, criteria, version scopes and tags, not an arbitrary query. P7 and P12 offer following.
+- *States:* a blank query in the all scope shows example queries and a link to P3; in the records scope it lists everything. A tab whose count is null shows no count. No results: echo the query, and offer removing the last chip, the all scope, and P3.
 - *Data:* `/v1/search` (`counts`, `distributions`), `/fields`, `/suggest`, `/export`; `/v1/tags?kind=` for tag pickers; item 61 for tag hits.
 
 **P3. Search help `/search/help`**
@@ -49,8 +48,11 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Data:* item 18.
 
 **P4. Builds `/builds?q=&sort=&view=&offset=`**
-- *Goal:* browse every build with filters instead of a query.
-- P2's builds scope at its own address, opening on a blank query sorted newest. The header's Builds link, the header search and P2's Builds tab all go here. Only the unfiltered first page is indexed.
+- *Goal:* browse every build with filters, or search builds only.
+- P2's layout and query box with the Builds tab selected, opening on a blank query sorted newest. `/search?scope=builds` redirects here. The header's Builds link goes here. Only the unfiltered first page is indexed.
+- *Needs:*
+  - Filter panel: kind, door opening size, opening time and build width as ranges with histograms (`*_min`/`*_max`), restrictions and types, version, creator.
+  - Cards, or a table with fixed columns.
 - *Data:* `/v1/search?scope=builds`; a blank query matches everything.
 
 **P5. Build detail `/builds/[id]`**
@@ -71,28 +73,28 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - Pending or rejected: `builds/{id}` answers 404. For a signed-in viewer the page tries `submissions/{id}` and redirects to S3 if that succeeds; otherwise it is a 404. Notification links keep working and pending builds stay hidden.
   - No media: the facts span the width.
 - *Actions:* download (primary), share (copies the link; one action, not two). Edit and "Suggest a correction" are one button labelled by `viewer.edit_mode` that posts to M4; it is primary for owners and staff. Anonymous visitors get "Suggest a correction", which links to sign-in.
-- Not here: following creators (P13), voting (S3), and render or video generation. Previews are automatic, and videos are private per-account files, so they belong in a signed-in tool.
+- Following lives on P13 and voting on S3. Previews render automatically; video generation stays off the web for now.
 - *Data:* `builds/{id}` (items 7, 59), `builds/{id}/schematics` (item 42).
 
 **P6. Build history `/builds/[id]/history`**
 - *Goal:* find out who changed what, and when.
 - *Layout:* a back link to P5, then revisions newest first. Each shows the actor, time and kind, then each changed field as label, before and after. Long values collapse into a disclosure.
-- A separate route rather than a drawer: it paginates, works without JavaScript, and is rarely visited. P5 links it only from the "last edited" line.
+- P5 links it from the "last edited" line.
 - *States:* the first revision reads "Published" with no diff. Hidden actors show as "a member", and system edits name the system.
 - *Data:* `builds/{id}/history` (item 8).
 
-**P7. Records `/records?kind=&size=&tag=&sort=&offset=`**
+**P7. Records `/records?kind=&scope=&size=&tag=&sort=&offset=`**
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
   1. Build-kind tabs with category counts.
-  2. A filter row of plain GET controls: opening size (doors, with counts), tags, and sort.
+  2. A filter row of plain GET controls: version scope (all-time default, since too few builds list supported versions), opening size (doors, with counts), tags, and sort.
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. Pagination.
 - *Needs:*
   - A cell shows the holder, the deciding number and the year held since, and links to P8. Co-holders appear as "+1". Unresolved records get a quiet marker with an explanation; status filtering belongs to X7.
   - Door rows link to P9 ("All widths") when a range query exists.
   - Sorts: catalogue order, which follows the rules, and recently changed.
-- Always all-time: too few builds list supported versions for up-to-date standings to be useful. Up-to-date records stay reachable from P8's siblings and P2, and retired records from P2.
+- Retired records stay in P2.
 - *Actions:* follow these filters (signed in), and "Search these", which opens P2.
 - *Data:* `records/categories`; items 66 (follow by door size) and 67 (range query link).
 
@@ -117,8 +119,8 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 **P9. Door range explorer `/records/ranges`, `/records/ranges/[queryId]?width=`**
 - *Goal:* for a door category with fixed height and depth, find the smallest build at a given width, or at every width.
-- Two routes: a per-width page would show the query page with one row expanded, so it is `?width=`. It stays separate from P8 because a record covers one opening size, while a range also covers widths that have no record.
-- *Layout of `/records/ranges`:* a category form (orientation, types and restrictions by name, height, depth, version) above the registered queries that match it. Submitting opens the matching query. If none matches, a live lookup runs on the page, marked "Live, not published", and staff can register it.
+- Separate from P8 because a record covers one opening size, while a range also covers widths that have no record.
+- *Layout of `/records/ranges`:* a category form (orientation, types and restrictions by name, height, depth, version) above the registered queries that match it. Submitting opens the matching query. If none matches, signed-in users get a live lookup, marked "Live, not published", which staff can register; anonymous visitors see "Not published yet" and a sign-in link. The lookup can time out, and crawlers must not trigger it.
 - *Layout of `/records/ranges/[queryId]`:*
   1. Header: labels, version, analysis status and freshness.
   2. A width box.
@@ -149,7 +151,6 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   2. Bio, links, public identities, and "also credited as …" links to P17. Beside the header on wide screens, below it on phones.
   3. Current records as a compact list of links.
   4. Builds as cards, newest first, with a table toggle.
-- No builds-per-year chart (most creators have a handful of builds) and no past-records list (only a count exists, which the stat line shows).
 - *States:* a hidden profile shows its first credited name, the stat line and builds. A merged account redirects to the account it merged into.
 - *Actions:* follow (primary), edit profile (primary for the owner, links to A2). Staff: "Clear profile" (X5).
 - *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59).
@@ -293,7 +294,7 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
   - Inferred drafts: an "AI-filled from your Discord post" notice quoting the source messages with jump links, and markers on the fields the bot could not resolve. Post attachments are listed as missing, registered or discarded; the user can re-upload, discard, or take a file from a sibling draft (item 73).
   - A Share dialog for the owner: editors, with a creator picker (item 37).
   - Submit panel: required fields still missing (as links), the last attempt's issues as an `ErrorSummary`, and the record preview of the saved revision with the facts it still lacks (item 38).
-- *Edit drafts* (from M4): the header reads "Editing *Build*", and a notice says whether changes publish, partly need review, or all go to review. The panel shows a `Diff` of the changed fields instead of the record preview (item 74). Schematic, Media and credits are hidden, because edit drafts carry public answers only.
+- *Edit drafts* (from M4): the header reads "Editing *Build*", and a notice says whether changes publish, partly need review, or all go to review. The panel shows a `Diff` of the changed fields instead of the record preview (item 74). Schematic, Media and credits are hidden, because edit drafts carry public answers only. Credits are fixed through P17 claims; media and schematic edits come after launch (item 81).
 - *States:*
   - Submitting: the form turns read-only and the panel shows a polled `StepFlow` (item 36). On success it redirects to S3, or to P5 with a notice.
   - Needs attention: the form unlocks and issues link to their fields. `retry_exhausted` and `sponsor_unavailable` offer "Try again".
@@ -327,7 +328,7 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
 - *Needs:* a weighted tally against the thresholds plus raw counts per option, the options with their multipliers ("Approve ×2"), my vote and weight, and clear vote. Approve and Reject appear only with `can_approve`/`can_reject`. Reject requires feedback, which the submitter sees.
 - *States:* an ineligible viewer sees the tallies and why ("Weight comes from your Discord roles"). Once decided, including by threshold or from Discord, the panel shows the outcome. A decision on a moved revision (409) asks for a reload.
 - *Actions:* votes are optimistic; decisions are plain POST forms, never optimistic.
-- Reviewers cannot amend a pending build, since edit drafts need an approved build: they approve and then edit, or reject with feedback.
+- Reviewers cannot amend a pending build. For small fixes they approve, then edit. When a value that decides records is wrong, they reject with feedback: approving would publish the wrong records and send their notifications.
 - *Data:* item 40, `POST /v1/submissions/{id}/decision`.
 
 **M3. Correction proposal `/review/corrections/[id]`**
