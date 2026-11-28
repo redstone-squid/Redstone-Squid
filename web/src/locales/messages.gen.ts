@@ -422,6 +422,33 @@ export function creatorClaimPending(locale: Locale = getLocale()): string {
   }
 }
 
+/** AI-assisted submission */
+export function buildAiAssisted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "AI-assisted submission";
+    case "zh-CN":
+      return "AI 辅助投稿";
+    case "en-XA":
+      return "[" + "ÅÎ-åššîšţéđ šûƀɱîššîöñ" + "·········]";
+  }
+}
+
+/** { $status }: { $name } */
+export function buildReviewLabel(
+  args: { name: string | number; status: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.status) + ": " + formatValue(locale, args.name);
+    case "zh-CN":
+      return formatValue(locale, args.status) + "：" + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + formatValue(locale, args.status) + ": " + formatValue(locale, args.name) + "·]";
+  }
+}
+
 /** Creators */
 export function buildCreators(locale: Locale = getLocale()): string {
   switch (locale) {

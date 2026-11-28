@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BuildLabel from "./BuildLabel.svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Heading from "@/ui/content/Heading.svelte";
@@ -9,7 +10,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
-  import { buildHref, buildName, buildSize, ticks, type Measurement } from "./presentation";
+  import { buildHref, buildSize, ticks, type Measurement } from "./presentation";
 
   /**
    * One build shown large: a record's only holder, or a build picked for the home page.
@@ -40,7 +41,7 @@
     <Layout pattern="stack" gap="md">
       <Layout pattern="stack" gap="xs">
         <Heading level={2}>
-          <Link href={buildHref(build.id)} variant="standalone">{buildName(build)}</Link>
+          <Link href={buildHref(build.id)} variant="standalone"><BuildLabel {build} /></Link>
         </Heading>
         {#if featureLabel}<Text size="sm" tone="muted">{featureLabel}</Text>{/if}
         {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}

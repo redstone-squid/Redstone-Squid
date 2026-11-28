@@ -9,7 +9,7 @@
    * `unreadLabel` before the title.
    */
   type Props = {
-    title: string;
+    title: string | Snippet;
     href?: string;
     description?: string;
     unread?: boolean;
@@ -55,8 +55,8 @@
           {href}
           data-row-link
           class="no-underline after:absolute after:inset-0 hover:underline focus-visible:outline-none"
-          >{title}</a
-        >{:else}{title}{/if}
+          >{#if typeof title === "string"}{title}{:else}{@render title()}{/if}</a
+        >{:else}{#if typeof title === "string"}{title}{:else}{@render title()}{/if}{/if}
     </p>
     {#if description}<p class="text-sm wrap-break-word text-fg-muted">{description}</p>{/if}
     {#if meta}<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">

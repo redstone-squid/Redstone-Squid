@@ -5,6 +5,7 @@ import type {
   PublicBuildCreator,
   PublicBuildDimensions,
   PublicBuildPreview,
+  PublicBuildStatus,
   RecordCriterion,
   RecordFact,
   RecordHolderSummary,
@@ -12,7 +13,7 @@ import type {
 } from "@/generated/types.gen";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
-import { buildKindLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+import { buildKindLabel, buildStatusLabel, recordFactLabel } from "@/locales/vocabulary.gen";
 
 /**
  * What every build presentation needs. A build summary, a build detail, and a record holder
@@ -21,6 +22,8 @@ import { buildKindLabel, recordFactLabel } from "@/locales/vocabulary.gen";
 export type BuildIdentity = {
   id: number;
   catalogue_name: CatalogueName;
+  status?: PublicBuildStatus;
+  ai_generated?: boolean | null;
   author_name?: string | null;
   preview: PublicBuildPreview | null;
   creators?: PublicBuildCreator[];
@@ -31,11 +34,25 @@ export const holderBuild = (holder: RecordHolderSummary): BuildIdentity => ({
   id: holder.build_id,
 });
 
-export function buildName(build: Pick<BuildIdentity, "catalogue_name" | "author_name">): string {
-  const name = build.catalogue_name.inline;
-  return build.author_name != null && build.author_name !== "" && build.author_name !== name
-    ? `${name} · ${build.author_name}`
-    : name;
+type NamedBuild = Pick<BuildIdentity, "catalogue_name" | "author_name" | "status" | "ai_generated">;
+
+export function buildLabelParts(build: NamedBuild, formal = false) {
+  const name = formal ? build.catalogue_name.formal.first_line : build.catalogue_name.inline;
+  const title =
+    build.status === "pending" || build.status === "rejected"
+      ? m.buildReviewLabel({ status: buildStatusLabel(build.status), name })
+      : name;
+  const author =
+    !formal && build.author_name != null && build.author_name !== "" && build.author_name !== name
+      ? build.author_name
+      : "";
+  return { title, author, assisted: build.ai_generated === true };
+}
+
+/** Text equivalent for selectors, image descriptions, and other string-only contexts. */
+export function buildName(build: NamedBuild): string {
+  const { title, author, assisted } = buildLabelParts(build);
+  return [title, assisted && m.buildAiAssisted(), author].filter(Boolean).join(" · ");
 }
 
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);

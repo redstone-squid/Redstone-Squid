@@ -1,11 +1,12 @@
 <script lang="ts">
+  import BuildLabel from "./BuildLabel.svelte";
   import { formatList } from "@/locales/format";
   import { cn } from "@/ui/cn";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import { buildHref, buildName, type BuildIdentity } from "./presentation";
+  import { buildHref, type BuildIdentity } from "./presentation";
 
   /**
    * A build named by its thumbnail and linked title, wherever a build is referred to rather
@@ -28,7 +29,7 @@
   <!-- A flex column, not a grid: a grid of truncated text beside the square thumbnail sends
        Chromium's intrinsic sizing into minutes of layout at narrow widths. -->
   <span class="flex min-w-0 flex-col">
-    <Link href={buildHref(build.id)} variant="standalone">{buildName(build)}</Link>
+    <Link href={buildHref(build.id)} variant="standalone"><BuildLabel {build} /></Link>
     {#if layout === "block" && creators !== ""}
       <Text as="span" size="xs" tone="muted" lines={1}>{creators}</Text>
     {/if}

@@ -1,4 +1,5 @@
 ---
+import BuildLabel from "@/features/catalogue/BuildLabel.svelte";
 import { searchExecute } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
@@ -41,7 +42,7 @@ const results = q
             <li>
               {"build" in item ? (
                 <a href={localizePath(`/builds/${item.build.id}`)}>
-                  {item.build.catalogue_name.inline}
+                  <BuildLabel build={item.build} />
                 </a>
               ) : "record" in item ? (
                 <a href={localizePath(`/records/${encodeURIComponent(item.record.record_id)}`)}>

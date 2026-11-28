@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BuildLabel from "./BuildLabel.svelte";
   import type { MetricDelta, PreviewRecord, RecordPreview } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -72,8 +73,9 @@
               <Text size="sm">
                 {m.submissionRecordsCurrentHolder()}
                 <Link href={buildHref(holder.build_id)}>
-                  {holder.catalogue_name?.inline ??
-                    m.submissionBuildNumber({ id: holder.build_id })}
+                  {#if holder.catalogue_name}<BuildLabel
+                      build={{ ...holder, catalogue_name: holder.catalogue_name }}
+                    />{:else}{m.submissionBuildNumber({ id: holder.build_id })}{/if}
                 </Link>
               </Text>
               {#each holder.deltas as delta (delta.metric)}

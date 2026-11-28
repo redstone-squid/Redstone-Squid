@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BuildLabel from "./BuildLabel.svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -7,7 +8,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
-  import { buildHref, buildName, buildSize } from "./presentation";
+  import { buildHref, buildSize } from "./presentation";
 
   /**
    * A build as one row of a `List`: thumbnail, title, linked creators, and its size and
@@ -26,7 +27,8 @@
   ]);
 </script>
 
-<ListItem title={buildName(build)} href={buildHref(build.id)} {density}>
+<ListItem href={buildHref(build.id)} {density}>
+  {#snippet title()}<BuildLabel {build} />{/snippet}
   {#snippet leading()}
     <BuildPreview
       {build}

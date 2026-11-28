@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BuildLabel from "./BuildLabel.svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -6,7 +7,7 @@
   import Card from "@/ui/data/Card.svelte";
   import BuildFacts from "./BuildFacts.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import { buildHref, buildName } from "./presentation";
+  import { buildHref } from "./presentation";
 
   /**
    * A public build as a card linking to its page. `category` is the label for its kind;
@@ -34,13 +35,8 @@
   }: Props = $props();
 </script>
 
-<Card
-  {as}
-  title={buildName(build)}
-  href={buildHref(build.id)}
-  {headingLevel}
-  padding={compact ? "sm" : "md"}
->
+<Card {as} href={buildHref(build.id)} {headingLevel} padding={compact ? "sm" : "md"}>
+  {#snippet title()}<BuildLabel {build} />{/snippet}
   {#snippet media()}
     <BuildPreview {build} {priority} />
   {/snippet}

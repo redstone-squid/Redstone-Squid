@@ -1,11 +1,11 @@
 <script lang="ts">
+  import BuildLabel from "./BuildLabel.svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import { groupBy } from "es-toolkit";
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
-  import { buildStatusLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -154,15 +154,11 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader {title} description={subtitle ?? undefined}>
+  <PageHeader description={subtitle ?? undefined}>
+    {#snippet title()}<BuildLabel {build} formal />{/snippet}
     {#snippet meta()}
       {#if build.author_name}<Text as="span" size="sm">{build.author_name}</Text>{/if}
       <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
-      {#if build.status !== "approved"}
-        <Badge tone={build.status === "rejected" ? "danger" : "warning"} dot>
-          {buildStatusLabel(build.status === "unknown" ? "pending" : build.status)}
-        </Badge>
-      {/if}
       {#if (build.records_held ?? []).length > 0}
         <Badge tone="success"
           >{m.buildRecordCount({ count: (build.records_held ?? []).length })}</Badge

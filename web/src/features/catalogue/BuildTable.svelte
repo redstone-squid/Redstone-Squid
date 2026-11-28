@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BuildLabel from "./BuildLabel.svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -112,7 +113,7 @@
     {#if column.id === "build"}
       <Layout pattern="cluster" gap="xs" align="center" wrap={false}>
         <BuildPreview {build} thumbnail="square" class="size-8 shrink-0 rounded-xs" />
-        <span>{buildName(build)}</span>
+        <span><BuildLabel {build} /></span>
         {#if highlight?.ids.includes(build.id)}
           <Badge tone="success">{highlight.label}</Badge>
         {/if}

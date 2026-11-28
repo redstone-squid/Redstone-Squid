@@ -1,11 +1,22 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
+import BuildRow from "@/features/catalogue/BuildRow.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import * as m from "@/locales/messages.gen";
 import { buildFixtures, recordFixtures } from "@/workbench/fixtures";
 
 describe("catalogue", () => {
+  it("announces the review prefix and AI marker on the build link", () => {
+    const [fixture] = buildFixtures();
+    if (!fixture) throw new Error("The workbench needs a build fixture.");
+    render(BuildRow, { build: { ...fixture, status: "pending", ai_generated: true } });
+    const link = screen.getByRole("link", { name: /Pending: .*AI-assisted submission/ });
+    expect(within(link).getByRole("img", { name: "AI-assisted submission" })).toHaveTextContent(
+      "🤖",
+    );
+  });
+
   it("explains an empty record list and links to the next page", () => {
     render(RecordList, { records: [], prevHref: null, nextHref: "/records?cursor=abc" });
     expect(screen.getByText(m.recordsEmpty())).toBeVisible();

@@ -12,7 +12,7 @@
    */
   type Props = {
     as?: "article" | "li" | "div";
-    title?: string;
+    title?: string | Snippet;
     href?: string;
     headingLevel?: 2 | 3 | 4;
     eyebrow?: string;
@@ -66,8 +66,8 @@
             {href}
             data-card-link
             class="no-underline after:absolute after:inset-0 hover:underline focus-visible:outline-none"
-            >{title}</a
-          >{:else}{title}{/if}
+            >{#if typeof title === "string"}{title}{:else}{@render title()}{/if}</a
+          >{:else}{#if typeof title === "string"}{title}{:else}{@render title()}{/if}{/if}
       </Heading>
     {/if}
     {@render children?.()}
