@@ -2571,6 +2571,18 @@ export function storySeamless33FlushDoor(locale: Locale = getLocale()): string {
   }
 }
 
+/** read-only */
+export function storyReadOnly(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "read-only";
+    case "zh-CN":
+      return "只读";
+    case "en-XA":
+      return "[" + "ŕéåđ-öñļý" + "····]";
+  }
+}
+
 /** Title */
 export function storyTitle(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3815,30 +3827,6 @@ export function submissionBuildNumber(
   }
 }
 
-/** No submissions yet. */
-export function submissionEmpty(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No submissions yet.";
-    case "zh-CN":
-      return "尚无提交。";
-    case "en-XA":
-      return "[" + "Ñö šûƀɱîššîöñš ýéţ." + "········]";
-  }
-}
-
-/** No published builds credit this account yet. */
-export function portfolioEmpty(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No published builds credit this account yet.";
-    case "zh-CN":
-      return "尚无已发布作品将此账户列入贡献者名单。";
-    case "en-XA":
-      return "[" + "Ñö þûƀļîšĥéđ ƀûîļđš çŕéđîţ ţĥîš åççöûñţ ýéţ." + "··················]";
-  }
-}
-
 /** View published build */
 export function submissionViewPublic(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3872,18 +3860,6 @@ export function submissionReviewQueue(locale: Locale = getLocale()): string {
       return "审核队列";
     case "en-XA":
       return "[" + "Ŕéṽîéŵ ǫûéûé" + "·····]";
-  }
-}
-
-/** No open reviews. */
-export function submissionReviewEmpty(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No open reviews.";
-    case "zh-CN":
-      return "没有待处理的审核。";
-    case "en-XA":
-      return "[" + "Ñö öþéñ ŕéṽîéŵš." + "·······]";
   }
 }
 
@@ -3986,54 +3962,6 @@ export function accountDrafts(locale: Locale = getLocale()): string {
   }
 }
 
-/** Create draft */
-export function submissionCreateDraft(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Create draft";
-    case "zh-CN":
-      return "创建草稿";
-    case "en-XA":
-      return "[" + "Çŕéåţé đŕåƒţ" + "·····]";
-  }
-}
-
-/** Discard draft */
-export function submissionDiscard(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Discard draft";
-    case "zh-CN":
-      return "删除草稿";
-    case "en-XA":
-      return "[" + "Đîšçåŕđ đŕåƒţ" + "······]";
-  }
-}
-
-/** Submission status */
-export function submissionProcessing(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Submission status";
-    case "zh-CN":
-      return "提交状态";
-    case "en-XA":
-      return "[" + "Šûƀɱîššîöñ šţåţûš" + "·······]";
-  }
-}
-
-/** Refresh status */
-export function submissionRefresh(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Refresh status";
-    case "zh-CN":
-      return "刷新状态";
-    case "en-XA":
-      return "[" + "Ŕéƒŕéšĥ šţåţûš" + "······]";
-  }
-}
-
 /** Edit build */
 export function submissionEditBuild(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -4067,54 +3995,6 @@ export function commonNo(locale: Locale = getLocale()): string {
       return "否";
     case "en-XA":
       return "[" + "Ñö" + "·]";
-  }
-}
-
-/** All */
-export function submissionAll(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "All";
-    case "zh-CN":
-      return "全部";
-    case "en-XA":
-      return "[" + "Åļļ" + "··]";
-  }
-}
-
-/** Review status */
-export function submissionFilter(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Review status";
-    case "zh-CN":
-      return "审核状态";
-    case "en-XA":
-      return "[" + "Ŕéṽîéŵ šţåţûš" + "······]";
-  }
-}
-
-/** Name */
-export function submissionCreditName(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Name";
-    case "zh-CN":
-      return "名称";
-    case "en-XA":
-      return "[" + "Ñåɱé" + "··]";
-  }
-}
-
-/** Contribution */
-export function submissionCreditRole(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Contribution";
-    case "zh-CN":
-      return "贡献角色";
-    case "en-XA":
-      return "[" + "Çöñţŕîƀûţîöñ" + "·····]";
   }
 }
 
@@ -4277,42 +4157,6 @@ export function submissionRecordsCurrentHolder(locale: Locale = getLocale()): st
       return "现有纪录：";
     case "en-XA":
       return "[" + "Çûŕŕéñţ ŕéçöŕđ:" + "······]";
-  }
-}
-
-/** Draft needs attention */
-export function finalizationNeedsAttention(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Draft needs attention";
-    case "zh-CN":
-      return "草稿需要处理";
-    case "en-XA":
-      return "[" + "Đŕåƒţ ñééđš åţţéñţîöñ" + "·········]";
-  }
-}
-
-/** Finalization failed */
-export function finalizationFailed(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Finalization failed";
-    case "zh-CN":
-      return "提交处理失败";
-    case "en-XA":
-      return "[" + "Ƒîñåļîžåţîöñ ƒåîļéđ" + "········]";
-  }
-}
-
-/** Finalization complete */
-export function finalizationFinished(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Finalization complete";
-    case "zh-CN":
-      return "提交处理完成";
-    case "en-XA":
-      return "[" + "Ƒîñåļîžåţîöñ çöɱþļéţé" + "·········]";
   }
 }
 

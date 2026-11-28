@@ -74,29 +74,6 @@ test.describe("with JavaScript disabled", () => {
     );
   });
 
-  test("shows the records a submission would change", async ({ page, context }) => {
-    await signInAs(context, "member");
-    await page.goto("/account/submissions");
-    await page.getByRole("link", { name: "Piston relay" }).click();
-    const records = page.getByRole("region", { name: m.submissionRecords("en") });
-    await expect(records.getByRole("heading", { name: "First 2×2 door" })).toBeVisible();
-    await expect(records.getByText(/Undecided/)).toBeVisible();
-    await expect(
-      records.getByText(m.submissionRecordsMissingThis({ fact: "Completion date" }, "en")),
-    ).toBeVisible();
-  });
-
-  test("opens a rejected submission and a separate credited build", async ({ page, context }) => {
-    await signInAs(context, "member");
-    await page.goto("/account/submissions");
-    await page.getByRole("link", { name: "Piston relay" }).click();
-    await expect(page.getByText("Missing timing evidence")).toBeVisible();
-    await expect(page.getByRole("link", { name: m.submissionViewPublic("en") })).toHaveCount(0);
-    await page.goto("/account/builds");
-    await page.getByRole("link", { name: "Copper Bolt" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
-  });
-
   test("can enable and disable indexing without JavaScript", async ({ page, context }) => {
     await signInAs(context, "member");
     await page.goto("/settings");
@@ -117,27 +94,6 @@ test.describe("with JavaScript disabled", () => {
     await expect(page).toHaveURL("/zh-cn/builds");
     await expect(page.getByRole("link", { name: m.navSignIn("zh-CN") })).toBeVisible();
   });
-});
-
-test("polls pending finalization using the status read during rendering", async ({
-  page,
-  context,
-}) => {
-  await signInAs(context, "member");
-  // The production gateway serves /v1 on the site's origin. The fixture runs on its own port.
-  await page.route("**/v1/submissions/drafts/active/status", async (route) => {
-    const response = await route.fetch({
-      url: `http://127.0.0.1:${API_PORT}/v1/submissions/drafts/active/status`,
-    });
-    await route.fulfill({ response });
-  });
-  const poll = page.waitForRequest(
-    (request) =>
-      request.url().endsWith("/v1/submissions/drafts/active/status") && request.method() === "GET",
-  );
-  await page.goto("/submit/active/status");
-  expect((await poll).headers()["if-none-match"]).toBe('"pending"');
-  await expect(page.getByRole("heading", { name: m.submissionProcessing("en") })).toBeVisible();
 });
 
 test("sign-in, terms and the account menu pass axe", async ({ page, context }) => {

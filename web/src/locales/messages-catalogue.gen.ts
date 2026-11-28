@@ -437,6 +437,34 @@ export function storySubmissionrecordsDescription(locale: Locale = getLocale()):
   }
 }
 
+/** A draft's schematic and media uploads, with the files already attached. */
+export function storyDraftattachmentsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A draft's schematic and media uploads, with the files already attached.";
+    case "zh-CN":
+      return "草稿的原理图和媒体上传，以及已附加的文件。";
+    case "en-XA":
+      return (
+        "[" +
+        "Å đŕåƒţ'š šçĥéɱåţîç åñđ ɱéđîå ûþļöåđš, ŵîţĥ ţĥé ƒîļéš åļŕéåđý åţţåçĥéđ." +
+        "·····························]"
+      );
+  }
+}
+
+/** With uploads */
+export function storyWithUploads(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "With uploads";
+    case "zh-CN":
+      return "已有上传";
+    case "en-XA":
+      return "[" + "Ŵîţĥ ûþļöåđš" + "·····]";
+  }
+}
+
 /** A submission as its submitter and reviewers see it, with the review vote and its forms. */
 export function storySubmissionreviewDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -885,6 +913,7 @@ export {
   storyFailedToLoad,
   storyFirstIris,
   storyNoPreview,
+  storyReadOnly,
   storyRecordHolder,
   trialDoor,
 } from "./messages.gen";

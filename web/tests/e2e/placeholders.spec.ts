@@ -4,11 +4,18 @@ import { expect, test } from "@tests/support/test";
 const routes = [
   "/",
   "/about",
+  "/account/builds",
+  "/account/submissions",
   "/admin/settings",
   "/builds",
   "/cli/link?user_code=example",
   "/minecraft/link?user_code=example",
+  "/review",
   "/search/help",
+  "/submissions/1",
+  "/submit",
+  "/submit/1",
+  "/submit/1/status",
 ];
 
 for (const [prefix, locale] of [

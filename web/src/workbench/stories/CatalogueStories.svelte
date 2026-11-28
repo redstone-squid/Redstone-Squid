@@ -19,6 +19,7 @@
   import RecordTable from "@/features/catalogue/RecordTable.svelte";
   import SchematicViewer from "@/features/catalogue/SchematicViewer.svelte";
   import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+  import DraftAttachments from "@/features/submissions/DraftAttachments.svelte";
   import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
   import List from "@/ui/data/List.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -33,7 +34,11 @@
     recordTableFixtures,
     unnamedHistory,
   } from "@/workbench/fixtures";
-  import { previewScenarios, submissionScenarios } from "@/workbench/submission-fixtures";
+  import {
+    draftAttachmentScenarios,
+    previewScenarios,
+    submissionScenarios,
+  } from "@/workbench/submission-fixtures";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
 
@@ -44,6 +49,7 @@
   const creator = creatorFixtures();
   const submissions = submissionScenarios();
   const previews = previewScenarios();
+  const attachments = draftAttachmentScenarios();
   const holderHistory = details.single.history ?? [];
   const [fastest] = recordPerCriterion().slice(3);
   const smallestExtender = recordTableFixtures().find((record) => record.build_kind === "extender");
@@ -418,6 +424,18 @@
           <SubmissionRecords preview={previews.outcomes} />
         </SubmissionReview>
       </div>
+    </Variant>
+  {/each}
+</Story>
+
+<Story
+  name="DraftAttachments"
+  source="features/submissions/DraftAttachments.svelte"
+  description={m.storyDraftattachmentsDescription()}
+>
+  {#each [[m.storyEmpty(), attachments.empty, true], [m.storyWithUploads(), attachments.uploaded, true], [m.storyReadOnly(), attachments.uploaded, false]] as const as [label, scenario, editable] (label)}
+    <Variant {label}>
+      <DraftAttachments baseUrl="" draftId="story-draft" {editable} {...scenario} />
     </Variant>
   {/each}
 </Story>

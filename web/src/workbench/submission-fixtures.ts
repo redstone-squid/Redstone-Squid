@@ -1,5 +1,7 @@
 import * as m from "@/locales/messages.gen";
 import type {
+  DraftMediaListResponse,
+  DraftSchematicResponse,
   PreviewRecord,
   RecordPreview,
   SubmissionDetail,
@@ -167,6 +169,46 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
           ],
         }),
       ],
+    },
+  };
+}
+
+/** A draft's uploads: none yet, and a ready schematic beside media still processing. */
+export function draftAttachmentScenarios(): Record<
+  "empty" | "uploaded",
+  { schematics: DraftSchematicResponse[]; media: DraftMediaListResponse }
+> {
+  const limits = {
+    max_upload_bytes: 50_000_000,
+    max_images: 8,
+    max_videos: 2,
+    max_output_bytes: 50_000_000,
+  };
+  return {
+    empty: { schematics: [], media: { media: [], limits } },
+    uploaded: {
+      schematics: [
+        {
+          id: "door",
+          filename: "copper-bolt.schem",
+          sha256: null,
+          byte_size: 2048,
+          state: "ready",
+        },
+      ],
+      media: {
+        limits,
+        media: [
+          {
+            id: "front",
+            draft_id: "story-draft",
+            kind: "image",
+            status: "processing",
+            source_content_type: "image/png",
+            artifacts: [],
+          },
+        ],
+      },
     },
   };
 }
