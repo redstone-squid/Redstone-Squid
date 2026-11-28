@@ -26,21 +26,15 @@
   }
 
   function chooseFirst(event: KeyboardEvent): void {
-    // Safari can finish composition before dispatching the confirming Enter key.
-    if (
-      event.isComposing ||
-      event.keyCode === 229 ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey
-    )
-      return;
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
     const first = results?.querySelector("a");
     if (!first) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       first.focus();
     } else if (event.key === "Enter") {
+      // eslint-disable-next-line unicorn/prefer-keyboard-event-key, @typescript-eslint/no-deprecated -- Safari can clear isComposing before the confirming keydown.
+      if (event.keyCode === 229) return;
       event.preventDefault();
       first.click();
     }

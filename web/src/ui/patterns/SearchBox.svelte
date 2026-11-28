@@ -24,6 +24,7 @@
     hidden?: [string, string][];
     suggestions?: SuggestionSource;
     compact?: boolean;
+    "aria-label"?: string;
     class?: string;
   };
   let {
@@ -37,12 +38,13 @@
     hidden = [],
     suggestions,
     compact = false,
+    "aria-label": landmarkLabel,
     class: className,
   }: Props = $props();
   const labelVisibility = $derived(compact ? "hidden" : "visible");
 </script>
 
-<search class={cn("block min-w-0", className)}>
+<search aria-label={landmarkLabel} class={cn("block min-w-0", className)}>
   <form method="get" {action} class="flex min-w-0 items-end gap-2">
     {#each hidden as [key, hiddenValue], index (index)}
       <input type="hidden" name={key} value={hiddenValue} />
