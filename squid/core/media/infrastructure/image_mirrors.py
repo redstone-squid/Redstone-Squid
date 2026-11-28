@@ -125,30 +125,42 @@ class BuildImageSourceFetcher:
                 raise
         else:
             return
-        channel_id, attachment_id = attachment.groups()
-        if int(channel_id) >= 2**63:
-            msg = "Invalid Discord channel ID"
-            raise ValueError(msg)
+        _, attachment_id = attachment.groups()
         async with self.sessions() as session:
             messages = (
-                await session.scalars(
+                await session.execute(
                     text("""
-                SELECT m.id FROM messages m JOIN build_source_messages s ON s.message_id=m.id
-                WHERE s.build_id=:build AND m.channel_id=:channel AND m.deleted_at IS NULL
+                SELECT m.channel_id, m.id FROM messages m JOIN build_source_messages s ON s.message_id=m.id
+                WHERE s.build_id=:build AND m.channel_id IS NOT NULL AND m.deleted_at IS NULL
                 ORDER BY s.position
             """),
-                    {"build": build_id, "channel": int(channel_id)},
+                    {"build": build_id},
                 )
             ).all()
-        for message_id in messages:
+        for channel_id, message_id in messages:
             try:
-                message = await self.discord_client.http.get_message(int(channel_id), message_id)
+                message = await self.discord_client.http.get_message(channel_id, message_id)
             except discord.NotFound, discord.Forbidden:
                 continue
             for item in message["attachments"]:
                 if str(item["id"]) == attachment_id:
                     await fetch_image(item["url"], path)
                     return
+            for payload in message.get("embeds", []):
+                embed = discord.Embed.from_dict(payload)
+                for asset in (embed.image, embed.thumbnail):
+                    for candidate in (asset.url, asset.proxy_url):
+                        if not candidate:
+                            continue
+                        refreshed = URL(candidate)
+                        if (
+                            refreshed.scheme == "https"
+                            and refreshed.host in {"cdn.discordapp.com", "media.discordapp.net"}
+                            and refreshed.path == url.path
+                            and "hm" in refreshed.query
+                        ):
+                            await fetch_image(candidate, path)
+                            return
         msg = "Discord source message has no matching accessible attachment"
         raise ValueError(msg)
 

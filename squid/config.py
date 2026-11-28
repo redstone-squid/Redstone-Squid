@@ -1154,6 +1154,12 @@ class WorkerProcessConfig(_ProcessSettings):
     """Validated configuration required by the database worker process."""
 
     worker: WorkerConfig = WorkerConfig()
+    discord: DiscordConfig | None = None
+
+    @property
+    @override
+    def runtime(self) -> RuntimeConfig:
+        return super().runtime.model_copy(update={"discord_bot_token": self.discord.token if self.discord else None})
 
     @property
     def logging(self) -> LoggingConfig:
