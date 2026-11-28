@@ -62,6 +62,7 @@ from squid.core.persistence.account_merge import AccountMergeContext
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.revisions import flush_revision
 from squid.core.persistence.types import InstantUTC
+from squid.core.settings.models import DiscordTitlePreference
 
 
 def _hydrate_account(model: Account, identities: Sequence[AccountIdentity]) -> Account:
@@ -131,6 +132,8 @@ class AccountRepository:
         session.add(AccountProfile(account_id=account.id))
         rows = [self._attach_identity(account.id, identity) for identity in identities]
         session.add_all(rows)
+        for identity in rows:
+            await self._adopt_title_preference(session, account, identity)
         await session.flush()
         return _hydrate_account(account, sorted(rows, key=lambda row: (row.provider, row.id)))
 
@@ -170,6 +173,18 @@ class AccountRepository:
         )
         return None if model is None else await self._load_account(session, model)
 
+    @staticmethod
+    async def _adopt_title_preference(session: AsyncSession, account: Account, identity: AccountIdentity) -> None:
+        if identity.discord_id is None:
+            return
+        value = await session.scalar(
+            delete(DiscordTitlePreference)
+            .where(DiscordTitlePreference.discord_id == identity.discord_id)
+            .returning(DiscordTitlePreference.title_baseline)
+        )
+        if account.title_baseline is None:
+            account.title_baseline = value
+
     async def link_browser_identity(self, account_id: int, provider: IdentityProvider, subject: str) -> bool:
         """Attach a verified identity unless another account owns it."""
         session = self._session()
@@ -182,6 +197,7 @@ class AccountRepository:
             .returning(AccountIdentity.id)
         )
         if inserted is not None:
+            await self._adopt_title_preference(session, account, identity)
             account.revision += 1
             return True
         holder = await self._find_account(session, provider, identity.subject)
@@ -228,6 +244,7 @@ class AccountRepository:
             holder = await self._find_account(session, identity.provider, identity.subject)
             assert holder is not None
             return await self._load_account(session, holder)
+        await self._adopt_title_preference(session, candidate, identity)
         return await self._load_account(session, candidate)
 
     async def update_consent(self, account_id: int, consent: PrivacyNoticeReceipt) -> Account:

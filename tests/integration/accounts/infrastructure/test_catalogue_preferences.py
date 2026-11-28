@@ -2,10 +2,16 @@
 
 from functools import partial
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, CataloguePreference
+from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.settings.application import SettingsService
+from squid.core.settings.domain.runtime import RuntimeSettings
 
 
 async def test_catalogue_preferences_replace_and_clear_one_tab(
@@ -42,3 +48,49 @@ async def test_catalogue_preferences_replace_and_clear_one_tab(
     async with factory() as uow:
         assert [row.scope for row in await uow.accounts.catalogue_preferences(first_id)] == ["records"]
         assert [row.sort for row in await uow.accounts.catalogue_preferences(second_id)] == ["-width"]
+
+
+async def test_title_preference_survives_discord_link_and_shared_titles_follow_runtime(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        tag_id = (
+            await session.execute(
+                text("""
+            INSERT INTO tag_definitions (stable_key, display_name, normalized_name, authority, semantic_kind,
+                restriction_type, value_type, moderation_status, render_template, default_display_order, opposite_names)
+            VALUES ('test_no_glass', 'No Glass', 'no glass', 'official', 'restriction',
+                'component', 'none', 'approved', '{name}', 0, ARRAY['Glassful', 'Uses Glass'])
+            RETURNING id
+        """)
+            )
+        ).scalar_one()
+        await session.execute(text("INSERT INTO tag_applicabilities VALUES (:id, 'Door')"), {"id": tag_id})
+
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    settings = SettingsService(uow_factory=factory, permissions=PermissionService(uow_factory=factory))
+    guest = ActingContext.direct(AnonymousActor())
+    discord = ActingContext.direct(UserActor(discord_user_id=12345))
+    assert (await settings.baseline_preferences(context=guest)).effective is None
+    option = (await settings.baseline_preferences(context=guest, guest_choice=tag_id)).effective
+    assert option is not None
+    assert option.opposite == "Glassful"
+    assert option.applies("door")
+
+    await settings.save_title_preference(tag_id, context=discord)
+    assert (await settings.baseline_preferences(context=discord)).effective == option
+    assert (await settings.baseline_preferences(context=discord, shared=True)).effective is None
+    async with factory() as uow:
+        account = await uow.accounts.get_or_create_identity(IdentityProvider.DISCORD, "12345")
+        runtime = await uow.settings.runtime(RuntimeSettings(), for_update=True)
+        runtime.title_baseline = tag_id
+        await uow.commit()
+    browser = ActingContext.direct(UserActor(account_id=account.id))
+    assert (await settings.baseline_preferences(context=browser)).selection == tag_id
+    assert (await settings.baseline_preferences(context=guest)).effective == option
+    await settings.save_title_preference(0, context=browser)
+    linked = ActingContext.direct(UserActor(account_id=account.id, discord_user_id=12345))
+    assert (await settings.baseline_preferences(context=linked)).effective is None
+    assert (await settings.baseline_preferences(context=linked, shared=True)).effective == option
+    await settings.save_title_preference(None, context=linked)
+    assert (await settings.baseline_preferences(context=browser)).effective == option

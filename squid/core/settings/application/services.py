@@ -57,6 +57,8 @@ class SettingsService:
             selection = None if shared else guest_choice
             if not shared and isinstance(actor, UserActor):
                 selection = await uow.settings.title_preference(actor.account_id, actor.discord_user_id)
+            if selection and all(option.id != selection for option in options):
+                selection = None
             result = BaselinePreferences(options, selection, runtime.title_baseline)
             await uow.commit()
             return result

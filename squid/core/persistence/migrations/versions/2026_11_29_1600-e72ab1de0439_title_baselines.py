@@ -12,6 +12,9 @@ def upgrade() -> None:
     op.execute("ALTER TABLE runtime_settings ADD COLUMN title_baseline bigint NOT NULL DEFAULT 0")
     op.execute("ALTER TABLE accounts ADD COLUMN title_baseline bigint")
     op.execute("CREATE TABLE discord_title_preferences (discord_id bigint PRIMARY KEY, title_baseline bigint NOT NULL)")
+    op.execute(
+        "COMMENT ON TABLE discord_title_preferences IS 'Title preference for a Discord identity without a linked account.'"
+    )
 
 
 def downgrade() -> None:

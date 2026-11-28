@@ -23,10 +23,11 @@ class BaselineRestriction:
         prefix = criterion.replace("_", " ").title()
         if present:
             labels = sorted((self.name, *self.aliases), key=len, reverse=True)
-            term = re.compile(r"(?<!\S)(?:" + "|".join(map(re.escape, labels)) + r")(?!\S)", re.I)
+            term = re.compile(r"(?<![^\s(])(?:" + "|".join(map(re.escape, labels)) + r")(?![^\s)])", re.I)
 
             def omit(line: str) -> str:
-                return " ".join(term.sub("", line, count=1).split())
+                stripped = re.sub(r"\(\s*\)", "", term.sub("", line, count=1))
+                return " ".join(stripped.replace("( ", "(").replace(" )", ")").split())
 
             return CatalogueName(
                 FormalHeading(omit(name.formal.first_line), omit(name.formal.second_line or "") or None),

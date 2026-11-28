@@ -7,6 +7,7 @@ CREATE TABLE public.accounts (
     revision bigint DEFAULT 1 NOT NULL,
     discord_build_indexing_enabled boolean DEFAULT false NOT NULL,
     deleted_at timestamp with time zone,
+    title_baseline bigint,
     CONSTRAINT accounts_privacy_notice_receipt_complete CHECK (((privacy_notice_version IS NULL) = (privacy_notice_acknowledged_at IS NULL))),
     CONSTRAINT accounts_revision_positive CHECK ((revision > 0)),
     CONSTRAINT accounts_tombstone_has_no_receipt CHECK (((deleted_at IS NULL) OR (privacy_notice_version IS NULL)))
