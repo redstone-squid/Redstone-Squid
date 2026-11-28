@@ -4,6 +4,7 @@ import pytest
 
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.pagination import MAX_PAGE_OFFSET
+from squid.core.records.domain import RecordCriterion, VersionScope
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchPage
 from squid.core.search.domain import SearchRequest, SearchSort, SortDirection
 from tests.support.catalogue import catalogue_name
@@ -12,7 +13,9 @@ from tests.support.catalogue import catalogue_name
 def test_search_page_preserves_discriminated_hits() -> None:
     page = SearchPage(
         hits=(
-            RecordSearchHit("r1", catalogue_name("Fastest Door"), 1, "Door", "fastest", "all-time"),
+            RecordSearchHit(
+                "r1", catalogue_name("Fastest Door"), 1, "Door", RecordCriterion.FASTEST, VersionScope.ALL_TIME
+            ),
             BuildSearchHit("b1", catalogue_name("Door"), "approved"),
             MetadataSearchHit("m1", "Seamless", "restriction"),
         ),

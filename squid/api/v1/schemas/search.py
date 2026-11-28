@@ -12,6 +12,7 @@ from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import ValidationError
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
+from squid.core.records.domain import RecordCriterion, VersionScope
 from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit
 from squid.core.search.domain import (
     BooleanExpression,
@@ -114,8 +115,8 @@ class RecordSearchEntry(BaseModel):
     record_id: UUID
     catalogue_name: CatalogueName
     build_id: int
-    criterion: str
-    version_scope: str
+    criterion: RecordCriterion
+    version_scope: VersionScope
     metrics: dict[str, RecordMetric]
     """The measurements of `build_id`'s holder."""
     holder_build_ids: list[int] = Field(default_factory=list)

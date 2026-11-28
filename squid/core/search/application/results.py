@@ -7,6 +7,7 @@ from typing import Literal
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
+from squid.core.records.domain import RecordCriterion, VersionScope
 from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery
 
 
@@ -18,8 +19,8 @@ class RecordSearchHit:
     catalogue_name: CatalogueName
     build_id: int
     build_title: str
-    criterion: str
-    version_scope: str
+    criterion: RecordCriterion
+    version_scope: VersionScope
     score: float | None = None
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     """The measurements of `build_id`'s holder."""

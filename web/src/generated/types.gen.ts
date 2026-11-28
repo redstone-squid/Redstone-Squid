@@ -3060,8 +3060,8 @@ export type RecordSearchEntry = {
     record_id: string;
     catalogue_name: CatalogueName;
     build_id: number;
-    criterion: string;
-    version_scope: string;
+    criterion: RecordCriterion;
+    version_scope: VersionScope;
     metrics: {
         [key: string]: RecordMetric;
     };

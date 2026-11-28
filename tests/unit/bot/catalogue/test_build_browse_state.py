@@ -203,7 +203,9 @@ async def test_find_build_actions_can_select_inside_a_transaction(search: bool) 
 async def test_search_opens_full_build_and_preserves_results(records: bool) -> None:
     screen = _screen(initial_id=None, schematics_available=True)
     hit = (
-        RecordSearchHit("10", catalogue_name("Fastest door", "Java"), 7, "Door", "fastest", "all_time")
+        RecordSearchHit(
+            "10", catalogue_name("Fastest door", "Java"), 7, "Door", RecordCriterion.FASTEST, VersionScope.ALL_TIME
+        )
         if records
         else BuildSearchHit("7", catalogue_name("Door"), "approved", "A door")
     )
@@ -282,7 +284,15 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
     screen = _screen(initial_id=None, records=records, initial_records=True)
     service = cast(AsyncMock, screen._search_service)
     key = f"record:{record.record_id}"
-    hit = RecordSearchHit(key, record.catalogue_name, 9, "Door 9", "smallest", "all_time", holder_build_ids=(7, 9))
+    hit = RecordSearchHit(
+        key,
+        record.catalogue_name,
+        9,
+        "Door 9",
+        RecordCriterion.SMALLEST,
+        VersionScope.ALL_TIME,
+        holder_build_ids=(7, 9),
+    )
     service.search.return_value = SearchPage((hit,), total=1, next=None, prev=None)
     async with stage(screen, owner=object()) as ui:
         await ui.select("records.open", ["10"])
@@ -998,8 +1008,8 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
                 catalogue_name(f"Fastest door {index}", "Java"),
                 index,
                 f"Door {index}",
-                "fastest",
-                "all_time",
+                RecordCriterion.FASTEST,
+                VersionScope.ALL_TIME,
             )
             if records
             else BuildSearchHit(str(index), catalogue_name(f"Door {index}"), "approved", "A detailed door description")
@@ -1269,8 +1279,8 @@ async def test_expanded_editor_and_help_fit_together(records: bool) -> None:
                 catalogue_name(f"Fastest door {index}", "Java"),
                 index,
                 f"Door {index}",
-                "fastest",
-                "all_time",
+                RecordCriterion.FASTEST,
+                VersionScope.ALL_TIME,
             )
             if records
             else BuildSearchHit(str(index), catalogue_name(f"Door {index}"), "approved", "A detailed door description")

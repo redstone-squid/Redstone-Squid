@@ -44270,10 +44270,10 @@
             "type": "integer"
           },
           "criterion": {
-            "type": "string"
+            "$ref": "#/components/schemas/RecordCriterion"
           },
           "version_scope": {
-            "type": "string"
+            "$ref": "#/components/schemas/VersionScope"
           },
           "metrics": {
             "additionalProperties": {

@@ -6,6 +6,7 @@ from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.models import CategoryIdentity
+from squid.core.records.domain import RecordCriterion, VersionScope
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
 from squid.core.search.models import SearchDocument
 
@@ -44,7 +45,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         name = CatalogueName(
             FormalHeading(document.title, document.subtitle), _string(data, "inline_name", document.title)
         )
-        criterion = _string(data, "base_title", "unknown")
+        criterion = RecordCriterion(_string(data, "base_title", ""))
         if display_baseline.get() is not None and (
             identity := CategoryIdentity.from_key(_string(data, "category_key", ""))
         ):
@@ -55,7 +56,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             build_id=build_id,
             build_title=build_title,
             criterion=criterion,
-            version_scope=_string(data, "version_scope", "all-time"),
+            version_scope=VersionScope(_string(data, "version_scope", "")),
             holder_build_ids=tuple(holder_ids) if isinstance(holder_ids, list | tuple) else (),
             score=score,
             metrics=holder_metrics(_string(data, "build_kind", ""), cast(dict[str, object], metrics)),
