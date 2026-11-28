@@ -8,6 +8,7 @@ loading, and shutdown, using recorded Discord calls instead of network requests.
 import asyncio
 import math
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -845,6 +846,34 @@ class TestRenderAndWire:
         assert seen[0].actor.id == "42"
         assert seen[0].metadata == {"frontend": "discord"}
         assert seen[0].context is None
+
+    async def test_refresh_and_press_keep_the_mounted_display_preference(self):
+        preference = ContextVar("preference", default="clicker")
+        observed: list[str] = []
+
+        class Panel(Component[ComponentsV2Target]):
+            clicks = state(0)
+
+            @override
+            def render(self):
+                return [
+                    Text(f"{preference.get()} {self.clicks}"),
+                    Row((Button(label="Go", on_click=self.click, key="go"),)),
+                ]
+
+            async def click(self, event: PressEvent) -> None:
+                observed.append(preference.get())
+                self.clicks += 1
+
+        with preference.set("channel"):
+            root = MessageRoot(Panel(), access=Everyone(), timeout=None, presentation_variables=(preference,))
+            commit_render(root)
+
+        click = interaction_harness()
+        await root.dispatch("go", click)
+        assert observed == ["channel"]
+        assert "channel 1" in sd.payload_texts(click.response.edit_message.await_args.kwargs["view"])
+        assert preference.get() == "clicker"
 
     async def test_press_event_carries_the_mounts_negotiated_locale(self):
         seen: list[PressEvent] = []

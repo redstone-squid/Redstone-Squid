@@ -7,6 +7,7 @@ or consumes; the behaviour they describe lives in :mod:`squid_ui.ext.discord.mes
 import math
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, Unpack, cast, runtime_checkable
@@ -208,6 +209,7 @@ class MessageRootBehaviorOptions(TypedDict, total=False):
     retain_routed_on_timeout: bool
     max_messages: int
     on_error: ErrorHook | None
+    presentation_variables: tuple[ContextVar[Any], ...]
     middleware: Sequence[ActionMiddleware]
     profiler: Profiler | None
     render_cache: RenderProgramCache | None
@@ -269,6 +271,8 @@ class MessageRootConfig[
     message, so leave this at 1 for durable sessions.
     """
     on_error: ErrorHook | None = None
+    presentation_variables: tuple[ContextVar[Any], ...] = ()
+    """Display values to retain at mount for later renders and actions. Each variable must have a value."""
     middleware: Sequence[ActionMiddleware] = ()
     profiler: Profiler | None = None
     render_cache: RenderProgramCache | None = None

@@ -17,7 +17,7 @@ import logging
 import secrets
 import weakref
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
-from contextlib import asynccontextmanager, contextmanager, nullcontext
+from contextlib import ExitStack, asynccontextmanager, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
@@ -421,6 +421,7 @@ class MessageRoot[
         target = config.target
         self.config = config
         """What this mount was configured with, for a replacement that should match it."""
+        self._presentation_values = tuple((var, var.get()) for var in config.presentation_variables)
         self.id = secrets.token_urlsafe(6)
         self.component = cast(Component[RenderTargetT, Any], component)
         self.clock = clock
@@ -2647,11 +2648,12 @@ class MessageRoot[
         Middleware can fail or be cancelled after the handler commits. Accepted work still
         belongs to the host in that case; releasing and starting it require no checkpoint.
         """
-        try:
-            return await self._run_middleware(request, handler, operation)
-        finally:
-            release()
-            responder._start_after_commit()
+        with self._presentation_scope():
+            try:
+                return await self._run_middleware(request, handler, operation)
+            finally:
+                release()
+                responder._start_after_commit()
 
     async def _run_action(self, binding: ActionBinding, event: ActionEvent, context: TransactionContext) -> None:
         adapter = event.responder
@@ -3184,6 +3186,13 @@ class MessageRoot[
             message = "message root teardown failed"
             raise ExceptionGroup(message, errors)
 
+    @contextmanager
+    def _presentation_scope(self) -> Iterator[None]:
+        with ExitStack() as bindings:
+            for variable, value in self._presentation_values:
+                bindings.enter_context(variable.set(value))
+            yield
+
     @asynccontextmanager
     async def _rendering(self, profile: OperationRecorder | None = None) -> AsyncIterator[None]:
         """Hold the render lock for delivery, then wait for service cleanup.
@@ -3193,7 +3202,8 @@ class MessageRoot[
         with profile.span("render_lock") if profile is not None else nullcontext():
             await self._render_lock.acquire()
         try:
-            yield
+            with self._presentation_scope():
+                yield
         finally:
             self._render_lock.release()
             if not self.finished:
