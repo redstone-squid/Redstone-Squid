@@ -5374,19 +5374,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -5734,19 +5734,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -48232,6 +48232,16 @@
             },
             "type": "array"
           },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "build_count": {
             "type": "integer"
           },
@@ -48244,16 +48254,6 @@
             },
             "type": "array",
             "description": "Names for the absence of this tag, preferred title wording first."
-          },
-          "description": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "rules_anchor": {
             "oneOf": [
@@ -48573,6 +48573,16 @@
             },
             "type": "array"
           },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "build_count": {
             "type": "integer"
           },
@@ -48586,6 +48596,7 @@
           "authority",
           "build_count",
           "canonical_unit",
+          "description",
           "display_unit",
           "id",
           "key",

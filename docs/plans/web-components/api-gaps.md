@@ -17,10 +17,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 66. **Follow doors by size (P7).** `RecordSubscriptionFilter` has no door size, so "follow 3x3 doors" cannot be stored.
 67. **Link records to range queries (P7, P8).** A door record should expose its range query ID, or enough category fields (types, restrictions) to look one up. `records/ranges/door` filters only by orientation, height and depth.
 
-### Tags
-
-65. **Tag descriptions in lists (P11).** `TagSummary` needs `description`; only `TagDetail` has it today.
-
 ### Identity
 
 68. **Link Minecraft from the web (A3).** Preview and redeem an in-game `/link` code with consent. Core's link function needs to take an account instead of a Discord user ID (`require_discord_user_id`).
@@ -108,6 +104,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 21. **Public glossary (P11, P12).** Filter `GET /v1/tags` by kind, authority and name or alias prefix. Each entry includes aliases and counts of approved builds and current records. Detail includes the description, rules link and edit revision.
 22. **Tag page builds.** `GET /v1/builds?tag_slug=` (items 9 and 59) avoids the waterfall of tag, then query name, then search on P12.
 23. **Tag moderation (X3).** Users submit showcase tags to `POST /v1/tags/proposals`. Staff page the queue by status (pending, oldest first by default), approve or reject pending proposals, archive approved tags, and add aliases to official restrictions. Writes to existing tags take the revision the user reviewed.
+65. **Tag descriptions in lists (P11).** Every `GET /v1/tags` entry carries the tag's `description`, so P11 can show it without loading each detail.
 
 ### Creators and accounts
 

@@ -294,6 +294,7 @@ def test_tag_and_version_collections_use_page_envelope(
         moderation_status=TagModerationStatus.APPROVED,
         query_name="seamless",
         restriction_type="miscellaneous",
+        description="No visible gaps while closed.",
     )
     definition.slug = "seamless"
     _override(app, tags=PublicTagFake(definition), versions=VersionFake())
@@ -308,6 +309,7 @@ def test_tag_and_version_collections_use_page_envelope(
             "id": 4,
             "key": "official_seamless",
             "aliases": [],
+            "description": "No visible gaps while closed.",
             "build_count": 0,
             "record_count": 0,
             "slug": "seamless",

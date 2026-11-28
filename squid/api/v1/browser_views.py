@@ -54,6 +54,7 @@ class TagSummary(BaseModel):
     display_unit: str | None = Field(validation_alias="default_display_unit")
     numeric_step: Decimal | None
     aliases: list[str] = Field(validation_alias="alias_names")
+    description: str | None
     build_count: int
     record_count: int
 
@@ -64,7 +65,6 @@ class TagSummary(BaseModel):
 
 class TagDetail(TagSummary):
     opposite_names: list[str] = Field(description="Names for the absence of this tag, preferred title wording first.")
-    description: str | None
     rules_anchor: str | None
     revision: int
     viewer: TagViewer | None = None

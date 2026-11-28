@@ -4076,13 +4076,13 @@ export type TagDetail = {
     display_unit: string | null;
     numeric_step: string | null;
     aliases: Array<string>;
+    description: string | null;
     build_count: number;
     record_count: number;
     /**
      * Names for the absence of this tag, preferred title wording first.
      */
     opposite_names: Array<string>;
-    description: string | null;
     rules_anchor: string | null;
     revision: number;
     viewer?: TagViewer | null;
@@ -4172,6 +4172,7 @@ export type TagSummary = {
     display_unit: string | null;
     numeric_step: string | null;
     aliases: Array<string>;
+    description: string | null;
     build_count: number;
     record_count: number;
 };
