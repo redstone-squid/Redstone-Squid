@@ -1,7 +1,7 @@
 ---
 import { readRecordsState } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
-import { recordsCategories } from "@/generated/sdk.gen";
+import { recordsCategories, recordsChanges } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
@@ -9,19 +9,23 @@ import { pageHref, readPageAddress } from "@/server/pagination";
 
 const state = readRecordsState(Astro.url.searchParams);
 const address = readPageAddress(Astro.url.searchParams);
-const listing = await load(
-  recordsCategories({
-    client: Astro.locals.api,
-    query: {
-      version_scope: state.scope,
-      build_kind: [state.kind],
-      door_size: state.size === null ? undefined : [state.size],
-      tag_slug: state.tags.length > 0 ? state.tags : undefined,
-      sort: state.sort,
-      ...address,
-    },
-  }),
-);
+const filters = {
+  version_scope: state.scope,
+  build_kind: [state.kind],
+  door_size: state.size === null ? undefined : [state.size],
+  tag_slug: state.tags.length > 0 ? state.tags : undefined,
+};
+const [listing, changes] = await Promise.all([
+  load(
+    recordsCategories({
+      client: Astro.locals.api,
+      query: { ...filters, sort: state.sort, ...address },
+    }),
+  ),
+  address.offset === 0
+    ? load(recordsChanges({ client: Astro.locals.api, query: filters }))
+    : Promise.resolve([]),
+]);
 ---
 
 <CatalogueLayout title={m.recordsTitle()} canonicalPath="/records" noindex={address.offset > 0}>
@@ -29,6 +33,7 @@ const listing = await load(
     url={Astro.url}
     {state}
     {listing}
+    {changes}
     prevHref={listing.prev ? pageHref(Astro.url, listing.prev) : null}
     nextHref={listing.next ? pageHref(Astro.url, listing.next) : null}
   />

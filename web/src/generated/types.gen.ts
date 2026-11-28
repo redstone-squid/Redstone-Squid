@@ -3014,6 +3014,27 @@ export type RecordGainedNotification = {
 };
 
 /**
+ * RecordHolderChange
+ */
+export type RecordHolderChange = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    criterion: RecordCriterion;
+    build_kind: BuildKind;
+    published_at: string;
+    holder_build_ids: Array<number>;
+    previous_holder_build_ids: Array<number>;
+    metrics?: {
+        [key: string]: RecordMetric;
+    };
+    previous_metrics?: {
+        [key: string]: RecordMetric;
+    };
+    holders?: Array<RecordHolderSummary>;
+    previous_holders?: Array<RecordHolderSummary>;
+};
+
+/**
  * RecordHolderPeriod
  */
 export type RecordHolderPeriod = {
@@ -9841,6 +9862,55 @@ export type RecordsCategoriesResponses = {
 };
 
 export type RecordsCategoriesResponse = RecordsCategoriesResponses[keyof RecordsCategoriesResponses];
+
+export type RecordsChangesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The version population in which builds compete.
+         */
+        version_scope?: VersionScope;
+        build_kind?: Array<BuildKind> | null;
+        tag_slug?: Array<string> | null;
+        door_size?: Array<string> | null;
+        /**
+         * Maximum number of changes to return.
+         */
+        limit?: number;
+    };
+    url: '/v1/records/changes';
+};
+
+export type RecordsChangesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsChangesError = RecordsChangesErrors[keyof RecordsChangesErrors];
+
+export type RecordsChangesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<RecordHolderChange>;
+};
+
+export type RecordsChangesResponse = RecordsChangesResponses[keyof RecordsChangesResponses];
 
 export type RecordsLookupDoorRangesData = {
     body: DoorRangeQuery;

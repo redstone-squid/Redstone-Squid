@@ -1972,6 +1972,51 @@ export function recordsClearFilters(locale: Locale = getLocale()): string {
   }
 }
 
+/** Recently broken */
+export function recordsRecentChanges(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Recently broken";
+    case "zh-CN":
+      return "最近打破";
+    case "en-XA":
+      return "[" + "Ŕéçéñţļý ƀŕöķéñ" + "······]";
+  }
+}
+
+/** replacing */
+export function recordsChangeReplacing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "replacing";
+    case "zh-CN":
+      return "取代";
+    case "en-XA":
+      return "[" + "ŕéþļåçîñĝ" + "····]";
+  }
+}
+
+/** { $value }, was { $previous } */
+export function recordsChangeValue(
+  args: { previous: string | number; value: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.value) + ", was " + formatValue(locale, args.previous);
+    case "zh-CN":
+      return formatValue(locale, args.value) + "，此前为 " + formatValue(locale, args.previous);
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.value) +
+        ", ŵåš " +
+        formatValue(locale, args.previous) +
+        "···]"
+      );
+  }
+}
+
 /** Shared record */
 export function recordCoHolders(locale: Locale = getLocale()): string {
   switch (locale) {

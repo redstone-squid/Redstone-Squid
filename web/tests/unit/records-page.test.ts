@@ -66,6 +66,24 @@ describe("records page", () => {
       url,
       state: readRecordsState(url.searchParams),
       listing: listing([]),
+      changes: [
+        {
+          record_id: 7,
+          catalogue_name: {
+            formal: { first_line: "Fastest 3×3 door", second_line: null },
+            inline: "Fastest 3×3 door",
+          },
+          criterion: "fastest",
+          build_kind: "door",
+          published_at: "2026-09-01T00:00:00Z",
+          holder_build_ids: [2],
+          previous_holder_build_ids: [1],
+          metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
+          previous_metrics: { opening_time: { value: 10, unit: "game_ticks", display: "10 gt" } },
+          holders: [],
+          previous_holders: [],
+        },
+      ],
       prevHref: null,
       nextHref: null,
     });
@@ -78,6 +96,14 @@ describe("records page", () => {
     expect(
       screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "flush" }) }),
     ).toHaveAttribute("href", "/records?size=3x3");
+    const recent = screen.getByRole("list", { name: m.recordsRecentChanges() });
+    expect(within(recent).getByRole("link", { name: "Fastest 3×3 door" })).toHaveAttribute(
+      "href",
+      "/records/7-fastest-3-3-door",
+    );
+    expect(
+      within(recent).getByText(m.recordsChangeValue({ value: "8 gt", previous: "10 gt" })),
+    ).toBeVisible();
     expect(screen.getByText(m.recordsNoMatch())).toBeVisible();
     expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
       "href",
@@ -91,6 +117,7 @@ describe("records page", () => {
       url,
       state: readRecordsState(url.searchParams),
       listing: { ...listing([]), choices: { kinds: {}, criteria: [], door_sizes: [] } },
+      changes: [],
       prevHref: null,
       nextHref: null,
     });

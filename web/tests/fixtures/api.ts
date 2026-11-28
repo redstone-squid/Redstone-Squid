@@ -14,6 +14,7 @@ import type {
   PublicRecordDetail,
   PublicRecordSummary,
   RecordCategoryPage,
+  RecordHolderChange,
   BrowserProvider,
   PrivacyNoticeDetail,
   SessionSnapshot,
@@ -300,6 +301,27 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
           : [],
     },
   };
+}
+
+/** Doors list one change: Copper Bolt took the 5×5 record from the extender fixture's build. */
+function holderChanges(url: URL): RecordHolderChange[] {
+  if (url.searchParams.get("build_kind") !== "door") return [];
+  const [door] = records;
+  return [
+    {
+      record_id: door.record_id,
+      catalogue_name: door.catalogue_name,
+      criterion: door.criterion,
+      build_kind: door.build_kind,
+      published_at: frozenDate,
+      holder_build_ids: [1],
+      previous_holder_build_ids: [3],
+      metrics: door.metrics,
+      previous_metrics: { opening_time: { value: 15, unit: "game_ticks", display: "15 gt" } },
+      holders: door.holders,
+      previous_holders: records[1].holders,
+    },
+  ];
 }
 
 /**
@@ -606,6 +628,7 @@ async function routeRequest(request: Request): Promise<Response> {
 
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
+  if (url.pathname === "/v1/records/changes") return json(holderChanges(url));
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
     return json(recordDetail satisfies PublicRecordDetail);
   if (url.pathname === `/v1/records/${expandableRecord.record_id}`) return json(expandableRecord);

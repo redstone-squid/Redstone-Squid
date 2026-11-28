@@ -1,6 +1,11 @@
 <script lang="ts">
   import Trophy from "@lucide/svelte/icons/trophy";
-  import type { RecordCategoryPage, RecordCategorySort, VersionScope } from "@/generated/types.gen";
+  import type {
+    RecordCategoryPage,
+    RecordCategorySort,
+    RecordHolderChange,
+    VersionScope,
+  } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { buildKindLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -12,6 +17,7 @@
   import Tabs from "@/ui/navigation/Tabs.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
+  import RecentHolderChanges from "./RecentHolderChanges.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import { BUILD_KINDS, recordsRoute, type RecordsState } from "./records-route";
 
@@ -23,10 +29,12 @@
     url: URL;
     state: RecordsState;
     listing: RecordCategoryPage;
+    /** Recent holder changes in the same view; empty after the first page. */
+    changes: RecordHolderChange[];
     prevHref: string | null;
     nextHref: string | null;
   };
-  let { url, state, listing, prevHref, nextHref }: Props = $props();
+  let { url, state, listing, changes, prevHref, nextHref }: Props = $props();
 
   const nav = $derived(recordsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -90,6 +98,9 @@
           >
         {/each}
       </Layout>
+    {/if}
+    {#if changes.length > 0}
+      <RecentHolderChanges {changes} />
     {/if}
     {#if listing.items.length > 0}
       <ResultsToolbar count={m.recordsCategoryCount({ count: listing.total })} {sort} />
