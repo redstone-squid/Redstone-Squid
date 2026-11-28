@@ -326,14 +326,23 @@ async def get_thumbnail(build_id: FromPath[int], mirror_id: FromPath[UUID], serv
     "/{build_id:int}/media/{upload_id:uuid}/content",
     responses=responses(404, 503),
     operation_id="build_media_content_get",
-    security=[ANONYMOUS],
+    security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
     media_type="application/octet-stream",
 )
-async def get_build_media(build_id: FromPath[int], upload_id: FromPath[UUID], services: Services) -> File:
-    """Serve a retained media output while its build is approved."""
+async def get_build_media(
+    build_id: FromPath[int],
+    upload_id: FromPath[UUID],
+    services: Services,
+    build_queries: BuildQueries,
+    caller: CurrentCaller,
+) -> File:
+    """Serve a retained media output while its build is approved, or to whoever can review it before then."""
     media = services.published_build_media
-    outputs = await media.outputs(build_id, upload_id=upload_id, context=ActingContext.current()) if media else []
+    context = caller.context()
+    outputs = await media.outputs(build_id, upload_id=upload_id, context=context) if media else []
+    if media is not None and not outputs and await build_queries.get(build_id, context=context) is not None:
+        outputs = await media.outputs(build_id, upload_id=upload_id, context=context, unreviewed=True)
     if media is None or not outputs:
         raise BuildNotFoundError(build_id)
     artifact = outputs[0]

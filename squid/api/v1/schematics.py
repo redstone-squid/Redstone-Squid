@@ -24,6 +24,8 @@ from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, P
 from squid.api.private_responses import private_response
 from squid.api.v1.schemas.schematics import SchematicSummary, VideoCreateRequest, VideoResponse
 from squid.core.actors import ActingContext
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.errors import BuildNotFoundError
 from squid.core.pagination import ChronologicalSort
 from squid.core.schematics.application.attachments import AttachmentListSort
 from squid.core.schematics.application.commands import MAX_RENDER_EXTENT, MIN_RENDER_EXTENT
@@ -88,7 +90,7 @@ async def list_build_schematics(
         ),
     },
     operation_id="build_schematic_content_get",
-    security=[ANONYMOUS],
+    security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
 )
 async def get_schematic_content(
@@ -96,9 +98,15 @@ async def get_schematic_content(
     schematic_id: Annotated[int, PathParameter(ge=1)],
     build_queries: BuildQueries,
     schematics: Schematics,
+    caller: CurrentCaller,
 ) -> Response[bytes]:
-    """Download explicitly published original bytes from a approved build."""
-    await build_queries.get_public(build_id, context=ActingContext.current())
+    """Download explicitly published original bytes from an approved build.
+
+    The submitter and reviewers can also download them while the build awaits review.
+    """
+    build = await build_queries.get(build_id, context=caller.context())
+    if build is None:
+        raise BuildNotFoundError(build_id)
     download = await schematics.public_download(build_id, schematic_id, context=ActingContext.current())
     # Generate the filename from IDs and the known format so user-supplied names
     # cannot introduce characters into the response header.
@@ -107,7 +115,9 @@ async def get_schematic_content(
         content=download.content,
         media_type="application/octet-stream",
         headers={
-            "Cache-Control": "public, max-age=300, must-revalidate",
+            "Cache-Control": "public, max-age=300, must-revalidate"
+            if build.submission_status is BuildStatus.APPROVED
+            else "private, no-store",
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Link": f'<{download.license.uri}>; rel="license"',
             "X-Content-Type-Options": "nosniff",

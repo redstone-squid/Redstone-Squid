@@ -10,6 +10,7 @@ from litestar.types import HTTPScope
 from whenever import Instant
 
 from squid.api.dependencies import service_dependencies
+from squid.api.security import Caller
 from squid.api.v1.schematics import (
     get_schematic_content,
     list_build_schematics,
@@ -86,6 +87,13 @@ class ConfirmedBuilds(BuildQueryService):
             patterns=["Regular"],
             orientation="Door",
         )
+
+    @override
+    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+        return await self.get_public(build_id, context=context) if build_id == 7 else None
+
+
+ANONYMOUS = Caller(kind="anonymous", subject="anonymous")
 
 
 class PublicSchematics(SchematicService):
@@ -332,6 +340,7 @@ async def test_download_preserves_source_format_and_short_revalidation_cache(sou
         3,
         ConfirmedBuilds(),
         schematics,
+        ANONYMOUS,
     )
 
     assert response.content == b"original-schematic"
@@ -367,6 +376,7 @@ async def test_each_stored_format_downloads_under_its_own_extension(source_forma
         3,
         ConfirmedBuilds(),
         schematics,
+        ANONYMOUS,
     )
 
     expected = f'attachment; filename="build-7-schematic-3.{source_format.value}"'

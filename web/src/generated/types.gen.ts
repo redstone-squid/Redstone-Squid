@@ -4038,6 +4038,30 @@ export type SubmissionSummary = {
 };
 
 /**
+ * SubmissionView
+ */
+export type SubmissionView = {
+    submission: SubmissionSummary;
+    base_revision: number | null;
+    vote_session_id: number | null;
+    facts: {
+        [key: string]: Array<unknown> | {
+            [key: string]: unknown;
+        } | string | boolean | number | number | null;
+    };
+    review_revision: number | null;
+    reviewed_facts: {
+        [key: string]: Array<unknown> | {
+            [key: string]: unknown;
+        } | string | boolean | number | number | null;
+    };
+    feedback?: string | null;
+    can_approve?: boolean;
+    can_reject?: boolean;
+    build?: BuildDetail | null;
+};
+
+/**
  * SubscriptionKind
  *
  * Durable subject types an account may follow.
@@ -11900,7 +11924,7 @@ export type SubmissionsGetResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: SubmissionDetail;
+    200: SubmissionView;
 };
 
 export type SubmissionsGetResponse = SubmissionsGetResponses[keyof SubmissionsGetResponses];

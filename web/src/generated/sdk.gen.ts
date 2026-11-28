@@ -659,9 +659,17 @@ export const buildsHistoryList = <ThrowOnError extends boolean = false>(options:
 /**
  * GetBuildMedia
  *
- * Serve a retained media output while its build is approved.
+ * Serve a retained media output while its build is approved, or to whoever can review it before then.
  */
-export const buildMediaContentGet = <ThrowOnError extends boolean = false>(options: Options<BuildMediaContentGetData, ThrowOnError>): RequestResult<BuildMediaContentGetResponses, BuildMediaContentGetErrors, ThrowOnError> => (options.client ?? client).get<BuildMediaContentGetResponses, BuildMediaContentGetErrors, ThrowOnError>({ url: '/v1/builds/{build_id}/media/{upload_id}/content', ...options });
+export const buildMediaContentGet = <ThrowOnError extends boolean = false>(options: Options<BuildMediaContentGetData, ThrowOnError>): RequestResult<BuildMediaContentGetResponses, BuildMediaContentGetErrors, ThrowOnError> => (options.client ?? client).get<BuildMediaContentGetResponses, BuildMediaContentGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-squid_session',
+            type: 'apiKey'
+        }],
+    url: '/v1/builds/{build_id}/media/{upload_id}/content',
+    ...options
+});
 
 /**
  * GetMirroredImage
@@ -1976,9 +1984,19 @@ export const buildSchematicsList = <ThrowOnError extends boolean = false>(option
 /**
  * GetSchematicContent
  *
- * Download explicitly published original bytes from a approved build.
+ * Download explicitly published original bytes from an approved build.
+ *
+ * The submitter and reviewers can also download them while the build awaits review.
  */
-export const buildSchematicContentGet = <ThrowOnError extends boolean = false>(options: Options<BuildSchematicContentGetData, ThrowOnError>): RequestResult<BuildSchematicContentGetResponses, BuildSchematicContentGetErrors, ThrowOnError> => (options.client ?? client).get<BuildSchematicContentGetResponses, BuildSchematicContentGetErrors, ThrowOnError>({ url: '/v1/builds/{build_id}/schematics/{schematic_id}/content', ...options });
+export const buildSchematicContentGet = <ThrowOnError extends boolean = false>(options: Options<BuildSchematicContentGetData, ThrowOnError>): RequestResult<BuildSchematicContentGetResponses, BuildSchematicContentGetErrors, ThrowOnError> => (options.client ?? client).get<BuildSchematicContentGetResponses, BuildSchematicContentGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-squid_session',
+            type: 'apiKey'
+        }],
+    url: '/v1/builds/{build_id}/schematics/{schematic_id}/content',
+    ...options
+});
 
 /**
  * RenderBuildSchematic
@@ -2474,7 +2492,7 @@ export const submissionsList = <ThrowOnError extends boolean = false>(options?: 
 /**
  * GetSubmission
  *
- * Open one submission as its submitter or an authorized reviewer.
+ * Open one submission as its submitter or an authorized reviewer, with the build under review.
  */
 export const submissionsGet = <ThrowOnError extends boolean = false>(options: Options<SubmissionsGetData, ThrowOnError>): RequestResult<SubmissionsGetResponses, SubmissionsGetErrors, ThrowOnError> => (options.client ?? client).get<SubmissionsGetResponses, SubmissionsGetErrors, ThrowOnError>({
     security: [{

@@ -15,7 +15,9 @@ class PublishedMediaRepository(Protocol):
     async def mirrored_images(self, build_id: int) -> list[tuple[str, UUID]]: ...
     async def mirror_content(self, build_id: int, mirror_id: UUID) -> tuple[str, bytes] | None: ...
     async def thumbnail_content(self, build_id: int, mirror_id: UUID) -> bytes | None: ...
-    async def published_outputs(self, build_id: int, *, upload_id: UUID | None) -> list[MediaArtifactRecord]: ...
+    async def published_outputs(
+        self, build_id: int, *, upload_id: UUID | None, approved_only: bool = True
+    ) -> list[MediaArtifactRecord]: ...
 
 
 class PublishedMediaUnitOfWork(UnitOfWork, Protocol):
@@ -45,19 +47,27 @@ class PublishedBuildMedia:
         self._public_base_url = public_base_url.rstrip("/")
 
     async def outputs(
-        self, build_id: int, *, context: ActingContext, upload_id: UUID | None = None
+        self, build_id: int, *, context: ActingContext, upload_id: UUID | None = None, unreviewed: bool = False
     ) -> list[MediaArtifactRecord]:
-        """Return outputs retained by a receipt for this build's own submission."""
+        """Return outputs retained by a receipt for this build's own submission.
+
+        Only approved builds have outputs unless `unreviewed` is set, which the caller may
+        pass only after checking that the viewer can see the build.
+        """
         with context.scope():
             async with self._uow_factory() as uow:
-                return await uow.media_jobs.published_outputs(build_id, upload_id=upload_id)
+                return await uow.media_jobs.published_outputs(
+                    build_id, upload_id=upload_id, approved_only=not unreviewed
+                )
 
-    async def gallery(self, build_id: int, *, context: ActingContext) -> list[PublishedMediaItem]:
-        """Return unique image and video URLs in retained output order."""
+    async def gallery(
+        self, build_id: int, *, context: ActingContext, unreviewed: bool = False
+    ) -> list[PublishedMediaItem]:
+        """Return unique image and video URLs in retained output order; see `outputs` for `unreviewed`."""
         with context.scope():
             items: list[PublishedMediaItem] = []
             seen: set[str] = set()
-            for artifact in await self.outputs(build_id, context=context):
+            for artifact in await self.outputs(build_id, context=context, unreviewed=unreviewed):
                 if artifact.sha256 in seen:
                     continue
                 seen.add(artifact.sha256)

@@ -1,6 +1,6 @@
 """Compose the read models for browser pages from public data and the current session."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from decimal import Decimal
 
 from litestar import Request
@@ -13,6 +13,7 @@ from squid.api.v1.schemas.schematics import SchematicSummary
 from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.application.queries import PublicBuildPreview
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
@@ -22,6 +23,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
 )
 from squid.core.records.application.models import PublicRecordDetail, RecordViewer
+from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import RecordOperator, TagAuthority, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.runtime import ApiServices
@@ -32,6 +34,12 @@ class SessionSnapshot:
     user: SessionUser | None
     permissions: tuple[str, ...]
     counts: SessionCounts
+
+
+@dataclass(frozen=True)
+class SubmissionView(SubmissionDetail):
+    build: BuildDetail | None = None
+    """The reviewed revision as a build page. Null once the build has moved past it, as after a decision."""
 
 
 @dataclass(frozen=True)
@@ -86,6 +94,7 @@ class BrowserViews:
         return SessionSnapshot(user, permissions, counts)
 
     async def build(self, build: Build, request: Request) -> BuildDetail:
+        """Assemble a build page; the caller must already have checked that the viewer can see `build`."""
         publication = await self.services.build_queries.publication(build, context=self.caller.context())
         attachments = await self.services.schematics.list_public_for_build(build.id, context=self.caller.context())
         primary = next((item for item in attachments if item.is_primary), None)
@@ -120,7 +129,7 @@ class BrowserViews:
                 is_moderator=BUILD_SUBMISSION_EDIT.name in allowed,
                 status=build.submission_status,
             )
-            # This route currently serves only approved builds.
+            # Reviews are decided on the submission, not the build.
             detail = replace(
                 detail,
                 viewer=BuildViewer(
@@ -133,7 +142,11 @@ class BrowserViews:
                 ),
             )
         if media := self.services.published_build_media:
-            retained = await media.gallery(build.id, context=self.caller.context())
+            retained = await media.gallery(
+                build.id,
+                context=self.caller.context(),
+                unreviewed=build.submission_status is not BuildStatus.APPROVED,
+            )
             gallery = [
                 BuildMedia(kind=item.kind, url=item.url, width=item.width, height=item.height) for item in retained
             ]
@@ -151,6 +164,14 @@ class BrowserViews:
                 preview=preview,
             )
         return detail
+
+    async def submission(self, detail: SubmissionDetail, request: Request) -> SubmissionView:
+        """Add the reviewed build page while the reviewed revision is still the build's current one."""
+        build = await self.services.build_queries.get(detail.submission.build_id, context=self.caller.context())
+        reviewed = (
+            await self.build(build, request) if build is not None and build.revision == detail.review_revision else None
+        )
+        return SubmissionView(**{field.name: getattr(detail, field.name) for field in fields(detail)}, build=reviewed)
 
     async def record(self, detail: PublicRecordDetail) -> PublicRecordDetail:
         if self.account_id is None:

@@ -5374,19 +5374,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
-                "deprecated": false
-              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
+                "deprecated": false
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -5734,19 +5734,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
-                "deprecated": false
-              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
+                "deprecated": false
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -6079,7 +6079,7 @@
           "builds"
         ],
         "summary": "GetBuildMedia",
-        "description": "Serve a retained media output while its build is approved.",
+        "description": "Serve a retained media output while its build is approved, or to whoever can review it before then.",
         "operationId": "build_media_content_get",
         "parameters": [
           {
@@ -6207,7 +6207,10 @@
         },
         "deprecated": false,
         "security": [
-          {}
+          {},
+          {
+            "WebSession": []
+          }
         ],
         "x-squid-cli": {
           "classification": "transport-only"
@@ -19672,7 +19675,7 @@
           "schematics"
         ],
         "summary": "GetSchematicContent",
-        "description": "Download explicitly published original bytes from a approved build.",
+        "description": "Download explicitly published original bytes from an approved build.\n\nThe submitter and reviewers can also download them while the build awaits review.",
         "operationId": "build_schematic_content_get",
         "parameters": [
           {
@@ -19774,7 +19777,10 @@
         },
         "deprecated": false,
         "security": [
-          {}
+          {},
+          {
+            "WebSession": []
+          }
         ],
         "x-squid-cli": {
           "classification": "transport-only"
@@ -23689,7 +23695,7 @@
           "submissions"
         ],
         "summary": "GetSubmission",
-        "description": "Open one submission as its submitter or an authorized reviewer.",
+        "description": "Open one submission as its submitter or an authorized reviewer, with the build under review.",
         "operationId": "submissions_get",
         "parameters": [
           {
@@ -23732,7 +23738,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubmissionDetail"
+                  "$ref": "#/components/schemas/SubmissionView"
                 }
               }
             }
@@ -48135,6 +48141,141 @@
           "title"
         ],
         "title": "SubmissionSummary"
+      },
+      "SubmissionView": {
+        "properties": {
+          "submission": {
+            "$ref": "#/components/schemas/SubmissionSummary"
+          },
+          "base_revision": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vote_session_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facts": {
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "items": {},
+                  "type": "array"
+                },
+                {
+                  "additionalProperties": {},
+                  "type": "object"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "review_revision": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewed_facts": {
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "items": {},
+                  "type": "array"
+                },
+                {
+                  "additionalProperties": {},
+                  "type": "object"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "feedback": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_approve": {
+            "type": "boolean",
+            "default": false
+          },
+          "can_reject": {
+            "type": "boolean",
+            "default": false
+          },
+          "build": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_revision",
+          "facts",
+          "review_revision",
+          "reviewed_facts",
+          "submission",
+          "vote_session_id"
+        ],
+        "title": "SubmissionView"
       },
       "SubscriptionKind": {
         "type": "string",

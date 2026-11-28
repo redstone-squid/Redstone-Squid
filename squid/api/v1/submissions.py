@@ -49,6 +49,7 @@ from squid.api.pagination import (
 from squid.api.private_responses import private_response
 from squid.api.revisions import EDIT_ETAG, InvalidRevisionError, expected_revision, revision_etag
 from squid.api.security import Caller, current_caller
+from squid.api.v1.browser_views import BrowserViews, SubmissionView
 from squid.api.v1.schemas.submissions import (
     DraftChangeRequest,
     DraftChangeResponse,
@@ -944,12 +945,17 @@ async def list_submissions(
 @private_response
 async def get_submission(
     submission_id: FromPath[UUID],
+    request: Request,
     services: Services,
+    caller: SubmissionCaller,
     context: SubmissionContext,
     review_session_id: FromQuery[int | None] = None,
-) -> SubmissionDetail:
-    """Open one submission as its submitter or an authorized reviewer."""
-    return await services.viewer_queries.submission(submission_id, context=context, review_session_id=review_session_id)
+) -> SubmissionView:
+    """Open one submission as its submitter or an authorized reviewer, with the build under review."""
+    detail = await services.viewer_queries.submission(
+        submission_id, context=context, review_session_id=review_session_id
+    )
+    return await BrowserViews(services, caller).submission(detail, request)
 
 
 @dataclass

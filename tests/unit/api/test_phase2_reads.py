@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import cast, override
@@ -13,6 +14,8 @@ from litestar import Litestar, Request
 from litestar.di import Provide
 from litestar.testing import TestClient
 
+from squid.api.security import Caller
+from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.schemas.votes import VoteSessionDetail
 from squid.config import SchematicConfig
 from squid.core.accounts.application import AccountService
@@ -30,6 +33,7 @@ from squid.core.media.models import MediaArtifactRecord
 from squid.core.schematics.application import RenderedSchematic, RenderRequest, RenderSkipReason, SchematicService
 from squid.core.schematics.bootstrap import create_schematic_service
 from squid.core.schematics.errors import SchematicNotFoundError, SchematicRenderRefusedError
+from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.tags.application import TagService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
@@ -155,16 +159,27 @@ class ConfirmedBuildFake(BuildQueryService):
 
     @override
     async def get_public(self, build_id: int, *, context: ActingContext) -> Build:
-        return DoorBuild(
-            id=build_id,
-            submitter_account_id=1,
-            submission_status=BuildStatus.APPROVED,
-            versions=["1.21"],
-            door_width=2,
-            door_height=2,
-            patterns=["Regular"],
-            orientation="Door",
-        )
+        return door(build_id, BuildStatus.APPROVED)
+
+    @override
+    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+        """Build 7 is approved and build 9 awaits review; build 8 is not visible."""
+        if build_id == 8:
+            return None
+        return door(build_id, BuildStatus.APPROVED if build_id == 7 else BuildStatus.PENDING)
+
+
+def door(build_id: int, status: BuildStatus) -> DoorBuild:
+    return DoorBuild(
+        id=build_id,
+        submitter_account_id=1,
+        submission_status=status,
+        versions=["1.21"],
+        door_width=2,
+        door_height=2,
+        patterns=["Regular"],
+        orientation="Door",
+    )
 
 
 class PublishedMediaFake(PublishedBuildMedia):
@@ -188,9 +203,10 @@ class PublishedMediaFake(PublishedBuildMedia):
 
     @override
     async def outputs(
-        self, build_id: int, *, context: ActingContext, upload_id: UUID | None = None
+        self, build_id: int, *, context: ActingContext, upload_id: UUID | None = None, unreviewed: bool = False
     ) -> list[MediaArtifactRecord]:
-        return [self.artifact] if build_id == 7 and upload_id in {None, self.artifact.upload_id} else []
+        retained = build_id == 7 or (build_id == 9 and unreviewed)
+        return [self.artifact] if retained and upload_id in {None, self.artifact.upload_id} else []
 
 
 class VoteFake(VoteService):
@@ -278,6 +294,54 @@ def test_public_build_links_and_serves_retained_media(
     assert content.headers["content-type"] == "image/png"
     assert content.content == data
     assert unrelated.status_code == 404
+
+
+def test_media_of_a_build_under_review_reaches_only_those_who_can_see_it(
+    app_factory: tuple[Litestar, MockDatabaseManager], tmp_path: Path
+) -> None:
+    app, _database = app_factory
+    media = PublishedMediaFake(tmp_path, b"processed image")
+    _override(app, build_queries=ConfirmedBuildFake(), published_build_media=media)
+    resource = f"/v1/builds/9/media/{media.artifact.upload_id}/content"
+
+    with TestClient(app) as client:
+        visible = client.get(resource)
+        hidden = client.get(resource.replace("/builds/9/", "/builds/8/"))
+
+    assert visible.status_code == 200
+    assert visible.headers["cache-control"] == "no-store"
+    assert hidden.status_code == 404
+
+
+async def test_submission_carries_the_build_only_while_it_is_the_reviewed_revision(tmp_path: Path) -> None:
+    services = cast(
+        ApiServices,
+        PartialReadServices(
+            build_queries=ConfirmedBuildFake(),
+            schematics=MockSchematics(),
+            published_build_media=PublishedMediaFake(tmp_path, b"processed image"),
+        ),
+    )
+    views = BrowserViews(services, Caller(kind="anonymous", subject="anonymous"))
+    request = Mock(spec=Request)
+    summary = SubmissionSummary(
+        UUID(int=1),
+        9,
+        "Door",
+        "new_build",
+        SubmissionStatus.PENDING,
+        datetime.now(UTC),
+        published=False,
+        decided_revision=None,
+    )
+    current = door(9, BuildStatus.PENDING).revision
+
+    pending = await views.submission(SubmissionDetail(summary, None, None, {}, current, {}), request)
+    moved = await views.submission(SubmissionDetail(summary, None, None, {}, current - 1, {}), request)
+
+    assert pending.build is not None
+    assert [item.kind for item in pending.build.media] == ["image"]
+    assert moved.build is None
 
 
 def test_tag_and_version_collections_use_page_envelope(

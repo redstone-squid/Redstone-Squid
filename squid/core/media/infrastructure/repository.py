@@ -5,7 +5,7 @@ from dataclasses import replace
 from typing import Any, cast, override
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, exists, func, or_, select, text, update
+from sqlalchemy import and_, exists, func, or_, select, text, true, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
@@ -104,7 +104,9 @@ class PostgresMediaJobRepository(MediaJobRepository):
             {"build": build_id, "id": mirror_id},
         )
 
-    async def published_outputs(self, build_id: int, *, upload_id: UUID | None) -> list[MediaArtifactRecord]:
+    async def published_outputs(
+        self, build_id: int, *, upload_id: UUID | None, approved_only: bool = True
+    ) -> list[MediaArtifactRecord]:
         stmt = (
             select(MediaArtifactRecord)
             .join(MediaUploadRecord, MediaUploadRecord.id == MediaArtifactRecord.upload_id)
@@ -114,7 +116,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
             .join(MediaArtifactObjectRecord, MediaArtifactObjectRecord.object_key == MediaArtifactRecord.object_key)
             .where(
                 Build.id == build_id,
-                Build.submission_status == BuildStatus.APPROVED,
+                Build.submission_status == BuildStatus.APPROVED if approved_only else true(),
                 Build.source_submission_draft_id == MediaUploadRecord.draft_id,
                 MediaArtifactRecord.role == MediaArtifactRole.OUTPUT,
                 MediaArtifactRecord.content_type.in_(IMAGE_CONTENT_TYPES | VIDEO_CONTENT_TYPES),
