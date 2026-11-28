@@ -81,7 +81,7 @@
       })
       .map((sibling) => ({
         label: tabLabel(sibling.criterion, sibling.version_scope),
-        href: recordHref(sibling.record_id),
+        href: recordHref(sibling),
         current: sibling.current,
       })),
   );

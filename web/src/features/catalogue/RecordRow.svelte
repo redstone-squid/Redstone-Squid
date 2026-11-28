@@ -65,7 +65,7 @@
 
 <ListItem
   title={record.catalogue_name.inline}
-  href={recordHref(record.record_id)}
+  href={recordHref(record)}
   {description}
   leading={holders.length > 0 ? thumbnail : undefined}
   meta={former || record.since != null ? status : undefined}

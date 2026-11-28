@@ -57,7 +57,23 @@ export function buildName(build: NamedBuild): string {
 
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);
 
-export const recordHref = (id: number): string => localizePath(`/records/${String(id)}`);
+type RecordLink = { record_id: number; catalogue_name: CatalogueName };
+
+/**
+ * A record's unlocalized path: its ID, then its name as a slug for people reading the URL. Only
+ * the ID identifies the record; the record page redirects a stale or missing slug to this path.
+ */
+export function recordPath(record: RecordLink): string {
+  const slug = record.catalogue_name.inline
+    .normalize("NFKD")
+    .replaceAll(/\p{M}/gu, "")
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-|-$/g, "");
+  return `/records/${[String(record.record_id), slug].filter(Boolean).join("-")}`;
+}
+
+export const recordHref = (record: RecordLink): string => localizePath(recordPath(record));
 
 /** A creator's account when they claimed one, otherwise the page for the credited name. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>

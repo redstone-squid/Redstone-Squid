@@ -30,12 +30,7 @@
   ]);
 </script>
 
-<Card
-  {as}
-  title={record.catalogue_name.formal.first_line}
-  href={recordHref(record.record_id)}
-  {headingLevel}
->
+<Card {as} title={record.catalogue_name.formal.first_line} href={recordHref(record)} {headingLevel}>
   {#if record.catalogue_name.formal.second_line}<Text size="sm" tone="muted"
       >{record.catalogue_name.formal.second_line}</Text
     >{/if}

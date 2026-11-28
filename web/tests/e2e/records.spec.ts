@@ -5,7 +5,7 @@ import { expect, test } from "@tests/support/test";
 const fastestDoor = "Fastest Smallest 5×5 seamless door";
 
 test("shows a record's classification and holders", async ({ page }) => {
-  await page.goto("/records/11");
+  await page.goto("/records/11-fastest-smallest-observerless-5-5-seamless-door-directional");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(fastestDoor);
   await expect(page.getByText(versionScopeLabel("all_time", "en"))).toBeVisible();
   await expect(page.getByText("Observerless Directional", { exact: true })).toBeVisible();
@@ -28,7 +28,17 @@ test("renders records in the visitor's locale", async ({ page }) => {
   await expect(page).toPassAxe();
 });
 
+test("corrects a missing or stale slug, keeping the locale and query", async ({ page }) => {
+  for (const path of ["/zh-cn/records/11", "/zh-cn/records/11-old-name"]) {
+    await page.goto(`${path}?ref=x`);
+    await expect(page).toHaveURL(
+      /\/zh-cn\/records\/11-fastest-smallest-observerless-5-5-seamless-door-directional\?ref=x$/,
+    );
+  }
+});
+
 test("answers 404 for a record that does not exist", async ({ request }) => {
-  const response = await request.get("/records/9999");
-  expect(response.status()).toBe(404);
+  for (const path of ["/records/9999", "/records/11abc"]) {
+    expect((await request.get(path)).status()).toBe(404);
+  }
 });

@@ -3,10 +3,23 @@ import { describe, expect, it } from "vitest";
 import BuildRow from "@/features/catalogue/BuildRow.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
+import { recordPath } from "@/features/catalogue/presentation";
 import * as m from "@/locales/messages.gen";
 import { buildFixtures, recordFixtures } from "@/workbench/fixtures";
 
 describe("catalogue", () => {
+  it.each([
+    [
+      "Fastest Smallest 5×5 Piston Door (Directional)",
+      "/records/7-fastest-smallest-5-5-piston-door-directional",
+    ],
+    ["Plus Sign Façade", "/records/7-plus-sign-facade"],
+    ["最小的门", "/records/7"],
+  ])("addresses the record named %s", (inline, path) => {
+    const catalogue_name = { formal: { first_line: inline, second_line: null }, inline };
+    expect(recordPath({ record_id: 7, catalogue_name })).toBe(path);
+  });
+
   it("announces the review prefix and AI marker on the build link", () => {
     const [fixture] = buildFixtures();
     if (!fixture) throw new Error("The workbench needs a build fixture.");
@@ -31,7 +44,10 @@ describe("catalogue", () => {
     const records = recordFixtures();
     render(RecordList, { records, prevHref: null, nextHref: null });
     const heading = screen.getByRole("heading", { level: 2, name: m.storySmallestIris() });
-    expect(within(heading).getByRole("link")).toHaveAttribute("href", "/records/902");
+    expect(within(heading).getByRole("link")).toHaveAttribute(
+      "href",
+      "/records/902-smallest-iris-door",
+    );
     expect(screen.getByText(m.recordRefreshPending(), { exact: false })).toBeVisible();
   });
 

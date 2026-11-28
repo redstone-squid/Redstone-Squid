@@ -1,19 +1,30 @@
 ---
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
+import { recordPath } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
 import { load } from "@/server/api";
 import { ApiError } from "@/api-client/api-error";
 
-const id = Number(Astro.params.id);
+// The parameter is the record ID, optionally followed by a slug of its name.
+const id = Number(/^(\d+)(?:-|$)/.exec(Astro.params.id ?? "")?.[1]);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 const record = await load(recordsGet({ client: Astro.locals.api, path: { record_id: id } }));
+const path = recordPath(record);
+// Names change with rules revisions, so a slug may go stale; send readers to the current one.
+if (`/records/${Astro.params.id ?? ""}` !== path) {
+  return new Response(null, {
+    status: 302,
+    headers: { Location: localizePath(`${path}${Astro.url.search}`), "Cache-Control": "no-store" },
+  });
+}
 ---
 
 <CatalogueLayout
   title={record.catalogue_name.inline}
   description={record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line}
-  canonicalPath={`/records/${String(record.record_id)}`}
+  canonicalPath={path}
 >
   <RecordDetail {record} />
 </CatalogueLayout>
