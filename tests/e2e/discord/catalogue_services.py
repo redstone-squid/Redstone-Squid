@@ -8,6 +8,7 @@ from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchPage
 from squid.core.search.domain import SearchRequest, SearchScope
+from tests.support.catalogue import catalogue_name
 
 
 class CatalogueSearch(SearchService):
@@ -22,12 +23,12 @@ class CatalogueSearch(SearchService):
     async def search(self, request: SearchRequest, *, context: ActingContext) -> SearchPage:
         self.requests.append(request)
         if request.scope is SearchScope.RECORDS:
-            hit = RecordSearchHit("7", "Smallest spiral door", None, 5, "Aurora", "smallest", "all_time")
+            hit = RecordSearchHit("7", catalogue_name("Smallest spiral door"), 5, "Aurora", "smallest", "all_time")
         elif request.scope is SearchScope.METADATA:
             hit = MetadataSearchHit("9", "Spiral piston layout", "pattern")
         else:
             assert request.scope is SearchScope.BUILDS
-            hit = BuildSearchHit("73", "Five-wide door", "approved")
+            hit = BuildSearchHit("73", catalogue_name("Five-wide door"), "approved")
         return SearchPage((hit,), total=1, next=None, prev=None)
 
 

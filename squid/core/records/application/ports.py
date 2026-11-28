@@ -7,6 +7,7 @@ from typing import Protocol
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery
 from squid.core.records.application.models import (
@@ -54,7 +55,7 @@ class StoredRecord:
     """A record's identity and what is published for it, for inspection."""
 
     record_id: uuid.UUID
-    title: str
+    catalogue_name: CatalogueName | None
     kind: BuildKind
     criterion: RecordCriterion
     version_id: int | None

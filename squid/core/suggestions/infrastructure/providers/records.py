@@ -77,7 +77,7 @@ class CreatorProfileReader(Protocol):
 class RecordTitleReader(Protocol):
     """Read record title identifiers."""
 
-    async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str, str | None]]: ...
+    async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
 
 
 class CreatorProfileProvider:
@@ -105,11 +105,10 @@ class RecordTitleProvider:
             Candidate.create(
                 public_id,
                 label=title,
-                description=subtitle,
                 kind="record_title",
-                terms=(title, subtitle) if subtitle else (title,),
+                terms=(title,),
             )
-            for public_id, title, subtitle in record_titles
+            for public_id, title in record_titles
         )
 
 

@@ -203,7 +203,6 @@ class RecordComputationService:
         snapshot: RecordSnapshot,
         proposed: CandidateBuild,
         identities: dict[RecordKey, UUID],
-        titles: dict[int, str | None],
     ) -> tuple[PreviewRecord, ...]:
         """Resolve categories twice, before and after replacing the proposed build."""
 
@@ -231,7 +230,6 @@ class RecordComputationService:
                             existing.get(record.criterion),
                             build_id,
                             identities.get((version, key, record.criterion)),
-                            titles,
                         )
                         for record in self._resolve_category(after, version, category, include_empty=True)
                     )
@@ -434,7 +432,7 @@ class RecordComputationService:
         member_ids = {candidate.build_id for candidate in members.candidates} if members is not None else set()
         return RecordInspection(
             record_id=record_id,
-            title=stored.title,
+            catalogue_name=stored.catalogue_name,
             published_holder_ids=stored.holder_build_ids,
             computed_holder_ids=computed.resolution.holder_ids if computed is not None else (),
             published_gaps=stored.gaps,

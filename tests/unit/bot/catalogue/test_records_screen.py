@@ -24,6 +24,7 @@ from squid.core.records.application import (
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness
 from squid_ui.testing import RecordingResponder, labels, press, press_event, submit, submit_event
+from tests.support.catalogue import catalogue_name
 from tests.support.discord import make_layout_bot
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
@@ -39,7 +40,12 @@ class RecordRecorder(RecordService):
         self.gap_reads += 1
         return (
             RecordGap(
-                1, "Smallest door", None, RecordCriterion.SMALLEST, (7,), (RecordFact.FIXED_VOLUME,), BuildKind.DOOR
+                1,
+                catalogue_name("Smallest door"),
+                RecordCriterion.SMALLEST,
+                (7,),
+                (RecordFact.FIXED_VOLUME,),
+                BuildKind.DOOR,
             ),
         )
 
@@ -218,8 +224,7 @@ async def test_large_diagnostics_render_within_discord_limits() -> None:
         return tuple(
             RecordGap(
                 i,
-                f"Record category {i} with a descriptive title",
-                None,
+                catalogue_name(f"Record category {i} with a descriptive title"),
                 RecordCriterion.SMALLEST,
                 (i,),
                 (RecordFact.FIXED_VOLUME,),

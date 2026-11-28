@@ -18,6 +18,7 @@ from squid.core.notifications.domain import (
     InboxVisibility,
     NotificationMessage,
     NotificationPreferences,
+    NotifiedBuild,
     PendingNotificationDelivery,
     RecordSubscriptionFilter,
     SubscriptionKind,
@@ -280,14 +281,17 @@ class NotificationService:
                 else await uow.notifications.count_inbox(account_id, visibility=visibility, unread_only=True)
             )
             build_ids = sorted({build_id for row in page.items if type(build_id := row.payload.get("build_id")) is int})
-            titles = {build.id: build.one_line_title for build in await uow.builds.get_many(build_ids)}
+            builds = {
+                build.id: NotifiedBuild(build.id, build.catalogue_name, build.display_name)
+                for build in await uow.builds.get_many(build_ids)
+            }
         entries = tuple(
             InboxEntry(
                 row.id,
                 row.revision,
                 row.created_at,
                 row.read_at,
-                NotificationMessage.from_payload(row.kind, row.payload, titles),
+                NotificationMessage.from_payload(row.kind, row.payload, builds),
             )
             for row in page.items
         )

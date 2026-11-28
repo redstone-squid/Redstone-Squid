@@ -33719,10 +33719,10 @@
           "revision": {
             "type": "integer"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
-          "display_name": {
+          "author_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -33823,16 +33823,6 @@
           },
           "record_summary": {
             "$ref": "#/components/schemas/BuildRecordSummary"
-          },
-          "subtitle": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "credits": {
             "items": {
@@ -33985,6 +33975,8 @@
         },
         "type": "object",
         "required": [
+          "author_name",
+          "catalogue_name",
           "category",
           "closing_time",
           "created_at",
@@ -33992,7 +33984,6 @@
           "description",
           "details",
           "dimensions",
-          "display_name",
           "id",
           "links",
           "media",
@@ -34003,7 +33994,6 @@
           "status",
           "submitted_at",
           "tags",
-          "title",
           "updated_at",
           "version_spec",
           "versions"
@@ -34529,8 +34519,8 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
           "criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
@@ -34567,10 +34557,10 @@
         },
         "type": "object",
         "required": [
+          "catalogue_name",
           "criterion",
           "record_id",
           "since",
-          "title",
           "version_scope"
         ],
         "title": "BuildRecord"
@@ -34792,6 +34782,22 @@
           "field"
         ],
         "title": "CandidateGap"
+      },
+      "CatalogueName": {
+        "properties": {
+          "formal": {
+            "$ref": "#/components/schemas/FormalHeading"
+          },
+          "inline": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "formal",
+          "inline"
+        ],
+        "title": "CatalogueName"
       },
       "CatalogueStatsDetail": {
         "properties": {
@@ -35334,14 +35340,14 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           }
         },
         "type": "object",
         "required": [
-          "id",
-          "title"
+          "catalogue_name",
+          "id"
         ],
         "title": "CreatorRecord"
       },
@@ -35662,7 +35668,10 @@
           "build_id": {
             "type": "integer"
           },
-          "title": {
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "author_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -35681,9 +35690,10 @@
         },
         "type": "object",
         "required": [
+          "author_name",
           "build_id",
-          "roles",
-          "title"
+          "catalogue_name",
+          "roles"
         ],
         "title": "CreditedBuild"
       },
@@ -38274,6 +38284,29 @@
         ],
         "title": "FormSectionResponse"
       },
+      "FormalHeading": {
+        "properties": {
+          "first_line": {
+            "type": "string"
+          },
+          "second_line": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_line",
+          "second_line"
+        ],
+        "title": "FormalHeading"
+      },
       "GeneralDetails": {
         "properties": {
           "category": {
@@ -39671,7 +39704,17 @@
           "id": {
             "type": "integer"
           },
-          "title": {
+          "catalogue_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -39684,8 +39727,9 @@
         },
         "type": "object",
         "required": [
-          "id",
-          "title"
+          "author_name",
+          "catalogue_name",
+          "id"
         ],
         "title": "NotifiedBuildDetail"
       },
@@ -39695,14 +39739,32 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "historical_label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "id",
-          "title"
+          "catalogue_name",
+          "historical_label",
+          "id"
         ],
         "title": "NotifiedRecordDetail"
       },
@@ -41171,7 +41233,17 @@
           "build_id": {
             "type": "integer"
           },
-          "title": {
+          "catalogue_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -41190,9 +41262,10 @@
         },
         "type": "object",
         "required": [
+          "author_name",
           "build_id",
-          "deltas",
-          "title"
+          "catalogue_name",
+          "deltas"
         ],
         "title": "PreviewHolder"
       },
@@ -41212,8 +41285,8 @@
           "category_key": {
             "type": "string"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
           "criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
@@ -41256,6 +41329,7 @@
         },
         "type": "object",
         "required": [
+          "catalogue_name",
           "category_key",
           "criterion",
           "current_holders",
@@ -41263,7 +41337,6 @@
           "outcome",
           "record_id",
           "scope",
-          "title",
           "version_id"
         ],
         "title": "PreviewRecord"
@@ -41994,10 +42067,10 @@
           "revision": {
             "type": "integer"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
-          "display_name": {
+          "author_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -42099,16 +42172,6 @@
           "record_summary": {
             "$ref": "#/components/schemas/BuildRecordSummary"
           },
-          "subtitle": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "credits": {
             "items": {
               "$ref": "#/components/schemas/PublicBuildCredit"
@@ -42119,19 +42182,19 @@
         },
         "type": "object",
         "required": [
+          "author_name",
+          "catalogue_name",
           "category",
           "closing_time",
           "created_at",
           "creators",
           "dimensions",
-          "display_name",
           "id",
           "opening_time",
           "preview",
           "revision",
           "status",
           "tags",
-          "title",
           "updated_at",
           "version_spec",
           "versions"
@@ -42201,18 +42264,8 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
-          },
-          "subtitle": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
           "criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
@@ -42371,6 +42424,7 @@
         "type": "object",
         "required": [
           "build_kind",
+          "catalogue_name",
           "category_key",
           "computed_at",
           "criterion",
@@ -42380,8 +42434,6 @@
           "record_id",
           "result_id",
           "status",
-          "subtitle",
-          "title",
           "version_scope"
         ],
         "title": "PublicRecordDetail"
@@ -42405,18 +42457,8 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
-          },
-          "subtitle": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
           "criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
@@ -42537,6 +42579,7 @@
         "type": "object",
         "required": [
           "build_kind",
+          "catalogue_name",
           "category_key",
           "computed_at",
           "criterion",
@@ -42546,8 +42589,6 @@
           "record_id",
           "result_id",
           "status",
-          "subtitle",
-          "title",
           "version_scope"
         ],
         "title": "PublicRecordSummary"
@@ -43534,8 +43575,15 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "run_id": {
             "type": "integer"
@@ -43555,13 +43603,13 @@
         },
         "type": "object",
         "required": [
+          "catalogue_name",
           "computed",
           "detected_at",
           "id",
           "published",
           "record_id",
-          "run_id",
-          "title"
+          "run_id"
         ],
         "title": "RecordDrift"
       },
@@ -43708,8 +43756,8 @@
           "build_id": {
             "type": "integer"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
           "creators": {
             "items": {
@@ -43726,14 +43774,24 @@
                 "type": "null"
               }
             ]
+          },
+          "author_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "build_id",
+          "catalogue_name",
           "creators",
-          "preview",
-          "title"
+          "preview"
         ],
         "title": "RecordHolderSummary"
       },
@@ -43743,8 +43801,15 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
+          "catalogue_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "published_holder_ids": {
             "items": {
@@ -43785,14 +43850,14 @@
         },
         "type": "object",
         "required": [
+          "catalogue_name",
           "computed_gaps",
           "computed_holder_ids",
           "members_gained",
           "members_lost",
           "published_gaps",
           "published_holder_ids",
-          "record_id",
-          "title"
+          "record_id"
         ],
         "title": "RecordInspection"
       },
@@ -43938,24 +44003,11 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
-          },
-          "subtitle": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
           "build_id": {
             "type": "integer"
-          },
-          "build_title": {
-            "type": "string"
           },
           "criterion": {
             "type": "string"
@@ -43999,12 +44051,10 @@
         "type": "object",
         "required": [
           "build_id",
-          "build_title",
+          "catalogue_name",
           "criterion",
           "metrics",
           "record_id",
-          "subtitle",
-          "title",
           "version_scope"
         ],
         "title": "RecordSearchEntry"
@@ -44043,18 +44093,8 @@
             "type": "string",
             "format": "uuid"
           },
-          "title": {
-            "type": "string"
-          },
-          "subtitle": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
           "criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
@@ -44068,11 +44108,10 @@
         },
         "type": "object",
         "required": [
+          "catalogue_name",
           "criterion",
           "record_id",
           "retired",
-          "subtitle",
-          "title",
           "version_scope"
         ],
         "title": "RecordSibling"

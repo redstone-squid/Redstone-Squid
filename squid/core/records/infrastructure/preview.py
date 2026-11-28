@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.builds.application.editing import BuildEditPatch
-from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildVersion, DoorBuild, ExtenderBuild
@@ -170,15 +170,7 @@ class PostgresPreviewReader:
                 )
             )
         }
-        titles = {
-            identifier: title
-            for identifier, title in await session.execute(
-                select(Build.id, Build.display_name).where(
-                    Build.submission_status == BuildStatus.APPROVED, Build.category == build.category
-                )
-            )
-        }
-        return PreviewInputs(revision, snapshot, candidate, identities, titles)
+        return PreviewInputs(revision, snapshot, candidate, identities)
 
 
 def _historical_build(

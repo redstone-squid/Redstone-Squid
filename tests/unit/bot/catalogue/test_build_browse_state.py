@@ -54,6 +54,7 @@ from squid_reactivity import LocalTopicBus
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import StagedUI, stage
 from squid_ui.testing import find_all, press_event, submit_event
+from tests.support.catalogue import catalogue_name
 from tests.support.grants import grants
 from tests.unit.suggestions.test_services import RecordingProvider
 
@@ -200,9 +201,9 @@ async def test_find_build_actions_can_select_inside_a_transaction(search: bool) 
 async def test_search_opens_full_build_and_preserves_results(records: bool) -> None:
     screen = _screen(initial_id=None, schematics_available=True)
     hit = (
-        RecordSearchHit("10", "Fastest door", "Java", 7, "Door", "fastest", "all_time")
+        RecordSearchHit("10", catalogue_name("Fastest door", "Java"), 7, "Door", "fastest", "all_time")
         if records
-        else BuildSearchHit("7", "Door", "approved", "A door")
+        else BuildSearchHit("7", catalogue_name("Door"), "approved", "A door")
     )
     service = cast(AsyncMock, screen._search_service)
     service.search.return_value = SearchPage(hits=(hit,), total=1, next=None, prev=None)
@@ -227,7 +228,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
 async def test_sort_keeps_the_focused_build_on_its_new_page(entry: str, monkeypatch: pytest.MonkeyPatch) -> None:
     screen = _screen(initial_id=7 if entry == "direct" else None)
     service = cast(AsyncMock, screen._search_service)
-    hit = BuildSearchHit("7", "Door 7", "approved")
+    hit = BuildSearchHit("7", catalogue_name("Door 7"), "approved")
     service.search.return_value = SearchPage((hit,), total=1, next=None, prev=None)
     async with stage(screen, owner=object()) as ui:
         if entry == "catalogue":
@@ -238,7 +239,11 @@ async def test_sort_keeps_the_focused_build_on_its_new_page(entry: str, monkeypa
         assert "Build #7" in ui.texts()
 
         service.search.return_value = SearchPage(
-            (BuildSearchHit("9", "Door 9", "approved"), hit), total=17, next=None, prev=PageAnchor(offset=0), offset=15
+            (BuildSearchHit("9", catalogue_name("Door 9"), "approved"), hit),
+            total=17,
+            next=None,
+            prev=PageAnchor(offset=0),
+            offset=15,
         )
         await pick_sort(ui, "-width", monkeypatch)
 
@@ -263,8 +268,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
         result_id=10,
         definition_id=1,
         record_id=uuid4(),
-        title="Smallest 2x2 door",
-        subtitle=None,
+        catalogue_name=catalogue_name("Smallest 2x2 door"),
         criterion=RecordCriterion.SMALLEST,
         build_kind=BuildKind.DOOR,
         version_scope=VersionScope.ALL_TIME,
@@ -276,7 +280,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
     screen = _screen(initial_id=None, records=records, initial_records=True)
     service = cast(AsyncMock, screen._search_service)
     key = f"record:{record.record_id}"
-    hit = RecordSearchHit(key, record.title, None, 9, "Door 9", "smallest", "all_time", holder_build_ids=(7, 9))
+    hit = RecordSearchHit(key, record.catalogue_name, 9, "Door 9", "smallest", "all_time", holder_build_ids=(7, 9))
     service.search.return_value = SearchPage((hit,), total=1, next=None, prev=None)
     async with stage(screen, owner=object()) as ui:
         await ui.select("records.open", ["10"])
@@ -286,7 +290,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
         assert service.search.call_args.args[0].anchor == SearchResultAnchor("record", key)
         assert "Build #7" in ui.texts()
         await ui.press("linked-build.back")
-        assert f"## {record.title}" in ui.texts()
+        assert f"## {record.catalogue_name.formal.first_line}" in ui.texts()
         await ui.press("holder-7")
         await pick_sort(ui, "width", monkeypatch)
 
@@ -296,7 +300,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
         assert screen._results.focus == SearchFocus(SearchResultAnchor("record", key), record_id=key, show_records=True)
         assert "Build #7" in ui.texts()
         await ui.press("linked-build.back")
-        assert f"## {record.title}" in ui.texts()
+        assert f"## {record.catalogue_name.formal.first_line}" in ui.texts()
         ui.assert_within_limits()
 
 
@@ -445,8 +449,7 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
                 result_id=10,
                 definition_id=1,
                 record_id=uuid4(),
-                title="Smallest 2x2 door",
-                subtitle=None,
+                catalogue_name=catalogue_name("Smallest 2x2 door"),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
                 version_scope=VersionScope.ALL_TIME,
@@ -514,8 +517,7 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
                 result_id=index,
                 definition_id=index,
                 record_id=uuid4(),
-                title=title,
-                subtitle=None,
+                catalogue_name=catalogue_name(title),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
                 version_scope=VersionScope.ALL_TIME,
@@ -530,7 +532,9 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
         prev=None,
     )
     inspection.gaps.return_value = tuple(
-        RecordGap(index, title, None, RecordCriterion.SMALLEST, (7,), (RecordFact.FIXED_VOLUME,), BuildKind.DOOR)
+        RecordGap(
+            index, catalogue_name(title), RecordCriterion.SMALLEST, (7,), (RecordFact.FIXED_VOLUME,), BuildKind.DOOR
+        )
         for index in range(count)
     )
     inspection.title_gaps.return_value = tuple(
@@ -572,7 +576,12 @@ async def test_record_tools_show_populated_diagnostics_after_a_click() -> None:
     records = AsyncMock()
     records.gaps.return_value = (
         RecordGap(
-            1, "Smallest 2x2 door", None, RecordCriterion.SMALLEST, (7,), (RecordFact.FIXED_VOLUME,), BuildKind.DOOR
+            1,
+            catalogue_name("Smallest 2x2 door"),
+            RecordCriterion.SMALLEST,
+            (7,),
+            (RecordFact.FIXED_VOLUME,),
+            BuildKind.DOOR,
         ),
     )
     records.title_gaps.return_value = ()
@@ -641,8 +650,7 @@ async def test_record_versions_filter_browse_and_search() -> None:
             result_id=2 if current else 1,
             definition_id=1,
             record_id=uuid4(),
-            title="Fastest piston door" if current else "Smallest piston door",
-            subtitle=None,
+            catalogue_name=catalogue_name("Fastest piston door" if current else "Smallest piston door"),
             criterion=RecordCriterion.FASTEST if current else RecordCriterion.SMALLEST,
             build_kind=BuildKind.DOOR,
             version_scope=version_scope,
@@ -958,8 +966,7 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
                 result_id=index,
                 definition_id=index,
                 record_id=uuid4(),
-                title=f"Smallest door {index}",
-                subtitle=None,
+                catalogue_name=catalogue_name(f"Smallest door {index}"),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
                 version_scope=VersionScope.ALL_TIME,
@@ -984,9 +991,16 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
     service = cast(AsyncMock, screen._search_service)
     service.search.return_value = SearchPage(
         hits=tuple(
-            RecordSearchHit(str(index), f"Fastest door {index}", "Java", index, f"Door {index}", "fastest", "all_time")
+            RecordSearchHit(
+                str(index),
+                catalogue_name(f"Fastest door {index}", "Java"),
+                index,
+                f"Door {index}",
+                "fastest",
+                "all_time",
+            )
             if records
-            else BuildSearchHit(str(index), f"Door {index}", "approved", "A detailed door description")
+            else BuildSearchHit(str(index), catalogue_name(f"Door {index}"), "approved", "A detailed door description")
             for index in range(1, 26)
         ),
         total=25,
@@ -1112,7 +1126,9 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
         )
     )
     cast(AsyncMock, screen._search_service).search.return_value = SearchPage(
-        hits=tuple(BuildSearchHit(str(index), f"Door {index}", "approved", "A door") for index in range(5)),
+        hits=tuple(
+            BuildSearchHit(str(index), catalogue_name(f"Door {index}"), "approved", "A door") for index in range(5)
+        ),
         total=5,
         next=None,
         prev=None,
@@ -1244,9 +1260,16 @@ async def test_expanded_editor_and_help_fit_together(records: bool) -> None:
     screen._mode = "records" if records else "builds"
     cast(AsyncMock, screen._search_service).search.return_value = SearchPage(
         hits=tuple(
-            RecordSearchHit(str(index), f"Fastest door {index}", "Java", index, f"Door {index}", "fastest", "all_time")
+            RecordSearchHit(
+                str(index),
+                catalogue_name(f"Fastest door {index}", "Java"),
+                index,
+                f"Door {index}",
+                "fastest",
+                "all_time",
+            )
             if records
-            else BuildSearchHit(str(index), f"Door {index}", "approved", "A detailed door description")
+            else BuildSearchHit(str(index), catalogue_name(f"Door {index}"), "approved", "A detailed door description")
             for index in range(25)
         ),
         total=25,
@@ -1446,7 +1469,7 @@ async def test_expanded_search_filters_and_help_survive_expanding_a_build() -> N
     )
     build.creators_ign = ["Builder One", "Builder Two", "Builder Three"]
     cast(AsyncMock, screen._queries).get.return_value = build
-    hit = BuildSearchHit("7", "Door 7", "approved", "A detailed door description")
+    hit = BuildSearchHit("7", catalogue_name("Door 7"), "approved", "A detailed door description")
     cast(AsyncMock, screen._search_service).search.return_value = SearchPage(hits=(hit,), total=1, next=None, prev=None)
     async with stage(screen, owner=object()) as ui:
         await toggle_help(ui)

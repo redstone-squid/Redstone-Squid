@@ -90,10 +90,15 @@ class PostgresSuggestionRepository:
         Empty queries return the most recently refreshed rows. Status filtering
         is optional; the caller must supply it when a source excludes private builds.
         """
+        label = (
+            func.coalesce(SearchDocument.document_data["inline_name"].as_string(), SearchDocument.title)
+            if resource_kind == "record"
+            else SearchDocument.title
+        )
         statement = select(
             SearchDocument.source_key,
-            SearchDocument.title,
-            SearchDocument.subtitle,
+            label.label("title"),
+            SearchDocument.document_data["author_name"].as_string().label("subtitle"),
             SearchDocument.status,
         ).where(SearchDocument.resource_kind == resource_kind)
         if statuses is not None:
@@ -104,7 +109,7 @@ class PostgresSuggestionRepository:
             # from an embed is how people reach a specific build and trigram similarity scores a
             # short numeric string against a long title badly.
             exact = SearchDocument.source_key == terms
-            similarity = func.similarity(SearchDocument.normalized_title, terms)
+            similarity = func.similarity(label, terms)
             statement = statement.where(or_(exact, similarity > TRIGRAM_FLOOR)).order_by(
                 exact.desc(), similarity.desc(), SearchDocument.normalized_title
             )
@@ -126,17 +131,17 @@ class PostgresSuggestionRepository:
         `/records lookup` materializes the all-time definition regardless of which id it gets.
         """
         statement = (
-            select(RecordDefinition.id, RecordDefinition.one_line_title().label("title"), Record.build_kind)
+            select(RecordDefinition.id, RecordDefinition.inline_name.label("title"), Record.build_kind)
             .join(Record, Record.public_id == RecordDefinition.record_id)
             .where(Record.version_scope == VersionScope.ALL_TIME)
         )
         terms = query.strip()
         if terms:
-            condition = RecordDefinition.one_line_title().ilike(f"%{terms}%")
+            condition = RecordDefinition.inline_name.ilike(f"%{terms}%")
             if terms.isdigit():
                 condition = or_(condition, RecordDefinition.id == int(terms))
             statement = statement.where(condition)
-        statement = statement.order_by(RecordDefinition.title, RecordDefinition.id).limit(limit)
+        statement = statement.order_by(RecordDefinition.inline_name, RecordDefinition.id).limit(limit)
         session = self._session()
         return [(row.id, row.title, row.build_kind) for row in (await session.execute(statement)).all()]
 
@@ -273,28 +278,26 @@ class PostgresSuggestionRepository:
         session = self._session()
         return [value for value in (await session.scalars(statement)).all() if value is not None]
 
-    async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str, str | None]]:
+    async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
         """Return record title UUIDs with the newest definition's readable title.
 
-        The highest definition ID supplies the title and subtitle. Record titles
+        The highest definition ID supplies the inline name. Record titles
         without a definition are omitted.
         """
         latest = (
-            select(RecordDefinition.record_id, RecordDefinition.title, RecordDefinition.subtitle)
+            select(RecordDefinition.record_id, RecordDefinition.inline_name.label("title"))
             .distinct(RecordDefinition.record_id)
             .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
             .subquery()
         )
-        statement = select(Record.public_id, latest.c.title, latest.c.subtitle).join(
-            latest, latest.c.record_id == Record.public_id
-        )
+        statement = select(Record.public_id, latest.c.title).join(latest, latest.c.record_id == Record.public_id)
         terms = query.strip()
         if terms:
-            statement = statement.where(or_(latest.c.title.ilike(f"%{terms}%"), latest.c.subtitle.ilike(f"%{terms}%")))
+            statement = statement.where(latest.c.title.ilike(f"%{terms}%"))
         statement = statement.order_by(latest.c.title, Record.public_id).limit(limit)
         session = self._session()
         rows = (await session.execute(statement)).all()
-        return [(str(row.public_id), row.title, row.subtitle) for row in rows]
+        return [(str(row.public_id), row.title) for row in rows]
 
     async def creators(self, query: str, *, limit: int) -> Sequence[str]:
         """Return names used on approved builds."""

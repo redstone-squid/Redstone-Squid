@@ -80,7 +80,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
                 selector=by_title.next.selector(), sort=RecordListSort.TITLE, filters=smallest, page_size=5
             )
         ).items
-        assert first.one_line_title.lower() < second.one_line_title.lower()
+        assert first.catalogue_name.inline.lower() < second.catalogue_name.inline.lower()
         two = next(record for record in (first, second) if record.holder_build_ids == (small_id,))
         assert two.category_key.startswith("door:door|2x2|")
         assert two.holder_since == datetime(2020, 1, 1, tzinfo=UTC)
@@ -115,4 +115,4 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             (RecordCriterion.FASTEST, VersionScope.ALL_TIME),
             (RecordCriterion.FIRST, VersionScope.ALL_TIME),
         }
-        assert all("2x2" in sibling.title for sibling in siblings)
+        assert all("2x2" in sibling.catalogue_name.formal.first_line for sibling in siblings)

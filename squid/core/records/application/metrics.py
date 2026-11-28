@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import Self
 
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildPreview, PublicBuildSummary
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS, TimingMethod
 from squid_i18n import DATETIME, NUMBER, tr
@@ -74,10 +75,12 @@ class RecordHolderSummary:
     """The public card facts for a build that holds or held a record."""
 
     build_id: int
-    title: str
+    catalogue_name: CatalogueName
     creators: tuple[PublicBuildCreator, ...]
     preview: PublicBuildPreview | None
 
+    author_name: str | None = None
+
     @classmethod
     def from_build(cls, build: PublicBuildSummary) -> Self:
-        return cls(build.id, build.one_line_title, build.creators, build.preview)
+        return cls(build.id, build.catalogue_name, build.creators, build.preview, build.author_name)

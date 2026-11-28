@@ -173,7 +173,7 @@ async def test_keyword_aliases_and_exact_filters_keep_display_names(
         SearchRequest("restriction:observerless", scope=SearchScope.METADATA),
         context=ActingContext.direct(AnonymousActor()),
     )
-    assert [hit.title for hit in metadata.hits] == ["No Observers"]
+    assert [hit.title for hit in metadata.hits if hit.resource_kind == "metadata"] == ["No Observers"]
 
 
 async def test_alias_addition_rename_and_removal_refresh_assigned_builds(
@@ -320,7 +320,8 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
                 definition = RecordDefinition(
                     record_id=record.public_id,
                     rules_revision_id=rules.id,
-                    title="Smallest",
+                    first_line="Smallest",
+                    inline_name="Smallest",
                     materialization_source=MaterializationSource.EAGER,
                 )
                 session.add(definition)

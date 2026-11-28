@@ -8,7 +8,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.record_display import record_row, record_standings
+from squid.bot.catalogue.record_display import record_standings
 from squid.bot.catalogue.rows import build_row
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.actors import ActingContext
@@ -16,7 +16,13 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.records.domain.models import RecordCriterion, VersionScope
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
-from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchHit, SearchPage
+from squid.core.search.application.results import (
+    BuildSearchHit,
+    MetadataSearchHit,
+    RecordSearchHit,
+    SearchHit,
+    SearchPage,
+)
 from squid.core.search.domain import FieldMatch, SearchRequest, SearchResultAnchor, SearchScope, SearchText
 from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, md_tr, strong
@@ -132,7 +138,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
                 return (_record_heading(self.hit), self._full_build)
             return self._full_build
         detail = self._build_node or sl.section(
-            sl.heading(self.hit.title),
+            sl.heading(self.hit.title if self.hit.resource_kind == "metadata" else self.hit.catalogue_name.inline),
             sl.paragraph(_detail_text(self.hit)).truncate(),
             accent=sl.Tone.SUCCESS,
         )
@@ -197,7 +203,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             sl.sources.list_source(hit.records),
             key="search-records",
             identity=lambda record: record.source_id,
-            label=lambda record: truncate_display_text(record.one_line_title, 80),
+            label=lambda record: truncate_display_text(record.catalogue_name.inline, 80),
             summary=_record_line,
             detail=self._record_detail,
             fetch_size=5,
@@ -235,7 +241,10 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
     async def card(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
         build_id = self._holder_id or int(self.hit.source_id)
         if self._load_build is None or self._render_build is None:
-            return sl.section(sl.heading(self.hit.title), sl.paragraph(_detail_text(self.hit)))
+            return sl.section(
+                sl.heading(self.hit.catalogue_name.inline),
+                sl.paragraph(_detail_text(self.hit)),
+            )
         build = await self._load_build(build_id, context=ActingContext.current())
         if build is None or build.submission_status is not BuildStatus.APPROVED:
             return sl.note(tr(t"build-search-build-unavailable = That build is no longer available."))
@@ -306,12 +315,12 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
         metrics = ", ".join(f"{key}: {value}" for key, value in record.metrics.items())
         return record_standings(
-            _title(record),
-            record.subtitle,
+            record.catalogue_name.formal,
             RecordCriterion(record.criterion),
             VersionScope(record.version_scope),
             record.holder_build_ids,
             self._open_holder,
+            render_line=lambda line: _highlighted(record.evidence.highlight(line, "title", "subtitle")),
             current_holder=int(self.hit.source_id),
             details=(sl.paragraph(metrics),) if metrics else (),
         )
@@ -460,12 +469,12 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             if hit.matched_holder_id is not None and hit.metrics:
                 details.insert(0, sl.paragraph(_detail_text(hit)).truncate())
             return record_standings(
-                _title(hit),
-                hit.subtitle,
+                hit.catalogue_name.formal,
                 RecordCriterion(hit.criterion),
                 VersionScope(hit.version_scope),
                 hit.holder_build_ids,
                 self._open_holder,
+                render_line=lambda line: _highlighted(hit.evidence.highlight(line, "title", "subtitle")),
                 details=details,
             )
         if isinstance(hit, BuildSearchHit) and self._source.base_request.group_by_build:
@@ -520,8 +529,8 @@ def _build_id(hit: SearchHit) -> int | None:
 def _record_heading(hit: RecordSearchHit) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
     """Name the record a result matched above the holder build that it opens."""
     return sl.section(
-        sl.heading(hit.title),
-        sl.note(hit.subtitle) if hit.subtitle else None,
+        sl.heading(hit.catalogue_name.formal.first_line),
+        sl.note(hit.catalogue_name.formal.second_line) if hit.catalogue_name.formal.second_line else None,
         accent=sl.Tone.SUCCESS,
     )
 
@@ -546,14 +555,12 @@ def _metadata_label(kind: str) -> sl.TextLike:
 
 def _record_line(record: RecordSearchHit) -> Text:
     """Show a record with its subtitle; many records share a title and differ only by restrictions."""
-    subtitle = record.subtitle
-    return record_row(
-        _title(record), _highlighted(record.evidence.highlight(subtitle, "subtitle")) if subtitle else None
-    )
+    return _highlighted(record.evidence.highlight(record.catalogue_name.inline, "title"))
 
 
-def _title(hit: SearchHit) -> Text:
-    return _highlighted(hit.evidence.highlight(hit.title, "title"))
+def _title(hit: BuildSearchHit | MetadataSearchHit) -> Text:
+    text = hit.catalogue_name.inline if isinstance(hit, BuildSearchHit) else hit.title
+    return _highlighted(hit.evidence.highlight(text, "title"))
 
 
 def _match_note(hit: SearchHit) -> Text | None:
@@ -601,7 +608,7 @@ def _excerpt(match: FieldMatch) -> Text:
 def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
     lines: list[Text] = []
     for holder in hit.holders:
-        line = build_row(holder.build_id, holder.title, (None, None, None))
+        line = build_row(holder.build_id, holder.catalogue_name.inline, (None, None, None))
         if holder.creators:
             line += " · " + ", ".join(creator.name for creator in holder.creators)
         lines.append(line)
@@ -611,11 +618,13 @@ def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
 
 
 def _result_label(hit: SearchHit, request: SearchRequest) -> str:
-    title = hit.one_line_title if isinstance(hit, RecordSearchHit) else hit.title
+    title = hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline
+    if isinstance(hit, BuildSearchHit) and hit.author_name and hit.author_name != title:
+        title = f"{title} · {hit.author_name}"
     if isinstance(hit, BuildSearchHit) and request.group_by_build:
         # Tied holders can share the same heading; keep their picker labels distinct.
         if request.scope is SearchScope.RECORDS and hit.records:
-            title = hit.records[0].one_line_title
+            title = hit.records[0].catalogue_name.inline
         suffix = f" · #{hit.source_id}"
         return truncate_display_text(title, 80 - len(suffix)) + suffix
     return truncate_display_text(title, 80)
@@ -645,7 +654,7 @@ def _result_description(hit: SearchHit, request: SearchRequest) -> sl.TextLike:
             return Text.join("\n", (build, note)) if note is not None else build
         others = hit.records
         # A build whose only record repeats its title adds nothing.
-        if len(others) == 1 and others[0].one_line_title == hit.title:
+        if len(others) == 1 and others[0].catalogue_name.inline == hit.catalogue_name.inline:
             others = ()
         lines: list[sl.TextLike] = [build]
         if note is not None:
@@ -687,7 +696,7 @@ def _detail_text(hit: SearchHit) -> sl.TextLike:
                     {metrics}
                 """,
             )
-        description = hit.subtitle or ""
+        description = hit.catalogue_name.formal.second_line or ""
     elif isinstance(hit, BuildSearchHit):
         tags = ", ".join(tag for tag in hit.tags)
         status = hit.status

@@ -1,5 +1,6 @@
 """Notification REST orchestration contracts."""
 
+from dataclasses import asdict
 from types import SimpleNamespace
 from typing import cast, override
 from uuid import UUID, uuid4
@@ -46,6 +47,7 @@ from squid.core.notifications.domain import (
 from squid.core.notifications.models import NotificationSubscription
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, Page, PageSelector
 from squid.runtime import ApiServices
+from tests.support.catalogue import catalogue_name
 from tests.support.notification_edits import NotificationEditRecorder
 
 ACCOUNT = Caller(kind="account", subject="account:7", nodes=UNBOUNDED, account_id=7)
@@ -217,14 +219,16 @@ async def test_notification_writes_accept_latest_state() -> None:
 async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> None:
     notifications = NotificationRecorder()
     created = Instant.parse_iso("2026-11-01T12:00:00Z")
-    record = NotifiedRecord(UUID("11111111-1111-4111-8111-111111111111"), "Fastest 2x2")
+    record = NotifiedRecord(UUID("11111111-1111-4111-8111-111111111111"), catalogue_name("Fastest 2x2"))
     entries = (
         InboxEntry(
             5,
             2,
             created,
             None,
-            NotificationMessage(NotificationKind.RECORD_GAINED, NotifiedBuild(9, "2x2 Piston Door"), (record,)),
+            NotificationMessage(
+                NotificationKind.RECORD_GAINED, NotifiedBuild(9, catalogue_name("2x2 Piston Door")), (record,)
+            ),
         ),
         InboxEntry(4, 1, created, created, NotificationMessage(NotificationKind.RECORD_RETIRED, records=(record,))),
     )
@@ -238,8 +242,10 @@ async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> 
     assert gained["href"] == "/builds/9"
     assert gained["payload"] == {
         "kind": "record_gained",
-        "build": {"id": 9, "title": "2x2 Piston Door"},
-        "records": [{"id": str(record.id), "title": "Fastest 2x2"}],
+        "build": {"id": 9, "catalogue_name": asdict(catalogue_name("2x2 Piston Door")), "author_name": None},
+        "records": [
+            {"id": str(record.id), "catalogue_name": asdict(catalogue_name("Fastest 2x2")), "historical_label": None}
+        ],
     }
     assert retired["href"] == f"/records/{record.id}"
     assert retired["payload"]["kind"] == "record_retired"

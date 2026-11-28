@@ -25,7 +25,6 @@ from squid.core.records.application.models import (
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
-    FormattedTitle,
     RecordCriterion,
     RecordResolution,
     VersionScope,
@@ -44,6 +43,7 @@ from squid.core.tags.models import TagDefinition
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.catalogue import formatted_title
 from tests.support.database import record_queries
 from tests.support.submission_targets import seed_account_and_version, submission_build
 
@@ -61,7 +61,7 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
     record_title = CategoryCandidates(
         identity=CategoryIdentity(BuildKind.DOOR, "door|2x3|t[20]|Door", ()),
         tags=(),
-        category_text=FormattedTitle("2x3 Door"),
+        category_text=formatted_title("2x3 Door"),
         candidates=candidates,
     )
     computed = ComputedRecordResult(
@@ -69,7 +69,7 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
         scope=VersionScope.ALL_TIME,
         version_id=None,
         category=record_title,
-        title=FormattedTitle("Smallest 2x3 Door"),
+        title=formatted_title("Smallest 2x3 Door"),
         resolution=RecordResolution(holder_ids=(build_ids[-1],)),
         history=tuple(
             HolderHistoryEntry(
@@ -142,7 +142,7 @@ async def test_publication_updates_results_in_place_and_reports_holder_changes(
     async with records() as uow:
         (original,) = (await uow.records.list_published_records(page_size=10)).items
     # A changed title publishes even when the holders stay the same, but announces nothing.
-    batch = _with_records(batch, (replace(batch.records[0], title=FormattedTitle("Updated smallest door")),))
+    batch = _with_records(batch, (replace(batch.records[0], title=formatted_title("Updated smallest door")),))
     with record_queries(sessions) as statements:
         await transact(records, lambda uow: uow.records.publish(batch), commit=True)
     history_inserts = [
@@ -178,7 +178,7 @@ async def test_publication_updates_results_in_place_and_reports_holder_changes(
         latest = await uow.records.get_latest_record(original.record_id)
     assert latest is not None
     assert latest.result_id == original.result_id
-    assert latest.title == "Updated smallest door"
+    assert latest.catalogue_name.formal.first_line == "Updated smallest door"
     assert latest.holder_build_ids == (build_ids[0],)
     assert isinstance(latest.computed_at, datetime)
     assert latest.computed_at.utcoffset() == timedelta(0)
@@ -274,7 +274,8 @@ async def test_a_backstop_records_changes_no_pending_work_explains(
         drifts = await uow.records.list_drift(page_size=10)
         assert drifts.total == 1
         (drift,) = drifts.items
-    assert drift.title == "Smallest 2x3 Door"
+    assert drift.catalogue_name is not None
+    assert drift.catalogue_name.inline == "Smallest 2x3 Door"
     assert drift.published["holder_build_ids"] == [build_ids[0]]
     assert drift.computed["holder_build_ids"] == [build_ids[-1]]
 
@@ -316,7 +317,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
             replace(
                 template,
                 criterion=criterion,
-                title=FormattedTitle(
+                title=formatted_title(
                     criterion.value, subtitle="First completion" if criterion is RecordCriterion.FIRST else None
                 ),
                 category=replace(
@@ -339,7 +340,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     with record_queries(sessions) as first_queries:
         await transact(records, lambda uow: uow.records.publish(batch), commit=True)
     identity = batch.records[0].category.identity
-    titles = {criterion: FormattedTitle(f"Requested {criterion.value}") for criterion in RecordCriterion}
+    titles = {criterion: formatted_title(f"Requested {criterion.value}") for criterion in RecordCriterion}
     await transact(
         records, lambda uow: uow.records.save_requested_category(batch.rules_revision_id, identity, titles), commit=True
     )

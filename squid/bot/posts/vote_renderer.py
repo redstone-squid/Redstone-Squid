@@ -107,7 +107,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             ]
             card = sd.v2.panel(
                 sl.heading(tr(t"build-edit-vote-title = Proposed build edit")),
-                sd.v2.text(sl.md(t"{build.one_line_title}")),
+                sd.v2.text(sl.md(t"{build.catalogue_name.inline}")),
                 sd.v2.text(Text.join("\n", lines[:6])),
                 sl.download(
                     sl.file(

@@ -150,14 +150,21 @@ def build_card(
     schematic: BuildSchematicSummary | None = None,
 ) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
     """Compose the full card from a build and its resolved resources."""
-    heading = build.heading()
+    heading = build.catalogue_name.formal
     fields = build_metadata_fields(build)
     fallbacks = _field_ladders(build)
     restrictions = _build_restrictions(build)
     description = build.description
+    markers = []
+    if build.submission_status in (BuildStatus.PENDING, BuildStatus.REJECTED):
+        markers.append(build.submission_status.name.capitalize())
+    if build.ai_generated:
+        markers.append("🤖")
     return sl.section(
-        sl.heading(user_inline_text(heading.title)),
-        sl.note(user_inline_text(heading.subtitle)) if heading.subtitle else None,
+        sl.heading(user_inline_text(heading.first_line)),
+        sl.note(user_inline_text(heading.second_line)) if heading.second_line else None,
+        sl.note(user_inline_text(build.display_name)) if build.display_name else None,
+        sl.note(" · ".join(markers)) if markers else None,
         restrictions and sl.paragraph(restrictions),
         description and user_markdown_paragraph(description),
         _field_section("Review warnings", fields, fallbacks, {"⚠ Possible duplicate", "⚠ Attachment issues"}),

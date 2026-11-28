@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from squid.api.pagination import PageAnchor
 from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import ValidationError
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit
@@ -111,10 +112,8 @@ class RecordSearchEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     record_id: UUID
-    title: str
-    subtitle: str | None
+    catalogue_name: CatalogueName
     build_id: int
-    build_title: str
     criterion: str
     version_scope: str
     metrics: dict[str, RecordMetric]
@@ -130,10 +129,8 @@ class RecordSearchEntry(BaseModel):
     def from_domain(cls, hit: RecordSearchHit) -> RecordSearchEntry:
         return cls(
             record_id=_record_id(hit.source_id),
-            title=hit.title,
-            subtitle=hit.subtitle,
+            catalogue_name=hit.catalogue_name,
             build_id=hit.build_id,
-            build_title=hit.build_title,
             criterion=hit.criterion,
             version_scope=hit.version_scope,
             metrics=dict(hit.metrics),

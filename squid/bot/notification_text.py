@@ -48,7 +48,8 @@ def notification_details(message: NotificationMessage) -> Text:
     """Show record names without letting large record groups overwhelm a message."""
     lines: list[Text] = [notification_summary(message)]
     for record in message.records[:5]:
-        if title := " ".join(record.title.split()):
+        label = record.catalogue_name.inline if record.catalogue_name else record.historical_label
+        if title := " ".join((label or "").split()):
             title = title if len(title) <= 120 else title[:119] + "…"
             lines.append(md_tr(t"notifications-record-detail = • {title}"))
     if (remaining := len(message.records) - 5) > 0:

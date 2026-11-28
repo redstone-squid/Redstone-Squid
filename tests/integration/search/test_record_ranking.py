@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.search.application import SearchService
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit
@@ -19,6 +20,7 @@ from squid.core.search.infrastructure.projection import (
     SearchProjectionRepository,
     build_record_projection,
 )
+from tests.support.catalogue import catalogue_name
 from tests.support.public_builds import NoPublicBuilds
 
 GENERAL = UUID(int=1)
@@ -50,8 +52,7 @@ async def test_record_heading_and_holder_matches(migrated_session_factory: async
         build_kind="door",
         version_scope="all_time",
         category_key="door",
-        title="Fastest 2x2 Door",
-        subtitle=None,
+        catalogue_name=catalogue_name("Fastest 2x2 Door", None),
     )
     alice = RecordHolderProjectionSource(42, "Seamless 2x2 Door", {}, ("Alice",))
     bob = RecordHolderProjectionSource(57, "Flush Door", {}, ("Bob",))
@@ -60,7 +61,15 @@ async def test_record_heading_and_holder_matches(migrated_session_factory: async
         await _builds(store, alice, bob)
         await store.replace(
             build_record_projection(
-                replace(source, record_id=RESTRICTED, result_id=2, subtitle="Observerless"), (alice,)
+                replace(
+                    source,
+                    record_id=RESTRICTED,
+                    result_id=2,
+                    catalogue_name=CatalogueName(
+                        FormalHeading("Fastest 2x2 Door", "Observerless"), "Fastest Observerless 2x2 Door"
+                    ),
+                ),
+                (alice,),
             )
         )
         await store.replace(build_record_projection(source, (alice, bob)))
@@ -100,8 +109,7 @@ async def test_record_measurements_match_one_known_holder(
         build_kind="door",
         version_scope="all_time",
         category_key="door",
-        title="Fastest",
-        subtitle=None,
+        catalogue_name=catalogue_name("Fastest", None),
     )
     large = RecordHolderProjectionSource(42, "Large", {"volume": 120, "timing": [10, 8]})
     compact = RecordHolderProjectionSource(57, "Compact", {"volume": 80, "timing": [10, 15]})

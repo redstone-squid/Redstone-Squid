@@ -241,7 +241,7 @@ async def test_public_summaries_select_only_allowlisted_fields_and_preserve_requ
 
     assert [summary.id for summary in summaries] == [confirmed.id, confirmed.id]
     assert summaries[0] == summaries[1]
-    assert summaries[0].display_name == "Public prototype"
+    assert summaries[0].author_name == "Public prototype"
     assert summaries[0].preview is not None
     assert summaries[0].preview.url == "https://cdn.example.test/render.png"
 

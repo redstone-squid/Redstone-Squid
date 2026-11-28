@@ -92,7 +92,8 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
             definition = RecordDefinition(
                 record_id=record.public_id,
                 rules_revision_id=rules.id,
-                title="Smallest",
+                first_line="Smallest",
+                inline_name="Smallest",
                 materialization_source=MaterializationSource.EAGER,
             )
             session.add(definition)

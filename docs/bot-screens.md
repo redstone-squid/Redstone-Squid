@@ -6,6 +6,13 @@ top to bottom, then compare the sketch with the rendered state in `ui-gallery/in
 Run `just ui-gallery tests/unit/bot/submission/test_build_edit.py` for the build editor, or
 substitute the test file for your screen.
 
+## Catalogue names
+
+Use `catalogue_name.inline` in a picker or list. On a detail screen, render both
+lines of `catalogue_name.formal` together, followed by the optional author name.
+For example, **Smallest Observerless 2x2 Door (Directional)** has the formal
+first line **Smallest 2x2 Door** and second line **Observerless Directional**.
+
 ## Rows of controls
 
 Each select menu takes a row. Buttons in the same `sl.action_controls` share rows in the

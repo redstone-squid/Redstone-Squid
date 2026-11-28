@@ -33,6 +33,7 @@ from squid.core.search.domain import (
     SearchSort,
 )
 from squid.core.search.domain.models import SearchRange
+from tests.support.catalogue import catalogue_name
 from tests.support.public_builds import NoPublicBuilds
 from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
 
@@ -58,7 +59,7 @@ class FakeSearchBackend:
         assert self.active_scopes == 1
         self.calls.append((request, query, sort_field))
         self.embeddings.append(query_embedding)
-        hit = BuildSearchHit("1", "Door", "approved", score=0.5)
+        hit = BuildSearchHit("1", catalogue_name("Door"), "approved", score=0.5)
         return SearchSlice((hit,), self.total, warnings=("degraded",))
 
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
@@ -83,11 +84,10 @@ class RecordHitBackend(FakeSearchBackend):
         sort_field: FieldDefinition | None = None,
         query_embedding: QueryEmbedding | None = None,
     ) -> SearchSlice:
-        indexed = (RecordHolderSummary(7, "Indexed title", (PublicBuildCreator("Alice", None),), None),)
+        indexed = (RecordHolderSummary(7, catalogue_name("Indexed title"), (PublicBuildCreator("Alice", None),), None),)
         record = RecordSearchHit(
             "record:1",
-            "Smallest door",
-            None,
+            catalogue_name("Smallest door"),
             7,
             "Door",
             "smallest",
@@ -95,7 +95,7 @@ class RecordHitBackend(FakeSearchBackend):
             holder_build_ids=(7, 9),
             holders=indexed,
         )
-        return SearchSlice((record, BuildSearchHit("7", "Door", "approved", records=(record,))), 2)
+        return SearchSlice((record, BuildSearchHit("7", catalogue_name("Door"), "approved", records=(record,))), 2)
 
 
 class OnePublicBuild:
@@ -110,8 +110,8 @@ class OnePublicBuild:
             PublicBuildSummary(
                 id=7,
                 revision=1,
-                title="Current title",
-                display_name=None,
+                catalogue_name=catalogue_name("Current title"),
+                author_name=None,
                 status=PublicBuildStatus.APPROVED,
                 category=BuildCategory.DOOR,
                 dimensions=PublicBuildDimensions(None, None, None),
@@ -138,7 +138,9 @@ async def test_record_holders_are_current_public_summaries_loaded_once() -> None
     assert isinstance(record, RecordSearchHit)
     assert isinstance(build, BuildSearchHit)
     # Build 9 is not public, so it has no card.
-    expected = (RecordHolderSummary(7, "Current title", (PublicBuildCreator("Alice", UUID(int=1)),), None),)
+    expected = (
+        RecordHolderSummary(7, catalogue_name("Current title"), (PublicBuildCreator("Alice", UUID(int=1)),), None),
+    )
     assert record.holders == build.records[0].holders == expected
     assert builds.requested == [(7, 9)]
 

@@ -1,13 +1,15 @@
 """Compare one proposed candidate with the approved population at a point in time."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import UUID
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.builds.application.queries import BuildQueryRepository
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
 from squid.core.records.application.models import CandidateBuild, ComputedRecordResult
@@ -42,7 +44,8 @@ class MetricDelta:
 @dataclass(frozen=True)
 class PreviewHolder:
     build_id: int
-    title: str | None
+    catalogue_name: CatalogueName | None
+    author_name: str | None
     deltas: tuple[MetricDelta, ...]
 
 
@@ -50,7 +53,7 @@ class PreviewHolder:
 class PreviewRecord:
     record_id: UUID | None
     category_key: str
-    title: str
+    catalogue_name: CatalogueName
     criterion: RecordCriterion
     scope: VersionScope
     version_id: int | None
@@ -91,7 +94,6 @@ def preview_record(
     existing: ComputedRecordResult | None,
     build_id: int,
     record_id: UUID | None,
-    titles: dict[int, str | None],
 ) -> PreviewRecord:
     resolution = proposed.resolution
     relevant = tuple(
@@ -142,11 +144,11 @@ def preview_record(
             else:
                 continue
             deltas.append(MetricDelta(metric, unit, value, previous, diff))
-        holders.append(PreviewHolder(holder, titles.get(holder), tuple(deltas)))
+        holders.append(PreviewHolder(holder, None, None, tuple(deltas)))
     return PreviewRecord(
         record_id,
         proposed.category.identity.key,
-        proposed.title.one_line_title,
+        proposed.title.catalogue_name,
         proposed.criterion,
         proposed.scope,
         proposed.version_id,
@@ -174,7 +176,6 @@ class PreviewInputs:
     snapshot: RecordSnapshot
     candidate: CandidateBuild
     identities: dict[RecordKey, UUID]
-    titles: dict[int, str | None]
 
 
 class PreviewReader(Protocol):
@@ -184,6 +185,9 @@ class PreviewReader(Protocol):
 
 
 class PreviewUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def builds(self) -> BuildQueryRepository: ...
+
     @property
     def record_previews(self) -> PreviewReader: ...
 
@@ -221,5 +225,21 @@ class RecordPreviews:
             inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec, context=context))
         if isinstance(inputs, RecordPreview):
             return inputs
-        results = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.identities, inputs.titles)
+        results = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.identities)
+        holder_ids = sorted({holder.build_id for record in results for holder in record.current_holders})
+        if holder_ids:
+            async with self._uow_factory() as uow:
+                builds = {build.id: build for build in await uow.builds.get_public_summaries(holder_ids)}
+            results = tuple(
+                replace(
+                    record,
+                    current_holders=tuple(
+                        replace(holder, catalogue_name=build.catalogue_name, author_name=build.author_name)
+                        if (build := builds.get(holder.build_id))
+                        else holder
+                        for holder in record.current_holders
+                    ),
+                )
+                for record in results
+            )
         return RecordPreview(inputs.revision, inputs.snapshot.captured_at, (), results)

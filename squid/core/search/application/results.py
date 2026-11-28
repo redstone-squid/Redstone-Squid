@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
-from squid.core.catalogue.domain.titles import CatalogueHeading
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery
@@ -15,8 +15,7 @@ class RecordSearchHit:
     """A record search result. `source_id` is `record:<public ID>`."""
 
     source_id: str
-    title: str
-    subtitle: str | None
+    catalogue_name: CatalogueName
     build_id: int
     build_title: str
     criterion: str
@@ -34,17 +33,13 @@ class RecordSearchHit:
     """A retired record has no competitors and no holders; only a `record_state` query finds it."""
     resource_kind: Literal["record"] = field(default="record", init=False)
 
-    @property
-    def one_line_title(self) -> str:
-        return CatalogueHeading(self.title, self.subtitle).one_line_title
-
 
 @dataclass(frozen=True, slots=True)
 class BuildSearchHit:
     """A build search result."""
 
     source_id: str
-    title: str
+    catalogue_name: CatalogueName
     status: str
     description: str | None = None
     score: float | None = None
@@ -55,6 +50,7 @@ class BuildSearchHit:
     """The values that made this hit match."""
     dimensions: tuple[int | None, int | None, int | None] = (None, None, None)
     """Width, height, and depth in blocks; None marks an unknown dimension."""
+    author_name: str | None = None
     resource_kind: Literal["build"] = field(default="build", init=False)
 
 

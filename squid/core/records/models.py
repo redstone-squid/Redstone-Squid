@@ -42,6 +42,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relationship
 from whenever import Instant
 
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.persistence.base import Base
 from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
@@ -118,8 +119,9 @@ class RecordDefinition(Base, kw_only=True):
     )
     record: Mapped[Record] = relationship(lazy="raise_on_sql", init=False, repr=False)
 
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    subtitle: Mapped[str | None] = mapped_column(Text, default=None)
+    first_line: Mapped[str] = mapped_column("title", Text, nullable=False)
+    second_line: Mapped[str | None] = mapped_column("subtitle", Text, default=None)
+    inline_name: Mapped[str] = mapped_column(Text, nullable=False)
     title_diagnostics: Mapped[list[dict[str, str | list[str]]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb"), default_factory=list
     )
@@ -131,9 +133,20 @@ class RecordDefinition(Base, kw_only=True):
     )
 
     @classmethod
-    def one_line_title(cls) -> ColumnElement[str]:
-        """Select a complete label from the stored heading and restriction line."""
-        return func.concat_ws(" · ", cls.title, func.nullif(cls.subtitle, ""), type_=Text)
+    def latest_id(cls, record_id: InstrumentedAttribute[uuid.UUID]):
+        """Select the latest definition of a record in the outer query."""
+        return (
+            select(cls.id)
+            .where(cls.record_id == record_id)
+            .order_by(cls.id.desc())
+            .limit(1)
+            .correlate_except(cls)
+            .scalar_subquery()
+        )
+
+    @property
+    def catalogue_name(self) -> CatalogueName:
+        return CatalogueName(FormalHeading(self.first_line, self.second_line), self.inline_name)
 
     @property
     def criterion(self) -> RecordCriterion:

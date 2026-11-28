@@ -454,12 +454,12 @@ class BuildRepository:
         ever = set()
         for records in (await BuildLoader.records(session, ids)).values():
             for record in records.held:
-                held[record.record_id] = CreatorRecord(record.record_id, record.title)
+                held[record.record_id] = CreatorRecord(record.record_id, record.catalogue_name)
             ever.update(record.record_id for record in records.former)
         return CreatorStats(
             len(ids),
             tuple(CreatorYear(year, count) for year, count in sorted(years.items())),
-            tuple(sorted(held.values(), key=lambda record: (record.title, record.id))),
+            tuple(sorted(held.values(), key=lambda record: (record.catalogue_name.inline, record.id))),
             len(ever | held.keys()),
         )
 

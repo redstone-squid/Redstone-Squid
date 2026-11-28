@@ -1084,7 +1084,7 @@ class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
-        title = self.build.one_line_title
+        title = self.build.catalogue_name.inline
         return (
             sl.heading(tr(t"build-creators-heading = Creators of {title}")),
             credit_choices(self.build.credits, self.owners),
@@ -1155,13 +1155,16 @@ def _has_or(expression: QueryExpression) -> bool:
 
 def _build_label(build: Build) -> str:
     """A plain-text label for selection menus, which cannot show the title's Markdown."""
-    return truncate_display_text(f"#{build.id} {build.one_line_title}", 100)
+    name = build.catalogue_name.inline
+    if build.display_name and build.display_name != name:
+        name = f"{name} · {build.display_name}"
+    return truncate_display_text(f"#{build.id} {name}", 100)
 
 
 def _build_summary(build: Build) -> sl.TextLike:
     """A compact list entry; the full card is reserved for an opened build."""
     assert build.id is not None
-    return build_row(build.id, build.one_line_title, build.dimensions)
+    return build_row(build.id, build.catalogue_name.inline, build.dimensions)
 
 
 class _OpenBuildForm(sl.forms.Form[sd.Request[Any, Any]]):

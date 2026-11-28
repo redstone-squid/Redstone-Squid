@@ -8,10 +8,9 @@ class, such as Fastest, before the category title.
 """
 
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Final, Self
+from typing import Final
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -107,39 +106,21 @@ class CatalogueName:
 class FormattedTitle:
     """The classified terms, formal wording and diagnostics of a formatted category."""
 
-    title: str
-    subtitle: str | None = None
-    title_tokens: tuple[TitleToken, ...] = ()
-    subtitle_tokens: tuple[TitleToken, ...] = ()
+    title_tokens: tuple[TitleToken, ...]
+    subtitle_tokens: tuple[TitleToken, ...]
     diagnostics: tuple[TitleDiagnostic, ...] = ()
 
     @property
     def catalogue_name(self) -> CatalogueName:
-        components = [t.value for t in self.subtitle_tokens if t.section == TitleSection.COMPONENT]
-        misc = [t.value for t in self.subtitle_tokens if t.section == TitleSection.MISCELLANEOUS]
-        criterion = [t.value for t in self.title_tokens if t.section == TitleSection.CRITERION]
-        category = [t.value for t in self.title_tokens if t.section != TitleSection.CRITERION]
-        words = [*criterion, *components, *category] if self.title_tokens else [self.title]
-        if misc:
-            words.append(f"({' '.join(misc)})")
-        return CatalogueName(FormalHeading(self.title, self.subtitle), " ".join(words))
-
-    @classmethod
-    def from_tokens(
-        cls,
-        title_tokens: tuple[TitleToken, ...],
-        subtitle_tokens: tuple[TitleToken, ...],
-        diagnostics: Sequence[TitleDiagnostic],
-    ) -> Self:
-        """Render tokens with spaces, using None for an empty subtitle."""
-        subtitle = _render(subtitle_tokens)
-        return cls(
-            title=_render(title_tokens),
-            subtitle=subtitle or None,
-            title_tokens=title_tokens,
-            subtitle_tokens=subtitle_tokens,
-            diagnostics=tuple(diagnostics),
-        )
+        components = [term.value for term in self.subtitle_tokens if term.section is TitleSection.COMPONENT]
+        miscellaneous = [term.value for term in self.subtitle_tokens if term.section is TitleSection.MISCELLANEOUS]
+        criterion = [term.value for term in self.title_tokens if term.section is TitleSection.CRITERION]
+        category = [term.value for term in self.title_tokens if term.section is not TitleSection.CRITERION]
+        words = [*criterion, *components, *category]
+        if miscellaneous:
+            words.append(f"({' '.join(miscellaneous)})")
+        formal = FormalHeading(_render(self.title_tokens), _render(self.subtitle_tokens) or None)
+        return CatalogueName(formal, " ".join(words))
 
 
 @dataclass(frozen=True, slots=True)
@@ -340,7 +321,7 @@ class RulesTitleFormatter:
         subtitle_tokens = self._subtitle(
             category.component_restrictions, category.miscellaneous_restrictions, diagnostics
         )
-        return FormattedTitle.from_tokens(title_tokens, subtitle_tokens, diagnostics)
+        return FormattedTitle(title_tokens, subtitle_tokens, tuple(diagnostics))
 
     def format_extender(self, category: ExtenderCategory) -> FormattedTitle:
         """Format wiring, orientation, length, and type before `Piston Extender`."""
@@ -358,7 +339,7 @@ class RulesTitleFormatter:
         subtitle_tokens = self._subtitle(
             category.component_restrictions, category.miscellaneous_restrictions, diagnostics
         )
-        return FormattedTitle.from_tokens(title_tokens, subtitle_tokens, diagnostics)
+        return FormattedTitle(title_tokens, subtitle_tokens, tuple(diagnostics))
 
     def format_generic(
         self,
@@ -378,21 +359,13 @@ class RulesTitleFormatter:
             *self._terms(patterns, TitleSection.TYPE, (), diagnostics, omit={"regular"}),
             _fixed_token(noun, TitleSection.FIXED_NOUN),
         )
-        return FormattedTitle.from_tokens(tokens, self._subtitle(components, miscellaneous, diagnostics), diagnostics)
+        return FormattedTitle(tokens, self._subtitle(components, miscellaneous, diagnostics), tuple(diagnostics))
 
     def format_record(self, criterion: str, category: FormattedTitle) -> FormattedTitle:
         """Prefix the base title while preserving the category's subtitle and diagnostics."""
         record_name = criterion.replace("_", " ").title()
         record_token = _fixed_token(record_name, TitleSection.CRITERION)
-        category_tokens = category.title_tokens or (_fixed_token(category.title, TitleSection.FIXED_NOUN),)
-        title_tokens = (record_token, *category_tokens)
-        return FormattedTitle(
-            title=_render(title_tokens),
-            subtitle=category.subtitle,
-            title_tokens=title_tokens,
-            subtitle_tokens=category.subtitle_tokens,
-            diagnostics=category.diagnostics,
-        )
+        return FormattedTitle((record_token, *category.title_tokens), category.subtitle_tokens, category.diagnostics)
 
     def _subtitle(
         self,

@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -16,6 +16,7 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus, CreditRole
 from squid.core.builds.models import Build
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.events.models import DomainEvent, DomainEventDeliveryRecord
 from squid.core.notifications.domain import (
     ALL_INBOX_ITEMS,
@@ -93,7 +94,7 @@ def _most_recent_discord_identity_id(account_column):
 class _RecordGain:
     record_id: UUID
     build_id: int
-    title: str
+    catalogue_name: CatalogueName
     criterion: str
     build_kind: str
     version_scope: str
@@ -292,7 +293,7 @@ class PostgresNotificationRepository:
         if not subscription_ids:
             return {}
         latest = (
-            select(RecordDefinition.record_id, RecordDefinition.one_line_title().label("title"))
+            select(RecordDefinition.record_id, RecordDefinition.inline_name.label("title"))
             .distinct(RecordDefinition.record_id)
             .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
             .subquery()
@@ -736,22 +737,21 @@ class PostgresNotificationRepository:
         """Name each record by its newest definition; `build_id` is filled in per gain."""
         if not record_ids:
             return {}
-        title = (
-            select(RecordDefinition.one_line_title())
-            .where(RecordDefinition.record_id == Record.public_id)
-            .order_by(RecordDefinition.id.desc())
-            .limit(1)
-            .correlate(Record)
-            .scalar_subquery()
-        )
         rows = await session.execute(
-            select(Record.public_id, title, Record.criterion, Record.build_kind, Record.version_scope).where(
-                Record.public_id.in_(record_ids)
-            )
+            select(Record, RecordDefinition)
+            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.public_id))
+            .where(Record.public_id.in_(record_ids))
         )
         return {
-            record_id: _RecordGain(record_id, 0, record_title or "", criterion, build_kind, version_scope)
-            for record_id, record_title, criterion, build_kind, version_scope in rows
+            record.public_id: _RecordGain(
+                record.public_id,
+                0,
+                definition.catalogue_name,
+                record.criterion,
+                record.build_kind,
+                record.version_scope,
+            )
+            for record, definition in rows
         }
 
     async def _retirement_recipients(
@@ -1082,7 +1082,7 @@ def _record_changes(payload: dict[str, object]) -> list[tuple[UUID, str, tuple[i
 def _record_entry(record: _RecordGain) -> dict[str, object]:
     return {
         "title_id": str(record.record_id),
-        "title": record.title,
+        "catalogue_name": asdict(record.catalogue_name),
         "base_title": record.criterion,
         "build_kind": record.build_kind,
         "version_scope": record.version_scope,

@@ -71,8 +71,9 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
                 RecordDefinition(
                     record_id=title.public_id,
                     rules_revision_id=revision.id,
-                    title=wording,
-                    subtitle="Observerless Directional",
+                    first_line=wording,
+                    inline_name=f"Observerless {wording} (Directional)",
+                    second_line="Observerless Directional",
                     materialization_source=MaterializationSource.EAGER,
                 )
             )
@@ -86,7 +87,7 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
         ]
         session.add_all(follows)
         await session.flush()
-        expected = {follows[0].id: "Discovered builder", follows[1].id: "Latest wording · Observerless Directional"}
+        expected = {follows[0].id: "Discovered builder", follows[1].id: "Observerless Latest wording (Directional)"}
     snapshot = await NotificationService(
         uow_factory=factory, permissions=PermissionService(uow_factory=factory)
     ).editor_snapshot(context=ActingContext.direct(UserActor(account_id=owner.id)))
@@ -253,7 +254,7 @@ async def test_inbox_names_builds_by_their_current_title(
 
     (entry,) = inbox.page.items
     assert entry.message.build is not None
-    assert entry.message.build.title == door.one_line_title
+    assert entry.message.build.catalogue_name == door.catalogue_name
     assert inbox.unread_count == 1
 
 

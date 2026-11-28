@@ -36,6 +36,7 @@ from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.testing import stage
 from squid_ui.selectors import query, select
 from squid_ui.testing import RecordingResponder, choose, labels, press, render_index, render_tree, submit
+from tests.support.catalogue import catalogue_name
 from tests.support.notification_edits import NotificationEditRecorder
 
 
@@ -374,7 +375,9 @@ async def test_inbox_selection_shows_build_context_and_routed_action() -> None:
 async def test_inbox_hides_action_for_notification_without_a_build() -> None:
     screen = make_screen().screen
     await screen.on_load()
-    retired = NotificationMessage(NotificationKind.RECORD_RETIRED, records=(NotifiedRecord(UUID(int=1), "Fastest"),))
+    retired = NotificationMessage(
+        NotificationKind.RECORD_RETIRED, records=(NotifiedRecord(UUID(int=1), catalogue_name("Fastest")),)
+    )
     screen.inbox._inbox = (replace(screen.inbox._inbox[0], message=retired),)
     await choose(screen.inbox, "inbox", "3")
 

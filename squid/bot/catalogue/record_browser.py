@@ -7,7 +7,7 @@ from discord.utils import format_dt
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
-from squid.bot.catalogue.record_display import record_row, record_standings
+from squid.bot.catalogue.record_display import record_standings
 from squid.bot.follows import follow_control
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.actors import ActingContext
@@ -59,7 +59,7 @@ class RecordSource:
 
 
 def _record_label(record: PublishedRecordResult) -> str:
-    return truncate_display_text(record.one_line_title, 100)
+    return truncate_display_text(record.catalogue_name.inline, 100)
 
 
 def record_browser(
@@ -79,8 +79,7 @@ def record_browser(
         if record.refresh_pending:
             details.append(sl.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
         return record_standings(
-            record.title,
-            record.subtitle,
+            record.catalogue_name.formal,
             record.criterion,
             record.version_scope,
             record.holder_build_ids,
@@ -97,7 +96,7 @@ def record_browser(
         key="records",
         identity=lambda record: str(record.result_id),
         label=_record_label,
-        summary=lambda record: record_row(record.title, record.subtitle),
+        summary=lambda record: record.catalogue_name.inline,
         detail=detail,
         fetch_size=CATALOGUE_PAGE_SIZE,
         show_fetch_size=True,

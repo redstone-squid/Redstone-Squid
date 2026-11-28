@@ -30,20 +30,29 @@ async def test_definitions_are_offered_by_title_and_submit_the_id() -> None:
 
 
 class FakeRecordTitles:
-    def __init__(self, rows: Sequence[tuple[str, str, str | None]]) -> None:
+    def __init__(self, rows: Sequence[tuple[str, str]]) -> None:
         self.rows = tuple(rows)
 
-    async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str, str | None]]:
+    async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
         return self.rows
 
 
 async def test_record_titles_are_labelled_by_title_alone() -> None:
     uuid = "3e1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8"
-    provider = RecordTitleProvider(FakeRecordTitles([(uuid, "Fastest 2x2 Door", "All-time")]))
+    provider = RecordTitleProvider(
+        FakeRecordTitles(
+            [
+                (
+                    uuid,
+                    "Fastest 2x2 Door (All-time)",
+                )
+            ]
+        )
+    )
 
     (item,) = await provider.candidates(SuggestionRequest(source="record_titles", query="fastest", limit=5))
 
     assert item.suggestion.value == uuid
-    assert item.suggestion.label == "Fastest 2x2 Door"
-    assert item.suggestion.description == "All-time"
-    assert item.match_terms() == ("Fastest 2x2 Door", "All-time")
+    assert item.suggestion.label == "Fastest 2x2 Door (All-time)"
+    assert item.suggestion.description is None
+    assert item.match_terms() == ("Fastest 2x2 Door (All-time)",)

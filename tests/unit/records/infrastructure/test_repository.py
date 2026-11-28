@@ -56,8 +56,9 @@ def test_gap_rows_carry_the_definition_title() -> None:
     definition = RecordDefinition(
         record_id=uuid.uuid4(),
         rules_revision_id=1,
-        title="Fastest 2x2 Door",
-        subtitle="All-time",
+        first_line="Fastest 2x2 Door",
+        second_line="All-time",
+        inline_name="Fastest 2x2 Door (All-time)",
         materialization_source=MaterializationSource.EAGER,
     )
     definition.record = Record(
@@ -78,8 +79,8 @@ def test_gap_rows_carry_the_definition_title() -> None:
     gap = _gap_from_row(definition, result)
 
     assert gap.definition_id == 5
-    assert gap.title == "Fastest 2x2 Door"
-    assert gap.subtitle == "All-time"
+    assert gap.catalogue_name.formal.first_line == "Fastest 2x2 Door"
+    assert gap.catalogue_name.formal.second_line == "All-time"
     assert gap.build_ids == (4,)
     assert gap.fields == ("closing",)
 
@@ -100,7 +101,7 @@ def test_title_definitions_allow_every_base_title() -> None:
 
 
 def test_rules_versions_are_pinned() -> None:
-    assert FORMATTER_VERSION == "2"
+    assert FORMATTER_VERSION == "3"
     assert CALCULATOR_VERSION == "8"
 
 

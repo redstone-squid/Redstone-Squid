@@ -22,6 +22,7 @@ from squid.core.notifications.domain import (
 )
 from squid_i18n import discord_text, resolve_text
 from squid_ui.content.text import Localization
+from tests.support.catalogue import catalogue_name
 
 
 def test_record_filter_round_trips_presence_and_exact_tag_predicates() -> None:
@@ -168,16 +169,23 @@ def test_record_messages_require_their_records() -> None:
         NotificationMessage.from_payload(NotificationKind.RECORD_GAINED, {"build_id": 42})
 
 
+def test_record_snapshot_requires_a_name() -> None:
+    with pytest.raises(DataIntegrityError):
+        NotificationMessage.from_payload(NotificationKind.RECORD_RETIRED, {"records": [{"title_id": str(UUID(int=1))}]})
+
+
 def test_messages_parse_stored_payloads_and_link_to_their_subject() -> None:
     record_id = UUID("33333333-3333-4333-8333-333333333333")
     entry = {"title_id": str(record_id), "title": "Fastest door", "base_title": "fastest"}
     gained = NotificationMessage.from_payload(
-        NotificationKind.RECORD_GAINED, {"build_id": 42, "records": [entry]}, {42: "2x2 Piston Door"}
+        NotificationKind.RECORD_GAINED,
+        {"build_id": 42, "records": [entry]},
+        {42: NotifiedBuild(42, catalogue_name("2x2 Piston Door"))},
     )
     retired = NotificationMessage.from_payload(NotificationKind.RECORD_RETIRED, {"records": [entry, entry]})
 
-    assert gained.build == NotifiedBuild(42, "2x2 Piston Door")
-    assert gained.records == (NotifiedRecord(record_id, "Fastest door"),)
+    assert gained.build == NotifiedBuild(42, catalogue_name("2x2 Piston Door"))
+    assert gained.records == (NotifiedRecord(record_id, None, "Fastest door"),)
     assert gained.href == "/builds/42"
     assert retired.build is None
     assert retired.href is None
@@ -197,7 +205,7 @@ def test_filter_summary_names_values_and_tags() -> None:
 
 
 def test_record_details_bound_large_groups_and_escape_markdown() -> None:
-    record = NotifiedRecord(UUID(int=1), "**Fastest** " + "x" * 300)
+    record = NotifiedRecord(UUID(int=1), catalogue_name("**Fastest** " + "x" * 300))
     message = NotificationMessage(NotificationKind.RECORD_GAINED, NotifiedBuild(42), (record,) * 20)
     rendered = discord_text(
         resolve_text(notification_details(message), localization_for("en")),

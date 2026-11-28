@@ -39,6 +39,7 @@ from squid.core.builds.models import (
     DoorBuild,
     ExtenderBuild,
 )
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.diagnostics.log_capture import work_lost
 from squid.core.errors import DataIntegrityError
 from squid.core.persistence.provenance import bind_work_attribution
@@ -114,8 +115,7 @@ class RecordProjectionSource:
     build_kind: str
     version_scope: str
     category_key: str
-    title: str
-    subtitle: str | None
+    catalogue_name: CatalogueName
     category_values: tuple[FieldValue, ...] = ()
     former_holder_ids: tuple[int, ...] = ()
     tied_build_ids: tuple[int, ...] = ()
@@ -402,9 +402,10 @@ class SearchProjectionLoader:
             formatted = format_build_category(domain_build)
             # The one-line title adds the restrictions the display title leaves out, so they
             # can match and be highlighted, and results read like catalogue rows.
-            title = domain_build.one_line_title
-            canonical_title = formatted.title
-            canonical_subtitle = formatted.subtitle
+            name = formatted.catalogue_name
+            title = name.inline
+            canonical_title = name.formal.first_line
+            canonical_subtitle = name.formal.second_line
             title_diagnostics = [diagnostic.as_dict() for diagnostic in formatted.diagnostics]
         except DataIntegrityError, InvalidBuildError, NotImplementedError, TypeError, ValueError:
             title = f"{build.category or 'Build'} #{build.id}"
@@ -446,7 +447,7 @@ class SearchProjectionLoader:
         }
         assert build.submission_status is not None
         assert build.submission_time is not None and build.edited_time is not None
-        # The title already ends with the subtitle, so the subtitle is displayed but not indexed again.
+        # The inline name already contains both lines of the formal heading.
         values = [
             FieldValue("title", title),
             *((FieldValue("name", build.display_name),) if build.display_name else ()),
@@ -500,6 +501,7 @@ class SearchProjectionLoader:
             status=build.submission_status.name.lower(),
             document_data={
                 "build_id": build.id,
+                "author_name": build.display_name,
                 "canonical_title": canonical_title,
                 "canonical_subtitle": canonical_subtitle,
                 "title_diagnostics": title_diagnostics,
@@ -592,8 +594,7 @@ class SearchProjectionLoader:
                 build_kind=definition.build_kind,
                 version_scope=definition.version_scope,
                 category_key=definition.category_key,
-                title=definition.title,
-                subtitle=definition.subtitle,
+                catalogue_name=definition.catalogue_name,
                 category_values=await self._record_category_values(definition.category_key),
                 former_holder_ids=former,
                 tied_build_ids=tied,
@@ -818,22 +819,20 @@ def build_record_projection(
     return SearchProjection(
         resource_kind="record",
         source_key=f"record:{source.record_id}",
-        title=source.title,
-        subtitle=source.subtitle,
+        title=source.catalogue_name.formal.first_line,
+        subtitle=source.catalogue_name.formal.second_line,
         status=state,
         document_data={
             "record_id": str(source.record_id),
             "result_id": source.result_id,
             "definition_id": source.definition_id,
+            "inline_name": source.catalogue_name.inline,
             "base_title": source.criterion,
             "build_kind": source.build_kind,
             "version_scope": source.version_scope,
             "category_key": source.category_key,
-            "holders": [
-                {"build_id": holder.build_id, "title": holder.title, "creators": holder.creators} for holder in holders
-            ],
             "holder_build_ids": holder_ids,
-            "build_title": first_holder.title if first_holder is not None else source.title,
+            "build_title": first_holder.title if first_holder is not None else source.catalogue_name.formal.first_line,
             "holder_metrics": {str(holder.build_id): holder.metric for holder in holders},
             "metric": first_holder.metric if first_holder is not None else {},
             "former_holder_ids": source.former_holder_ids,
@@ -842,8 +841,17 @@ def build_record_projection(
             "gap_reasons": source.gap_reasons,
         },
         values=(
-            FieldValue("title", source.title),
-            *((FieldValue("subtitle", source.subtitle),) if source.subtitle else ()),
+            FieldValue("title", source.catalogue_name.formal.first_line),
+            *(
+                (FieldValue("title", source.catalogue_name.inline),)
+                if source.catalogue_name.inline != source.catalogue_name.formal.first_line
+                else ()
+            ),
+            *(
+                (FieldValue("subtitle", source.catalogue_name.formal.second_line),)
+                if source.catalogue_name.formal.second_line
+                else ()
+            ),
             FieldValue("base_title", source.criterion),
             FieldValue("record_state", state),
             FieldValue("kind", source.build_kind),

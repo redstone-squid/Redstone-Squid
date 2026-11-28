@@ -2,8 +2,8 @@
 
 from typing import Literal, cast
 
-from squid.core.builds.application.queries import PublicBuildCreator
-from squid.core.records.application.metrics import RecordHolderSummary, holder_metrics
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
+from squid.core.records.application.metrics import holder_metrics
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
 from squid.core.search.models import SearchDocument
 
@@ -33,34 +33,35 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         build_id = 0
         if isinstance(holder_ids, list | tuple) and holder_ids and type(holder_ids[0]) is int:
             build_id = holder_ids[0]
-        holders = _holders(data.get("holders"))
         build_title = _string(data, "build_title", document.title)
         if holder_id is not None:
             build_id = holder_id
-            if (holder := next((h for h in holders if h.build_id == holder_id), None)) is not None:
-                build_title = holder.title
             per_holder = data.get("holder_metrics")
             if isinstance(per_holder, dict) and isinstance(selected := per_holder.get(str(build_id)), dict):
                 metrics = selected
         return RecordSearchHit(
             source_id=document.source_key,
-            title=document.title,
-            subtitle=document.subtitle,
+            catalogue_name=CatalogueName(
+                FormalHeading(document.title, document.subtitle), _string(data, "inline_name", document.title)
+            ),
             build_id=build_id,
             build_title=build_title,
             criterion=_string(data, "base_title", "unknown"),
             version_scope=_string(data, "version_scope", "all-time"),
             holder_build_ids=tuple(holder_ids) if isinstance(holder_ids, list | tuple) else (),
-            holders=holders,
             score=score,
             metrics=holder_metrics(_string(data, "build_kind", ""), cast(dict[str, object], metrics)),
             matched_holder_id=holder_id,
             retired=document.status == "retired",
         )
     if document.resource_kind == "build":
+        author_name = data.get("author_name")
         return BuildSearchHit(
             source_id=document.source_key,
-            title=document.title,
+            catalogue_name=CatalogueName(
+                FormalHeading(_string(data, "canonical_title", document.title), document.subtitle), document.title
+            ),
+            author_name=author_name if isinstance(author_name, str) else None,
             status=document.status or "unknown",
             description=document.description,
             score=score,
@@ -74,22 +75,6 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         description=document.description,
         score=score,
         aliases=_strings(data.get("aliases")),
-    )
-
-
-def _holders(value: object) -> tuple[RecordHolderSummary, ...]:
-    """Read the indexed holders; search replaces them with current public summaries before returning."""
-    if not isinstance(value, list):
-        return ()
-    return tuple(
-        RecordHolderSummary(
-            holder["build_id"],
-            str(holder.get("title", "")),
-            tuple(PublicBuildCreator(name, None) for name in _strings(holder.get("creators"))),
-            None,
-        )
-        for holder in cast(list[object], value)
-        if isinstance(holder, dict) and type(holder.get("build_id")) is int
     )
 
 

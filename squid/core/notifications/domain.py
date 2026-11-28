@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, PositiveInt
 from pydantic import ValidationError as SchemaValidationError
 from whenever import Instant
 
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
 from squid.core.validation import BelowMinimum, BelowMinimumParams, FieldErrorCode, SimpleIssue
@@ -108,10 +109,11 @@ class NotificationSource:
 
 @dataclass(frozen=True, slots=True)
 class NotifiedBuild:
-    """A build a notification is about. The title is None when it was not looked up or no longer exists."""
+    """A build named by a notification, with its current names when available."""
 
     id: int
-    title: str | None = None
+    catalogue_name: CatalogueName | None = None
+    author_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,13 +129,15 @@ class NotifiedRecord:
     """A record named by a notification, with its title when the notification was created."""
 
     id: UUID
-    title: str
+    catalogue_name: CatalogueName | None
+    historical_label: str | None = None
 
 
 class _StoredRecord(BaseModel):
     model_config = ConfigDict(extra="ignore")
     title_id: UUID
-    title: str
+    catalogue_name: CatalogueName | None = None
+    title: str | None = None
 
 
 class _StoredPayload(BaseModel):
@@ -165,7 +169,7 @@ class NotificationMessage:
 
     @classmethod
     def from_payload(
-        cls, kind: NotificationKind, payload: Mapping[str, object], build_titles: Mapping[int, str] | None = None
+        cls, kind: NotificationKind, payload: Mapping[str, object], builds: Mapping[int, NotifiedBuild] | None = None
     ) -> NotificationMessage:
         """Parse a stored payload, raising DataIntegrityError when it lacks what its kind requires."""
         try:
@@ -180,6 +184,7 @@ class NotificationMessage:
             names_build != (stored.build_id is not None)
             or names_draft != (stored.draft_id is not None)
             or lists_records != bool(stored.records)
+            or any(record.catalogue_name is None and record.title is None for record in stored.records)
         ):
             msg = "A stored notification payload does not match its kind."
             raise DataIntegrityError(msg, context={"kind": kind.value})
@@ -187,9 +192,14 @@ class NotificationMessage:
             kind,
             build=None
             if stored.build_id is None
-            else NotifiedBuild(stored.build_id, (build_titles or {}).get(stored.build_id)),
+            else (builds or {}).get(stored.build_id, NotifiedBuild(stored.build_id)),
             draft=None if stored.draft_id is None else NotifiedDraft(stored.draft_id, stored.draft_title),
-            records=tuple(NotifiedRecord(record.title_id, record.title) for record in stored.records),
+            records=tuple(
+                NotifiedRecord(
+                    record.title_id, record.catalogue_name, record.title if record.catalogue_name is None else None
+                )
+                for record in stored.records
+            ),
             account_ids=tuple(stored.account_ids),
             submission_id=stored.submission_id,
         )

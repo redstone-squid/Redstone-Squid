@@ -39,6 +39,7 @@ from squid.core.settings.application import SettingsService
 from squid.runtime import BotServices
 from squid_i18n import source_text
 from squid_ui.ext.discord.testing import stage
+from tests.support.catalogue import catalogue_name
 from tests.support.services import bot_services
 from tests.unit.bot.catalogue.test_build_browse_state import _screen, submit_search
 
@@ -307,7 +308,7 @@ async def test_search_jump_form_preserves_the_query_and_fetches_the_requested_pa
             self.requests.append(request)
             return SearchPage(
                 hits=tuple(
-                    BuildSearchHit(str(index), f"Door {index}", "confirmed")
+                    BuildSearchHit(str(index), catalogue_name(f"Door {index}"), "confirmed")
                     for index in range(request.offset, request.offset + request.page_size)
                 ),
                 total=200,
@@ -335,7 +336,7 @@ async def test_long_search_titles_fit_picker_controls_and_timeout(count: int) ->
     # Small result sets become buttons (80 characters); larger sets become selects (100).
     title = "A very elaborate redstone door " * 5
     page = SearchPage(
-        hits=tuple(BuildSearchHit(str(index), title, "confirmed") for index in range(count)),
+        hits=tuple(BuildSearchHit(str(index), catalogue_name(title), "confirmed") for index in range(count)),
         total=count,
         next=None,
         prev=None,
@@ -351,26 +352,29 @@ async def test_long_search_titles_fit_picker_controls_and_timeout(count: int) ->
 def grouped_build() -> BuildSearchHit:
     return BuildSearchHit(
         "42",
-        "2x2 Seamless Door",
+        catalogue_name("2x2 Seamless Door"),
         "confirmed",
         evidence=SearchEvidence((FieldMatch("title", "2x2 Seamless Door", ((0, 3),)),)),
         records=(
             RecordSearchHit(
                 "result:1",
-                "Smallest 2x2 Door",
-                "Java Edition",
+                catalogue_name("Smallest 2x2 Door", "Java Edition"),
                 42,
                 "2x2 Seamless Door",
                 "smallest",
                 "all_time",
                 holder_build_ids=(42, 57),
                 metrics={"volume": RecordMetric.render(48, MetricUnit.BLOCKS)},
-                evidence=SearchEvidence((FieldMatch("title", "Smallest 2x2 Door", ((9, 12),)),)),
+                evidence=SearchEvidence(
+                    (
+                        FieldMatch("title", "Smallest 2x2 Door (Java Edition)", ((9, 12),)),
+                        FieldMatch("title", "Smallest 2x2 Door", ((9, 12),)),
+                    )
+                ),
             ),
             RecordSearchHit(
                 "result:2",
-                "Fastest 2x2 Door",
-                "Java Edition",
+                catalogue_name("Fastest 2x2 Door", "Java Edition"),
                 42,
                 "2x2 Seamless Door",
                 "fastest",
@@ -387,14 +391,17 @@ def test_record_result_lists_each_holder_with_its_credits() -> None:
         grouped_build().records[0],
         holders=(
             RecordHolderSummary(
-                42, "Seamless Door", (PublicBuildCreator("Alice", None), PublicBuildCreator("Bob", None)), None
+                42,
+                catalogue_name("Seamless Door"),
+                (PublicBuildCreator("Alice", None), PublicBuildCreator("Bob", None)),
+                None,
             ),
-            RecordHolderSummary(57, "Flush Door", (PublicBuildCreator("Casey", None),), None),
+            RecordHolderSummary(57, catalogue_name("Flush Door"), (PublicBuildCreator("Casey", None),), None),
         ),
     )
     description = source_text(_result_description(record, SearchRequest("smallest")), format="plain")
     assert description.splitlines() == [
-        "Smallest 2x2 Door · Java Edition",
+        "Smallest 2x2 Door (Java Edition)",
         "#42 Seamless Door · Alice, Bob",
         "#57 Flush Door · Casey",
     ]
@@ -432,26 +439,28 @@ def test_grouped_result_titles_follow_the_scope_and_do_not_repeat_the_heading() 
         return SearchRequest("2x2", scope=scope, group_by_build=True)
 
     records = source_text(_result_description(hit, grouped()), format="plain")
-    assert records == "Smallest 2x2 Door · Java Edition (+1) · #42"
+    assert records == "Smallest 2x2 Door (Java Edition) (+1) · #42"
     for scope in (SearchScope.BUILDS, SearchScope.ALL):
         description = source_text(_result_description(hit, grouped(scope)), format="plain")
         assert description.splitlines() == [
             "#42 2x2 Seamless Door",
-            "Smallest 2x2 Door · Java Edition",
-            "Fastest 2x2 Door · Java Edition",
+            "Smallest 2x2 Door (Java Edition)",
+            "Fastest 2x2 Door (Java Edition)",
         ]
-    same = replace(hit, title="Smallest 2x2 Door", evidence=SearchEvidence(), records=hit.records[:1])
+    same = replace(
+        hit, catalogue_name=catalogue_name("Smallest 2x2 Door"), evidence=SearchEvidence(), records=hit.records[:1]
+    )
     for scope in (SearchScope.BUILDS, SearchScope.ALL):
         assert source_text(_result_description(same, grouped(scope)), format="plain").splitlines() == [
             "#42 Smallest 2x2 Door",
-            "Smallest 2x2 Door · Java Edition",
+            "Smallest 2x2 Door (Java Edition)",
         ]
-        identical = replace(same, title=same.records[0].one_line_title)
+        identical = replace(same, catalogue_name=same.records[0].catalogue_name)
         assert source_text(_result_description(identical, grouped(scope)), format="plain").splitlines() == [
-            "#42 Smallest 2x2 Door · Java Edition",
+            "#42 Smallest 2x2 Door (Java Edition)",
         ]
     assert source_text(_result_description(same, grouped()), format="plain").splitlines() == [
-        "Smallest 2x2 Door · Java Edition · #42",
+        "Smallest 2x2 Door (Java Edition) · #42",
     ]
     # Only matched words are bold, so highlighting stands out from the row.
     assert (
@@ -461,8 +470,8 @@ def test_grouped_result_titles_follow_the_scope_and_do_not_repeat_the_heading() 
         == "#42 **2x2** Seamless Door — 3 x 4 x ?"
     )
     assert "**2x2**" in source_text(_result_description(hit, grouped()), format="markdown")
-    assert _result_label(hit, grouped()) == "Smallest 2x2 Door · Java Edition · #42"
-    assert _result_label(replace(hit, source_id="57"), grouped()) == "Smallest 2x2 Door · Java Edition · #57"
+    assert _result_label(hit, grouped()) == "Smallest 2x2 Door (Java Edition) · #42"
+    assert _result_label(replace(hit, source_id="57"), grouped()) == "Smallest 2x2 Door (Java Edition) · #57"
 
 
 def test_highlights_do_not_interpret_build_titles_as_markdown() -> None:
@@ -514,7 +523,7 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
             replace(
                 hit.records[0],
                 source_id=f"result:{index}",
-                title=f"Record {index}: " + "2x2 seamless piston door " * 5,
+                catalogue_name=catalogue_name(f"Record {index}: " + "2x2 seamless piston door " * 5),
                 evidence=SearchEvidence(),
                 holder_build_ids=(42, *range(100, 130)),
             )

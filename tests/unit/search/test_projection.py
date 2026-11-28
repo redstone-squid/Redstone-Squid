@@ -26,6 +26,7 @@ from squid.core.search.infrastructure.projection import (
 )
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition
+from tests.support.catalogue import catalogue_name
 
 _RECORD_ID = UUID("6f1c2a4e-0d3b-4c5a-9e7f-1a2b3c4d5e6f")
 
@@ -47,8 +48,7 @@ def _record_source(*, result_id: int | None = 3, **changes: object) -> RecordPro
         build_kind="door",
         version_scope="all_time",
         category_key="door:door|2x2|t[20]|Door:r[]:p[]",
-        title="Fastest 2x2 Door",
-        subtitle="All-time",
+        catalogue_name=catalogue_name("Fastest 2x2 Door", "All-time"),
     )
     return replace(source, **changes)  # type: ignore[arg-type]
 

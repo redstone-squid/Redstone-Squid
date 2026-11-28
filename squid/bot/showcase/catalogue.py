@@ -10,6 +10,7 @@ from squid.bot.submission.build_card import build_card
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import DoorBuild
+from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -18,12 +19,10 @@ class CataloguePreview(sd.Screen):
     policy = sd.ResponseSpec(audience="personal", session=sd.SessionSpec("layout-catalogue"))
 
     def __init__(self) -> None:
-        title = "Smallest 2x2 Seamless Door"
-        subtitle = "Observerless"
+        heading = FormalHeading("Smallest 2x2 Seamless Door", "Observerless")
         holders = tuple(range(42, 72))
         published = record_standings(
-            title,
-            subtitle,
+            heading,
             RecordCriterion.SMALLEST,
             VersionScope.ALL_TIME,
             holders,
@@ -31,12 +30,14 @@ class CataloguePreview(sd.Screen):
             build_kind=BuildKind.DOOR,
         )
         search = record_standings(
-            sl.md(t"Smallest **2x2** Seamless Door"),
-            subtitle,
+            heading,
             RecordCriterion.SMALLEST,
             VersionScope.ALL_TIME,
             holders,
             self._open_holder,
+            render_line=lambda line: (
+                sl.md(t"Smallest **2x2** Seamless Door") if line == heading.first_line else sl.plain(line)
+            ),
             current_holder=holders[0],
         )
         build = DoorBuild(

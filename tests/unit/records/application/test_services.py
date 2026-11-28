@@ -66,6 +66,7 @@ from squid.core.records.domain.models import RecordTagRole
 from squid.core.records.domain.regions import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordDefinitionNotFoundError
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
+from tests.support.catalogue import catalogue_name
 from tests.support.record_uow import RecordQueryScope, RecordScope
 
 
@@ -271,8 +272,8 @@ def _public_build(build_id: int) -> PublicBuildSummary:
     return PublicBuildSummary(
         id=build_id,
         revision=1,
-        title=f"Build {build_id}",
-        display_name=None,
+        catalogue_name=catalogue_name(f"Build {build_id}"),
+        author_name=None,
         status=PublicBuildStatus.APPROVED,
         category=BuildCategory.DOOR,
         dimensions=PublicBuildDimensions(width=2, height=3, depth=4),
@@ -293,8 +294,7 @@ def _published_record(*holder_build_ids: int) -> PublishedRecordResult:
         result_id=7,
         definition_id=3,
         record_id=uuid.UUID("22222222-2222-2222-2222-222222222222"),
-        title="Fastest 2x3 door",
-        subtitle=None,
+        catalogue_name=catalogue_name("Fastest 2x3 door"),
         criterion=RecordCriterion.FASTEST,
         build_kind=BuildKind.DOOR,
         version_scope=VersionScope.ALL_TIME,
@@ -355,10 +355,10 @@ async def test_preview_uses_publication_precedence(volume: int, day: int | None,
         requested=(),
         captured_at=datetime.now(UTC),
     )
-    rows = await service.preview(snapshot, proposed, {}, {1: "Current holder"})
+    rows = await service.preview(snapshot, proposed, {})
     row = next(row for row in rows if row.criterion == RecordCriterion.SMALLEST)
     assert row.outcome == outcome
-    assert row.current_holders[0].title == "Current holder"
+    assert row.current_holders[0].build_id == 1
     if day is None:
         assert any(gap.fields == ("completion",) for gap in row.missing)
 
@@ -391,7 +391,7 @@ async def test_rebuild_computes_eager_subsets_and_all_door_base_titles() -> None
     assert fastest.resolution.holder_ids == (2,)
     assert fastest_smallest.resolution.holder_ids == (1,)
     assert smallest_fastest.resolution.holder_ids == (2,)
-    assert smallest.title.title == "Smallest Flush 2x2 Door"
+    assert smallest.title.catalogue_name.formal.first_line == "Smallest Flush 2x2 Door"
     assert tuple(period.build_ids for period in fastest.history) == ((1,), (2,))
     assert fastest.history[0].held_until == datetime(2020, 1, 2, tzinfo=UTC)
 
@@ -444,14 +444,14 @@ async def test_parameterized_at_most_restriction_derives_weaker_thresholds() -> 
         RecordCriterion.FASTEST_SMALLEST: (2,),
         RecordCriterion.SMALLEST_FASTEST: (2,),
     }
-    assert {record.title.title for record in threshold_four} == {
+    assert {record.title.catalogue_name.formal.first_line for record in threshold_four} == {
         "First 2x2 Door",
         "Fastest 2x2 Door",
         "Fastest Smallest 2x2 Door",
         "Smallest 2x2 Door",
         "Smallest Fastest 2x2 Door",
     }
-    assert {record.title.subtitle for record in threshold_four} == {"4 Wide"}
+    assert {record.title.catalogue_name.formal.second_line for record in threshold_four} == {"4 Wide"}
 
 
 @pytest.mark.asyncio
@@ -546,8 +546,8 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
     assert identity.restriction_ids == tuple(range(1, 10))
     titles = runs.requested_titles[identity.key]
     assert set(titles) == set(RecordCriterion)
-    assert all("2x2" in text.title for text in titles.values())
-    assert all(identity.base_key not in text.title for text in titles.values())
+    assert all("2x2" in text.catalogue_name.inline for text in titles.values())
+    assert all(identity.base_key not in text.catalogue_name.inline for text in titles.values())
     exact = [record for record in runs.batches[0].records if len(record.category.identity.restriction_ids) == 9]
     assert {record.criterion for record in exact} == set(RecordCriterion)
     assert all(record.category.source == "public_lookup" for record in exact)
@@ -608,8 +608,7 @@ async def test_gaps_delegates_active_result_query() -> None:
     runs = FakeRuns()
     gap = RecordGap(
         definition_id=1,
-        title="Fastest 2x2 Door",
-        subtitle=None,
+        catalogue_name=catalogue_name("Fastest 2x2 Door"),
         criterion=RecordCriterion.FASTEST,
         build_ids=(4,),
         fields=(RecordFact.CLOSING,),

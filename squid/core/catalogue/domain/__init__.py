@@ -1,8 +1,10 @@
 """Catalogue title grammar without persistence or transport dependencies."""
 
 from squid.core.catalogue.domain.titles import (
+    CatalogueName,
     DoorCategory,
     ExtenderCategory,
+    FormalHeading,
     FormattedTitle,
     RulesTitleFormatter,
     TitleDiagnostic,
@@ -13,8 +15,10 @@ from squid.core.catalogue.domain.titles import (
 )
 
 __all__ = [
+    "CatalogueName",
     "DoorCategory",
     "ExtenderCategory",
+    "FormalHeading",
     "FormattedTitle",
     "RulesTitleFormatter",
     "TitleDiagnostic",

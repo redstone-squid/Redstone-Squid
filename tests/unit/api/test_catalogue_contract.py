@@ -19,6 +19,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
+from tests.support.catalogue import catalogue_name
 from tests.unit.api.fakes import build_services
 
 
@@ -57,8 +58,7 @@ def published_record(*holder_build_ids: int) -> PublishedRecordResult:
         result_id=7,
         definition_id=3,
         record_id=UUID("22222222-2222-2222-2222-222222222222"),
-        title="Fastest 2x3 door",
-        subtitle="All versions",
+        catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
         criterion=RecordCriterion.FASTEST,
         build_kind=BuildKind.DOOR,
         version_scope=VersionScope.ALL_TIME,
@@ -102,7 +102,7 @@ def test_build_summary_exposes_catalogue_card_fields_and_stable_tag_keys() -> No
 
     summary = PublicBuildSummary.from_build(build)
 
-    assert summary.display_name == "Vault prototype"
+    assert summary.author_name == "Vault prototype"
     assert summary.preview == PublicBuildPreview(kind="render", url="https://media.example/render.png")
     assert summary.version_spec == ">=1.21"
     assert summary.versions == ("Java 1.21.5",)

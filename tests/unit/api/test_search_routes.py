@@ -19,6 +19,7 @@ from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.search.application import SearchQueryParser, SearchService
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchPage
 from squid.core.search.domain import FieldMatch, SearchEvidence, SearchMatch, SearchQuery, SearchRequest, SearchScope
+from tests.support.catalogue import catalogue_name
 
 
 class Fakes(NamedTuple):
@@ -86,11 +87,12 @@ def empty_page() -> SearchPage:
 async def test_search_renders_each_resource_kind_and_hydrates_builds() -> None:
     page = SearchPage(
         hits=(
-            BuildSearchHit(source_id="42", title="Stale projection title", status="approved", score=1.5),
+            BuildSearchHit(
+                source_id="42", catalogue_name=catalogue_name("Stale projection title"), status="approved", score=1.5
+            ),
             RecordSearchHit(
                 source_id="record:00000000-0000-0000-0000-000000000007",
-                title="Smallest 2x2",
-                subtitle="all-time",
+                catalogue_name=catalogue_name("Smallest 2x2", "all-time"),
                 build_id=42,
                 build_title="A door",
                 criterion="smallest",
@@ -114,7 +116,7 @@ async def test_search_renders_each_resource_kind_and_hydrates_builds() -> None:
     assert isinstance(record_item, RecordSearchResult)
     assert isinstance(metadata_item, MetadataSearchResult)
     # The authoritative row wins over the projection snapshot's copy of the same facts.
-    assert build_item.build.title != "Stale projection title"
+    assert build_item.build.catalogue_name.formal.first_line != "Stale projection title"
     assert build_item.build.id == 42
     assert record_item.record.record_id == UUID(int=7)
     assert metadata_item.metadata.id == "tag:3"
@@ -126,8 +128,7 @@ async def test_search_renders_each_resource_kind_and_hydrates_builds() -> None:
 async def test_grouped_api_returns_record_context_and_origin() -> None:
     record = RecordSearchHit(
         "record:00000000-0000-0000-0000-000000000007",
-        "Smallest door",
-        None,
+        catalogue_name("Smallest door"),
         42,
         "Seamless door",
         "smallest",
@@ -137,7 +138,7 @@ async def test_grouped_api_returns_record_context_and_origin() -> None:
     )
     hit = BuildSearchHit(
         "42",
-        "Stale title",
+        catalogue_name("Stale title"),
         "approved",
         records=(record,),
         matches=(SearchMatch("record", "record:00000000-0000-0000-0000-000000000007", ("full_text",)),),
@@ -177,7 +178,7 @@ async def test_search_never_widens_build_visibility_past_confirmed() -> None:
 @pytest.mark.asyncio
 async def test_search_drops_hits_whose_build_has_vanished() -> None:
     page = SearchPage(
-        hits=(BuildSearchHit(source_id="42", title="Gone", status="approved"),),
+        hits=(BuildSearchHit(source_id="42", catalogue_name=catalogue_name("Gone"), status="approved"),),
         total=1,
         next=None,
         prev=None,

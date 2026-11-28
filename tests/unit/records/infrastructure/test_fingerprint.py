@@ -11,20 +11,20 @@ from squid.core.records.application.models import (
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
-    FormattedTitle,
     RecordCriterion,
     RecordResolution,
     VersionScope,
 )
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
+from tests.support.catalogue import formatted_title
 
 
 def record() -> ComputedRecordResult:
     category = CategoryCandidates(
         CategoryIdentity(BuildKind.DOOR, "door|2x2|t[]|Door", ()),
         (),
-        FormattedTitle("2x2 Door"),
+        formatted_title("2x2 Door"),
         (Candidate(1, fixed_volume=10), Candidate(2, fixed_volume=20)),
     )
     return ComputedRecordResult(
@@ -32,7 +32,7 @@ def record() -> ComputedRecordResult:
         VersionScope.ALL_TIME,
         None,
         category,
-        FormattedTitle("Smallest 2x2 Door"),
+        formatted_title("Smallest 2x2 Door"),
         RecordResolution(holder_ids=(1,)),
     )
 
@@ -48,7 +48,7 @@ def test_holder_metrics_and_wording_change_fingerprint() -> None:
     changed = replace(original.category, candidates=(Candidate(1, fixed_volume=9), Candidate(2, fixed_volume=20)))
     assert record_fingerprint(original) != record_fingerprint(replace(original, category=changed))
     assert record_fingerprint(original) != record_fingerprint(
-        replace(original, title=FormattedTitle("Smallest 2x2 Doors"))
+        replace(original, title=formatted_title("Smallest 2x2 Doors"))
     )
 
 

@@ -47,6 +47,7 @@ from squid_ui.ext.discord.testing import (
 )
 from squid_ui.selectors import index_tree, query, scope, select
 from tests.support.build_edit_runner import BuildEditRecorder, build_edit_actor, edit_workspace
+from tests.support.catalogue import catalogue_name
 from tests.support.discord import make_layout_bot
 
 
@@ -110,7 +111,8 @@ async def test_build_card_renders_composable_v2_card(display_build: Build) -> No
 
     assert presentation.layout.has_components_v2()
     assert payload[0]["type"] == discord.ComponentType.container.value
-    assert "Pending: Observerless 2x2 Door" in str(payload)
+    assert "2x2 Door" in str(payload)
+    assert "Observerless" in str(payload)
     assert "https://example.com/build.png" in str(payload)
     assert "https://discord.com/channels/1/2/3" in str(payload)
     assert "Original Discord message" in str(payload)
@@ -567,15 +569,14 @@ async def test_build_card_renders_bounded_human_attachment_evidence(display_buil
 def test_search_results_use_named_selection_and_direct_build_action() -> None:
     record = RecordSearchHit(
         "record-1",
-        "Smallest 2x2 door",
-        None,
+        catalogue_name("Smallest 2x2 door"),
         7,
         "Observerless 2x2 Door",
         "smallest",
         "Java 1.20+",
     )
     page = SearchPage(
-        (record, BuildSearchHit("8", "Fast door", "confirmed")),
+        (record, BuildSearchHit("8", catalogue_name("Fast door"), "confirmed")),
         total=1,
         next=None,
         prev=None,
@@ -593,7 +594,7 @@ def test_search_results_use_named_selection_and_direct_build_action() -> None:
 def test_search_results_preserve_page_warnings_without_refetching_the_initial_page() -> None:
     service = SearchRecorder()
     page = SearchPage(
-        (BuildSearchHit("8", "Fast door", "confirmed"),),
+        (BuildSearchHit("8", catalogue_name("Fast door"), "confirmed"),),
         total=1,
         next=None,
         prev=None,
@@ -610,7 +611,7 @@ def test_search_results_preserve_page_warnings_without_refetching_the_initial_pa
 
 @pytest.mark.asyncio
 async def test_search_timeout_disables_bound_controls() -> None:
-    page = SearchPage((BuildSearchHit("8", "Fast door", "confirmed"),), total=1, next=None, prev=None)
+    page = SearchPage((BuildSearchHit("8", catalogue_name("Fast door"), "confirmed"),), total=1, next=None, prev=None)
     view = SearchScreen(SearchRecorder(), SearchRequest("door"), page)
     bot = make_layout_bot()
     message_root = bot.ui.mount(view, access=sd.Owner(123), timeout=180)

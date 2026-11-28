@@ -16,7 +16,7 @@ from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPre
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, DoorBuild
-from squid.core.catalogue.domain.titles import CatalogueHeading
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -40,7 +40,7 @@ class CreatorYear:
 @dataclass(frozen=True, slots=True)
 class CreatorRecord:
     id: UUID
-    title: str
+    catalogue_name: CatalogueName
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,8 +130,8 @@ class PublicBuildSummary:
 
     id: int
     revision: int
-    title: str
-    display_name: str | None
+    catalogue_name: CatalogueName
+    author_name: str | None
     status: PublicBuildStatus
     category: BuildCategory
     dimensions: PublicBuildDimensions
@@ -145,12 +145,7 @@ class PublicBuildSummary:
     created_at: datetime | None
     updated_at: datetime | None
     record_summary: BuildRecordSummary = BuildRecordSummary()
-    subtitle: str | None = None
     credits: tuple[PublicBuildCredit, ...] = ()
-
-    @property
-    def one_line_title(self) -> str:
-        return CatalogueHeading(self.title, self.subtitle).one_line_title
 
     @classmethod
     def from_build(cls, build: Build) -> PublicBuildSummary:
@@ -163,14 +158,12 @@ class PublicBuildSummary:
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             msg = "persisted build is missing its identifier"
             raise DataIntegrityError(msg)
-        heading = build.heading(markdown=True)
         return cls(
             id=build.id,
             revision=build.revision,
-            title=heading.title,
-            subtitle=heading.subtitle,
+            catalogue_name=build.catalogue_name,
             record_summary=BuildRecordSummary(len(build.published_records.held), len(build.published_records.former)),
-            display_name=build.display_name,
+            author_name=build.display_name,
             status=PublicBuildStatus[build.submission_status.name]
             if build.submission_status is not None
             else PublicBuildStatus.UNKNOWN,

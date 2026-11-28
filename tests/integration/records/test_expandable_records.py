@@ -65,7 +65,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         listing = (await uow.records.list_published_records(page_size=20)).items
         assert len(listing) == 5
         assert all(r.door_evidence is None for r in listing)
-        assert all("6x3" in r.title for r in listing)
+        assert all("6x3" in r.catalogue_name.formal.first_line for r in listing)
         smallest = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         first = next(r for r in listing if r.criterion is RecordCriterion.FIRST)
         assert smallest.holder_build_ids == (family_id,)
@@ -131,7 +131,11 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         listing = (await uow.records.list_published_records(page_size=20)).items
         # Only the family competes at 9999x3, and it has no completion date, so "first" has no result.
         assert len(listing) == 9
-        large = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST and "9999x3" in r.title)
+        large = next(
+            r
+            for r in listing
+            if r.criterion is RecordCriterion.SMALLEST and "9999x3" in r.catalogue_name.formal.first_line
+        )
         assert large.holder_build_ids == (family_id,)
         assert large.result_id is not None
         detail = await uow.records.get_published_record(large.result_id)

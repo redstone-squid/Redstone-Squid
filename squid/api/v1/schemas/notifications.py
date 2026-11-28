@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from squid.api.pagination import PageAnchor
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.notifications import NotificationPreferences, RecordSubscriptionFilter, SubscriptionKind, TagPredicate
 from squid.core.notifications.application import FollowedSubject, Inbox, InboxEntry
 from squid.core.notifications.domain import NotificationKind, NotifiedBuild, NotifiedRecord
@@ -144,29 +145,31 @@ class NotificationSubscriptionDetail(BaseModel):
 
 
 class NotifiedBuildDetail(BaseModel):
-    """A build a notification names; title is null when the build no longer exists."""
+    """A build named by a notification, with its current names when available."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: int
-    title: str | None
+    catalogue_name: CatalogueName | None
+    author_name: str | None
 
     @classmethod
     def from_domain(cls, build: NotifiedBuild) -> NotifiedBuildDetail:
-        return cls(id=build.id, title=build.title)
+        return cls(id=build.id, catalogue_name=build.catalogue_name, author_name=build.author_name)
 
 
 class NotifiedRecordDetail(BaseModel):
-    """A record a notification names, titled as it was when the notification was created."""
+    """The record name at delivery time. Older snapshots carry only historical_label."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: UUID
-    title: str
+    catalogue_name: CatalogueName | None
+    historical_label: str | None
 
     @classmethod
     def from_domain(cls, record: NotifiedRecord) -> NotifiedRecordDetail:
-        return cls(id=record.id, title=record.title)
+        return cls(id=record.id, catalogue_name=record.catalogue_name, historical_label=record.historical_label)
 
 
 class BuildOutcomeNotification(BaseModel):

@@ -1,6 +1,6 @@
 """Published records serialize through Litestar without an intermediate API model."""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import create_autospec
@@ -49,13 +49,13 @@ from squid.core.records.application.range_snapshots import RangeAttempt, RangePu
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordResolution, VersionScope
 from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
 from squid.core.records.domain.regions import RegionAnalysisStatus, SmallestRegionAnalysis
+from tests.support.catalogue import catalogue_name
 
 _RECORD = PublishedRecordResult(
     result_id=7,
     definition_id=3,
     record_id=UUID("22222222-2222-2222-2222-222222222222"),
-    title="Fastest 2x3 door",
-    subtitle="All versions",
+    catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
     criterion=RecordCriterion.FASTEST,
     build_kind=BuildKind.DOOR,
     version_scope=VersionScope.ALL_TIME,
@@ -69,8 +69,7 @@ _RECORD_JSON = {
     "result_id": 7,
     "definition_id": 3,
     "record_id": "22222222-2222-2222-2222-222222222222",
-    "title": "Fastest 2x3 door",
-    "subtitle": "All versions",
+    "catalogue_name": asdict(catalogue_name("Fastest 2x3 door", "All versions")),
     "criterion": RecordCriterion.FASTEST.value,
     "build_kind": BuildKind.DOOR.value,
     "version_scope": VersionScope.ALL_TIME.value,
@@ -116,9 +115,16 @@ async def test_record_listing_serializes_holders_and_metrics_and_passes_filters(
     assert item["holders"] == [
         {
             "build_id": 42,
-            "title": "Fastest 2x3 door",
+            "catalogue_name": asdict(catalogue_name("Fastest 2x3 door")),
+            "author_name": None,
             "creators": [{"name": "Alice", "account_id": None}],
-            "preview": {"kind": "render", "url": "https://media.example/render.png", "width": None, "height": None},
+            "preview": {
+                "kind": "render",
+                "url": "https://media.example/render.png",
+                "width": None,
+                "height": None,
+                "thumbnail_url": None,
+            },
         }
     ]
     assert item["metrics"] == {"opening_time": {"value": 8, "unit": "game_ticks", "display": "8 gt"}}
@@ -136,8 +142,8 @@ def _holder() -> PublicBuildSummary:
     return PublicBuildSummary(
         id=42,
         revision=3,
-        title="Fastest 2x3 door",
-        display_name=None,
+        catalogue_name=catalogue_name("Fastest 2x3 door"),
+        author_name=None,
         status=PublicBuildStatus.APPROVED,
         category=BuildCategory.DOOR,
         dimensions=PublicBuildDimensions(width=5, height=6, depth=None),
@@ -158,8 +164,8 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
     holder = PublicBuildSummary(
         id=42,
         revision=3,
-        title="Fastest 2x3 door",
-        display_name=None,
+        catalogue_name=catalogue_name("Fastest 2x3 door"),
+        author_name=None,
         status=PublicBuildStatus.APPROVED,
         category=BuildCategory.DOOR,
         dimensions=PublicBuildDimensions(width=5, height=6, depth=None),
@@ -237,18 +243,23 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
             {
                 "id": 42,
                 "revision": 3,
-                "title": "Fastest 2x3 door",
-                "display_name": None,
+                "catalogue_name": asdict(catalogue_name("Fastest 2x3 door")),
+                "author_name": None,
                 "status": "approved",
                 "category": "Door",
                 "dimensions": {"width": 5, "height": 6, "depth": None},
                 "creators": [{"name": "Alice", "account_id": None}],
                 "record_summary": {"held_count": 0, "former_count": 0},
                 "credits": [],
-                "subtitle": None,
                 # Decimal tag values travel as strings so clients keep their exact precision.
                 "tags": [{"key": "official_delay", "name": "Delay", "value": "1.5", "unit": "second"}],
-                "preview": {"kind": "render", "url": "https://media.example/render.png", "width": None, "height": None},
+                "preview": {
+                    "kind": "render",
+                    "url": "https://media.example/render.png",
+                    "width": None,
+                    "height": None,
+                    "thumbnail_url": None,
+                },
                 "version_spec": ">=1.21",
                 "versions": ["Java 1.21.5"],
                 "opening_time": 8,

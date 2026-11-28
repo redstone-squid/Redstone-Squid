@@ -10,7 +10,7 @@ from uuid import UUID
 
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain.expansion import DoorExpansion
-from squid.core.catalogue.domain.titles import CatalogueHeading
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import (
     BuildKind,
@@ -183,16 +183,11 @@ class RecordGap:
     """A published record that missing facts could change, and those facts."""
 
     definition_id: int
-    title: str
-    subtitle: str | None
+    catalogue_name: CatalogueName
     criterion: RecordCriterion
     build_ids: tuple[int, ...]
     fields: tuple[RecordFact, ...]
     build_kind: BuildKind
-
-    @property
-    def one_line_title(self) -> str:
-        return CatalogueHeading(self.title, self.subtitle).one_line_title
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,8 +253,7 @@ class PublishedRecordResult:
     result_id: int | None
     definition_id: int
     record_id: UUID
-    title: str
-    subtitle: str | None
+    catalogue_name: CatalogueName
     criterion: RecordCriterion
     build_kind: BuildKind
     version_scope: VersionScope
@@ -281,10 +275,6 @@ class PublishedRecordResult:
     def __post_init__(self) -> None:
         status = None if self.result_id is None else RecordStatus.UNRESOLVED if self.gaps else RecordStatus.RESOLVED
         object.__setattr__(self, "status", status)
-
-    @property
-    def one_line_title(self) -> str:
-        return CatalogueHeading(self.title, self.subtitle).one_line_title
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,15 +312,10 @@ class RecordSibling:
     """Another record of the same category, under a different criterion or version scope."""
 
     record_id: UUID
-    title: str
-    subtitle: str | None
+    catalogue_name: CatalogueName
     criterion: RecordCriterion
     version_scope: VersionScope
     retired: bool
-
-    @property
-    def one_line_title(self) -> str:
-        return CatalogueHeading(self.title, self.subtitle).one_line_title
 
 
 @dataclass(frozen=True, slots=True)
@@ -482,7 +467,7 @@ class RecordDrift:
 
     id: int
     record_id: UUID
-    title: str
+    catalogue_name: CatalogueName | None
     run_id: int
     detected_at: datetime
     published: Mapping[str, object]
@@ -499,7 +484,7 @@ class RecordInspection:
     """
 
     record_id: UUID
-    title: str
+    catalogue_name: CatalogueName | None
     published_holder_ids: tuple[int, ...]
     computed_holder_ids: tuple[int, ...]
     published_gaps: tuple[CandidateGap, ...]

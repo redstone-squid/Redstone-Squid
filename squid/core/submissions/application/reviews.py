@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import JsonValue
 
+from squid.core.catalogue.domain.titles import CatalogueName
+
 
 class SubmissionStatus(StrEnum):
     PENDING = "pending"
@@ -45,7 +47,8 @@ class SubmissionDetail:
 @dataclass(frozen=True)
 class CreditedBuild:
     build_id: int
-    title: str | None
+    catalogue_name: CatalogueName
+    author_name: str | None
     roles: tuple[str, ...]
 
 

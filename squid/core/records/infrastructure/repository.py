@@ -104,7 +104,7 @@ from squid.core.tags.models import TagAssignment, TagDefinition, TagSlug, displa
 
 RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
 CALCULATOR_VERSION = "8"
-FORMATTER_VERSION = "2"
+FORMATTER_VERSION = "3"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
 """The build kinds that have records."""
@@ -136,6 +136,18 @@ class _DefinitionWrite:
     title: FormattedTitle
     source: MaterializationSource
     tags: tuple[tuple[RecordTagRole, int], ...]
+
+    def values(self, rules_revision_id: int, record_id: UUID) -> dict[str, object]:
+        name = self.title.catalogue_name
+        return {
+            "rules_revision_id": rules_revision_id,
+            "record_id": record_id,
+            "first_line": name.formal.first_line,
+            "second_line": name.formal.second_line,
+            "inline_name": name.inline,
+            "title_diagnostics": [diagnostic.as_dict() for diagnostic in self.title.diagnostics],
+            "materialization_source": self.source,
+        }
 
     @property
     def key(self) -> tuple[RecordCriterion, str]:
@@ -528,6 +540,7 @@ class PostgresRecordRepository:
     @staticmethod
     def _write_holders(session: AsyncSession, result: RecordResult, computed: ComputedRecordResult) -> None:
         candidates_by_id = {candidate.build_id: candidate for candidate in computed.category.candidates}
+        name = computed.title.catalogue_name
         for build_id in computed.resolution.holder_ids:
             candidate = candidates_by_id[build_id]
             session.add(
@@ -536,8 +549,8 @@ class PostgresRecordRepository:
                     build_id=build_id,
                     rank=1,
                     metric_snapshot=metric_snapshot(computed, candidate),
-                    title=computed.title.title,
-                    subtitle=computed.title.subtitle,
+                    title=name.formal.first_line,
+                    subtitle=name.formal.second_line,
                     completion_at=_holder_completion(computed, candidate),
                 )
             )
@@ -599,7 +612,7 @@ class PostgresRecordRepository:
         return tuple(
             RecordNameDiagnostic(
                 definition_id=definition.id,
-                title=FormattedTitle(definition.title, definition.subtitle).one_line_title,
+                title=definition.catalogue_name.inline,
                 diagnostics=tuple(definition.title_diagnostics),
                 build_kind=definition.build_kind,
             )
@@ -633,8 +646,7 @@ class PostgresRecordRepository:
             result_id=None,
             definition_id=definition.id,
             record_id=record_id,
-            title=definition.title,
-            subtitle=definition.subtitle,
+            catalogue_name=definition.catalogue_name,
             criterion=definition.criterion,
             build_kind=definition.build_kind,
             version_scope=definition.version_scope,
@@ -692,8 +704,7 @@ class PostgresRecordRepository:
         return tuple(
             RecordSibling(
                 record_id=definition.record_id,
-                title=definition.title,
-                subtitle=definition.subtitle,
+                catalogue_name=definition.catalogue_name,
                 criterion=definition.criterion,
                 version_scope=definition.version_scope,
                 retired=retired_at is not None,
@@ -706,8 +717,8 @@ class PostgresRecordRepository:
         record = await session.get(Record, record_id)
         if record is None:
             return None
-        title = await session.scalar(
-            select(RecordDefinition.one_line_title())
+        definition = await session.scalar(
+            select(RecordDefinition)
             .where(RecordDefinition.record_id == record_id)
             .order_by(RecordDefinition.id.desc())
             .limit(1)
@@ -717,7 +728,7 @@ class PostgresRecordRepository:
         members = await _members_of(session, (record_id,))
         return StoredRecord(
             record_id=record_id,
-            title=title or "",
+            catalogue_name=definition.catalogue_name if definition else None,
             kind=record.build_kind,
             criterion=record.criterion,
             version_id=record.version_id,
@@ -842,8 +853,7 @@ class PostgresRecordRepository:
                 result_id=result.id,
                 definition_id=definition.id,
                 record_id=definition.record_id,
-                title=definition.title,
-                subtitle=definition.subtitle,
+                catalogue_name=definition.catalogue_name,
                 criterion=definition.criterion,
                 build_kind=definition.build_kind,
                 version_scope=definition.version_scope,
@@ -1009,18 +1019,12 @@ class PostgresRecordRepository:
         )
 
     async def list_drift(self, *, selector: PageSelector = FIRST_PAGE, page_size: int) -> Page[RecordDrift]:
-        title = (
-            select(RecordDefinition.one_line_title())
-            .where(RecordDefinition.record_id == RecordDriftRow.record_id)
-            .order_by(RecordDefinition.id.desc())
-            .limit(1)
-            .correlate(RecordDriftRow)
-            .scalar_subquery()
-        )
         order = KeysetOrder("newest", RecordDriftRow.id, RecordDriftRow.id, descending=True)
         page = await order.page(
             self._session(),
-            select(RecordDriftRow, title),
+            select(RecordDriftRow, RecordDefinition).outerjoin(
+                RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(RecordDriftRow.record_id)
+            ),
             selector,
             page_size=page_size,
             total=await self._session().scalar(select(func.count()).select_from(RecordDriftRow)) or 0,
@@ -1031,13 +1035,13 @@ class PostgresRecordRepository:
                 RecordDrift(
                     id=row.id,
                     record_id=row.record_id,
-                    title=row_title or "",
+                    catalogue_name=definition.catalogue_name if definition else None,
                     run_id=row.run_id,
                     detected_at=row.detected_at.to_stdlib(),
                     published=row.published,
                     computed=row.computed,
                 )
-                for row, row_title in page.items
+                for row, definition in page.items
             ),
         )
 
@@ -1158,6 +1162,7 @@ class PostgresRecordRepository:
             constraint="title_definitions_identity_key",
             set_={
                 "title": statement.excluded.title,
+                "inline_name": statement.excluded.inline_name,
                 "subtitle": statement.excluded.subtitle,
                 "title_diagnostics": statement.excluded.title_diagnostics,
                 "materialization_source": case(
@@ -1171,17 +1176,7 @@ class PostgresRecordRepository:
         ).returning(RecordDefinition)
         definitions = await session.scalars(
             statement,
-            [
-                dict(
-                    rules_revision_id=rules_revision_id,
-                    record_id=public_ids[write.key],
-                    title=write.title.title,
-                    subtitle=write.title.subtitle,
-                    title_diagnostics=[diagnostic.as_dict() for diagnostic in write.title.diagnostics],
-                    materialization_source=write.source,
-                )
-                for write in ordered
-            ],
+            [write.values(rules_revision_id, public_ids[write.key]) for write in ordered],
             execution_options={"render_nulls": True},
         )
         by_category = {row.record_id: row for row in definitions}
@@ -1438,8 +1433,7 @@ def _gap_from_row(definition: RecordDefinition, result: RecordResult) -> RecordG
     gaps = _stored_gaps(result)
     return RecordGap(
         definition_id=definition.id,
-        title=definition.title,
-        subtitle=definition.subtitle,
+        catalogue_name=definition.catalogue_name,
         criterion=definition.criterion,
         build_ids=tuple(gap.build_id for gap in gaps),
         fields=tuple(gap.field for gap in gaps),
@@ -1498,10 +1492,7 @@ def _record_order(sort: RecordListSort) -> KeysetOrder:
         case RecordListSort.RECENTLY_CHANGED:
             return KeysetOrder(sort, RecordResult.computed_at, RecordResult.id, descending=True)
         case RecordListSort.TITLE:
-            # Many records share a title and differ only by subtitle.
-            title = func.lower(
-                func.concat(RecordDefinition.title, " ", func.coalesce(RecordDefinition.subtitle, "")), type_=String
-            )
+            title = func.lower(RecordDefinition.inline_name, type_=String)
             return KeysetOrder(sort, title, RecordResult.id, descending=False)
 
 

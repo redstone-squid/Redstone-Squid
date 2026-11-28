@@ -18,6 +18,7 @@ from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser, ViewerBallot
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistorySnapshot
+from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build
 from squid.core.notifications.domain import InboxVisibility, RecordSubscriptionFilter, SubscriptionKind
 from squid.core.notifications.infrastructure.repository import inbox_predicates
@@ -46,7 +47,7 @@ class PostgresViewerRepository:
     async def portfolio(self, account_id: int, selector: PageSelector, page_size: int) -> Page[CreditedBuild]:
         credits = attributed_credits(viewer_account_id=account_id)
         rows = (
-            select(Build.id, Build.display_name, func.array_agg(credits.c.role))
+            select(Build.id, func.array_agg(credits.c.role))
             .join(credits, credits.c.build_id == Build.id)
             .where(credits.c.account_id == account_id, Build.submission_status == BuildStatus.APPROVED)
             .group_by(Build.id)
@@ -56,10 +57,18 @@ class PostgresViewerRepository:
         page = await KeysetOrder("credited_builds", Build.id, Build.id, descending=True).page(
             session, rows, selector, page_size=page_size, total=total or 0
         )
+        summaries = {
+            build.id: build
+            for build in await BuildRepository(self._session).get_public_summaries(
+                [identifier for identifier, _ in page.items]
+            )
+        }
         return replace(
             page,
             items=tuple(
-                CreditedBuild(build_id, title, tuple(sorted(set(roles)))) for build_id, title, roles in page.items
+                CreditedBuild(identifier, build.catalogue_name, build.author_name, tuple(sorted(set(roles))))
+                for identifier, roles in page.items
+                if (build := summaries.get(identifier)) is not None
             ),
         )
 

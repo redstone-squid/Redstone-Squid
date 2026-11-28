@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import (
@@ -24,7 +24,8 @@ from squid.core.search.domain import SearchRequest, SearchScope
 
 BUILD_COLUMNS = {
     "id": "id",
-    "title": "string",
+    "catalogue_name": "json",
+    "author_name": "string?",
     "category": "string",
     "status": "string",
     "width": "integer?",
@@ -37,7 +38,8 @@ BUILD_COLUMNS = {
 def build_row(build: PublicBuildSummary) -> dict[str, object]:
     return {
         "id": str(build.id),
-        "title": build.one_line_title,
+        "catalogue_name": asdict(build.catalogue_name),
+        "author_name": build.author_name,
         "category": build.category,
         "status": build.status,
         "width": build.dimensions.width,
@@ -110,8 +112,7 @@ class CatalogueExports:
                     for record in page.items:
                         yield {
                             "id": str(record.record_id),
-                            "title": record.title,
-                            "subtitle": record.subtitle,
+                            "catalogue_name": asdict(record.catalogue_name),
                             "criterion": record.criterion,
                             "category": record.category_key,
                             "version_scope": record.version_scope,
@@ -127,8 +128,7 @@ class CatalogueExports:
 
             columns = {
                 "id": "id",
-                "title": "string",
-                "subtitle": "string?",
+                "catalogue_name": "json",
                 "criterion": "string",
                 "category": "string",
                 "version_scope": "string",
@@ -162,10 +162,11 @@ class CatalogueExports:
                                 yield details
                                 continue
                             details["matching_records"] = [record.source_id for record in hit.records]
-                            title = build.one_line_title
+                            title = build.catalogue_name.inline
                         elif hit.resource_kind == "record":
-                            title = hit.one_line_title
+                            title = hit.catalogue_name.inline
                             details = {
+                                "catalogue_name": asdict(hit.catalogue_name),
                                 "criterion": hit.criterion,
                                 "version_scope": hit.version_scope,
                                 "holder_build_ids": [str(holder.build_id) for holder in hit.holders],

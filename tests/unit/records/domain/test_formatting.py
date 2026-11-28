@@ -26,8 +26,11 @@ def test_formats_door_title_in_rules_order() -> None:
         )
     )
 
-    assert category.title == "seamless flush full-sync 5x5 iris funnel trapdoor"
-    assert category.subtitle == "observerless no slimes directional"
+    assert category.catalogue_name.formal.first_line == "seamless flush full-sync 5x5 iris funnel trapdoor"
+    assert category.catalogue_name.formal.second_line == "observerless no slimes directional"
+    assert formatter.format_record("smallest", category).catalogue_name.inline == (
+        "Smallest observerless no slimes seamless flush full-sync 5x5 iris funnel trapdoor (directional)"
+    )
     assert [token.section for token in category.title_tokens] == [
         TitleSection.WIRING,
         TitleSection.WIRING,
@@ -52,8 +55,8 @@ def test_formats_extender_title_in_rules_order() -> None:
         )
     )
 
-    assert category.title == "seamless upward 3 glass Piston Extender"
-    assert category.subtitle == "slimeless"
+    assert category.catalogue_name.formal.first_line == "seamless upward 3 glass Piston Extender"
+    assert category.catalogue_name.formal.second_line == "slimeless"
 
 
 def test_formats_base_title_before_category() -> None:
@@ -70,8 +73,8 @@ def test_formats_base_title_before_category() -> None:
 
     record = formatter.format_record(RecordCriterion.SMALLEST, category)
 
-    assert record.title == "Smallest 2x2 door"
-    assert record.subtitle is None
+    assert record.catalogue_name.formal.first_line == "Smallest 2x2 door"
+    assert record.catalogue_name.formal.second_line is None
 
 
 def test_extender_category_rejects_non_positive_length() -> None:
@@ -90,7 +93,7 @@ def test_preserves_display_case_deduplicates_and_orders_unknown_terms_last() -> 
         )
     )
 
-    assert category.title == "FLUSH unlisted alpha Unlisted Zebra 3x3 IRIS Mystery DOOR"
+    assert category.catalogue_name.formal.first_line == "FLUSH unlisted alpha Unlisted Zebra 3x3 IRIS Mystery DOOR"
     assert category.title_tokens[0].source_value == "FLUSH"
     assert category.title_tokens[1].recognized is False
     assert {diagnostic.code for diagnostic in category.diagnostics} == {
@@ -110,7 +113,7 @@ def test_prefers_non_alias_term_without_changing_stored_spelling() -> None:
         )
     )
 
-    assert category.title == "4x4 Dual Funnel Door"
+    assert category.catalogue_name.formal.first_line == "4x4 Dual Funnel Door"
     diagnostic = next(item for item in category.diagnostics if item.code is TitleDiagnosticCode.DUPLICATE_ALIAS)
     assert diagnostic.as_dict()["terms"] == ["VAULT", "Dual Funnel"]
 
@@ -127,7 +130,7 @@ def test_explicit_trapdoor_placement_rewrites_orientation_and_suppresses_restric
         )
     )
 
-    assert category.title == "Flush 2x2 Floor Trapdoor"
+    assert category.catalogue_name.formal.first_line == "Flush 2x2 Floor Trapdoor"
     assert not category.diagnostics
 
 
@@ -142,7 +145,7 @@ def test_ambiguous_trapdoor_is_retained_with_diagnostic() -> None:
         )
     )
 
-    assert category.title == "Trapdoor 2x2 Skydoor"
+    assert category.catalogue_name.formal.first_line == "Trapdoor 2x2 Skydoor"
     assert category.diagnostics[-1].code is TitleDiagnosticCode.AMBIGUOUS_TRAPDOOR
 
 
@@ -158,7 +161,7 @@ def test_unknown_subtitle_terms_keep_section_origin() -> None:
         )
     )
 
-    assert category.subtitle == "No Observers Custom Component Up-To-Date"
+    assert category.catalogue_name.formal.second_line == "No Observers Custom Component Up-To-Date"
     assert category.subtitle_tokens[1] == category.subtitle_tokens[1].__class__(
         value="Custom Component",
         section=TitleSection.COMPONENT,
@@ -179,4 +182,7 @@ def test_recognizes_rules_animated_and_dynamic_wiring_terms() -> None:
     )
 
     assert all(token.recognized for token in category.title_tokens)
-    assert category.title == "Full Tileable Weatherproof 3 Wide Super Sync Clean Scissor 3 Wide Trapdoor"
+    assert (
+        category.catalogue_name.formal.first_line
+        == "Full Tileable Weatherproof 3 Wide Super Sync Clean Scissor 3 Wide Trapdoor"
+    )

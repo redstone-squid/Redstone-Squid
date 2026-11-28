@@ -182,8 +182,8 @@ class TestBuildTitle:
         sample_build.miscellaneous_restrictions = ["Directional"]
         formatted = format_build_category(sample_build)
 
-        assert formatted.title == "1-wide Odd Wiring 2x3 Door"
-        assert formatted.subtitle == "Mysteryless No pistons Directional"
+        assert formatted.catalogue_name.formal.first_line == "1-wide Odd Wiring 2x3 Door"
+        assert formatted.catalogue_name.formal.second_line == "Mysteryless No pistons Directional"
         assert sample_build.catalogue_name.inline == "Mysteryless No pistons 1-wide Odd Wiring 2x3 Door (Directional)"
 
 

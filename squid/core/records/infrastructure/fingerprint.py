@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from dataclasses import asdict
 
 from pydantic import TypeAdapter
 
@@ -18,6 +19,7 @@ def record_fingerprint(record: ComputedRecordResult) -> str:
     with identical wording, matches its stored fingerprint.
     """
     document = _RECORD.dump_python(record, mode="json")
+    document["catalogue_name"] = asdict(record.title.catalogue_name)
     resolution = record.resolution
     published_ids = {*resolution.holder_ids, *resolution.tied_ids, *(gap.build_id for gap in resolution.gaps)}
     published_ids.update(build_id for period in record.history for build_id in period.build_ids)
@@ -29,5 +31,5 @@ def record_fingerprint(record: ComputedRecordResult) -> str:
     if document["door_evidence"] is not None:
         del document["door_evidence"]["evaluation"]["evaluated_at"]
         document["door_evidence"]["sources"].sort(key=lambda source: source["build_id"])
-    value = {"fingerprint_version": 5, "record": document}
+    value = {"fingerprint_version": 6, "record": document}
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

@@ -6,25 +6,21 @@ from functools import partial
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.ui import tr
+from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
 from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
 from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
-def record_row(title: sl.TextLike, subtitle: sl.TextLike | None) -> Text:
-    """Keep the qualifier visible in compact lists of similarly named records."""
-    return Text(t"{title} · {subtitle}") if subtitle else Text(title)
-
-
 def record_standings(
-    title: sl.TextLike,
-    subtitle: str | None,
+    heading: FormalHeading,
     criterion: RecordCriterion,
     version_scope: VersionScope,
     holders: Sequence[int],
     open_build: Callable[[int, sl.PressEvent], Awaitable[None]],
     *,
+    render_line: Callable[[str], sl.TextLike] = sl.plain,
     build_kind: BuildKind | None = None,
     current_holder: int | None = None,
     details: Sequence[sl.LayoutNode[ComponentsV2Target, sd.Request]] = (),
@@ -33,8 +29,8 @@ def record_standings(
     scope = VERSION_SCOPES[version_scope]
     others = tuple(build_id for build_id in holders if build_id != current_holder)
     return sl.section(
-        sl.heading(title),
-        sl.paragraph(subtitle) if subtitle else None,
+        sl.heading(render_line(heading.first_line)),
+        sl.paragraph(render_line(heading.second_line)) if heading.second_line else None,
         sl.note(Text(t"{BUILD_KINDS[build_kind]} · {scope}") if build_kind else scope),
         sl.paragraph(rule) if (rule := _comparison_rule(criterion)) else None,
         *details,

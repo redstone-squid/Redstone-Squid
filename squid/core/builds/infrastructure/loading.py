@@ -127,19 +127,11 @@ class BuildLoader:
         holdings = current.union_all(intervals).subquery()
         build_id, record_id, since, held, until = holdings.c
         # A build can hold one record under several definitions; name it by the newest.
-        title = (
-            select(RecordDefinition.one_line_title())
-            .where(RecordDefinition.record_id == Record.public_id)
-            .order_by(RecordDefinition.id.desc())
-            .limit(1)
-            .correlate(Record)
-            .scalar_subquery()
-        )
         rows = await session.execute(
             select(
                 build_id,
                 Record.public_id,
-                title,
+                RecordDefinition,
                 Record.criterion,
                 Record.version_scope,
                 Record.retired_at.is_not(None),
@@ -149,17 +141,18 @@ class BuildLoader:
             )
             .select_from(holdings)
             .join(Record, Record.public_id == record_id)
-            .group_by(build_id, Record.public_id)
-            .order_by(title, Record.public_id)
+            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.public_id))
+            .group_by(build_id, Record.public_id, RecordDefinition.id)
+            .order_by(RecordDefinition.inline_name, Record.public_id)
         )
         held_records: dict[int, list[BuildRecord]] = defaultdict(list)
         former_records: dict[int, list[BuildRecord]] = defaultdict(list)
-        for identifier, public_id, record_title, criterion, scope, retired, start, is_held, end in rows:
+        for identifier, public_id, definition, criterion, scope, retired, start, is_held, end in rows:
             target = held_records if is_held else former_records
             target[identifier].append(
                 BuildRecord(
                     public_id,
-                    record_title,
+                    definition.catalogue_name,
                     criterion,
                     scope,
                     start.to_stdlib() if start else None,

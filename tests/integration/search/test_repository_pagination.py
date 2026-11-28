@@ -301,8 +301,14 @@ async def test_filter_only_offsets_partition_the_matches_without_overlap(
     second = await search(backend, request("status:approved", offset=2))
     past_the_end = await search(backend, request("status:approved", offset=4))
 
-    assert [hit.title for hit in first.hits] == ["Alpha door", "Bravo door"]
-    assert [hit.title for hit in second.hits] == ["Charlie door", "Delta door"]
+    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in first.hits] == [
+        "Alpha door",
+        "Bravo door",
+    ]
+    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in second.hits] == [
+        "Charlie door",
+        "Delta door",
+    ]
     assert past_the_end.hits == ()
     assert first.total == second.total == past_the_end.total == 4
 
@@ -323,8 +329,13 @@ async def test_a_document_with_several_sort_values_is_paged_once(
     first = await search(backend, request("status:approved", sort=sort))
     second = await search(backend, request("status:approved", offset=2, sort=sort))
 
-    assert [hit.title for hit in first.hits] == ["Alpha door", "Bravo door"]
-    assert [hit.title for hit in second.hits] == ["Charlie door"]
+    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in first.hits] == [
+        "Alpha door",
+        "Bravo door",
+    ]
+    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in second.hits] == [
+        "Charlie door"
+    ]
     assert first.total == 3
 
 
@@ -343,8 +354,12 @@ async def test_sort_direction_picks_the_extreme_value_it_orders_by(
     ascending = await search(backend, request("status:approved", sort=SearchSort("width", SortDirection.ASCENDING)))
     descending = await search(backend, request("status:approved", sort=SearchSort("width", SortDirection.DESCENDING)))
 
-    assert [hit.title for hit in ascending.hits] == ["Alpha door", "Bravo door"]
-    assert [hit.title for hit in descending.hits] == ["Alpha door", "Bravo door"]
+    assert [
+        (hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in ascending.hits
+    ] == ["Alpha door", "Bravo door"]
+    assert [
+        (hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in descending.hits
+    ] == ["Alpha door", "Bravo door"]
 
 
 async def test_documents_without_the_sort_field_come_last(
@@ -361,7 +376,11 @@ async def test_documents_without_the_sort_field_come_last(
 
     page = await search(backend, request("status:approved", page_size=3, sort=sort))
 
-    assert [hit.title for hit in page.hits] == ["Charlie door", "Bravo door", "Alpha door"]
+    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in page.hits] == [
+        "Charlie door",
+        "Bravo door",
+        "Alpha door",
+    ]
     assert page.total == 3
 
 
@@ -376,9 +395,9 @@ async def test_ranked_offsets_are_stable_across_requests(
     first = await search(backend, request("piston"))
     second = await search(backend, request("piston", offset=2))
 
-    assert [hit.title for hit in whole.hits] == [
-        *(hit.title for hit in first.hits),
-        *(hit.title for hit in second.hits),
+    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in whole.hits] == [
+        *((hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in first.hits),
+        *((hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in second.hits),
     ]
     assert first.total == whole.total == 3
 
@@ -405,12 +424,16 @@ async def test_public_title_suggestions_share_search_visibility(
 
     assert set(await transact(backend, lambda uow: uow.search.suggest(query, limit=25))) == public_titles
     public = await search(backend, SearchRequest(query="piston", scope=SearchScope.ALL, page_size=25))
-    assert {hit.title for hit in public.hits} == public_titles
+    assert {
+        (hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in public.hits
+    } == public_titles
     staff = await search(
         backend,
         SearchRequest(query="piston", scope=SearchScope.BUILDS, visible_statuses=frozenset({"pending"})),
     )
-    assert [hit.title for hit in staff.hits] == ["Piston pending"]
+    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in staff.hits] == [
+        "Piston pending"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -474,4 +497,6 @@ async def test_width_and_tag_selection(
         ("width<=5 AND tag:slim AND tag:seamless", {"3"}),
     ]:
         page = await search(backend, request(query, page_size=10))
-        assert {hit.title for hit in page.hits} == expected
+        assert {
+            (hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in page.hits
+        } == expected
