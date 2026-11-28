@@ -15,10 +15,10 @@
   import RecordCard from "@/features/catalogue/RecordCard.svelte";
   import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
   import RecordList from "@/features/catalogue/RecordList.svelte";
-  import RecordPreview from "@/features/catalogue/RecordPreview.svelte";
   import RecordRow from "@/features/catalogue/RecordRow.svelte";
   import RecordTable from "@/features/catalogue/RecordTable.svelte";
   import SchematicViewer from "@/features/catalogue/SchematicViewer.svelte";
+  import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
   import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
   import List from "@/ui/data/List.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -370,22 +370,6 @@
 </Story>
 
 <Story
-  name="RecordPreview"
-  source="features/catalogue/RecordPreview.svelte"
-  description={m.storyRecordpreviewDescription()}
->
-  <Variant label={m.storyEveryOutcome()}>
-    <div class={pageFrame}><RecordPreview preview={previews.outcomes} /></div>
-  </Variant>
-  <Variant label={m.storyFactsStillMissing()}>
-    <div class={pageFrame}><RecordPreview preview={previews.missingFacts} /></div>
-  </Variant>
-  <Variant label={m.storyNoCategories()}>
-    <div class={pageFrame}><RecordPreview preview={previews.empty} /></div>
-  </Variant>
-</Story>
-
-<Story
   name="CreatorCredits"
   source="features/catalogue/CreatorCredits.svelte"
   description={m.storyCreatorcreditsDescription()}
@@ -430,11 +414,25 @@
           title={scenario.detail.submission.title ?? ""}
           detail={scenario.detail}
           vote={scenario.vote}
-          previewHref="#recordpreview"
-        />
+        >
+          <SubmissionRecords preview={previews.outcomes} />
+        </SubmissionReview>
       </div>
     </Variant>
   {/each}
+</Story>
+
+<Story
+  name="SubmissionRecords"
+  source="features/catalogue/SubmissionRecords.svelte"
+  description={m.storySubmissionrecordsDescription()}
+>
+  <Variant label={m.storyEveryOutcome()}>
+    <div class={pageFrame}><SubmissionRecords preview={previews.outcomes} /></div>
+  </Variant>
+  <Variant label={m.storyFactsStillMissing()}>
+    <div class={pageFrame}><SubmissionRecords preview={previews.missingFacts} /></div>
+  </Variant>
 </Story>
 
 <Story

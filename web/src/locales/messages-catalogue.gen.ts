@@ -422,7 +422,7 @@ export function storyNewCreator(locale: Locale = getLocale()): string {
 }
 
 /** What a submission would do to the records, compared with the builds approved today. */
-export function storyRecordpreviewDescription(locale: Locale = getLocale()): string {
+export function storySubmissionrecordsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "What a submission would do to the records, compared with the builds approved today.";
@@ -474,18 +474,6 @@ export function storyFactsStillMissing(locale: Locale = getLocale()): string {
       return "仍缺少信息";
     case "en-XA":
       return "[" + "Ƒåçţš šţîļļ ɱîššîñĝ" + "········]";
-  }
-}
-
-/** No applicable categories */
-export function storyNoCategories(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No applicable categories";
-    case "zh-CN":
-      return "没有适用的类别";
-    case "en-XA":
-      return "[" + "Ñö åþþļîçåƀļé çåţéĝöŕîéš" + "··········]";
   }
 }
 

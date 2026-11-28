@@ -199,7 +199,7 @@ Rules that apply to every screen:
 
 **S3. Submission status `/submit/[draftId]/status`**
 - *Goal:* know what happens after submitting.
-- *Needs:* attempt status as steps (queued, processing, needs attention, completed). Issues link back to their fields. When complete, a link to the build. Vote progress and the predicted records once the build is pending.
+- *Needs:* attempt status as steps (queued, processing, needs attention, completed). Issues link back to their fields. When complete, a link to the build. Once the build is pending, the submission page shows vote progress and the records it would change.
 
 ## Device link flows
 

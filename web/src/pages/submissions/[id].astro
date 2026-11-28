@@ -1,4 +1,5 @@
 ---
+import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
@@ -8,6 +9,7 @@ import { requireSession } from "@/server/session";
 import {
   submissionsGet,
   submissionsDecide,
+  submissionRecordPreview,
   voteSessionGet,
   voteCast,
   voteClear,
@@ -58,15 +60,22 @@ if (Astro.request.method === "POST") {
   else await load(voteClear({ client, headers: writes, path: votePath }));
   return Astro.redirect(localizePath(`/submissions/${row.id}`) + Astro.url.search, 303);
 }
-const vote = votePath ? await load(voteSessionGet({ client, headers, path: votePath })) : null;
+const [vote, records] = await Promise.all([
+  votePath ? load(voteSessionGet({ client, headers, path: votePath })) : null,
+  load(
+    submissionRecordPreview({
+      client,
+      headers,
+      path: { submission_id: row.id },
+      query: reviewSession === null ? {} : { review_session_id: Number(reviewSession) },
+    }),
+  ),
+]);
 const title = row.title ?? m.submissionBuildNumber({ id: row.build_id });
 ---
 
 <CatalogueLayout {title} noindex>
-  <SubmissionReview
-    {title}
-    {detail}
-    {vote}
-    previewHref={localizePath(`/submissions/${row.id}/record-preview`) + Astro.url.search}
-  />
+  <SubmissionReview {title} {detail} {vote}>
+    <SubmissionRecords preview={records} />
+  </SubmissionReview>
 </CatalogueLayout>

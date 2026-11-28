@@ -1,7 +1,7 @@
 <script lang="ts">
-  import ExternalLink from "@lucide/svelte/icons/external-link";
   import ThumbsDown from "@lucide/svelte/icons/thumbs-down";
   import ThumbsUp from "@lucide/svelte/icons/thumbs-up";
+  import type { Snippet } from "svelte";
   import type { SubmissionDetail, VoteSessionDetail } from "@/generated/types.gen";
   import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
@@ -22,15 +22,15 @@
    * A submission as its submitter and reviewers see it: the submitted details, what changed
    * in the reviewed revision, and, as the viewer's permissions allow, the review vote and the
    * approve and reject form. Both forms post to the current page, which handles them.
-   * `previewHref` opens the record preview for this submission in a new tab.
+   * `children` follows the details, for the records approval would change.
    */
   type Props = {
     title: string;
     detail: SubmissionDetail;
     vote: VoteSessionDetail | null;
-    previewHref: string;
+    children?: Snippet;
   };
-  let { title, detail, vote, previewHref }: Props = $props();
+  let { title, detail, vote, children }: Props = $props();
   const row = $derived(detail.submission);
   const submitted = $derived(factRows(detail.facts));
   const changes = $derived.by(() => {
@@ -70,11 +70,6 @@
       <Text as="span" size="sm" tone="muted">
         {m.submissionSubmittedOn({ date: row.submitted_at })}
       </Text>
-    {/snippet}
-    {#snippet actions()}
-      <Button href={previewHref} target="_blank" rel="noopener noreferrer" iconEnd={ExternalLink}>
-        {m.recordPreviewTitle()}
-      </Button>
     {/snippet}
     {#snippet notice()}
       {#if detail.feedback}
@@ -119,6 +114,7 @@
           {/if}
         </Section>
       {/if}
+      {@render children?.()}
     </Layout>
     {#if reviewing}
       <Section title={m.submissionReviewTitle()} surface>

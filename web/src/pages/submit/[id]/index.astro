@@ -5,11 +5,13 @@ import {
   submissionSchematicList,
   submissionDraftDelete,
   submissionDraftGet,
+  submissionDraftRecordPreview,
   submissionFinalizationStart,
   submissionFormRevisionGet,
   submissionFormOptionsGet,
 } from "@/generated/sdk.gen";
 import DraftAttachments from "@/features/submissions/DraftAttachments.svelte";
+import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
@@ -112,13 +114,15 @@ if (Astro.request.method === "POST") {
   }
   return Astro.redirect(localizePath(`/submit/${draft.id}`), 303);
 }
-const attachments =
+const [attachments, records] = await Promise.all([
   draft.source_build_id == null
-    ? await Promise.all([
+    ? Promise.all([
         load(submissionSchematicList({ client, headers, path })),
         load(submissionMediaList({ client, headers, path })),
       ])
-    : null;
+    : null,
+  load(submissionDraftRecordPreview({ client, headers, path })),
+]);
 const title = String(draft.answers.display_name ?? category?.label ?? draft.category);
 ---
 
@@ -212,6 +216,7 @@ const title = String(draft.answers.display_name ?? category?.label ?? draft.cate
           })}
       </Section>
     ))}
+    <SubmissionRecords preview={records} />
     {draft.viewer.can_edit && (
       <Button type="submit" name="action" value="save">
         {m.workbenchSaveDraft()}
@@ -240,7 +245,4 @@ const title = String(draft.answers.display_name ?? category?.label ?? draft.cate
       </Button>
     </form>
   )}
-  <Button href={localizePath(`/submit/${draft.id}/record-preview`)} target="_blank">
-    {m.recordPreviewSavedDraft()}
-  </Button>
 </CatalogueLayout>

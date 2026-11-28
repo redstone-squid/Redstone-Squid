@@ -74,18 +74,15 @@ test.describe("with JavaScript disabled", () => {
     );
   });
 
-  test("opens a record preview for the reviewed revision", async ({ page, context }) => {
+  test("shows the records a submission would change", async ({ page, context }) => {
     await signInAs(context, "member");
     await page.goto("/account/submissions");
     await page.getByRole("link", { name: "Piston relay" }).click();
-    const [preview] = await Promise.all([
-      context.waitForEvent("page"),
-      page.getByRole("link", { name: m.recordPreviewTitle("en") }).click(),
-    ]);
-    await expect(preview.getByRole("heading", { name: "First 2×2 door" })).toBeVisible();
-    await expect(preview.getByText(/Undecided/)).toBeVisible();
+    const records = page.getByRole("region", { name: m.submissionRecords("en") });
+    await expect(records.getByRole("heading", { name: "First 2×2 door" })).toBeVisible();
+    await expect(records.getByText(/Undecided/)).toBeVisible();
     await expect(
-      preview.getByText(m.recordPreviewMissingThis({ fact: "Completion date" }, "en")),
+      records.getByText(m.submissionRecordsMissingThis({ fact: "Completion date" }, "en")),
     ).toBeVisible();
   });
 

@@ -114,8 +114,8 @@ function previewed(
   };
 }
 
-/** What a submission would do to the records: every outcome, unknown facts, and no categories. */
-export function previewScenarios(): Record<"outcomes" | "missingFacts" | "empty", RecordPreview> {
+/** What a submission would do to the records: every outcome, and facts still unknown. */
+export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPreview> {
   const evaluated_at = "2026-01-12T09:30:00Z";
   return {
     outcomes: {
@@ -168,6 +168,5 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts" | "empty"
         }),
       ],
     },
-    empty: { revision: null, evaluated_at, missing_fields: [], records: [] },
   };
 }
