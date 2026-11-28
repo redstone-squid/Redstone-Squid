@@ -72,7 +72,7 @@ from squid.core.media.application.jobs import MediaProcessingJobRunner, MediaPro
 from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.domain import MediaLimits
 from squid.core.media.infrastructure import FfmpegMediaProcessor, MediaProcessLimits
-from squid.core.media.infrastructure.image_mirrors import fetch_image
+from squid.core.media.infrastructure.image_mirrors import BuildImageSourceFetcher
 from squid.core.messages.application import MessageService
 from squid.core.minecraft_auth.application import InstallationCredentialService, PlayerAuthorizationService
 from squid.core.minecraft_auth.application.crypto import MinecraftSecretCodec
@@ -831,7 +831,7 @@ def create_worker_services(
             BuildImageMirrorWorker(
                 graph.media_processing,
                 str(config.media.public_base_url or config.schematics.render_public_base_url),
-                fetch=fetch_image,
+                fetch=BuildImageSourceFetcher(db.async_session, graph.discord_rest_client).fetch_source,
                 uow_factory=graph.uow_factory,
             ).process
             if graph.media_runner and graph.published_build_media

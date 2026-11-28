@@ -8,7 +8,7 @@ from squid.core.actors import ActingContext
 from squid.core.media.application.commands import MediaProcessingRequest
 from squid.core.media.application.image_mirrors import BuildImageMirrorWorker, MirrorClaim
 from squid.core.media.application.services import MediaProcessingService
-from squid.core.media.infrastructure.image_mirrors import fetch_image, public_socket
+from squid.core.media.infrastructure.image_mirrors import fetch_image, imgur_image, public_socket
 from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
 
 
@@ -50,8 +50,8 @@ async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -
     mirrors = Mirrors(claim)
     state = CommittedState(mirrors, clone=lambda value: value)
 
-    async def fetch(url: str, path: Path) -> None:
-        path.write_bytes(url.encode())
+    async def fetch(claim: MirrorClaim, path: Path) -> None:
+        path.write_bytes(claim.url.encode())
 
     async def process(request: MediaProcessingRequest, *, context: ActingContext) -> Mock:
         request.output_path.write_bytes(request.source_path.read_bytes() + b"!")
@@ -70,3 +70,14 @@ async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -
     assert mirrors.stored == [
         (claim, b"https://example.org/a.png!", "image/webp", "https://cdn.test/v1/builds/7/images/3")
     ]
+
+
+def test_imgur_album_uses_the_cover_image_id() -> None:
+    page = b'<meta content="https://i.imgur.com/abc123.png" property="og:image">'
+    assert str(imgur_image(page)) == "https://i.imgur.com/abc123.png"
+
+
+@pytest.mark.parametrize("target", ["", "https://example.com/a.png", "https://i.imgur.com/removed.png"])
+def test_imgur_requires_an_image_on_its_media_host(target: str) -> None:
+    with pytest.raises(ValueError, match="no downloadable image"):
+        imgur_image(f'<meta property="og:image" content="{target}">'.encode())

@@ -1,18 +1,23 @@
 """Copy linked build images before their source URLs expire."""
 
 import ipaddress
+import re
 import socket
 from collections.abc import Callable
 from pathlib import Path
 
 import aiohttp
 import anyio
+import bs4
+import discord
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from yarl import URL
 
 from squid.core.media.application.image_mirrors import MirrorClaim
+from squid.discord_rest import RestOnlyClient
 
+MAX_PAGE_BYTES = 1024 * 1024
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 
@@ -26,6 +31,22 @@ def public_socket(addr_info: tuple) -> socket.socket:
     return socket.socket(family, kind, proto)
 
 
+def imgur_image(page: bytes) -> URL:
+    soup = bs4.BeautifulSoup(page, "html.parser")
+    tag = soup.find("meta", property="og:image")
+    content = tag.get("content") if isinstance(tag, bs4.Tag) else None
+    url = URL(content) if isinstance(content, str) else URL()
+    if (
+        not url.is_absolute()
+        or url.origin() != URL("https://i.imgur.com")
+        or not re.fullmatch(r"/[A-Za-z0-9]+[.](?:jpe?g|png|webp|gif)", url.path, re.I)
+        or url.path == "/removed.png"
+    ):
+        msg = "Imgur page has no downloadable image"
+        raise ValueError(msg)
+    return url
+
+
 async def fetch_image(source: str, path: Path) -> None:
     connector = aiohttp.TCPConnector(family=socket.AF_INET, socket_factory=public_socket)
     async with aiohttp.ClientSession(
@@ -37,13 +58,25 @@ async def fetch_image(source: str, path: Path) -> None:
                 if url.scheme not in {"http", "https"} or url.user is not None or url.port not in {80, 443}:
                     msg = "Unsupported image URL"
                     raise ValueError(msg)
-                async with session.get(url, allow_redirects=False) as response:
+                if url.host == "i.imgur.com" and url.path == "/removed.png":
+                    msg = "Imgur image was removed"
+                    raise ValueError(msg)
+                async with session.get(url, allow_redirects=False, headers={"Accept-Encoding": "identity"}) as response:
                     if response.status in {301, 302, 303, 307, 308} and "Location" in response.headers:
                         url = url.join(URL(response.headers["Location"]))
                         continue
                     if response.status != 200:
                         msg = "Image request failed"
                         raise ValueError(msg)
+                    if url.host in {"imgur.com", "www.imgur.com"} and response.content_type == "text/html":
+                        page = bytearray()
+                        async for chunk in response.content.iter_chunked(65536):
+                            page.extend(chunk)
+                            if len(page) > MAX_PAGE_BYTES:
+                                msg = "Imgur page exceeds mirror limit"
+                                raise ValueError(msg)
+                        url = imgur_image(bytes(page))
+                        continue
                     size = 0
                     async with await anyio.open_file(path, "wb") as output:
                         async for chunk in response.content.iter_chunked(65536):
@@ -64,6 +97,57 @@ async def fetch_image(source: str, path: Path) -> None:
     msg = "Too many image redirects"
     raise ValueError(msg)
 
+
+class BuildImageSourceFetcher:
+    def __init__(
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        discord_client: RestOnlyClient | None = None,
+    ) -> None:
+        self.sessions = sessions
+        self.discord_client = discord_client
+
+    async def fetch_source(self, claim: MirrorClaim, path: Path) -> None:
+        build_id, source = claim.build_id, claim.url
+        try:
+            await fetch_image(source, path)
+        except ValueError:
+            url = URL(source)
+            attachment = re.fullmatch(r"/attachments/([0-9]{1,19})/([0-9]{1,19})/[^/]+", url.path)
+            if (
+                self.discord_client is None
+                or url.host not in {"cdn.discordapp.com", "media.discordapp.net"}
+                or attachment is None
+            ):
+                raise
+        else:
+            return
+        channel_id, attachment_id = attachment.groups()
+        if int(channel_id) >= 2**63:
+            msg = "Invalid Discord channel ID"
+            raise ValueError(msg)
+        async with self.sessions() as session:
+            messages = (
+                await session.scalars(
+                    text("""
+                SELECT m.id FROM messages m JOIN build_source_messages s ON s.message_id=m.id
+                WHERE s.build_id=:build AND m.channel_id=:channel AND m.deleted_at IS NULL
+                ORDER BY s.position
+            """),
+                    {"build": build_id, "channel": int(channel_id)},
+                )
+            ).all()
+        for message_id in messages:
+            try:
+                message = await self.discord_client.http.get_message(int(channel_id), message_id)
+            except discord.NotFound, discord.Forbidden:
+                continue
+            for item in message["attachments"]:
+                if str(item["id"]) == attachment_id:
+                    await fetch_image(item["url"], path)
+                    return
+        msg = "Discord source message has no matching accessible attachment"
+        raise ValueError(msg)
 
 class PostgresImageMirrorRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:

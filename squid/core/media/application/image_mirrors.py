@@ -1,5 +1,6 @@
 """Copy linked build images before their source URLs expire."""
 
+import logging
 import tempfile
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ from typing import Protocol
 
 import aiohttp
 import anyio
+import discord
 
 from squid.core.actors import ActingContext
 from squid.core.media.application.commands import MediaProcessingRequest
@@ -15,6 +17,9 @@ from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.domain import MediaKind
 from squid.core.media.errors import InvalidMediaError, MediaLimitExceededError, MediaProcessingError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +49,7 @@ class BuildImageMirrorWorker:
         processing: MediaProcessingService,
         public_base_url: str,
         *,
-        fetch: Callable[[str, Path], Awaitable[None]],
+        fetch: Callable[[MirrorClaim, Path], Awaitable[None]],
         uow_factory: UnitOfWorkFactory[ImageMirrorUnitOfWork],
     ) -> None:
         self.fetch = fetch
@@ -62,7 +67,7 @@ class BuildImageMirrorWorker:
             with tempfile.TemporaryDirectory() as directory:
                 source = Path(directory) / "source"
                 output = Path(directory) / "output"
-                await self.fetch(claim.url, source)
+                await self.fetch(claim, source)
                 result = await self.processing.process(
                     MediaProcessingRequest(MediaKind.IMAGE, source, output), context=context
                 )
@@ -70,11 +75,14 @@ class BuildImageMirrorWorker:
         except (
             ValueError,
             aiohttp.ClientError,
+            discord.HTTPException,
+            discord.RateLimited,
             TimeoutError,
             InvalidMediaError,
             MediaLimitExceededError,
             MediaProcessingError,
-        ):
+        ) as exc:
+            logger.info("Image mirror %s attempt %s failed (%s)", claim.id, claim.attempts, type(exc).__name__)
             return
         async with self._uow_factory() as uow:
             await uow.image_mirrors.store(

@@ -130,6 +130,15 @@ def test_build_summary_uses_only_valid_https_previews(
     assert ((preview.kind, preview.url) if preview is not None else None) == expected
 
 
+def test_approved_cards_prefer_retained_images_to_external_pages() -> None:
+    build = catalogue_build(42, image_urls=["https://imgur.com/album"])
+    hosted = PublicBuildPreview("image", "https://api.example/v1/builds/42/media/upload/content", 640, 480)
+    build.retained_preview = hosted
+    assert PublicBuildSummary.from_build(build).preview == hosted
+    build.submission_status = BuildStatus.PENDING
+    assert PublicBuildSummary.from_build(build).preview != hosted
+
+
 def test_build_detail_inherits_card_fields_without_duplicate_constructor_values() -> None:
     detail = BuildDetail.from_domain(
         catalogue_build(
