@@ -517,6 +517,70 @@ export function searchHelpTitle(locale: Locale = getLocale()): string {
   }
 }
 
+/** Looking for “Slimeful 3x3 Door”? */
+export function searchSlimefulHeading(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Looking for “Slimeful 3x3 Door”?";
+    case "zh-CN":
+      return "在找“Slimeful 3x3 Door”？";
+    case "en-XA":
+      return "[" + "Ļööķîñĝ ƒöŕ “Šļîɱéƒûļ 3ẋ3 Đööŕ”?" + "·············]";
+  }
+}
+
+/** Search 3x3 door. If your title setting adds “Slimeful” to the name you see, typing the whole name can miss it. */
+export function searchSlimefulHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search 3x3 door. If your title setting adds “Slimeful” to the name you see, typing the whole name can miss it.";
+    case "zh-CN":
+      return "搜索 3x3 door 即可。如果标题里的“Slimeful”是根据你的显示设置加上的，输入完整标题可能搜不到。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šéåŕçĥ 3ẋ3 đööŕ. Îƒ ýöûŕ ţîţļé šéţţîñĝ åđđš “Šļîɱéƒûļ” ţö ţĥé ñåɱé ýöû šéé, ţýþîñĝ ţĥé ŵĥöļé ñåɱé çåñ ɱîšš îţ." +
+        "············································]"
+      );
+  }
+}
+
+/** Either kind */
+export function searchEitherDoor(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Either kind";
+    case "zh-CN":
+      return "两种门都找";
+    case "en-XA":
+      return "[" + "Éîţĥéŕ ķîñđ" + "·····]";
+  }
+}
+
+/** Slimeless doors only */
+export function searchSlimelessDoors(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Slimeless doors only";
+    case "zh-CN":
+      return "只找 Slimeless 门";
+    case "en-XA":
+      return "[" + "Šļîɱéļéšš đööŕš öñļý" + "········]";
+  }
+}
+
+/** Slimeful doors only */
+export function searchSlimefulDoors(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Slimeful doors only";
+    case "zh-CN":
+      return "只找 Slimeful 门";
+    case "en-XA":
+      return "[" + "Šļîɱéƒûļ đööŕš öñļý" + "········]";
+  }
+}
+
 /** About the catalogue */
 export function aboutTitle(locale: Locale = getLocale()): string {
   switch (locale) {

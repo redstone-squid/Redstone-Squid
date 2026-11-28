@@ -32,6 +32,7 @@ const results = q
     submitLabel={m.navSearch()}
     clearLabel={m.navClearSearch()}
   />
+  <a href={localizePath("/search/help")}>{m.searchHelpTitle()}</a>
   {results && (
     <>
       {results.items.length ? (

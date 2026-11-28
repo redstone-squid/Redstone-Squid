@@ -19376,6 +19376,15 @@
       "squid/bot/catalogue/search/help.py:110"
     ]
   },
+  "search-reference-slimeful": {
+    "fingerprint": "4ac941c22b523bb6ce7b15a397b07cf95ca8ade96c61834c4eec2de952e13404",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/search/help.py:136"
+    ]
+  },
   "search-reference-sort": {
     "fingerprint": "16d66c51426037a034ee51dc1acb0968dc4f0d719b5716b979caa9814373eff6",
     "attributes": [],

@@ -15,7 +15,6 @@ const routes = [
   "/creators/Alex",
   "/accounts/1",
   "/review",
-  "/search/help",
   "/submissions/1",
   "/drafts",
   "/drafts/1",

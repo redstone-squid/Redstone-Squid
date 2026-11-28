@@ -131,6 +131,15 @@ def search_help(
                 ),
             ),
         )
+    fields += (
+        sl.paragraph(
+            md_tr(
+                t"search-reference-slimeful = Looking for “Slimeful 3x3 Door”? Search `3x3 door`. "
+                t"If your title setting adds “Slimeful” to the name you see, typing the whole name can miss it. "
+                t"Add `restriction:slimeless` for Slimeless only or `NOT restriction:slimeless` for Slimeful only."
+            )
+        ),
+    )
     examples = RECORD_EXAMPLES if records else BUILD_EXAMPLES
     example_nodes = (
         sl.paragraph(

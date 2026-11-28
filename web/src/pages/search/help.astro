@@ -1,6 +1,30 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const examples = [
+  [m.searchEitherDoor(), "3x3 door"],
+  [m.searchSlimelessDoors(), "3x3 door restriction:slimeless"],
+  [m.searchSlimefulDoors(), "3x3 door NOT restriction:slimeless"],
+] as const;
 ---
 
-<PlaceholderPage title={m.searchHelpTitle} />
+<CatalogueLayout title={m.searchHelpTitle()} canonicalPath="/search/help" noindex>
+  <PageHeader title={m.searchHelpTitle()} />
+  <section>
+    <h2>{m.searchSlimefulHeading()}</h2>
+    <p>{m.searchSlimefulHint()}</p>
+    <ul>
+      {examples.map(([label, query]) => (
+        <li>
+          {label} ·{" "}
+          <a href={localizePath(`/search?scope=builds&q=${encodeURIComponent(query)}`)}>
+            <code>{query}</code>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</CatalogueLayout>

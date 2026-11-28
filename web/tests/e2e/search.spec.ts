@@ -8,6 +8,18 @@ test.describe("native header search", () => {
     ["", "en"],
     ["/zh-cn", "zh-CN"],
   ] as const) {
+    test(`search help opens the Slimeful door query in ${locale}`, async ({ page }) => {
+      await page.goto(`${prefix}/search`);
+      await page.getByRole("link", { name: m.searchHelpTitle(locale) }).click();
+      await expect(
+        page.getByRole("heading", { name: m.searchSlimefulHeading(locale) }),
+      ).toBeVisible();
+      await page.getByRole("link", { name: "3x3 door NOT restriction:slimeless" }).click();
+      await expect(page.getByRole("main").getByRole("searchbox")).toHaveValue(
+        "3x3 door NOT restriction:slimeless",
+      );
+    });
+
     test(`header field submits build search at ${prefix}/search`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`${prefix}/about`);

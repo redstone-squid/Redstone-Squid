@@ -5842,6 +5842,9 @@ search-reference-record-types = The Smallest, Fastest and First buttons match re
 # squid/bot/catalogue/search/help.py:110
 search-reference-size = `width<=5`, `height:[3 TO 5]`, `depth`, `volume`. The whole build in blocks, not the door opening.
 
+# squid/bot/catalogue/search/help.py:136
+search-reference-slimeful = Looking for “Slimeful 3x3 Door”? Search `3x3 door`. If your title setting adds “Slimeful” to the name you see, typing the whole name can miss it. Add `restriction:slimeless` for Slimeless only or `NOT restriction:slimeless` for Slimeful only.
+
 # squid/bot/catalogue/search/help.py:196
 search-reference-sort = - Order results with Sort, not in the query.
 
