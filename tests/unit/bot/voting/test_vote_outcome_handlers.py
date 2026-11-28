@@ -77,7 +77,7 @@ def _bot(snapshot: VoteSessionSnapshot | None) -> Any:
     [(VoteSessionResult.APPROVED, "approve"), (VoteSessionResult.DENIED, "reject")],
 )
 async def test_a_decided_build_vote_applies_its_outcome(result: VoteSessionResult, expected: str) -> None:
-    bot = _bot(_snapshot(kind=VoteKind.BUILD, result=result, target=BuildVoteTarget(42)))
+    bot = _bot(_snapshot(kind=VoteKind.BUILD, result=result, target=BuildVoteTarget(42, reviewed_revision=3)))
 
     with ActingContext.worker("events.core.vote_session.closed").scope():
         await ApplyBuildVoteOutcomeHandler(bot.services.votes, bot.services.builds).handle(_event())
@@ -87,6 +87,7 @@ async def test_a_decided_build_vote_applies_its_outcome(result: VoteSessionResul
         context=ActingContext.current(),
         operation="moderation",
         source="vote_outcome",
+        reviewed_revision=3,
         correlation_kind="domain_event",
         correlation_id="1",
     )
@@ -94,12 +95,20 @@ async def test_a_decided_build_vote_applies_its_outcome(result: VoteSessionResul
 
 @pytest.mark.parametrize("result", [VoteSessionResult.CANCELLED, VoteSessionResult.PENDING])
 async def test_an_undecided_build_vote_leaves_the_build_alone(result: VoteSessionResult) -> None:
-    bot = _bot(_snapshot(kind=VoteKind.BUILD, result=result, target=BuildVoteTarget(42)))
+    bot = _bot(_snapshot(kind=VoteKind.BUILD, result=result, target=BuildVoteTarget(42, reviewed_revision=3)))
 
     await ApplyBuildVoteOutcomeHandler(bot.services.votes, bot.services.builds).handle(_event())
 
     bot.services.builds.approve.assert_not_awaited()
     bot.services.builds.reject.assert_not_awaited()
+
+
+async def test_a_vote_without_a_reviewed_revision_is_not_applied() -> None:
+    bot = _bot(_snapshot(kind=VoteKind.BUILD, target=BuildVoteTarget(42)))
+
+    await ApplyBuildVoteOutcomeHandler(bot.services.votes, bot.services.builds).handle(_event())
+
+    bot.services.builds.approve.assert_not_awaited()
 
 
 async def test_a_still_open_session_is_not_applied() -> None:
@@ -108,7 +117,7 @@ async def test_a_still_open_session_is_not_applied() -> None:
             kind=VoteKind.BUILD,
             status=VoteStatus.OPEN,
             result=VoteSessionResult.PENDING,
-            target=BuildVoteTarget(42),
+            target=BuildVoteTarget(42, reviewed_revision=3),
         )
     )
 
