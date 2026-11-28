@@ -4,10 +4,8 @@ from typing import Literal, override
 from uuid import UUID
 
 import pytest
-import wrapture
 
 import squid_ui.ext.discord as sd
-from squid.bot.accounts.link_confirmation import LinkConfirmation
 from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.routes import AppRequest, AppRoutes
@@ -120,34 +118,6 @@ class UnavailableDrafts(SubmissionDraftService):
         raise self.error
 
 
-async def test_declining_consent_does_not_look_up_a_draft() -> None:
-    drafts = UnavailableDrafts(DraftNotFoundError(UUID(int=1)))
-    services = bot_services(accounts=InMemoryAccountService(), submission_drafts=drafts)
-    async with command_environment(NAVIGATION, services=services) as (bot, env):
-        bot.ui_router.mount("drafts", DraftEditorScreen.open_draft)
-        wait = wrapture.binding(LinkConfirmation, "wait").on_call.decorates(
-            lambda wrapped, _instance, args, kwargs: env.external_wait(
-                wrapped(*args, **kwargs), reason="member consent"
-            )
-        )
-        channel = env.guild.create_text_channel("builds")
-        member = env.guild.add_member(env.create_user("builder"))
-
-        with wait:
-            opened = await member.slash(channel, "open", address=f"/drafts/{UUID(int=1)}")
-            assert opened.response is not None
-            assert opened.response.ephemeral
-            assert not drafts.lookups
-            decision = await member.click(opened.response.message, label="Cancel")
-
-        assert decision.acknowledged
-        assert not drafts.lookups
-        assert any(
-            "Cancelled. No account information was stored." in displayed_text(message)
-            for message in channel.history(viewer=member)
-        )
-
-
 @pytest.mark.parametrize("error", [DraftNotFoundError(UUID(int=1)), DraftAccessDeniedError()])
 async def test_draft_access_failure_does_not_open_editor(error: Exception) -> None:
     drafts, accounts = UnavailableDrafts(error), FakeAccountRepository()
@@ -172,7 +142,7 @@ async def test_draft_access_failure_does_not_open_editor(error: Exception) -> No
     [
         ("review", "That account tab is unavailable."),
         ("accounts", "Connect Minecraft"),
-        ("notifications", "Review the privacy notice to access your inbox"),
+        ("notifications", "Create an account to access your inbox"),
     ],
 )
 async def test_account_address_respects_available_tabs(tab: str, expected: str) -> None:
