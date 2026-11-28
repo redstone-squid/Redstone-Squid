@@ -185,7 +185,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 - _API:_ `open` (bindable), `title`, `description?`, `closeLabel`, `size` (`sm | md | lg | full-mobile`), `trigger?` (Button props plus a label; omit it for a controlled dialog), `children`, `footer?` snippet, `dismissible` (default true; false while pending), `initialFocus?` (a selector or "first-field").
 - _A11y:_ bits-ui modal, focus trap, returns focus to the trigger or a supplied `returnFocus` element, `aria-labelledby` and `aria-describedby`.
 - _Responsive:_ full screen at the bottom of the viewport on small screens when `size="full-mobile"`.
-- _No-JS:_ every dialog's trigger must have an `href` fallback to a page or route that performs the same task. `Dialog` takes `fallbackHref` and renders the trigger as a link until hydrated.
+- _No-JS:_ a dialog whose task the page needs, such as a confirmation, gives its trigger an `href` fallback to a route that performs the same task; `Dialog` takes `fallbackHref` and renders the trigger as a link until hydrated. A dialog that only enhances the page needs no fallback.
 - _Users:_ the `ConfirmDialog` pattern, `Gallery` lightbox, P5 (render or video request), A2 (avatar picker), M3 (match picker).
 
 **`Sheet`**

@@ -73,8 +73,14 @@ Rules that apply to every screen:
 - *Needs:* a timeline of edits with actor, time, operation kind, and per-field before/after diffs (labels, not column names). Paginated.
 
 **P7. Records `/records`**
-- *Goal:* see the current record holders in a category.
-- *Needs:* filters for build kind, criterion, version scope, tags, and status (resolved, unresolved, no candidate). Default view is a table: title, criterion, holder or holders, primary metric, last changed, freshness. A card toggle exists. Sort by recently changed or by title.
+- *Goal:* browse what records exist, who holds them, and what changed lately. Precise questions belong to P2.
+- *Needs:*
+  - One row per category, with a cell per criterion: the holder, the deciding number, and since when. Cells link to P8; category names are not links for now. Criteria a category lacks stay empty, and the compound criteria appear only where they exist. Rows become cards on narrow screens.
+  - A version scope switch, defaulting to all-time, because too few builds list their supported versions for up-to-date standings to be useful.
+  - Build kind tabs with counts, tag filters, and a size picker for doors. Sort by name or recently changed.
+  - A "recently broken" strip: the record, new and previous holder, and when.
+  - Unresolved records show a quiet badge; status filtering and freshness belong to X7. Retired records stay in P2.
+- *Actions:* follow records matching the filters (`record_filter` subscription), open the filters in search.
 
 **P8. Record detail `/records/[id]`**
 - *Goal:* who holds this record, by how much, since when, and how did it get here.

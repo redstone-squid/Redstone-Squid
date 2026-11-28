@@ -40,10 +40,8 @@ Middleware (`src/middleware.ts`) runs first and sets the request locals:
   unprefixed route, so a link built from it must go through `localizePath`.
 - `Astro.locals.requestedPath`: the prefixed path and query the visitor asked for, kept through
   rewrites to error pages. Links back to the current page, such as language links, use it.
-- `Astro.locals.theme` and `Astro.locals.contrast`: what the visitor pinned in the footer,
-  which posts to `/appearance`; undefined follows the device. Theme is `light` or `dark`;
-  contrast is `more` or `standard`, so a visitor can turn off a device's high contrast. The
-  workbench also takes `?theme=`, which wins so screenshots are repeatable.
+- `Astro.locals.theme` and `Astro.locals.contrast`: what the visitor pinned in the footer;
+  undefined follows the device.
 - `Astro.locals.config`: validated runtime URLs.
 - `Astro.locals.api`: a generated SDK client that sends the request locale.
 - `Astro.locals.session`: the `/v1/session` snapshot, loaded only when the visitor sends a
@@ -75,17 +73,15 @@ const record = await load(
 
 Load in frontmatter before the response streams. Middleware renders API failures with their
 HTTP status and sends expired sessions to sign-in. Protected pages call `requireSession(Astro)`.
-Listings
-read their page with `readPageAddress` from `src/server/pagination.ts`, turn the API's `next`
-and `prev` anchors into links with `pageHref`, and pass those to the feature, which renders
-`Pagination`; mark pages after the first `noindex`.
+Listings read their page with `readPageAddress` from `src/server/pagination.ts`, turn the
+API's `next` and `prev` anchors into links with `pageHref`, and pass those to the feature,
+which renders `Pagination`; mark pages after the first `noindex`.
 
 For query-driven navigation, declare a `Route<State>` alongside the feature that owns its
-fields and bind it to the current URL with `route.at(url)`. Use `link` for a fresh destination, `update` for same-page changes (null removes a
-key), and `form` for the action, repeated hidden entries, and reset link. Destinations sharing
-a scope symbol inherit its resolved values. The workbench declares its appearance scope in
-`src/workbench/appearance.ts`; Patterns passes plain form props into its hydrated island.
-Pagination uses `?page=N` in links and explicit offsets in API requests.
+fields and bind it to the current URL with `route.at(url)`. Use `link` for a fresh
+destination, `update` for same-page changes (null removes a key), and `form` for the action,
+repeated hidden entries, and reset link. Destinations sharing a scope symbol inherit its
+resolved values. Pagination uses `?page=N` in links and explicit offsets in API requests.
 
 ## Adding a page
 
@@ -125,37 +121,33 @@ be unique on the page, so a listing names each card after its item.
 `security.csp` in `astro.config.ts` allows only the scripts and `<style>` elements Astro
 bundles, plus images from any HTTPS host. Inline `style` attributes are allowed. Inline event
 attributes are not, and Svelte renders `onload` and `onerror` on an element as one, so use an
-attachment instead. The policy is skipped under `bun run dev`. Browser tests fail on any
-violation, because each one logs a console error; in production, browsers report violations to
-`/telemetry/csp`, which logs them. The speculation rules that prefetch pages on hover live in
+attachment instead. The policy is skipped under `bun run dev`, and browser tests fail on any
+violation. The speculation rules that prefetch pages on hover live in
 `src/layouts/speculation-rules.ts`, which the config hashes into the policy.
 
-## Without JavaScript
+## JavaScript
 
-Public pages must work without JavaScript; scripts only enhance them. Build components from
-native elements (`<a>`, `<form>`, `<details>`) so their server-rendered output stays usable.
-Never put `<noscript>` in `src/ui` or feature components, which cannot know whether they will
-hydrate. A page that hydrates an island with no fallback may add one `<noscript>` notice
-beside it, as the workbench pages do.
+A public page's content and navigation must work from the server-rendered HTML: reading,
+links, pagination, and plain filters. Richer interactions, such as filtering as you type,
+toggling columns, or previews, may require JavaScript. Hydrate an island when it makes the
+page clearly better, and don't contort a design to avoid one. Build components from native
+elements (`<a>`, `<form>`, `<details>`) so their static output stays usable. Never put
+`<noscript>` in `src/ui` or feature components, which cannot know whether they will hydrate;
+a page whose island has no fallback may add one `<noscript>` notice beside it.
 
 ## Routes that move
 
 Never delete a public URL. When a page moves, add `old → new` to `src/server/redirects.ts`;
 middleware redirects it in every locale, and tests check the table against `src/pages`.
 
-The site installs as an app: `src/sw.ts` shows `/offline` when a navigation fails and never
-caches pages. Regenerate icons from `public/favicon.svg` with `bun run pwa:icons`.
+The service worker (`src/sw.ts`) never caches pages; it only shows `/offline` when a
+navigation fails.
 
 ## Performance
 
-Public pages use device fonts, including CJK fallbacks. The workbench loads its specimen
-fonts for repeatable previews. Keep those font imports in the workbench.
-
-Run `bun run check:bundle` and `bun run test:lighthouse` after a production build for changes
-that affect page weight or rendering. Lighthouse reports the median of three mobile runs
-for the API-backed record detail page and the Svelte draft trial. It checks LCP and CLS on both,
-transfer size on the record page, and blocking time on the draft. CI uploads the raw runs
-and `summary.json` in its catalogue quality artifact.
+Public pages use device fonts, including CJK fallbacks; keep the workbench's specimen font
+imports in the workbench. Run `bun run check:bundle` and `bun run test:lighthouse` after a
+production build for changes that affect page weight or rendering.
 
 ## Libraries
 
