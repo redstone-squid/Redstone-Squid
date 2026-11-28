@@ -13,6 +13,7 @@ from squid.core.minecraft_auth.domain import (
     IssuedPlayerChallenge,
     IssuedPlayerGrant,
     MinecraftClientOrigin,
+    PlayerChallengePreview,
     PlayerGrantSummary,
     PublicServerProfile,
 )
@@ -205,6 +206,36 @@ class ChallengeApprovalRequest(StrictSchema):
     """Approve a displayed user code as the signed-in account."""
 
     user_code: UserCode
+
+
+class ChallengePreviewResponse(StrictSchema):
+    """A challenge as its approver sees it before approving.
+
+    `owned` is false when the signed-in account has not linked this Java player, and approval
+    would answer 403; the player must be linked from the connections page first.
+    """
+
+    java_uuid: UUID
+    player_name: str | None
+    """The caller's verified name for the player; null when `owned` is false."""
+    owned: bool
+    origin: MinecraftClientOrigin
+    server_label: str | None
+    """The Paper server's label; null for the Fabric mod."""
+    expires_at: datetime
+    approved_at: datetime | None
+
+    @classmethod
+    def from_domain(cls, preview: PlayerChallengePreview) -> ChallengePreviewResponse:
+        return cls(
+            java_uuid=preview.java_uuid,
+            player_name=preview.player_name,
+            owned=preview.owned,
+            origin=preview.origin,
+            server_label=preview.server_label,
+            expires_at=preview.expires_at.to_stdlib(),
+            approved_at=None if preview.approved_at is None else preview.approved_at.to_stdlib(),
+        )
 
 
 class ChallengeApprovalResponse(StrictSchema):

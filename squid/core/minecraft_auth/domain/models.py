@@ -103,6 +103,22 @@ class IssuedPlayerChallenge:
 
 
 @dataclass(frozen=True, slots=True)
+class PlayerChallengePreview:
+    """What approving a challenge would authorize, shown to the account entering its code."""
+
+    java_uuid: UUID
+    player_name: str | None
+    """The caller's verified name for this player; None when the caller does not own it."""
+    owned: bool
+    """Whether the caller's account holds this verified Java identity, which approval requires."""
+    origin: MinecraftClientOrigin
+    server_label: str | None
+    """The Paper installation's label; None for Fabric."""
+    expires_at: Instant
+    approved_at: Instant | None
+
+
+@dataclass(frozen=True, slots=True)
 class PlayerGrantSummary:
     id: UUID
     origin: MinecraftClientOrigin

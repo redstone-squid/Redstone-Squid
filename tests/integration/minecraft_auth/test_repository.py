@@ -355,21 +355,21 @@ async def test_account_authorizer_requires_current_consent_and_exact_java_uuid(
 
     assert await transact(authorizer, lambda uow: uow.accounts.account_exists(account_id))
     assert await transact(
-        authorizer, lambda uow: uow.accounts.can_approve_minecraft_identity(account_id=account_id, java_uuid=JAVA_UUID)
+        authorizer, lambda uow: uow.accounts.verified_java_identity(account_id=account_id, java_uuid=JAVA_UUID)
     )
     assert await transact(
         authorizer,
-        lambda uow: uow.accounts.can_approve_minecraft_identity(account_id=account_id, java_uuid=second_java_uuid),
+        lambda uow: uow.accounts.verified_java_identity(account_id=account_id, java_uuid=second_java_uuid),
     )
     assert not await transact(
         authorizer,
-        lambda uow: uow.accounts.can_approve_minecraft_identity(
+        lambda uow: uow.accounts.verified_java_identity(
             account_id=account_id, java_uuid=UUID("041873ab-65e9-4f44-a225-89d621df8e90")
         ),
     )
     assert not await transact(authorizer, lambda uow: uow.accounts.account_exists(999_999))
     assert not await transact(
-        authorizer, lambda uow: uow.accounts.can_approve_minecraft_identity(account_id=999_999, java_uuid=JAVA_UUID)
+        authorizer, lambda uow: uow.accounts.verified_java_identity(account_id=999_999, java_uuid=JAVA_UUID)
     )
 
     unverified_java_uuid = UUID("44444444-4444-4444-8444-444444444444")
@@ -380,9 +380,7 @@ async def test_account_authorizer_requires_current_consent_and_exact_java_uuid(
     assert await transact(authorizer, lambda uow: uow.accounts.account_exists(unverified.id))
     assert not await transact(
         authorizer,
-        lambda uow: uow.accounts.can_approve_minecraft_identity(
-            account_id=unverified.id, java_uuid=unverified_java_uuid
-        ),
+        lambda uow: uow.accounts.verified_java_identity(account_id=unverified.id, java_uuid=unverified_java_uuid),
     )
 
     async with async_session_factory.begin() as session:
@@ -392,5 +390,5 @@ async def test_account_authorizer_requires_current_consent_and_exact_java_uuid(
 
     assert await transact(authorizer, lambda uow: uow.accounts.account_exists(account_id))
     assert await transact(
-        authorizer, lambda uow: uow.accounts.can_approve_minecraft_identity(account_id=account_id, java_uuid=JAVA_UUID)
+        authorizer, lambda uow: uow.accounts.verified_java_identity(account_id=account_id, java_uuid=JAVA_UUID)
     )

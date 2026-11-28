@@ -41,6 +41,7 @@ from squid.core.minecraft_auth.domain import (
     IssuedPlayerGrant,
     MinecraftClientOrigin,
     MinecraftPlayerContext,
+    PlayerChallengePreview,
     PlayerGrantSummary,
     PublicServerProfile,
     PublishedPaperServer,
@@ -296,23 +297,39 @@ class PlayerAuthorizationService:
             pkce_s256_challenge=challenge,
         )
 
+    async def preview(self, *, context: ActingContext, user_code: str) -> PlayerChallengePreview:
+        """Describe a live challenge to the account about to approve it, without approving it."""
+        account_id = context.effective.require_account_id()
+        with context.scope():
+            async with self._uow_factory() as uow:
+                challenge = await self._approvable_challenge(uow, user_code)
+                identity = await uow.accounts.verified_java_identity(
+                    account_id=account_id, java_uuid=challenge.java_uuid
+                )
+                installation = (
+                    None
+                    if challenge.installation_id is None
+                    else await uow.minecraft_authorization.get_installation(challenge.installation_id)
+                )
+                return PlayerChallengePreview(
+                    java_uuid=challenge.java_uuid,
+                    player_name=None if identity is None else identity.display_name,
+                    owned=identity is not None,
+                    origin=challenge.origin,
+                    server_label=None if installation is None else installation.label,
+                    expires_at=challenge.expires_at,
+                    approved_at=challenge.approved_at,
+                )
+
     async def approve(self, *, context: ActingContext, user_code: str) -> PlayerAuthorizationChallenge:
         """Approve a challenge only if the account owns its verified Java UUID."""
         account_id = context.effective.require_account_id()
         with context.scope():
             async with self._uow_factory() as uow:
-                normalized_code = self._codec.normalize_user_code(user_code)
-                if not normalized_code:
-                    raise InvalidChallengeError
-                challenge = await uow.minecraft_authorization.get_challenge_by_user_code_hash(
-                    self._codec.digest(SecretPurpose.USER_CODE, normalized_code)
-                )
-                if challenge is None:
-                    raise InvalidChallengeError
-                self._ensure_approvable(challenge, self._clock())
-                if not await uow.accounts.can_approve_minecraft_identity(
-                    account_id=account_id,
-                    java_uuid=challenge.java_uuid,
+                challenge = await self._approvable_challenge(uow, user_code)
+                if (
+                    await uow.accounts.verified_java_identity(account_id=account_id, java_uuid=challenge.java_uuid)
+                    is None
                 ):
                     raise ChallengeApprovalDeniedError
                 result = await uow.minecraft_authorization.approve_challenge(
@@ -529,10 +546,7 @@ class PlayerAuthorizationService:
             or not hmac.compare_digest(grant.token_hash, self._codec.digest(SecretPurpose.PLAYER_TOKEN, secret))
         ):
             raise InvalidPlayerTokenError
-        if not await uow.accounts.can_approve_minecraft_identity(
-            account_id=grant.account_id,
-            java_uuid=grant.java_uuid,
-        ):
+        if await uow.accounts.verified_java_identity(account_id=grant.account_id, java_uuid=grant.java_uuid) is None:
             raise InvalidPlayerTokenError
         return (
             MinecraftPlayerContext(
@@ -545,14 +559,21 @@ class PlayerAuthorizationService:
             grant,
         )
 
-    @staticmethod
-    def _ensure_approvable(challenge: PlayerAuthorizationChallenge, now: Instant) -> None:
-        if challenge.revoked_at is not None or challenge.exchanged_at is not None:
+    async def _approvable_challenge(
+        self, uow: MinecraftAuthorizationUnitOfWork, user_code: str
+    ) -> PlayerAuthorizationChallenge:
+        """Return the live, unexchanged challenge a user code names; an approved one may be approved again."""
+        normalized_code = self._codec.normalize_user_code(user_code)
+        if not normalized_code:
             raise InvalidChallengeError
-        if challenge.is_expired_at(now):
+        challenge = await uow.minecraft_authorization.get_challenge_by_user_code_hash(
+            self._codec.digest(SecretPurpose.USER_CODE, normalized_code)
+        )
+        if challenge is None or challenge.revoked_at is not None or challenge.exchanged_at is not None:
+            raise InvalidChallengeError
+        if challenge.is_expired_at(self._clock()):
             raise ChallengeExpiredError
-        if challenge.approved_by_account_id is not None:
-            return
+        return challenge
 
 
 def _installation_label(label: str) -> str:

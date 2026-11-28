@@ -240,6 +240,29 @@ async def test_approval_requires_exact_verified_identity_with_current_consent() 
         )
 
 
+async def test_preview_names_the_server_and_whether_the_caller_owns_the_player() -> None:
+    _, accounts, _, installations, players = services()
+    owner = ActingContext.direct(UserActor(account_id=ACCOUNT_ID))
+    installation = await installations.authenticate((await installations.register(label="Server", context=owner)).token)
+    challenge = await players.start_paper_challenge(installation=installation, java_uuid=JAVA_UUID)
+    accounts.consented.add(OTHER_ACCOUNT_ID)
+
+    preview = await players.preview(user_code=challenge.user_code, context=owner)
+    stranger = await players.preview(
+        user_code=challenge.user_code, context=ActingContext.direct(UserActor(account_id=OTHER_ACCOUNT_ID))
+    )
+
+    assert (preview.owned, preview.player_name, preview.server_label) == (True, "Player", "Server")
+    assert (preview.origin, preview.expires_at, preview.approved_at) == (
+        MinecraftClientOrigin.PAPER,
+        challenge.expires_at,
+        None,
+    )
+    assert (stranger.owned, stranger.player_name) == (False, None)
+    await players.approve(user_code=challenge.user_code, context=owner)
+    assert (await players.preview(user_code=challenge.user_code, context=owner)).approved_at is not None
+
+
 async def test_fabric_requires_pkce_and_origin_cannot_be_reasserted() -> None:
     _, _, _, installations, players = services()
     challenge = await players.start_fabric_challenge(java_uuid=JAVA_UUID, pkce_s256_challenge=PKCE_CHALLENGE)
@@ -292,5 +315,9 @@ async def test_expired_challenge_cannot_be_approved() -> None:
 
     with pytest.raises(ChallengeExpiredError):
         await players.approve(
+            user_code=challenge.user_code, context=ActingContext.direct(UserActor(account_id=ACCOUNT_ID))
+        )
+    with pytest.raises(ChallengeExpiredError):
+        await players.preview(
             user_code=challenge.user_code, context=ActingContext.direct(UserActor(account_id=ACCOUNT_ID))
         )

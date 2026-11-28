@@ -15,7 +15,7 @@ from uuid import UUID
 from litestar import Request, Router, delete, get, post, put
 from litestar import status_codes as status
 from litestar.di import NamedDependency, Provide
-from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, SkipValidation
+from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter, SkipValidation
 from pydantic import AnyHttpUrl
 
 from squid.api.contract import ANONYMOUS, PAPER, WEB, WEB_WRITE, browser_only, contract, transport_only
@@ -33,6 +33,7 @@ from squid.api.v1.schemas.minecraft_auth import (
     ChallengeApprovalRequest,
     ChallengeApprovalResponse,
     ChallengeCreateResponse,
+    ChallengePreviewResponse,
     FabricChallengeCreateRequest,
     FabricChallengeExchangeRequest,
     InstallationCreateRequest,
@@ -43,6 +44,7 @@ from squid.api.v1.schemas.minecraft_auth import (
     PaperChallengeExchangeRequest,
     PlayerGrantResponse,
     ServerProfileSchema,
+    UserCode,
 )
 from squid.core.actors import ActingContext, ServiceActor
 from squid.core.errors import NotFoundError, ServiceUnavailableError
@@ -382,6 +384,28 @@ async def exchange_fabric_challenge(
     return IssuedPlayerGrantResponse.from_domain(issued)
 
 
+@get(
+    "/challenges/approval",
+    responses=responses(400, 401, 403, 409, 422, 503),
+    operation_id="minecraft_challenge_preview",
+    security=[WEB],
+    opt=contract(cli=browser_only()),
+    status_code=200,
+    dependencies={
+        "context": Provide(current_browser_context),
+        "installation": Provide(authenticated_paper_installation),
+        "verification_uri": Provide(get_minecraft_verification_uri),
+    },
+)
+async def preview_challenge(
+    players: MinecraftPlayerAuthorization,
+    context: BrowserContext,
+    user_code: Annotated[UserCode, QueryParameter()],
+) -> ChallengePreviewResponse:
+    """Show the player, origin and server a code would authorize, and whether the caller owns the player."""
+    return ChallengePreviewResponse.from_domain(await players.preview(user_code=user_code, context=context))
+
+
 @post(
     "/challenges/approval",
     responses=responses(400, 401, 403, 409, 422, 503),
@@ -487,6 +511,7 @@ router = Router(
         exchange_paper_challenge,
         start_fabric_challenge,
         exchange_fabric_challenge,
+        preview_challenge,
         approve_challenge,
         list_grants,
         revoke_grant,

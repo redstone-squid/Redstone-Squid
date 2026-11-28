@@ -91,8 +91,8 @@ class AccountMinecraftAuthorization(Protocol):
         """Return whether the account exists."""
         ...
 
-    async def can_approve_minecraft_identity(self, *, account_id: int, java_uuid: UUID) -> bool:
-        """Return whether the account owns this verified Java UUID."""
+    async def verified_java_identity(self, *, account_id: int, java_uuid: UUID) -> AccountIdentity | None:
+        """Return the account's verified identity for this Java UUID, or None if it does not own one."""
         ...
 
 

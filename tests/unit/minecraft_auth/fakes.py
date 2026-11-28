@@ -5,6 +5,7 @@ from uuid import UUID
 
 from whenever import Instant
 
+from squid.core.accounts.models import AccountIdentity
 from squid.core.minecraft_auth.domain import (
     MinecraftClientOrigin,
     PlayerGrantSummary,
@@ -33,8 +34,10 @@ class FakeAccounts:
     async def account_exists(self, account_id: int) -> bool:
         return account_id in self.consented
 
-    async def can_approve_minecraft_identity(self, *, account_id: int, java_uuid: UUID) -> bool:
-        return account_id in self.consented and java_uuid in self.java_identities.get(account_id, set())
+    async def verified_java_identity(self, *, account_id: int, java_uuid: UUID) -> AccountIdentity | None:
+        if account_id not in self.consented or java_uuid not in self.java_identities.get(account_id, set()):
+            return None
+        return AccountIdentity.java(java_uuid, username="Player", verified_at=Instant.now())
 
 
 class FakeMinecraftAuthorizationRepository:

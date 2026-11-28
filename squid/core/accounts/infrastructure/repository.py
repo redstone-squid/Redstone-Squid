@@ -114,20 +114,16 @@ class AccountRepository:
     async def account_exists(self, account_id: int) -> bool:
         return await self._session().scalar(select(Account.id).where(Account.id == account_id)) is not None
 
-    async def can_approve_minecraft_identity(self, *, account_id: int, java_uuid: uuid.UUID) -> bool:
-        """Check ownership of the verified Java UUID in one query."""
-        session = self._session()
-        result = await session.scalar(
-            select(AccountIdentity.id)
-            .join(Account, Account.id == AccountIdentity.account_id)
-            .where(
-                Account.id == account_id,
+    async def verified_java_identity(self, *, account_id: int, java_uuid: uuid.UUID) -> AccountIdentity | None:
+        """Return the account's verified identity for this Java UUID in one query."""
+        return await self._session().scalar(
+            select(AccountIdentity).where(
+                AccountIdentity.account_id == account_id,
                 AccountIdentity.provider == IdentityProvider.JAVA,
                 AccountIdentity.subject == str(java_uuid),
                 AccountIdentity.verified_at.is_not(None),
             )
         )
-        return result is not None
 
     async def create(
         self,

@@ -32,6 +32,7 @@ from squid.core.minecraft_auth.domain import (
     IssuedPlayerChallenge,
     IssuedPlayerGrant,
     MinecraftClientOrigin,
+    PlayerChallengePreview,
     PlayerGrantSummary,
     PublicServerProfile,
 )
@@ -207,6 +208,19 @@ class FakePlayers(PlayerAuthorizationService):
     ) -> IssuedPlayerChallenge:
         self.fabric_proof = (java_uuid, pkce_s256_challenge)
         return challenge(origin=MinecraftClientOrigin.FABRIC)
+
+    @override
+    async def preview(self, *, context: ActingContext, user_code: str) -> PlayerChallengePreview:
+        assert user_code == USER_CODE
+        return PlayerChallengePreview(
+            java_uuid=JAVA_UUID,
+            player_name="Player",
+            owned=context.effective.require_account_id() == ACCOUNT_ID,
+            origin=MinecraftClientOrigin.PAPER,
+            server_label="Server",
+            expires_at=NOW.add(minutes=10),
+            approved_at=None,
+        )
 
     @override
     async def approve(self, *, context: ActingContext, user_code: str) -> PlayerAuthorizationChallenge:
@@ -408,6 +422,7 @@ async def test_routes_derive_account_origin_and_paper_installation_from_dependen
             "/minecraft/auth/fabric/challenges/exchange",
             json={"device_code": DEVICE_CODE, "pkce_verifier": PKCE_VERIFIER},
         )
+        previewed = await client.get("/minecraft/auth/challenges/approval", params={"user_code": USER_CODE})
         approved = await client.post(
             "/minecraft/auth/challenges/approval",
             json={"user_code": USER_CODE},
@@ -432,6 +447,15 @@ async def test_routes_derive_account_origin_and_paper_installation_from_dependen
     assert fabric_started.status_code == 201
     assert fabric_started.json()["verification_uri_complete"] == f"{VERIFICATION_URI}?code={USER_CODE}"
     assert fabric_exchanged.json()["origin"] == "fabric"
+    assert previewed.json() == {
+        "java_uuid": str(JAVA_UUID),
+        "player_name": "Player",
+        "owned": True,
+        "origin": "paper",
+        "server_label": "Server",
+        "expires_at": "2026-08-11T12:10:00Z",
+        "approved_at": None,
+    }
     assert approved.json()["java_uuid"] == str(JAVA_UUID)
     assert grant_revoked.status_code == 204
     assert installation_revoked.status_code == 204

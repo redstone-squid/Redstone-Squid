@@ -16,7 +16,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 68. **Link Minecraft from the web (A3).** Preview and redeem an in-game `/link` code with consent. Core's link function needs to take an account instead of a Discord user ID (`require_discord_user_id`).
 70. **Merge on link conflict (A3).** When a link callback hits `identity_in_use`, issue a merge ticket; preview and complete the merge by ticket. Completing needs a recent sign-in; `signed_in_at` in `/v1/session` lets the page ask before the 403.
 71. **Browser sessions (A4).** List the caller's sessions (sign-in time, last seen, browser summary) and revoke one or all others.
-72. **Minecraft challenge preview (L2).** `GET` the challenge's player name and UUID, origin, server label, expiry, and whether the account owns the player. Today there is only the `POST` approval.
 
 ### Submissions and review
 
@@ -60,6 +59,8 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 61. **Callback failures return to A1** with a stable `auth_error` query parameter. Use `cancelled` for provider denial, `invalid_state` for missing, expired or mismatched state, and `provider_unavailable` for provider failures. Consume and validate state even on denial. Only a validated attempt can carry its saved return destination into a retry. Successful sign-in retains the existing return redirect.
 
 69. **Last sign-in identity (A3).** Unlinking refuses with 409 `LAST_IDENTITY` the account's last identity that can sign in (Discord today), and its last identity of any kind. Each `IdentityDetail` carries `can_unlink`, so A3 disables the button instead of waiting for the 409.
+
+72. **Minecraft challenge preview (L2).** `GET /v1/minecraft/auth/challenges/approval?user_code=` returns the player's UUID, origin, Paper server label, expiry, `approved_at` and `owned`, whether the caller has linked the player. `player_name` is the caller's verified name for it, so it is null when `owned` is false and approval would answer 403. Unknown, spent and expired codes fail as approval does.
 
 ### Builds
 
