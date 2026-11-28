@@ -9,7 +9,7 @@
   const label = $derived(buildLabelParts(build, formal));
 </script>
 
-{label.title}{#if label.assisted}{" "}<span
+{label.title}{#if label.assisted}&nbsp;<span
     role="img"
     aria-label={m.buildAiAssisted()}
     title={m.buildAiAssisted()}>🤖</span
