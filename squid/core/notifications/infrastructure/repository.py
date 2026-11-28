@@ -15,6 +15,7 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus, CreditRole
+from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.events.models import DomainEvent, DomainEventDeliveryRecord
@@ -26,6 +27,7 @@ from squid.core.notifications.domain import (
     NotificationKind,
     NotificationPreferences,
     NotificationSource,
+    NotifiedBuild,
     PendingNotificationDelivery,
     RecordSubscriptionFilter,
     SubscriptionKind,
@@ -856,17 +858,27 @@ class PostgresNotificationRepository:
                 )
             ).all()
         }
+        candidates = [candidate for candidate in candidates if candidate.account_id in profiles]
+        build_ids = {value for candidate in candidates if type(value := candidate.payload.get("build_id")) is int}
+        # DMs render the facts at the event, even if the build has since changed.
+        snapshots = {
+            build.id: asdict(NotifiedBuild.from_build(build))
+            for build in await BuildRepository(self._session).get_many(sorted(build_ids))
+            if event.event_type in {"build.submitted", "build.denied"}
+            or build.submission_status == BuildStatus.APPROVED
+        }
         values = [
             {
                 "account_id": candidate.account_id,
                 "event_id": event.id,
                 "source_key": candidate.source_key,
                 "kind": candidate.kind,
-                "payload": dict(candidate.payload),
+                "payload": {**candidate.payload, "build_snapshot": snapshots[build_id]}
+                if type(build_id := candidate.payload.get("build_id")) is int and build_id in snapshots
+                else dict(candidate.payload),
                 "web_visible": profiles[candidate.account_id].web_enabled,
             }
             for candidate in sorted(candidates, key=lambda item: (item.account_id, item.source_key))
-            if candidate.account_id in profiles
         ]
         if not values:
             return

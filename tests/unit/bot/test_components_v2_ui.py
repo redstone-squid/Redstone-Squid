@@ -190,6 +190,21 @@ async def test_build_card_preserves_image_urls(display_build: Build, url: str) -
     assert url in str(payload)
 
 
+@pytest.mark.parametrize(
+    ("status", "prefix"),
+    [(BuildStatus.PENDING, "Pending: "), (BuildStatus.REJECTED, "Rejected: "), (BuildStatus.APPROVED, "")],
+)
+async def test_build_card_keeps_review_markers_on_the_heading(
+    display_build: Build, status: BuildStatus, prefix: str
+) -> None:
+    display_build.submission_status = status
+    display_build.ai_generated = True
+    card = await render_build_card(display_build, MediaPreviewClient())
+    content = str(render_payload([card]).layout.to_components())
+    assert f"{prefix}{display_build.catalogue_name.formal.first_line} 🤖" in content
+    assert "Observerless" in content
+
+
 @pytest.mark.parametrize("status", [BuildStatus.APPROVED, BuildStatus.PENDING])
 async def test_build_card_displays_retained_media_only_on_approved_builds(
     display_build: Build, status: BuildStatus, discord_screen_context: ActingContext

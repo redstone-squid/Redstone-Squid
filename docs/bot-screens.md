@@ -8,7 +8,8 @@ substitute the test file for your screen.
 
 ## Catalogue names
 
-Use `catalogue_name.inline` in a picker or list. On a detail screen, render both
+Use `build_label(build)` in a build picker or list and `build_label(build, formal=True)` for
+the first detail line. It adds the review prefix and AI marker. Record rows use `catalogue_name.inline`. On a detail screen, render both
 lines of `catalogue_name.formal` together, followed by the optional author name.
 For example, **Smallest Observerless 2x2 Door (Directional)** has the formal
 first line **Smallest 2x2 Door** and second line **Observerless Directional**.

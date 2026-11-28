@@ -113,6 +113,7 @@ class OnePublicBuild:
                 catalogue_name=catalogue_name("Current title"),
                 author_name=None,
                 status=PublicBuildStatus.APPROVED,
+                ai_generated=True,
                 category=BuildCategory.DOOR,
                 dimensions=PublicBuildDimensions(None, None, None),
                 creators=(PublicBuildCreator("Alice", UUID(int=1)),),
@@ -139,7 +140,14 @@ async def test_record_holders_are_current_public_summaries_loaded_once() -> None
     assert isinstance(build, BuildSearchHit)
     # Build 9 is not public, so it has no card.
     expected = (
-        RecordHolderSummary(7, catalogue_name("Current title"), (PublicBuildCreator("Alice", UUID(int=1)),), None),
+        RecordHolderSummary(
+            7,
+            catalogue_name("Current title"),
+            (PublicBuildCreator("Alice", UUID(int=1)),),
+            None,
+            status=PublicBuildStatus.APPROVED,
+            ai_generated=True,
+        ),
     )
     assert record.holders == build.records[0].holders == expected
     assert builds.requested == [(7, 9)]

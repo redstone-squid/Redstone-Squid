@@ -1,5 +1,6 @@
 """Shared notification summaries and details for DMs and the inbox."""
 
+from squid.bot.catalogue.build_label import build_label
 from squid.core.i18n import tr
 from squid.core.notifications.domain import NotificationKind, NotificationMessage
 from squid_i18n import Text, md_tr
@@ -11,6 +12,8 @@ def notification_summary(message: NotificationMessage) -> Text:
     else:
         build_id = message.build.id
         build = tr(t"notifications-build-number = Build #{build_id!s}")
+        if message.build.catalogue_name is not None:
+            build = Text(t"{build} · {build_label(message.build)}")
     count = len(message.records)
     match message.kind:
         case NotificationKind.BUILD_CONFIRMED:

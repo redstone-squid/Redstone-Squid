@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.schematics.presentation import schematic_caption
 from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.submission.ui.attachment_review import review_attachments
@@ -155,16 +156,10 @@ def build_card(
     fallbacks = _field_ladders(build)
     restrictions = _build_restrictions(build)
     description = build.description
-    markers = []
-    if build.submission_status in (BuildStatus.PENDING, BuildStatus.REJECTED):
-        markers.append(build.submission_status.name.capitalize())
-    if build.ai_generated:
-        markers.append("🤖")
     return sl.section(
-        sl.heading(user_inline_text(heading.first_line)),
+        sl.heading(build_label(build, formal=True, render_name=user_inline_text)),
         sl.note(user_inline_text(heading.second_line)) if heading.second_line else None,
         sl.note(user_inline_text(build.display_name)) if build.display_name else None,
-        sl.note(" · ".join(markers)) if markers else None,
         restrictions and sl.paragraph(restrictions),
         description and user_markdown_paragraph(description),
         _field_section("Review warnings", fields, fallbacks, {"⚠ Possible duplicate", "⚠ Attachment issues"}),

@@ -8,6 +8,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.record_display import record_standings
 from squid.bot.catalogue.rows import build_row
 from squid.bot.ui import tr, truncate_display_text
@@ -138,7 +139,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
                 return (_record_heading(self.hit), self._full_build)
             return self._full_build
         detail = self._build_node or sl.section(
-            sl.heading(self.hit.title if self.hit.resource_kind == "metadata" else self.hit.catalogue_name.inline),
+            sl.heading(_hit_label(self.hit)),
             sl.paragraph(_detail_text(self.hit)).truncate(),
             accent=sl.Tone.SUCCESS,
         )
@@ -242,7 +243,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         build_id = self._holder_id or int(self.hit.source_id)
         if self._load_build is None or self._render_build is None:
             return sl.section(
-                sl.heading(self.hit.catalogue_name.inline),
+                sl.heading(build_label(self.hit)),
                 sl.paragraph(_detail_text(self.hit)),
             )
         build = await self._load_build(build_id, context=ActingContext.current())
@@ -559,8 +560,9 @@ def _record_line(record: RecordSearchHit) -> Text:
 
 
 def _title(hit: BuildSearchHit | MetadataSearchHit) -> Text:
-    text = hit.catalogue_name.inline if isinstance(hit, BuildSearchHit) else hit.title
-    return _highlighted(hit.evidence.highlight(text, "title"))
+    if isinstance(hit, BuildSearchHit):
+        return build_label(hit, render_name=lambda name: _highlighted(hit.evidence.highlight(name, "title")))
+    return _highlighted(hit.evidence.highlight(hit.title, "title"))
 
 
 def _match_note(hit: SearchHit) -> Text | None:
@@ -608,7 +610,7 @@ def _excerpt(match: FieldMatch) -> Text:
 def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
     lines: list[Text] = []
     for holder in hit.holders:
-        line = build_row(holder.build_id, holder.catalogue_name.inline, (None, None, None))
+        line = build_row(holder.build_id, build_label(holder), (None, None, None))
         if holder.creators:
             line += " · " + ", ".join(creator.name for creator in holder.creators)
         lines.append(line)
@@ -617,9 +619,15 @@ def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
     return tuple(lines)
 
 
+def _hit_label(hit: SearchHit) -> Text:
+    if isinstance(hit, BuildSearchHit):
+        return build_label(hit)
+    return Text(hit.catalogue_name.inline if isinstance(hit, RecordSearchHit) else hit.title)
+
+
 def _result_label(hit: SearchHit, request: SearchRequest) -> str:
-    title = hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline
-    if isinstance(hit, BuildSearchHit) and hit.author_name and hit.author_name != title:
+    title = _hit_label(hit).resolve()
+    if isinstance(hit, BuildSearchHit) and hit.author_name and hit.author_name != hit.catalogue_name.inline:
         title = f"{title} · {hit.author_name}"
     if isinstance(hit, BuildSearchHit) and request.group_by_build:
         # Tied holders can share the same heading; keep their picker labels distinct.

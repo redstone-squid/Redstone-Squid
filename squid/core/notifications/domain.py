@@ -23,6 +23,7 @@ from pydantic import ValidationError as SchemaValidationError
 from whenever import Instant
 
 from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
@@ -118,6 +119,16 @@ class NotifiedBuild:
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
     ai_generated: bool | None = None
 
+    @classmethod
+    def from_build(cls, build: Build) -> NotifiedBuild:
+        return cls(
+            build.id,
+            build.catalogue_name,
+            build.display_name,
+            PublicBuildStatus.from_status(build.submission_status),
+            bool(build.ai_generated),
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class NotifiedDraft:
@@ -147,6 +158,7 @@ class _StoredPayload(BaseModel):
     submission_id: UUID | None = None
     model_config = ConfigDict(extra="ignore", strict=False)
     build_id: PositiveInt | None = Field(default=None, strict=True)
+    build_snapshot: NotifiedBuild | None = None
     records: list[_StoredRecord] = Field(default_factory=list)
     account_ids: list[UUID] = Field(default_factory=list)
     draft_id: UUID | None = None
@@ -185,17 +197,22 @@ class NotificationMessage:
         lists_records = kind in {NotificationKind.RECORD_GAINED, NotificationKind.RECORD_RETIRED}
         if (
             names_build != (stored.build_id is not None)
+            or (stored.build_snapshot is not None and stored.build_snapshot.id != stored.build_id)
             or names_draft != (stored.draft_id is not None)
             or lists_records != bool(stored.records)
             or any(record.catalogue_name is None and record.title is None for record in stored.records)
         ):
             msg = "A stored notification payload does not match its kind."
             raise DataIntegrityError(msg, context={"kind": kind.value})
+        build = stored.build_snapshot
+        if stored.build_id is not None:
+            if builds is not None:
+                build = builds.get(stored.build_id)
+            if build is None:
+                build = NotifiedBuild(stored.build_id)
         return cls(
             kind,
-            build=None
-            if stored.build_id is None
-            else (builds or {}).get(stored.build_id, NotifiedBuild(stored.build_id)),
+            build=build,
             draft=None if stored.draft_id is None else NotifiedDraft(stored.draft_id, stored.draft_title),
             records=tuple(
                 NotifiedRecord(

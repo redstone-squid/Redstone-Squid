@@ -15,6 +15,7 @@ import discord
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.catalogue.build_label import build_label
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.utils.permissions import allows
@@ -106,7 +107,7 @@ class AttachmentReview(sd.Screen[None]):
             return (sl.note("End of the attachment queue. Open /build issues to start again."),)
         failures = build.extra_info.get("attachment_failures", [])
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-            sl.heading(f"Attachment review · #{build.id} {build.catalogue_name.inline}")
+            sl.heading(f"Attachment review · #{build.id} {build_label(build).resolve()}")
         ]
         if failures:
             item = failures[self.index]

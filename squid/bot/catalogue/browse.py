@@ -11,6 +11,7 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.accounts.identity import with_account
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.record_browser import CATALOGUE_PAGE_SIZE, record_browser
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.rows import build_row
@@ -1084,7 +1085,7 @@ class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
-        title = self.build.catalogue_name.inline
+        title = build_label(self.build).resolve()
         return (
             sl.heading(tr(t"build-creators-heading = Creators of {title}")),
             credit_choices(self.build.credits, self.owners),
@@ -1155,8 +1156,8 @@ def _has_or(expression: QueryExpression) -> bool:
 
 def _build_label(build: Build) -> str:
     """A plain-text label for selection menus, which cannot show the title's Markdown."""
-    name = build.catalogue_name.inline
-    if build.display_name and build.display_name != name:
+    name = build_label(build).resolve()
+    if build.display_name and build.display_name != build.catalogue_name.inline:
         name = f"{name} · {build.display_name}"
     return truncate_display_text(f"#{build.id} {name}", 100)
 
@@ -1164,7 +1165,7 @@ def _build_label(build: Build) -> str:
 def _build_summary(build: Build) -> sl.TextLike:
     """A compact list entry; the full card is reserved for an opened build."""
     assert build.id is not None
-    return build_row(build.id, build.catalogue_name.inline, build.dimensions)
+    return build_row(build.id, build_label(build), build.dimensions)
 
 
 class _OpenBuildForm(sl.forms.Form[sd.Request[Any, Any]]):

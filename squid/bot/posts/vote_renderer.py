@@ -9,6 +9,7 @@ import discord
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.catalogue.build_label import build_label
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
 from squid.bot.voting.rendering import render_build_review, render_delete_log, render_generic_poll
@@ -107,7 +108,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             ]
             card = sd.v2.panel(
                 sl.heading(tr(t"build-edit-vote-title = Proposed build edit")),
-                sd.v2.text(sl.md(t"{build.catalogue_name.inline}")),
+                sd.v2.text(sl.md(t"{build_label(build)}")),
                 sd.v2.text(Text.join("\n", lines[:6])),
                 sl.download(
                     sl.file(

@@ -164,6 +164,22 @@ def test_build_messages_reject_invalid_build_ids(build_id: object) -> None:
         NotificationMessage.from_payload(NotificationKind.BUILD_CONFIRMED, {"build_id": build_id})
 
 
+def test_delivery_keeps_the_event_build_label() -> None:
+    snapshot = {
+        "id": 42,
+        "catalogue_name": {
+            "formal": {"first_line": "2x2 Door", "second_line": "Observerless"},
+            "inline": "Observerless 2x2 Door",
+        },
+        "status": "pending",
+        "ai_generated": True,
+    }
+    message = NotificationMessage.from_payload(
+        NotificationKind.STAFF_BUILD_SUBMITTED, {"build_id": 42, "build_snapshot": snapshot}
+    )
+    assert "Pending: Observerless 2x2 Door 🤖" in notification_details(message).resolve()
+
+
 def test_record_messages_require_their_records() -> None:
     with pytest.raises(DataIntegrityError):
         NotificationMessage.from_payload(NotificationKind.RECORD_GAINED, {"build_id": 42})
