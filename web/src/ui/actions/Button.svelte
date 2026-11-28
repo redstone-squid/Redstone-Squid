@@ -25,12 +25,14 @@
         },
         size: {
           md: "min-h-control px-4 py-2.5 text-sm",
+          compact: "min-h-control min-w-control py-2.5 text-sm",
           sm: "min-h-control-sm px-3 py-1.5 text-sm",
         },
         iconOnly: { true: "aspect-square px-0 py-0", false: "" },
       },
       compoundVariants: [
-        { iconOnly: true, size: "md", class: "w-control" },
+        { iconOnly: true, size: ["md", "compact"], class: "w-control" },
+        { iconOnly: false, size: "compact", class: "px-2" },
         { iconOnly: true, size: "sm", class: "w-control-sm" },
       ],
       defaultVariants: { variant: "secondary", size: "md", iconOnly: false },

@@ -63,7 +63,12 @@ const palette = {
           <Fragment slot="actions">
             <HeaderSearch />
             <LanguageSelector />
-            <Button variant="quiet" href={localizePath("/drafts")} iconEnd={ArrowUpRight}>
+            <Button
+              variant="quiet"
+              size="compact"
+              href={localizePath("/drafts")}
+              iconEnd={ArrowUpRight}
+            >
               {m.navSubmit()}
             </Button>
             <AccountMenu />
