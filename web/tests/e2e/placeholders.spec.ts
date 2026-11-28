@@ -10,7 +10,6 @@ const routes = [
   "/builds",
   "/cli/link?user_code=example",
   "/minecraft/link?user_code=example",
-  "/records",
   "/tags/zero-tick",
   "/creators/Alex",
   "/accounts/1",

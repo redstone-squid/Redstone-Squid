@@ -150,6 +150,21 @@ offline-title = You are offline
 offline-body = This page needs a connection. Reconnect and try again.
 
 records-empty = No records have been published yet.
+records-count = { NUMBER($count) }
+records-category = Category
+records-category-count = { $count ->
+    [one] { NUMBER($count) } category
+   *[other] { NUMBER($count) } categories
+    }
+records-door-size = Opening size
+records-any-size = Any size
+records-sort = Sort order
+records-sort-current = Sort: { $order }
+records-sort-catalogue = Catalogue order
+records-sort-recent = Recently changed
+records-remove-tag = Remove { $tag }
+records-no-match = No records match these filters.
+records-clear-filters = Clear filters
 record-holders = Record holder
 record-co-holders = Shared record
 record-co-holders-description = These builds were completed at the same moment, so they share the record.

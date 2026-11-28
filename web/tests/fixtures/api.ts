@@ -13,6 +13,7 @@ import type {
   ProblemDetail,
   PublicRecordDetail,
   PublicRecordSummary,
+  RecordCategoryPage,
   BrowserProvider,
   PrivacyNoticeDetail,
   SessionSnapshot,
@@ -258,6 +259,47 @@ function recordPage(url: URL): RecordsListResponse {
     };
   }
   return { items: [records[0]], total: 2, next: { offset: 20, cursor: null }, prev: null };
+}
+
+/** Doors list the 5×5 category; any other door size lists nothing, to show the empty state. */
+function recordCategoryPage(url: URL): RecordCategoryPage {
+  const kind = url.searchParams.get("build_kind");
+  const size = url.searchParams.get("door_size");
+  const [door, extender] = records;
+  const category =
+    kind === "extender"
+      ? {
+          build_kind: extender.build_kind,
+          category_key: extender.category_key,
+          catalogue_name: fixtureName("Piston extender"),
+          changed_at: frozenDate,
+          records: [extender],
+        }
+      : {
+          build_kind: door.build_kind,
+          category_key: door.category_key,
+          catalogue_name: fixtureName("5×5 seamless door", "Observerless Directional"),
+          changed_at: frozenDate,
+          records: [door],
+        };
+  const items = kind === "door" && size !== null && size !== "5x5" ? [] : [category];
+  return {
+    items,
+    total: items.length,
+    next: null,
+    prev: null,
+    choices: {
+      kinds: { door: 1, extender: 1 },
+      criteria: items.flatMap((item) => item.records.map((record) => record.criterion)),
+      door_sizes:
+        kind === "door"
+          ? [
+              { size: "5x5", categories: 1 },
+              { size: "9x9", categories: 0 },
+            ]
+          : [],
+    },
+  };
 }
 
 /**
@@ -563,6 +605,7 @@ async function routeRequest(request: Request): Promise<Response> {
     return problem(request, 404, "not_found");
 
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
+  if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
     return json(recordDetail satisfies PublicRecordDetail);
   if (url.pathname === `/v1/records/${expandableRecord.record_id}`) return json(expandableRecord);

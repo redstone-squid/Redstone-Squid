@@ -1,4 +1,5 @@
-import { versionScopeLabel } from "@/locales/vocabulary.gen";
+import * as m from "@/locales/messages.gen";
+import { buildKindLabel, recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
 import { expect, test } from "@tests/support/test";
 
 // Fixture records from tests/fixtures/api.ts.
@@ -41,4 +42,33 @@ test("answers 404 for a record that does not exist", async ({ request }) => {
   for (const path of ["/records/9999", "/records/11abc"]) {
     expect((await request.get(path)).status()).toBe(404);
   }
+});
+
+test("lists record categories with a cell per criterion", async ({ page }) => {
+  await page.goto("/records");
+  const table = page.getByRole("table");
+  await expect(
+    table.getByRole("columnheader", { name: recordCriterionLabel("fastest_smallest", "en") }),
+  ).toBeVisible();
+  const row = table.getByRole("row", { name: /5×5 seamless door/ });
+  // Category names are not links; the cell links to its record and holder.
+  await expect(row.getByRole("link", { name: /5×5 seamless door/ })).toHaveCount(0);
+  await row.getByRole("link", { name: "12 gt", exact: true }).click();
+  await expect(page).toHaveURL(/\/records\/11-fastest-smallest/);
+});
+
+test("narrows records by kind, door size and version scope through links", async ({ page }) => {
+  await page.goto("/zh-cn/records");
+  await page.getByRole("link", { name: "9×9", exact: true }).click();
+  await expect(page).toHaveURL("/zh-cn/records?size=9x9");
+  await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
+  await page.getByRole("link", { name: m.recordsClearFilters("zh-CN") }).click();
+  await expect(page).toHaveURL("/zh-cn/records");
+
+  await page.getByRole("link", { name: new RegExp(buildKindLabel("extender", "zh-CN")) }).click();
+  await expect(page).toHaveURL("/zh-cn/records?kind=extender");
+  await expect(page.getByRole("link", { name: "9×9", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: versionScopeLabel("up_to_date", "zh-CN") }).click();
+  await expect(page).toHaveURL("/zh-cn/records?kind=extender&scope=up_to_date");
+  await expect(page).toPassAxe();
 });

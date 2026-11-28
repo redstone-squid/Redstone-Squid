@@ -1799,6 +1799,179 @@ export function recordsEmpty(locale: Locale = getLocale()): string {
   }
 }
 
+/** { NUMBER($count) } */
+export function recordsCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count);
+    case "zh-CN":
+      return formatNumber(locale, args.count);
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + "]";
+  }
+}
+
+/** Category */
+export function recordsCategory(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Category";
+    case "zh-CN":
+      return "类别";
+    case "en-XA":
+      return "[" + "Çåţéĝöŕý" + "····]";
+  }
+}
+
+/** { $count -> [one] { NUMBER($count) } category *[other] { NUMBER($count) } categories } */
+export function recordsCategoryCount(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " category",
+          other: formatNumber(locale, args.count) + " categories",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "共 " + formatNumber(locale, args.count) + " 个类别";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " çåţéĝöŕý",
+            other: formatNumber(locale, args.count) + " çåţéĝöŕîéš",
+          },
+          "other",
+        ) +
+        "·····]"
+      );
+  }
+}
+
+/** Opening size */
+export function recordsDoorSize(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Opening size";
+    case "zh-CN":
+      return "门洞尺寸";
+    case "en-XA":
+      return "[" + "Öþéñîñĝ šîžé" + "·····]";
+  }
+}
+
+/** Any size */
+export function recordsAnySize(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Any size";
+    case "zh-CN":
+      return "任意尺寸";
+    case "en-XA":
+      return "[" + "Åñý šîžé" + "····]";
+  }
+}
+
+/** Sort order */
+export function recordsSort(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sort order";
+    case "zh-CN":
+      return "排序方式";
+    case "en-XA":
+      return "[" + "Šöŕţ öŕđéŕ" + "····]";
+  }
+}
+
+/** Sort: { $order } */
+export function recordsSortCurrent(
+  args: { order: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Sort: " + formatValue(locale, args.order);
+    case "zh-CN":
+      return "排序：" + formatValue(locale, args.order);
+    case "en-XA":
+      return "[" + "Šöŕţ: " + formatValue(locale, args.order) + "···]";
+  }
+}
+
+/** Catalogue order */
+export function recordsSortCatalogue(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Catalogue order";
+    case "zh-CN":
+      return "目录顺序";
+    case "en-XA":
+      return "[" + "Çåţåļöĝûé öŕđéŕ" + "······]";
+  }
+}
+
+/** Recently changed */
+export function recordsSortRecent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Recently changed";
+    case "zh-CN":
+      return "最近变更";
+    case "en-XA":
+      return "[" + "Ŕéçéñţļý çĥåñĝéđ" + "·······]";
+  }
+}
+
+/** Remove { $tag } */
+export function recordsRemoveTag(
+  args: { tag: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.tag);
+    case "zh-CN":
+      return "移除 " + formatValue(locale, args.tag);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.tag) + "···]";
+  }
+}
+
+/** No records match these filters. */
+export function recordsNoMatch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No records match these filters.";
+    case "zh-CN":
+      return "没有符合这些筛选条件的纪录。";
+    case "en-XA":
+      return "[" + "Ñö ŕéçöŕđš ɱåţçĥ ţĥéšé ƒîļţéŕš." + "·············]";
+  }
+}
+
+/** Clear filters */
+export function recordsClearFilters(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Clear filters";
+    case "zh-CN":
+      return "清除筛选";
+    case "en-XA":
+      return "[" + "Çļéåŕ ƒîļţéŕš" + "······]";
+  }
+}
+
 /** Shared record */
 export function recordCoHolders(locale: Locale = getLocale()): string {
   switch (locale) {

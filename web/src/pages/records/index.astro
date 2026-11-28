@@ -1,6 +1,35 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import { readRecordsState } from "@/features/catalogue/records-route";
+import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
+import { recordsCategories } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { pageHref, readPageAddress } from "@/server/pagination";
+
+const state = readRecordsState(Astro.url.searchParams);
+const address = readPageAddress(Astro.url.searchParams);
+const listing = await load(
+  recordsCategories({
+    client: Astro.locals.api,
+    query: {
+      version_scope: state.scope,
+      build_kind: [state.kind],
+      door_size: state.size === null ? undefined : [state.size],
+      tag_slug: state.tags.length > 0 ? state.tags : undefined,
+      sort: state.sort,
+      ...address,
+    },
+  }),
+);
 ---
 
-<PlaceholderPage title={m.recordsTitle} />
+<CatalogueLayout title={m.recordsTitle()} canonicalPath="/records" noindex={address.offset > 0}>
+  <RecordsPage
+    url={Astro.url}
+    {state}
+    {listing}
+    prevHref={listing.prev ? pageHref(Astro.url, listing.prev) : null}
+    nextHref={listing.next ? pageHref(Astro.url, listing.next) : null}
+  />
+</CatalogueLayout>

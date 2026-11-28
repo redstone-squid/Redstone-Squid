@@ -11,6 +11,10 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 61. **Link tag hits.** P2 and the command palette link a tag hit to `/tags/{slug}`, but `MetadataSearchEntry` has no slug: the tag projection stores `tag_id` and `query_name`, not `TagDefinition.slug`. Store the slug in the projection and return it on tag entries. Until then, the palette shows only builds and records. Creator hits can already link by title to `/creators/{name}`. Version hits have no page, so the palette leaves them out.
 62. **Type record hits' criterion.** `RecordSearchEntry.criterion` and `version_scope` are plain strings, unlike the `RecordCriterion` and `VersionScope` enums on other record responses. The command palette's record rows need the criterion to show the headline measurement. Return the enums.
 
+### Records
+
+64. **Previous holders for recent changes (P7).** A "recently broken" strip needs each change's new and previous holders and when it was published, from the record ledger.
+
 ## Finished
 
 ### Search
@@ -66,6 +70,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 14. **`PublicRecordDetail.siblings`** lists `{record_id, title, subtitle, criterion, version_scope, retired}` for the other records of the category.
 15. **Range discovery and labels.** `GET /v1/records/ranges/door?orientation&height&depth` pages registered queries newest first with `published_at`. Registrations, publications and live results carry `labels: {types: [{id, name, slug}], restrictions: [{id, name, slug, operator, value}], version}`; `operator` and `value` are null for plain restrictions. Publications and live results carry `holders` for every build that holds a region, so the chart looks them up by ID.
 16. **Door options come from the form option sources.** `GET /v1/submissions/form/options/{source}` is anonymous: `approved_patterns` for types, `approved_restrictions` and `approved_source_versions`; orientations come from the form manifest. P9 uses these, so no new endpoint is needed.
+63. **Record categories (P7).** `GET /v1/records/categories` pages categories in one `version_scope` (default all-time), each with its current records in criterion order and a name without the criterion term. It takes the record list's kind, criterion and tag filters plus `door_size`. `choices` counts categories per kind and per door size, each ignoring its own filter, and lists the criteria present.
 
 ### Search
 

@@ -1024,6 +1024,14 @@ export type DoorRegionConfiguration = {
 };
 
 /**
+ * DoorSizeCount
+ */
+export type DoorSizeCount = {
+    size: string;
+    categories: number;
+};
+
+/**
  * DraftChangeRequest
  */
 export type DraftChangeRequest = {
@@ -2910,6 +2918,50 @@ export type RecomputeRequest = {
  *
  */
 export type RecomputeTarget = 'kind' | 'backstop' | 'build' | 'record';
+
+/**
+ * RecordCategoryChoices
+ */
+export type RecordCategoryChoices = {
+    kinds: {
+        [key: string]: number;
+    };
+    criteria: Array<RecordCriterion>;
+    door_sizes: Array<DoorSizeCount>;
+};
+
+/**
+ * RecordCategoryPage
+ */
+export type RecordCategoryPage = {
+    items: Array<RecordCategorySummary>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+    choices: RecordCategoryChoices;
+};
+
+/**
+ * RecordCategorySort
+ *
+ * Display orders for record categories.
+ *
+ * `CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.
+ * `RECENTLY_CHANGED` orders by the latest change to any of the category's results.
+ *
+ */
+export type RecordCategorySort = 'catalogue' | 'recently_changed';
+
+/**
+ * RecordCategorySummary
+ */
+export type RecordCategorySummary = {
+    build_kind: BuildKind;
+    category_key: string;
+    catalogue_name: CatalogueName;
+    changed_at: string;
+    records: Array<PublicRecordSummary>;
+};
 
 /**
  * RecordCriterion
@@ -9724,6 +9776,71 @@ export type RecordsListResponses = {
 };
 
 export type RecordsListResponse = RecordsListResponses[keyof RecordsListResponses];
+
+export type RecordsCategoriesData = {
+    body?: never;
+    headers?: {
+        'If-None-Match'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * The version population in which builds compete.
+         */
+        version_scope?: VersionScope;
+        build_kind?: Array<BuildKind> | null;
+        criterion?: Array<RecordCriterion> | null;
+        tag_slug?: Array<string> | null;
+        door_size?: Array<string> | null;
+        /**
+         * Display orders for record categories.
+         *
+         * `CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.
+         * `RECENTLY_CHANGED` orders by the latest change to any of the category's results.
+         *
+         */
+        sort?: RecordCategorySort;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+    };
+    url: '/v1/records/categories';
+};
+
+export type RecordsCategoriesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsCategoriesError = RecordsCategoriesErrors[keyof RecordsCategoriesErrors];
+
+export type RecordsCategoriesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: RecordCategoryPage;
+};
+
+export type RecordsCategoriesResponse = RecordsCategoriesResponses[keyof RecordsCategoriesResponses];
 
 export type RecordsLookupDoorRangesData = {
     body: DoorRangeQuery;
