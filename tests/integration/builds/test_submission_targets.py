@@ -30,6 +30,7 @@ from squid.core.errors import DataIntegrityError
 from squid.core.events.models import DomainEvent
 from squid.core.minecraft_auth.domain.models import MinecraftClientOrigin
 from squid.core.minecraft_auth.models import PaperInstallation, PlayerAuthorizationChallenge, PlayerGrant
+from squid.core.notifications.domain import NotificationKind
 from squid.core.notifications.models import (
     InboxNotification,
     NotificationDeliveryRecord,
@@ -69,6 +70,7 @@ from squid.core.submissions.domain import (
     SubmissionOrigin,
     SubmissionTags,
 )
+from squid.core.submissions.domain.events import DraftEditorAdded
 from squid.core.submissions.domain.links import SubmissionLink
 from squid.core.submissions.infrastructure.finalization_repository import (
     PostgresFinalizationJobRepository,
@@ -1315,3 +1317,62 @@ async def test_review_outcome_notifies_every_maintainer(
             ).all()
         )
     assert recipients == {submitter_id, creator_id}
+
+
+async def test_draft_invitations_reach_editors_who_still_hold_them(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    owner_id = await seed_account_and_version(migrated_session_factory)
+    async with migrated_session_factory.begin() as session:
+        kept, removed = Account(), Account()
+        session.add_all([kept, removed])
+        await session.flush()
+        session.add_all(
+            NotificationProfile(account_id=account.id, web_enabled=True, dm_enabled=False)
+            for account in (kept, removed)
+        )
+        kept_id, removed_id = kept.id, removed.id
+    draft_id = uuid.uuid4()
+    now = Instant.now()
+    draft = StoredDraft(
+        DraftSnapshot(draft_id, owner_id, "build_submission.v1", 2, "other", answers={"display_name": "Compact door"}),
+        SubmissionOrigin.WEB,
+        now,
+        now,
+        now.add(days=7, days_assumed_24h_ok=True),
+    )
+    uow = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    await transact(uow, lambda uow: uow.submission_drafts.create(draft), commit=True)
+
+    async def invite(account_id: int) -> None:
+        async with uow() as scope:
+            await scope.submission_drafts.add_editor(draft_id, account_id, limit=10)
+            await scope.emit(DraftEditorAdded(account_id, draft_id))
+            await scope.commit()
+
+    await invite(kept_id)
+    await invite(removed_id)
+    await transact(uow, lambda uow: uow.submission_drafts.remove_editor(draft_id, removed_id), commit=True)
+    async with migrated_session_factory() as session:
+        events = (
+            await session.scalars(
+                select(DomainEvent)
+                .where(DomainEvent.event_type == DraftEditorAdded.event_type)
+                .order_by(DomainEvent.id)
+            )
+        ).all()
+        session.expunge_all()
+    for event in events:
+        await transact(uow, lambda scope, event=event: scope.notifications.materialize(event), commit=True)
+
+    async with migrated_session_factory() as session:
+        rows = (
+            await session.execute(
+                select(InboxNotification.account_id, InboxNotification.kind, InboxNotification.payload).where(
+                    InboxNotification.event_id.in_([event.id for event in events])
+                )
+            )
+        ).all()
+    assert [tuple(row) for row in rows] == [
+        (kept_id, NotificationKind.DRAFT_SHARED, {"draft_id": str(draft_id), "draft_title": "Compact door"})
+    ]

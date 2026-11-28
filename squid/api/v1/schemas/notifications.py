@@ -188,6 +188,16 @@ class CreatorBuildNotification(BaseModel):
     account_ids: list[UUID]
 
 
+class DraftSharedNotification(BaseModel):
+    """The caller was invited to edit a submission draft. draft_title is its build name, if set."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal[NotificationKind.DRAFT_SHARED]
+    draft_id: UUID
+    draft_title: str | None
+
+
 class StaffSubmissionNotification(BaseModel):
     """A submitted build is awaiting staff review."""
 
@@ -219,6 +229,7 @@ class RecordRetiredNotification(BaseModel):
 type NotificationPayload = Annotated[
     BuildOutcomeNotification
     | CreatorBuildNotification
+    | DraftSharedNotification
     | StaffSubmissionNotification
     | RecordGainedNotification
     | RecordRetiredNotification,
@@ -252,6 +263,11 @@ class InboxNotificationDetail(BaseModel):
                 assert build is not None
                 payload = CreatorBuildNotification(
                     kind=message.kind, build=build, account_ids=list(message.account_ids)
+                )
+            case NotificationKind.DRAFT_SHARED:
+                assert message.draft is not None
+                payload = DraftSharedNotification(
+                    kind=message.kind, draft_id=message.draft.id, draft_title=message.draft.title
                 )
             case NotificationKind.STAFF_BUILD_SUBMITTED:
                 assert build is not None

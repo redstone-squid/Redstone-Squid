@@ -29,6 +29,7 @@ from squid.core.submissions.domain import (
     SubmissionOrigin,
 )
 from squid.core.submissions.domain.build_edit import DraftEditSource
+from squid.core.submissions.domain.events import DraftEditorAdded
 from squid.core.submissions.domain.finalization import SubmissionAttentionIssue
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import (
@@ -527,7 +528,9 @@ class SubmissionDraftService:
 
     @application_operation
     async def add_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft:
-        """Let the owner invite an account to edit answers; inviting the owner changes nothing.
+        """Let the owner invite an account to edit answers, and notify the new editor.
+
+        Inviting the owner or a current editor changes nothing.
 
         Editors lose access when the draft is submitted. Afterwards, only the build's credits
         decide who maintains it.
@@ -541,6 +544,8 @@ class SubmissionDraftService:
             if account_id == draft.snapshot.owner_account_id:
                 return draft
             result = await uow.submission_drafts.add_editor(draft_id, account_id, limit=MAX_DRAFT_EDITORS)
+            if account_id not in draft.editor_account_ids:
+                await uow.emit(DraftEditorAdded(account_id, draft_id))
             await uow.commit()
             return result
 

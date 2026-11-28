@@ -13,6 +13,7 @@ _NOTIFICATION_EVENT_SCHEMA_VERSIONS = {
     "build.confirmed": frozenset({1, 2, 3}),
     "build.denied": frozenset({1, 2, 3}),
     "record_run.published": frozenset({1}),
+    "submission_draft.editor_added": frozenset({1}),
 }
 
 

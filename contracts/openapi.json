@@ -36830,6 +36830,35 @@
         "title": "DraftSchematicState",
         "description": "Progress from retained original bytes to validated schematic analysis."
       },
+      "DraftSharedNotification": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "draft_shared"
+          },
+          "draft_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draft_title": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "draft_title",
+          "kind"
+        ],
+        "title": "DraftSharedNotification"
+      },
       "DraftStatus": {
         "type": "string",
         "enum": [
@@ -38579,6 +38608,9 @@
               },
               {
                 "$ref": "#/components/schemas/CreatorBuildNotification"
+              },
+              {
+                "$ref": "#/components/schemas/DraftSharedNotification"
               },
               {
                 "$ref": "#/components/schemas/StaffSubmissionNotification"

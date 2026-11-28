@@ -13,6 +13,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.edit_controller import EditController
 from squid.bot.lookup import pick
 from squid.bot.notification_text import notification_details, notification_summary
+from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.bot.ui import tr
 from squid.core.actors import ActingContext, Actor
 from squid.core.edits.application import EditRunner
@@ -586,15 +587,17 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
         if notification is None:
             return ()
         details = primitives.Text(notification_details(notification.message))
-        build = notification.message.build
-        if build is None:
+        build, draft = notification.message.build, notification.message.draft
+        if draft is not None:
+            button = primitives.RoutedButton(
+                tr(t"notifications-open-draft-button = Open draft"),
+                DraftEditorScreen.open_draft.custom_id(draft_id=draft.id),
+            )
+        elif build is not None:
+            button = primitives.RoutedButton(
+                tr(t"notifications-open-build = Open build"),
+                BuildBrowseScreen.open_detail.custom_id(build_id=build.id),
+            )
+        else:
             return (details,)
-        return (
-            primitives.Section(
-                (details,),
-                primitives.RoutedButton(
-                    tr(t"notifications-open-build = Open build"),
-                    BuildBrowseScreen.open_detail.custom_id(build_id=build.id),
-                ),
-            ),
-        )
+        return (primitives.Section((details,), button),)

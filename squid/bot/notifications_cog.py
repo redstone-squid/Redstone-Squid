@@ -119,7 +119,7 @@ def render_delivery(
     *,
     locale: str = DEFAULT_LOCALE,
 ) -> str:
-    """Localize a delivery and append a public build link when one is available.
+    """Localize a delivery and append a link to its build or draft when one is available.
 
     Staff-review notifications retain their Discord instructions and do not receive
     a site link, even when `site_url` is configured.
@@ -140,6 +140,12 @@ def render_delivery(
                         t"notifications-open-in-discord = Open it in Discord with `/build browse id:{build_id!s}`."
                     ).resolve()
                 )
+    if message.draft is not None:
+        if site_url:
+            rendered += f"\n{site_url.rstrip('/')}{message.href}"
+        else:
+            with localization_scope(localization_for(locale)):
+                rendered += "\n" + md_tr(t"notifications-open-draft = Open it with `/build drafts`.").resolve()
     with localization_scope(localization_for(locale)):
         return (
             rendered

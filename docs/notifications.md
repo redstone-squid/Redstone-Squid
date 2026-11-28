@@ -32,9 +32,10 @@ The envelope contains `event_type`, `schema_version`, aggregate identity, occurr
 | `build.submitted` | 2 | Staff/owner moderation alert |
 | `build.edited` | 1 | Refresh the missing build vector after a content edit |
 | `guild.voting_changed` | 1 | Recalculate weights on open votes |
-| `build.confirmed` | 3 | Submitter outcome and first-confirmation creator subscriptions |
-| `build.denied` | 3 | Submitter outcome |
+| `build.confirmed` | 3 | Maintainer outcome and first-confirmation creator subscriptions |
+| `build.denied` | 3 | Maintainer outcome |
 | `record_run.published` | 1 | Records whose holders changed, and records that retired or came back |
+| `submission_draft.editor_added` | 1 | Invite a new draft editor, unless they were removed or the draft left editing first |
 | `vote_session.closed` | 1 | Existing vote outcome processing |
 
 The first batch to publish any record of a kind is a baseline and sends no notifications. Later batches group every

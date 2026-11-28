@@ -15,6 +15,7 @@ from squid.core.notifications.domain import (
     NotificationKind,
     NotificationMessage,
     NotifiedBuild,
+    NotifiedDraft,
     NotifiedRecord,
     SubscriptionKind,
     SubscriptionTarget,
@@ -208,3 +209,31 @@ def test_record_details_bound_large_groups_and_escape_markdown() -> None:
     assert "…and 15 more records." in rendered
     assert "\\*\\*Fastest\\*\\*" in rendered
     assert len(rendered) < 1000
+
+
+def test_draft_invitations_name_and_link_to_the_draft() -> None:
+    draft_id = UUID("44444444-4444-4444-8444-444444444444")
+    payload: dict[str, object] = {"draft_id": str(draft_id), "draft_title": "Compact door"}
+    delivery = PendingNotificationDelivery(
+        id=1,
+        generation=1,
+        discord_id=2,
+        nonce=UUID("11111111-1111-1111-1111-111111111111"),
+        claim_token=UUID("22222222-2222-2222-2222-222222222222"),
+        attempts=1,
+        kind=NotificationKind.DRAFT_SHARED,
+        payload=payload,
+    )
+    untitled = NotificationMessage.from_payload(NotificationKind.DRAFT_SHARED, {"draft_id": str(draft_id)})
+
+    assert delivery.message.draft == NotifiedDraft(draft_id, "Compact door")
+    assert delivery.message.build is None
+    assert render_delivery(delivery, "https://example.test") == (
+        "You were invited to edit the build draft **Compact door**.\n"
+        f"https://example.test/submit/{draft_id}\n\n"
+        "View your inbox and manage updates with `/notifications`."
+    )
+    assert render_delivery(delivery, None).splitlines()[1] == "Open it with `/build drafts`."
+    assert untitled.draft == NotifiedDraft(draft_id)
+    with pytest.raises(DataIntegrityError):
+        NotificationMessage.from_payload(NotificationKind.DRAFT_SHARED, {"build_id": 42})

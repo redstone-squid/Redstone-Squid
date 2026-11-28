@@ -19,6 +19,13 @@ def notification_summary(message: NotificationMessage) -> Text:
             return tr(t"notifications-denied-summary = {build} was rejected.")
         case NotificationKind.CREATOR_BUILD_CONFIRMED:
             return tr(t"notifications-creator-summary = {build} by a creator you follow was approved.")
+        case NotificationKind.DRAFT_SHARED:
+            if message.draft is not None and message.draft.title:
+                title = message.draft.title
+                return md_tr(
+                    t"notifications-draft-shared-titled = You were invited to edit the build draft **{title}**."
+                )
+            return tr(t"notifications-draft-shared = You were invited to edit a build draft.")
         case NotificationKind.STAFF_BUILD_SUBMITTED:
             return tr(t"notifications-review-summary = {build} is awaiting staff review.")
         case NotificationKind.RECORD_GAINED:

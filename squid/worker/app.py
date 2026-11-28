@@ -89,6 +89,7 @@ class DatabaseWorker:
                 "build.confirmed": (notification_handler.handle,),
                 "build.denied": (notification_handler.handle,),
                 "record_run.published": (notification_handler.handle,),
+                "submission_draft.editor_added": (notification_handler.handle,),
                 "vote_session.closed": (outcome_handler.handle,),
             },
         )

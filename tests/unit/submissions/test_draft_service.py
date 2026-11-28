@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
-from typing import cast
+from typing import cast, override
 from uuid import UUID
 
 import pytest
@@ -33,6 +33,7 @@ from squid.core.submissions.domain import (
     SubmissionOrigin,
 )
 from squid.core.submissions.domain.build_edit import DraftEditSource
+from squid.core.submissions.domain.events import DraftEditorAdded
 from squid.core.submissions.errors import (
     DraftAccessDeniedError,
     DraftCapacityExceededError,
@@ -42,6 +43,7 @@ from squid.core.submissions.errors import (
     DraftStateConflictError,
     DraftValidationError,
 )
+from squid.core.unit_of_work import EventFact
 from tests.support.draft_uow import DraftScope
 
 DRAFT_ID = UUID("00000000-0000-4000-8000-000000000101")
@@ -930,3 +932,27 @@ async def test_sharing_is_limited_and_excludes_build_edit_drafts() -> None:
     )
     with pytest.raises(DraftNotShareableError):
         await service.add_editor(DRAFT_ID, 99, context=_as(7))
+
+
+async def test_each_new_editor_is_announced_once() -> None:
+    events: list[EventFact] = []
+
+    class RecordingScope(DraftScope[FakeDraftRepository]):
+        @override
+        async def emit(self, event: EventFact) -> None:
+            events.append(event)
+
+    repository = FakeDraftRepository()
+    await _service_with_draft(repository)
+    service = SubmissionDraftService(
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        permissions=_NoStaff(),
+        uow_factory=partial(RecordingScope, repository),
+    )
+
+    await service.add_editor(DRAFT_ID, 8, context=_as(7))
+    await service.add_editor(DRAFT_ID, 8, context=_as(7))
+    await service.add_editor(DRAFT_ID, 7, context=_as(7))
+
+    assert events == [DraftEditorAdded(8, DRAFT_ID)]

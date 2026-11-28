@@ -132,7 +132,7 @@ class InboxNotification(CreatedAtMixin, Revisioned, Base, kw_only=True):
     __table_args__ = (
         CheckConstraint("revision > 0", name="notifications_revision_positive"),
         CheckConstraint(
-            "kind IN ('build_confirmed', 'build_denied', 'creator_build_confirmed', "
+            "kind IN ('build_confirmed', 'build_denied', 'creator_build_confirmed', 'draft_shared', "
             "'record_gained', 'record_retired', 'staff_build_submitted')",
             name="notifications_kind_check",
         ),

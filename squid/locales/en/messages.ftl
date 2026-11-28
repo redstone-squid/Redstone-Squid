@@ -913,64 +913,64 @@ bot-consent-value =
     { "*" }*{ $username }**
     `{ $uuid }`
 
-# squid/bot/notifications_view.py:446
+# squid/bot/notifications_view.py:447
 bot-notifications-view-base-title = Record criterion
 
-# squid/bot/notifications_view.py:437
+# squid/bot/notifications_view.py:438
 bot-notifications-view-build-kind = Build kind
 
-# squid/bot/notifications_view.py:51
+# squid/bot/notifications_view.py:52
 bot-notifications-view-creator = Creator
 
-# squid/bot/notifications_view.py:163
+# squid/bot/notifications_view.py:164
 bot-notifications-view-discord-dms = Discord DMs
 
-# squid/bot/notifications_view.py:414
+# squid/bot/notifications_view.py:415
 bot-notifications-view-exact-tag-value = Exact tag value
 
-# squid/bot/notifications_view.py:241
+# squid/bot/notifications_view.py:242
 bot-notifications-view-follow-creator = Follow creator
 
-# squid/bot/notifications_view.py:251, squid/bot/notifications_view.py:433
+# squid/bot/notifications_view.py:252, squid/bot/notifications_view.py:434
 bot-notifications-view-follow-matching-records = Follow matching records
 
-# squid/bot/notifications_view.py:246
+# squid/bot/notifications_view.py:247
 bot-notifications-view-follow-record = Follow record
 
-# squid/bot/notifications_view.py:78
+# squid/bot/notifications_view.py:79
 bot-notifications-view-following = Following
 
-# squid/bot/notifications_view.py:342
+# squid/bot/notifications_view.py:343
 bot-notifications-view-following-that-creator = Following that creator.
 
-# squid/bot/notifications_view.py:356
+# squid/bot/notifications_view.py:357
 bot-notifications-view-following-that-record = Following that record.
 
-# squid/bot/notifications_view.py:542
+# squid/bot/notifications_view.py:543
 bot-notifications-view-mark-selected-read = Mark selected read
 
-# squid/bot/notifications_view.py:548
+# squid/bot/notifications_view.py:549
 bot-notifications-view-mark-selected-unread = Mark selected unread
 
-# squid/bot/notifications_view.py:529
+# squid/bot/notifications_view.py:530
 bot-notifications-view-read = Read
 
-# squid/bot/notifications_view.py:53
+# squid/bot/notifications_view.py:54
 bot-notifications-view-record = Record
 
-# squid/bot/notifications_view.py:55
+# squid/bot/notifications_view.py:56
 bot-notifications-view-record-filter = Record filter
 
-# squid/bot/notifications_view.py:258
+# squid/bot/notifications_view.py:259
 bot-notifications-view-unfollow-selected = Unfollow selected
 
-# squid/bot/notifications_view.py:527
+# squid/bot/notifications_view.py:528
 bot-notifications-view-unread = Unread
 
-# squid/bot/notifications_view.py:455
+# squid/bot/notifications_view.py:456
 bot-notifications-view-version-scope = Version scope
 
-# squid/bot/notifications_view.py:156
+# squid/bot/notifications_view.py:157
 bot-notifications-view-web-inbox = Web inbox
 
 # squid/bot/accounts/profile_render.py:110
@@ -4472,40 +4472,40 @@ navigation-invalid-address = That screen address is invalid. Try /builds, /draft
 # squid/bot/accounts/workspace.py:157
 navigation-tab-unavailable = That account tab is unavailable.
 
-# squid/bot/notifications_view.py:335
+# squid/bot/notifications_view.py:336
 notification-choose-creator = Choose a creator
 
-# squid/bot/notifications_view.py:348
+# squid/bot/notifications_view.py:349
 notification-choose-record = Choose a record
 
-# squid/bot/notifications_view.py:281, squid/bot/notifications_view.py:359
+# squid/bot/notifications_view.py:282, squid/bot/notifications_view.py:360
 notification-choose-tag = Choose filter tag
 
-# squid/bot/notifications_view.py:286
+# squid/bot/notifications_view.py:287
 notification-clear-tag = Clear filter tag
 
-# squid/bot/notifications_view.py:337, squid/bot/notifications_view.py:350
+# squid/bot/notifications_view.py:338, squid/bot/notifications_view.py:351
 notification-follow = Follow
 
-# squid/bot/notifications_view.py:328
+# squid/bot/notifications_view.py:329
 notification-history-follow = Follow
 
-# squid/bot/notifications_view.py:186
+# squid/bot/notifications_view.py:187
 notification-history-preferences = Change notification preferences
 
-# squid/bot/notifications_view.py:575
+# squid/bot/notifications_view.py:576
 notification-history-read = Change read state
 
-# squid/bot/notifications_view.py:306
+# squid/bot/notifications_view.py:307
 notification-history-unfollow = Unfollow
 
-# squid/bot/notifications_view.py:424
+# squid/bot/notifications_view.py:425
 notification-tag-false = False
 
-# squid/bot/notifications_view.py:423
+# squid/bot/notifications_view.py:424
 notification-tag-true = True
 
-# squid/bot/notifications_view.py:367
+# squid/bot/notifications_view.py:368
 notification-tag-unavailable = That tag is no longer available. Choose another tag.
 
 # squid/bot/notification_text.py:10
@@ -4526,28 +4526,34 @@ notifications-creator-summary = { $build } by a creator you follow was approved.
 # squid/core/notifications/application.py:338
 notifications-delivery-claim-limit = delivery claim limit must be between 1 and 100
 
-# squid/bot/notifications_view.py:148
+# squid/bot/notifications_view.py:149
 notifications-delivery-heading = Where notifications arrive
 
-# squid/bot/notifications_view.py:150
+# squid/bot/notifications_view.py:151
 notifications-delivery-help = Choose your delivery channels. Changes save immediately.
 
 # squid/bot/notification_text.py:19
 notifications-denied-summary = { $build } was rejected.
 
-# squid/bot/notifications_view.py:192
+# squid/bot/notifications_view.py:193
 notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are suspended until you re-enable them.
 
-# squid/core/notifications/domain.py:348
+# squid/core/notifications/domain.py:370
 notifications-domain-invalid-tag-predicate = invalid tag predicate
 
-# squid/core/notifications/domain.py:479
+# squid/core/notifications/domain.py:501
 notifications-domain-unsupported = unsupported { $name }: { $value }
 
-# squid/core/notifications/domain.py:247
+# squid/bot/notification_text.py:28
+notifications-draft-shared = You were invited to edit a build draft.
+
+# squid/bot/notification_text.py:25
+notifications-draft-shared-titled = You were invited to edit the build draft **{ $title }**.
+
+# squid/core/notifications/domain.py:269
 notifications-exact-predicate-value-required = exact predicates require a value
 
-# squid/core/notifications/domain.py:431
+# squid/core/notifications/domain.py:453
 notifications-filter-build-kind =
     { $kind ->
         [door] Doors
@@ -4556,7 +4562,7 @@ notifications-filter-build-kind =
        *[utility] Utilities
     }
 
-# squid/core/notifications/domain.py:442
+# squid/core/notifications/domain.py:464
 notifications-filter-criterion =
     { $criterion ->
         [first] First
@@ -4566,60 +4572,66 @@ notifications-filter-criterion =
        *[smallest_fastest] Smallest fastest
     }
 
-# squid/core/notifications/domain.py:269
+# squid/core/notifications/domain.py:291
 notifications-filter-tag-value = { $name }: { $value }
 
-# squid/core/notifications/domain.py:268
+# squid/core/notifications/domain.py:290
 notifications-filter-tagged = Tagged { $name }
 
-# squid/core/notifications/domain.py:266
+# squid/core/notifications/domain.py:288
 notifications-filter-unknown-tag = Tag #{ $tag_id }
 
-# squid/core/notifications/domain.py:454
+# squid/core/notifications/domain.py:476
 notifications-filter-version-scope =
     { $scope ->
         [all_time] All time
        *[up_to_date] Up to date
     }
 
-# squid/bot/notifications_view.py:401
+# squid/bot/notifications_view.py:402
 notifications-follow-filter-confirmation = Following records matching that filter.
 
-# squid/bot/notifications_view.py:275
+# squid/bot/notifications_view.py:276
 notifications-following-empty = Nothing followed yet. Add your first follow below.
 
-# squid/bot/notifications_view.py:268
+# squid/bot/notifications_view.py:269
 notifications-following-heading = Your follows
 
-# squid/bot/notifications_view.py:270
+# squid/bot/notifications_view.py:271
 notifications-following-help = Follow creators or records to hear about new builds and records.
 
-# squid/bot/notifications_view.py:507
+# squid/bot/notifications_view.py:508
 notifications-inbox-empty = Your inbox is empty
 
-# squid/bot/notifications_view.py:509
+# squid/bot/notifications_view.py:510
 notifications-inbox-empty-help = Follow creators or records in Following to get updates.
 
-# squid/bot/notifications_view.py:515
+# squid/bot/notifications_view.py:516
 notifications-inbox-heading = Recent notifications
 
-# squid/bot/notifications_view.py:517
+# squid/bot/notifications_view.py:518
 notifications-inbox-help = Select a notification to see details and open its build, or select several to change their read state.
 
-# squid/core/notifications/domain.py:350
+# squid/core/notifications/domain.py:372
 notifications-invalid-exact-tag-value = invalid exact tag value
 
-# squid/core/notifications/domain.py:465, squid/core/notifications/domain.py:470
+# squid/core/notifications/domain.py:487, squid/core/notifications/domain.py:492
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
-# squid/bot/notifications_cog.py:147
+# squid/bot/notifications_cog.py:153
 notifications-manage-hint = View your inbox and manage updates with `/notifications`.
 
-# squid/bot/notification_text.py:48
+# squid/bot/notification_text.py:55
 notifications-more-records = …and { $remaining } more records.
 
-# squid/bot/notifications_cog.py:89, squid/bot/notifications_view.py:596
+# squid/bot/notifications_cog.py:89, squid/bot/notifications_view.py:598
 notifications-open-build = Open build
+
+# squid/bot/notifications_cog.py:148
+notifications-open-draft = Open it with `/build drafts`.
+
+# squid/bot/notifications_view.py:593
+notifications-open-draft-button = Open draft
 
 # squid/bot/notifications_cog.py:139
 notifications-open-in-discord = Open it in Discord with `/build browse id:{ $build_id }`.
@@ -4627,28 +4639,28 @@ notifications-open-in-discord = Open it in Discord with `/build browse id:{ $bui
 # squid/core/notifications/application.py:272
 notifications-page-size = page_size must be between 1 and 100
 
-# squid/core/notifications/domain.py:369
+# squid/core/notifications/domain.py:391
 notifications-persisted-record-filter = persisted record filter violates the notification contract
 
-# squid/core/notifications/domain.py:355
+# squid/core/notifications/domain.py:377
 notifications-persisted-tag-predicate = persisted tag predicate violates the notification contract
 
-# squid/core/notifications/domain.py:242
+# squid/core/notifications/domain.py:264
 notifications-presence-predicates-include = presence predicates cannot include a value
 
-# squid/bot/notification_text.py:46
+# squid/bot/notification_text.py:53
 notifications-record-detail = • { $title }
 
-# squid/core/notifications/domain.py:295
+# squid/core/notifications/domain.py:317
 notifications-record-filter-predicate-limit = a record filter must contain at least one predicate
 
-# squid/bot/notifications_view.py:385
+# squid/bot/notifications_view.py:386
 notifications-record-filter-required = Choose at least one record filter.
 
-# squid/core/notifications/domain.py:302
+# squid/core/notifications/domain.py:324
 notifications-record-filter-single-predicate = record filters may contain only one predicate per tag
 
-# squid/bot/notification_text.py:25
+# squid/bot/notification_text.py:32
 notifications-record-summary =
     { $count ->
         [one] { $build } gained { $count } record.
@@ -4658,35 +4670,35 @@ notifications-record-summary =
 # squid/core/notifications/application.py:181
 notifications-retention-days-positive = retention_days must be positive
 
-# squid/bot/notification_text.py:32
+# squid/bot/notification_text.py:39
 notifications-retired-summary =
     { $count ->
         [one] A record you follow no longer has any eligible builds.
        *[other] { $count } records you follow no longer have any eligible builds.
     }
 
-# squid/bot/notification_text.py:23
+# squid/bot/notification_text.py:30
 notifications-review-summary = { $build } is awaiting staff review.
 
-# squid/bot/notifications_view.py:99
+# squid/bot/notifications_view.py:100
 notifications-summary = { $unread } unread · { $following } follows
 
-# squid/bot/notifications_view.py:79
+# squid/bot/notifications_view.py:80
 notifications-tab-delivery = Delivery
 
-# squid/bot/notifications_view.py:77
+# squid/bot/notifications_view.py:78
 notifications-tab-inbox = Inbox
 
-# squid/core/notifications/domain.py:232
+# squid/core/notifications/domain.py:254
 notifications-tag-id-positive = tag_id must be positive
 
-# squid/core/notifications/domain.py:237
+# squid/core/notifications/domain.py:259
 notifications-tag-predicate-operator = tag predicate operator must be 'present' or 'exact'
 
-# squid/core/notifications/domain.py:342
+# squid/core/notifications/domain.py:364
 notifications-tag-predicates-objects = tag predicates must be objects
 
-# squid/core/notifications/domain.py:337
+# squid/core/notifications/domain.py:359
 notifications-tags-list = tags must be a list
 
 # squid/bot/diagnostics/permissions.py:88
@@ -6208,7 +6220,7 @@ submissions-draft-answers-exceed = The draft answers exceed the retained data li
 # squid/core/submissions/application/attachments.py:78
 submissions-draft-attachment-upload = Draft attachment upload authority is invalid.
 
-# squid/core/submissions/application/drafts.py:316
+# squid/core/submissions/application/drafts.py:317
 submissions-draft-capacity-positive = draft capacity must be positive
 
 # squid/core/submissions/domain/drafts.py:156
@@ -6220,10 +6232,10 @@ submissions-draft-change-keys = draft change keys must be 8-255 visible ASCII ch
 # squid/core/submissions/domain/drafts.py:145
 submissions-draft-changes-exceed = draft changes cannot exceed { $limit } operations
 
-# squid/core/submissions/application/drafts.py:450
+# squid/core/submissions/application/drafts.py:451
 submissions-draft-discovery-limit = draft discovery limit must be between 1 and { $maximum }
 
-# squid/core/submissions/application/drafts.py:562
+# squid/core/submissions/application/drafts.py:567
 submissions-draft-expiry-limit = draft expiry limit must be between 1 and 1000
 
 # squid/core/submissions/domain/drafts.py:306, squid/core/submissions/domain/drafts.py:314
@@ -6253,7 +6265,7 @@ submissions-draft-operation-required = draft changes require at least one operat
 # squid/core/submissions/errors.py:40
 submissions-draft-owner-required = Only the account that owns this draft can perform this action.
 
-# squid/core/submissions/application/drafts.py:356
+# squid/core/submissions/application/drafts.py:357
 submissions-draft-retention-positive = draft retention must be positive
 
 # squid/core/submissions/errors.py:36
@@ -6373,10 +6385,10 @@ submissions-owner-account-id = owner_account_id must be positive
 # squid/core/submissions/domain/finalization.py:374
 submissions-paper-installation-only = Only Paper submissions may retain an installation ID.
 
-# squid/core/submissions/application/drafts.py:393
+# squid/core/submissions/application/drafts.py:394
 submissions-paper-installation-origin-required = Paper drafts require server-derived installation identity.
 
-# squid/core/submissions/application/drafts.py:132
+# squid/core/submissions/application/drafts.py:133
 submissions-paper-may-retain = Only Paper drafts may retain an installation ID.
 
 # squid/core/submissions/application/forms.py:371
@@ -6451,7 +6463,7 @@ submissions-state-edited = drafts in { $current_status } state cannot be edited
 # squid/core/submissions/domain/finalization.py:148
 submissions-submission-dimensions-positive = submission dimensions must be positive
 
-# squid/core/submissions/application/drafts.py:277
+# squid/core/submissions/application/drafts.py:278
 submissions-submission-form-revisions = submission form revisions must be upgraded one checked-in revision at a time
 
 # squid/core/submissions/domain/finalization.py:368

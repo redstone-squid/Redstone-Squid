@@ -45,6 +45,8 @@ from squid.core.records.models import (
     Record,
     RecordDefinition,
 )
+from squid.core.submissions.domain import DraftStatus
+from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.models import TagAssignment, TagDefinition
 
@@ -377,6 +379,8 @@ class PostgresNotificationRepository:
             await self._materialize_build_outcome(session, event)
         elif event.event_type == "record_run.published":
             await self._materialize_record_changes(session, event)
+        elif event.event_type == "submission_draft.editor_added":
+            await self._materialize_draft_shared(session, event)
 
     async def cleanup(self, *, retention_days: int) -> int:
         session = self._session()
@@ -637,6 +641,39 @@ class PostgresNotificationRepository:
                 for account_id, follows in follows_by_account.items()
             )
         await self._insert_candidates(session, event=event, candidates=candidates)
+
+    async def _materialize_draft_shared(self, session: AsyncSession, event: DomainEvent) -> None:
+        """Tell an invited editor about the draft, unless the invitation no longer stands."""
+        draft_id = UUID(str(event.payload["draft_id"]))
+        account_id = event.aggregate_id
+        draft = await session.scalar(
+            select(SubmissionDraft).where(
+                SubmissionDraft.id == draft_id,
+                SubmissionDraft.status.in_((DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION)),
+                exists().where(
+                    SubmissionDraftEditor.draft_id == draft_id, SubmissionDraftEditor.account_id == account_id
+                ),
+            )
+        )
+        if draft is None:
+            return
+        title = draft.answers.get("display_name")
+        kind = NotificationKind.DRAFT_SHARED
+        await self._insert_candidates(
+            session,
+            event=event,
+            candidates=(
+                NotificationCandidate(
+                    account_id=account_id,
+                    kind=kind,
+                    source_key=NotificationSource(event.id, kind).key_for(account_id),
+                    payload={
+                        "draft_id": str(draft_id),
+                        "draft_title": title.strip() if isinstance(title, str) and title.strip() else None,
+                    },
+                ),
+            ),
+        )
 
     async def _materialize_record_changes(self, session: AsyncSession, event: DomainEvent) -> None:
         """Tell followers about records builds gained, and about records that retired.

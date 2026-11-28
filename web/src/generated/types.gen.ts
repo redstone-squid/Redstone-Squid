@@ -1172,6 +1172,15 @@ export type DraftSchematicResponse = {
 export type DraftSchematicState = 'uploading' | 'pending' | 'ready' | 'rejected' | 'failed' | 'deleting' | 'deleted';
 
 /**
+ * DraftSharedNotification
+ */
+export type DraftSharedNotification = {
+    kind: 'draft_shared';
+    draft_id: string;
+    draft_title: string | null;
+};
+
+/**
  * DraftStatus
  *
  * Lifecycle state of a server-side submission draft.
@@ -1620,7 +1629,7 @@ export type InboxNotificationDetail = {
     created_at: string;
     read_at: string | null;
     href: string | null;
-    payload: BuildOutcomeNotification | CreatorBuildNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification;
+    payload: BuildOutcomeNotification | CreatorBuildNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification;
 };
 
 /**
