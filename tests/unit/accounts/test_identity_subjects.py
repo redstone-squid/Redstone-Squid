@@ -98,3 +98,16 @@ def test_most_recent_identity_selector_is_explicit_and_deterministic() -> None:
     account = Account(identities=(earlier, newest_first, newest_last))
 
     assert account.most_recent_identity_for(IdentityProvider.DISCORD) == newest_last
+
+
+def test_only_the_last_sign_in_identity_cannot_be_unlinked() -> None:
+    discord = replace(AccountIdentity.discord(7), id=11)
+    java = replace(AccountIdentity.java(JAVA_UUID), id=12)
+    second = replace(AccountIdentity.discord(8), id=13)
+
+    assert not Account(identities=(discord, java)).can_unlink(11)
+    assert Account(identities=(discord, java)).can_unlink(12)
+    assert Account(identities=(discord, java, second)).can_unlink(11)
+    # An account that cannot sign in still keeps one identity.
+    assert not Account(identities=(java,)).can_unlink(12)
+    assert not Account(identities=(discord,)).can_unlink(99)

@@ -75,6 +75,11 @@ class IdentityProvider(StrEnum):
     JAVA = "java"
     BEDROCK = "bedrock"
 
+    @property
+    def signs_in(self) -> bool:
+        """Whether a browser can sign in with this identity; Discord is the only OAuth provider today."""
+        return self is IdentityProvider.DISCORD
+
 
 @dataclass(frozen=True, slots=True)
 class RecentAccountProof:

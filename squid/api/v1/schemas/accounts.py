@@ -59,9 +59,11 @@ class IdentityDetail(BaseModel):
     verified_at: Instant | None
     is_public: bool
     """Whether this identity appears on the account's public creator profile."""
+    can_unlink: bool
+    """False for the account's last identity it can sign in with, which unlinking refuses with 409."""
 
     @classmethod
-    def from_domain(cls, identity: AccountIdentity) -> IdentityDetail:
+    def from_domain(cls, identity: AccountIdentity, account: Account) -> IdentityDetail:
         assert identity.id is not None
         return cls(
             id=identity.id,
@@ -70,6 +72,7 @@ class IdentityDetail(BaseModel):
             display_name=identity.display_name,
             verified_at=identity.verified_at,
             is_public=identity.is_public,
+            can_unlink=account.can_unlink(identity.id),
         )
 
 
@@ -149,7 +152,7 @@ class AccountDetail(BaseModel):
             revision=account.revision,
             created_at=account.created_at,
             discord_build_indexing_enabled=account.discord_build_indexing_enabled,
-            identities=[IdentityDetail.from_domain(identity) for identity in account.identities],
+            identities=[IdentityDetail.from_domain(identity, account) for identity in account.identities],
             profile=ProfileDetail.from_domain(profile, account.identities),
         )
 

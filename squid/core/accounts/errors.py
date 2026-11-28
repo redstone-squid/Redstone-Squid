@@ -91,9 +91,9 @@ class AccountIdentityNotFoundError(NotFoundError):
 
 
 class LastIdentityError(ConflictError):
-    """Unlinking would leave the account without a sign-in identity."""
+    """Unlinking would leave the account without an identity it can sign in with."""
 
-    default_message = tr(t"accounts-last-identity-required = You cannot unlink your only remaining identity.")
+    default_message = tr(t"accounts-last-identity-required = You cannot unlink the last identity you can sign in with.")
     default_title = tr(t"accounts-errors-last-identity = Last identity")
     default_code = ErrorCode.LAST_IDENTITY
     default_resource = "account_identity"

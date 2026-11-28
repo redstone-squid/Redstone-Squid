@@ -3,8 +3,6 @@
 from typing import Annotated, override
 from uuid import UUID
 
-from advanced_alchemy.extensions.litestar import SQLAlchemyDTO
-from advanced_alchemy.extensions.litestar.dto import SQLAlchemyDTOConfig
 from litestar import Response, Router, delete, get, patch, post, put
 from litestar.di import NamedDependency, Provide
 from litestar.dto import DataclassDTO, DTOConfig
@@ -59,7 +57,6 @@ from squid.core.accounts.application.edits import (
 )
 from squid.core.accounts.domain import AccountMerge, CreditRetention, MergePreview, PublicCreatorProfile
 from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotFoundError
-from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.application.queries import CreatorStats
 from squid.core.builds.domain import BuildListFilters
 from squid.core.edits.domain import EditCommand, EditValues, Revision
@@ -73,13 +70,6 @@ from squid.core.permissions.domain.catalogue import (
     ACCOUNT_SELF_READ,
 )
 from squid.core.submissions.application.reviews import CreditedBuild
-
-
-class LinkedIdentityDTO(SQLAlchemyDTO[AccountIdentity]):
-    """Expose caller-owned identity details without account IDs or provider metadata."""
-
-    __schema_name__ = "LinkedIdentityDetail"
-    config = SQLAlchemyDTOConfig(include={"id", "provider", "subject", "display_name", "verified_at", "is_public"})
 
 
 class MergePreviewDTO(DataclassDTO[MergePreview]):
@@ -345,7 +335,7 @@ async def list_identities(
         created_at=lambda row: row.created_at,
     )
     return Response(
-        Page[IdentityDetail].from_domain(page, IdentityDetail.from_domain),
+        Page[IdentityDetail].from_domain(page, lambda identity: IdentityDetail.from_domain(identity, snapshot.account)),
         headers={"ETag": revision_etag(Revision(account_target(caller.account_id), snapshot.account.revision))},
     )
 
@@ -354,7 +344,6 @@ async def list_identities(
     "/me/identities/{identity_id:int}/visibility",
     responses=responses(401, 403, 404, 412, 422, 503),
     operation_id="account_identity_visibility_set",
-    return_dto=LinkedIdentityDTO,
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
     status_code=200,
@@ -374,7 +363,7 @@ async def set_identity_visibility(
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
-) -> Response[AccountIdentity]:
+) -> Response[IdentityDetail]:
     """Publish or withhold one linked identity on the public creator profile."""
     response_headers: dict[str, str] = {}
     if caller.account_id is None:
@@ -393,7 +382,9 @@ async def set_identity_visibility(
     identity = next((identity for identity in snapshot.account.identities if identity.id == identity_id), None)
     if identity is None:
         raise AccountIdentityNotFoundError(identity_id, account_id=caller.account_id)
-    return Response(content=identity, headers=response_headers, status_code=200)
+    return Response(
+        content=IdentityDetail.from_domain(identity, snapshot.account), headers=response_headers, status_code=200
+    )
 
 
 @delete(
@@ -420,7 +411,8 @@ async def unlink_identity(
 ) -> Response[None]:
     """Unlink one identity from the caller's account.
 
-    Removing the last identity returns 409 so the account retains a sign-in method.
+    Removing the last identity the account can sign in with returns 409 `LAST_IDENTITY`;
+    `can_unlink` on each listed identity says so in advance.
     Existing creator credits remain attached to the account.
     """
     if caller.account_id is None:

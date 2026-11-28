@@ -2,6 +2,7 @@
 
 from functools import partial
 from unittest.mock import AsyncMock
+from uuid import UUID
 
 import anyio
 import pytest
@@ -102,7 +103,12 @@ async def test_final_unlink_retains_profile_and_last_identity_guard(
     async with factory() as uow:
         account = await uow.accounts.create(
             consent=PrivacyNoticeReceipt.grant_current(),
-            identities=(AccountIdentity.discord(999), AccountIdentity.discord(1000)),
+            identities=(
+                AccountIdentity.discord(999),
+                AccountIdentity.discord(1000),
+                # Java cannot sign in, so it does not count toward keeping the last Discord identity.
+                AccountIdentity.java(UUID("069a79f4-44e9-4726-a5be-fca90e38aaf5")),
+            ),
         )
         identity_id = account.identities[0].id
         assert identity_id is not None

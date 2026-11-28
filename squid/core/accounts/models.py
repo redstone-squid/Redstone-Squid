@@ -133,6 +133,17 @@ class Account(CreatedAtMixin, Revisioned, Base, kw_only=True):
         """Return the identity for one exact canonical provider subject, if present."""
         return next((identity for identity in self.identities_for(provider) if identity.subject == subject), None)
 
+    def can_unlink(self, identity_id: int) -> bool:
+        """Whether removing one identity still leaves the account a way to sign in.
+
+        An account always keeps at least one identity, even when none of them can sign in.
+        """
+        remaining = [identity for identity in self.identities if identity.id != identity_id]
+        if len(remaining) == len(self.identities) or not remaining:
+            return False
+        removed = next(identity for identity in self.identities if identity.id == identity_id)
+        return not removed.provider.signs_in or any(identity.provider.signs_in for identity in remaining)
+
     def most_recent_identity_for(self, provider: IdentityProvider) -> AccountIdentity | None:
         """Return the most recently verified identity for *provider*, breaking ties by persistence order."""
         selected: AccountIdentity | None = None

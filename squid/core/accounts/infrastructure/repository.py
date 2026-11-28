@@ -275,34 +275,26 @@ class AccountRepository:
     # Linked identities and the profile fields that may refer to them.
 
     async def unlink_identity(self, account_id: int, identity_id: int) -> AccountIdentity | None:
-        """Remove one owned identity, refusing to remove the account's last sign-in method.
+        """Remove one owned identity, refusing to remove the account's last sign-in identity.
 
         Addressed by id because a merge can leave multiple identities from the same provider.
         Creator credit is independent of sign-in identities and remains untouched.
         """
         session = self._session()
-        # Link and merge paths take this same lock. Keep the delete and remaining-identity
-        # check together so concurrent unlinks cannot both remove the last sign-in method.
-        account = await session.get(Account, account_id, with_for_update=True)
-        if account is None:
+        # Link and merge paths take this same lock, so concurrent unlinks see each other's
+        # deletes before checking what remains.
+        model = await session.get(Account, account_id, with_for_update=True)
+        if model is None:
             return None
-        removed = await session.scalar(
-            delete(AccountIdentity)
-            .where(
-                AccountIdentity.id == identity_id,
-                AccountIdentity.account_id == account_id,
-            )
-            .returning(AccountIdentity)
-        )
-        if removed is None:
+        account = await self._load_account(session, model)
+        if not any(identity.id == identity_id for identity in account.identities):
             return None
-        remaining = await session.scalar(
-            select(func.count()).select_from(AccountIdentity).where(AccountIdentity.account_id == account_id)
-        )
-        if not remaining:
+        if not account.can_unlink(identity_id):
             raise LastIdentityError(account_id=account_id)
+        removed = await session.scalar(
+            delete(AccountIdentity).where(AccountIdentity.id == identity_id).returning(AccountIdentity)
+        )
         account.revision += 1
-        # ON DELETE SET NULL clears a removed avatar; rejecting the unlink rolls that back too.
         return removed
 
     async def set_identity_visibility(self, account_id: int, identity_id: int, *, is_public: bool) -> AccountIdentity:

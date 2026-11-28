@@ -161,7 +161,7 @@ class FakeAccountRepository:
         removed = next((identity for identity in account.identities if identity.id == identity_id), None)
         if removed is None:
             return None
-        if len(account.identities) <= 1:
+        if not account.can_unlink(identity_id):
             raise LastIdentityError(account_id=account_id)
         remaining = tuple(identity for identity in account.identities if identity.id != identity_id)
         self.accounts[account_id] = _changed(account, identities=remaining)
