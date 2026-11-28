@@ -14,11 +14,7 @@ test.describe("native header search", () => {
       const header = page.getByRole("banner");
       const query = header.getByRole("searchbox", { name: m.navSearchBuilds(locale) });
       await query.fill("door");
-      if (locale === "en") {
-        await query.press("Enter");
-      } else {
-        await header.getByRole("button", { name: m.navSearchBuilds(locale) }).click();
-      }
+      await query.press("Enter");
       await expect(page).toHaveURL(`${prefix}/search?scope=builds&q=door`);
       const main = page.getByRole("main");
       await expect(main.getByRole("searchbox")).toHaveValue("door");
@@ -29,6 +25,15 @@ test.describe("native header search", () => {
       await expect(page).toHaveURL(`${prefix}/search?scope=builds&q=piston`);
     });
   }
+
+  test("the header search icon submits the query", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/about");
+    const header = page.getByRole("banner");
+    await header.getByRole("searchbox", { name: m.navSearchBuilds("en") }).fill("door");
+    await header.getByRole("button", { name: m.navSearchBuilds("en") }).click();
+    await expect(page).toHaveURL("/search?scope=builds&q=door");
+  });
 
   test("narrow header links directly to the build search page", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
