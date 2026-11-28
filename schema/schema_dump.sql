@@ -6186,6 +6186,13 @@ COMMENT ON TABLE public.tag_definitions IS 'A canonical tag that may be assigned
 
 
 --
+-- Name: COLUMN tag_definitions.opposite_names; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.tag_definitions.opposite_names IS 'Names for the absence of this tag, with the preferred title wording first.';
+
+
+--
 -- Name: tag_definitions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -6310,6 +6317,7 @@ CREATE TABLE public.title_definitions (
     subtitle text,
     title_diagnostics jsonb DEFAULT '[]'::jsonb NOT NULL,
     title_id uuid NOT NULL,
+    inline_name text NOT NULL,
     CONSTRAINT title_definitions_materialization_source_check CHECK ((materialization_source = ANY (ARRAY['eager'::text, 'seeded'::text, 'public_lookup'::text])))
 );
 

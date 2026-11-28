@@ -42,6 +42,8 @@ CREATE TABLE public.tag_definitions (
 
 COMMENT ON TABLE public.tag_definitions IS 'A canonical tag that may be assigned to builds.';
 
+COMMENT ON COLUMN public.tag_definitions.opposite_names IS 'Names for the absence of this tag, with the preferred title wording first.';
+
 ALTER TABLE ONLY public.tag_definitions
     ADD CONSTRAINT tag_definitions_id_value_type_key UNIQUE (id, value_type);
 

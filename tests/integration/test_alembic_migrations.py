@@ -2954,3 +2954,58 @@ def test_discord_submission_dates_refresh_sourced_builds(
             ).scalars().all() == [str(sourced)]
     finally:
         engine.dispose()
+
+
+def test_catalogue_name_upgrade_preserves_formal_and_inline_wording(
+    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "a71f420e8c6b")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            definition_id = connection.scalar(
+                text("""
+                WITH revision AS (
+                    INSERT INTO rules_revisions (document_hash, calculator_version, formatter_version)
+                    VALUES ('catalogue-test', '1', '2') RETURNING id
+                ), record AS (
+                    INSERT INTO record_titles (base_title, build_kind, version_scope, category_key)
+                    VALUES ('fastest_smallest', 'door', 'all_time', 'catalogue-test') RETURNING public_id
+                )
+                INSERT INTO title_definitions (title_id, rules_revision_id, title, subtitle, materialization_source)
+                SELECT record.public_id, revision.id, 'Fastest Smallest 2x2 Door', 'No Test Components Directional', 'eager'
+                FROM revision, record RETURNING id
+            """)
+            )
+            connection.execute(
+                text("""
+                WITH tag AS (
+                    INSERT INTO tag_definitions (
+                        stable_key, display_name, normalized_name, authority, semantic_kind, restriction_type,
+                        value_type, render_template, default_display_order, moderation_status
+                    ) VALUES (
+                        'catalogue_test_component', 'No Test Components', 'no test components', 'official',
+                        'restriction', 'component', 'none', '{name}', 0, 'approved'
+                    ) RETURNING id
+                )
+                INSERT INTO title_definition_tags (definition_id, tag_role, tag_id)
+                SELECT :definition_id, 'restriction', tag.id FROM tag
+            """),
+                {"definition_id": definition_id},
+            )
+        command.upgrade(config, "49ea36b7c112")
+        with engine.connect() as connection:
+            assert connection.execute(
+                text("""
+                SELECT title, subtitle, inline_name FROM title_definitions WHERE id = :id
+            """),
+                {"id": definition_id},
+            ).one() == (
+                "Fastest Smallest 2x2 Door",
+                "No Test Components Directional",
+                "Fastest Smallest No Test Components 2x2 Door (Directional)",
+            )
+    finally:
+        engine.dispose()
