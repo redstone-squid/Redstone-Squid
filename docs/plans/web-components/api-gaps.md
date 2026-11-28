@@ -13,7 +13,32 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 
 ### Records
 
-64. **Previous holders for recent changes (P7).** A "recently broken" strip needs each change's new and previous holders and when it was published, from the record ledger.
+64. **Recent record changes (P1).** "Latest record changes" needs each change's kind (broken, tied, new record), new and previous holders, and when it was published, from the record ledger (`list_ledger`). The `recently_changed` sort alone cannot tell a broken record from a tie.
+66. **Follow doors by size (P7).** `RecordSubscriptionFilter` has no door size, so "follow 3x3 doors" cannot be stored.
+67. **Link records to range queries (P7, P8).** A door record should expose its range query ID, or enough category fields (types, restrictions) to look one up. `records/ranges/door` filters only by orientation, height and depth.
+
+### Tags
+
+65. **Tag descriptions in lists (P11).** `TagSummary` needs `description`; only `TagDetail` has it today.
+
+### Identity
+
+68. **Link Minecraft from the web (A3).** Preview and redeem an in-game `/link` code with consent. Core's link function needs to take an account instead of a Discord user ID (`require_discord_user_id`).
+69. **Protect the last sign-in identity (A3).** Unlinking is blocked only for the last identity of any kind, which can leave a Minecraft-only account that cannot sign in. Block the last identity that can sign in, or return `can_unlink` per identity.
+70. **Merge on link conflict (A3).** When a link callback hits `identity_in_use`, issue a merge ticket; preview and complete the merge by ticket. Completing needs a recent sign-in; `signed_in_at` in `/v1/session` lets the page ask before the 403.
+71. **Browser sessions (A4).** List the caller's sessions (sign-in time, last seen, browser summary) and revoke one or all others.
+72. **Minecraft challenge preview (L2).** `GET` the challenge's player name and UUID, origin, server label, expiry, and whether the account owns the player. Today there is only the `POST` approval.
+
+### Submissions and review
+
+73. **Inferred draft provenance (S2).** Draft responses need an `inferred` flag, the source messages, and the fields the bot could not resolve.
+74. **Edit draft base and rebase (S2).** Edit drafts return their source answers (or a diff), and a stale edit draft can be rebased onto the latest build after a 412.
+75. **Reviewed revision on submissions (S3).** `GET /v1/submissions/{id}` returns the reviewed revision as a `BuildDetail`, with media and schematics. `SubmissionDetail` has only flat `facts`, and `GET /v1/builds/{id}` is 404 while pending.
+76. **Withdraw a submission (S3).** A route that lets the submitter set a pending submission to `cancelled`.
+77. **Review queue filter (M1).** `/v1/vote-sessions` takes a "not voted by me" filter. Remove `GET /v1/submissions/review-queue`, which duplicates it without tallies.
+78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
+79. **Public proposer on tag proposals (X3).** Tag proposals return `created_by_account_id` as an internal integer, against item 54. Return a public proposer summary.
+80. **Claim detail (X4).** `CreditClaimDetail` carries only IDs. Add the claimant, their identities, build titles and current credit owners.
 
 ## Finished
 
@@ -100,7 +125,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 
 ### Submissions
 
-36. **Finalization status.** S3 polls active attempts with `If-None-Match`, backs off while unchanged and pauses in hidden tabs. Use the status read-duration histogram (count and latency by conditional response) and completion-observation latency to decide whether push is warranted.
+36. **Finalization status.** S2 polls active attempts with `If-None-Match`, backs off while unchanged and pauses in hidden tabs. Use the status read-duration histogram (count and latency by conditional response) and completion-observation latency to decide whether push is warranted.
 37. **Draft sharing.** `GET/POST /v1/submissions/drafts/{id}/editors` and `DELETE …/editors/{account_id}` let the owner invite and remove editors by public account ID. Drafts and draft lists carry the viewer's `role`; S2 still needs an editors panel.
 38. **Record preview.** Saved drafts and reviewed submissions expose `/record-preview` under their own detail routes; the draft editor and the review page show it as a "Records" section. A review-session link selects its archived revision. Both compare against current approved builds with publication rules and return missing facts and deltas against current holders.
 
@@ -144,7 +169,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 ### Home and servers
 
 48. **Home data.** P1 makes parallel calls: `records?sort=recently_changed&page_size=6`, `builds?sort=newest&page_size=6`, and `GET /v1/stats` for `{builds, records, creators}`. `builds` and `records` match the default lists' totals. `creators` counts the creators and designers on approved builds, deduplicated by public account where available, otherwise by credited name ID, provider subject or lowercased name, in that order. A per-month record chart can come later, since P1 doesn't show one.
-49. **Server directory.** `GET /v1/minecraft/servers` pages Paper servers with a public profile, oldest first, for P16. Turning on the public profile is the opt-in to being listed. `sponsor_opt_in` only credits the server on builds submitted from it, and it shows here as `sponsor`.
+49. **Server directory.** `GET /v1/minecraft/servers` pages Paper servers with a public profile, oldest first, for the plugin section of `/about` (P14). Turning on the public profile is the opt-in to being listed. `sponsor_opt_in` only credits the server on builds submitted from it, and it shows here as `sponsor`.
 
 ### Cross-cutting
 

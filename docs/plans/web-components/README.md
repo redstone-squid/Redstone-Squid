@@ -170,14 +170,14 @@ were built here, ahead of their phases.
 1. P7 and P8, using existing data, then API 11–14.
 2. P5, needs API 5–6.
 3. P2, P3 and P4, need API 18–20.
-4. P12 and P11, need API 21–22.
-5. P13, needs API 24–25.
+4. P12 and P11, need API 21–22 and 65.
+5. P13 and P17, need API 24–25.
 6. A1 and the header, need API 1 and 3.
 7. A6 and A7, need API 29–31.
-8. S1, S2 and S3, need API 32–36 and 60.
-9. L1 and L2, no API changes needed.
-10. A2–A5.
-11. P9, needs API 15.
-12. M1–M4, need API 8, 10, 37, 39–41.
-13. X1–X8.
-14. P1, P6, P14–P16.
+8. S1, S2 and S3, need API 32–36, 60 and 73–76.
+9. L1 and L2, need API 72.
+10. A2–A5 and A8–A9, need API 68–71.
+11. P9, needs API 15 and 67.
+12. M1–M4, need API 8, 10, 37, 39–41 and 77–78.
+13. X2–X5 before launch; X1, X7 and X8 later.
+14. P1, P6, P14 and P15, need API 64.

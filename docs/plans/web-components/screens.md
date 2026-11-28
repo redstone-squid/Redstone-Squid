@@ -4,256 +4,374 @@ Every screen the site needs to expose squid/core. IDs (P public, A account, S su
 
 Rules that apply to every screen:
 
-- The screen works without JavaScript for reading and navigating.
+- Reading, links, pagination and plain filters work from the server-rendered HTML. Richer interactions may need JavaScript ([web/AGENTS.md](../../../web/AGENTS.md#javascript)).
 - Listing state lives in the URL.
 - Actions that need a signed-in user link to sign-in when the visitor is anonymous.
 - Staff-only actions are never shown to people who cannot perform them.
+- A screen is designed for what users need. When the API lacks something, the screen cites an api-gaps item instead of dropping the need.
+
+Each screen lists only the fields that say something: *Goal*, *Layout* (reading order, wide and phone), *Needs*, *States*, *Actions*, *Data* (endpoints or api-gaps items).
 
 ## Public catalogue
 
 **P1. Home `/`**
-- *Goal:* learn what Squid is and get to something interesting in one click.
-- *Needs:*
-  - Hero with a site-wide search box (`SearchBox`) and scope shortcuts.
-  - Counts: builds, records, creators.
-  - "Recently broken records": the record, the new holder and the previous holder, with time.
-  - "Newly approved builds" as cards.
-  - Entry points to Records by category (door, entrance, extender, utility), the door range explorer, Submit, and the Discord community.
-- *Actions:* search, browse, submit, sign in.
+- *Goal:* see what Squid is and what just happened, then reach a build or record in one click.
+- *Layout:*
+  1. Hero: one sentence on what Squid is, a large `SearchBox` (the header search is hidden here), example queries as chips that open P2, and the counts as one line ("1,204 builds · 380 records · 260 creators"). A "Submit a build" link sits beside the box.
+  2. "Latest record changes": the newest as a `FeaturedBuild`, then four rows and a link to P7. Each row says what happened: broken (new holder over previous holder), tied, or new record, with the deciding number and relative time. This is the site's only before-and-after view; P7 sorts by recent change instead.
+  3. "New builds": six `BuildCard`s (three columns wide, one on phones) and a link to P4.
+  4. Record kinds (door, entrance, extender, utility), each linking to its P7 tab.
+- Header and footer already carry sign-in, Submit and Discord. The range explorer is reached from P7 and P8.
+- *States:* an empty catalogue hides sections 2 and 3. A failed call breaks only its section.
+- *Data:* items 48, 64.
 
-**P2. Search `/search?q=&scope=&sort=&view=&offset=&hide=&open=`**
-- *Goal:* find builds or records matching precise criteria, such as "flush 3x3 doors under 10 ticks".
+**P2. Search `/search?q=&scope=&sort=&view=&offset=`**
+- *Goal:* answer a precise question, such as "flush 3x3 doors under 10 ticks", across builds and records.
+- *Layout:* title with a help link; the query box across the full width; filter chips; scope tabs (all, builds, records) with counts. In the builds and records scopes a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
 - *Needs:*
-  - Query box with field-aware autocomplete and inline query errors (unknown field, bad value) at the error's position.
-  - Scope tabs (all, builds, records, metadata) with a count on each tab.
-  - Active-filter chips parsed from the query, each removable.
-  - A structured filter panel that edits the query string. Fields come from `/v1/search/fields`: range fields get min/max inputs, enum fields get choices.
-  - Sort, total results, and a cards/table toggle (builds scope).
-  - Records scope: a table whose metric columns come from the fields, with expandable rows grouped by build (`group_by_build`).
-  - Each result shows its matched text highlighted.
-- *Actions:* refine, sort, switch view, show or hide columns, page, open a result, and "Notify me about new records matching this" (`record_filter` subscription), plus copy link.
-- *Empty state:* echo the query, list broadening suggestions (remove a filter, switch scope), and link to help.
+  - Autocomplete while typing (JS). A rejected query shows its message under the box, marked at `context.position`, with each suggestion as a link that applies it.
+  - Chips come from `filters`; each links to its `without` query.
+  - The all scope groups by build (`group_by_build`): a build and its matching records are one card ("Holds 3 matching records"). Tag and creator hits are a "Did you mean" row linking to P12 and P17, not a tab: they are lookups, not results.
+  - A curated panel, not one control per field; rare fields are what the query language is for. Builds: kind, door opening size, opening time and build width as ranges with histograms, restrictions and types, version, creator. Records: kind, criterion, version scope (all-time default), restrictions and types, door size. Controls write query clauses; the histogram ranges use `*_min`/`*_max`.
+  - Sort: relevance when the query has free text, otherwise newest, plus the scope's sortable fields.
+  - Builds: cards, or a table with fixed columns. Records: a table with `metric` columns and the title pinned. No column hiding.
+  - Build and tag hits highlight matched text. "Download results" (CSV, JSON) in the toolbar.
+- *States:* a blank query in the all scope shows example queries and a link to P3; in builds or records scope it lists everything. A tab whose count is null shows no count. No results: echo the query, and offer removing the last chip, the all scope, and P3.
+- No "Notify me about matching records": a `record_filter` subscription stores kinds, criteria, version scopes and tags, not an arbitrary query. P7 and P12 offer following.
+- *Data:* `/v1/search` (`counts`, `distributions`), `/fields`, `/suggest`, `/export`; `/v1/tags?kind=` for tag pickers; item 61 for tag hits.
 
 **P3. Search help `/search/help`**
-- *Goal:* learn the query language.
-- *Needs:* syntax overview (text, phrases, `field:value`, ranges, `and`/`or`/`not`, units), and a field reference generated from the fields endpoint: name, aliases, type, unit, scopes, whether it can be sorted, and example values. Each example is a clickable search.
+- *Goal:* write a first query, then look up a field.
+- *Needs:*
+  - Recipes first: about eight common questions as runnable queries. Most people edit an example instead of reading grammar.
+  - Syntax: words and `"phrases"`, `field:value`, `<`/`>=` comparisons, `[3 TO 5]` ranges, comma alternatives, `AND`/`OR`/`NOT`, parentheses, and units (`gt`, `s`, blocks).
+  - Field reference by `group`: label, aliases, type and unit, scopes, sortable, and examples as links. Tag-backed fields link to P12 instead of repeating the definition.
+- *Data:* item 18.
 
-**P4. Builds `/builds`**
-- *Goal:* browse the catalogue without writing a query.
-- This is the same component as P2 with `scope=builds` preset and a curated filter panel: category, version, size, timings, restriction and pattern tags, creator.
-- Cards by default, table toggle.
-- Sorts: newest, recently updated, fastest opening, smallest.
+**P4. Builds `/builds?q=&sort=&view=&offset=`**
+- *Goal:* browse every build with filters instead of a query.
+- P2's builds scope at its own address, opening on a blank query sorted newest. The header's Builds link, the header search and P2's Builds tab all go here. Only the unfiltered first page is indexed.
+- *Data:* `/v1/search?scope=builds`; a blank query matches everything.
 
 **P5. Build detail `/builds/[id]`**
-- *Goal:* understand a build and decide whether to use or download it, or who made it.
+- *Goal:* decide whether this build is worth using, then get it.
+- *Layout:*
+  1. Header: title and subtitle, creators, category, a "Holds N records" badge that jumps to the records, and the edit button.
+  2. Wide screens: media on the left; on the right, headline numbers, the download, and current records. Phones stack them in that order, so the download stays near the top.
+  3. Full width below: description, specifications, the "More" disclosures, and a footer line.
 - *Needs:*
-  - Door-rules title and subtitle, with category and status badges.
-  - Media gallery: images, videos, and the schematic render.
-  - Key stats: dimensions, door/opening size, opening and closing times (visible and true), extension length and time for extenders.
-  - Credits grouped by role, linking to creators.
-  - Versions it works in, shown as a range or a list, with an "up to date" badge.
-  - Tags grouped by kind (restrictions, patterns, showcase), each linking to its tag page.
-  - **Records this build holds, now and previously.**
-  - For expandable doors, the door expansion (parameters, branches, timings) inside a disclosure.
-  - Description, world downloads, and the sponsor server.
-  - Schematics: download, format, size, block count, license, and block composition.
-  - Render and video generation with job status.
-  - "Last edited" with a link to history.
-- *Actions:*
-  - Everyone: download a schematic, copy link, share.
-  - Signed-in users: follow the creators, and suggest a correction (opens a draft prefilled from the build).
-  - Owners and staff: edit the build.
-  - Staff on a pending build: vote, approve, reject.
-- Reviewers and submitters open unpublished work at `/submissions/[id]`.
-- *Related links:* records held, versions, history (edits).
-- *Primary action:* staff on a pending build: vote; owners and staff: edit; everyone else: download.
+  - Media: the render, images, and the 3D viewer when a primary schematic is published. External videos are thumbnail links.
+  - Headline numbers: opening and closing times (and visible times for doors), extension and retraction for extenders, size, and volume.
+  - Download: the primary schematic's format, file size and license. Other schematics and world downloads are listed under it.
+  - Records: current records with their deciding number. A record held in both version scopes appears once. Former records go under a "Previously held (N)" disclosure.
+  - Specifications: versions as written (no "up to date" badge, since version data is too sparse), orientation, tags linking to P12, and credits other than creators.
+  - "More" disclosures: the door expansion for expandable doors, and block composition (chart 3).
+  - Footer line: submitted, approved, and "last edited *date* by *name*", which links to P6. A sponsor shows here as "Submitted from *server*" with a copyable address.
+- *States:*
+  - Pending or rejected: `builds/{id}` answers 404. For a signed-in viewer the page tries `submissions/{id}` and redirects to S3 if that succeeds; otherwise it is a 404. Notification links keep working and pending builds stay hidden.
+  - No media: the facts span the width.
+- *Actions:* download (primary), share (copies the link; one action, not two). Edit and "Suggest a correction" are one button labelled by `viewer.edit_mode` that posts to M4; it is primary for owners and staff. Anonymous visitors get "Suggest a correction", which links to sign-in.
+- Not here: following creators (P13), voting (S3), and render or video generation. Previews are automatic, and videos are private per-account files, so they belong in a signed-in tool.
+- *Data:* `builds/{id}` (items 7, 59), `builds/{id}/schematics` (item 42).
 
 **P6. Build history `/builds/[id]/history`**
-- *Goal:* see what changed, when, and by whom.
-- *Needs:* a timeline of edits with actor, time, operation kind, and per-field before/after diffs (labels, not column names). Paginated.
+- *Goal:* find out who changed what, and when.
+- *Layout:* a back link to P5, then revisions newest first. Each shows the actor, time and kind, then each changed field as label, before and after. Long values collapse into a disclosure.
+- A separate route rather than a drawer: it paginates, works without JavaScript, and is rarely visited. P5 links it only from the "last edited" line.
+- *States:* the first revision reads "Published" with no diff. Hidden actors show as "a member", and system edits name the system.
+- *Data:* `builds/{id}/history` (item 8).
 
-**P7. Records `/records`**
-- *Goal:* browse what records exist, who holds them, and what changed lately. Precise questions belong to P2.
+**P7. Records `/records?kind=&size=&tag=&sort=&offset=`**
+- *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
+- *Layout:*
+  1. Build-kind tabs with category counts.
+  2. A filter row of plain GET controls: opening size (doors, with counts), tags, and sort.
+  3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
+  4. Pagination.
 - *Needs:*
-  - One row per category, with a cell per criterion: the holder, the deciding number, and since when. Cells link to P8; category names are not links for now. Criteria a category lacks stay empty, and the compound criteria appear only where they exist. Rows become cards on narrow screens.
-  - A version scope switch, defaulting to all-time, because too few builds list their supported versions for up-to-date standings to be useful.
-  - Build kind tabs with counts, tag filters, and a size picker for doors. Sort by name or recently changed.
-  - A "recently broken" strip: the record, new and previous holder, and when.
-  - Unresolved records show a quiet badge; status filtering and freshness belong to X7. Retired records stay in P2.
-- *Actions:* follow records matching the filters (`record_filter` subscription), open the filters in search.
+  - A cell shows the holder, the deciding number and the year held since, and links to P8. Co-holders appear as "+1". Unresolved records get a quiet marker with an explanation; status filtering belongs to X7.
+  - Door rows link to P9 ("All widths") when a range query exists.
+  - Sorts: catalogue order, which follows the rules, and recently changed.
+- Always all-time: too few builds list supported versions for up-to-date standings to be useful. Up-to-date records stay reachable from P8's siblings and P2, and retired records from P2.
+- *Actions:* follow these filters (signed in), and "Search these", which opens P2.
+- *Data:* `records/categories`; items 66 (follow by door size) and 67 (range query link).
 
-**P8. Record detail `/records/[id]`**
-- *Goal:* who holds this record, by how much, since when, and how did it get here.
+**P8. Record detail `/records/[id]-[slug]`**
+- *Goal:* find out who holds this record, with what number and since when, and whether that could change.
+- *Layout:*
+  1. Header: title and subtitle, kind, version scope, and a quiet freshness line.
+  2. Sibling tabs: one per criterion, each followed by its up-to-date variant.
+  3. The holder: one featured card with large numbers and "since *date*". Co-holders form a grid with a sentence saying why they share the record (identical completion dates, or none supplied).
+  4. Below: tied builds (same numbers, completed later), "Could change" (contenders with their missing facts named), then history.
 - *Needs:*
-  - Title and subtitle, criterion, kind, version scope, and resolution status, with a plain-language explanation of unresolved or no-candidate.
-  - Holders and co-holders as cards with their metric values.
-  - Freshness (computed or last checked, refresh pending).
-  - Holder history: a timeline plus a progression chart.
-  - Sibling records: the same category with a different criterion or version scope, shown as a switcher.
-  - Door evidence, in a disclosure.
-- *Actions:* follow this record (subscription), open the holder, open the range explorer for this category.
-- *Related links:* holders, past holders, related records (same category, other criteria or versions).
-- *Primary action:* follow.
+  - History: a timeline of holder periods. For fastest and smallest criteria with three or more periods, a step chart (chart 2) sits above the timeline, captioned that values are each holder's current measurement (item 13).
+  - Door evidence: a "How this was evaluated" disclosure, shown only when an expandable door's configuration decided the result.
+  - Door records link to P9 when a matching range query exists.
+- *States:*
+  - Unresolved: a notice says N builds could take the record and links to the contenders.
+  - Retired: no holder card; the header says who held it last and until when.
+  - Hidden holder: an empty state.
+  - Stale slug: redirect to the current one.
+- *Actions:* follow (primary, signed in), share. Staff: inspect the computation and recompute (item 46).
+- *Data:* `records/{id}` (items 12–14, 59), item 67.
 
-**P9. Door range explorer `/records/ranges`, `/records/ranges/[queryId]`, `/records/ranges/[queryId]/at/[width]`**
-- *Goal:* for a door category (orientation, types, restrictions, height, depth, version), see the smallest record at every width.
-- *Needs:*
-  - A category form using named tags, not IDs.
-  - A range chart: width against record size, segmented by holder region.
-  - A table of the same data.
-  - Analysis status (exact, unsupported, limit exceeded, timed out) and freshness.
-  - The per-width point page shows the holder configurations.
-- *Actions:* change category, select a width, open a holder, share the link. Staff can refresh.
+**P9. Door range explorer `/records/ranges`, `/records/ranges/[queryId]?width=`**
+- *Goal:* for a door category with fixed height and depth, find the smallest build at a given width, or at every width.
+- Two routes: a per-width page would show the query page with one row expanded, so it is `?width=`. It stays separate from P8 because a record covers one opening size, while a range also covers widths that have no record.
+- *Layout of `/records/ranges`:* a category form (orientation, types and restrictions by name, height, depth, version) above the registered queries that match it. Submitting opens the matching query. If none matches, a live lookup runs on the page, marked "Live, not published", and staff can register it.
+- *Layout of `/records/ranges/[queryId]`:*
+  1. Header: labels, version, analysis status and freshness.
+  2. A width box.
+  3. A table of regions, each with its widths in words ("odd widths from 5") and the holder. The selected width's row expands to the holder's configuration, with build and branch.
+  4. A band chart (chart 1), beside the table on wide screens and below it on phones. Regions carry no size, so it shows who holds which widths, not a size curve. Above about 20 regions the chart moves into a disclosure.
+- *States:* an analysis that is not exact shows its status and diagnostic with no regions. Unresolved or candidate-less regions say so in words. A width outside the bounds says so.
+- *Actions:* look up a width, open a holder, share. Staff can refresh or register.
+- *Data:* item 15, `records/ranges/door/{id}`, `…/at/{width}`, `records/lookup/door/ranges`, option sources (item 16).
 
-**P11. Tags `/tags`**
-- *Goal:* look up what a restriction or pattern means.
-- *Needs:* a glossary grouped by kind, with a filter box. Each entry shows name, aliases, unit, and build and record counts, and links to P12.
+**P11. Tags `/tags?kind=`**
+- *Goal:* look up what a restriction, type or showcase tag means.
+- *Layout:* filter box and kind tabs, then an alphabetical list, two columns wide. A kind fits on one page.
+- *Needs:* name, aliases, the definition when written, build count, and record count for restrictions and types. Showcase tags are marked as community tags. The filter narrows as you type, or submits `q` without JS.
+- *Data:* items 21, 65. Content: only four tags have descriptions, and every door tag's `rules_anchor` points at the top of the door rules, so definitions and anchors need writing.
 
 **P12. Tag `/tags/[slug]`**
-- *Goal:* understand a tag and see where it is used.
-- *Needs:* name, kind, authority (official or user), description, aliases, unit or value type, and a link to the door-rules section. Below that, builds with the tag (cards or table, paginated) and records that involve it.
-- *Actions:* search with this tag, and follow new records with this tag.
-- *Related links:* builds, records.
-- *Primary action:* search with this tag.
+- *Goal:* understand one tag and jump to where it is used.
+- *Needs:*
+  - Description, aliases, opposite names, unit for valued tags, and the door-rules link, which stands in for a missing description.
+  - Previews, side by side when wide: the six newest builds and up to ten records, each ending in "See all *n*" to P4 or P2 with `tag:"name"`. No paginated list of its own.
+- *Actions:* search with this tag (primary); follow new records with it (not for showcase tags, which define no record). Staff: add a restriction alias (item 23).
+- *Data:* items 11, 21, 22, 59.
 
-**P13. Creator `/creators/[name]`**
-- *Goal:* see a creator's body of work.
-- *Needs:* display name, avatar, pronouns, bio, links, public identities, joined date and aliases. Stats: builds, records currently held, records ever held. Records held, and builds as cards or table.
-- *Actions:*
-  - Signed-in users: follow the creator.
-  - Unclaimed alias: "Is this you? Claim this name", with an explanation of how claiming works.
-  - The owner viewing their own page: edit profile.
-- A hidden profile renders the alias's builds only. A merged creator redirects.
-- *Related links:* builds, records held, past records.
-- *Primary action:* owner: edit profile; unclaimed alias: claim; everyone else: follow.
+**P13. Creator `/accounts/[id]`**
+- *Goal:* see what a person has built and what records they hold.
+- *Layout:*
+  1. Header: avatar, name, pronouns, and a stat line ("14 builds · holds 6 records · 23 all-time"). Follow or edit profile at the right.
+  2. Bio, links, public identities, and "also credited as …" links to P17. Beside the header on wide screens, below it on phones.
+  3. Current records as a compact list of links.
+  4. Builds as cards, newest first, with a table toggle.
+- No builds-per-year chart (most creators have a handful of builds) and no past-records list (only a count exists, which the stat line shows).
+- *States:* a hidden profile shows its first credited name, the stat line and builds. A merged account redirects to the account it merged into.
+- *Actions:* follow (primary), edit profile (primary for the owner, links to A2). Staff: "Clear profile" (X5).
+- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59).
 
-**P14. Content pages: `/about`, `/rules` (door rules), `/privacy` (Privacy Policy), `/terms` (Terms of Service)**
-- *Needs:* long-form prose with a table of contents and anchored headings.
+**P17. Credited name `/creators/[name]`**
+- *Goal:* see the builds credited under a name, and claim them if they are yours.
+- Build cards link here for credits with no account. If every credit belongs to one visible account, redirect to that account's P13. Follows target accounts, so this page has no follow.
+- *Layout:* the name, a stat line, and build cards. A card whose credit links to an account says so.
+- *Actions:* "Is this you?" (primary while unlinked credits remain; anonymous visitors go to sign-in). It opens a checklist of unlinked builds, explaining that staff review claims and later builds are unaffected. After submitting, the claim shows as pending.
+- *Data:* `creator-aliases/lookup`, `/summary`, `builds?creator_name_id=`, claims (items 24–26).
 
-**P15. System pages: 404, 503, `/offline`**
-- *Needs:* explanation, a way back, and search.
+**P14. Content pages: `/about`, `/rules`, `/privacy`, `/terms`**
+- `/about`: what Squid is, how records work, the four ways to submit (web, Discord bot, CLI, Minecraft plugin) and the community. The plugin part lists servers with a public profile (name, copyable address, description, website), only when any exist; S1's plugin hint links there (item 49). This replaces a sponsors page, which an unlaunched site would leave empty.
+- `/rules`: `docs/door-rules.md`, cleaned of Google Docs artifacts, with a table of contents. Heading IDs are a contract, because tags store `rules_anchor` links into them.
+- `/privacy` comes from the API in the request language; `/terms` is static prose still to be written.
+- Every heading has an anchor link.
 
-**P16. Sponsors `/sponsors`** (optional)
-- *Goal:* find servers that host the catalogue plugin.
-- *Needs:* server name, address with a copy button, description, website.
+**P15. System pages: errors and `/offline`**
+- One error page with copy per status (401, 403, 404, 429, 500, 503) and a link home.
+- 404 adds a search box. 500 shows the API's error reference (`instance`) for bug reports. 503 shows `Retry-After` and no search, since search needs the API.
+- `/offline` is precached and cannot call the API, so it offers only retry.
 
 ## Account (signed in)
 
-**A1. Sign in `/sign-in?redirect_to=`**
+Settings is a set of short pages under `/settings` sharing an `AccountNav`: a side list on wide screens, a scrolling row of links under the page header on phones. Each section posts its own form. Pages: Profile, Connections, Notifications, Sign-ins and devices, Servers (listed once the user has one), Account. Sign-out stays in the header menu.
+
+**A1. Sign in `/sign-in?redirect_to=&reauth=`**
 - *Goal:* authenticate, then return to what the user was doing.
-- *Needs:* a provider button (Discord) and a one-line explanation of what is stored. Terms and Privacy Policy links appear before the provider button. Errors returned from the OAuth callback are shown inline.
+- *Needs:* one button per provider (Discord today), with the Terms and Privacy Policy links above it. OAuth callback errors (`cancelled`, `invalid_state`, `provider_unavailable`) show inline.
+- *States:* signed-in visitors are redirected to `redirect_to`, except with `reauth=1`, which A3 and A9 send when an action needs a sign-in from the last ten minutes. That page says why it is asking.
+- *Data:* items 60, 61.
 
-**A2. Profile `/account`**
-- *Goal:* control the public profile.
-- *Needs:* display name, pronouns, bio with a character count, links as a repeatable label/URL list, an avatar chosen from linked identities, and a "Hide my profile" switch. A preview link to P13.
-
-**A3. Connections `/account/connections`**
-- *Goal:* manage linked Discord, Java and Bedrock identities.
+**A2. Profile `/settings`**
+- *Goal:* control what the public creator page shows.
 - *Needs:*
-  - Identity list with provider, name, verified date, and a public/private switch.
-  - Unlink, with a confirm.
-  - "Link Minecraft", which explains the in-game flow and links to L2.
-  - Minecraft name refresh, with its result: renamed, claimed alias, contested alias, or pending claim.
-  - **Merge accounts**: generate a code on one account, enter it on the other, preview what moves (aliases, identities, build count), then confirm.
+  - Display name, pronouns, and bio, each with its limit (64, 40, 500) and a count on the bio.
+  - Up to 10 label/URL links. With JS, rows are added and removed in place; without it, the form always ends in one blank row.
+  - An avatar picked from the linked identities.
+  - "Hide my profile", explaining that credits keep the printed name but stop linking to the account.
+  - A "View public page" link, and the user's name claims with their status (claims are made on P17).
+- *States:* a 412 (the profile changed in Discord meanwhile) reloads the current values with a notice.
+- *Data:* `GET /v1/accounts/me`, `PATCH /v1/accounts/me/profile` with the account ETag, `GET /v1/accounts/me/claims` (items 26, 51).
 
-**A4. Devices and servers `/account/devices`**
-- *Goal:* see and revoke everything that can act as the user.
+**A3. Connections `/settings/connections`**
+- *Goal:* manage which Discord and Minecraft accounts are this account.
 - *Needs:*
-  - CLI devices: label, fingerprint, created, last used, revoke.
-  - Minecraft grants: origin, server, expiry, revoke.
-  - Paper server installations: label, sponsor profile, created and rotated dates, with create, rotate secret, edit sponsor profile, and revoke. The secret is shown once.
-  - Sign out.
+  - Identities grouped by provider: avatar, name, linked date, and a "Show on profile" switch. Java rows add "Refresh name"; its result is renamed, alias kept, alias contested (sent to staff), or claim pending.
+  - Under Discord, the build indexing switch.
+  - "Link another Discord account" (OAuth).
+  - "Link Minecraft Java": run `/link` on the community server, enter the code, check the player name and UUID, agree to what is stored, confirm (item 68).
+  - Unlink, with a confirm. Bedrock identities are listed, but there is no web flow to link one.
+- *States:*
+  - The last Discord identity cannot be unlinked, because Discord is the only sign-in provider (item 69).
+  - When an identity being linked already belongs to another account, the page offers to merge that account into this one. Linking proved control, the same proof as signing in, so there is no code to copy between sessions. The preview lists the names, identities and build count that move, and says the other profile is deleted. Confirming is typed and needs a recent sign-in (item 70). Merge codes remain for the bot and CLI.
+- *Data:* `/v1/accounts/me/identities`, `POST /v1/auth/discord/link`, `POST /v1/accounts/{id}/minecraft/refresh`, `PUT /v1/accounts/me/discord-build-indexing`, items 68–70.
 
-**A5. My Submissions `/me/submissions` and My Builds `/me/builds`**
-- My Submissions tracks new builds and proposed edits by submitter. Each row opens the submitted details and review outcome.
-- My Builds lists published work by credit, including submissions by other people. Each row shows the caller’s roles and opens the public build.
+**A4. Sign-ins and devices `/settings/security`**
+- *Goal:* see everything that can act as the user, and revoke any of it.
+- *Needs:*
+  - Browser sessions: "this browser", then the others with sign-in time, last seen, and a browser summary. Sign out one, or all others (item 71).
+  - CLI devices: label, fingerprint, created, last used, revoke. An empty list shows the CLI's login command.
+  - Minecraft grants: Paper server label or "Fabric mod", issued, expiry, revoke.
+- *Data:* `GET/DELETE /v1/cli/auth/devices`, `GET/DELETE /v1/minecraft/auth/grants` (item 57), item 71.
 
-**A6. Notifications `/notifications`**
+**A5. My builds `/me/builds?tab=submitted|credited`**
+- One page with two tabs, since an approved submission appears in both lists.
+- *Submitted* (default): new builds and proposed edits by this user, any status, with a status filter. Rows show title, new build or "edit of *X*", submitted date, and status; rejected rows show the outcome. Rows open S3. A line above the list links to open drafts (S1).
+- *Credited:* published builds that credit the account, including credits on hidden identities and builds other people submitted, with the user's roles. Rows open P5.
+- *Data:* `GET /v1/submissions?status=`, `GET /v1/accounts/me/builds` (item 6).
+
+**A6. Notifications `/notifications?unread=`**
 - *Goal:* catch up on what happened.
-- *Needs:* inbox with an unread filter and unread count. Each item has a typed summary ("Your door *X* now holds 2 records"), a time, and a link. Mark read or unread, and mark all read. The empty state explains how to follow things.
-
-**A7. Notification settings `/account/notifications`**
-- *Goal:* choose channels and subscriptions.
 - *Needs:*
-  - Web inbox and Discord DM switches, and a "DMs suspended" warning with a fix.
-  - The subscription list with readable subjects: creator name, record title, or a filter summary. Each can be removed.
+  - All and Unread tabs with the unread count, which also badges the header bell.
+  - Each item: a kind icon, a summary ("Your door *X* now holds 2 records"), time, and its link. Opening an item marks it read. Each item toggles read and unread; "Mark all read" leaves alone items that arrived after the page loaded.
+  - A link to A7. If DMs are suspended, a notice links there too.
+- *Empty state:* says what notifies the user automatically and how to follow creators, records and searches.
+- *Data:* items 29, 30, 58.
 
-## Submissions
-
-**S1. Submit `/drafts`**
-- *Goal:* start or resume a submission.
+**A7. Notification settings `/settings/notifications`**
+- *Goal:* choose where notifications go and what the user follows.
 - *Needs:*
-  - Category picker as large choice cards with a short description each.
-  - "Your drafts": title or "Untitled", category, status, last edited, expiry warning, completeness.
-  - "Needs your review": drafts the bot inferred from Discord messages (correction inbox).
-  - A CLI and plugin hint.
-- *Actions:* start, resume, discard.
+  - The inbox is always on. One switch also sends notifications to Discord DMs.
+  - What is sent without following anything: review outcomes, records the user's builds gain or lose, drafts shared with the user, and, for staff, new submissions.
+  - Following, grouped as creators, records and record filters. Each shows its label linked to the subject, or the filter summary, and can be unfollowed with undo. Paginated.
+- *States:* DMs suspended (the bot could not deliver): explain how to allow DMs from server members, then turn the switch back on, which clears the suspension.
+- *Data:* `/v1/accounts/me/notifications/preferences` and `…/subscriptions` (item 31).
 
-**S2. Draft editor `/drafts/[draftId]`**
-- *Goal:* complete a submission confidently, without losing work.
+**A8. Servers `/settings/servers`**
+- *Goal:* run the Squid plugin on a Paper server.
 - *Needs:*
-  - A schema-driven form: sections, conditional fields, repeatable fields, credits and showcase-tag editors, duration fields with units, and choice fields fed by option sources.
-  - Autosave with a visible `SaveStatus`.
-  - Field-level problems shown live, and section navigation with completeness per section.
-  - Media uploads with processing status and limits.
-  - Schematic upload; its measurements become one-click "Use these values" suggestions.
-  - Supplied files.
-  - When the manifest is upgraded, a notice with "Update form".
-  - Expiry notice.
-  - Submit panel: an error summary, the records this build would hold, share or miss (a record preview), then finalize.
-- *Actions:* edit, upload, remove (with undo), choose the primary schematic, submit, discard the draft.
+  - Each server: label, created and rotated dates, listing status. Edit its public profile (name, address, description, website, "List on the About page", "Credit this server on builds submitted from it"), rotate the secret, or revoke it.
+  - "Add a server" asks for a label, then shows the secret once with a copyable config snippet. Without JS the POST response renders the secret instead of redirecting, so it never appears in a URL.
+- *States:* rotating or revoking ends the old secret at once. Revoking also ends every grant issued through that server, and the confirm says so.
+- *Data:* `/v1/minecraft/auth/paper/installations` (item 49).
 
-**S3. Submission status `/drafts/[draftId]/status`**
-- *Goal:* know what happens after submitting.
-- *Needs:* attempt status as steps (queued, processing, needs attention, completed). Issues link back to their fields. When complete, a link to the build. Once the build is pending, the submission page shows vote progress and the records it would change.
+**A9. Account `/settings/account`**
+- *Goal:* account-wide preferences, a copy of the user's data, and deletion.
+- *Needs:*
+  - Catalogue title convention.
+  - Download my data as JSON or zipped CSV (plain links).
+  - Delete account: what is erased and what stays, a choice to keep the user's credits as plain names or remove them, a suggestion to download first, and typed confirmation.
+- *States:* deletion is blocked while submissions or votes the user opened are pending; show the counts with a link to A5. If the sign-in is too old, "Sign in again" (A1 `reauth`) returns here. After deletion the user lands on P1, signed out, with a notice.
+- *Data:* item 28, `/v1/title-baseline`.
 
 ## Device link flows
 
+L1 and L2 share one approval component: enter a code (prefilled from `?code=`), preview, approve, done. They keep separate routes because the codes come from different systems.
+
 **L1. CLI link `/cli/link?code=`**
-- *Goal:* approve a CLI device safely.
-- *Needs:* the code entry (prefilled from the URL), then a preview of device label, fingerprint and expiry with a warning to approve only devices the user started, then approve, then done.
+- *Goal:* approve a CLI device the user started.
+- *Needs:* a preview of the device label, fingerprint and expiry. The client chooses the label, so the page says to approve only if the user just ran the login command. The done step says to return to the terminal.
+- *States:* unknown or expired code, too many attempts, already approved.
+- *Data:* `GET/POST /v1/cli/auth/enrollments/approval`.
 
 **L2. Minecraft link `/minecraft/link?code=`**
-- Same flow as L1. The preview shows the Java UUID or player name, the origin (Paper or Fabric), and the server.
+- *Goal:* let a Paper server or the Fabric mod act for the user's linked Java account.
+- *Needs:* a preview of the player name and UUID, the origin, and the server label for Paper.
+- *States:* the player is not linked to this account: explain, and link to A3. Approval cannot link the player itself, because the Fabric mod's UUID is not verified.
+- *Data:* `POST /v1/minecraft/auth/challenges/approval`, item 72.
+
+## Submissions
+
+A submission has two addresses: `/drafts/[draftId]` while it can be edited, and `/submissions/[id]` from submission onwards. A submitted draft's URL redirects to the submission, or to the build for an edit that published directly. Finalization progress is a state of the draft page, not a route.
+
+**S1. Submit `/drafts`**
+- *Goal:* start a submission or resume one.
+- *Layout:* "Needs your attention", then "Continue", then "Start a new submission" (category cards from the manifest, two columns on wide screens). A footer says that drafts from the CLI, the plugins and Discord build-log posts appear here too, and links to A5 and the plugin section of `/about`. With no drafts, only the cards show.
+- *Needs:* each draft row shows title or "Untitled door", category, origin, "Edit of *Build*" or "Shared with you", required fields filled (`3 of 9`), issue count, last edited, and expiry within 24 h. Attention rows say what blocks them ("Opening time missing"); most are Discord posts that could not be submitted automatically.
+- *States:* at the 10-draft limit the cards are disabled and a notice says why. Anonymous visitors get cards that link to sign-in.
+- *Actions:* start (each card is a POST form that creates the draft and redirects), resume, discard (owner only, with a confirm).
+- *Data:* `GET`/`POST /v1/submissions/drafts` (items 32, 37), `form/current`.
+
+**S2. Draft editor `/drafts/[draftId]`**
+- *Goal:* finish a submission without losing work, and see exactly what blocks it.
+- *Layout:* on wide screens, three columns: a sticky section nav with completeness per section, the form, and a sticky submit panel. On medium screens the nav becomes a "Jump to section" menu and the panel moves below the form. On phones a sticky bottom bar holds `SaveStatus` and Submit.
+- *Reading order:* header (title, category, origin, `SaveStatus`, Share), notices, **Schematic** first so its measurements can fill fields, the manifest sections, Media, then files from the Discord post (inferred drafts only).
+- *Needs:*
+  - `FormRenderer` over the draft's manifest revision, autosaving through `draft-sync.ts`. Out-of-bounds values stay in the form, unsaved, with an error (item 33). The category is fixed; another category needs a new draft. A new showcase tag becomes a proposal (X3).
+  - Schematic measurements appear as "Use 5 wide" chips beside their fields. Pick the primary schematic. Media shows processing status and limits (item 35).
+  - Inferred drafts: an "AI-filled from your Discord post" notice quoting the source messages with jump links, and markers on the fields the bot could not resolve. Post attachments are listed as missing, registered or discarded; the user can re-upload, discard, or take a file from a sibling draft (item 73).
+  - A Share dialog for the owner: editors, with a creator picker (item 37).
+  - Submit panel: required fields still missing (as links), the last attempt's issues as an `ErrorSummary`, and the record preview of the saved revision with the facts it still lacks (item 38).
+- *Edit drafts* (from M4): the header reads "Editing *Build*", and a notice says whether changes publish, partly need review, or all go to review. The panel shows a `Diff` of the changed fields instead of the record preview (item 74). Schematic, Media and credits are hidden, because edit drafts carry public answers only.
+- *States:*
+  - Submitting: the form turns read-only and the panel shows a polled `StepFlow` (item 36). On success it redirects to S3, or to P5 with a notice.
+  - Needs attention: the form unlocks and issues link to their fields. `retry_exhausted` and `sponsor_unavailable` offer "Try again".
+  - Manifest upgraded: "Update form", never applied automatically.
+  - Expiring within 24 h: a warning. Once expired the API refuses the draft, so the page links to S1.
+  - Edit conflict (412 with `changes`): a `Diff` of the other change and "Start again from the latest version" (item 74).
+- *Primary action:* "Submit", "Publish changes" or "Submit changes for review".
+- *Data:* `/v1/submissions/drafts/{id}` and its subroutes (items 32–38, 50, 51, 53, 73, 74).
+
+**S3. Submission `/submissions/[id]`**
+- *Goal:* one page from review to outcome, for the submitter and for reviewers.
+- *Layout:* header (title, new build or edit, status, date), an outcome notice (published with a link, rejected with feedback, stale), then the content beside the sticky review panel (M2). On phones M2 follows the header, so reviewers don't scroll past the build to vote.
+- *Content:* a new build shows the P5 body, then the records approval would change. An edit shows a base-to-proposed `Diff` first, then a link to the live build, then records. If reviewers changed a new build, a "Changed since submission" diff appears too.
+- *States:* `stale` means the build changed under the edit, so offer "Start a new edit".
+- *Actions:* the submitter can withdraw while pending (item 76).
+- *Data:* `GET /v1/submissions/{id}` and `/record-preview` (items 6, 38, 75), the vote session.
 
 ## Moderation (permission-gated)
 
-**M1. Review queue `/review`**
-- *Goal:* process pending builds and correction proposals.
-- *Needs:* a table of pending builds with title, category, submitter, submitted date, vote tallies against pass and fail thresholds, and my vote. A second tab holds correction proposals with source, build, expiry and change count. Filters and sort.
+**M1. Review queue `/review?tab=builds|attention|corrections|tags|claims`**
+- *Goal:* every queue waiting on staff, in one place, oldest first.
+- *Layout:* tabs with counts, each shown only with its permission. Each tab is a `DataTable`, cards on phones. The tab, filters and page live in the URL.
+- *Tabs:*
+  - **Builds:** title linking to S3, new or edit, category, submitter, time waited, a tally bar with pass and fail marks, and my vote, with a "not voted by me" filter (items 39, 77).
+  - **Needs attention:** other people's drafts stuck in `needs_attention`, mostly from Discord intake. They open in S2 with staff access. The account menu's "Correction inbox" points here.
+  - **Corrections:** source, matched build or "Unmatched", change count, and expiry. They open M3.
+  - **Tags** (X3) and **Claims** (X4).
+- *Data:* `/v1/vote-sessions`, `/v1/submissions/inbox`, `/v1/submissions/revisions`.
 
-**M2. Review submission `/submissions/[id]`**
-- *Goal:* decide on one build.
-- *Needs:* the P5 content and the records approval would change, plus a vote panel (options, my vote, tallies, thresholds) and edit access. Approve and reject are shown only if the user has those permissions.
+**M2. Review panel (on S3)**
+- *Needs:* a weighted tally against the thresholds plus raw counts per option, the options with their multipliers ("Approve ×2"), my vote and weight, and clear vote. Approve and Reject appear only with `can_approve`/`can_reject`. Reject requires feedback, which the submitter sees.
+- *States:* an ineligible viewer sees the tallies and why ("Weight comes from your Discord roles"). Once decided, including by threshold or from Discord, the panel shows the outcome. A decision on a moved revision (409) asks for a reload.
+- *Actions:* votes are optimistic; decisions are plain POST forms, never optimistic.
+- Reviewers cannot amend a pending build, since edit drafts need an approved build: they approve and then edit, or reject with feedback.
+- *Data:* item 40, `POST /v1/submissions/{id}/decision`.
 
 **M3. Correction proposal `/review/corrections/[id]`**
-- *Goal:* accept or reject an inferred correction.
-- *Needs:* the source message evidence, the matched build (with a change-match picker), and a before/after diff per field. Approve, and an expiry notice.
+- *Goal:* apply a correction the bot inferred from an edited Discord build-log post.
+- Staff reach it from M1; the build's submitter and the requester open it from the Discord link.
+- *Layout:* on wide screens, the source message beside the proposed change; on phones the evidence comes first.
+- *Needs:* the source message, the matched build with a picker of builds linked to the same message (item 78), a labelled per-field `Diff`, and the expiry. Proposals lapse after 7 days, so there is no reject.
+- *States:* if the build or the resolved facts changed since matching, offer "Review again" (re-match). Once applied, a receipt links to P6.
+- *Primary action:* apply.
+- *Data:* `/v1/submissions/revisions/{id}`, `/match`, `/approve`.
 
-**M4. Edit build `/builds/[id]/edit`**
-- *Goal:* fix a build.
-- *Needs:* the same form renderer as S2, prefilled; a conflict warning if someone else edited; a reason or summary for the change. On save, go to P5 with a success notice.
+**M4. Edit build (POST `/builds/[id]/edit`)**
+- Not a screen. P5's edit button posts here; it resumes the viewer's edit draft for the build or creates one, then redirects to S2. A GET shows a one-button confirmation, so following a link never creates a draft.
+- Moderators use this path too. The web does not use `GET /builds/{id}/form` or `PATCH /builds/{id}`, so there is one editor and one review path (item 10).
 
 ## Admin (permission-gated)
 
-**X1. Runtime settings `/admin/settings`**: grouped settings (welcome, redstoner, voting thresholds, retention, channels). Channel and role pickers show names, not snowflake IDs. Save per group, with revision conflict handling.
+Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discord already covers them: X1, X7, X8. `/admin` pages share `AdminNav`.
 
-**X2. Error reports `/admin/errors`, `/admin/errors/[ref]`**: a filterable table (surface, code, work lost, date) and a lookup by reference. The detail page shows message, context, traceback (collapsible, copyable), log tail, and matching references. "Clear all" uses typed confirmation.
+**X1. Runtime settings `/admin/settings`** (later)
+- A `SettingsList` section per `x-squid-group`, with channel and role comboboxes for the owner guild, and unknown IDs shown as such. Saving a group sends only its fields with `If-Match`; on a 412, reload and keep the edits that don't conflict. Item 43.
 
-**X3. Tag proposals `/admin/tags`**: a queue of user-proposed tags with approve, reject or archive. Also restriction alias creation.
+**X2. Error reports `/admin/errors`, `/admin/errors/[ref]`**
+- *Goal:* find what broke, for whom, and whether work was lost.
+- *Layout:* a reference lookup (an exact match opens the detail), daily counts by surface, URL filters (surface, code, work lost, dates), then the table. Detail: the message, facts (surface, origin, code, correlation ID, matching references), context, then the traceback and log tail, both collapsible and copyable.
+- No delete or "clear all": reports expire, and deleting destroys evidence. Item 44.
 
-**X4. Alias claims `/admin/claims`**: the claimant, the alias, evidence, and the alias's build count. Approve or reject.
+**X3. Tag proposals (M1 tab)**
+- Name, value type, proposer and date, pending by default. Approve, reject (with a confirm), and archive an approved tag, each sending the revision shown. Restriction aliases are a staff action on P12. Items 23, 79.
 
-**X5. Profile moderation `/admin/profiles/[accountId]`**: look up an account, review its profile, clear it (with If-Match).
+**X4. Alias claims (M1 tab)**
+- Claimant, name, credit count and date. A row expands into the claimed credits (build, role, current owner) with checkboxes, and the claimant's linked identities as evidence. Approve the selected credits ("Replace current owner" sends `reassign`, after a confirm), or reject. Items 26, 80.
 
-**X6. Permissions `/admin/permissions`**: browse nodes by domain, inspect a subject's effective permissions and where each came from, view the audit log, and manage grants and roles.
+**X5. Profile moderation (on P13)**
+- A staff "Clear profile" action with a confirm and `If-Match`. No lookup page: staff reach profiles from builds and claims.
 
-**X7. Record operations `/admin/records`**: inspect a record's computation, rebuild a record, refresh range queries, and see failed computations.
+**X7. Record operations `/admin/records`** (later)
+- The recompute queue (pending and failed), drift, and "Recompute all" behind a confirm. Inspecting and recomputing one record happen on P8. Item 46.
 
-**X8. Versions `/admin/versions`**: list Minecraft versions and add one.
+**X8. Versions `/admin/versions`** (later)
+- A table with editable rows and an "Add version" dialog. The edit confirm warns that every build using the version is re-recorded. Delete works only for unused versions and shows `VERSION_IN_USE` inline. Item 47.
 
 ## Deferred: stays in Discord
 
-Starboard, welcome relay, redstoner role, per-guild voting settings, posts, reactions and message sync are configured inside Discord and scoped to a guild. Exposing them on the web would need guild membership and permission plumbing (`settings.server.*`, `starboard.*`), so they are out of the first web scope. If they are added later, they reuse `SettingsList` and `DataTable` without new components.
-
----
+- **Per-guild configuration:** starboard, welcome relay, redstoner role, voting emojis and weights, posts, reactions and sync. The web has no per-request guild membership (`settings.server.*`, `starboard.*`). If added later, they reuse `SettingsList` and `DataTable`.
+- **Permissions (X6):** the web could serve only global admins, and `/access` already does it with guild context. Item 45 stays for the CLI.
+- **Flows that start from a Discord message:** picking a category for an uncategorized inferred candidate, requesting a recalculation, log-deletion votes, server polls, and recounts. The web shows only their results (S1, M1, M3).

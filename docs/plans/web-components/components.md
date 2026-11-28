@@ -156,7 +156,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 
 - _API:_ `value`, `label`, `copiedLabel`, `size`.
 - _Behavior:_ copies, then for 2 s shows a check and announces `copiedLabel` through a polite live region. Without JS it is hidden: wrap it with a selectable `Code` or `CopyField`.
-- _Users:_ P5 (link, server address), P16, A3 (merge code), A4 (secret), L1, L2, X2.
+- _Users:_ P5 (link, server address), P14 (server addresses), A8 (secret), L1, L2, X2.
 
 **`Menu`**
 
@@ -257,7 +257,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 
 - _API:_ `as` (article, li, div), `href?` and `linkLabel?` (a stretched link: the heading's link covers the card while inner links stay clickable), `padding` (`sm | md | lg`), `tone` (`default | muted | selected | warning`), `media?` snippet (top, aspect ratio set by `mediaAspect`: `wide | square | video`), `header?`, `children`, `footer?`.
 - _A11y:_ one link per card, on the heading. The stretched link uses a pseudo-element, so screen readers hear only the heading.
-- _Users:_ BuildCard, RecordCard, Creator tiles, S1 drafts, P1 sections, P16, `ChoiceGroup` card variant, A4 installations.
+- _Users:_ BuildCard, RecordCard, Creator tiles, S1 drafts, P1 sections, `ChoiceGroup` card variant, A8 servers.
 
 **`Surface`**
 
@@ -299,7 +299,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 
 - _API:_ `src`, `alt`, `width`, `height` (required: no CLS), `sizes?`, `srcset?`, `aspect` (`wide | square | video | natural`), `fit`, `loading` (`lazy | eager`), `fallbackLabel`, `fallbackIcon?`.
 - _Behavior:_ the HTTPS check is a prop-level contract that features enforce. On error it swaps to the fallback; no inline `onerror` attribute (a hydrated `onerror` plus a CSS `:has` fallback without JS).
-- _Users:_ BuildCard, Gallery, Avatar, P5, P16.
+- _Users:_ BuildCard, Gallery, Avatar, P5.
 
 **`Avatar`**
 
@@ -400,11 +400,10 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 
 | #   | Screen           | Chart                                                                               | Data shape                                                                                                                                                    | Interaction                                                                                                        | No-JS                                                        |
 | --- | ---------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| 1   | P9               | Smallest door record by width (`RangeChart`, y = record volume or size per region)  | `DoorRangeResult.analysis.regions[]`: domain `{minimum, maximum \| null, period, residue}`, resolution, holder config ids → segments with holder build labels | Hover or focus shows holder and size. Click a width goes to `/at/[width]`. Selecting a width syncs with the table. | Static SVG with segment links, plus a table of the same data |
+| 1   | P9               | Who holds which widths (`RangeChart` bands; regions carry no size)                  | `DoorRangeResult.analysis.regions[]`: domain `{minimum, maximum \| null, period, residue}`, resolution, holder config ids → segments with holder build labels | Hover or focus shows the holder. Clicking a width sets `?width=` and expands its table row.                       | Static SVG with segment links, plus a table of the same data |
 | 2   | P8               | Record progression (`SeriesChart` step)                                             | `[{date, metricValue, buildId, buildTitle}]` per criterion metric (needs API R3)                                                                              | Tooltip with build and date. Points link to the build.                                                             | Static plus table; the Timeline is the primary view          |
 | 3   | P5               | Schematic block composition (`DistributionBar`)                                     | `SchematicMetrics.block_counts` → top 12 plus other                                                                                                           | None                                                                                                               | Full                                                         |
 | 4   | M1, M2, A5       | Vote tallies                                                                        | `VoteTallies` against thresholds                                                                                                                              | A `Progress` meter, not a chart                                                                                    | Full                                                         |
-| 5   | P13              | Creator activity: builds per year (`SeriesChart` bar, small)                        | `[{year, count}]` (API C1 stats)                                                                                                                              | None                                                                                                               | Full                                                         |
 | 6   | P2, P4 (phase 2) | Range filter histogram: distribution of width or opening time for the current query | `distributions[field].bins = [{from, to, count}]` (API S2)                                                                                               | Brush to set min and max fields (interactive). Keyboard users use the inputs.                                      | Inputs only; the histogram is decorative                     |
 | 7   | X2               | Errors per day by surface (`SeriesChart` stacked bar)                               | `[{day, surface, count}]` (API AD2)                                                                                                                           | Tooltip. A bar links to the filtered table.                                                                        | Static plus table                                            |
 | 8   | P1 (optional)    | Records broken per month (`SeriesChart` bar)                                        | `[{month, count}]`                                                                                                                                            | None                                                                                                               | Full                                                         |
@@ -424,7 +423,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 - _API:_ native input props, `prefix?` and `suffix?` (text or icon, e.g. unit "ticks"), `counter?` (shows `n/max` when `maxlength` is set, announced politely at 90%), `clearable?` with `clearLabel`.
 - _Users:_ everywhere.
 
-**`TextareaField`**: adds `counter` and `autosize`. _Users:_ A2 bio, S2 description, M4 change summary, X1.
+**`TextareaField`**: adds `counter` and `autosize`. _Users:_ A2 bio, S2 description, X1.
 
 **`NumberField`**: merged into `TextField` with `inputmode="numeric"`, `type="text"`, plus `min`, `max`, `step` validation in the feature. Native `type=number` is avoided because of its wheel and locale problems.
 
@@ -586,7 +585,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 
 - _API:_ `title`, `description`, `consequences?` (list of strings), `confirmLabel`, `cancelLabel`, `tone` (`danger | default`), `requireText?` (`{label, expected}`, typed confirmation), `pending`, `error?`, `onConfirm` (async), `trigger` (Button props) or `open`, and `fallbackHref` (the no-JS confirm page).
 - _Behavior:_ focus starts on Cancel for danger. While pending it cannot be dismissed. An error renders inside the dialog. On success the dialog closes and focus moves to a target the caller passes (`afterConfirmFocus`).
-- _Users:_ A3 unlink and merge, A4 revoke and rotate, S1 and S2 discard draft, X2 clear, X5 clear profile, X6 revoke grant, M2 reject.
+- _Users:_ A3 unlink and merge, A4 revoke, A8 rotate and revoke, A9 delete account, S1 and S2 discard draft, X5 clear profile, M2 reject.
 
 **`SettingsList`**
 
@@ -610,7 +609,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 **`StepFlow`**
 
 - _API:_ `steps` of `{id, label, status: pending | current | done | error}`, `current`, and a `children` snippet for the current step's content. Renders `<ol>` with `aria-current="step"`.
-- _Users:_ L1, L2 (enter code, review, approved), A3 merge (code, preview, confirm), S3 finalization status.
+- _Users:_ L1, L2 (enter code, review, approved), S2 finalization status.
 
 **`Announcer`**
 
