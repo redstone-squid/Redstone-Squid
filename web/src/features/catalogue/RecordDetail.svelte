@@ -1,6 +1,7 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
   import type { PublicRecordDetail, RecordCriterion } from "@/generated/types.gen";
+  import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import {
     buildKindLabel,
@@ -22,7 +23,7 @@
   import BuildRow from "./BuildRow.svelte";
   import FeaturedBuild from "./FeaturedBuild.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
-  import { recordHref, recordMeasurements } from "./presentation";
+  import { buildName, recordHref, recordMeasurements } from "./presentation";
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
@@ -45,6 +46,13 @@
   const tied = $derived(record.tied_builds ?? []);
   const retiredAt = $derived(record.retired_at ?? null);
   const history = $derived(record.history ?? []);
+  const lastPeriod = $derived(history.at(-1));
+  const lastNames = $derived(
+    lastPeriod?.build_ids.map((id) => {
+      const holder = lastPeriod.holders?.find((build) => build.build_id === id);
+      return holder ? buildName(holder) : m.recordHistoryBuild({ id });
+    }) ?? [],
+  );
   const criteria: RecordCriterion[] = [
     "first",
     "fastest",
@@ -82,6 +90,16 @@
 <Layout pattern="stack" gap="xl">
   <PageHeader title={record.title} description={record.subtitle ?? undefined}>
     {#snippet meta()}
+      {#if retiredAt !== null}
+        <Text as="span" tone="muted"
+          >{lastNames.length > 0
+            ? m.recordLastHeld({
+                holders: formatList(lastNames),
+                date: lastPeriod?.held_until ?? retiredAt,
+              })
+            : m.recordNoHolders()}</Text
+        >
+      {/if}
       <MetaList items={[kind, versionScopeLabel(record.version_scope)]} />
       <Text as="span" size="sm" tone="muted">
         {record.last_checked_at != null
@@ -93,11 +111,7 @@
       {/if}
     {/snippet}
     {#snippet notice()}
-      {#if retiredAt !== null}
-        <Notice variant="banner" title={m.recordRetired({ date: retiredAt })}>
-          {m.recordRetiredDescription()}
-        </Notice>
-      {:else if contenders.length > 0}
+      {#if retiredAt === null && contenders.length > 0}
         <Notice
           variant="banner"
           tone="warning"

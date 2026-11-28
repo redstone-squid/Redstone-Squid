@@ -1625,32 +1625,34 @@ export function buildMissingFacts(
   }
 }
 
-/** Retired { DATETIME($date, dateStyle: "medium") } */
-export function recordRetired(args: { date: Date | string }, locale: Locale = getLocale()): string {
+/** Last held by { $holders } until { DATETIME($date, dateStyle: "medium") } */
+export function recordLastHeld(
+  args: { date: Date | string; holders: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return "Retired " + formatDateTime(locale, args.date, { dateStyle: "medium" });
-    case "zh-CN":
-      return "已于 " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + " 停用";
-    case "en-XA":
       return (
-        "[" + "Ŕéţîŕéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
+        "Last held by " +
+        formatValue(locale, args.holders) +
+        " until " +
+        formatDateTime(locale, args.date, { dateStyle: "medium" })
       );
-  }
-}
-
-/** No build competes for this record any more. It comes back, with the same link, when one does. */
-export function recordRetiredDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No build competes for this record any more. It comes back, with the same link, when one does.";
     case "zh-CN":
-      return "已没有作品参与这项纪录。一旦有作品参与，它会以同一链接恢复。";
+      return (
+        "上一次由" +
+        formatValue(locale, args.holders) +
+        "保持，直至 " +
+        formatDateTime(locale, args.date, { dateStyle: "medium" })
+      );
     case "en-XA":
       return (
         "[" +
-        "Ñö ƀûîļđ çöɱþéţéš ƒöŕ ţĥîš ŕéçöŕđ åñý ɱöŕé. Îţ çöɱéš ƀåçķ, ŵîţĥ ţĥé šåɱé ļîñķ, ŵĥéñ öñé đöéš." +
-        "······································]"
+        "Ļåšţ ĥéļđ ƀý " +
+        formatValue(locale, args.holders) +
+        " ûñţîļ " +
+        formatDateTime(locale, args.date, { dateStyle: "medium" }) +
+        "········]"
       );
   }
 }
@@ -4999,18 +5001,6 @@ export function recordSince(args: { date: Date | string }, locale: Locale = getL
   }
 }
 
-/** Retired */
-export function recordRetiredShort(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Retired";
-    case "zh-CN":
-      return "已停用";
-    case "en-XA":
-      return "[" + "Ŕéţîŕéđ" + "···]";
-  }
-}
-
 /** Former holder */
 export function recordFormer(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5047,6 +5037,38 @@ export function recordHistorySince(
       return "自 " + formatDateTime(locale, args.from, { dateStyle: "medium" }) + " 起";
     case "en-XA":
       return "[" + "Šîñçé " + formatDateTime(locale, args.from, { dateStyle: "medium" }) + "···]";
+  }
+}
+
+/** Held from { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") } */
+export function recordHeldRange(
+  args: { from: Date | string; until: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Held from " +
+        formatDateTime(locale, args.from, { dateStyle: "medium" }) +
+        " to " +
+        formatDateTime(locale, args.until, { dateStyle: "medium" })
+      );
+    case "zh-CN":
+      return (
+        "保持时间：" +
+        formatDateTime(locale, args.from, { dateStyle: "medium" }) +
+        " 至 " +
+        formatDateTime(locale, args.until, { dateStyle: "medium" })
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Ĥéļđ ƒŕöɱ " +
+        formatDateTime(locale, args.from, { dateStyle: "medium" }) +
+        " ţö " +
+        formatDateTime(locale, args.until, { dateStyle: "medium" }) +
+        "······]"
+      );
   }
 }
 

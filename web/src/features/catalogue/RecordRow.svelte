@@ -22,7 +22,7 @@
       metrics?: Record<string, RecordMetric>;
       holders?: RecordHolderSummary[];
       since?: string | null;
-      retired?: boolean;
+      until?: string | null;
     };
     /** The build lost this record, for a build's former records. */
     former?: boolean;
@@ -47,12 +47,13 @@
   {/if}
 {/snippet}
 {#snippet status()}
-  {#if record.retired === true}
-    <Text as="span" size="xs" tone="muted">{m.recordRetiredShort()}</Text>
+  {#if former && record.since != null && record.until != null}
+    <Text as="span" size="xs" tone="muted"
+      >{m.recordHeldRange({ from: record.since, until: record.until })}</Text
+    >
   {:else if former}
     <Text as="span" size="xs" tone="muted">{m.recordFormer()}</Text>
-  {/if}
-  {#if record.since != null}
+  {:else if record.since != null}
     <Text as="span" size="xs" tone="muted">{m.recordSince({ date: record.since })}</Text>
   {/if}
 {/snippet}
@@ -65,6 +66,6 @@
   href={recordHref(record.record_id)}
   {description}
   leading={holders.length > 0 ? thumbnail : undefined}
-  meta={record.retired === true || former || record.since != null ? status : undefined}
+  meta={former || record.since != null ? status : undefined}
   trailing={measurements.length > 0 ? headline : undefined}
 />

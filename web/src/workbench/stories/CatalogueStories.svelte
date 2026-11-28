@@ -288,8 +288,9 @@
           record_id: "retired",
           title: m.storyFirstIris(),
           since: "2025-03-01T00:00:00Z",
-          retired: true,
+          until: "2025-04-01T00:00:00Z",
         }}
+        former
       />
     </List>
   </Variant>
