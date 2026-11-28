@@ -44158,6 +44158,7 @@
       "RecordListSort": {
         "type": "string",
         "enum": [
+          "category",
           "id",
           "recently_changed",
           "title"

@@ -6,6 +6,7 @@ matching record is replaced by the builds that hold it, so a build that holds
 several matching records, or matches in its own right as well, appears once.
 """
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
@@ -18,9 +19,11 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import CTE
 
 from squid.core.pagination import MAX_PAGE_OFFSET
+from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.search.application.explanation import explain
 from squid.core.search.application.ports import SearchSlice
-from squid.core.search.application.ranking import RankedCandidate
+from squid.core.search.application.query_analysis import positive_text_expressions
+from squid.core.search.application.ranking import RankedCandidate, RankingBranch
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
 from squid.core.search.domain import (
     FieldDefinition,
@@ -32,9 +35,10 @@ from squid.core.search.domain import (
     SearchRequest,
     SearchScope,
     SortDirection,
+    TextExpression,
 )
 from squid.core.search.domain.query import has_holder_clauses
-from squid.core.search.domain.text import TermExpansion
+from squid.core.search.domain.text import TermExpansion, terms
 from squid.core.search.infrastructure.compiler import (
     compile_holder_query,
     compile_query,
@@ -98,15 +102,49 @@ class ResultPager:
                 SearchValue,
                 (SearchValue.document_id == units.c.document_id) & (SearchValue.field_name == order.storage),
             ).add_columns(self._sort_value(order).label("order_value"))
+        category_order = (
+            self.request.scope is SearchScope.RECORDS
+            and not self.request.group_by_build
+            and not isinstance(order, FieldDefinition)
+        )
+        requested_sizes = (
+            {
+                term
+                for clause in positive_text_expressions(self.query)
+                if isinstance(clause, TextExpression)
+                for term in terms(clause.value)
+                if re.fullmatch(r"[0-9]+x[0-9]+(?:x[0-9]+)?", term)
+            }
+            if category_order and ranked
+            else set()
+        )
+        if category_order:
+            category = SearchDocument.document_data["category_key"].astext
+            statement = statement.join(SearchDocument, SearchDocument.id == units.c.unit_id).add_columns(
+                func.min(category_order_key(category)).label("category_order")
+            )
+            if requested_sizes:
+                size = func.substring(category, r"^door:door\|([0-9x]+)\|")
+                statement = statement.add_columns(func.bool_or(size.in_(requested_sizes)).label("size_match"))
         paged = statement.cte("result_units")
         total = await self.session.scalar(select(func.count()).select_from(paged)) or 0
-        ordering = [paged.c.title, paged.c.unit_id]
+        ordering: list[ColumnElement[Any]] = [paged.c.title, paged.c.unit_id]
+        if category_order:
+            ordering.insert(0, paged.c.category_order)
         if ranked is not None:
             ordering = [paged.c.order_value.desc(), *ordering]
         elif order is not None:
             value = paged.c.order_value
             # Units without the sort field come last in either direction.
             ordering = [value.is_(None), value.desc() if self._descending else value.asc(), *ordering]
+        if category_order and ranked:
+            # When every query term names the category, prefer simpler categories. Hits
+            # found through descriptions or holder titles keep their relevance order.
+            headings = [key for key, candidate in ranked.items() if RankingBranch.RECORD_TITLE in candidate.branches]
+            if headings:
+                ordering.insert(0, case((paged.c.unit_id.in_(headings), paged.c.category_order)).asc().nulls_last())
+            if requested_sizes:
+                ordering.insert(0, paged.c.size_match.desc().nulls_last())
         offset = literal(self.request.offset)
         anchor = self.request.anchor
         if anchor is not None and total:

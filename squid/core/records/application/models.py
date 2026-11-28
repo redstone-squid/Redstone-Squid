@@ -214,6 +214,7 @@ class RecordListSort(StrEnum):
     updated, so `RECENTLY_CHANGED` orders by when its contents last changed.
     """
 
+    CATEGORY = "category"
     ID = "id"
     RECENTLY_CHANGED = "recently_changed"
     TITLE = "title"

@@ -78,6 +78,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.models import RecomputeTarget
+from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from squid.core.records.models import (
     ComputationRun,
@@ -1487,6 +1488,9 @@ async def _enqueue(
 def _record_order(sort: RecordListSort) -> KeysetOrder:
     """Return the keyset order a record listing displays in."""
     match sort:
+        case RecordListSort.CATEGORY:
+            key = category_order_key(Record.category_key.expression) + func.lower(RecordDefinition.inline_name)
+            return KeysetOrder(sort, key, RecordResult.id, descending=False)
         case RecordListSort.ID:
             return KeysetOrder(sort, RecordResult.id, RecordResult.id, descending=True)
         case RecordListSort.RECENTLY_CHANGED:

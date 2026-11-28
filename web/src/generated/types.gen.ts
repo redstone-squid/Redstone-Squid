@@ -3008,7 +3008,7 @@ export type RecordInspection = {
  * updated, so `RECENTLY_CHANGED` orders by when its contents last changed.
  *
  */
-export type RecordListSort = 'id' | 'recently_changed' | 'title';
+export type RecordListSort = 'category' | 'id' | 'recently_changed' | 'title';
 
 /**
  * RecordMetric

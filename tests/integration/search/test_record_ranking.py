@@ -223,3 +223,41 @@ async def test_build_presence_matches_indexed_values(
             )
         ).hits
         assert hit.source_id == expected
+
+
+async def test_record_category_order_across_openings(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    holder = RecordHolderProjectionSource(42, "3x3 No Clocks Door", {})
+    async with migrated_session_factory.begin() as session:
+        store = SearchProjectionRepository(session)
+        await _builds(store, holder)
+        for index, (size, extra) in enumerate((("10x10", False), ("3x3", True), ("3x4", False), ("3x3", False)), 1):
+            title = f"Smallest {size} No Clocks{' Contained' if extra else ''} Door"
+            source = RecordProjectionSource(
+                record_id=UUID(int=index),
+                result_id=index,
+                definition_id=index,
+                history_complete=True,
+                gap_reasons={},
+                criterion="smallest",
+                build_kind="door",
+                version_scope="all_time",
+                category_key=f"door:door|{size}|t[]|Door:r[{'1,2' if extra else '1'}]:p[]",
+                catalogue_name=catalogue_name(title),
+                category_values=(FieldValue("restriction", "No Clocks"),),
+            )
+            await store.replace(build_record_projection(source, (holder,)))
+
+    service = SearchService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory), builds=NoPublicBuilds()
+    )
+    for query, expected in (
+        ('restriction:"No Clocks"', [4, 3, 1, 2]),
+        ("No Clocks", [4, 3, 1, 2]),
+        ("3x3 No Clocks", [4, 2, 3, 1]),
+    ):
+        result = await service.search(
+            SearchRequest(query, scope=SearchScope.RECORDS), context=ActingContext.direct(AnonymousActor())
+        )
+        assert [hit.source_id for hit in result.hits] == [f"record:{UUID(int=n)}" for n in expected]
