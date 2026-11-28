@@ -510,6 +510,9 @@ class SearchProjectionLoader:
                 "dimensions": dimensions,
                 "creators": creator_names,
                 "account_ids": account_ids,
+                "restriction_ids": [
+                    item.tag_id for item in approved_assignments if item.definition.semantic_kind == "restriction"
+                ],
                 "restrictions": restriction_names,
                 "types": type_names,
                 "tags": assigned_tag_names,

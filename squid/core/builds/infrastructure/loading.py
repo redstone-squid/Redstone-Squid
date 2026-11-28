@@ -23,6 +23,7 @@ from squid.core.builds.models import (
 from squid.core.errors import DataIntegrityError
 from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
+from squid.core.records.application.models import CategoryIdentity
 from squid.core.records.domain.build_records import BuildRecord, BuildRecords
 from squid.core.records.models import (
     Record,
@@ -130,9 +131,9 @@ class BuildLoader:
         rows = await session.execute(
             select(
                 build_id,
-                Record.public_id,
                 RecordDefinition,
                 Record.criterion,
+                Record.category_key,
                 Record.version_scope,
                 Record.retired_at.is_not(None),
                 func.max(since),
@@ -147,12 +148,14 @@ class BuildLoader:
         )
         held_records: dict[int, list[BuildRecord]] = defaultdict(list)
         former_records: dict[int, list[BuildRecord]] = defaultdict(list)
-        for identifier, public_id, definition, criterion, scope, retired, start, is_held, end in rows:
+        for identifier, definition, criterion, category_key, scope, retired, start, is_held, end in rows:
             target = held_records if is_held else former_records
             target[identifier].append(
                 BuildRecord(
-                    public_id,
-                    definition.catalogue_name,
+                    definition.record_id,
+                    identity.display_name(definition.catalogue_name, criterion)
+                    if (identity := CategoryIdentity.from_key(category_key))
+                    else definition.catalogue_name,
                     criterion,
                     scope,
                     start.to_stdlib() if start else None,

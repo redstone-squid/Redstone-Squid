@@ -48,6 +48,7 @@ from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorExpansionJSON
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
@@ -265,7 +266,18 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
     def catalogue_name(self) -> CatalogueName:
         from squid.core.builds.domain.titles import format_build_category
 
-        return format_build_category(self).catalogue_name
+        formatted = format_build_category(self)
+        baseline = display_baseline.get()
+        if baseline is None or not baseline.applies(self.category.value):
+            return formatted.catalogue_name
+        assigned = any(tag.definition.id == baseline.id for tag in self.tags)
+        labels = {label.casefold() for label in (baseline.name, *baseline.aliases)}
+        present = assigned or any(
+            label.casefold() in labels for values in self.restrictions.values() for label in (values or ())
+        )
+        if present:
+            return formatted.without_restriction(labels).catalogue_name
+        return baseline.display(formatted.catalogue_name, present=False)
 
     def edit_values(self) -> dict[str, Any]:
         """Return comparable fields, replacing related objects with their display data."""

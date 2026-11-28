@@ -1,0 +1,58 @@
+"""Viewer-specific wording for catalogue headings."""
+
+import re
+from contextvars import ContextVar
+from dataclasses import dataclass
+
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
+
+
+@dataclass(frozen=True, slots=True)
+class BaselineRestriction:
+    id: int
+    name: str
+    opposite: str
+    aliases: tuple[str, ...]
+    kinds: tuple[str, ...]
+
+    def applies(self, kind: str) -> bool:
+        return any(item.casefold() == kind.casefold() for item in self.kinds)
+
+    def display(self, name: CatalogueName, *, present: bool, criterion: str = "") -> CatalogueName:
+        """Adapt a stored heading whose restriction terms precede the miscellaneous terms."""
+        prefix = criterion.replace("_", " ").title()
+        if present:
+            labels = sorted((self.name, *self.aliases), key=len, reverse=True)
+            term = re.compile(r"(?<!\S)(?:" + "|".join(map(re.escape, labels)) + r")(?!\S)", re.I)
+
+            def omit(line: str) -> str:
+                return " ".join(term.sub("", line, count=1).split())
+
+            return CatalogueName(
+                FormalHeading(omit(name.formal.first_line), omit(name.formal.second_line or "") or None),
+                omit(name.inline),
+            )
+
+        def insert(line: str) -> str:
+            if prefix and line.startswith(prefix + " "):
+                return f"{prefix} {self.opposite}{line[len(prefix) :]}"
+            return f"{self.opposite} {line}"
+
+        return CatalogueName(
+            FormalHeading(insert(name.formal.first_line), name.formal.second_line), insert(name.inline)
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class BaselinePreferences:
+    options: tuple[BaselineRestriction, ...]
+    selection: int | None
+    default: int
+
+    @property
+    def effective(self) -> BaselineRestriction | None:
+        selected = self.default if self.selection is None else self.selection
+        return next((option for option in self.options if option.id == selected), None)
+
+
+display_baseline: ContextVar[BaselineRestriction | None] = ContextVar("display_baseline", default=None)

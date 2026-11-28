@@ -42,10 +42,12 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relationship
 from whenever import Instant
 
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.persistence.base import Base
 from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
+from squid.core.records.application.models import CategoryIdentity
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
@@ -147,6 +149,12 @@ class RecordDefinition(Base, kw_only=True):
     @property
     def catalogue_name(self) -> CatalogueName:
         return CatalogueName(FormalHeading(self.first_line, self.second_line), self.inline_name)
+
+    @property
+    def display_name(self) -> CatalogueName:
+        if display_baseline.get() is not None and (identity := CategoryIdentity.from_key(self.category_key)):
+            return identity.display_name(self.catalogue_name, self.criterion)
+        return self.catalogue_name
 
     @property
     def criterion(self) -> RecordCriterion:

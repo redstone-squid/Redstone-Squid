@@ -50,10 +50,11 @@ SECTIONS = (
             "public_account_id": "id",
             "created_at": "timestamp",
             "discord_build_indexing_enabled": "boolean",
+            "title_baseline": "integer?",
             "privacy_notice_version": "string?",
             "privacy_notice_acknowledged_at": "timestamp?",
         },
-        "SELECT public_account_id, created_at, discord_build_indexing_enabled, privacy_notice_version, "
+        "SELECT public_account_id, created_at, discord_build_indexing_enabled, title_baseline, privacy_notice_version, "
         "privacy_notice_acknowledged_at FROM accounts WHERE id = :account",
     ),
     Section(

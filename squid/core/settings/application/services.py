@@ -3,7 +3,9 @@
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import cast
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import ActingContext, UserActor, application_operation
+from squid.core.catalogue.domain.baseline import BaselinePreferences
+from squid.core.errors import ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import SETTINGS_RUNTIME_EDIT, SETTINGS_RUNTIME_VIEW
 from squid.core.settings.application.discord import (
@@ -43,6 +45,33 @@ class SettingsService:
             result = RuntimeSettings.model_validate(row)
             await uow.commit()
             return result
+
+    @application_operation
+    async def baseline_preferences(
+        self, *, context: ActingContext, shared: bool = False, guest_choice: int | None = None
+    ) -> BaselinePreferences:
+        async with self._uow_factory() as uow:
+            runtime = await uow.settings.runtime(self._runtime_defaults)
+            options = await uow.settings.baseline_options()
+            actor = context.effective
+            selection = None if shared else guest_choice
+            if not shared and isinstance(actor, UserActor):
+                selection = await uow.settings.title_preference(actor.account_id, actor.discord_user_id)
+            result = BaselinePreferences(options, selection, runtime.title_baseline)
+            await uow.commit()
+            return result
+
+    @application_operation
+    async def save_title_preference(self, selection: int | None, *, context: ActingContext) -> None:
+        actor = context.effective.require_user()
+        async with self._uow_factory() as uow:
+            if selection not in (None, 0) and all(
+                option.id != selection for option in await uow.settings.baseline_options()
+            ):
+                msg = "Choose an available baseline restriction."
+                raise ValidationError(msg)
+            await uow.settings.save_title_preference(actor.account_id, actor.discord_user_id, selection)
+            await uow.commit()
 
     @application_operation
     async def runtime_snapshot(self, *, context: ActingContext, for_edit: bool = False) -> tuple[RuntimeSettings, int]:

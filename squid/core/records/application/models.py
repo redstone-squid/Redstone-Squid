@@ -10,6 +10,7 @@ from uuid import UUID
 
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import (
@@ -89,6 +90,12 @@ class CategoryIdentity:
     base_key: str
     restriction_ids: tuple[int, ...]
     restriction_values: tuple[tuple[int, str, str], ...] = ()
+
+    def display_name(self, name: CatalogueName, criterion: str) -> CatalogueName:
+        baseline = display_baseline.get()
+        if baseline is not None and baseline.applies(self.kind):
+            return baseline.display(name, present=baseline.id in self.restriction_ids, criterion=criterion)
+        return name
 
     @property
     def key(self) -> str:

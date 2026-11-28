@@ -5,6 +5,7 @@ from dataclasses import replace
 from typing import override
 
 from squid.core.actors import ActingContext
+from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.settings.models import RuntimeSetting, ServerSetting
@@ -16,8 +17,17 @@ class FakeSettingsRepository:
     def __init__(self, rows: dict[int, ServerSetting]) -> None:
         self.rows = rows
 
-    async def runtime(self, defaults: RuntimeSettings, *, for_update: bool = False) -> RuntimeSetting:
+    async def baseline_options(self) -> tuple[BaselineRestriction, ...]:
+        return ()
+
+    async def title_preference(self, account: int | None, discord: int | None) -> int | None:
+        return None
+
+    async def save_title_preference(self, account: int | None, discord: int | None, value: int | None) -> None:
         raise NotImplementedError
+
+    async def runtime(self, defaults: RuntimeSettings, *, for_update: bool = False) -> RuntimeSetting:
+        return RuntimeSetting(id=1, **defaults.model_dump())
 
     async def record_runtime_change(
         self, actor_account_id: int, before: RuntimeSettings, after: RuntimeSettings
@@ -69,6 +79,12 @@ class RuntimeSettingsStub(SettingsService):
 
     def __init__(self, value: RuntimeSettings | None = None) -> None:
         self.value = value or RuntimeSettings()
+
+    @override
+    async def baseline_preferences(
+        self, *, context: ActingContext, shared: bool = False, guest_choice: int | None = None
+    ) -> BaselinePreferences:
+        return BaselinePreferences((), None, self.value.title_baseline)
 
     @override
     async def get_runtime(self, *, context: ActingContext) -> RuntimeSettings:

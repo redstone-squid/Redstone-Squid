@@ -56,6 +56,7 @@ class RuntimeSetting(Revisioned, Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    title_baseline: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
     welcome_forward_chance: Mapped[float] = mapped_column(Float, nullable=False)
     welcome_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
     redstoner_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
@@ -73,6 +74,14 @@ class RuntimeSetting(Revisioned, Base):
     welcome_relay_channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     version_tracker_channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     build_log_channel_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+
+
+class DiscordTitlePreference(Base):
+    """Title preference for a Discord identity without a linked account."""
+
+    __tablename__ = "discord_title_preferences"
+    discord_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    title_baseline: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
 class RuntimeSettingChange(Base):

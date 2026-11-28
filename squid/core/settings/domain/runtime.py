@@ -46,6 +46,7 @@ class RuntimeSettings(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
 
+    title_baseline: Annotated[int, Field(ge=0, le=9223372036854775807), SettingGroup.BUILDS] = 0
     welcome_forward_chance: Annotated[float, Field(ge=0, le=1), SettingGroup.WELCOME] = 0.1
     welcome_enabled: Annotated[bool, SettingGroup.WELCOME] = True
     redstoner_enabled: Annotated[bool, SettingGroup.REDSTONER] = True

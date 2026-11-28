@@ -2,8 +2,10 @@
 
 from typing import Literal, cast
 
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.records.application.metrics import holder_metrics
+from squid.core.records.application.models import CategoryIdentity
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
 from squid.core.search.models import SearchDocument
 
@@ -39,14 +41,20 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             per_holder = data.get("holder_metrics")
             if isinstance(per_holder, dict) and isinstance(selected := per_holder.get(str(build_id)), dict):
                 metrics = selected
+        name = CatalogueName(
+            FormalHeading(document.title, document.subtitle), _string(data, "inline_name", document.title)
+        )
+        criterion = _string(data, "base_title", "unknown")
+        if display_baseline.get() is not None and (
+            identity := CategoryIdentity.from_key(_string(data, "category_key", ""))
+        ):
+            name = identity.display_name(name, criterion)
         return RecordSearchHit(
             source_id=document.source_key,
-            catalogue_name=CatalogueName(
-                FormalHeading(document.title, document.subtitle), _string(data, "inline_name", document.title)
-            ),
+            catalogue_name=name,
             build_id=build_id,
             build_title=build_title,
-            criterion=_string(data, "base_title", "unknown"),
+            criterion=criterion,
             version_scope=_string(data, "version_scope", "all-time"),
             holder_build_ids=tuple(holder_ids) if isinstance(holder_ids, list | tuple) else (),
             score=score,
@@ -56,11 +64,19 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         )
     if document.resource_kind == "build":
         author_name = data.get("author_name")
+        name = CatalogueName(
+            FormalHeading(_string(data, "canonical_title", document.title), document.subtitle), document.title
+        )
+        baseline = display_baseline.get()
+        if baseline is not None and baseline.applies(_string(data, "category", "")):
+            ids = data.get("restriction_ids")
+            present = (
+                baseline.id in ids if isinstance(ids, list) else baseline.name in _strings(data.get("restrictions"))
+            )
+            name = baseline.display(name, present=present)
         return BuildSearchHit(
             source_id=document.source_key,
-            catalogue_name=CatalogueName(
-                FormalHeading(_string(data, "canonical_title", document.title), document.subtitle), document.title
-            ),
+            catalogue_name=name,
             author_name=author_name if isinstance(author_name, str) else None,
             status=document.status or "unknown",
             ai_generated=data.get("ai_generated") is True,

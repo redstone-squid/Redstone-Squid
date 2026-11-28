@@ -132,6 +132,7 @@ async def delete_account(session: AsyncSession, account_id: int, credits: Credit
     account.deleted_at = Instant.now()
     account.privacy_notice_version = None
     account.privacy_notice_acknowledged_at = None
+    account.title_baseline = None
     account.discord_build_indexing_enabled = False
     account.revision += 1
     await session.flush()

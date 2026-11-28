@@ -78,6 +78,13 @@ class RuntimeSettingsEdit(FieldCommand[SettingsEditUnitOfWork, RuntimeSetting, R
         before: RuntimeSettings,
         after: RuntimeSettings,
     ) -> RuntimeSettings:
+        if (
+            after.title_baseline
+            and after.title_baseline != before.title_baseline
+            and all(option.id != after.title_baseline for option in await uow.settings.baseline_options())
+        ):
+            msg = "Choose an available baseline restriction."
+            raise ValidationError(msg)
         if self._discord is not None and (issues := await self._discord.issues(before, after)):
             raise ValidationError(issues=issues)
         return after

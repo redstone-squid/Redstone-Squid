@@ -2,14 +2,18 @@
 
 from collections.abc import Callable, Collection, Iterable, Sequence
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
+from squid.core.accounts.models import Account
+from squid.core.catalogue.domain.baseline import BaselineRestriction
 from squid.core.edits.domain import Revision
 from squid.core.persistence.revisions import flush_revision
 from squid.core.settings.domain.runtime import RuntimeSettings
-from squid.core.settings.models import RuntimeSetting, RuntimeSettingChange, ServerSetting
+from squid.core.settings.models import DiscordTitlePreference, RuntimeSetting, RuntimeSettingChange, ServerSetting
+from squid.core.tags.models import TagDefinition
 
 
 async def ensure_server_settings(session: AsyncSession, server_ids: Iterable[int | None]) -> Sequence[int]:
@@ -47,6 +51,55 @@ class PostgresSettingsRepository:
 
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
+
+    async def baseline_options(self) -> tuple[BaselineRestriction, ...]:
+        rows = await self._session().scalars(
+            select(TagDefinition)
+            .where(
+                TagDefinition.semantic_kind == "restriction",
+                TagDefinition.value_type == "none",
+                TagDefinition.moderation_status == "approved",
+                TagDefinition.withdrawn.is_(False),
+                TagDefinition.opposite_names[1].is_not(None),
+            )
+            .options(selectinload(TagDefinition.aliases), selectinload(TagDefinition.applicabilities))
+            .order_by(TagDefinition.display_name, TagDefinition.id)
+        )
+        return tuple(
+            BaselineRestriction(
+                row.id,
+                row.display_name,
+                row.opposite_names[0],
+                tuple(row.alias_names),
+                tuple(a.build_kind for a in row.applicabilities),
+            )
+            for row in rows
+        )
+
+    async def title_preference(self, account: int | None, discord: int | None) -> int | None:
+        if account is not None:
+            return await self._session().scalar(select(Account.title_baseline).where(Account.id == account))
+        if discord is not None:
+            return await self._session().scalar(
+                select(DiscordTitlePreference.title_baseline).where(DiscordTitlePreference.discord_id == discord)
+            )
+        return None
+
+    async def save_title_preference(self, account: int | None, discord: int | None, value: int | None) -> None:
+        session = self._session()
+        if account is not None:
+            await session.execute(update(Account).where(Account.id == account).values(title_baseline=value))
+        elif discord is not None:
+            if value is None:
+                await session.execute(
+                    delete(DiscordTitlePreference).where(DiscordTitlePreference.discord_id == discord)
+                )
+            else:
+                await session.execute(
+                    insert(DiscordTitlePreference)
+                    .values(discord_id=discord, title_baseline=value)
+                    .on_conflict_do_update(index_elements=["discord_id"], set_={"title_baseline": value})
+                )
 
     async def runtime(self, defaults: RuntimeSettings, *, for_update: bool = False) -> RuntimeSetting:
         session = self._session()

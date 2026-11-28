@@ -646,7 +646,7 @@ class PostgresRecordRepository:
             result_id=None,
             definition_id=definition.id,
             record_id=record_id,
-            catalogue_name=definition.catalogue_name,
+            catalogue_name=definition.display_name,
             criterion=definition.criterion,
             build_kind=definition.build_kind,
             version_scope=definition.version_scope,
@@ -704,7 +704,7 @@ class PostgresRecordRepository:
         return tuple(
             RecordSibling(
                 record_id=definition.record_id,
-                catalogue_name=definition.catalogue_name,
+                catalogue_name=definition.display_name,
                 criterion=definition.criterion,
                 version_scope=definition.version_scope,
                 retired=retired_at is not None,
@@ -853,7 +853,7 @@ class PostgresRecordRepository:
                 result_id=result.id,
                 definition_id=definition.id,
                 record_id=definition.record_id,
-                catalogue_name=definition.catalogue_name,
+                catalogue_name=definition.display_name,
                 criterion=definition.criterion,
                 build_kind=definition.build_kind,
                 version_scope=definition.version_scope,
@@ -1433,7 +1433,7 @@ def _gap_from_row(definition: RecordDefinition, result: RecordResult) -> RecordG
     gaps = _stored_gaps(result)
     return RecordGap(
         definition_id=definition.id,
-        catalogue_name=definition.catalogue_name,
+        catalogue_name=definition.display_name,
         criterion=definition.criterion,
         build_ids=tuple(gap.build_id for gap in gaps),
         fields=tuple(gap.field for gap in gaps),

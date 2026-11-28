@@ -110,6 +110,16 @@ class FormattedTitle:
     subtitle_tokens: tuple[TitleToken, ...]
     diagnostics: tuple[TitleDiagnostic, ...] = ()
 
+    def without_restriction(self, labels: set[str]) -> FormattedTitle:
+        sections = {TitleSection.WIRING, TitleSection.ANIMATED, TitleSection.COMPONENT, TitleSection.MISCELLANEOUS}
+
+        def keep(token: TitleToken) -> bool:
+            return token.section not in sections or token.value.casefold() not in labels
+
+        return FormattedTitle(
+            tuple(filter(keep, self.title_tokens)), tuple(filter(keep, self.subtitle_tokens)), self.diagnostics
+        )
+
     @property
     def catalogue_name(self) -> CatalogueName:
         components = [term.value for term in self.subtitle_tokens if term.section is TitleSection.COMPONENT]
