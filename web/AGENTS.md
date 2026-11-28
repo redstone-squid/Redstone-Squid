@@ -101,7 +101,9 @@ Pagination uses `?page=N` in links and explicit offsets in API requests.
 ## Styling
 
 Components style themselves with Tailwind utilities; pages only compose components, and lint
-rejects `class` attributes in `src/pages`. Colors exist only as theme tokens: `light-dark()`
+rejects `class` attributes in `src/pages`. Components have no outer margins, so the parent
+spaces them: put a form's fields and buttons in `Layout pattern="stack"` ending in
+`FormActions`, never straight inside a bare `<form>`. Colors exist only as theme tokens: `light-dark()`
 pairs of `oklch()` values in `src/ui/themes.css`, mapped to utilities such as `bg-surface` and
 `text-fg-muted` in `src/ui/app.css`. High contrast swaps text, border, and focus tokens for
 their `-more` values, so components get it without changes. Forced colors (Windows
@@ -267,7 +269,8 @@ from `web/` before committing web work.
 
 - `scripts/lint/` holds the custom rules: `squid/import-boundaries` enforces the layer table,
   `squid/no-raw-text` keeps text in the catalogs, and `squid/no-raw-elements` makes features
-  and layouts use `src/ui` controls and no `<style>` blocks. `arbitrary-values.ts` limits
+  and layouts use `src/ui` controls and no `<style>` blocks. `squid/stacked-forms` rejects a
+  `<form>` with more than one visible child and no `class`. `arbitrary-values.ts` limits
   arbitrary Tailwind values to `src/ui`; features and pages also get no gap, margin or padding
   utilities, so they space parts with `Layout`, `Section` and component padding. Disable a
   rule on one line only with a reason after `--`.

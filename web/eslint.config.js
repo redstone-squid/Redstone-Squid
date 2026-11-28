@@ -13,6 +13,7 @@ import { arbitraryValue, uiArbitraryValue } from "./scripts/lint/arbitrary-value
 import { importBoundaries } from "./scripts/lint/import-boundaries.ts";
 import { noRawElements } from "./scripts/lint/no-raw-elements.ts";
 import { noRawText } from "./scripts/lint/no-raw-text.ts";
+import { stackedForms } from "./scripts/lint/stacked-forms.ts";
 
 const arbitraryColor = {
   pattern:
@@ -317,6 +318,7 @@ export default tseslint.config(
           "import-boundaries": importBoundaries,
           "no-raw-elements": noRawElements,
           "no-raw-text": noRawText,
+          "stacked-forms": stackedForms,
         },
       },
     },
@@ -397,6 +399,11 @@ export default tseslint.config(
     // style with utilities: scoped <style> blocks are for src/ui components only.
     files: ["src/{layouts,features}/**/*.{astro,svelte}"],
     rules: { "squid/no-raw-elements": "error" },
+  },
+  {
+    // Fields and buttons have no outer margins, so a form's children need a Layout between them.
+    files: ["src/{pages,layouts,features}/**/*.{astro,svelte}"],
+    rules: { "squid/stacked-forms": "error" },
   },
   {
     files: ["tests/unit/**/*.ts"],

@@ -19,14 +19,14 @@ type ElementNode = {
   startTag?: { attributes?: Attribute[] };
   attributes?: Attribute[];
 };
-type Attribute = { key?: { name?: unknown }; name?: { name?: unknown }; value?: unknown };
+export type Attribute = { key?: { name?: unknown }; name?: { name?: unknown }; value?: unknown };
 
 function isWrapped(name: unknown): name is keyof typeof WRAPPED {
   return typeof name === "string" && Object.hasOwn(WRAPPED, name);
 }
 
 /** Whether the element has a literal `type="hidden"`, which renders nothing to style. */
-function isHiddenInput(attributes: Attribute[]): boolean {
+export function isHiddenInput(attributes: Attribute[]): boolean {
   return attributes.some((attribute) => {
     if ((attribute.key?.name ?? attribute.name?.name) !== "type") return false;
     const parts = Array.isArray(attribute.value) ? attribute.value : [attribute.value];
