@@ -47,6 +47,7 @@ class PrivateResponseHeadersMiddleware:
             self._path_prefixes = tuple(sorted(prefixes))
         if scope["type"] != "http" or (
             not self._is_private_path(scope.get("path", ""))
+            and "Squid-Title-Baseline" not in Headers.from_scope(scope)
             and "Squid-Impersonation-Session" not in Headers.from_scope(scope)
         ):
             await self._app(scope, receive, send)

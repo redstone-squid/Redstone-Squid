@@ -5,7 +5,7 @@ from uuid import UUID
 
 from litestar import Request, delete, get, post
 from litestar.di import NamedDependency, Provide
-from litestar.params import FromPath, JSONBody, SkipValidation
+from litestar.params import FromPath, FromQuery, JSONBody, SkipValidation
 from whenever import Instant
 
 from squid.api.contract import ANONYMOUS, WEB, WEB_WRITE, browser_only, contract
@@ -15,6 +15,7 @@ from squid.api.private_responses import private_response
 from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, SessionSnapshot
 from squid.core.accounts.errors import AccountNotFoundError
+from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.permissions.domain.catalogue import ACCOUNT_IMPERSONATE
 
 
@@ -102,3 +103,38 @@ async def stop_impersonation(
 ) -> None:
     """Revoke a debugging session belonging to the current browser login."""
     await services.impersonation.stop(caller.browser_binding(), session_id, context=caller.context())
+
+
+@get("/title-baseline", operation_id="title_baseline_get", security=[ANONYMOUS, WEB], opt=contract(cli=browser_only()))
+@private_response
+async def title_baseline(
+    caller: CurrentCaller, services: Services, guest_choice: FromQuery[int | None] = None
+) -> BaselinePreferences:
+    """Return the available title conventions and the viewer's saved choice."""
+    return await services.settings.baseline_preferences(context=caller.context(), guest_choice=guest_choice)
+
+
+@dataclass(frozen=True)
+class TitleBaselineChoice:
+    selection: int | None
+
+
+@post(
+    "/title-baseline",
+    operation_id="title_baseline_set",
+    dependencies={"_reservation": Provide(reserve_session_change)},
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+)
+@private_response
+async def set_title_baseline(
+    data: JSONBody[TitleBaselineChoice],
+    caller: CurrentCaller,
+    services: Services,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> TitleBaselineChoice:
+    """Save the selection for this browser account. Null follows the default, zero disables it."""
+    caller.browser_binding()
+    await services.settings.save_title_preference(data.selection, context=caller.context())
+    return data

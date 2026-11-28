@@ -14,11 +14,15 @@ from squid.api.revisions import InvalidRevisionError, expected_revision
 from squid.api.security import ANONYMOUS, UNBOUNDED, Caller
 from squid.api.v1.schemas.settings import RuntimeSettingsDetail, RuntimeSettingsPatch
 from squid.api.v1.settings import update_runtime_settings
+from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction
 from squid.core.edits.domain import EditValues, LatestRevision, Revision
 from squid.core.errors import AuthenticationError
+from squid.core.pagination import Page
 from squid.core.settings.application.edits import RUNTIME_TARGET
 from squid.core.settings.domain.runtime import RuntimeSettings
-from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, build_app
+from tests.support.settings import RuntimeSettingsStub
+from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, MockBuildQueries, build_app
+from tests.unit.api.test_search_routes import indexed_build
 
 
 @pytest.mark.parametrize("etag", [None, '"runtime-settings-1-r1"'])
@@ -124,3 +128,25 @@ def test_revision_preconditions_reject_unread_or_foreign_versions(value: str) ->
 
 def test_missing_precondition_selects_latest_revision() -> None:
     assert expected_revision(RUNTIME_TARGET, None) == LatestRevision(RUNTIME_TARGET)
+
+
+def test_title_preference_only_changes_the_requested_catalogue_response(monkeypatch: pytest.MonkeyPatch) -> None:
+    tag = BaselineRestriction(42, "No Glass", "Uses Glass", (), ("Door",))
+    monkeypatch.setattr(
+        RuntimeSettingsStub, "baseline_preferences", AsyncMock(return_value=BaselinePreferences((tag,), None, 0))
+    )
+    monkeypatch.setattr(
+        MockBuildQueries,
+        "list_page",
+        AsyncMock(return_value=Page(items=(indexed_build(),), total=1, next=None, prev=None)),
+    )
+    app, _ = build_app()
+    with TestClient(app) as client:
+        prefs = client.get("/v1/title-baseline")
+        assert prefs.json()["options"][0]["opposite"] == "Uses Glass"
+        assert prefs.headers["Cache-Control"] == "no-store"
+        assert client.post("/v1/title-baseline", json={"selection": 42}).is_error
+        personal = client.get("/v1/builds", headers={"Squid-Title-Baseline": "42"})
+        assert personal.json()["items"][0]["catalogue_name"]["inline"] == "Uses Glass 2x2 Door"
+        assert personal.headers["Cache-Control"] == "no-store"
+        assert client.get("/v1/builds").json()["items"][0]["catalogue_name"]["inline"] == "2x2 Door"

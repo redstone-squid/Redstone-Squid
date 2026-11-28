@@ -19,7 +19,14 @@ from squid.api.v1.privacy import router as privacy_router
 from squid.api.v1.records import router as records_router
 from squid.api.v1.schematics import router as schematics_router
 from squid.api.v1.search import router as search_router
-from squid.api.v1.session import inspect_impersonation, session_snapshot, start_impersonation, stop_impersonation
+from squid.api.v1.session import (
+    inspect_impersonation,
+    session_snapshot,
+    set_title_baseline,
+    start_impersonation,
+    stop_impersonation,
+    title_baseline,
+)
 from squid.api.v1.settings import router as settings_router
 from squid.api.v1.stats import catalogue_stats
 from squid.api.v1.submission_intake import router as submission_intake_router
@@ -53,6 +60,8 @@ router = Router(
         search_router,
         settings_router,
         session_snapshot,
+        title_baseline,
+        set_title_baseline,
         catalogue_stats,
         start_impersonation,
         inspect_impersonation,

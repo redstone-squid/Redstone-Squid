@@ -40,6 +40,7 @@ class RuntimeSettingsDetail(BaseModel):
     revision: int
     names_resolved: bool
     """False when Discord was unavailable, so every name is null."""
+    title_baseline: int
     welcome_forward_chance: float
     welcome_enabled: bool
     redstoner_enabled: bool
@@ -79,6 +80,7 @@ class RuntimeSettingsPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid", json_schema_extra=_describe_fields)
 
+    title_baseline: int | None = None
     welcome_forward_chance: float | None = None
     welcome_enabled: bool | None = None
     redstoner_enabled: bool | None = None

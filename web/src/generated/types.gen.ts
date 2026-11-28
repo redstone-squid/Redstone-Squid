@@ -166,6 +166,26 @@ export type AvatarDetail = {
 };
 
 /**
+ * BaselinePreferences
+ */
+export type BaselinePreferences = {
+    options: Array<BaselineRestriction>;
+    selection: number | null;
+    default: number;
+};
+
+/**
+ * BaselineRestriction
+ */
+export type BaselineRestriction = {
+    id: number;
+    name: string;
+    opposite: string;
+    aliases: Array<string>;
+    kinds: Array<string>;
+};
+
+/**
  * BelowMinimum
  */
 export type BelowMinimum = {
@@ -3254,6 +3274,7 @@ export type RuleParams = {
 export type RuntimeSettingsDetail = {
     revision: number;
     names_resolved: boolean;
+    title_baseline: number;
     welcome_forward_chance: number;
     welcome_enabled: boolean;
     redstoner_enabled: boolean;
@@ -3277,6 +3298,7 @@ export type RuntimeSettingsDetail = {
  * RuntimeSettingsPatch
  */
 export type RuntimeSettingsPatch = {
+    title_baseline?: number | null;
     welcome_forward_chance?: number | null;
     welcome_enabled?: boolean | null;
     redstoner_enabled?: boolean | null;
@@ -4091,6 +4113,13 @@ export type TagValueType = 'none' | 'numeric' | 'text' | 'boolean';
  */
 export type TagViewer = {
     filter_subscription_id: number | null;
+};
+
+/**
+ * TitleBaselineChoice
+ */
+export type TitleBaselineChoice = {
+    selection: number | null;
 };
 
 /**
@@ -11104,6 +11133,72 @@ export type BrowserSessionGetResponses = {
 };
 
 export type BrowserSessionGetResponse = BrowserSessionGetResponses[keyof BrowserSessionGetResponses];
+
+export type TitleBaselineGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        guest_choice?: number | null;
+    };
+    url: '/v1/title-baseline';
+};
+
+export type TitleBaselineGetErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TitleBaselineGetError = TitleBaselineGetErrors[keyof TitleBaselineGetErrors];
+
+export type TitleBaselineGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: BaselinePreferences;
+};
+
+export type TitleBaselineGetResponse = TitleBaselineGetResponses[keyof TitleBaselineGetResponses];
+
+export type TitleBaselineSetData = {
+    body: TitleBaselineChoice;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/title-baseline';
+};
+
+export type TitleBaselineSetErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TitleBaselineSetError = TitleBaselineSetErrors[keyof TitleBaselineSetErrors];
+
+export type TitleBaselineSetResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: TitleBaselineChoice;
+};
+
+export type TitleBaselineSetResponse = TitleBaselineSetResponses[keyof TitleBaselineSetResponses];
 
 export type CatalogueStatsData = {
     body?: never;
