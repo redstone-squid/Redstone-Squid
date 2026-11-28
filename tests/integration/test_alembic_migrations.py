@@ -7,7 +7,6 @@ from uuid import uuid4
 
 import psycopg2
 import pytest
-from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -17,6 +16,7 @@ from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError
 from testcontainers.postgres import PostgresContainer
 
+from alembic import command
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.migration_history import (
     HISTORY_TABLE,
@@ -2908,5 +2908,49 @@ def test_credit_attribution_migrates_historical_owners_as_automatic(
                 )
                 == {}
             )
+    finally:
+        engine.dispose()
+
+
+def test_discord_submission_dates_refresh_sourced_builds(
+    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "97cd2af345e8-1")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            _begin_build_edit(connection)
+            account = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
+            sourced = _insert_build(connection, account)
+            unsourced = _insert_build(connection, account)
+            original_date = connection.scalar(
+                text("SELECT submission_time FROM builds WHERE id = :id"), {"id": unsourced}
+            )
+            connection.execute(text("INSERT INTO messages (id, author_id) VALUES (4194305, 1), (100, 1)"))
+            connection.execute(
+                text(
+                    "INSERT INTO build_source_messages (build_id, message_id, position) VALUES (:id, 4194305, 0), (:id, 100, 1)"
+                ),
+                {"id": sourced},
+            )
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM search_projection_queue"))
+        command.upgrade(config, "97cd2af345e8")
+        with engine.connect() as connection:
+            assert connection.scalar(
+                text("SELECT submission_time = timestamptz '2015-01-01 00:00:00.001+00' FROM builds WHERE id = :id"),
+                {"id": sourced},
+            )
+            assert (
+                connection.scalar(text("SELECT submission_time FROM builds WHERE id = :id"), {"id": unsourced})
+                == original_date
+            )
+            assert connection.execute(
+                text(
+                    "SELECT source_key FROM search_projection_queue WHERE resource_kind = 'build' AND action = 'upsert'"
+                )
+            ).scalars().all() == [str(sourced)]
     finally:
         engine.dispose()
