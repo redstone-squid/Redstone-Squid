@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
+from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.search.application import (
     RankedCandidate,
     RankingBranch,
@@ -212,12 +213,19 @@ class PostgresSearchBackend(SearchBackend):
         if record_query and heading_terms:
             # A holder can match the same words as a category. Prefer records whose own
             # heading has every word, and among those the most general category.
+            heading_rank = -func.cardinality(SearchDocument.heading_terms)
+            if request.scope is SearchScope.RECORDS and not request.group_by_build:
+                # Select candidates in browse order before the branch limit cuts off equally relevant headings.
+                category = category_order_key(SearchDocument.document_data["category_key"].astext)
+                heading_rank = -func.dense_rank().over(
+                    order_by=(category, func.cardinality(SearchDocument.heading_terms))
+                )
             branches[RankingBranch.RECORD_TITLE] = await self._candidate_rows(
                 session,
                 predicate
                 & (SearchDocument.resource_kind == "record")
                 & SearchDocument.heading_terms.contains(heading_terms),
-                -func.cardinality(SearchDocument.heading_terms),
+                heading_rank,
             )
         warnings: tuple[str, ...] = ()
         if request.mode is SearchMode.SEMANTIC:
@@ -239,7 +247,7 @@ class PostgresSearchBackend(SearchBackend):
         self,
         session: AsyncSession,
         predicate: ColumnElement[bool],
-        score: ColumnElement[float],
+        score: ColumnElement[float] | ColumnElement[int],
     ) -> tuple[RankedCandidate, ...]:
         statement = (
             select(SearchDocument.id, score.label("score"))
