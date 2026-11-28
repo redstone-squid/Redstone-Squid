@@ -17,6 +17,11 @@ import Container from "@/ui/layout/Container.svelte";
 import NavBar from "@/ui/patterns/NavBar.svelte";
 type Props = ComponentProps<typeof DocumentHead>;
 const { config } = Astro.locals;
+// Islands call the API at `apiBaseUrl`. Production serves it from the site's own origin, which
+// the policy already allows; tests run it on another one.
+const apiOrigin = new URL(config.apiBaseUrl).origin;
+// `Astro.csp` is undefined under `astro dev`, which applies no policy.
+if (apiOrigin !== Astro.url.origin) Astro.csp?.insertDirective(`connect-src ${apiOrigin}`);
 const activePath = unprefixedPath(Astro.url.pathname);
 const nav = [
   [m.navBuilds, "/builds"],

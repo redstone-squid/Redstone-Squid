@@ -623,6 +623,12 @@ async function handleIncoming(incoming: IncomingMessage, outgoing: ServerRespons
           : await readText(incoming),
     });
     const response = await routeRequest(request);
+    // The site's islands call the API from another loopback origin, as in development.
+    const origin = incoming.headers.origin;
+    if (origin !== undefined) {
+      response.headers.set("Access-Control-Allow-Origin", origin);
+      response.headers.set("Access-Control-Allow-Credentials", "true");
+    }
     outgoing.statusCode = response.status;
     response.headers.forEach((value, name) => outgoing.setHeader(name, value));
     outgoing.end(Buffer.from(await response.arrayBuffer()));
