@@ -72,10 +72,6 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
     guest = ActingContext.direct(AnonymousActor())
     discord = ActingContext.direct(UserActor(discord_user_id=12345))
     assert (await settings.baseline_preferences(context=guest)).effective is None
-    option = (await settings.baseline_preferences(context=guest, guest_choice=tag_id)).effective
-    assert option is not None
-    assert option.opposite == "Glassful"
-    assert option.applies("door")
 
     async with migrated_session_factory.begin() as session:
         await session.execute(text("INSERT INTO messages (id, author_id) VALUES (100, 1), (101, 1)"))
@@ -87,7 +83,10 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
         )
 
     await settings.save_title_preference(tag_id, context=discord)
-    assert (await settings.baseline_preferences(context=discord)).effective == option
+    option = (await settings.baseline_preferences(context=discord)).effective
+    assert option is not None
+    assert option.opposite == "Glassful"
+    assert option.applies("door")
     assert (await settings.baseline_preferences(context=discord, shared=True)).effective is None
     async with factory() as uow:
         account = await uow.accounts.get_or_create_identity(IdentityProvider.DISCORD, "12345")

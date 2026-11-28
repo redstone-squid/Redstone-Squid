@@ -8,19 +8,6 @@ test.describe("native header search", () => {
     ["", "en"],
     ["/zh-cn", "zh-CN"],
   ] as const) {
-    test(`guest title preference controls search guidance in ${locale}`, async ({ page }) => {
-      await page.goto(`${prefix}/search`);
-      await expect(page.getByText("NOT restriction:", { exact: false })).toHaveCount(0);
-      await page.getByRole("link", { name: m.titleBaseline(locale) }).click();
-      await page.getByRole("combobox").selectOption("21");
-      await page.getByRole("button", { name: m.baselineSave(locale) }).click();
-      await page.goto(`${prefix}/search?q=door`);
-      await expect(page.getByRole("link", { name: /Slimeful Copper Bolt/ })).toBeVisible();
-      await expect(
-        page.getByText('NOT restriction:"No Slime Blocks"', { exact: true }),
-      ).toBeVisible();
-    });
-
     test(`header field submits build search at ${prefix}/search`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`${prefix}/about`);

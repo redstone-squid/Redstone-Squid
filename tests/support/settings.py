@@ -81,9 +81,7 @@ class RuntimeSettingsStub(SettingsService):
         self.value = value or RuntimeSettings()
 
     @override
-    async def baseline_preferences(
-        self, *, context: ActingContext, shared: bool = False, guest_choice: int | None = None
-    ) -> BaselinePreferences:
+    async def baseline_preferences(self, *, context: ActingContext, shared: bool = False) -> BaselinePreferences:
         return BaselinePreferences((), None, self.value.title_baseline)
 
     @override

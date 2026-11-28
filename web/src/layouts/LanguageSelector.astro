@@ -1,18 +1,14 @@
 ---
 import Languages from "@lucide/svelte/icons/languages";
 import Menu from "@/ui/overlays/Menu.svelte";
-import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
 import { LOCALES, PUBLIC_LOCALES, localizePath, type Locale } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 
 /**
- * Links to the current page in each public language. The header's `menu` is a compact icon
- * button; the footer's `segments` sits beside the theme choices. Each language is named in
- * itself, and the menu also names the others in the page's language for visitors who landed
- * on one they cannot read.
+ * The header's language menu: links to the current page in each public language. Each language
+ * is named in itself, and the others are also named in the page's language for visitors who
+ * landed on one they cannot read.
  */
-type Props = { variant?: "menu" | "segments"; align?: "start" | "end" };
-const { variant = "menu", align = "end" } = Astro.props;
 const { locale, requestedPath: path } = Astro.locals;
 // The pseudo-locale is never listed, so it needs no name of its own.
 const names = {
@@ -28,29 +24,20 @@ const languages = PUBLIC_LOCALES.map((language) => ({
 }));
 ---
 
-{variant === "menu" ? (
-  <Menu
-    nojs
-    {align}
-    label={m.navLanguage()}
-    trigger={{
-      label: LOCALES[locale].short,
-      name: `${LOCALES[locale].label} · ${m.navLanguage()}`,
-      lang: locale,
-      icon: Languages,
-      variant: "quiet",
-      size: "compact",
-    }}
-    items={languages.map((language) => ({
-      ...language,
-      description: language.current ? undefined : names[language.lang](),
-    }))}
-  />
-) : (
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-    <span class="text-fg-muted" aria-hidden="true">
-      {m.navLanguage()}
-    </span>
-    <SegmentedControl label={m.navLanguage()} items={languages} />
-  </div>
-)}
+<Menu
+  nojs
+  align="end"
+  label={m.navLanguage()}
+  trigger={{
+    label: LOCALES[locale].short,
+    name: `${LOCALES[locale].label} · ${m.navLanguage()}`,
+    lang: locale,
+    icon: Languages,
+    variant: "quiet",
+    size: "compact",
+  }}
+  items={languages.map((language) => ({
+    ...language,
+    description: language.current ? undefined : names[language.lang](),
+  }))}
+/>

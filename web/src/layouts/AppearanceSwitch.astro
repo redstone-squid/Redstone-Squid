@@ -35,7 +35,12 @@ const groups = [
 ];
 ---
 
-<form class="grid w-fit gap-2 text-sm" method="post" action="/appearance" data-appearance-switch>
+<form
+  class="mt-6 grid w-fit gap-2 text-sm"
+  method="post"
+  action="/appearance"
+  data-appearance-switch
+>
   <input type="hidden" name="return" value={requestedPath} />
   {groups.map(({ name, label, current, options }) => (
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">

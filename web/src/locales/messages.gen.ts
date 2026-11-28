@@ -658,18 +658,6 @@ export function baselineNone(locale: Locale = getLocale()): string {
   }
 }
 
-/** Save */
-export function baselineSave(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Save";
-    case "zh-CN":
-      return "保存";
-    case "en-XA":
-      return "[" + "Šåṽé" + "··]";
-  }
-}
-
 /** Choose a restriction to leave out of titles. Builds missing it show the opposite wording. */
 export function baselineDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3773,6 +3761,30 @@ export function navSettings(locale: Locale = getLocale()): string {
   }
 }
 
+/** Save */
+export function settingsSave(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Save";
+    case "zh-CN":
+      return "保存";
+    case "en-XA":
+      return "[" + "Šåṽé" + "··]";
+  }
+}
+
+/** Discord */
+export function settingsDiscord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discord";
+    case "zh-CN":
+      return "Discord";
+    case "en-XA":
+      return "[" + "Đîšçöŕđ" + "···]";
+  }
+}
+
 /** Sign out */
 export function navSignOut(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3997,18 +4009,6 @@ export function indexingDescription(locale: Locale = getLocale()): string {
         "Åđđ ɱý ƀûîļđš ƒŕöɱ åļļ þåŕţîçîþåţîñĝ Đîšçöŕđ çĥåññéļš ţö ţĥé çåţåļöĝûé åñđ çöþý ţĥéîŕ åţţåçĥɱéñţš. Ţûŕñîñĝ ţĥîš öƒƒ šţöþš ƒûţûŕé îñđéẋîñĝ. Ɓûîļđš åļŕéåđý îñ ţĥé çåţåļöĝûé šţåý ţĥéŕé." +
         "·········································································]"
       );
-  }
-}
-
-/** Save setting */
-export function indexingSave(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Save setting";
-    case "zh-CN":
-      return "保存设置";
-    case "en-XA":
-      return "[" + "Šåṽé šéţţîñĝ" + "·····]";
   }
 }
 

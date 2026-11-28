@@ -55,7 +55,6 @@ search-help-title = Query language reference
 title-baseline = Title preference
 baseline-default = Catalogue default
 baseline-none = No baseline
-baseline-save = Save
 baseline-description = Choose a restriction to leave out of titles. Builds missing it show the opposite wording.
 baseline-search-hint = Search ignores your title preference. Leave “{ $opposite }” out of the name you type. To narrow the results, add one of these filters.
 search-by-facts = Search by size, type, or name. Add restriction filters to narrow the results.
@@ -975,6 +974,8 @@ story-default-tone = default tone
 nav-sign-in = Sign in
 nav-account = Account
 nav-settings = Settings
+settings-save = Save
+settings-discord = Discord
 nav-sign-out = Sign out
 sign-in-title = Sign in
 sign-in-description = On your first sign-in, Redstone Squid creates an account linked to your provider ID.
@@ -993,7 +994,6 @@ sign-in-error-generic = Sign-in didn’t finish. Try again.
 
 indexing-title = Automatically index my Discord builds
 indexing-description = Add my builds from all participating Discord channels to the catalogue and copy their attachments. Turning this off stops future indexing. Builds already in the catalogue stay there.
-indexing-save = Save setting
 
 account-builds = My Builds
 account-submissions = My Submissions

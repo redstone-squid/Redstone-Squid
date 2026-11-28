@@ -5,7 +5,7 @@ from uuid import UUID
 
 from litestar import Request, delete, get, post
 from litestar.di import NamedDependency, Provide
-from litestar.params import FromPath, FromQuery, JSONBody, SkipValidation
+from litestar.params import FromPath, JSONBody, SkipValidation
 from whenever import Instant
 
 from squid.api.contract import ANONYMOUS, WEB, WEB_WRITE, browser_only, contract
@@ -107,11 +107,9 @@ async def stop_impersonation(
 
 @get("/title-baseline", operation_id="title_baseline_get", security=[ANONYMOUS, WEB], opt=contract(cli=browser_only()))
 @private_response
-async def title_baseline(
-    caller: CurrentCaller, services: Services, guest_choice: FromQuery[int | None] = None
-) -> BaselinePreferences:
-    """Return the available title conventions and the viewer's saved choice."""
-    return await services.settings.baseline_preferences(context=caller.context(), guest_choice=guest_choice)
+async def title_baseline(caller: CurrentCaller, services: Services) -> BaselinePreferences:
+    """Return the available title conventions and the signed-in viewer's saved choice."""
+    return await services.settings.baseline_preferences(context=caller.context())
 
 
 @dataclass(frozen=True)

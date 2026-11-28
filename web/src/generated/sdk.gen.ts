@@ -2270,7 +2270,7 @@ export const browserSessionGet = <ThrowOnError extends boolean = false>(options?
 /**
  * TitleBaseline
  *
- * Return the available title conventions and the viewer's saved choice.
+ * Return the available title conventions and the signed-in viewer's saved choice.
  */
 export const titleBaselineGet = <ThrowOnError extends boolean = false>(options?: Options<TitleBaselineGetData, ThrowOnError>): RequestResult<TitleBaselineGetResponses, TitleBaselineGetErrors, ThrowOnError> => (options?.client ?? client).get<TitleBaselineGetResponses, TitleBaselineGetErrors, ThrowOnError>({
     security: [{

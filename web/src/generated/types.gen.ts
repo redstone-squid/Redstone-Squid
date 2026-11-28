@@ -11137,17 +11137,11 @@ export type BrowserSessionGetResponse = BrowserSessionGetResponses[keyof Browser
 export type TitleBaselineGetData = {
     body?: never;
     path?: never;
-    query?: {
-        guest_choice?: number | null;
-    };
+    query?: never;
     url: '/v1/title-baseline';
 };
 
 export type TitleBaselineGetErrors = {
-    /**
-     * Unprocessable Entity
-     */
-    422: ValidationProblemDetail;
     /**
      * Too Many Requests
      */

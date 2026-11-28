@@ -21854,28 +21854,8 @@
     "/v1/title-baseline": {
       "get": {
         "summary": "TitleBaseline",
-        "description": "Return the available title conventions and the viewer's saved choice.",
+        "description": "Return the available title conventions and the signed-in viewer's saved choice.",
         "operationId": "title_baseline_get",
-        "parameters": [
-          {
-            "name": "guest_choice",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
         "responses": {
           "200": {
             "description": "Request fulfilled, document follows",
@@ -21898,21 +21878,6 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationProblemDetail"
                 }
               }
             },

@@ -47,14 +47,12 @@ class SettingsService:
             return result
 
     @application_operation
-    async def baseline_preferences(
-        self, *, context: ActingContext, shared: bool = False, guest_choice: int | None = None
-    ) -> BaselinePreferences:
+    async def baseline_preferences(self, *, context: ActingContext, shared: bool = False) -> BaselinePreferences:
         async with self._uow_factory() as uow:
             runtime = await uow.settings.runtime(self._runtime_defaults)
             options = await uow.settings.baseline_options()
             actor = context.effective
-            selection = None if shared else guest_choice
+            selection = None
             if not shared and isinstance(actor, UserActor):
                 selection = await uow.settings.title_preference(actor.account_id, actor.discord_user_id)
             if selection and all(option.id != selection for option in options):

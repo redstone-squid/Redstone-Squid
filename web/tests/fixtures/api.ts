@@ -276,6 +276,7 @@ function cookie(request: Request, name: string): string | undefined {
 }
 
 const indexing = new Map<string, boolean>();
+const titleBaselines = new Map<string, number | null>();
 
 function session(request: Request): SessionSnapshot {
   const name = cookie(request, "__Host-squid_session") ?? "";
@@ -437,7 +438,16 @@ async function routeRequest(request: Request): Promise<Response> {
       );
     return problem(request, 422, "VALIDATION_ERROR");
   }
-  if (url.pathname === "/v1/title-baseline")
+  if (url.pathname === "/v1/title-baseline") {
+    const user = cookie(request, "__Host-squid_session");
+    if (request.method === "POST") {
+      if (user === undefined || session(request).user === null)
+        return problem(request, 401, "AUTHENTICATION_REQUIRED");
+      if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+      const { selection } = (await request.json()) as { selection: number | null };
+      titleBaselines.set(user, selection);
+      return json({ selection }, 201);
+    }
     return json({
       options: [
         {
@@ -449,10 +459,9 @@ async function routeRequest(request: Request): Promise<Response> {
         },
       ],
       default: 0,
-      selection: url.searchParams.has("guest_choice")
-        ? Number(url.searchParams.get("guest_choice"))
-        : null,
+      selection: (user === undefined ? undefined : titleBaselines.get(user)) ?? null,
     });
+  }
   if (url.pathname === "/v1/session" && cookie(request, "__Host-squid_session") === "outage")
     return problem(request, 503, "SERVICE_UNAVAILABLE");
   if (url.pathname === "/v1/records/rate-limited") {

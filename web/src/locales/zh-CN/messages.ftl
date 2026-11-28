@@ -51,7 +51,6 @@ search-help-title = 查询语言参考
 title-baseline = 标题偏好
 baseline-default = 跟随目录设置
 baseline-none = 无默认限制
-baseline-save = 保存
 baseline-description = 选择标题中省略的限制条件。不满足该条件的作品会显示相反的说法。
 baseline-search-hint = 搜索不受标题偏好影响。在搜索框中输入名称时，请省略“{ $opposite }”。要缩小范围，请添加以下筛选条件。
 search-by-facts = 输入尺寸、类型或名称进行搜索。添加限制条件可以缩小结果范围。
@@ -960,6 +959,8 @@ story-default-tone = 默认色调
 nav-sign-in = 登录
 nav-account = 账户
 nav-settings = 设置
+settings-save = 保存
+settings-discord = Discord
 nav-sign-out = 退出登录
 sign-in-title = 登录
 sign-in-description = 首次登录时，Redstone Squid 会创建一个关联登录服务账户 ID 的账户。
@@ -978,7 +979,6 @@ sign-in-error-generic = 登录未完成，请重试。
 
 indexing-title = 自动收录我的 Discord 作品
 indexing-description = 将我在所有参与频道发布的作品添加到目录，并复制附件。关闭后将停止收录新作品，已收录的作品会保留。
-indexing-save = 保存设置
 
 account-builds = 我的作品
 account-submissions = 我的提交

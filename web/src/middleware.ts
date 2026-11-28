@@ -91,20 +91,15 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
     let response: Response;
     try {
       if (
-        /^\/(?:title-baseline|search|builds|records|creators|me|submissions)(?:\/|$)/.test(
+        /^\/(?:settings|search|builds|records|creators|me|submissions)(?:\/|$)/.test(
           unprefixedPath(pathname),
         )
       ) {
         const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
-        const choice = readPreference(context, "title_baseline");
         const prefs = await load(
           titleBaselineGet({
             client: context.locals.api,
             headers: cookie !== undefined ? { Cookie: cookie } : {},
-            query:
-              choice !== undefined && /^\d{1,15}$/.test(choice)
-                ? { guest_choice: Number(choice) }
-                : {},
           }),
         );
         context.locals.baselines = prefs;

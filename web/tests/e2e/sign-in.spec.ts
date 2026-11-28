@@ -77,14 +77,43 @@ test.describe("with JavaScript disabled", () => {
   test("can enable and disable indexing without JavaScript", async ({ page, context }) => {
     await signInAs(context, "member");
     await page.goto("/settings");
-    const toggle = page.getByRole("checkbox", { name: m.indexingTitle("en") });
+    const discord = page.getByRole("region", { name: m.settingsDiscord("en") });
+    const toggle = discord.getByRole("checkbox", { name: m.indexingTitle("en") });
     await toggle.check();
-    await page.getByRole("button", { name: m.indexingSave("en") }).click();
+    await discord.getByRole("button", { name: m.settingsSave("en") }).click();
     await expect(toggle).toBeChecked();
     await toggle.uncheck();
-    await page.getByRole("button", { name: m.indexingSave("en") }).click();
+    await discord.getByRole("button", { name: m.settingsSave("en") }).click();
     await expect(toggle).not.toBeChecked();
   });
+
+  for (const [prefix, locale] of [
+    ["", "en"],
+    ["/zh-cn", "zh-CN"],
+  ] as const) {
+    test(`title preference saved in settings controls search guidance in ${locale}`, async ({
+      page,
+      context,
+    }) => {
+      await signInAs(context, "member");
+      // The fixture API keeps each session's choice, so start from the catalogue default.
+      const choose = async (value: string) => {
+        await page.goto(`${prefix}/settings`);
+        const titles = page.getByRole("region", { name: m.titleBaseline(locale) });
+        await titles.getByRole("combobox").selectOption(value);
+        await titles.getByRole("button", { name: m.settingsSave(locale) }).click();
+      };
+      await choose("default");
+      await page.goto(`${prefix}/search`);
+      await expect(page.getByText("NOT restriction:", { exact: false })).toHaveCount(0);
+      await choose("21");
+      await page.goto(`${prefix}/search?q=door`);
+      await expect(page.getByRole("link", { name: /Slimeful Copper Bolt/ })).toBeVisible();
+      await expect(
+        page.getByText('NOT restriction:"No Slime Blocks"', { exact: true }),
+      ).toBeVisible();
+    });
+  }
 
   test("signs out from the account menu", async ({ page, context }) => {
     await signInAs(context, "member");
