@@ -8,16 +8,17 @@ test.describe("native header search", () => {
     ["", "en"],
     ["/zh-cn", "zh-CN"],
   ] as const) {
-    test(`search help opens the Slimeful door query in ${locale}`, async ({ page }) => {
+    test(`guest title preference controls search guidance in ${locale}`, async ({ page }) => {
       await page.goto(`${prefix}/search`);
-      await page.getByRole("link", { name: m.searchHelpTitle(locale) }).click();
+      await expect(page.getByText("NOT restriction:", { exact: false })).toHaveCount(0);
+      await page.getByRole("link", { name: m.titleBaseline(locale) }).click();
+      await page.getByRole("combobox").selectOption("21");
+      await page.getByRole("button", { name: m.baselineSave(locale) }).click();
+      await page.goto(`${prefix}/search?q=door`);
+      await expect(page.getByRole("link", { name: /Slimeful Copper Bolt/ })).toBeVisible();
       await expect(
-        page.getByRole("heading", { name: m.searchSlimefulHeading(locale) }),
+        page.getByText('NOT restriction:"No Slime Blocks"', { exact: true }),
       ).toBeVisible();
-      await page.getByRole("link", { name: "3x3 door NOT restriction:slimeless" }).click();
-      await expect(page.getByRole("main").getByRole("searchbox")).toHaveValue(
-        "3x3 door NOT restriction:slimeless",
-      );
     });
 
     test(`header field submits build search at ${prefix}/search`, async ({ page }) => {

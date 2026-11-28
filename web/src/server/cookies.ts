@@ -2,17 +2,14 @@ import type { APIContext } from "astro";
 
 type Cookies = Pick<APIContext, "cookies">;
 
-/**
- * Display preferences, each stored in a cookie of the same name. No cookie means the page
- * follows the device. Values are raw strings; parse them with `parseTheme` or `parseContrast`.
- */
-type Preference = "theme" | "contrast";
+/** Display preferences saved on this browser. */
+type Preference = "theme" | "contrast" | "title_baseline";
 
 export function readPreference({ cookies }: Cookies, name: Preference): string | undefined {
   return cookies.get(name)?.value;
 }
 
-/** Store `value`, or delete the cookie for `undefined` so the page follows the device again. */
+/** Store `value`, or delete the cookie for `undefined` to restore the default. */
 export function writePreference(
   { cookies }: Cookies,
   name: Preference,

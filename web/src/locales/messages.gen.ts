@@ -544,67 +544,112 @@ export function searchHelpTitle(locale: Locale = getLocale()): string {
   }
 }
 
-/** Looking for “Slimeful 3x3 Door”? */
-export function searchSlimefulHeading(locale: Locale = getLocale()): string {
+/** Title preference */
+export function titleBaseline(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Looking for “Slimeful 3x3 Door”?";
+      return "Title preference";
     case "zh-CN":
-      return "在找“Slimeful 3x3 Door”？";
+      return "标题偏好";
     case "en-XA":
-      return "[" + "Ļööķîñĝ ƒöŕ “Šļîɱéƒûļ 3ẋ3 Đööŕ”?" + "·············]";
+      return "[" + "Ţîţļé þŕéƒéŕéñçé" + "·······]";
   }
 }
 
-/** Search 3x3 door. If your title setting adds “Slimeful” to the name you see, typing the whole name can miss it. */
-export function searchSlimefulHint(locale: Locale = getLocale()): string {
+/** Catalogue default */
+export function baselineDefault(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Search 3x3 door. If your title setting adds “Slimeful” to the name you see, typing the whole name can miss it.";
+      return "Catalogue default";
     case "zh-CN":
-      return "搜索 3x3 door 即可。如果标题里的“Slimeful”是根据你的显示设置加上的，输入完整标题可能搜不到。";
+      return "跟随目录设置";
+    case "en-XA":
+      return "[" + "Çåţåļöĝûé đéƒåûļţ" + "·······]";
+  }
+}
+
+/** No baseline */
+export function baselineNone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No baseline";
+    case "zh-CN":
+      return "无默认限制";
+    case "en-XA":
+      return "[" + "Ñö ƀåšéļîñé" + "·····]";
+  }
+}
+
+/** Save */
+export function baselineSave(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Save";
+    case "zh-CN":
+      return "保存";
+    case "en-XA":
+      return "[" + "Šåṽé" + "··]";
+  }
+}
+
+/** Choose a restriction to leave out of titles. Builds missing it show the opposite wording. */
+export function baselineDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose a restriction to leave out of titles. Builds missing it show the opposite wording.";
+    case "zh-CN":
+      return "选择标题中省略的限制条件。不满足该条件的作品会显示相反的说法。";
     case "en-XA":
       return (
         "[" +
-        "Šéåŕçĥ 3ẋ3 đööŕ. Îƒ ýöûŕ ţîţļé šéţţîñĝ åđđš “Šļîɱéƒûļ” ţö ţĥé ñåɱé ýöû šéé, ţýþîñĝ ţĥé ŵĥöļé ñåɱé çåñ ɱîšš îţ." +
-        "············································]"
+        "Çĥööšé å ŕéšţŕîçţîöñ ţö ļéåṽé öûţ öƒ ţîţļéš. Ɓûîļđš ɱîššîñĝ îţ šĥöŵ ţĥé öþþöšîţé ŵöŕđîñĝ." +
+        "····································]"
       );
   }
 }
 
-/** Either kind */
-export function searchEitherDoor(locale: Locale = getLocale()): string {
+/** Search ignores your title preference. Leave “{ $opposite }” out of the name you type. To narrow the results, add one of these filters. */
+export function baselineSearchHint(
+  args: { opposite: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return "Either kind";
+      return (
+        "Search ignores your title preference. Leave “" +
+        formatValue(locale, args.opposite) +
+        "” out of the name you type. To narrow the results, add one of these filters."
+      );
     case "zh-CN":
-      return "两种门都找";
+      return (
+        "搜索不受标题偏好影响。在搜索框中输入名称时，请省略“" +
+        formatValue(locale, args.opposite) +
+        "”。要缩小范围，请添加以下筛选条件。"
+      );
     case "en-XA":
-      return "[" + "Éîţĥéŕ ķîñđ" + "·····]";
+      return (
+        "[" +
+        "Šéåŕçĥ îĝñöŕéš ýöûŕ ţîţļé þŕéƒéŕéñçé. Ļéåṽé “" +
+        formatValue(locale, args.opposite) +
+        "” öûţ öƒ ţĥé ñåɱé ýöû ţýþé. Ţö ñåŕŕöŵ ţĥé ŕéšûļţš, åđđ öñé öƒ ţĥéšé ƒîļţéŕš." +
+        "·················································]"
+      );
   }
 }
 
-/** Slimeless doors only */
-export function searchSlimelessDoors(locale: Locale = getLocale()): string {
+/** Search by size, type, or name. Add restriction filters to narrow the results. */
+export function searchByFacts(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Slimeless doors only";
+      return "Search by size, type, or name. Add restriction filters to narrow the results.";
     case "zh-CN":
-      return "只找 Slimeless 门";
+      return "输入尺寸、类型或名称进行搜索。添加限制条件可以缩小结果范围。";
     case "en-XA":
-      return "[" + "Šļîɱéļéšš đööŕš öñļý" + "········]";
-  }
-}
-
-/** Slimeful doors only */
-export function searchSlimefulDoors(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Slimeful doors only";
-    case "zh-CN":
-      return "只找 Slimeful 门";
-    case "en-XA":
-      return "[" + "Šļîɱéƒûļ đööŕš öñļý" + "········]";
+      return (
+        "[" +
+        "Šéåŕçĥ ƀý šîžé, ţýþé, öŕ ñåɱé. Åđđ ŕéšţŕîçţîöñ ƒîļţéŕš ţö ñåŕŕöŵ ţĥé ŕéšûļţš." +
+        "·······························]"
+      );
   }
 }
 

@@ -1,0 +1,55 @@
+---
+import { titleBaselineSet } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { writePreference } from "@/server/cookies";
+import { writeHeaders } from "@/server/session";
+import Select from "@/ui/forms/SelectField.svelte";
+import Button from "@/ui/actions/Button.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const prefs = Astro.locals.baselines!;
+if (Astro.request.method === "POST") {
+  if (Astro.locals.sessionError) throw Astro.locals.sessionError;
+  const value = (await Astro.request.formData()).get("baseline");
+  const selection = value === "default" ? null : Number(value);
+  if (
+    typeof value !== "string" ||
+    !(value === "default" || value === "0" || prefs.options.some((o) => String(o.id) === value))
+  ) {
+    return new Response(null, { status: 400 });
+  }
+  if (Astro.locals.session?.user) {
+    const headers = writeHeaders(Astro);
+    if (!headers) return new Response(null, { status: 403 });
+    await load(titleBaselineSet({ client: Astro.locals.api, headers, body: { selection } }));
+  } else {
+    writePreference(Astro, "title_baseline", selection === null ? undefined : String(selection));
+  }
+  return Astro.redirect(localizePath("/title-baseline"), 303);
+}
+---
+
+<CatalogueLayout title={m.titleBaseline()} noindex>
+  <PageHeader title={m.titleBaseline()} description={m.baselineDescription()} />
+  <form method="post">
+    <Select
+      name="baseline"
+      label={m.titleBaseline()}
+      value={String(prefs.selection ?? "default")}
+      options={[
+        {
+          value: "default",
+          label: `${m.baselineDefault()} (${prefs.options.find((option) => option.id === prefs.default)?.name ?? m.baselineNone()})`,
+        },
+        { value: "0", label: m.baselineNone() },
+        ...prefs.options.map((option) => ({ value: String(option.id), label: option.name })),
+      ]}
+    />
+    <Button type="submit" variant="primary">
+      {m.baselineSave()}
+    </Button>
+  </form>
+</CatalogueLayout>

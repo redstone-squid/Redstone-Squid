@@ -437,6 +437,22 @@ async function routeRequest(request: Request): Promise<Response> {
       );
     return problem(request, 422, "VALIDATION_ERROR");
   }
+  if (url.pathname === "/v1/title-baseline")
+    return json({
+      options: [
+        {
+          id: 21,
+          name: "No Slime Blocks",
+          opposite: "Slimeful",
+          aliases: ["Slimeless"],
+          kinds: ["Door"],
+        },
+      ],
+      default: 0,
+      selection: url.searchParams.has("guest_choice")
+        ? Number(url.searchParams.get("guest_choice"))
+        : null,
+    });
   if (url.pathname === "/v1/session" && cookie(request, "__Host-squid_session") === "outage")
     return problem(request, 503, "SERVICE_UNAVAILABLE");
   if (url.pathname === "/v1/records/rate-limited") {
@@ -563,11 +579,15 @@ async function routeRequest(request: Request): Promise<Response> {
     const query = url.searchParams.get("q") ?? "";
     if (query.includes("syntax:error") || query === "(")
       return problem(request, 400, "invalid_query");
+    const build =
+      request.headers.get("Squid-Title-Baseline") === "21"
+        ? { ...builds[0], catalogue_name: fixtureName("Slimeful Copper Bolt 5×5") }
+        : builds[0];
     const page: SearchPage = {
       normalized_query: query,
       expression: null,
       items: [
-        { resource_kind: "build", score: 1, build: builds[0] },
+        { resource_kind: "build", score: 1, build },
         {
           resource_kind: "record",
           score: 0.8,

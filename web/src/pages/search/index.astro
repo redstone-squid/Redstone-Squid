@@ -1,5 +1,6 @@
 ---
 import BuildLabel from "@/features/catalogue/BuildLabel.svelte";
+import BaselineHint from "@/features/search/BaselineHint.astro";
 import { searchExecute } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
@@ -33,6 +34,7 @@ const results = q
     submitLabel={m.navSearch()}
     clearLabel={m.navClearSearch()}
   />
+  <BaselineHint prefs={Astro.locals.baselines} />
   <a href={localizePath("/search/help")}>{m.searchHelpTitle()}</a>
   {results && (
     <>

@@ -3,6 +3,9 @@ import type { APIContext } from "astro";
 import { defineMiddleware, sequence } from "astro:middleware";
 import { DEFAULT_LOCALE, localeFromPath, localizePath, unprefixedPath } from "@/locales/locale";
 import { createApiClient, forwardedFor } from "@/server/api";
+import { titleBaselineGet } from "@/generated/sdk.gen";
+import { load } from "@/server/api";
+import { apiSessionCookie } from "@/server/cookies";
 import { ApiError } from "@/api-client/api-error";
 import { clearApiSession, readPreference } from "@/server/cookies";
 import { getRuntimeConfig } from "@/server/config";
@@ -87,6 +90,34 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       inherited.session === undefined ? await loadSession(context) : inherited.session;
     let response: Response;
     try {
+      if (
+        /^\/(?:title-baseline|search|builds|records|creators|me|submissions)(?:\/|$)/.test(
+          unprefixedPath(pathname),
+        )
+      ) {
+        const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
+        const choice = readPreference(context, "title_baseline");
+        const prefs = await load(
+          titleBaselineGet({
+            client: context.locals.api,
+            headers: cookie !== undefined ? { Cookie: cookie } : {},
+            query:
+              choice !== undefined && /^\d{1,15}$/.test(choice)
+                ? { guest_choice: Number(choice) }
+                : {},
+          }),
+        );
+        context.locals.baselines = prefs;
+        const active = prefs.options.find(
+          (option) => option.id === (prefs.selection ?? prefs.default),
+        );
+        if (active)
+          context.locals.api.setConfig({
+            headers: {
+              "Squid-Title-Baseline": String(active.id),
+            },
+          });
+      }
       response = await withRequestLocale(locale, () =>
         prefixed === undefined ? next() : next(unprefixedPath(pathname) + search),
       );
@@ -109,6 +140,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       }
     }
     if (
+      context.locals.baselines !== undefined ||
       context.locals.session !== null ||
       context.locals.sessionError ||
       response.status >= 400 ||
