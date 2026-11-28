@@ -5374,19 +5374,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -5734,19 +5734,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -37755,6 +37755,48 @@
         ],
         "title": "DraftSharedNotification"
       },
+      "DraftSourceMessageResponse": {
+        "properties": {
+          "content": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "content",
+          "created_at",
+          "url"
+        ],
+        "title": "DraftSourceMessageResponse"
+      },
       "DraftStatus": {
         "type": "string",
         "enum": [
@@ -47770,6 +47812,22 @@
                 "type": "null"
               }
             ]
+          },
+          "inferred": {
+            "type": "boolean",
+            "default": false
+          },
+          "source_messages": {
+            "items": {
+              "$ref": "#/components/schemas/DraftSourceMessageResponse"
+            },
+            "type": "array"
+          },
+          "unresolved_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object",

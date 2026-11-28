@@ -23,6 +23,7 @@ from pydantic import (
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.errors import JSONValue
 from squid.core.errors import ValidationError as DomainValidationError
+from squid.core.messages.domain.models import MessageSnapshot
 from squid.core.submissions.application import (
     DraftPreparationSnapshot,
     FinalizationJobSnapshot,
@@ -360,6 +361,23 @@ class DraftProgressResponse(StrictSchema):
         )
 
 
+class DraftSourceMessageResponse(StrictSchema):
+    """A Discord message the bot read to fill an inferred draft, as it was then."""
+
+    content: str | None
+    created_at: datetime | None
+    url: str | None
+    """Jump link; null when the channel is unknown or the message was a DM."""
+
+    @classmethod
+    def from_domain(cls, message: MessageSnapshot) -> Self:
+        return cls(
+            content=message.content,
+            created_at=message.created_at.to_stdlib() if message.created_at else None,
+            url=message.link if message.guild_id is not None else None,
+        )
+
+
 class StoredDraftResponse(StrictSchema):
     """The compacted current state of one caller-owned draft."""
 
@@ -382,6 +400,11 @@ class StoredDraftResponse(StrictSchema):
     waiting_for_artifacts: bool = False
     progress: DraftProgressResponse | None = None
     """Null when this server no longer serves the draft's form revision."""
+    inferred: bool = False
+    """The bot filled the draft from a Discord post."""
+    source_messages: list[DraftSourceMessageResponse] = Field(default_factory=list)
+    unresolved_fields: list[str] = Field(default_factory=list)
+    """Fields an inferred draft could not fill because the post's value did not fit the form."""
 
     @classmethod
     def from_domain(cls, draft: StoredDraft, progress: FormProgress | None, account_id: int) -> StoredDraftResponse:
@@ -407,6 +430,9 @@ class StoredDraftResponse(StrictSchema):
             ],
             waiting_for_artifacts=draft.preparation_retry_at is not None,
             progress=DraftProgressResponse.from_domain(progress),
+            inferred=draft.inferred,
+            source_messages=[DraftSourceMessageResponse.from_domain(message) for message in draft.source_messages],
+            unresolved_fields=list(draft.source_issues),
         )
 
 

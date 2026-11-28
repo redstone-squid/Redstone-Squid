@@ -16,6 +16,7 @@ from squid.api.v1.schemas.submissions import (
     DraftChangeRequest,
     DraftCreateRequest,
     FormManifestResponse,
+    StoredDraftResponse,
     SubmissionAttemptResponse,
 )
 from squid.api.v1.submissions import (
@@ -33,6 +34,7 @@ from squid.api.v1.submissions import (
 )
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.errors import AuthenticationError
+from squid.core.messages.domain.models import MessageSnapshot
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.submissions.application import (
     AppliedDraftChange,
@@ -571,6 +573,27 @@ async def test_cli_session_derives_distinct_submission_origin() -> None:
 
     assert actor is caller
     assert _submission_origin(actor) is SubmissionOrigin.CLI
+
+
+def test_inferred_draft_quotes_its_discord_post_and_marks_unresolved_fields() -> None:
+    draft = replace(
+        stored_draft(origin=SubmissionOrigin.DISCORD),
+        inferred=True,
+        source_messages=(
+            MessageSnapshot(id=3, channel_id=2, guild_id=1, content="3x3 piston door", created_at=NOW),
+            MessageSnapshot(id=4, channel_id=2),
+        ),
+        source_issues=("door_width",),
+    )
+
+    response = StoredDraftResponse.from_domain(draft, None, ACCOUNT_ID)
+
+    assert response.inferred
+    first, direct = response.source_messages
+    assert (first.content, first.url) == ("3x3 piston door", "https://discord.com/channels/1/2/3")
+    assert first.created_at == NOW.to_stdlib()
+    assert direct.url is None
+    assert response.unresolved_fields == ["door_width"]
 
 
 def test_finalization_response_does_not_expose_worker_or_target_internals() -> None:

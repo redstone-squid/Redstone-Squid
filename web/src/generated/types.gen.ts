@@ -1243,6 +1243,15 @@ export type DraftSharedNotification = {
 };
 
 /**
+ * DraftSourceMessageResponse
+ */
+export type DraftSourceMessageResponse = {
+    content: string | null;
+    created_at: string | null;
+    url: string | null;
+};
+
+/**
  * DraftStatus
  *
  * Lifecycle state of a server-side submission draft.
@@ -3947,6 +3956,9 @@ export type StoredDraftResponse = {
     preparation_issues?: Array<SubmissionAttentionIssueResponse>;
     waiting_for_artifacts?: boolean;
     progress?: DraftProgressResponse | null;
+    inferred?: boolean;
+    source_messages?: Array<DraftSourceMessageResponse>;
+    unresolved_fields?: Array<string>;
 };
 
 /**
