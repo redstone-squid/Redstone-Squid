@@ -1203,6 +1203,13 @@ export type DraftProgressResponse = {
 };
 
 /**
+ * DraftRebaseRequest
+ */
+export type DraftRebaseRequest = {
+    base_revision: number;
+};
+
+/**
  * DraftRole
  *
  * How an account reaches a draft.
@@ -3938,6 +3945,11 @@ export type StoredDraftResponse = {
     id: string;
     source_build_id?: number | null;
     source_revision?: number | null;
+    source_answers?: {
+        [key: string]: Array<unknown> | {
+            [key: string]: unknown;
+        } | string | boolean | number | number | null;
+    } | null;
     schema_id: string;
     schema_revision: number;
     category: string;
@@ -12436,6 +12448,67 @@ export type SubmissionDraftManifestUpgradeResponses = {
 };
 
 export type SubmissionDraftManifestUpgradeResponse = SubmissionDraftManifestUpgradeResponses[keyof SubmissionDraftManifestUpgradeResponses];
+
+export type SubmissionDraftRebaseData = {
+    body: DraftRebaseRequest;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        draft_id: string;
+    };
+    query?: never;
+    url: '/v1/submissions/drafts/{draft_id}/rebase';
+};
+
+export type SubmissionDraftRebaseErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type SubmissionDraftRebaseError = SubmissionDraftRebaseErrors[keyof SubmissionDraftRebaseErrors];
+
+export type SubmissionDraftRebaseResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: StoredDraftResponse;
+};
+
+export type SubmissionDraftRebaseResponse = SubmissionDraftRebaseResponses[keyof SubmissionDraftRebaseResponses];
 
 export type SubmissionAttemptsListData = {
     body?: never;

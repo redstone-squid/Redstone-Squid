@@ -1,5 +1,6 @@
 """Create and finalize revision-guarded drafts against an approved build."""
 
+from collections.abc import Mapping
 from typing import Protocol
 from uuid import UUID
 
@@ -18,7 +19,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditCommand, Revision, RevisionConflictError
-from squid.core.errors import AuthorizationError, ValidationError
+from squid.core.errors import AuthorizationError, JSONValue, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
 from squid.core.submissions.application.build_answers import BuildAnswers, answers_from_build, patch_from_answers
@@ -37,6 +38,17 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 
 class EditDraftRepository(DraftRepository, Protocol):
     async def lock_edit(self, draft_id: UUID) -> StoredDraft: ...
+
+    async def rebase_edit(
+        self,
+        draft_id: UUID,
+        account_id: int,
+        *,
+        expected_revision: int,
+        source: DraftEditSource,
+        answers: Mapping[str, JSONValue],
+        now: Instant,
+    ) -> StoredDraft: ...
 
     async def finish_edit(self, draft_id: UUID, result: DraftEditResult, now: Instant) -> None: ...
 
@@ -92,6 +104,40 @@ class BuildDraftEditor:
             locale=locale,
             edit_source=DraftEditSource(build_id=build_id, revision=build.revision, answers=answers),
         )
+
+    @application_operation
+    async def rebase(self, draft_id: UUID, expected_revision: int, *, context: ActingContext) -> StoredDraft:
+        """Move an edit draft onto the build's latest revision, as after a stale-revision 412.
+
+        The draft keeps its changes to fields nobody else changed; fields both sides
+        changed take the build's latest value. Rebasing an up-to-date draft changes nothing.
+        """
+        actor = context.effective
+        account_id = actor.require_account_id()
+        async with self.factory() as uow:
+            current = await uow.submission_drafts.lock_edit(draft_id)
+            await self.drafts.get_accessible_in(uow, draft_id, actor)
+            await self.permissions.require(actor, BUILD_SUBMISSION_CREATE, uow=uow)
+            source = current.edit_source
+            if source is None:
+                message = "Only drafts that edit a published build can be rebased."
+                raise ValidationError(message)
+            build = await uow.builds.get_for_update(source.build_id)
+            if build is None or build.submission_status is not BuildStatus.APPROVED:
+                raise BuildNotFoundError(source.build_id)
+            if build.revision == source.revision:
+                return current
+            newer = DraftEditSource(build.id, build.revision, self.public_answers(build).answers)
+            rebased = await uow.submission_drafts.rebase_edit(
+                draft_id,
+                account_id,
+                expected_revision=expected_revision,
+                source=newer,
+                answers=source.rebase(current.snapshot.answers, newer),
+                now=Instant.now(),
+            )
+            await uow.commit()
+            return rebased
 
     @application_operation
     async def finish(self, draft_id: UUID, locale: str | None, *, context: ActingContext) -> DraftEditResult:

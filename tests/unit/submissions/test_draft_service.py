@@ -956,3 +956,11 @@ async def test_each_new_editor_is_announced_once() -> None:
     await service.add_editor(DRAFT_ID, 7, context=_as(7))
 
     assert events == [DraftEditorAdded(8, DRAFT_ID)]
+
+
+def test_rebase_keeps_my_changes_unless_the_build_changed_the_same_field() -> None:
+    base = DraftEditSource(1, 1, {"title": "Door", "description": "Old", "speed": 4, "notes": "x"})
+    newer = DraftEditSource(1, 2, {"title": "Door", "description": "Theirs", "speed": 5, "notes": "x"})
+    mine: dict[str, JSONValue] = {"title": "Better door", "description": "Mine", "speed": 4}
+
+    assert base.rebase(mine, newer) == {"title": "Better door", "description": "Theirs", "speed": 5}

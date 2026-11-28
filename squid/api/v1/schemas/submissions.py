@@ -385,6 +385,8 @@ class StoredDraftResponse(StrictSchema):
     id: UUID
     source_build_id: int | None = None
     source_revision: int | None = None
+    source_answers: dict[str, JsonValue] | None = None
+    """An edit draft's answers at `source_revision`; diff `answers` against them to show the changes."""
     schema_id: str
     schema_revision: int
     category: StableIdentifier
@@ -413,6 +415,11 @@ class StoredDraftResponse(StrictSchema):
             id=draft.snapshot.id,
             source_build_id=draft.edit_source.build_id if draft.edit_source else None,
             source_revision=draft.edit_source.revision if draft.edit_source else None,
+            source_answers=(
+                {field_id: _json_value(value) for field_id, value in draft.edit_source.answers.items()}
+                if draft.edit_source
+                else None
+            ),
             schema_id=draft.snapshot.schema_id,
             schema_revision=draft.snapshot.schema_revision,
             category=draft.snapshot.category,
@@ -518,6 +525,12 @@ class DraftManifestUpgradeRequest(StrictSchema):
 
     base_revision: int = Field(ge=0)
     target_revision: int = Field(ge=2)
+
+
+class DraftRebaseRequest(StrictSchema):
+    """Move an edit draft onto its build's latest revision."""
+
+    base_revision: int = Field(ge=0)
 
 
 class DraftManifestUpgradeResponse(StrictSchema):

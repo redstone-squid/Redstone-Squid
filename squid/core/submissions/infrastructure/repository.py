@@ -202,6 +202,30 @@ class PostgresDraftRepository(DraftRepository):
         model.revision += 1
         model.updated_at = now
 
+    async def rebase_edit(
+        self,
+        draft_id: UUID,
+        account_id: int,
+        *,
+        expected_revision: int,
+        source: DraftEditSource,
+        answers: Mapping[str, JSONValue],
+        now: Instant,
+    ) -> StoredDraft:
+        session = self._session()
+        model = await self._locked(session, draft_id)
+        self._require_owner(model, account_id)
+        if model.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
+            raise DraftStateConflictError(model.status.value, operation="rebase")
+        if model.revision != expected_revision:
+            raise DraftRevisionConflictError(expected=expected_revision, current=model.revision)
+        model.edit_source = _EDIT_SOURCE.dump_python(source, mode="json")
+        model.answers = _json_object(answers)
+        model.revision += 1
+        model.preparation_issues = []
+        model.updated_at = now
+        return (await _with_editors(session, (model,)))[0]
+
     @override
     async def get(self, draft_id: UUID) -> StoredDraft | None:
         session = self._session()

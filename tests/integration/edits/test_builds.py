@@ -807,3 +807,16 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
             {"field": "display_name", "before": None, "after": "New name"}
         ]
         assert (await drafts.get_accessible(stale.snapshot.id, context=context)).snapshot == stale.snapshot
+        described = DraftChange(
+            stale.snapshot.revision,
+            "web:browser",
+            DraftChangeKey("change-description"),
+            (FieldOperation(uuid4(), "description", FieldOperationKind.SET, "Faster"),),
+        )
+        changed = (await drafts.apply_change(stale.snapshot.id, described, context=context, locale="en")).draft
+        rebased = await editor.rebase(stale.snapshot.id, changed.snapshot.revision, context=context)
+        assert rebased.edit_source is not None
+        assert rebased.edit_source.revision == saved.revision
+        assert rebased.snapshot.answers["display_name"] == "New name"
+        assert rebased.snapshot.answers["description"] == "Faster"
+        assert (await editor.finish(stale.snapshot.id, "en", context=context)).review_vote_id is None

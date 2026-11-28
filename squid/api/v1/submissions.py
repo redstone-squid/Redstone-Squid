@@ -60,6 +60,7 @@ from squid.api.v1.schemas.submissions import (
     DraftManifestUpgradeRequest,
     DraftManifestUpgradeResponse,
     DraftPreparationResponse,
+    DraftRebaseRequest,
     DraftSummaryResponse,
     FormManifestResponse,
     FormOptionSetResponse,
@@ -631,6 +632,46 @@ async def upgrade_draft_manifest(
 
 
 @post(
+    "/drafts/{draft_id:uuid}/rebase",
+    responses=responses(400, 401, 403, 404, 409, 422, 503),
+    response_headers=[EDIT_ETAG],
+    operation_id="submission_draft_rebase",
+    security=[WEB_WRITE],
+    opt=contract(cli=transport_only()),
+    status_code=200,
+    dependencies={
+        "_reservation": Provide(reserve_idempotent_request),
+        "drafts": Provide(get_submission_drafts, sync_to_thread=False),
+        "finalization": Provide(get_submission_finalization, sync_to_thread=False),
+        "context": Provide(authenticated_submission_context),
+    },
+)
+@private_response
+async def rebase_draft(
+    draft_id: FromPath[UUID],
+    data: JSONBody[DraftRebaseRequest],
+    drafts: Drafts,
+    finalization: Finalization,
+    context: SubmissionContext,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> Response[StoredDraftResponse]:
+    """Move a stale edit draft onto the build's latest revision after a 412.
+
+    Changes to fields nobody else edited are kept; fields both sides changed take the
+    build's latest value.
+    """
+    editor = finalization.editor
+    if editor is None:
+        raise AuthorizationError
+    draft = await editor.rebase(draft_id, data.base_revision, context=context)
+    content = StoredDraftResponse.from_domain(
+        draft, await drafts.progress(draft), context.effective.require_account_id()
+    )
+    return Response(content, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))})
+
+
+@post(
     "/drafts/{draft_id:uuid}/attempts",
     status_code=status.HTTP_202_ACCEPTED,
     responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
@@ -1064,6 +1105,7 @@ router = Router(
         get_draft,
         change_draft,
         upgrade_draft_manifest,
+        rebase_draft,
         submit_draft,
         get_draft_submission,
         list_draft_attempts,

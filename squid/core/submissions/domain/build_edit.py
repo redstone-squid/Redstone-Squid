@@ -1,5 +1,6 @@
 """The source revision retained by a draft editing a published build."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -20,3 +21,20 @@ class DraftEditSource:
     revision: int
     answers: dict[str, JSONValue]
     result: DraftEditResult | None = None
+
+    def rebase(self, answers: Mapping[str, JSONValue], newer: DraftEditSource) -> dict[str, JSONValue]:
+        """Carry the draft's changes onto a newer source.
+
+        A field changed both here and in `newer` takes the newer value, so the draft
+        never silently overwrites someone else's edit.
+        """
+        rebased = dict(newer.answers)
+        for key in answers.keys() | self.answers.keys():
+            mine, base = answers.get(key), self.answers.get(key)
+            if mine == base or newer.answers.get(key) != base:
+                continue
+            if key in answers:
+                rebased[key] = mine
+            else:
+                rebased.pop(key, None)
+        return rebased
