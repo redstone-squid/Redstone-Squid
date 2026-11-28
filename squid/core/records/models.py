@@ -512,7 +512,7 @@ class RecordLedgerEntry(Base, kw_only=True):
         BigInteger,
         ForeignKey("title_definitions.id", name="title_ledger_definition_id_fkey", ondelete="RESTRICT"),
         nullable=False,
-        comment="The wording and rules the entry was published under; a retirement keeps the last one.",
+        comment="The rules revision the entry was published under; a retirement keeps the last one.",
     )
     published_at: Mapped[Instant] = mapped_column(InstantUTC(), nullable=False)
     retired: Mapped[bool] = mapped_column(Boolean, nullable=False)
