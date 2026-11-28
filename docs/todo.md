@@ -85,6 +85,11 @@
     and `accounts.public_account_id` exists to be shown.
   - Blocks naming the creator who holds a contested alias in the consent-verification UX: it only helps if the
     reader has somewhere to look the name up.
+- [ ] Let account deletion reach build history. History snapshots are immutable, so earlier states still hold a
+      deleted account's credits, including names and Discord or Minecraft subjects.
+  - Needs a deliberate redaction path past `reject_build_history_mutation`, applied by `delete_account`.
+- [ ] Decide what account deletion does with indexed Discord messages. `messages` keeps their authors after the
+      account is gone; see `docs/account-deletion.md`.
 
 ## Website
 
