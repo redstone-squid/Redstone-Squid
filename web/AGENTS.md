@@ -13,7 +13,7 @@ When implementing pages, stop and notify the user if there are API changes that 
 | Directory        | Owns                                                                     | May import                                                                  |
 | ---------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | `src/pages`      | Routes: read the request, load data, set the status, choose what to show | anything                                                                    |
-| `src/layouts`    | Document shells (`CatalogueLayout`, `DocumentHead`, `PlaceholderPage`)   | `navigation`, `ui`, `locales`, `generated`                                  |
+| `src/layouts`    | Document shells (`CatalogueLayout`, `DocumentHead`, `PlaceholderPage`)   | `navigation`, `features`, `ui`, `locales`, `generated`                      |
 | `src/features/x` | Components and browser logic for one area, such as `builds` or `records` | its own directory, `navigation`, `api-client`, `ui`, `locales`, `generated` |
 | `src/workbench`  | The `/design-system` playground, its stories, and fixtures               | everything except `server` and `pages`                                      |
 | `src/server`     | Runtime config and the page API client. Server only                      | `navigation`, `api-client`, `locales`, `generated`                          |

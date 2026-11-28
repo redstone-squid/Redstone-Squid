@@ -21,7 +21,7 @@ const LAYERS = {
     "generated",
   ],
   navigation: ["navigation", "locales"],
-  layouts: ["layouts", "navigation", "ui", "locales", "generated"],
+  layouts: ["layouts", "navigation", "features", "ui", "locales", "generated"],
   features: ["navigation", "api-client", "ui", "locales", "generated"],
   workbench: [
     "navigation",

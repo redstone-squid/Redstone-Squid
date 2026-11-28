@@ -52,7 +52,7 @@ const budgets: EntryBudget[] = [
   },
   {
     // Loads when a visitor opens search from the header or the keyboard shortcut.
-    entries: ["src/layouts/search-dialog.ts"],
+    entries: ["src/features/search/search-dialog.ts"],
     label: "Search dialog, on demand",
     ...interactiveBudget,
     renderer: false,

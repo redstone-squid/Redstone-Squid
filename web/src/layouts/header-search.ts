@@ -1,4 +1,4 @@
-import type * as SearchDialog from "./search-dialog";
+import type * as SearchDialog from "@/features/search/search-dialog";
 
 // Runs on every page, so the dialog and Svelte load only when a visitor reaches for search.
 const root = document.querySelector<HTMLElement>("[data-header-search]");
@@ -8,7 +8,7 @@ const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 let dialog: Promise<typeof SearchDialog> | undefined;
 
 function load(): Promise<typeof SearchDialog> {
-  dialog ??= import("./search-dialog").catch((error: unknown) => {
+  dialog ??= import("@/features/search/search-dialog").catch((error: unknown) => {
     dialog = undefined;
     throw error;
   });
