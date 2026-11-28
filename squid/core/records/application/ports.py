@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 from squid.core.actors import ActingContext
@@ -22,6 +23,7 @@ from squid.core.records.application.models import (
     RecordDrift,
     RecordGap,
     RecordHolderPeriod,
+    RecordLedgerState,
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
@@ -138,6 +140,10 @@ class RecordRunRepository(Protocol):
         ...
 
     async def get_record_history(self, record_id: uuid.UUID) -> tuple[RecordHolderPeriod, ...]: ...
+
+    async def list_ledger(self, record_id: uuid.UUID) -> tuple[RecordLedgerState, ...]: ...
+
+    async def get_ledger_state_at(self, record_id: uuid.UUID, at: datetime) -> RecordLedgerState | None: ...
 
     async def list_siblings(self, record_id: uuid.UUID) -> tuple[RecordSibling, ...]: ...
 

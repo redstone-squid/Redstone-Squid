@@ -40,6 +40,7 @@ from squid.core.records.application.models import (
     RecordDrift,
     RecordGap,
     RecordHolderPeriod,
+    RecordLedgerState,
     RecordListFilters,
     RecordListSort,
     RecordLookupRequest,
@@ -170,6 +171,12 @@ class FakeRuns:
 
     async def get_record_history(self, record_id: uuid.UUID) -> tuple[RecordHolderPeriod, ...]:
         return self.history.get(record_id, ())
+
+    async def list_ledger(self, record_id: uuid.UUID) -> tuple[RecordLedgerState, ...]:
+        return ()
+
+    async def get_ledger_state_at(self, record_id: uuid.UUID, at: datetime) -> RecordLedgerState | None:
+        return None
 
     async def list_siblings(self, record_id: uuid.UUID) -> tuple[RecordSibling, ...]:
         return ()

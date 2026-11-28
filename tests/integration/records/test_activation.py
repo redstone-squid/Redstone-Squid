@@ -269,6 +269,20 @@ async def test_ledger_keeps_each_published_state_and_rejects_rewrites(
     assert len({entry.run_id for entry in entries}) == len(entries)
     assert all(a.published_at < b.published_at for a, b in pairwise(entries))
 
+    async with records() as uow:
+        states = await uow.records.list_ledger(record_id := entries[0].record_id)
+        before = await uow.records.get_ledger_state_at(record_id, entries[0].published_at.to_stdlib() - timedelta(1))
+        retired = await uow.records.get_ledger_state_at(record_id, entries[3].published_at.to_stdlib())
+    assert [(state.retired, state.build_ids) for state in states] == [
+        (entry.retired, tuple(holder["build_id"] for holder in entry.holders)) for entry in entries
+    ]
+    # Measurements are kept as published.
+    assert [state.metrics["volume"].value for state in states[:2]] == [19, 5]
+    assert before is None
+    assert retired is not None
+    assert retired == states[3]
+    assert retired.metrics == {}, "A retired state has no holders to measure."
+
     for statement in (update(RecordLedgerEntry).values(retired=False), delete(RecordLedgerEntry)):
         async with sessions() as session:
             with pytest.raises(DBAPIError, match="append-only"):

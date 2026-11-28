@@ -55,6 +55,7 @@ from squid.core.records.application.models import (
     RecordDrift,
     RecordGap,
     RecordHolderPeriod,
+    RecordLedgerState,
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
@@ -721,6 +722,23 @@ class PostgresRecordRepository:
             )
             for (held_from, held_until), build_ids in periods.items()
         )
+
+    async def list_ledger(self, record_id: UUID) -> tuple[RecordLedgerState, ...]:
+        """Return what Squid published for the record, oldest first."""
+        rows = await self._session().execute(_ledger_states(record_id).order_by(RecordLedgerEntry.id))
+        return tuple(_ledger_state(*row) for row in rows)
+
+    async def get_ledger_state_at(self, record_id: UUID, at: datetime) -> RecordLedgerState | None:
+        """Return the state published as of `at`, or None if the record's ledger starts later."""
+        row = (
+            await self._session().execute(
+                _ledger_states(record_id)
+                .where(RecordLedgerEntry.published_at <= Instant(at))
+                .order_by(RecordLedgerEntry.published_at.desc(), RecordLedgerEntry.id.desc())
+                .limit(1)
+            )
+        ).first()
+        return _ledger_state(*row) if row is not None else None
 
     async def list_siblings(self, record_id: UUID) -> tuple[RecordSibling, ...]:
         """Return the other records of the record's category, with their latest wording."""
@@ -1551,6 +1569,27 @@ async def _holders_of(session: AsyncSession, result_ids: Sequence[int]) -> dict[
     for result_id, build_id in rows:
         holders[result_id].append(build_id)
     return {result_id: tuple(build_ids) for result_id, build_ids in holders.items()}
+
+
+def _ledger_states(record_id: UUID) -> Select[RecordLedgerEntry, str, BuildKind]:
+    return (
+        select(RecordLedgerEntry, RecordDefinition.inline_name, Record.build_kind)
+        .join(RecordDefinition, RecordDefinition.id == RecordLedgerEntry.definition_id)
+        .join(Record, Record.public_id == RecordLedgerEntry.record_id)
+        .where(RecordLedgerEntry.record_id == record_id)
+    )
+
+
+def _ledger_state(entry: RecordLedgerEntry, inline_name: str, kind: BuildKind) -> RecordLedgerState:
+    return RecordLedgerState(
+        published_at=entry.published_at.to_stdlib(),
+        retired=entry.retired,
+        build_ids=tuple(cast(int, holder["build_id"]) for holder in entry.holders),
+        inline_name=inline_name,
+        metrics=holder_metrics(kind, cast(dict[str, object], entry.holders[0]["metric_snapshot"]))
+        if entry.holders
+        else {},
+    )
 
 
 async def _holder_snapshots_of(

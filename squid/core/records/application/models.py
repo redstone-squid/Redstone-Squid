@@ -316,6 +316,22 @@ class RecordHolderPeriod:
 
 
 @dataclass(frozen=True, slots=True)
+class RecordLedgerState:
+    """What Squid published for a record from `published_at` until its next state.
+
+    Unlike `RecordHolderPeriod`, the first holder's `metrics` are as published, not
+    recomputed from current facts. `inline_name` is the current wording of the rules
+    revision the state was published under. A retired state has no holders.
+    """
+
+    published_at: datetime
+    retired: bool
+    build_ids: tuple[int, ...]
+    inline_name: str
+    metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class RecordSibling:
     """Another record of the same category, under a different criterion or version scope."""
 
