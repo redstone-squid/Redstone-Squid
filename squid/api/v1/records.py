@@ -5,7 +5,7 @@ from typing import Annotated
 
 from litestar import Response, Router, get, post
 from litestar.di import Provide
-from litestar.params import FromPath, FromQuery, JSONBody, PathParameter
+from litestar.params import FromPath, FromQuery, JSONBody, PathParameter, QueryParameter
 from msgspec import Meta
 
 from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, contract, transport_only
@@ -48,6 +48,7 @@ from squid.core.records.application.models import (
     RecordCategorySort,
     RecordCategorySummary,
     RecordDrift,
+    RecordHolderChange,
     RecordInspection,
     RecordListFilters,
     RecordListSort,
@@ -226,6 +227,41 @@ async def list_record_categories(
     )
     listing = Page[RecordCategorySummary].from_domain(page)
     return RecordCategoryPage(listing.items, listing.total, listing.next, listing.prev, choices)
+
+
+@get(
+    "/changes",
+    responses=responses(400, 422, 503),
+    operation_id="records_changes",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_holder_changes(
+    records: PublicRecords,
+    caller: CurrentCaller,
+    version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
+    build_kind: FromQuery[list[BuildKind] | None] = None,
+    tag_slug: FromQuery[list[str] | None] = None,
+    door_size: FromQuery[list[DoorSize] | None] = None,
+    limit: Annotated[int, QueryParameter(ge=1, le=20, description="Maximum number of changes to return.")] = 5,
+) -> list[RecordHolderChange]:
+    """List the latest changes of live records' holders in one version scope, newest first.
+
+    A change is a publication whose holders differ from the record's previous ones, with
+    both sides' first-holder measurements as published. Holders that are no longer public
+    are left out of the summaries but keep their IDs.
+    """
+    filters = RecordListFilters(
+        build_kinds=tuple(dict.fromkeys(build_kind or ())),
+        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
+        door_sizes=tuple(dict.fromkeys(door_size or ())),
+    )
+    return list(
+        await records.holder_changes(
+            version_scope=version_scope, filters=filters, limit=limit, context=caller.context()
+        )
+    )
 
 
 @post(
@@ -482,6 +518,7 @@ router = Router(
         get_record,
         list_records,
         list_record_categories,
+        list_holder_changes,
         lookup_door_ranges,
         list_door_ranges,
         get_door_ranges,

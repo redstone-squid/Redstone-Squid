@@ -44,6 +44,7 @@ from squid.core.records.application.models import (
     RecordCategorySummary,
     RecordDrift,
     RecordGap,
+    RecordHolderChange,
     RecordInspection,
     RecordListFilters,
     RecordListSort,
@@ -739,6 +740,27 @@ class PublicRecordQueryService:
             for records in page.items
         )
         return Page(items, page.total, page.next, page.prev), choices
+
+    async def holder_changes(
+        self,
+        *,
+        version_scope: VersionScope,
+        filters: RecordListFilters = ALL_RECORDS,
+        limit: int = 5,
+        context: ActingContext,
+    ) -> tuple[RecordHolderChange, ...]:
+        """Return the latest holder changes of live records in a version scope, newest first."""
+        async with self._uow_factory() as uow:
+            changes = await uow.records.list_holder_changes(
+                filters=replace(filters, version_scopes=(version_scope,)), limit=limit
+            )
+        ids = tuple(
+            dict.fromkeys(
+                id for change in changes for id in (*change.holder_build_ids, *change.previous_holder_build_ids)
+            )
+        )
+        builds = {build.id: build for build in await self._builds.get_public_summaries(ids, context=context)}
+        return tuple(change.with_builds(builds) for change in changes)
 
     async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
         """Return a record's current result, or its retired state, with the builds it names.

@@ -40,6 +40,7 @@ from squid.core.records.application.models import (
     RecordCategorySort,
     RecordDrift,
     RecordGap,
+    RecordHolderChange,
     RecordHolderPeriod,
     RecordLedgerState,
     RecordListFilters,
@@ -125,6 +126,7 @@ class FakeRuns:
         self.definition_records: dict[int, int] = {}
         self.record_requests: list[int] = []
         self.gap_rows: tuple[RecordGap, ...] = ()
+        self.holder_changes: tuple[RecordHolderChange, ...] = ()
         self.title_gap_rows: tuple[RecordNameDiagnostic, ...] = ()
         self.queued: tuple[RecomputeLease, ...] = ()
         self.completed: tuple[BuildKind, ...] = ()
@@ -231,6 +233,11 @@ class FakeRuns:
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         return RecordCategoryChoices(kinds={}, criteria=(), door_sizes=())
+
+    async def list_holder_changes(
+        self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
+    ) -> tuple[RecordHolderChange, ...]:
+        return self.holder_changes[:limit]
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
         return tuple(self.requested.get(kind, ()))
@@ -693,6 +700,33 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
     assert [record.result_id for record in category.records] == [7, 8]
     assert category.changed_at == datetime(2026, 9, 1, tzinfo=UTC)
     assert [holder.build_id for holder in category.records[0].holders] == [41]
+
+
+@pytest.mark.asyncio
+async def test_holder_changes_summarize_public_holders_on_both_sides() -> None:
+    runs = FakeRuns()
+    runs.holder_changes = (
+        RecordHolderChange(
+            record_id=2222,
+            catalogue_name=catalogue_name("Fastest 2x3 door"),
+            criterion=RecordCriterion.FASTEST,
+            build_kind=BuildKind.DOOR,
+            published_at=datetime(2026, 9, 1, tzinfo=UTC),
+            holder_build_ids=(42,),
+            previous_holder_build_ids=(41, 40),
+        ),
+    )
+    builds = FakePublicBuilds((_public_build(42), _public_build(41)))
+    service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
+
+    (change,) = await service.holder_changes(
+        version_scope=VersionScope.ALL_TIME, context=ActingContext.direct(AnonymousActor())
+    )
+
+    assert [holder.build_id for holder in change.holders] == [42]
+    # Build 40 is no longer public, so only its ID remains.
+    assert [holder.build_id for holder in change.previous_holders] == [41]
+    assert builds.requests == [(42, 41, 40)]
 
 
 @pytest.mark.asyncio

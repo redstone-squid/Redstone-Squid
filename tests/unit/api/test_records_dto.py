@@ -15,6 +15,7 @@ from squid.api.v1.records import (
     get_door_ranges,
     get_record,
     list_door_ranges,
+    list_holder_changes,
     list_record_categories,
     list_records,
     lookup_door_ranges,
@@ -43,6 +44,7 @@ from squid.core.records.application.models import (
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCategorySummary,
+    RecordHolderChange,
     RecordListFilters,
     RecordListSort,
     RecordStatus,
@@ -130,6 +132,43 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     assert kwargs["selector"] == PageSelector(offset=1)
     assert kwargs["filters"] == RecordListFilters(door_sizes=("2x3",))
     assert rejected.status_code == 400
+
+
+async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:
+    change = RecordHolderChange(
+        record_id=2222,
+        catalogue_name=catalogue_name("Fastest 2x3 door"),
+        criterion=RecordCriterion.FASTEST,
+        build_kind=BuildKind.DOOR,
+        published_at=datetime(2026, 9, 1, tzinfo=UTC),
+        holder_build_ids=(42,),
+        previous_holder_build_ids=(41,),
+        metrics={"opening_time": RecordMetric.render(8, MetricUnit.GAME_TICKS)},
+        previous_metrics={"opening_time": RecordMetric.render(10, MetricUnit.GAME_TICKS)},
+    ).with_builds({42: _holder()})
+    records = create_autospec(PublicRecordQueryService, instance=True)
+    records.holder_changes.return_value = (change,)
+    handler = get("/changes", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(
+        list_holder_changes.fn
+    )
+    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+
+    # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
+    transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
+    async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
+        response = await client.get("/changes", params={"version_scope": "up_to_date", "build_kind": "door"})
+        too_many = await client.get("/changes", params={"limit": 21})
+
+    assert response.status_code == 200
+    (item,) = response.json()
+    assert (item["holder_build_ids"], item["previous_holder_build_ids"]) == ([42], [41])
+    assert [holder["build_id"] for holder in item["holders"]] == [42]
+    assert item["previous_holders"] == []
+    assert item["previous_metrics"]["opening_time"]["display"] == "10 gt"
+    kwargs = records.holder_changes.call_args.kwargs
+    assert kwargs["version_scope"] is VersionScope.UP_TO_DATE
+    assert kwargs["filters"] == RecordListFilters(build_kinds=(BuildKind.DOOR,))
+    assert too_many.status_code == 400
 
 
 async def test_record_listing_serializes_holders_and_metrics_and_passes_filters() -> None:

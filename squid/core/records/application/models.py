@@ -374,6 +374,37 @@ class RecordHolderPeriod:
 
 
 @dataclass(frozen=True, slots=True)
+class RecordHolderChange:
+    """A published change of a live record's holders, as the ledger recorded it.
+
+    `metrics` and `previous_metrics` are the first holder's measurements as published on
+    each side. `holders` and `previous_holders` summarize the builds that are still public.
+    """
+
+    record_id: int
+    catalogue_name: CatalogueName
+    criterion: RecordCriterion
+    build_kind: BuildKind
+    published_at: datetime
+    holder_build_ids: tuple[int, ...]
+    previous_holder_build_ids: tuple[int, ...]
+    metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
+    previous_metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
+    holders: tuple[RecordHolderSummary, ...] = ()
+    previous_holders: tuple[RecordHolderSummary, ...] = ()
+
+    def with_builds(self, builds: Mapping[int, PublicBuildSummary]) -> Self:
+        def summaries(ids: tuple[int, ...]) -> tuple[RecordHolderSummary, ...]:
+            return tuple(RecordHolderSummary.from_build(builds[id]) for id in ids if id in builds)
+
+        return replace(
+            self,
+            holders=summaries(self.holder_build_ids),
+            previous_holders=summaries(self.previous_holder_build_ids),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class RecordLedgerState:
     """What Squid published for a record from `published_at` until its next state.
 

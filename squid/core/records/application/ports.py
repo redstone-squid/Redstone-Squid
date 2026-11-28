@@ -24,6 +24,7 @@ from squid.core.records.application.models import (
     RecordCategorySort,
     RecordDrift,
     RecordGap,
+    RecordHolderChange,
     RecordHolderPeriod,
     RecordLedgerState,
     RecordListFilters,
@@ -162,6 +163,10 @@ class RecordRunRepository(Protocol):
     ) -> Page[tuple[PublishedRecordResult, ...]]: ...
 
     async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
+
+    async def list_holder_changes(self, *, filters: RecordListFilters, limit: int) -> tuple[RecordHolderChange, ...]:
+        """Return the latest holder changes of live records, newest first."""
+        ...
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]: ...
 

@@ -5374,19 +5374,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
-                "deprecated": false
-              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
+                "deprecated": false
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -5734,19 +5734,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
-                "deprecated": false
-              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
+                "deprecated": false
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -17370,6 +17370,196 @@
           },
           "304": {
             "description": "The cached page is current.",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/records/changes": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "ListHolderChanges",
+        "description": "List the latest changes of live records' holders in one version scope, newest first.\n\nA change is a publication whose holders differ from the record's previous ones, with\nboth sides' first-holder measurements as published. Holders that are no longer public\nare left out of the summaries but keep their IDs.",
+        "operationId": "records_changes",
+        "parameters": [
+          {
+            "name": "version_scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VersionScope"
+            },
+            "description": "The version population in which builds compete.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "build_kind",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "door_size",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 20.0,
+              "minimum": 1.0,
+              "description": "Maximum number of changes to return.",
+              "default": 5
+            },
+            "description": "Maximum number of changes to return.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordHolderChange"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
             "headers": {
               "Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -44385,6 +44575,75 @@
           "records"
         ],
         "title": "RecordGainedNotification"
+      },
+      "RecordHolderChange": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "build_kind": {
+            "$ref": "#/components/schemas/BuildKind"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "holder_build_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "previous_holder_build_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordMetric"
+            },
+            "type": "object"
+          },
+          "previous_metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordMetric"
+            },
+            "type": "object"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/RecordHolderSummary"
+            },
+            "type": "array",
+            "default": []
+          },
+          "previous_holders": {
+            "items": {
+              "$ref": "#/components/schemas/RecordHolderSummary"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_kind",
+          "catalogue_name",
+          "criterion",
+          "holder_build_ids",
+          "previous_holder_build_ids",
+          "published_at",
+          "record_id"
+        ],
+        "title": "RecordHolderChange"
       },
       "RecordHolderPeriod": {
         "properties": {

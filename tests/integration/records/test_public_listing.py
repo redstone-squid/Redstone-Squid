@@ -133,3 +133,24 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             (RecordCriterion.FIRST, VersionScope.ALL_TIME),
         }
         assert all("2x2" in sibling.catalogue_name.formal.first_line for sibling in siblings)
+        assert await records.list_holder_changes(filters=all_time, limit=5) == ()
+
+    async with build_edit_session(sessions) as session:
+        faster = door(2, 2022)
+        faster.normal_opening_time = 5
+        tag = await session.get(TagDefinition, pattern.id)
+        assert tag is not None
+        faster.tags.append(TagAssignment(tag))
+        session.add(faster)
+        await session.flush()
+        faster_id = faster.id
+    await RecordComputationService(uow_factory=factory).rebuild(
+        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
+    )
+
+    async with factory() as uow:
+        changes = await uow.records.list_holder_changes(filters=all_time, limit=10)
+    fastest = next(change for change in changes if change.criterion is RecordCriterion.FASTEST)
+    assert (fastest.previous_holder_build_ids, fastest.holder_build_ids) == ((small_id,), (faster_id,))
+    assert (fastest.previous_metrics["opening_time"].value, fastest.metrics["opening_time"].value) == (10, 5)
+    assert all(change.holder_build_ids != change.previous_holder_build_ids for change in changes)

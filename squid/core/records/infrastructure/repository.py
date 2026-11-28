@@ -19,6 +19,7 @@ from sqlalchemy import (
     exists,
     false,
     func,
+    literal,
     not_,
     or_,
     select,
@@ -26,7 +27,7 @@ from sqlalchemy import (
     tuple_,
     update,
 )
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, defer, selectinload
 from whenever import Instant
@@ -56,6 +57,7 @@ from squid.core.records.application.models import (
     RecordCategorySort,
     RecordDrift,
     RecordGap,
+    RecordHolderChange,
     RecordHolderPeriod,
     RecordLedgerState,
     RecordListFilters,
@@ -892,6 +894,67 @@ class PostgresRecordRepository:
                 for size, count in sorted(sizes, key=lambda row: [int(part) for part in row[0].split("x")])
             ),
         )
+
+    async def list_holder_changes(
+        self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
+    ) -> tuple[RecordHolderChange, ...]:
+        """Return the latest holder changes of live records, newest first.
+
+        An entry counts when its holder set differs from the record's previous entry and that
+        entry was live with holders, so appearances, revivals, and new measurements of the same
+        holders are left out.
+        """
+        entry = RecordLedgerEntry
+        window = {"partition_by": entry.record_id, "order_by": (entry.published_at, entry.id)}
+        previous = (
+            select(
+                entry.id,
+                func.lag(entry.holders).over(**window).label("holders"),
+                func.lag(entry.retired).over(**window).label("retired"),
+            )
+            .join(Record, Record.id == entry.record_id)
+            .where(Record.retired_at.is_(None))
+            .subquery()
+        )
+        build_ids = literal("$[*].build_id", JSONPATH)
+        holder_ids = func.jsonb_path_query_array(entry.holders, build_ids)
+        previous_ids = func.jsonb_path_query_array(previous.c.holders, build_ids)
+        statement = (
+            select(entry, RecordDefinition, previous.c.holders)
+            .join(previous, previous.c.id == entry.id)
+            .join(RecordDefinition, RecordDefinition.id == entry.definition_id)
+            .join(Record, Record.id == entry.record_id)
+            .join(RecordResult, RecordResult.record_id == Record.id)
+            .options(selectinload(RecordDefinition.record))
+            .where(
+                not_(entry.retired),
+                previous.c.retired.is_(False),
+                func.jsonb_array_length(previous.c.holders) > 0,
+                not_(and_(holder_ids.op("@>")(previous_ids), previous_ids.op("@>")(holder_ids))),
+            )
+            .order_by(entry.published_at.desc(), entry.id.desc())
+            .limit(limit)
+        )
+        rows = await self._session().execute(await self._filtered(statement, filters))
+        changes: list[RecordHolderChange] = []
+        for change, definition, previous_holders in rows:
+            kind = definition.record.build_kind
+            changes.append(
+                RecordHolderChange(
+                    record_id=change.record_id,
+                    catalogue_name=definition.display_name,
+                    criterion=definition.criterion,
+                    build_kind=kind,
+                    published_at=change.published_at.to_stdlib(),
+                    holder_build_ids=tuple(cast(int, holder["build_id"]) for holder in change.holders),
+                    previous_holder_build_ids=tuple(cast(int, holder["build_id"]) for holder in previous_holders),
+                    metrics=holder_metrics(kind, cast(dict[str, object], change.holders[0]["metric_snapshot"])),
+                    previous_metrics=holder_metrics(
+                        kind, cast(dict[str, object], previous_holders[0]["metric_snapshot"])
+                    ),
+                )
+            )
+        return tuple(changes)
 
     async def _filtered[S: Select[*tuple[Any, ...]]](self, statement: S, filters: RecordListFilters) -> S:
         """Apply list filters to a statement that joins `RecordResult` and `Record`."""
