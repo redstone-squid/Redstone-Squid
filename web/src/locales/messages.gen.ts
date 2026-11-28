@@ -1320,15 +1320,15 @@ export function recordLastChecked(
   }
 }
 
-/** Refresh pending */
+/** Update pending */
 export function recordRefreshPending(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Refresh pending";
+      return "Update pending";
     case "zh-CN":
-      return "等待刷新";
+      return "等待更新";
     case "en-XA":
-      return "[" + "Ŕéƒŕéšĥ þéñđîñĝ" + "······]";
+      return "[" + "Ûþđåţé þéñđîñĝ" + "······]";
   }
 }
 
@@ -1622,18 +1622,6 @@ export function buildMissingFacts(
       return "缺少：" + formatValue(locale, args.facts);
     case "en-XA":
       return "[" + "Ṁîššîñĝ: " + formatValue(locale, args.facts) + "····]";
-  }
-}
-
-/** Current */
-export function recordCurrent(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Current";
-    case "zh-CN":
-      return "现行";
-    case "en-XA":
-      return "[" + "Çûŕŕéñţ" + "···]";
   }
 }
 
@@ -5023,15 +5011,15 @@ export function recordRetiredShort(locale: Locale = getLocale()): string {
   }
 }
 
-/** Past record */
+/** Former holder */
 export function recordFormer(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Past record";
+      return "Former holder";
     case "zh-CN":
-      return "过往纪录";
+      return "曾持有此纪录";
     case "en-XA":
-      return "[" + "Þåšţ ŕéçöŕđ" + "·····]";
+      return "[" + "Ƒöŕɱéŕ ĥöļđéŕ" + "······]";
   }
 }
 

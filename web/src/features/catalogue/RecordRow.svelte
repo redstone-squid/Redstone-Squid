@@ -5,7 +5,6 @@
   import Text from "@/ui/content/Text.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
-  import Badge from "@/ui/feedback/Badge.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import { buildName, holderBuild, recordHref, recordMeasurements } from "./presentation";
 
@@ -49,9 +48,9 @@
 {/snippet}
 {#snippet status()}
   {#if record.retired === true}
-    <Badge>{m.recordRetiredShort()}</Badge>
+    <Text as="span" size="xs" tone="muted">{m.recordRetiredShort()}</Text>
   {:else if former}
-    <Badge>{m.recordFormer()}</Badge>
+    <Text as="span" size="xs" tone="muted">{m.recordFormer()}</Text>
   {/if}
   {#if record.since != null}
     <Text as="span" size="xs" tone="muted">{m.recordSince({ date: record.since })}</Text>

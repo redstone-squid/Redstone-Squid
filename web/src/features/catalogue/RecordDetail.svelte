@@ -12,7 +12,6 @@
   import Text from "@/ui/content/Text.svelte";
   import List from "@/ui/data/List.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
-  import Badge from "@/ui/feedback/Badge.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -87,22 +86,21 @@
     description={record.subtitle ?? undefined}
   >
     {#snippet meta()}
-      <Badge tone={retiredAt === null ? "success" : "neutral"} dot>
-        {retiredAt === null ? m.recordCurrent() : m.recordRetired({ date: retiredAt })}
-      </Badge>
-      {#if record.refresh_pending === true}
-        <Badge tone="info" dot>{m.recordRefreshPending()}</Badge>
-      {/if}
       <MetaList items={[kind, versionScopeLabel(record.version_scope)]} />
       <Text as="span" size="sm" tone="muted">
         {record.last_checked_at != null
           ? m.recordLastChecked({ date: record.last_checked_at })
           : m.recordComputed({ date: record.computed_at })}
       </Text>
+      {#if record.refresh_pending === true}
+        <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
+      {/if}
     {/snippet}
     {#snippet notice()}
       {#if retiredAt !== null}
-        <Notice variant="banner" title={m.recordRetiredDescription()} />
+        <Notice variant="banner" title={m.recordRetired({ date: retiredAt })}>
+          {m.recordRetiredDescription()}
+        </Notice>
       {:else if contenders.length > 0}
         <Notice
           variant="banner"

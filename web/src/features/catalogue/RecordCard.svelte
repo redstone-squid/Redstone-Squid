@@ -6,7 +6,6 @@
   import Text from "@/ui/content/Text.svelte";
   import Card from "@/ui/data/Card.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
-  import Badge from "@/ui/feedback/Badge.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildMention from "./BuildMention.svelte";
   import { holderBuild, recordHref, recordMeasurements } from "./presentation";
@@ -24,6 +23,7 @@
   let { record, as = "article", headingLevel = 3 }: Props = $props();
   const tied = $derived(record.tied_build_ids?.length ?? 0);
   const facts = $derived([
+    ...(record.refresh_pending === true ? [m.recordRefreshPending()] : []),
     ...(record.holders.length > 1 ? [m.recordSharedCount({ count: record.holders.length })] : []),
     ...(tied > 0 ? [m.recordTiedCount({ count: tied })] : []),
     ...(record.version_scope === "up_to_date" ? [versionScopeLabel(record.version_scope)] : []),
@@ -33,14 +33,7 @@
 <Card {as} title={record.title} href={recordHref(record.record_id)} {headingLevel}>
   {#if record.subtitle}<Text size="sm" tone="muted">{record.subtitle}</Text>{/if}
   <StatGroup layout="inline" lead items={recordMeasurements(record)} />
-  {#if facts.length > 0 || record.refresh_pending === true}
-    <Layout pattern="cluster" gap="sm" align="center">
-      {#if facts.length > 0}<MetaList items={facts} />{/if}
-      {#if record.refresh_pending === true}
-        <Badge tone="info" dot>{m.recordRefreshPending()}</Badge>
-      {/if}
-    </Layout>
-  {/if}
+  {#if facts.length > 0}<MetaList items={facts} />{/if}
   {#snippet footer()}
     {#if record.holders.length === 1 && record.holders[0]}
       <BuildMention build={holderBuild(record.holders[0])} layout="block" />
