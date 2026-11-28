@@ -11,10 +11,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 61. **Link tag hits.** P2 and the command palette link a tag hit to `/tags/{slug}`, but `MetadataSearchEntry` has no slug: the tag projection stores `tag_id` and `query_name`, not `TagDefinition.slug`. Store the slug in the projection and return it on tag entries. Until then, the palette shows only builds and records. Creator hits can already link by title to `/creators/{name}`. Version hits have no page, so the palette leaves them out.
 62. **Type record hits' criterion.** `RecordSearchEntry.criterion` and `version_scope` are plain strings, unlike the `RecordCriterion` and `VersionScope` enums on other record responses. The command palette's record rows need the criterion to show the headline measurement. Return the enums.
 
-### Records
-
-67. **Link records to range queries (P7, P8).** A door record should expose its range query ID, or enough category fields (types, restrictions) to look one up. `records/ranges/door` filters only by orientation, height and depth.
-
 ### Identity
 
 68. **Link Minecraft from the web (A3).** Preview and redeem an in-game `/link` code with consent. Core's link function needs to take an account instead of a Discord user ID (`require_discord_user_id`).
@@ -92,6 +88,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 63. **Record categories (P7).** `GET /v1/records/categories` pages categories in one `version_scope` (default all-time), each with its current records in criterion order and a name without the criterion term. It takes the record list's kind, criterion and tag filters plus `door_size`. `choices` counts categories per kind and per door size, each ignoring its own filter, and lists the criteria present.
 64. **Recent record changes (P1).** `GET /v1/records/changes` lists the latest ledger entries that added a holder, newest first, with the category listing's scope, kind, tag and door size filters. Each has a `kind` (`new`, `tied` or `broken`), new and previous holders, and both sides' first-holder metrics as published. Records published before the ledger existed start as `new` at their last change.
 66. **Follow doors by size (P7).** Record filter follows take `door_sizes`, spelled as `GET /v1/records/categories` spells `door_size` (`3x3`, `3x3x2`), and match a record's door opening when it is gained or retired. They combine only with the door kind, and the filter summary lists them.
+67. **Link records to range queries (P7, P8).** Door categories on `records/categories` and door records on `records/{id}` carry `range_query_id`, the newest registered query whose widths include the opening, or null. A query matches when its orientation, types, restrictions, height and depth make the record's category at that width, and its version agrees: all-time records match queries over all versions, up-to-date records those that follow the current version or fix the record's version.
 
 ### Search
 

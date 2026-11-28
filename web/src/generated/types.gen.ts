@@ -2660,6 +2660,7 @@ export type PublicRecordDetail = {
     history?: Array<RecordHolderPeriod>;
     siblings?: Array<RecordSibling>;
     viewer?: RecordViewer | null;
+    range_query_id?: number | null;
 };
 
 /**
@@ -2961,6 +2962,7 @@ export type RecordCategorySummary = {
     catalogue_name: CatalogueName;
     changed_at: string;
     records: Array<PublicRecordSummary>;
+    range_query_id?: number | null;
 };
 
 /**

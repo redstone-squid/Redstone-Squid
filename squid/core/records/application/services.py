@@ -54,8 +54,8 @@ from squid.core.records.application.models import (
 )
 from squid.core.records.application.ports import (
     PublicBuildSummaryReader,
+    PublicRecordUnitOfWork,
     RecomputeLease,
-    RecordQueryUnitOfWork,
     RecordUnitOfWork,
     StoredRecord,
 )
@@ -684,7 +684,7 @@ class PublicRecordQueryService:
     """Combine records with their holders' public build summaries."""
 
     def __init__(
-        self, builds: PublicBuildSummaryReader, *, uow_factory: UnitOfWorkFactory[RecordQueryUnitOfWork]
+        self, builds: PublicBuildSummaryReader, *, uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork]
     ) -> None:
         self._uow_factory = uow_factory
         self._builds = builds
@@ -729,6 +729,8 @@ class PublicRecordQueryService:
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
             choices = await uow.records.record_category_choices(filters=filters)
+            door = any(records[0].build_kind is BuildKind.DOOR for records in page.items)
+            ranges = await uow.record_ranges.list_registered() if door else ()
         holder_ids = tuple(
             dict.fromkeys(
                 build_id for records in page.items for record in records for build_id in record.holder_build_ids
@@ -736,7 +738,10 @@ class PublicRecordQueryService:
         )
         builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
         items = tuple(
-            RecordCategorySummary.of(tuple(PublicRecordSummary.with_builds(record, builds) for record in records))
+            replace(
+                RecordCategorySummary.of(tuple(PublicRecordSummary.with_builds(record, builds) for record in records)),
+                range_query_id=_covering_range(ranges, records[0]),
+            )
             for records in page.items
         )
         return Page(items, page.total, page.next, page.prev), choices
@@ -774,6 +779,7 @@ class PublicRecordQueryService:
                 return None
             history = await uow.records.get_record_history(record_id)
             siblings = await uow.records.list_siblings(record_id)
+            ranges = await uow.record_ranges.list_registered() if result.build_kind is BuildKind.DOOR else ()
         if result.result_id is not None and not result.holder_build_ids:
             msg = "A current record result has no holders."
             raise DataIntegrityError(msg, context={"record_id": record_id, "result_id": result.result_id})
@@ -789,7 +795,20 @@ class PublicRecordQueryService:
                 msg,
                 context={"record_id": record_id, "unavailable_holder_build_ids": unavailable_ids},
             )
-        return PublicRecordDetail.with_builds(result, by_id, history, siblings)
+        detail = PublicRecordDetail.with_builds(result, by_id, history, siblings)
+        return replace(detail, range_query_id=_covering_range(ranges, result))
+
+
+def _covering_range(ranges: Sequence[tuple[int, DoorRangeQuery]], record: PublishedRecordResult) -> int | None:
+    """Return the newest registered range query whose widths include a door record's opening."""
+    return max(
+        (
+            query_id
+            for query_id, query in ranges
+            if query.covers(record.category_key, record.version_scope, record.version_id)
+        ),
+        default=None,
+    )
 
 
 def _observed_thresholds(

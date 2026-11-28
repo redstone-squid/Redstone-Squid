@@ -675,6 +675,29 @@ async def test_public_record_query_preserves_holder_order() -> None:
 
 
 @pytest.mark.asyncio
+async def test_public_record_links_the_newest_range_query_covering_its_opening() -> None:
+    runs = FakeRuns()
+    runs.published_records[7] = _published_record(41)
+    ranges = (
+        (1, DoorRangeQuery(height=3)),
+        (2, DoorRangeQuery(height=3, maximum=8)),
+        (3, DoorRangeQuery(height=3, minimum=3)),
+        (4, DoorRangeQuery(height=3, follow_current_version=True)),
+        (5, DoorRangeQuery(height=3, type_ids=frozenset({5}))),
+        (6, DoorRangeQuery(height=3, depth=2)),
+    )
+    service = PublicRecordQueryService(
+        FakePublicBuilds((_public_build(41),)), uow_factory=lambda: RecordQueryScope(runs, ranges)
+    )
+
+    detail = await service.get(2222, context=ActingContext.direct(AnonymousActor()))
+
+    assert detail is not None
+    # Query 3 starts above width 2, 4 follows the current version, 5 needs a type and 6 is deeper.
+    assert detail.range_query_id == 2
+
+
+@pytest.mark.asyncio
 async def test_public_record_categories_name_each_category_in_one_scope() -> None:
     runs = FakeRuns()
     fastest = _published_record(41)
@@ -689,7 +712,8 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
     )
     runs.published_records[9] = replace(fastest, result_id=9, version_scope=VersionScope.UP_TO_DATE)
     service = PublicRecordQueryService(
-        FakePublicBuilds((_public_build(41),)), uow_factory=lambda: RecordQueryScope(runs)
+        FakePublicBuilds((_public_build(41),)),
+        uow_factory=lambda: RecordQueryScope(runs, ((4, DoorRangeQuery(height=3)),)),
     )
 
     page, _ = await service.list_categories(
@@ -698,6 +722,7 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
 
     (category,) = page.items
     assert category.catalogue_name.inline == "2x3 door"
+    assert category.range_query_id == 4
     assert [record.result_id for record in category.records] == [7, 8]
     assert category.changed_at == datetime(2026, 9, 1, tzinfo=UTC)
     assert [holder.build_id for holder in category.records[0].holders] == [41]

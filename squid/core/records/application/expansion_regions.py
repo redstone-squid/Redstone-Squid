@@ -37,8 +37,8 @@ from squid.core.builds.domain.expansion_math import (
 )
 from squid.core.records.application.live import DoorRecordCategory, LookupDimension
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.application.models import CandidateBuild
-from squid.core.records.domain.models import RecordCriterion
+from squid.core.records.application.models import CandidateBuild, CategoryIdentity
+from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.domain.region_math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -85,6 +85,30 @@ class DoorRangeQuery(DoorRecordCategory):
             msg = "Opening dimensions and bounds must be integers."
             raise ValueError(msg)
         return value
+
+    def covers(self, category_key: str, version_scope: VersionScope, version_id: int | None) -> bool:
+        """Whether this query's widths include a door record category's opening.
+
+        An all-time record matches a query over all versions; an up-to-date record matches one
+        that follows the current version or fixes the record's version.
+        """
+        identity = CategoryIdentity.from_key(category_key)
+        if identity is None or identity.kind is not BuildKind.DOOR:
+            return False
+        width, height, *deeper = (int(part) for part in identity.base_key.split("|")[1].split("x"))
+        depth = deeper[0] if deeper else 1
+        if version_scope is VersionScope.ALL_TIME:
+            versions_match = self.version_id is None and not self.follow_current_version
+        else:
+            versions_match = self.follow_current_version or (
+                self.version_id is not None and self.version_id == version_id
+            )
+        return (
+            versions_match
+            and (height, depth) == (self.height, self.depth)
+            and self.minimum <= width <= (self.maximum or width)
+            and self.identity_for_opening((width, height, depth)).key == category_key
+        )
 
     @model_validator(mode="after")
     def validate_width_bounds(self) -> Self:

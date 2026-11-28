@@ -201,6 +201,17 @@ class RecordQueryUnitOfWork(UnitOfWork, Protocol):
     def records(self) -> RecordRunRepository: ...
 
 
+class DoorRangeRegistry(Protocol):
+    async def list_registered(self) -> Sequence[tuple[int, DoorRangeQuery]]:
+        """Return every registered door range query with its ID, oldest first."""
+        ...
+
+
+class PublicRecordUnitOfWork(RecordQueryUnitOfWork, Protocol):
+    @property
+    def record_ranges(self) -> DoorRangeRegistry: ...
+
+
 class RecordUnitOfWork(RecordQueryUnitOfWork, Protocol):
     @property
     def record_candidates(self) -> RecordCandidateRepository: ...

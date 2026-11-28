@@ -337,7 +337,8 @@ class RecordCategorySummary:
     """A category's current records in one version scope, one per criterion.
 
     `catalogue_name` is the records' name without its criterion term, and `changed_at` is
-    the latest `computed_at` among them.
+    the latest `computed_at` among them. `range_query_id` names a registered door range
+    query whose widths include the category's opening.
     """
 
     build_kind: BuildKind
@@ -345,6 +346,7 @@ class RecordCategorySummary:
     catalogue_name: CatalogueName
     changed_at: datetime
     records: tuple[PublicRecordSummary, ...]
+    range_query_id: int | None = None
 
     @classmethod
     def of(cls, records: tuple[PublicRecordSummary, ...]) -> Self:
@@ -467,8 +469,9 @@ class PublicRecordDetail(PublishedRecordResult):
     `holder_builds` and `tied_builds` follow their ID fields. `contender_builds` are
     the non-holders named by `gaps`: builds that could take the record once their
     missing facts are known. `history` lists past and current holder periods; a
-    retired record keeps it with its last period closed. Hidden builds are left
-    out. The REST API serializes this type as it is, so a new field changes the
+    retired record keeps it with its last period closed. `range_query_id` names a
+    registered door range query whose widths include this record's opening. Hidden
+    builds are left out. The REST API serializes this type as it is, so a new field changes the
     published contract.
     """
 
@@ -478,6 +481,7 @@ class PublicRecordDetail(PublishedRecordResult):
     history: tuple[RecordHolderPeriod, ...] = ()
     siblings: tuple[RecordSibling, ...] = ()
     viewer: RecordViewer | None = None
+    range_query_id: int | None = None
 
     @property
     def contender_build_ids(self) -> tuple[int, ...]:
