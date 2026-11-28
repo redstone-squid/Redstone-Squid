@@ -6,7 +6,13 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import { buildName, holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import {
+    buildName,
+    holderBuild,
+    oneLineTitle,
+    recordHref,
+    recordMeasurements,
+  } from "./presentation";
 
   /**
    * A record as one row of a `List`, for the records a build or creator holds. It shows what
@@ -35,9 +41,7 @@
       : recordMeasurements({ criterion: record.criterion, metrics: record.metrics }).slice(0, 1),
   );
   const description = $derived(
-    holders.length > 0
-      ? formatList(holders.map((holder) => buildName(holder)))
-      : (record.subtitle ?? undefined),
+    holders.length > 0 ? formatList(holders.map((holder) => buildName(holder))) : undefined,
   );
 </script>
 
@@ -62,7 +66,7 @@
 {/snippet}
 
 <ListItem
-  title={record.title}
+  title={oneLineTitle(record)}
   href={recordHref(record.record_id)}
   {description}
   leading={holders.length > 0 ? thumbnail : undefined}

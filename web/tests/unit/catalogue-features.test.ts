@@ -63,7 +63,7 @@ describe("catalogue", () => {
     const { unmount } = render(RecordDetail, {
       record: {
         ...fastest,
-        holder_builds: [holder],
+        holder_builds: [{ ...holder, display_name: "Vault", subtitle: "Directional" }],
         tied_builds: [tied],
         contender_builds: [contender],
         gaps: [{ build_id: contender.id, field: "opening_visible" }],
@@ -72,7 +72,7 @@ describe("catalogue", () => {
     expect(screen.getByRole("heading", { level: 1, name: fastest.title })).toBeVisible();
     const featured = screen.getByRole("heading", {
       level: 2,
-      name: holder.display_name ?? holder.title,
+      name: `Vault · ${holder.title} · Directional`,
     });
     expect(within(featured).getByRole("link")).toHaveAttribute("href", `/builds/${holder.id}`);
     expect(screen.getByText(m.recordChangeable({ count: 1 }))).toBeVisible();
@@ -83,7 +83,7 @@ describe("catalogue", () => {
     const ties = screen.getByRole("region", { name: m.recordTied() });
     expect(within(ties).getByRole("link", { name: tied.title })).toBeVisible();
     expect(
-      within(ties).queryByRole("link", { name: holder.display_name ?? holder.title }),
+      within(ties).queryByRole("link", { name: `Vault · ${holder.title} · Directional` }),
     ).toBeNull();
     unmount();
 

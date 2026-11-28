@@ -24,7 +24,7 @@
   import RecordRow from "./RecordRow.svelte";
   import SchematicViewer from "./SchematicViewer.svelte";
   import {
-    buildName,
+    buildHeading,
     buildSize,
     buildVolume,
     categoryLabel,
@@ -43,7 +43,7 @@
     schematic?: { url: string; resourcePackUrl: string };
   };
   let { build, schematic }: Props = $props();
-  const title = $derived(buildName(build));
+  const { title, subtitle } = $derived(buildHeading(build));
   const details = $derived(build.details);
   const gallery = $derived(
     build.media.flatMap((media) => {
@@ -155,7 +155,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader {title} description={build.subtitle ?? undefined}>
+  <PageHeader {title} description={subtitle ?? undefined}>
     {#snippet meta()}
       <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
       {#if build.status !== "approved"}

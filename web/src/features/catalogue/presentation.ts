@@ -21,6 +21,7 @@ export type BuildIdentity = {
   id: number;
   title: string;
   display_name?: string | null;
+  subtitle?: string | null;
   preview: PublicBuildPreview | null;
   creators?: PublicBuildCreator[];
 };
@@ -30,8 +31,24 @@ export const holderBuild = (holder: RecordHolderSummary): BuildIdentity => ({
   id: holder.build_id,
 });
 
-export const buildName = (build: Pick<BuildIdentity, "title" | "display_name">): string =>
-  build.display_name ?? build.title;
+export function oneLineTitle({
+  title,
+  subtitle,
+}: Pick<BuildIdentity, "title" | "subtitle">): string {
+  return subtitle != null && subtitle !== "" ? `${title} · ${subtitle}` : title;
+}
+
+type BuildHeading = Pick<BuildIdentity, "title" | "subtitle" | "display_name">;
+
+export function buildHeading(build: BuildHeading): Pick<BuildIdentity, "title" | "subtitle"> {
+  const name = build.display_name;
+  if (name != null && name !== "" && name !== build.title) {
+    return { title: name, subtitle: oneLineTitle(build) };
+  }
+  return build;
+}
+
+export const buildName = (build: BuildHeading): string => oneLineTitle(buildHeading(build));
 
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);
 
