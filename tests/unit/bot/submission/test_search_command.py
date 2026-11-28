@@ -444,6 +444,11 @@ def test_grouped_result_titles_follow_the_scope_and_do_not_repeat_the_heading() 
     for scope in (SearchScope.BUILDS, SearchScope.ALL):
         assert source_text(_result_description(same, grouped(scope)), format="plain").splitlines() == [
             "#42 Smallest 2x2 Door",
+            "Smallest 2x2 Door · Java Edition",
+        ]
+        identical = replace(same, title=same.records[0].one_line_title)
+        assert source_text(_result_description(identical, grouped(scope)), format="plain").splitlines() == [
+            "#42 Smallest 2x2 Door · Java Edition",
         ]
     assert source_text(_result_description(same, grouped()), format="plain").splitlines() == [
         "Smallest 2x2 Door · Java Edition · #42",

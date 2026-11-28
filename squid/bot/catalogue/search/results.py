@@ -544,26 +544,6 @@ def _metadata_label(kind: str) -> sl.TextLike:
             return kind
 
 
-def _result_title(hit: SearchHit, request: SearchRequest) -> SearchText:
-    """Return the heading of a result: in a grouped record search, a build is headed by its best record."""
-    if (
-        isinstance(hit, BuildSearchHit)
-        and request.group_by_build
-        and request.scope is SearchScope.RECORDS
-        and hit.records
-    ):
-        record = hit.records[0]
-        return record.evidence.highlight(record.title, "title")
-    return hit.evidence.highlight(hit.title, "title")
-
-
-def _heading_subtitle(hit: SearchHit, request: SearchRequest) -> str | None:
-    """Return the subtitle of the record heading a grouped record result, if any."""
-    if isinstance(hit, BuildSearchHit) and request.group_by_build and request.scope is SearchScope.RECORDS:
-        return hit.records[0].subtitle if hit.records else None
-    return hit.subtitle if isinstance(hit, RecordSearchHit) else None
-
-
 def _record_line(record: RecordSearchHit) -> Text:
     """Show a record with its subtitle; many records share a title and differ only by restrictions."""
     subtitle = record.subtitle
@@ -631,11 +611,11 @@ def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
 
 
 def _result_label(hit: SearchHit, request: SearchRequest) -> str:
-    title = _result_title(hit, request).text
-    if subtitle := _heading_subtitle(hit, request):
-        title = f"{title} · {subtitle}"
+    title = hit.one_line_title if isinstance(hit, RecordSearchHit) else hit.title
     if isinstance(hit, BuildSearchHit) and request.group_by_build:
         # Tied holders can share the same heading; keep their picker labels distinct.
+        if request.scope is SearchScope.RECORDS and hit.records:
+            title = hit.records[0].one_line_title
         suffix = f" · #{hit.source_id}"
         return truncate_display_text(title, 80 - len(suffix)) + suffix
     return truncate_display_text(title, 80)
@@ -665,7 +645,7 @@ def _result_description(hit: SearchHit, request: SearchRequest) -> sl.TextLike:
             return Text.join("\n", (build, note)) if note is not None else build
         others = hit.records
         # A build whose only record repeats its title adds nothing.
-        if len(others) == 1 and others[0].title == hit.title:
+        if len(others) == 1 and others[0].one_line_title == hit.title:
             others = ()
         lines: list[sl.TextLike] = [build]
         if note is not None:
