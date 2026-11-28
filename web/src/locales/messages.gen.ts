@@ -3834,15 +3834,15 @@ export function submissionNew(locale: Locale = getLocale()): string {
   }
 }
 
-/** Proposed edit */
+/** Edit */
 export function submissionEdit(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Proposed edit";
+      return "Edit";
     case "zh-CN":
-      return "修改提案";
+      return "编辑";
     case "en-XA":
-      return "[" + "Þŕöþöšéđ éđîţ" + "······]";
+      return "[" + "Éđîţ" + "··]";
   }
 }
 
