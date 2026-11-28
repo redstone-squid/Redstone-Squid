@@ -7,10 +7,43 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
+from squid.core.records.application.metrics import RecordMetric
+from squid.core.records.application.models import PublicRecordSummary, PublishedRecordResult
 from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
+from squid.core.search.application.results import RecordSearchHit
 from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
 from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+
+def record_result_line(record: PublishedRecordResult | RecordSearchHit) -> Text:
+    """Indent the deciding measurement and credit beneath the category it belongs to."""
+    metrics = record.metrics
+    timing = metrics.get("opening_time") or metrics.get("retraction_time")
+    volume = metrics.get("volume")
+    measures: dict[str, tuple[RecordMetric | None, ...]] = {
+        RecordCriterion.FIRST: (metrics.get("completion_at"),),
+        RecordCriterion.SMALLEST: (volume,),
+        RecordCriterion.FASTEST: (timing,),
+        RecordCriterion.FASTEST_SMALLEST: (volume, timing),
+        RecordCriterion.SMALLEST_FASTEST: (timing, volume),
+    }
+    parts: list[sl.TextLike] = [m.display for m in measures.get(record.criterion, ()) if m is not None]
+    holders = record.holders if isinstance(record, PublicRecordSummary | RecordSearchHit) else ()
+    ids = record.holder_build_ids
+    if len(ids) > 1:
+        count = len(ids)
+        parts.append(tr(t"record-browse-tie-count = {count} tied builds"))
+    elif holders and holders[0].creators:
+        parts.append(", ".join(creator.name for creator in holders[0].creators))
+    elif ids:
+        parts.append(f"#{ids[0]}")
+    elif isinstance(record, RecordSearchHit) and record.build_id:
+        parts.append(f"#{record.build_id}")
+    else:
+        parts.append(tr(t"record-browse-no-holders = No record holders yet."))
+    # Keep the indent when Markdown normalizes whitespace at the start of a line.
+    return Text("\u200b\u3000") + Text.join(" · ", parts)
 
 
 def record_standings(

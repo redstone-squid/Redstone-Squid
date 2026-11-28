@@ -7,16 +7,16 @@ from discord.utils import format_dt
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
-from squid.bot.catalogue.record_display import record_standings
+from squid.bot.catalogue.record_display import record_result_line, record_standings
 from squid.bot.follows import follow_control
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.actors import ActingContext
 from squid.core.notifications.domain import SubscriptionKind
 from squid.core.pagination import PageSelector
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.models import PublishedRecordResult, RecordListFilters
+from squid.core.records.application.models import PublishedRecordResult, RecordListFilters, RecordListSort
 from squid.core.records.domain.models import VersionScope
-from squid_i18n import md_tr
+from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import batch_fingerprint
 
@@ -40,6 +40,7 @@ class RecordSource:
         page = await self._records.list_page(
             selector=PageSelector(offset=position.offset),
             page_size=fetch_size,
+            sort=RecordListSort.CATEGORY,
             filters=RecordListFilters(version_scopes=(self._version_scope,)),
             context=ActingContext.current(),
         )
@@ -96,7 +97,7 @@ def record_browser(
         key="records",
         identity=lambda record: str(record.result_id),
         label=_record_label,
-        summary=lambda record: record.catalogue_name.inline,
+        summary=lambda record: Text.join("\n", (record.catalogue_name.inline, record_result_line(record))),
         detail=detail,
         fetch_size=CATALOGUE_PAGE_SIZE,
         show_fetch_size=True,

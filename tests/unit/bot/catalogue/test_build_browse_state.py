@@ -625,7 +625,7 @@ async def test_query_expression_is_submitted_from_the_guided_search(records: boo
         form = await ui.press_for_form("advanced")
         query_input = next(item for item in form.modal.walk_children() if isinstance(item, discord.ui.TextInput))
         assert query_input.default == typed
-        assert "## Search results" in ui.texts()
+        assert ("## Records" if records else "## Search results") in ui.texts()
         assert not any("Search by meaning" in text for text in ui.texts())
         ui.assert_within_limits()
 
@@ -639,7 +639,7 @@ async def test_record_category_shortcut_includes_all_statuses() -> None:
         request = cast(AsyncMock, screen._search_service).search.call_args.args[0]
         assert request.query == "criterion:smallest"
         assert request.scope is SearchScope.RECORDS
-        assert "## Search results" in ui.texts()
+        assert "## Records · Smallest" in ui.texts()
 
 
 async def test_record_versions_filter_browse_and_search() -> None:
@@ -666,10 +666,10 @@ async def test_record_versions_filter_browse_and_search() -> None:
     screen = _screen(initial_id=None, records=records, initial_records=True)
     service = cast(AsyncMock, screen._search_service)
     async with stage(screen, owner=object()) as ui:
-        assert "• Smallest piston door" in ui.texts()
+        assert "• Smallest piston door\n\u200b\u3000\\#7" in ui.texts()
         assert ui.control("all_time").payload["style"] == 3
         await ui.press("up_to_date")
-        assert "• Fastest piston door" in ui.texts()
+        assert "• Fastest piston door\n\u200b\u3000\\#7" in ui.texts()
         assert ui.control("up_to_date").payload["style"] == 3
         await ui.press("fastest")
         request = service.search.call_args.args[0]
@@ -796,14 +796,14 @@ async def test_search_help_precedes_lists_and_results_without_refetching(records
         # Searching shows the results in place of help.
         await submit_search(ui, "door", "")
         assert "## Search help" not in ui.texts()
-        assert "## Search results" in ui.texts()
+        assert ("## Records" if records else "## Search results") in ui.texts()
         results = screen._results
         await toggle_help(ui)
-        assert ui.texts().index("## Search help") < ui.texts().index("## Search results")
+        assert ui.texts().index("## Search help") < ui.texts().index("## Records" if records else "## Search results")
         assert screen._results is results
         ui.assert_within_limits()
         await ui.press("close-help")
-        assert "## Search results" in ui.texts()
+        assert ("## Records" if records else "## Search results") in ui.texts()
         assert "## Search help" not in ui.texts()
         assert service.search.await_count == 1
         ui.assert_within_limits()
@@ -817,7 +817,7 @@ async def test_record_toggles_are_visible_on_build_details() -> None:
         for category in ("smallest", "fastest", "first"):
             ui.control(category)
         await ui.press("first")
-        assert "## Search results" in ui.texts()
+        assert "## Records · First" in ui.texts()
         assert screen._selected is None
         assert screen._query.text == "criterion:first"
 
@@ -870,7 +870,7 @@ async def test_search_reference_runs_examples_and_exposes_more_than_modal_hints(
         await ui.press("search-reference.examples")
         ui.assert_within_limits()
         await ui.press("example-0")
-        assert "## Search results" in ui.texts()
+        assert ("## Records · Fastest" if records else "## Search results") in ui.texts()
         assert "## Search help" not in ui.texts()
         if records:
             assert ui.control("fastest").payload["style"] == 3
@@ -1019,13 +1019,15 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
         await toggle_help(ui)
         for tab in ("fields", "syntax", "examples"):
             await ui.press(f"search-reference.{tab}")
-            assert ui.texts().index("## Search help") < ui.texts().index("## Search results")
+            assert ui.texts().index("## Search help") < ui.texts().index(
+                "## Records" if records else "## Search results"
+            )
             ui.assert_within_limits()
             if tab != "examples":
                 assert ui.root.plan is not None
                 assert ui.root.plan.allocation is not None
         await toggle_help(ui)
-        assert "## Search results" in ui.texts()
+        assert ("## Records" if records else "## Search results") in ui.texts()
         assert service.search.await_count == 1
 
 
@@ -1285,12 +1287,14 @@ async def test_expanded_editor_and_help_fit_together(records: bool) -> None:
         await toggle_help(ui)
         for tab in ("fields", "syntax", "examples"):
             await ui.press(f"search-reference.{tab}")
-            assert ui.texts().index("## Search help") < ui.texts().index("## Search results")
+            assert ui.texts().index("## Search help") < ui.texts().index(
+                "## Records" if records else "## Search results"
+            )
             ui.control("advanced")
             ui.control("reset")
             ui.assert_within_limits()
         await ui.press("close-help")
-        assert "## Search results" in ui.texts()
+        assert ("## Records" if records else "## Search results") in ui.texts()
 
 
 async def test_editor_expansion_survives_switching_catalogue_tabs() -> None:

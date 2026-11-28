@@ -22,6 +22,7 @@ from squid.core.errors import ValidationError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application import RecordService
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
+from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchPage
@@ -385,7 +386,7 @@ def grouped_build() -> BuildSearchHit:
     )
 
 
-def test_record_result_lists_each_holder_with_its_credits() -> None:
+def test_record_result_summarizes_tied_holders() -> None:
     record = replace(
         grouped_build().records[0],
         holders=(
@@ -401,8 +402,26 @@ def test_record_result_lists_each_holder_with_its_credits() -> None:
     description = source_text(_result_description(record, SearchRequest("smallest")), format="plain")
     assert description.splitlines() == [
         "Smallest 2x2 Door (Java Edition)",
-        "#42 Seamless Door · Alice, Bob",
-        "#57 Flush Door · Casey",
+        "\u200b\u300048 blocks · 2 tied builds",
+    ]
+
+
+def test_record_shows_credit_and_highlights_the_criterion_once() -> None:
+    record = replace(
+        grouped_build().records[0],
+        holder_build_ids=(42,),
+        holders=(RecordHolderSummary(42, catalogue_name("Seamless Door"), (PublicBuildCreator("Alice", None),), None),),
+        evidence=SearchEvidence((FieldMatch("base_title", "smallest", ((0, 8),)),)),
+    )
+    request = SearchRequest("criterion:smallest", scope=SearchScope.RECORDS)
+    assert source_text(_result_description(record, request), format="markdown").splitlines() == [
+        "**Smallest** 2x2 Door (Java Edition)",
+        "\u200b\u300048 blocks · Alice",
+    ]
+    compact = _result_description(record, request, common_criterion=RecordCriterion.SMALLEST)
+    assert source_text(compact, format="plain").splitlines() == [
+        "2x2 Door (Java Edition)",
+        "\u200b\u300048 blocks · Alice",
     ]
 
 

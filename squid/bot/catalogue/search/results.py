@@ -9,8 +9,9 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.build_label import build_label
-from squid.bot.catalogue.record_display import record_standings
+from squid.bot.catalogue.record_display import record_result_line, record_standings
 from squid.bot.catalogue.rows import build_row
+from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.actors import ActingContext
@@ -25,7 +26,15 @@ from squid.core.search.application.results import (
     SearchHit,
     SearchPage,
 )
-from squid.core.search.domain import FieldMatch, SearchRequest, SearchResultAnchor, SearchScope, SearchText
+from squid.core.search.domain import (
+    FieldMatch,
+    SearchEvidence,
+    SearchRequest,
+    SearchResultAnchor,
+    SearchScope,
+    SearchText,
+)
+from squid.core.search.domain.query import RecordQuery
 from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, md_tr, strong
 from squid_reactivity import untracked
@@ -371,17 +380,26 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._source = _SearchSource(service, request, page)
         self._load_build = load_build
         self._render_build = render_build
+        title = tr(t"bot-submission-search-view-search-results = Search results")
+        common_criterion = None
+        if request.scope is SearchScope.RECORDS:
+            title = tr(t"record-browse-title = Records")
+            if isinstance(request.parsed_query, RecordQuery):
+                criteria = CatalogueQuery(request.parsed_query).record_titles
+                if criteria and len(criteria) == 1:
+                    common_criterion = next(iter(criteria))
+                    title += " · " + RECORD_CRITERIA[common_criterion]
         self._browser = sp.Browser(
             self._source,
             key="search",
             identity=_hit_identity,
             label=lambda hit: _result_label(hit, request),
-            summary=lambda hit: _result_description(hit, request),
+            summary=lambda hit: _result_description(hit, request, common_criterion=common_criterion),
             detail=self._detail,
             overview=self._overview,
             fetch_size=request.page_size,
             show_fetch_size=True,
-            title=tr(t"bot-submission-search-view-search-results = Search results"),
+            title=title,
             empty=tr(t"build-search-no-results = No results match this query."),
             copy=sp.LoadingCopy(
                 loading=tr(t"build-search-loading = Loading search results…"),
@@ -557,9 +575,23 @@ def _metadata_label(kind: str) -> sl.TextLike:
             return kind
 
 
-def _record_line(record: RecordSearchHit) -> Text:
+def _record_line(record: RecordSearchHit, common_criterion: RecordCriterion | None = None) -> Text:
     """Show a record with its subtitle; many records share a title and differ only by restrictions."""
-    return _highlighted(record.evidence.highlight(record.catalogue_name.inline, "title"))
+    title = record.catalogue_name.inline
+    matches = list(record.evidence.matches)
+    if common_criterion is not None and record.criterion == common_criterion:
+        prefix = RECORD_CRITERIA[common_criterion].resolve() + " "
+        if title.casefold().startswith(prefix.casefold()):
+            marked = record.evidence.highlight(title, "title")
+            offset = len(prefix)
+            spans = tuple((max(0, start - offset), end - offset) for start, end in marked.spans if end > offset)
+            return _highlighted(SearchText(title[offset:], spans))
+    for match in record.evidence.matches:
+        if match.field == "base_title" and match.spans:
+            label = RECORD_CRITERIA[RecordCriterion(record.criterion)].resolve()
+            if title.casefold().startswith(label.casefold()):
+                matches.append(FieldMatch("title", title, ((0, len(label)),)))
+    return _highlighted(SearchEvidence(tuple(matches)).highlight(title, "title"))
 
 
 def _title(hit: BuildSearchHit | MetadataSearchHit) -> Text:
@@ -576,6 +608,10 @@ def _match_note(hit: SearchHit) -> Text | None:
     """
     evidence = hit.evidence
     shown = [match for match in evidence.matches if match.spans]
+    if isinstance(hit, RecordSearchHit) and hit.catalogue_name.inline.casefold().startswith(
+        RECORD_CRITERIA[RecordCriterion(hit.criterion)].resolve().casefold()
+    ):
+        shown = [match for match in shown if match.field != "base_title"]
     note: Text | None = None
     if (holder := next((match for match in shown if match.holder_build_id is not None), None)) is not None:
         assert holder.holder_build_id is not None
@@ -651,7 +687,9 @@ def _highlighted(value: SearchText) -> Text:
     return Text.join("", parts)
 
 
-def _result_description(hit: SearchHit, request: SearchRequest) -> sl.TextLike:
+def _result_description(
+    hit: SearchHit, request: SearchRequest, *, common_criterion: RecordCriterion | None = None
+) -> sl.TextLike:
     """Describe a result with the same rows as the catalogue, with matched words in bold."""
     if isinstance(hit, BuildSearchHit):
         if request.group_by_build and request.scope is SearchScope.RECORDS and hit.records:
@@ -677,7 +715,9 @@ def _result_description(hit: SearchHit, request: SearchRequest) -> sl.TextLike:
         return Text.join("\n", lines)
     note = _match_note(hit)
     if isinstance(hit, RecordSearchHit):
-        return Text.join("\n", (_record_line(hit), *((note,) if note is not None else ()), *_holder_lines(hit)))
+        return Text.join(
+            "\n", (_record_line(hit, common_criterion), record_result_line(hit), *((note,) if note is not None else ()))
+        )
     return Text.join("\n", (_title(hit), *((note,) if note is not None else ()), _metadata_label(hit.metadata_kind)))
 
 

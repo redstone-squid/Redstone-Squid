@@ -743,7 +743,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         sort = self._search_fields.sort_label(self._sort)
         nodes.append(
             sd.v2.section(
-                tr(t"browse-query-summary = {query} · {sort}"),
+                query if self._mode == "records" and not self._sort else tr(t"browse-query-summary = {query} · {sort}"),
                 accessory=sd.v2.button(
                     tr(t"build-browser-close-search = Done")
                     if self._guided is not None
