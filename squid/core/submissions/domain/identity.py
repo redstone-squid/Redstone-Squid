@@ -8,7 +8,7 @@ timestamp comes from the event's snowflake and the random bits from a hash of a 
 import hashlib
 from uuid import UUID
 
-DISCORD_EPOCH_MS = 1_420_070_400_000
+from squid.core.messages.domain import snowflake_timestamp_ms
 
 
 def stable_uuid7(timestamp_ms: int, name: str) -> UUID:
@@ -23,4 +23,4 @@ def stable_uuid7(timestamp_ms: int, name: str) -> UUID:
 
 def discord_uuid7(snowflake: int, name: str) -> UUID:
     """Return the stable UUIDv7 for something created by the Discord event with `snowflake`."""
-    return stable_uuid7((snowflake >> 22) + DISCORD_EPOCH_MS, name)
+    return stable_uuid7(snowflake_timestamp_ms(snowflake), name)

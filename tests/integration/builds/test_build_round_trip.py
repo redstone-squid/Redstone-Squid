@@ -524,20 +524,23 @@ async def test_source_messages_round_trip(
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
 
     build = _make_build(BuildCategory.OTHER, account_id)
+    request_id = 1_291_550_870_810_394_625
+    attachment_id = request_id - (1 << 22)
+    request_time = Instant.from_timestamp(1_728_000_123_456, unit="millisecond")
     frozen = OtherBuild(
         submission_status=build.submission_status,
         submitter_account_id=account_id,
         versions=["Java 1.21.0"],
         source_messages=(
             MessageSnapshot(
-                id=6000,
+                id=request_id,
                 guild_id=4000,
                 channel_id=5000,
                 author_id=7000,
                 content="the original submission text",
-                created_at=Instant.from_utc(2026, 11, 9),
+                created_at=request_time,
             ),
-            MessageSnapshot(id=6001, guild_id=4000, channel_id=5000, author_id=7000, content="a follow-up"),
+            MessageSnapshot(id=attachment_id, guild_id=4000, channel_id=5000, author_id=7000, content="a follow-up"),
         ),
     )
     await transact(
@@ -549,18 +552,19 @@ async def test_source_messages_round_trip(
 
     loaded = await transact(repository, lambda uow: uow.builds.get_by_id(frozen.id))
     assert loaded is not None
+    assert loaded.submission_time == request_time
     assert loaded.source_messages == (
-        MessageRef(6000, channel_id=5000, guild_id=4000),
-        MessageRef(6001, channel_id=5000, guild_id=4000),
+        MessageRef(request_id, channel_id=5000, guild_id=4000),
+        MessageRef(attachment_id, channel_id=5000, guild_id=4000),
     )
     assert loaded.source_message_content == "the original submission text"
     # The submission link points at the request, not at a trailing image.
-    assert loaded.original_link == "https://discord.com/channels/4000/5000/6000"
-    stored = await transact(repository, lambda uow: uow.messages.get_by_id(6000))
+    assert loaded.original_link == f"https://discord.com/channels/4000/5000/{request_id}"
+    stored = await transact(repository, lambda uow: uow.messages.get_by_id(request_id))
     assert stored is not None
     assert stored.author_id == 7000
     assert stored.content == "the original submission text"
-    assert stored.created_at == Instant.from_utc(2026, 11, 9)
+    assert stored.created_at == loaded.submission_time
 
 
 async def test_saving_a_build_keeps_newer_source_message_content(

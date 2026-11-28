@@ -67,7 +67,7 @@ from squid.core.builds.models import (
 )
 from squid.core.errors import DataIntegrityError, InvalidStateError, PersistenceError
 from squid.core.events.infrastructure.repository import publish_domain_event
-from squid.core.messages.domain import MessageSnapshot
+from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
@@ -615,7 +615,12 @@ class BuildRepository:
         build.submission_status = build.submission_status or BuildStatus.PENDING
         build.ai_generated = build.ai_generated or False
         build.display_name = _normalize_display_name(build.display_name)
-        build.submission_time = build.submission_time or Instant.now()
+        if build.source_messages:
+            build.submission_time = Instant.from_timestamp(
+                snowflake_timestamp_ms(build.source_messages[0].id), unit="millisecond"
+            )
+        else:
+            build.submission_time = build.submission_time or build.edited_time
         for name, value in zip(
             (
                 "sponsor_installation_id",

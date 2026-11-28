@@ -7,6 +7,11 @@ from pydantic import AliasChoices, Field
 from whenever import Instant
 
 
+def snowflake_timestamp_ms(snowflake: int) -> int:
+    """Return the Unix timestamp encoded in a Discord snowflake, in milliseconds."""
+    return (snowflake >> 22) + 1_420_070_400_000
+
+
 @dataclass(frozen=True, slots=True)
 class MessageRef:
     """Identifies a Discord message and where it was posted, without its contents.
