@@ -951,31 +951,6 @@ async def get_submission(
     return await services.viewer_queries.submission(submission_id, context=context, review_session_id=review_session_id)
 
 
-@get(
-    "/review-queue",
-    operation_id="submissions_review_queue",
-    security=[WEB],
-    opt=contract(cli=transport_only()),
-    responses=responses(401, 403, 422, 503),
-    dependencies={"context": Provide(submission_reader)},
-)
-@private_response
-async def submission_review_queue(
-    services: Services,
-    context: SubmissionContext,
-    offset: OffsetParam = None,
-    sort: FromQuery[ChronologicalSort] = ChronologicalSort.OLDEST,
-    cursor: CursorParam = None,
-    page_size: PageSizeParam = 20,
-) -> Page[SubmissionSummary]:
-    """List pending new builds and edits for authorized reviewers, oldest first."""
-    return Page.from_domain(
-        await services.viewer_queries.review_queue(
-            resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size, context=context
-        )
-    )
-
-
 @dataclass
 class SubmissionDecision:
     revision: int
@@ -1052,7 +1027,6 @@ router = Router(
         draft_record_preview,
         submission_record_preview,
         decide_submission,
-        submission_review_queue,
         list_submissions,
         get_submission,
         list_correction_inbox,

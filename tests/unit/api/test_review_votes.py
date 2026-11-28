@@ -95,3 +95,11 @@ async def test_review_votes_carry_the_build_its_submitter_and_the_callers_ballot
     assert first.own_selection is not None
     assert first.own_selection.option_id == "approve"
     assert (deleted.build, deleted.submitted_by) == (None, None)
+
+
+async def test_not_voted_by_me_filters_on_the_callers_account() -> None:
+    votes = ReviewVotes()
+
+    await list_review_votes.fn(votes, PendingBuilds(), reviewer(), not_voted_by_me=True)
+
+    assert votes.filters == [ReviewFilters(not_voted_by=7)]

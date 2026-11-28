@@ -15,7 +15,6 @@ from squid.core.auth.application.viewer import SessionCounts, ViewerQueries
 from squid.core.errors import NotFoundError
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.notifications.models import NotificationSubscription
-from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_READ, BUILD_SUBMISSION_VIEW_PENDING
 from squid.core.permissions.errors import PermissionDeniedError
@@ -91,11 +90,8 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
     assert own_detail.facts == {"description": "Original description"}
     assert not own_detail.can_approve
     assert (await views.submission(submission.id, context=staff_context)).submission == own_detail.submission
-    assert (await views.review_queue(FIRST_PAGE, 10, context=staff_context)).items == (own_detail.submission,)
     with pytest.raises(NotFoundError):
         await views.submission(submission.id, context=limited)
-    with pytest.raises(PermissionDeniedError):
-        await views.review_queue(FIRST_PAGE, 10, context=owner_context)
     denied = ActingContext.direct(replace(staff, credential_scopes=frozenset()))
     with pytest.raises(PermissionDeniedError):
         await views.creator(other.public_account_id, context=denied)

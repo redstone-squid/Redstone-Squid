@@ -1101,6 +1101,42 @@ async def test_review_listing_pages_build_votes_in_creation_order_without_other_
     assert edits.total == 0
 
 
+async def test_review_listing_hides_sessions_the_account_voted_in(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+) -> None:
+    async def build_vote() -> int:
+        return await transact(
+            repository,
+            lambda uow: uow.votes.create_build_session(
+                author_account_id=99, pass_threshold=3, fail_threshold=-3, build_id=BUILD_ID, changes=[]
+            ),
+            commit=True,
+        )
+
+    voted, unvoted = await build_vote(), await build_vote()
+    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(voted))
+    assert snapshot is not None
+    option = snapshot.menu.option("approve")
+    assert option is not None
+    await transact(repository, lambda uow: uow.votes.cast_vote(voted, Voter.account(7), option, 1.0), commit=True)
+
+    def unvoted_by(account_id: int) -> ReviewFilters:
+        return ReviewFilters(statuses=(VoteStatus.OPEN,), not_voted_by=account_id)
+
+    mine = await transact(
+        repository,
+        lambda uow: uow.votes.list_reviews(unvoted_by(7), sort=ReviewSort.OLDEST, selector=FIRST_PAGE, page_size=5),
+    )
+    others = await transact(
+        repository,
+        lambda uow: uow.votes.list_reviews(unvoted_by(8), sort=ReviewSort.OLDEST, selector=FIRST_PAGE, page_size=5),
+    )
+
+    assert [item.id for item in mine.items] == [unvoted]
+    assert mine.total == 1
+    assert [item.id for item in others.items] == [voted, unvoted]
+
+
 async def test_ballots_carry_their_voters_public_names_but_not_hidden_ones(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],

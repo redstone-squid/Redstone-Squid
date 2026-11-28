@@ -1021,6 +1021,9 @@ def _reviews[S: Select[Any]](statement: S, filters: ReviewFilters) -> S:
     statement = statement.where(VoteSession.kind.in_(filters.vote_kinds))
     for status in filters.statuses:
         statement = statement.where(VoteSession.status == status)
+    if filters.not_voted_by is not None:
+        ballot = select(Vote.id).where(Vote.vote_session_id == VoteSession.id, Vote.account_id == filters.not_voted_by)
+        statement = statement.where(~ballot.exists())
     return statement
 
 

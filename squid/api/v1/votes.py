@@ -54,17 +54,24 @@ async def list_review_votes(
     kind_any: FromQuery[list[ReviewKind] | None] = None,
     status: FromQuery[list[VoteStatus] | None] = None,
     sort: FromQuery[ReviewSort] = ReviewSort.NEWEST,
+    not_voted_by_me: FromQuery[bool] = False,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
     cursor: CursorParam = None,
 ) -> Page[ReviewVoteSummary]:
     """Page build submission and edit votes for reviewers; `status=open&sort=oldest` is the review queue.
 
-    Each `kind` must match. Repeat `kind_any` to include several kinds.
+    Each `kind` must match. Repeat `kind_any` to include several kinds. `not_voted_by_me` hides
+    sessions where the caller's account has a ballot.
     """
     account_id = caller.require_account_id()
     page = await votes.list_reviews(
-        ReviewFilters(frozenset(kind_any or ()), tuple(status or ()), frozenset(kind or ())),
+        ReviewFilters(
+            frozenset(kind_any or ()),
+            tuple(status or ()),
+            frozenset(kind or ()),
+            not_voted_by=account_id if not_voted_by_me else None,
+        ),
         sort=sort,
         selector=resolve_selector(offset=offset, cursor=cursor),
         page_size=page_size,

@@ -25,7 +25,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 74. **Edit draft base and rebase (S2).** Edit drafts return their source answers (or a diff), and a stale edit draft can be rebased onto the latest build after a 412.
 75. **Reviewed revision on submissions (S3).** `GET /v1/submissions/{id}` returns the reviewed revision as a `BuildDetail`, with media and schematics. `SubmissionDetail` has only flat `facts`, and `GET /v1/builds/{id}` is 404 while pending.
 76. **Withdraw a submission (S3).** A route that lets the submitter set a pending submission to `cancelled`.
-77. **Review queue filter (M1).** `/v1/vote-sessions` takes a "not voted by me" filter. Remove `GET /v1/submissions/review-queue`, which duplicates it without tallies.
 78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
 81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
 
@@ -137,6 +136,8 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 39. **Review queue.** `GET /v1/vote-sessions` pages build submission and edit votes for callers who can see pending builds. Repeated `kind_any` matches any selected kind. `status` narrows the queue, and `sort` is `id`, `newest` or `oldest`, so `status=open&sort=oldest` is the queue. Each item is a `VoteSessionDetail` with the caller's `own_selection`, plus the build summary and `submitted_by`. Tab badges come from each list's `total` (correction proposals are item 37). Build votes have no deadline. Needed by M1.
 40. **Web voting.** `POST /v1/vote-sessions/{id}/votes` takes only an `option_id`, and `DELETE` takes nothing. Build reviews and network polls accept web ballots; log deletion votes and server polls are voted on their Discord cards only and refuse web ballots. A build review ballot is weighed from the voter's stored roles in the network's owner guild, a network poll ballot weighs 1, and each keeps its weight. `VoteSessionDetail.viewer` is `{eligible, weight}` for signed-in callers while the session is open, and each option carries its `multiplier`. See [the voting redesign](../voting-redesign.md). Needed by M2.
 41. **Visible poll voters.** `VoteSessionDetail.voters` lists `{display_name, option_id}` for `visible_live` polls, the only kind that shows ballots in Discord, and is null otherwise. Anonymous readers see it too. A hidden profile shows a null name. Build reviews need nothing more: M2 already loads the build, and polls carry `poll.deadline`.
+
+77. **Review queue filter.** `GET /v1/vote-sessions?not_voted_by_me=true` hides sessions where the caller's account has a ballot. `GET /v1/submissions/review-queue` is gone; the session's `review_queue` count still counts pending submissions. Needed by M1.
 
 ### Schematics and media
 

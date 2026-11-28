@@ -79,12 +79,16 @@ class ReviewSort(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class ReviewFilters:
-    """Narrow a review listing; empty `kinds` means every review kind."""
+    """Narrow a review listing; empty `kinds` means every review kind.
+
+    `not_voted_by` keeps only sessions where that account has no ballot.
+    """
 
     kinds: frozenset[ReviewKind] = frozenset()
     statuses: tuple[VoteStatus, ...] = ()
 
     required_kinds: frozenset[ReviewKind] = frozenset()
+    not_voted_by: int | None = None
 
     @property
     def vote_kinds(self) -> frozenset[VoteKind]:

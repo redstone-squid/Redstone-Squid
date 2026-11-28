@@ -23297,202 +23297,6 @@
         }
       }
     },
-    "/v1/submissions/review-queue": {
-      "get": {
-        "tags": [
-          "submissions"
-        ],
-        "summary": "SubmissionReviewQueue",
-        "description": "List pending new builds and edits for authorized reviewers, oldest first.",
-        "operationId": "submissions_review_queue",
-        "parameters": [
-          {
-            "name": "offset",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "maximum": 10000,
-              "description": "Number of items to skip. Excludes cursor."
-            },
-            "description": "Number of items to skip. Excludes cursor.",
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "sort",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/ChronologicalSort"
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset."
-            },
-            "description": "An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.",
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "maximum": 50.0,
-              "minimum": 1.0,
-              "description": "Maximum number of items to return.",
-              "default": 20
-            },
-            "description": "Maximum number of items to return.",
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.submissions.application.reviews.SubmissionSummary_"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [
-          {
-            "WebSession": []
-          }
-        ],
-        "x-squid-cli": {
-          "classification": "transport-only"
-        }
-      }
-    },
     "/v1/submissions": {
       "get": {
         "tags": [
@@ -32949,7 +32753,7 @@
           "vote sessions"
         ],
         "summary": "ListReviewVotes",
-        "description": "Page build submission and edit votes for reviewers; `status=open&sort=oldest` is the review queue.\n\nEach `kind` must match. Repeat `kind_any` to include several kinds.",
+        "description": "Page build submission and edit votes for reviewers; `status=open&sort=oldest` is the review queue.\n\nEach `kind` must match. Repeat `kind_any` to include several kinds. `not_voted_by_me` hides\nsessions where the caller's account has a ballot.",
         "operationId": "vote_session_list",
         "parameters": [
           {
@@ -33022,6 +32826,18 @@
               "$ref": "#/components/schemas/ReviewSort"
             },
             "description": "Review listing orders. Session IDs follow creation.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "not_voted_by_me",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,

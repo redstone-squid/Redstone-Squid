@@ -11739,65 +11739,6 @@ export type SubmissionsDecideResponses = {
 
 export type SubmissionsDecideResponse = SubmissionsDecideResponses[keyof SubmissionsDecideResponses];
 
-export type SubmissionsReviewQueueData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Number of items to skip. Excludes cursor.
-         */
-        offset?: number | null;
-        sort?: ChronologicalSort;
-        /**
-         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
-         */
-        cursor?: string | null;
-        /**
-         * Maximum number of items to return.
-         */
-        page_size?: number;
-    };
-    url: '/v1/submissions/review-queue';
-};
-
-export type SubmissionsReviewQueueErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unauthorized
-     */
-    401: ProblemDetail;
-    /**
-     * Forbidden
-     */
-    403: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type SubmissionsReviewQueueError = SubmissionsReviewQueueErrors[keyof SubmissionsReviewQueueErrors];
-
-export type SubmissionsReviewQueueResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: PageSquidCoreSubmissionsApplicationReviewsSubmissionSummary;
-};
-
-export type SubmissionsReviewQueueResponse = SubmissionsReviewQueueResponses[keyof SubmissionsReviewQueueResponses];
-
 export type SubmissionsListData = {
     body?: never;
     path?: never;
@@ -14644,6 +14585,7 @@ export type VoteSessionListData = {
          * Review listing orders. Session IDs follow creation.
          */
         sort?: ReviewSort;
+        not_voted_by_me?: boolean;
         /**
          * Maximum number of items to return.
          */
