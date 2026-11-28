@@ -29,10 +29,10 @@
 </script>
 
 <div class={cn("@container min-w-0", className)}>
-  <div class="flex min-h-header flex-wrap items-center gap-x-6 gap-y-3 py-3">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 @4xl:gap-x-4">
     <a
       href={home.href}
-      class="inline-flex shrink-0 items-center gap-3 rounded-sm font-bold whitespace-nowrap no-underline"
+      class="inline-flex shrink-0 items-center gap-2 rounded-sm font-bold whitespace-nowrap no-underline pointer-coarse:min-h-control"
     >
       {#if children}{@render children()}{:else if home.logo !== undefined}<img
           class="size-8"
@@ -58,7 +58,7 @@
         class={cn(
           floatingPanelClass,
           "dropdown-start max-h-[70dvh] min-w-56 overflow-auto p-1 @max-4xl:not-open:opacity-0",
-          "@4xl:popover-inline @4xl:flex @4xl:items-center @4xl:gap-2 @4xl:motion-safe:transition-none",
+          "@4xl:popover-inline @4xl:flex @4xl:min-w-0 @4xl:items-center @4xl:gap-1 @4xl:motion-safe:transition-none",
         )}
       >
         {#each links as link (link.href)}
@@ -67,7 +67,7 @@
               href={link.href}
               aria-current={link.current === true ? "page" : undefined}
               class={cn(
-                "flex min-h-control-sm items-center rounded-xs px-3 py-2 text-base text-fg-muted no-underline hover:bg-surface-muted hover:text-fg active:shadow-pressed @4xl:px-2",
+                "flex min-h-control-sm items-center rounded-xs px-3 py-2 text-base text-fg-muted no-underline hover:bg-surface-muted hover:text-fg active:shadow-pressed @4xl:px-2 pointer-coarse:min-h-control",
                 "current:forced-highlight current:font-semibold current:text-fg current:underline",
               )}>{link.label}</a
             >
@@ -76,7 +76,9 @@
       </ul>
     </nav>
     {#if actions}
-      <div class="ms-auto flex flex-wrap items-center gap-2 print:hidden">{@render actions()}</div>
+      <div class="ms-auto flex flex-wrap items-center gap-2 @4xl:gap-1.5 print:hidden">
+        {@render actions()}
+      </div>
     {/if}
   </div>
 </div>
