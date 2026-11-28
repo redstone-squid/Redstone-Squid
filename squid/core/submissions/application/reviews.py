@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import JsonValue
 
+from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 
 
@@ -50,6 +51,8 @@ class CreditedBuild:
     catalogue_name: CatalogueName
     author_name: str | None
     roles: tuple[str, ...]
+    status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
+    ai_generated: bool = False
 
 
 @dataclass(frozen=True, slots=True)

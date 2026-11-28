@@ -66,7 +66,14 @@ class PostgresViewerRepository:
         return replace(
             page,
             items=tuple(
-                CreditedBuild(identifier, build.catalogue_name, build.author_name, tuple(sorted(set(roles))))
+                CreditedBuild(
+                    identifier,
+                    build.catalogue_name,
+                    build.author_name,
+                    tuple(sorted(set(roles))),
+                    build.status,
+                    build.ai_generated,
+                )
                 for identifier, roles in page.items
                 if (build := summaries.get(identifier)) is not None
             ),

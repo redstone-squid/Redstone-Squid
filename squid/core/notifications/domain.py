@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, PositiveInt
 from pydantic import ValidationError as SchemaValidationError
 from whenever import Instant
 
+from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
@@ -114,6 +115,8 @@ class NotifiedBuild:
     id: int
     catalogue_name: CatalogueName | None = None
     author_name: str | None = None
+    status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
+    ai_generated: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)

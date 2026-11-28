@@ -121,6 +121,17 @@ class BuildStatus(IntEnum):
     REJECTED = 2
 
 
+class PublicBuildStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    UNKNOWN = "unknown"
+
+    @classmethod
+    def from_status(cls, status: BuildStatus | None) -> Self:
+        return cls[status.name] if status is not None else cls.UNKNOWN
+
+
 class EditAccess(Enum):
     """How much of a build someone may edit."""
 

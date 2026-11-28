@@ -50,6 +50,7 @@ class BuildSearchHit:
     """The values that made this hit match."""
     dimensions: tuple[int | None, int | None, int | None] = (None, None, None)
     """Width, height, and depth in blocks; None marks an unknown dimension."""
+    ai_generated: bool = False
     author_name: str | None = None
     resource_kind: Literal["build"] = field(default="build", init=False)
 

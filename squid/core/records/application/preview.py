@@ -9,6 +9,7 @@ from uuid import UUID
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.application.queries import BuildQueryRepository
+from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
@@ -47,6 +48,8 @@ class PreviewHolder:
     catalogue_name: CatalogueName | None
     author_name: str | None
     deltas: tuple[MetricDelta, ...]
+    status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
+    ai_generated: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -234,7 +237,13 @@ class RecordPreviews:
                 replace(
                     record,
                     current_holders=tuple(
-                        replace(holder, catalogue_name=build.catalogue_name, author_name=build.author_name)
+                        replace(
+                            holder,
+                            catalogue_name=build.catalogue_name,
+                            author_name=build.author_name,
+                            status=build.status,
+                            ai_generated=build.ai_generated,
+                        )
                         if (build := builds.get(holder.build_id))
                         else holder
                         for holder in record.current_holders

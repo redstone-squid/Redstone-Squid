@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from squid.api.pagination import PageAnchor
+from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.notifications import NotificationPreferences, RecordSubscriptionFilter, SubscriptionKind, TagPredicate
 from squid.core.notifications.application import FollowedSubject, Inbox, InboxEntry
@@ -151,11 +152,19 @@ class NotifiedBuildDetail(BaseModel):
 
     id: int
     catalogue_name: CatalogueName | None
+    status: PublicBuildStatus
+    ai_generated: bool | None
     author_name: str | None
 
     @classmethod
     def from_domain(cls, build: NotifiedBuild) -> NotifiedBuildDetail:
-        return cls(id=build.id, catalogue_name=build.catalogue_name, author_name=build.author_name)
+        return cls(
+            id=build.id,
+            catalogue_name=build.catalogue_name,
+            author_name=build.author_name,
+            status=build.status,
+            ai_generated=build.ai_generated,
+        )
 
 
 class NotifiedRecordDetail(BaseModel):

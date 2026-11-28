@@ -502,6 +502,7 @@ class SearchProjectionLoader:
             document_data={
                 "build_id": build.id,
                 "author_name": build.display_name,
+                "ai_generated": bool(build.ai_generated),
                 "canonical_title": canonical_title,
                 "canonical_subtitle": canonical_subtitle,
                 "title_diagnostics": title_diagnostics,

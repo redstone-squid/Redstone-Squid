@@ -33821,6 +33821,10 @@
               }
             ]
           },
+          "ai_generated": {
+            "type": "boolean",
+            "default": false
+          },
           "record_summary": {
             "$ref": "#/components/schemas/BuildRecordSummary"
           },
@@ -35686,6 +35690,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicBuildStatus"
+          },
+          "ai_generated": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -39714,6 +39725,19 @@
               }
             ]
           },
+          "status": {
+            "$ref": "#/components/schemas/PublicBuildStatus"
+          },
+          "ai_generated": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "author_name": {
             "oneOf": [
               {
@@ -39727,9 +39751,11 @@
         },
         "type": "object",
         "required": [
+          "ai_generated",
           "author_name",
           "catalogue_name",
-          "id"
+          "id",
+          "status"
         ],
         "title": "NotifiedBuildDetail"
       },
@@ -41258,6 +41284,19 @@
               "$ref": "#/components/schemas/MetricDelta"
             },
             "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicBuildStatus"
+          },
+          "ai_generated": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -42057,7 +42096,8 @@
           "rejected",
           "unknown"
         ],
-        "title": "PublicBuildStatus"
+        "title": "PublicBuildStatus",
+        "default": "unknown"
       },
       "PublicBuildSummary": {
         "properties": {
@@ -42168,6 +42208,10 @@
                 "type": "null"
               }
             ]
+          },
+          "ai_generated": {
+            "type": "boolean",
+            "default": false
           },
           "record_summary": {
             "$ref": "#/components/schemas/BuildRecordSummary"
@@ -43784,6 +43828,13 @@
                 "type": "null"
               }
             ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicBuildStatus"
+          },
+          "ai_generated": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",

@@ -8,6 +8,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError
 from squid.core.events import DomainEvent
@@ -282,7 +283,13 @@ class NotificationService:
             )
             build_ids = sorted({build_id for row in page.items if type(build_id := row.payload.get("build_id")) is int})
             builds = {
-                build.id: NotifiedBuild(build.id, build.catalogue_name, build.display_name)
+                build.id: NotifiedBuild(
+                    build.id,
+                    build.catalogue_name,
+                    build.display_name,
+                    PublicBuildStatus.from_status(build.submission_status),
+                    bool(build.ai_generated),
+                )
                 for build in await uow.builds.get_many(build_ids)
             }
         entries = tuple(

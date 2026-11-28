@@ -235,6 +235,7 @@ export type BuildDetail = {
     closing_time: number | null;
     created_at: string | null;
     updated_at: string | null;
+    ai_generated?: boolean;
     record_summary?: BuildRecordSummary;
     credits?: Array<PublicBuildCredit>;
     details: DoorDetails | ExtenderDetails | GeneralDetails;
@@ -776,6 +777,8 @@ export type CreditedBuild = {
     catalogue_name: CatalogueName;
     author_name: string | null;
     roles: Array<string>;
+    status?: PublicBuildStatus;
+    ai_generated?: boolean;
 };
 
 /**
@@ -1944,6 +1947,8 @@ export type NotificationSubscriptionDetail = {
 export type NotifiedBuildDetail = {
     id: number;
     catalogue_name: CatalogueName | null;
+    status: PublicBuildStatus;
+    ai_generated: boolean | null;
     author_name: string | null;
 };
 
@@ -2369,6 +2374,8 @@ export type PreviewHolder = {
     catalogue_name: CatalogueName | null;
     author_name: string | null;
     deltas: Array<MetricDelta>;
+    status?: PublicBuildStatus;
+    ai_generated?: boolean | null;
 };
 
 /**
@@ -2576,6 +2583,7 @@ export type PublicBuildSummary = {
     closing_time: number | null;
     created_at: string | null;
     updated_at: string | null;
+    ai_generated?: boolean;
     record_summary?: BuildRecordSummary;
     credits?: Array<PublicBuildCredit>;
 };
@@ -2953,6 +2961,8 @@ export type RecordHolderSummary = {
     creators: Array<PublicBuildCreator>;
     preview: PublicBuildPreview | null;
     author_name?: string | null;
+    status?: PublicBuildStatus;
+    ai_generated?: boolean;
 };
 
 /**

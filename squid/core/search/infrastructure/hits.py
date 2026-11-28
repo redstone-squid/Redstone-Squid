@@ -63,6 +63,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             ),
             author_name=author_name if isinstance(author_name, str) else None,
             status=document.status or "unknown",
+            ai_generated=data.get("ai_generated") is True,
             description=document.description,
             score=score,
             tags=_strings(data.get("tags")),

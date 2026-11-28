@@ -13,6 +13,7 @@ from squid.core.actors import ActingContext, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
+from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, DoorBuild
@@ -113,13 +114,6 @@ class PublicBuildCredit:
     name_id: int | None = None
 
 
-class PublicBuildStatus(StrEnum):
-    PENDING = "pending"
-    APPROVED = "approved"
-    REJECTED = "rejected"
-    UNKNOWN = "unknown"
-
-
 @dataclass(frozen=True, slots=True)
 class PublicBuildSummary:
     """Build fields exposed by public catalogue queries.
@@ -144,6 +138,7 @@ class PublicBuildSummary:
     closing_time: int | None
     created_at: datetime | None
     updated_at: datetime | None
+    ai_generated: bool = False
     record_summary: BuildRecordSummary = BuildRecordSummary()
     credits: tuple[PublicBuildCredit, ...] = ()
 
@@ -164,9 +159,8 @@ class PublicBuildSummary:
             catalogue_name=build.catalogue_name,
             record_summary=BuildRecordSummary(len(build.published_records.held), len(build.published_records.former)),
             author_name=build.display_name,
-            status=PublicBuildStatus[build.submission_status.name]
-            if build.submission_status is not None
-            else PublicBuildStatus.UNKNOWN,
+            status=PublicBuildStatus.from_status(build.submission_status),
+            ai_generated=bool(build.ai_generated),
             category=build.category,
             dimensions=PublicBuildDimensions(width=build.width, height=build.height, depth=build.depth),
             creators=tuple(
