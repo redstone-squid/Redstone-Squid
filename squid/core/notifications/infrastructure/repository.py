@@ -550,7 +550,7 @@ class PostgresNotificationRepository:
         return {"submission_id": str(identifier)} if identifier is not None else {}
 
     async def _materialize_staff_submission(self, session: AsyncSession, event: DomainEvent) -> None:
-        build = await session.get(Build, event.aggregate_id)
+        build = await BuildRepository(self._session).get_by_id(event.aggregate_id)
         if build is None or build.submission_status != BuildStatus.PENDING:
             return
         staff_account_ids = (
@@ -562,6 +562,7 @@ class PostgresNotificationRepository:
         payload = {
             **await self._submission_link(session, build.id),
             "build_id": build.id,
+            "build_snapshot": asdict(NotifiedBuild.from_build(build)),
             "category": (
                 None
                 if build.category is None  # pyright: ignore[reportUnnecessaryComparison]
@@ -583,7 +584,7 @@ class PostgresNotificationRepository:
         )
 
     async def _materialize_build_outcome(self, session: AsyncSession, event: DomainEvent) -> None:
-        build = await session.get(Build, event.aggregate_id)
+        build = await BuildRepository(self._session).get_by_id(event.aggregate_id)
         expected_status = BuildStatus.APPROVED if event.event_type == "build.confirmed" else BuildStatus.REJECTED
         if (
             build is None
@@ -603,7 +604,8 @@ class PostgresNotificationRepository:
         )
         if build.submitter_account_id is not None:
             maintainers.add(build.submitter_account_id)
-        payload = {"build_id": build.id, **await self._submission_link(session, build.id)}
+        snapshot = asdict(NotifiedBuild.from_build(build))
+        payload = {"build_id": build.id, "build_snapshot": snapshot, **await self._submission_link(session, build.id)}
         candidates = [
             NotificationCandidate(
                 account_id=account_id,
@@ -638,7 +640,11 @@ class PostgresNotificationRepository:
                     source_key=NotificationSource(event.id, NotificationKind.CREATOR_BUILD_CONFIRMED).key_for(
                         account_id
                     ),
-                    payload={"build_id": build.id, "account_ids": [str(value) for value in public_account_ids]},
+                    payload={
+                        "build_id": build.id,
+                        "build_snapshot": snapshot,
+                        "account_ids": [str(value) for value in public_account_ids],
+                    },
                     subscription_ids=tuple(sorted(follows)),
                 )
                 for account_id, follows in follows_by_account.items()
@@ -705,11 +711,19 @@ class PostgresNotificationRepository:
         grouped = {build_id: tuple(values) for build_id, values in gains.items()}
         recipients_by_build = await self._record_gain_recipients(session, grouped)
         candidates: list[NotificationCandidate] = []
+        holders = await BuildRepository(self._session).get_many(sorted(recipients_by_build))
+        snapshots = {
+            build.id: asdict(NotifiedBuild.from_build(build))
+            for build in holders
+            if build.submission_status == BuildStatus.APPROVED
+        }
         for build_id, build_gains in grouped.items():
             payload: dict[str, object] = {
                 "build_id": build_id,
                 "records": [_record_entry(gain) for gain in build_gains],
             }
+            if build_id in snapshots:
+                payload["build_snapshot"] = snapshots[build_id]
             candidates.extend(
                 NotificationCandidate(
                     account_id=account_id,
@@ -858,27 +872,17 @@ class PostgresNotificationRepository:
                 )
             ).all()
         }
-        candidates = [candidate for candidate in candidates if candidate.account_id in profiles]
-        build_ids = {value for candidate in candidates if type(value := candidate.payload.get("build_id")) is int}
-        # DMs render the facts at the event, even if the build has since changed.
-        snapshots = {
-            build.id: asdict(NotifiedBuild.from_build(build))
-            for build in await BuildRepository(self._session).get_many(sorted(build_ids))
-            if event.event_type in {"build.submitted", "build.denied"}
-            or build.submission_status == BuildStatus.APPROVED
-        }
         values = [
             {
                 "account_id": candidate.account_id,
                 "event_id": event.id,
                 "source_key": candidate.source_key,
                 "kind": candidate.kind,
-                "payload": {**candidate.payload, "build_snapshot": snapshots[build_id]}
-                if type(build_id := candidate.payload.get("build_id")) is int and build_id in snapshots
-                else dict(candidate.payload),
+                "payload": dict(candidate.payload),
                 "web_visible": profiles[candidate.account_id].web_enabled,
             }
             for candidate in sorted(candidates, key=lambda item: (item.account_id, item.source_key))
+            if candidate.account_id in profiles
         ]
         if not values:
             return

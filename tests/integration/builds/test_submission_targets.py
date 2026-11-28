@@ -440,6 +440,7 @@ async def test_notification_materialize_merge_and_replay_coalesces_recipient_sta
 ) -> None:
     owner_id = await seed_account_and_version(migrated_session_factory)
     build = submission_build(BuildCategory.OTHER, owner_id)
+    build.ai_generated = True
     await transact(
         partial(SqlAlchemyUnitOfWork, migrated_session_factory),
         lambda uow: uow.builds.save(build),
@@ -493,6 +494,11 @@ async def test_notification_materialize_merge_and_replay_coalesces_recipient_sta
     await transact(notifications, lambda uow: uow.notifications.materialize(notification_event), commit=True)
     claimed = await transact(notifications, lambda uow: uow.notifications.claim_deliveries(limit=10), commit=True)
     assert len(claimed) == 2
+    snapshot = claimed[0].message.build
+    assert snapshot is not None
+    assert snapshot.ai_generated
+    assert snapshot.status == "pending"
+    assert snapshot.catalogue_name == build.catalogue_name
     stale_absorbed_claim = next(delivery for delivery in claimed if delivery.discord_id == 700000000000000002)
     seeded_at = Instant.now()
     async with build_edit_session(migrated_session_factory) as session:
