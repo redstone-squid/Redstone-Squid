@@ -1,9 +1,15 @@
 import socket
 from pathlib import Path
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
+from squid.core.actors import ActingContext
+from squid.core.media.application.commands import MediaProcessingRequest
+from squid.core.media.application.image_mirrors import BuildImageMirrorWorker, MirrorClaim
+from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.infrastructure.image_mirrors import fetch_image, public_socket
+from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
 
 
 @pytest.mark.parametrize("address", ["127.0.0.1", "192.168.0.1", "169.254.169.254", "100.64.0.1", "224.0.0.1", "::1"])
@@ -18,3 +24,49 @@ async def test_fetch_rejects_invalid_urls_before_opening_destination(url: str, t
     with pytest.raises(ValueError, match="Unsupported image URL"):
         await fetch_image(url, path)
     assert not path.exists()
+
+
+class Mirrors:
+    def __init__(self, claim: MirrorClaim | None) -> None:
+        self.pending = claim
+        self.stored: list[tuple[MirrorClaim, bytes, str, str]] = []
+
+    async def claim(self) -> MirrorClaim | None:
+        claim, self.pending = self.pending, None
+        return claim
+
+    async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None:
+        self.stored.append((claim, content, content_type, public_url))
+
+
+class MirrorScope(FakeUnitOfWork[Mirrors]):
+    @property
+    def image_mirrors(self) -> Mirrors:
+        return self.state
+
+
+async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -> None:
+    claim = MirrorClaim(id=3, build_id=7, url="https://example.org/a.png", attempts=1)
+    mirrors = Mirrors(claim)
+    state = CommittedState(mirrors, clone=lambda value: value)
+
+    async def fetch(url: str, path: Path) -> None:
+        path.write_bytes(url.encode())
+
+    async def process(request: MediaProcessingRequest, *, context: ActingContext) -> Mock:
+        request.output_path.write_bytes(request.source_path.read_bytes() + b"!")
+        return Mock(report=Mock(output=Mock(content_type="image/webp")))
+
+    processing = create_autospec(MediaProcessingService, instance=True)
+    processing.process.side_effect = process
+    worker = BuildImageMirrorWorker(
+        processing, "https://cdn.test/", fetch=fetch, uow_factory=lambda: MirrorScope(state)
+    )
+    context = ActingContext.worker("image-mirrors")
+
+    await worker.process(context=context)
+    await worker.process(context=context)
+
+    assert mirrors.stored == [
+        (claim, b"https://example.org/a.png!", "image/webp", "https://cdn.test/v1/builds/7/images/3")
+    ]

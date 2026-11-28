@@ -2,6 +2,7 @@
 
 import csv
 import json
+from functools import partial
 from io import BytesIO, StringIO
 from unittest.mock import Mock
 from zipfile import ZipFile
@@ -17,6 +18,7 @@ from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.exports import ExportFormat
+from squid.core.persistence.unit_of_work import export_snapshot
 from squid.core.records.application.models import ALL_RECORDS, RecordListSort
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.submissions.models.reviews import BuildSubmission
@@ -39,12 +41,17 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         assert submission is not None
         submission.content = {"description": "Submitted value", "private_installation": "sensitive"}
 
-    accounts = AccountExports(sessions)
-    owner_json = json.loads((await accounts.download(owner, ExportFormat.JSON)).content)["data"]
+    snapshots = partial(export_snapshot, sessions)
+    accounts = AccountExports(snapshots)
+
+    def as_account(account_id: int) -> ActingContext:
+        return ActingContext.direct(UserActor(account_id=account_id))
+
+    owner_json = json.loads((await accounts.download(ExportFormat.JSON, context=as_account(owner))).content)["data"]
     assert owner_json["submissions"][0]["content"] == {"description": "Submitted value"}
     assert owner_json["credits"] == []
-    creator_json = json.loads((await accounts.download(creator_id, ExportFormat.JSON)).content)
-    archive = await accounts.download(creator_id, ExportFormat.CSV)
+    creator_json = json.loads((await accounts.download(ExportFormat.JSON, context=as_account(creator_id))).content)
+    archive = await accounts.download(ExportFormat.CSV, context=as_account(creator_id))
     with ZipFile(BytesIO(archive.content)) as bundle:
         manifest = json.loads(bundle.read("manifest.json"))
         assert manifest["tables"] == creator_json["manifest"]["tables"]
@@ -54,7 +61,7 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
     assert [credit["name"] for credit in creator_json["data"]["credits"]] == [first.name, second.name]
     assert creator_json["data"]["submissions"] == creator_json["data"]["submitted_builds"] == []
 
-    catalogue = CatalogueExports(sessions, Mock(), Mock())
+    catalogue = CatalogueExports(snapshots, Mock(), Mock())
     actor = UserActor(account_id=owner)
     context = ActingContext(operator=actor, effective=actor)
     async with build_edit_session(sessions) as session:

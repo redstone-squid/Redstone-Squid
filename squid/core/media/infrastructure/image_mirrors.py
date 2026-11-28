@@ -2,20 +2,16 @@
 
 import ipaddress
 import socket
-import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 import aiohttp
 import anyio
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 from yarl import URL
 
-from squid.core.actors import ActingContext
-from squid.core.media.application.commands import MediaProcessingRequest
-from squid.core.media.application.services import MediaProcessingService
-from squid.core.media.domain import MediaKind
-from squid.core.media.errors import InvalidMediaError, MediaLimitExceededError, MediaProcessingError
+from squid.core.media.application.image_mirrors import MirrorClaim
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
@@ -69,64 +65,43 @@ async def fetch_image(source: str, path: Path) -> None:
     raise ValueError(msg)
 
 
-class BuildImageMirrorWorker:
-    def __init__(
-        self, sessions: async_sessionmaker[AsyncSession], processing: MediaProcessingService, public_base_url: str
-    ) -> None:
-        self.public_base_url = public_base_url.rstrip("/")
-        self.sessions = sessions
-        self.processing = processing
+class PostgresImageMirrorRepository:
+    def __init__(self, session: Callable[[], AsyncSession]) -> None:
+        self._session = session
 
-    async def process(self, *, context: ActingContext) -> None:
-        # A claim expires after a crash. The token fences late workers and link deletion cascades.
-        async with self.sessions.begin() as session:
-            row = (
-                await session.execute(
-                    text("""
-                INSERT INTO build_image_mirrors (build_id,url)
-                SELECT l.build_id,l.url FROM build_links l
-                LEFT JOIN build_image_mirrors m USING (build_id,url)
-                WHERE l.media_type='image' AND (m.id IS NULL OR
-                    (m.content IS NULL AND m.attempts<3 AND m.retry_at<=now()))
-                ORDER BY l.build_id DESC LIMIT 1
-                ON CONFLICT (build_id,url) DO UPDATE SET attempts=build_image_mirrors.attempts+1,
-                    retry_at=now()+interval '10 minutes'
-                WHERE build_image_mirrors.content IS NULL AND build_image_mirrors.retry_at<=now()
-                RETURNING id,build_id,url,attempts
-            """)
-                )
-            ).first()
-        if row is None:
-            return
-        try:
-            with tempfile.TemporaryDirectory() as directory:
-                source = Path(directory) / "source"
-                output = Path(directory) / "output"
-                await fetch_image(row.url, source)
-                result = await self.processing.process(
-                    MediaProcessingRequest(MediaKind.IMAGE, source, output), context=context
-                )
-                content = await anyio.Path(output).read_bytes()
-        except (
-            ValueError,
-            aiohttp.ClientError,
-            TimeoutError,
-            InvalidMediaError,
-            MediaLimitExceededError,
-            MediaProcessingError,
-        ):
-            return
-        async with self.sessions.begin() as session:
-            await session.execute(
+    async def claim(self) -> MirrorClaim | None:
+        """Claim the newest image link without a copy, retrying failures up to three times."""
+        # A claim expires after a crash. The attempt count fences late workers, and link deletion cascades.
+        row = (
+            await self._session().execute(
                 text("""
-                UPDATE build_image_mirrors SET content=:content, content_type=:mime, public_url=:public_url
-                WHERE id=:id AND attempts=:attempts
-            """),
-                dict(
-                    public_url=f"{self.public_base_url}/v1/builds/{row.build_id}/images/{row.id}",
-                    content=content,
-                    mime=result.report.output.content_type,
-                    id=row.id,
-                    attempts=row.attempts,
-                ),
+            INSERT INTO build_image_mirrors (build_id,url)
+            SELECT l.build_id,l.url FROM build_links l
+            LEFT JOIN build_image_mirrors m USING (build_id,url)
+            WHERE l.media_type='image' AND (m.id IS NULL OR
+                (m.content IS NULL AND m.attempts<3 AND m.retry_at<=now()))
+            ORDER BY l.build_id DESC LIMIT 1
+            ON CONFLICT (build_id,url) DO UPDATE SET attempts=build_image_mirrors.attempts+1,
+                retry_at=now()+interval '10 minutes'
+            WHERE build_image_mirrors.content IS NULL AND build_image_mirrors.retry_at<=now()
+            RETURNING id,build_id,url,attempts
+        """)
             )
+        ).first()
+        return None if row is None else MirrorClaim(row.id, row.build_id, row.url, row.attempts)
+
+    async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None:
+        """Save the copy unless a later claim has taken the link over."""
+        await self._session().execute(
+            text("""
+            UPDATE build_image_mirrors SET content=:content, content_type=:mime, public_url=:public_url
+            WHERE id=:id AND attempts=:attempts
+        """),
+            {
+                "public_url": public_url,
+                "content": content,
+                "mime": content_type,
+                "id": claim.id,
+                "attempts": claim.attempts,
+            },
+        )

@@ -5,13 +5,14 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import Select, select, text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.exports import Download, ExportFormat, ExportTable, encode_export
-from squid.core.persistence.export import export_snapshot
+from squid.core.persistence.unit_of_work import ExportSnapshots
 from squid.core.submissions.models.reviews import BuildSubmission
 
 
@@ -197,11 +198,14 @@ async def submission_rows(session: AsyncSession, account_id: int) -> AsyncIterat
 
 
 class AccountExports:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]):
-        self.sessions = sessions
+    def __init__(self, snapshots: ExportSnapshots):
+        self.snapshots = snapshots
 
-    async def download(self, account_id: int, file_format: ExportFormat) -> Download:
-        async with export_snapshot(self.sessions) as session:
+    async def download(self, file_format: ExportFormat, *, context: ActingContext) -> Download:
+        """Export everything the acting account owns or is credited with."""
+        account_id = context.effective.require_account_id()
+        async with self.snapshots() as snapshot:
+            session = snapshot.session
             credits = attributed_credits(viewer_account_id=account_id)
             credit_section = Section(
                 "credits",

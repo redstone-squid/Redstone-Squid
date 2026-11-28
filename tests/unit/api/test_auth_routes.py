@@ -281,4 +281,5 @@ def test_account_export_delivers_the_selected_file_to_its_owner(login: BrowserLo
     assert response.headers["content-type"] == "application/zip"
     assert "no-store" in response.headers["cache-control"]
     assert response.headers["content-disposition"] == 'attachment; filename="squid-account.zip"'
-    assert exports.download.await_args.args[1] == "csv"
+    assert exports.download.await_args.args == ("csv",)
+    assert exports.download.await_args.kwargs["context"].effective.account_id is not None

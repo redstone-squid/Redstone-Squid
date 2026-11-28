@@ -1,10 +1,15 @@
 """SQLAlchemy implementation of application-owned transactions."""
 
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
+from functools import partial
 from types import TracebackType
 from typing import Literal, Self
 
+import anyio
 from anyio import CancelScope
-from sqlalchemy import update
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -24,10 +29,11 @@ from squid.core.cli_auth.repository import PostgresCliAuthorizationRepository
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
 from squid.core.edits.domain import ConcurrentEditError
 from squid.core.edits.infrastructure import PostgresEditRepository
-from squid.core.errors import InvalidStateError
+from squid.core.errors import InvalidStateError, ServiceUnavailableError
 from squid.core.events.infrastructure.repository import PostgresDomainEventRepository, publish_domain_event
 from squid.core.idempotency.infrastructure.crypto import IdempotencyResponseCipher
 from squid.core.idempotency.infrastructure.repository import PostgresIdempotencyRepository
+from squid.core.media.infrastructure.image_mirrors import PostgresImageMirrorRepository
 from squid.core.media.infrastructure.repository import PostgresMediaJobRepository
 from squid.core.messages.infrastructure.repository import MessageRepository
 from squid.core.minecraft_auth.infrastructure.repository import PostgresMinecraftAuthorizationRepository
@@ -38,6 +44,7 @@ from squid.core.permissions.infrastructure.repository import (
 )
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.posts.infrastructure.repository import PostRepository
+from squid.core.records.infrastructure.preview import PostgresPreviewReader
 from squid.core.records.infrastructure.range_publications import PostgresRangePublicationRepository
 from squid.core.records.infrastructure.repository import PostgresRecordRepository
 from squid.core.schematics.infrastructure.jobs import PostgresSchematicJobRepository
@@ -106,6 +113,8 @@ class SqlAlchemyUnitOfWork:
         self._attachment_intake = PostgresAttachmentIntake(self._active_session)
         self._draft_schematics = PostgresDraftSchematics(self._active_session)
         self._inference_runs = PostgresInferenceRunRepository(self._active_session)
+        self._image_mirrors = PostgresImageMirrorRepository(self._active_session)
+        self._record_previews = PostgresPreviewReader(self._active_session)
         self._media_jobs = PostgresMediaJobRepository(self._active_session)
         self._restrictions = RestrictionRepository(self._active_session)
         self._build_tags = PostgresBuildTags(self._active_session)
@@ -251,6 +260,11 @@ class SqlAlchemyUnitOfWork:
         return self._records
 
     @property
+    def record_previews(self) -> PostgresPreviewReader:
+        self._active_session()
+        return self._record_previews
+
+    @property
     def record_ranges(self) -> PostgresRangePublicationRepository:
         self._active_session()
         return self._record_ranges
@@ -313,6 +327,11 @@ class SqlAlchemyUnitOfWork:
     def inference_runs(self) -> PostgresInferenceRunRepository:
         self._active_session()
         return self._inference_runs
+
+    @property
+    def image_mirrors(self) -> PostgresImageMirrorRepository:
+        self._active_session()
+        return self._image_mirrors
 
     @property
     def media_jobs(self) -> PostgresMediaJobRepository:
@@ -430,3 +449,33 @@ class SqlAlchemyUnitOfWork:
             with CancelScope(shield=True):
                 await self._session.close()
             self._session = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExportSnapshot:
+    """One read-only PostgreSQL snapshot that every query of a download reads from.
+
+    Query the session directly, or reuse application readers through `uow_factory`, whose
+    units of work run in savepoints of the same snapshot.
+    """
+
+    session: AsyncSession
+    uow_factory: Callable[[], SqlAlchemyUnitOfWork]
+
+
+type ExportSnapshots = Callable[[], AbstractAsyncContextManager[ExportSnapshot]]
+
+
+@asynccontextmanager
+async def export_snapshot(sessions: async_sessionmaker[AsyncSession]) -> AsyncIterator[ExportSnapshot]:
+    """Open a snapshot for one download; generation is limited to 30 seconds."""
+    try:
+        with anyio.fail_after(30):
+            async with sessions.begin() as session:
+                await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+                await session.execute(text("SET LOCAL TIME ZONE 'UTC'"))
+                nested = async_sessionmaker(await session.connection(), join_transaction_mode="create_savepoint")
+                yield ExportSnapshot(session, partial(SqlAlchemyUnitOfWork, nested))
+    except TimeoutError as exc:
+        msg = "Export exceeded the generation time limit."
+        raise ServiceUnavailableError(msg) from exc

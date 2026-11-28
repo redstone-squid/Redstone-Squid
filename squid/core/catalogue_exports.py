@@ -3,9 +3,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from functools import partial
-
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import (
@@ -19,8 +16,7 @@ from squid.core.errors import ValidationError
 from squid.core.exports import Download, ExportFormat, ExportTable, encode_export
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
-from squid.core.persistence.export import export_snapshot
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.persistence.unit_of_work import ExportSnapshots
 from squid.core.records.application.models import RecordListFilters, RecordListSort
 from squid.core.records.application.services import PublicRecordQueryService
 from squid.core.search.application.services import SearchService
@@ -52,19 +48,15 @@ def build_row(build: PublicBuildSummary) -> dict[str, object]:
 
 
 class CatalogueExports:
-    def __init__(
-        self, sessions: async_sessionmaker[AsyncSession], semantic: SemanticBuildSearch, permissions: PermissionService
-    ):
-        self.sessions = sessions
+    def __init__(self, snapshots: ExportSnapshots, semantic: SemanticBuildSearch, permissions: PermissionService):
+        self.snapshots = snapshots
         self.semantic = semantic
         self.permissions = permissions
 
     @asynccontextmanager
     async def _readers(self) -> AsyncIterator[tuple[BuildQueryService, PublicRecordQueryService, SearchService]]:
-        async with export_snapshot(self.sessions) as snapshot:
-            # Each reader owns its units of work; bind them to savepoints inside the same snapshot.
-            sessions = async_sessionmaker(await snapshot.connection(), join_transaction_mode="create_savepoint")
-            factory = partial(SqlAlchemyUnitOfWork, sessions)
+        async with self.snapshots() as snapshot:
+            factory = snapshot.uow_factory
             builds = BuildQueryService(self.semantic, self.permissions, uow_factory=factory)
             yield (
                 builds,

@@ -69,6 +69,7 @@ CONTEXT_FREE_OPERATIONS = {
         "compute_snapshot",
         "door_range_candidates",
         "format_record_titles",
+        "predict",
         "requested_category",
         "scope_categories",
     },

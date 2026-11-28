@@ -203,7 +203,7 @@ async def export_me(
     attachment references. Each download carries its schema version and generation time.
     """
     caller.browser_binding()
-    download = await services.account_exports.download(caller.require_account_id(), file_format)
+    download = await services.account_exports.download(file_format, context=caller.context())
     return export_response("account", download)
 
 

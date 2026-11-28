@@ -22,7 +22,6 @@ from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind
-from squid.core.records.infrastructure.preview import PostgresPreviewReader
 from squid.core.records.models import Record, RecordHolder, RecordInputGeneration, RecordRecomputeQueueItem
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
@@ -197,7 +196,11 @@ async def test_predict_saved_draft_and_historical_edit_without_publishing(
     drafts = create_autospec(SubmissionDraftService, instance=True)
     views = create_autospec(ViewerQueries, instance=True)
     previews = RecordPreviews(
-        PostgresPreviewReader(sessions, create_autospec(VersionService, instance=True)), computation, drafts, views
+        computation,
+        create_autospec(VersionService, instance=True),
+        drafts,
+        views,
+        uow_factory=partial(SqlAlchemyUnitOfWork, sessions),
     )
     now = Instant.now()
     key = uuid4()

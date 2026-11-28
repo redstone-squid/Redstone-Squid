@@ -67,11 +67,12 @@ from squid.core.events.infrastructure.listener import DomainEventWakeListener
 from squid.core.idempotency import IdempotencyService
 from squid.core.idempotency.infrastructure import IdempotencyResponseCipher
 from squid.core.media.application.build_media import PublishedBuildMedia
+from squid.core.media.application.image_mirrors import BuildImageMirrorWorker
 from squid.core.media.application.jobs import MediaProcessingJobRunner, MediaProcessingJobService, MediaStorageCleanup
 from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.domain import MediaLimits
 from squid.core.media.infrastructure import FfmpegMediaProcessor, MediaProcessLimits
-from squid.core.media.infrastructure.image_mirrors import BuildImageMirrorWorker
+from squid.core.media.infrastructure.image_mirrors import fetch_image
 from squid.core.messages.application import MessageService
 from squid.core.minecraft_auth.application import InstallationCredentialService, PlayerAuthorizationService
 from squid.core.minecraft_auth.application.crypto import MinecraftSecretCodec
@@ -114,7 +115,7 @@ from squid.core.permissions.infrastructure.repository import (
 )
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.persistence.topic_bridge import open_topic_bridge
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork, export_snapshot
 from squid.core.persistence.wake_listener import PostgresWakeListener
 from squid.core.posts.application import PostService
 from squid.core.records.application import (
@@ -125,7 +126,6 @@ from squid.core.records.application import (
 )
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.range_publication import RangePublicationService
-from squid.core.records.infrastructure.preview import PostgresPreviewReader
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.schematics.bootstrap import create_schematic_service
@@ -678,15 +678,18 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
         raise RuntimeError(msg)
     views = ViewerQueries(graph.uow_factory, graph.permissions)
     return ApiServices(
-        catalogue_exports=CatalogueExports(db.async_session, graph.embedding_service, graph.permissions),
-        account_exports=AccountExports(db.async_session),
+        catalogue_exports=CatalogueExports(
+            partial(export_snapshot, db.async_session), graph.embedding_service, graph.permissions
+        ),
+        account_exports=AccountExports(partial(export_snapshot, db.async_session)),
         impersonation=ImpersonationService(graph.uow_factory, graph.permissions),
         viewer_queries=views,
         record_previews=RecordPreviews(
-            PostgresPreviewReader(db.async_session, graph.version_service),
             graph.record_computation,
+            graph.version_service,
             graph.submissions.drafts,
             views,
+            uow_factory=graph.uow_factory,
         ),
         submission_reviews=SubmissionReviews(views, graph.edits),
         settings=graph.settings,
@@ -823,9 +826,10 @@ def create_worker_services(
         schematic_renders=SchematicRenderJobService(uow_factory=graph.uow_factory),
         mirror_build_image=(
             BuildImageMirrorWorker(
-                db.async_session,
                 graph.media_processing,
                 str(config.media.public_base_url or config.schematics.render_public_base_url),
+                fetch=fetch_image,
+                uow_factory=graph.uow_factory,
             ).process
             if graph.media_runner and graph.published_build_media
             else None

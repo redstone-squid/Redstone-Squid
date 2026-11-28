@@ -1,7 +1,9 @@
 """Compare one proposed candidate with the approved population at a point in time."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import UUID
 
@@ -11,12 +13,14 @@ from squid.core.records.application.metrics import snapshot_values
 from squid.core.records.application.models import CandidateBuild, ComputedRecordResult
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact, VersionScope
+from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 if TYPE_CHECKING:
     from squid.core.auth.application.viewer import ViewerQueries
     from squid.core.records.application.services import RecordComputationService
     from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
     from squid.core.submissions.application.reviews import SubmissionDetail
+    from squid.core.versions.application.services import VersionService
 
 
 @dataclass(frozen=True)
@@ -175,19 +179,27 @@ class PreviewInputs:
 
 class PreviewReader(Protocol):
     async def capture(
-        self, subject: StoredDraft | SubmissionDetail, context: ActingContext
+        self, subject: StoredDraft | SubmissionDetail, resolve_versions: Callable[[str], Awaitable[list[str]]]
     ) -> RecordPreview | PreviewInputs: ...
+
+
+class PreviewUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def record_previews(self) -> PreviewReader: ...
 
 
 class RecordPreviews:
     def __init__(
         self,
-        reader: PreviewReader,
         engine: RecordComputationService,
+        versions: VersionService,
         drafts: SubmissionDraftService,
         views: ViewerQueries,
+        *,
+        uow_factory: UnitOfWorkFactory[PreviewUnitOfWork],
     ) -> None:
-        self.reader = reader
+        self._uow_factory = uow_factory
+        self.versions = versions
         self.engine = engine
         self.drafts = drafts
         self.views = views
@@ -205,7 +217,8 @@ class RecordPreviews:
         return await self._evaluate(submission, context)
 
     async def _evaluate(self, subject: StoredDraft | SubmissionDetail, context: ActingContext) -> RecordPreview:
-        inputs = await self.reader.capture(subject, context)
+        async with self._uow_factory() as uow:
+            inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec, context=context))
         if isinstance(inputs, RecordPreview):
             return inputs
         results = await self.engine.predict(inputs.snapshot, inputs.candidate, inputs.identities, inputs.titles)
