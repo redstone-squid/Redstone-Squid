@@ -1,12 +1,13 @@
 ---
-import BaselineHint from "@/features/search/BaselineHint.astro";
+import BaselineHint from "@/features/catalogue/BaselineHint.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Text from "@/ui/content/Text.svelte";
 ---
 
 <CatalogueLayout title={m.searchHelpTitle()} canonicalPath="/search/help" noindex>
   <PageHeader title={m.searchHelpTitle()} />
-  <p>{m.searchByFacts()}</p>
-  <BaselineHint prefs={Astro.locals.baselines} />
+  <Text>{m.searchByFacts()}</Text>
+  <BaselineHint prefs={Astro.locals.baselines} url={Astro.url} />
 </CatalogueLayout>

@@ -52,6 +52,18 @@ search-title = Search the catalogue
 search-suggestions = Suggestions
 search-suggestion-error = Suggestions are temporarily unavailable.
 search-help-title = Query language reference
+search-scopes = Result types
+search-scope-all = All
+search-count = { NUMBER($count) }
+search-result-count = { $count ->
+    [one] { NUMBER($count) } result
+   *[other] { NUMBER($count) } results
+    }
+search-results = Search results
+search-no-results = No results for “{ $query }”
+search-no-results-hint = Check the spelling, use fewer words, or remove a filter.
+search-everything = Search everything
+search-start-title = Find builds and records
 title-baseline = Title preference
 baseline-default = Catalogue default
 baseline-none = No baseline
@@ -800,6 +812,8 @@ story-search-builds-and-records = Search builds and records
 story-search-placeholder = Piston door, 3×3, CircuitSage
 story-compact = compact
 story-with-suggestions = with suggestions
+story-rejected-query = rejected query
+story-unknown-field-error = Unknown field “colour”. See the query language reference for the fields you can use.
 story-search-records = Search records
 story-suggested-searches = Suggested searches
 story-no-suggestions = No suggestions

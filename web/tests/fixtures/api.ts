@@ -588,6 +588,19 @@ async function routeRequest(request: Request): Promise<Response> {
     const query = url.searchParams.get("q") ?? "";
     if (query.includes("syntax:error") || query === "(")
       return problem(request, 400, "invalid_query");
+    if (query === "no such door") {
+      const empty: SearchPage = {
+        normalized_query: query,
+        expression: null,
+        items: [],
+        total: 0,
+        next: null,
+        prev: null,
+        filters: [],
+        counts: null,
+      };
+      return json(empty);
+    }
     const build =
       request.headers.get("Squid-Title-Baseline") === "21"
         ? { ...builds[0], catalogue_name: fixtureName("Slimeful Copper Bolt 5×5") }
@@ -625,7 +638,10 @@ async function routeRequest(request: Request): Promise<Response> {
       next: null,
       prev: null,
       filters: [],
-      counts: null,
+      counts:
+        url.searchParams.get("counts") === "true"
+          ? { all: 3, builds: 1, records: 1, metadata: 1 }
+          : null,
     };
     if (url.searchParams.get("scope") === "builds") {
       page.items = page.items.filter((item) => item.resource_kind === "build");

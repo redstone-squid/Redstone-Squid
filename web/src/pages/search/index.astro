@@ -1,72 +1,49 @@
 ---
-import BuildLabel from "@/features/catalogue/BuildLabel.svelte";
-import BaselineHint from "@/features/search/BaselineHint.astro";
+import { readSearchScope } from "@/features/catalogue/search-route";
+import SearchPage from "@/features/catalogue/SearchPage.svelte";
+import { ApiError } from "@/api-client/api-error";
 import { searchExecute } from "@/generated/sdk.gen";
+import type { SearchResultPage } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { pageHref, readPageAddress } from "@/server/pagination";
-import Pagination from "@/ui/navigation/Pagination.svelte";
-import PageHeader from "@/ui/patterns/PageHeader.svelte";
-import SearchBox from "@/ui/patterns/SearchBox.svelte";
 
 const q = Astro.url.searchParams.get("q")?.trim() ?? "";
-const scope = Astro.url.searchParams.get("scope") === "builds" ? "builds" : "all";
-const title = scope === "builds" ? m.navSearchBuilds() : m.searchTitle();
-const results = q
-  ? await load(
+const scope = readSearchScope(Astro.url.searchParams);
+let results: SearchResultPage | null = null;
+let error: string | undefined;
+if (q !== "") {
+  try {
+    results = await load(
       searchExecute({
         client: Astro.locals.api,
-        query: { q, scope, ...readPageAddress(Astro.url.searchParams) },
+        query: { q, scope, counts: true, ...readPageAddress(Astro.url.searchParams) },
       }),
-    )
-  : null;
+    );
+  } catch (caught) {
+    // A query the API cannot parse is the visitor's to fix, so it belongs on the field.
+    if (!(caught instanceof ApiError) || (caught.status !== 400 && caught.status !== 422))
+      throw caught;
+    error = caught.message;
+    Astro.response.status = caught.status;
+  }
+}
 ---
 
-<CatalogueLayout title={title} canonicalPath="/search" noindex>
-  <PageHeader title={title} />
-  <SearchBox
-    action={localizePath("/search")}
-    value={q}
-    hidden={scope === "builds" ? [["scope", scope]] : undefined}
-    label={scope === "builds" ? title : m.navSearch()}
-    submitLabel={m.navSearch()}
-    clearLabel={m.navClearSearch()}
+<CatalogueLayout
+  title={scope === "builds" ? m.navSearchBuilds() : m.searchTitle()}
+  canonicalPath="/search"
+  noindex
+>
+  <SearchPage
+    url={Astro.url}
+    query={q}
+    {scope}
+    {results}
+    {error}
+    prevHref={results?.prev ? pageHref(Astro.url, results.prev) : null}
+    nextHref={results?.next ? pageHref(Astro.url, results.next) : null}
+    baselines={Astro.locals.baselines}
   />
-  <BaselineHint prefs={Astro.locals.baselines} />
-  <a href={localizePath("/search/help")}>{m.searchHelpTitle()}</a>
-  {results && (
-    <>
-      {results.items.length ? (
-        <ul>
-          {results.items.map((item) => (
-            <li>
-              {"build" in item ? (
-                <a href={localizePath(`/builds/${item.build.id}`)}>
-                  <BuildLabel build={item.build} />
-                </a>
-              ) : "record" in item ? (
-                <a href={localizePath(`/records/${encodeURIComponent(item.record.record_id)}`)}>
-                  {item.record.catalogue_name.inline}
-                </a>
-              ) : (
-                <>
-                  {item.metadata.title}
-                  {item.metadata.description && <p>{item.metadata.description}</p>}
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>{m.storyNoMatches()}</p>
-      )}
-      <Pagination
-        prevHref={results.prev ? pageHref(Astro.url, results.prev) : null}
-        nextHref={results.next ? pageHref(Astro.url, results.next) : null}
-        labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
-      />
-    </>
-  )}
 </CatalogueLayout>

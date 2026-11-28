@@ -186,6 +186,34 @@ export function storyWithSuggestions(locale: Locale = getLocale()): string {
   }
 }
 
+/** rejected query */
+export function storyRejectedQuery(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "rejected query";
+    case "zh-CN":
+      return "查询被拒绝";
+    case "en-XA":
+      return "[" + "ŕéĵéçţéđ ǫûéŕý" + "······]";
+  }
+}
+
+/** Unknown field “colour”. See the query language reference for the fields you can use. */
+export function storyUnknownFieldError(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unknown field “colour”. See the query language reference for the fields you can use.";
+    case "zh-CN":
+      return "未知字段“colour”。可用字段请参阅查询语言参考。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ûñķñöŵñ ƒîéļđ “çöļöûŕ”. Šéé ţĥé ǫûéŕý ļåñĝûåĝé ŕéƒéŕéñçé ƒöŕ ţĥé ƒîéļđš ýöû çåñ ûšé." +
+        "··································]"
+      );
+  }
+}
+
 /** Search records */
 export function storySearchRecords(locale: Locale = getLocale()): string {
   switch (locale) {

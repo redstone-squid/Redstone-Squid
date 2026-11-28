@@ -109,3 +109,40 @@ test("palette lists matching builds and records as the visitor types", async ({ 
   await filter.press("Enter");
   await expect(page).toHaveURL("/search?q=door");
 });
+
+test.describe("search results", () => {
+  test("scope tabs narrow the results and keep the query", async ({ page }) => {
+    await page.goto("/search?q=door");
+    const results = page.getByRole("list", { name: m.searchResults("en") });
+    const record = results.getByRole("link", {
+      name: "Fastest Smallest Observerless 5×5 seamless door (Directional)",
+    });
+    await expect(record).toBeVisible();
+    await page
+      .getByRole("navigation", { name: m.searchScopes("en") })
+      .getByRole("link", { name: new RegExp(`^${m.navBuilds("en")}`) })
+      .click();
+    await expect(page).toHaveURL("/search?q=door&scope=builds");
+    await expect(
+      results.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt" }),
+    ).toBeVisible();
+    await expect(record).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("searchbox")).toHaveValue("door");
+    await expect(page).toPassAxe();
+  });
+
+  // The field's description is covered in the SearchBox unit test; a page visit would log the
+  // 400 as a console error.
+  test("a query the API rejects answers 400 with the reason", async ({ request }) => {
+    const response = await request.get("/search?q=syntax:error");
+    expect(response.status()).toBe(400);
+    expect(await response.text()).toContain("Check the search syntax and try again.");
+  });
+
+  test("an empty scoped search offers to search everything", async ({ page }) => {
+    await page.goto("/search?q=no+such+door&scope=builds");
+    await expect(page.getByText(m.searchNoResults({ query: "no such door" }, "en"))).toBeVisible();
+    await page.getByRole("link", { name: m.searchEverything("en") }).click();
+    await expect(page).toHaveURL("/search?q=no+such+door");
+  });
+});

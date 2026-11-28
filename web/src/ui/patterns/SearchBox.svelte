@@ -1,9 +1,11 @@
 <script lang="ts">
+  import CircleAlert from "@lucide/svelte/icons/circle-alert";
   import Search from "@lucide/svelte/icons/search";
   import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
   import Autocomplete from "@/ui/forms/Autocomplete.svelte";
   import type { SuggestionSource } from "@/ui/forms/field";
+  import { fieldErrorClass } from "@/ui/forms/styles";
   import TextField from "@/ui/forms/TextField.svelte";
 
   /**
@@ -13,6 +15,8 @@
    * `Autocomplete`. `compact` hides the field label visually and uses an icon-only submit button.
    * For a plain input, the button sits inside the field border.
    * Once hydrated, a button named `clearLabel` empties the field without submitting the form.
+   * `error`, such as the server rejecting the query's syntax, shows under the whole form so the
+   * submit button stays level with the field; only the plain field is marked invalid by it.
    */
   type Props = {
     action: string;
@@ -23,6 +27,7 @@
     submitLabel: string;
     clearLabel: string;
     hidden?: [string, string][];
+    error?: string;
     suggestions?: SuggestionSource;
     compact?: boolean;
     "aria-label"?: string;
@@ -37,12 +42,16 @@
     submitLabel,
     clearLabel,
     hidden = [],
+    error,
     suggestions,
     compact = false,
     "aria-label": landmarkLabel,
     class: className,
   }: Props = $props();
   const labelVisibility = $derived(compact ? "hidden" : "visible");
+  const uid = $props.id();
+  const errorId = `${uid}-error`;
+  const invalid = $derived(error !== undefined && error !== "");
 </script>
 
 {#snippet submitIcon()}
@@ -91,6 +100,8 @@
         {label}
         {labelVisibility}
         {placeholder}
+        aria-invalid={invalid ? "true" : undefined}
+        aria-describedby={invalid ? errorId : undefined}
       />
     {/if}
     {#if compact && suggestions}
@@ -99,4 +110,9 @@
       <Button type="submit" variant="primary">{submitLabel}</Button>
     {/if}
   </form>
+  {#if invalid}
+    <p id={errorId} class={cn(fieldErrorClass, "mt-1.5")}>
+      <CircleAlert class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{error}
+    </p>
+  {/if}
 </search>

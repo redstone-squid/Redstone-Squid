@@ -315,6 +315,16 @@
         compact
       />
     </Variant>
+    <Variant label={m.storyRejectedQuery()}>
+      <SearchBox
+        {...forms.search}
+        label={m.navSearch()}
+        submitLabel={m.navSearch()}
+        clearLabel={m.navClearSearch()}
+        value="colour:red"
+        error={m.storyUnknownFieldError()}
+      />
+    </Variant>
     <Variant label={m.storyWithSuggestions()}>
       <SearchBox
         {...forms.search}

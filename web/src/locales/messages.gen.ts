@@ -622,6 +622,141 @@ export function searchHelpTitle(locale: Locale = getLocale()): string {
   }
 }
 
+/** Result types */
+export function searchScopes(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Result types";
+    case "zh-CN":
+      return "结果类型";
+    case "en-XA":
+      return "[" + "Ŕéšûļţ ţýþéš" + "·····]";
+  }
+}
+
+/** All */
+export function searchScopeAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All";
+    case "zh-CN":
+      return "全部";
+    case "en-XA":
+      return "[" + "Åļļ" + "··]";
+  }
+}
+
+/** { NUMBER($count) } */
+export function searchCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count);
+    case "zh-CN":
+      return formatNumber(locale, args.count);
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + "]";
+  }
+}
+
+/** { $count -> [one] { NUMBER($count) } result *[other] { NUMBER($count) } results } */
+export function searchResultCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " result",
+          other: formatNumber(locale, args.count) + " results",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "共 " + formatNumber(locale, args.count) + " 条结果";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " ŕéšûļţ",
+            other: formatNumber(locale, args.count) + " ŕéšûļţš",
+          },
+          "other",
+        ) +
+        "····]"
+      );
+  }
+}
+
+/** Search results */
+export function searchResults(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search results";
+    case "zh-CN":
+      return "搜索结果";
+    case "en-XA":
+      return "[" + "Šéåŕçĥ ŕéšûļţš" + "······]";
+  }
+}
+
+/** No results for “{ $query }” */
+export function searchNoResults(
+  args: { query: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "No results for “" + formatValue(locale, args.query) + "”";
+    case "zh-CN":
+      return "没有与“" + formatValue(locale, args.query) + "”匹配的结果";
+    case "en-XA":
+      return "[" + "Ñö ŕéšûļţš ƒöŕ “" + formatValue(locale, args.query) + "”" + "·······]";
+  }
+}
+
+/** Check the spelling, use fewer words, or remove a filter. */
+export function searchNoResultsHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Check the spelling, use fewer words, or remove a filter.";
+    case "zh-CN":
+      return "请检查拼写、减少关键词，或移除筛选条件。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çĥéçķ ţĥé šþéļļîñĝ, ûšé ƒéŵéŕ ŵöŕđš, öŕ ŕéɱöṽé å ƒîļţéŕ." +
+        "·······················]"
+      );
+  }
+}
+
+/** Search everything */
+export function searchEverything(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search everything";
+    case "zh-CN":
+      return "搜索全部";
+    case "en-XA":
+      return "[" + "Šéåŕçĥ éṽéŕýţĥîñĝ" + "·······]";
+  }
+}
+
+/** Find builds and records */
+export function searchStartTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Find builds and records";
+    case "zh-CN":
+      return "查找作品和记录";
+    case "en-XA":
+      return "[" + "Ƒîñđ ƀûîļđš åñđ ŕéçöŕđš" + "··········]";
+  }
+}
+
 /** Title preference */
 export function titleBaseline(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -2816,18 +2951,6 @@ export function storyTitle(locale: Locale = getLocale()): string {
       return "标题";
     case "en-XA":
       return "[" + "Ţîţļé" + "··]";
-  }
-}
-
-/** No matches */
-export function storyNoMatches(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No matches";
-    case "zh-CN":
-      return "无匹配项";
-    case "en-XA":
-      return "[" + "Ñö ɱåţçĥéš" + "····]";
   }
 }
 

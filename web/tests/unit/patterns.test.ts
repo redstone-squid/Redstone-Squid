@@ -9,6 +9,7 @@ import NavBar from "@/ui/patterns/NavBar.svelte";
 import OneTimeSecret from "@/ui/patterns/OneTimeSecret.svelte";
 import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
 import ResultsView from "@/ui/patterns/ResultsView.svelte";
+import SearchBox from "@/ui/patterns/SearchBox.svelte";
 import StepFlow from "@/ui/patterns/StepFlow.svelte";
 import MediaHarness from "./fixtures/MediaHarness.svelte";
 
@@ -91,6 +92,22 @@ describe("ResultsView", () => {
     expect(container.querySelector(".animate-pulse")).toBeNull();
     vi.advanceTimersByTime(200);
     return waitFor(() => expect(container.querySelector(".animate-pulse")).not.toBeNull());
+  });
+});
+
+describe("SearchBox", () => {
+  it("marks the field invalid and describes it with a rejected query's error", () => {
+    render(SearchBox, {
+      action: "/search",
+      value: "colour:red",
+      label: "Search",
+      submitLabel: "Search",
+      clearLabel: "Clear",
+      error: "Unknown field colour.",
+    });
+    const field = screen.getByRole("searchbox", { name: "Search" });
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription("Unknown field colour.");
   });
 });
 
