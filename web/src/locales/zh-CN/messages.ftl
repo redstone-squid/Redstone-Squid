@@ -944,6 +944,7 @@ story-default-tone = 默认色调
 
 nav-sign-in = 登录
 nav-account = 账户
+nav-settings = 设置
 nav-sign-out = 退出登录
 sign-in-title = 登录
 sign-in-description = 首次登录时，Redstone Squid 会创建一个关联登录服务账户 ID 的账户。
@@ -979,7 +980,7 @@ submission-reviewed-version = 审核版本 { $revision }
 submission-approve = 批准
 submission-reject = 拒绝
 submission-feedback = 拒绝原因（提交者可见）
-account-drafts = 草稿
+account-drafts = 我的草稿
 submission-edit-build = 编辑作品
 common-yes = 是
 common-no = 否

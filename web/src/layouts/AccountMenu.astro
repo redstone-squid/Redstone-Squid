@@ -1,7 +1,7 @@
 ---
 import CircleUser from "@lucide/svelte/icons/circle-user";
 import LogOut from "@lucide/svelte/icons/log-out";
-import ShieldCheck from "@lucide/svelte/icons/shield-check";
+import Settings from "@lucide/svelte/icons/settings";
 import { localizePath, unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
@@ -35,7 +35,7 @@ const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
       ...(session?.permissions.includes("build.submission.edit")
         ? [{ label: m.submissionCorrectionInbox(), href: localizePath("/review?tab=corrections") }]
         : []),
-      { label: m.indexingTitle(), href: localizePath("/settings"), icon: ShieldCheck },
+      { label: m.navSettings(), href: localizePath("/settings"), icon: Settings },
       {
         label: m.navSignOut(),
         action: `${localizePath("/sign-out")}?return=${back}`,

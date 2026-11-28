@@ -3509,6 +3509,18 @@ export function navAccount(locale: Locale = getLocale()): string {
   }
 }
 
+/** Settings */
+export function navSettings(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Settings";
+    case "zh-CN":
+      return "设置";
+    case "en-XA":
+      return "[" + "Šéţţîñĝš" + "····]";
+  }
+}
+
 /** Sign out */
 export function navSignOut(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3934,15 +3946,15 @@ export function submissionFeedback(locale: Locale = getLocale()): string {
   }
 }
 
-/** Drafts */
+/** My Drafts */
 export function accountDrafts(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Drafts";
+      return "My Drafts";
     case "zh-CN":
-      return "草稿";
+      return "我的草稿";
     case "en-XA":
-      return "[" + "Đŕåƒţš" + "···]";
+      return "[" + "Ṁý Đŕåƒţš" + "····]";
   }
 }
 

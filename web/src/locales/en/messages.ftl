@@ -955,6 +955,7 @@ story-default-tone = default tone
 
 nav-sign-in = Sign in
 nav-account = Account
+nav-settings = Settings
 nav-sign-out = Sign out
 sign-in-title = Sign in
 sign-in-description = On your first sign-in, Redstone Squid creates an account linked to your provider ID.
@@ -990,7 +991,7 @@ submission-reviewed-version = Reviewed revision { $revision }
 submission-approve = Approve
 submission-reject = Reject
 submission-feedback = Reason for rejection (visible to the submitter)
-account-drafts = Drafts
+account-drafts = My Drafts
 submission-edit-build = Edit build
 common-yes = Yes
 common-no = No
