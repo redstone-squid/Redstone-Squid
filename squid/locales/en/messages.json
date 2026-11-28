@@ -979,7 +979,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:59"
+      "squid/bot/accounts/presentation.py:46"
     ]
   },
   "account-claim-heading": {
@@ -1018,7 +1018,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/workspace.py:550"
+      "squid/bot/accounts/workspace.py:539"
     ]
   },
   "account-credits-attributed": {
@@ -1033,7 +1033,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:51"
+      "squid/bot/accounts/presentation.py:38"
     ]
   },
   "account-credits-builds": {
@@ -1057,7 +1057,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:68"
+      "squid/bot/accounts/presentation.py:55"
     ]
   },
   "account-discord-linked": {
@@ -1072,7 +1072,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:27"
+      "squid/bot/accounts/presentation.py:14"
     ]
   },
   "account-discord-unlink-warning": {
@@ -1195,7 +1195,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/workspace.py:559"
+      "squid/bot/accounts/workspace.py:548"
     ]
   },
   "account-merge-complete": {
@@ -1204,7 +1204,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:597"
+      "squid/bot/accounts/workspace.py:586"
     ]
   },
   "account-merge-heading": {
@@ -1256,7 +1256,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/workspace.py:575"
+      "squid/bot/accounts/workspace.py:564"
     ]
   },
   "account-name-changed": {
@@ -1276,7 +1276,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:41"
+      "squid/bot/accounts/presentation.py:28"
     ]
   },
   "account-name-unchanged": {
@@ -1291,7 +1291,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:37"
+      "squid/bot/accounts/presentation.py:24"
     ]
   },
   "account-refresh-forbidden": {
@@ -1300,7 +1300,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:498"
+      "squid/bot/accounts/workspace.py:487"
     ]
   },
   "account-refresh-help": {
@@ -1328,7 +1328,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/accounts/workspace.py:357",
-      "squid/bot/accounts/workspace.py:535"
+      "squid/bot/accounts/workspace.py:524"
     ]
   },
   "account-submit-claim": {
@@ -1337,7 +1337,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:537"
+      "squid/bot/accounts/workspace.py:526"
     ]
   },
   "account-view-account-option": {
@@ -1728,7 +1728,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:581"
+      "squid/bot/accounts/workspace.py:570"
     ]
   },
   "account-workspace-claim-an-older-creator-name": {
@@ -1737,7 +1737,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:621"
+      "squid/bot/accounts/workspace.py:610"
     ]
   },
   "account-workspace-claim-creator-credit": {
@@ -1764,7 +1764,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:623"
+      "squid/bot/accounts/workspace.py:612"
     ]
   },
   "account-workspace-credit-setup-help": {
@@ -1791,7 +1791,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:617"
+      "squid/bot/accounts/workspace.py:606"
     ]
   },
   "account-workspace-in-game-link-code": {
@@ -1800,7 +1800,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:611"
+      "squid/bot/accounts/workspace.py:600"
     ]
   },
   "account-workspace-link-minecraft-account": {
@@ -1810,7 +1810,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/accounts/workspace.py:300",
-      "squid/bot/accounts/workspace.py:609"
+      "squid/bot/accounts/workspace.py:598"
     ]
   },
   "account-workspace-loading-account": {
@@ -1828,7 +1828,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:580"
+      "squid/bot/accounts/workspace.py:569"
     ]
   },
   "account-workspace-merge-code": {
@@ -1837,7 +1837,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:629"
+      "squid/bot/accounts/workspace.py:618"
     ]
   },
   "account-workspace-notifications": {
@@ -1874,7 +1874,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:627"
+      "squid/bot/accounts/workspace.py:616"
     ]
   },
   "account-workspace-profile-setup-help": {
@@ -1892,7 +1892,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:510"
+      "squid/bot/accounts/workspace.py:499"
     ]
   },
   "account-workspace-refresh-member-identity": {
@@ -1901,7 +1901,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:615"
+      "squid/bot/accounts/workspace.py:604"
     ]
   },
   "account-workspace-refresh-minecraft": {
@@ -1946,7 +1946,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:220"
+      "squid/core/accounts/errors.py:229"
     ]
   },
   "accounts-account-data-invalid": {
@@ -2000,7 +2000,7 @@
       }
     ],
     "locations": [
-      "squid/core/accounts/models.py:219"
+      "squid/core/accounts/models.py:230"
     ]
   },
   "accounts-check-uuid-try-again": {
@@ -2009,7 +2009,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:394"
+      "squid/core/accounts/errors.py:403"
     ]
   },
   "accounts-creator-already-credited": {
@@ -2029,7 +2029,7 @@
       }
     ],
     "locations": [
-      "squid/core/accounts/errors.py:355"
+      "squid/core/accounts/errors.py:364"
     ]
   },
   "accounts-creator-name-already-claimed": {
@@ -2038,7 +2038,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:319"
+      "squid/core/accounts/errors.py:328"
     ]
   },
   "accounts-creator-name-check": {
@@ -2047,7 +2047,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:301"
+      "squid/core/accounts/errors.py:310"
     ]
   },
   "accounts-creator-name-claimed": {
@@ -2056,7 +2056,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:318"
+      "squid/core/accounts/errors.py:327"
     ]
   },
   "accounts-creator-name-not-found": {
@@ -2065,7 +2065,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:298"
+      "squid/core/accounts/errors.py:307"
     ]
   },
   "accounts-deletion-blocked": {
@@ -2074,7 +2074,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:163"
+      "squid/core/accounts/errors.py:172"
     ]
   },
   "accounts-deletion-wait-for-review": {
@@ -2083,7 +2083,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:167"
+      "squid/core/accounts/errors.py:176"
     ]
   },
   "accounts-discord-identity-subjects": {
@@ -2098,7 +2098,7 @@
       }
     ],
     "locations": [
-      "squid/core/accounts/models.py:210"
+      "squid/core/accounts/models.py:221"
     ]
   },
   "accounts-discord-user-id-stored": {
@@ -2170,7 +2170,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:223"
+      "squid/core/accounts/errors.py:232"
     ]
   },
   "accounts-errors-account-not-found": {
@@ -2188,7 +2188,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:322"
+      "squid/core/accounts/errors.py:331"
     ]
   },
   "accounts-errors-claim-not-found": {
@@ -2197,7 +2197,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:365"
+      "squid/core/accounts/errors.py:374"
     ]
   },
   "accounts-errors-consent-required": {
@@ -2206,7 +2206,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:250"
+      "squid/core/accounts/errors.py:259"
     ]
   },
   "accounts-errors-deletion-blocked": {
@@ -2215,7 +2215,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:164"
+      "squid/core/accounts/errors.py:173"
     ]
   },
   "accounts-errors-generate-a-new-code-and-try-again": {
@@ -2224,7 +2224,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:185"
+      "squid/core/accounts/errors.py:194"
     ]
   },
   "accounts-errors-generate-a-new-merge-code-from-the": {
@@ -2269,7 +2269,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:182"
+      "squid/core/accounts/errors.py:191"
     ]
   },
   "accounts-errors-last-identity": {
@@ -2281,13 +2281,22 @@
       "squid/core/accounts/errors.py:97"
     ]
   },
+  "accounts-errors-merge-offer-not-found": {
+    "fingerprint": "83f695e70fa34282634bc77683a2c778f6136554eb893e5eeee9333e2a2c1cdd",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/accounts/errors.py:135"
+    ]
+  },
   "accounts-errors-no-build-credits-a-creator-by-that": {
     "fingerprint": "8348f9b39be55163fbc8317c1fb04be47ec61a7e8e53e9acacf61377e850fb6d",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:295"
+      "squid/core/accounts/errors.py:304"
     ]
   },
   "accounts-errors-prompt-expired": {
@@ -2296,7 +2305,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:194"
+      "squid/core/accounts/errors.py:203"
     ]
   },
   "accounts-errors-recent-sign-in-required": {
@@ -2305,7 +2314,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:150"
+      "squid/core/accounts/errors.py:159"
     ]
   },
   "accounts-errors-too-many-attempts": {
@@ -2314,7 +2323,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:208"
+      "squid/core/accounts/errors.py:217"
     ]
   },
   "accounts-errors-wait-for-the-cooling-off-period-to": {
@@ -2323,7 +2332,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:211"
+      "squid/core/accounts/errors.py:220"
     ]
   },
   "accounts-java-identity-subjects": {
@@ -2338,11 +2347,11 @@
       }
     ],
     "locations": [
-      "squid/core/accounts/models.py:232"
+      "squid/core/accounts/models.py:243"
     ]
   },
   "accounts-last-identity-required": {
-    "fingerprint": "4f614f0f87b0f14fb52f3a10486c2cb79ab2f51864653c75ca681ebdbba9772c",
+    "fingerprint": "5702d49b776cd6eed4fd09b75340c7d8eb3bdfe6dc31122e00ad5dfd8f5edc26",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -2398,7 +2407,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:381"
+      "squid/core/accounts/errors.py:390"
     ]
   },
   "accounts-link-prompt-expired": {
@@ -2407,7 +2416,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:193"
+      "squid/core/accounts/errors.py:202"
     ]
   },
   "accounts-link-restart": {
@@ -2416,7 +2425,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:197"
+      "squid/core/accounts/errors.py:206"
     ]
   },
   "accounts-link-url-required": {
@@ -2479,13 +2488,31 @@
       "squid/core/accounts/errors.py:121"
     ]
   },
+  "accounts-merge-offer-link-again": {
+    "fingerprint": "b64eec9d2f01c1d3bc425f1c0c4d8620cb12c07cf8c5f459124b61df69fda1d8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/accounts/errors.py:137"
+    ]
+  },
+  "accounts-merge-offer-not-found": {
+    "fingerprint": "2b02f5123deb8871ed03621268cf29458e573ad64fb60cd562434b7d96ccbb5f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/accounts/errors.py:134"
+    ]
+  },
   "accounts-merge-proof-required": {
     "fingerprint": "42f9cfc3f5345f1787c4bc4d5ba090c3feda95b1afa8c2c4b495c948ab030e14",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:134"
+      "squid/core/accounts/errors.py:143"
     ]
   },
   "accounts-merge-reauthenticate": {
@@ -2494,7 +2521,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:139"
+      "squid/core/accounts/errors.py:148"
     ]
   },
   "accounts-minecraft-account-not-found": {
@@ -2503,7 +2530,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:391"
+      "squid/core/accounts/errors.py:400"
     ]
   },
   "accounts-minecraft-account-required": {
@@ -2512,7 +2539,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:377"
+      "squid/core/accounts/errors.py:386"
     ]
   },
   "accounts-minecraft-account-service": {
@@ -2521,7 +2548,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:408"
+      "squid/core/accounts/errors.py:417"
     ]
   },
   "accounts-no-minecraft-account-linked": {
@@ -2530,7 +2557,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:378"
+      "squid/core/accounts/errors.py:387"
     ]
   },
   "accounts-no-pending-claim-matches-id": {
@@ -2539,7 +2566,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:364"
+      "squid/core/accounts/errors.py:373"
     ]
   },
   "accounts-privacy-consent-required": {
@@ -2548,7 +2575,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:246"
+      "squid/core/accounts/errors.py:255"
     ]
   },
   "accounts-privacy-notice-consent": {
@@ -2557,7 +2584,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:253"
+      "squid/core/accounts/errors.py:262"
     ]
   },
   "accounts-privacy-notice-outdated": {
@@ -2566,7 +2593,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:276"
+      "squid/core/accounts/errors.py:285"
     ]
   },
   "accounts-privacy-notice-refresh": {
@@ -2575,7 +2602,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:279"
+      "squid/core/accounts/errors.py:288"
     ]
   },
   "accounts-privacy-notice-updated": {
@@ -2584,7 +2611,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:275"
+      "squid/core/accounts/errors.py:284"
     ]
   },
   "accounts-profile-control-characters": {
@@ -2662,7 +2689,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:137"
+      "squid/core/accounts/errors.py:146"
     ]
   },
   "accounts-recent-sign-in-required": {
@@ -2671,7 +2698,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:147"
+      "squid/core/accounts/errors.py:156"
     ]
   },
   "accounts-retry-soon": {
@@ -2680,7 +2707,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:413"
+      "squid/core/accounts/errors.py:422"
     ]
   },
   "accounts-sign-in-again-then-retry": {
@@ -2689,7 +2716,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:153"
+      "squid/core/accounts/errors.py:162"
     ]
   },
   "accounts-unidentified-account-internal": {
@@ -2713,7 +2740,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:226"
+      "squid/core/accounts/errors.py:235"
     ]
   },
   "accounts-verification-attempts-exceeded": {
@@ -2722,7 +2749,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:207"
+      "squid/core/accounts/errors.py:216"
     ]
   },
   "accounts-verification-code-invalid": {
@@ -2731,7 +2758,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/accounts/errors.py:181"
+      "squid/core/accounts/errors.py:190"
     ]
   },
   "admin-build-spreadsheet": {
@@ -14559,7 +14586,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/minecraft_auth/application/services.py:561"
+      "squid/core/minecraft_auth/application/services.py:582"
     ]
   },
   "minecraft-auth-minecraft-authorization-limits": {
@@ -14568,7 +14595,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/minecraft_auth/application/services.py:258"
+      "squid/core/minecraft_auth/application/services.py:259"
     ]
   },
   "minecraft-auth-minecraft-authorization-pepper": {

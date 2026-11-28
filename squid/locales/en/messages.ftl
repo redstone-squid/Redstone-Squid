@@ -295,7 +295,7 @@ access-view-unassign = Unassign
 # squid/bot/access_view.py:429
 access-who = Whose access?
 
-# squid/bot/accounts/presentation.py:59
+# squid/bot/accounts/presentation.py:46
 account-claim-awaiting-review = **{ $name }** is already credited to another account, so it was not moved. Claim #{ $id } is awaiting staff review.
 
 # squid/bot/accounts/workspace.py:225, squid/bot/accounts/workspace.py:342
@@ -304,19 +304,19 @@ account-claim-heading = Claim credit for your builds
 # squid/bot/accounts/workspace.py:344
 account-claim-help = If your builds are credited to another name you used, submit a claim. Staff review it before adding the credit to your account.
 
-# squid/bot/accounts/workspace.py:550
+# squid/bot/accounts/workspace.py:539
 account-claim-pending-review = Claim #{ $claim_id } for **{ $alias_name }** is awaiting staff approval.
 
-# squid/bot/accounts/presentation.py:51
+# squid/bot/accounts/presentation.py:38
 account-credits-attributed = Build credits under **{ $name }** are attributed to your account.
 
 # squid/bot/accounts/workspace.py:352
 account-credits-builds = Your builds
 
-# squid/bot/accounts/presentation.py:68
+# squid/bot/accounts/presentation.py:55
 account-credits-retained = You are still credited under: { $names }.
 
-# squid/bot/accounts/presentation.py:27
+# squid/bot/accounts/presentation.py:14
 account-discord-linked = Your Discord account is now linked to **{ $name }**.
 
 # squid/bot/accounts/overview.py:339
@@ -349,10 +349,10 @@ account-link-help = Run `/link` in Minecraft on the community server, then enter
 # squid/bot/accounts/overview.py:334
 account-linked-identity-remove-warning = Remove { $identity_label }? Any build credit you hold is unaffected.
 
-# squid/bot/accounts/workspace.py:559
+# squid/bot/accounts/workspace.py:548
 account-merge-code-warning = Merge code `{ $code }` expires { $expiry }. Keep it private. Anyone with the code can merge this account into theirs.
 
-# squid/bot/accounts/workspace.py:597
+# squid/bot/accounts/workspace.py:586
 account-merge-complete = The other account's creator page now redirects to yours.
 
 # squid/bot/accounts/workspace.py:375
@@ -364,16 +364,16 @@ account-merge-help = Create a code on the account you're moving. Enter it on the
 # squid/bot/accounts/workspace.py:390
 account-merge-preview-action = Enter merge code
 
-# squid/bot/accounts/workspace.py:575
+# squid/bot/accounts/workspace.py:564
 account-merge-transfer-preview = Move { $aliases } creator names, { $identities } identities, and { $builds } build credits here? This cannot be undone.
 
-# squid/bot/accounts/presentation.py:41
+# squid/bot/accounts/presentation.py:28
 account-name-changed = Your Minecraft name changed from **{ $old }** to **{ $new }**.
 
-# squid/bot/accounts/presentation.py:37
+# squid/bot/accounts/presentation.py:24
 account-name-unchanged = Your Minecraft name is still **{ $name }**. Nothing changed.
 
-# squid/bot/accounts/workspace.py:498
+# squid/bot/accounts/workspace.py:487
 account-refresh-forbidden = You are no longer allowed to refresh your Minecraft identity.
 
 # squid/bot/accounts/workspace.py:295
@@ -382,10 +382,10 @@ account-refresh-help = Refresh Minecraft after you change your in-game name or s
 # squid/bot/accounts/workspace.py:317
 account-refresh-member-action = Refresh member
 
-# squid/bot/accounts/workspace.py:357, squid/bot/accounts/workspace.py:535
+# squid/bot/accounts/workspace.py:357, squid/bot/accounts/workspace.py:524
 account-search-credit-names = Search credited names
 
-# squid/bot/accounts/workspace.py:537
+# squid/bot/accounts/workspace.py:526
 account-submit-claim = Submit claim
 
 # squid/bot/accounts/overview.py:309
@@ -502,10 +502,10 @@ account-workspace-account = Account
 # squid/bot/accounts/workspace.py:237
 account-workspace-accounts = Accounts
 
-# squid/bot/accounts/workspace.py:581
+# squid/bot/accounts/workspace.py:570
 account-workspace-cancel = Cancel
 
-# squid/bot/accounts/workspace.py:621
+# squid/bot/accounts/workspace.py:610
 account-workspace-claim-an-older-creator-name = Claim an older creator name
 
 # squid/bot/accounts/workspace.py:362
@@ -514,7 +514,7 @@ account-workspace-claim-creator-credit = Enter a name manually
 # squid/bot/accounts/workspace.py:385
 account-workspace-create-merge-code = Create merge code
 
-# squid/bot/accounts/workspace.py:623
+# squid/bot/accounts/workspace.py:612
 account-workspace-creator-name = Creator name
 
 # squid/bot/accounts/workspace.py:226
@@ -523,22 +523,22 @@ account-workspace-credit-setup-help = Create an account to claim build credit.
 # squid/bot/accounts/workspace.py:238
 account-workspace-credits = Credits
 
-# squid/bot/accounts/workspace.py:617
+# squid/bot/accounts/workspace.py:606
 account-workspace-discord-member = Discord member
 
-# squid/bot/accounts/workspace.py:611
+# squid/bot/accounts/workspace.py:600
 account-workspace-in-game-link-code = In-game link code
 
-# squid/bot/accounts/workspace.py:300, squid/bot/accounts/workspace.py:609
+# squid/bot/accounts/workspace.py:300, squid/bot/accounts/workspace.py:598
 account-workspace-link-minecraft-account = Link Minecraft account
 
 # squid/bot/accounts/workspace.py:263
 account-workspace-loading-account = Loading account.
 
-# squid/bot/accounts/workspace.py:580
+# squid/bot/accounts/workspace.py:569
 account-workspace-merge-accounts = Merge accounts
 
-# squid/bot/accounts/workspace.py:629
+# squid/bot/accounts/workspace.py:618
 account-workspace-merge-code = Merge code
 
 # squid/bot/accounts/workspace.py:230, squid/bot/accounts/workspace.py:239
@@ -550,16 +550,16 @@ account-workspace-notifications-setup-help = Create an account to access your in
 # squid/bot/accounts/workspace.py:236
 account-workspace-overview = Overview
 
-# squid/bot/accounts/workspace.py:627
+# squid/bot/accounts/workspace.py:616
 account-workspace-preview-account-merge = Preview account merge
 
 # squid/bot/accounts/workspace.py:219
 account-workspace-profile-setup-help = Create an account linked to your Discord ID.
 
-# squid/bot/accounts/workspace.py:510
+# squid/bot/accounts/workspace.py:499
 account-workspace-refresh-denied-again = You are no longer allowed to refresh another member's identity.
 
-# squid/bot/accounts/workspace.py:615
+# squid/bot/accounts/workspace.py:604
 account-workspace-refresh-member-identity = Refresh member identity
 
 # squid/bot/accounts/workspace.py:309
@@ -574,7 +574,7 @@ account-workspace-review-privacy-notice = Create account
 # squid/bot/accounts/workspace.py:218
 account-workspace-set-up-profile = Set up your account
 
-# squid/core/accounts/errors.py:220
+# squid/core/accounts/errors.py:229
 accounts-account-already-linked = Your account is already linked to a different Minecraft account.
 
 # squid/core/accounts/errors.py:23
@@ -586,34 +586,34 @@ accounts-application-presentation-creator = creator { $creator_id }
 # squid/core/accounts/application/presentation.py:32
 accounts-application-presentation-discord-user = Discord user { $discord_id }
 
-# squid/core/accounts/models.py:219
+# squid/core/accounts/models.py:230
 accounts-bedrock-xuids-unsigned = Bedrock XUIDs must be unsigned 64-bit integers, got { $subject }.
 
-# squid/core/accounts/errors.py:394
+# squid/core/accounts/errors.py:403
 accounts-check-uuid-try-again = Check the UUID and try again.
 
-# squid/core/accounts/errors.py:355
+# squid/core/accounts/errors.py:364
 accounts-creator-already-credited = A **{ $name }** credit already belongs to **{ $holder_name }**.
 
-# squid/core/accounts/errors.py:319
+# squid/core/accounts/errors.py:328
 accounts-creator-name-already-claimed = Build credit already assigned
 
-# squid/core/accounts/errors.py:301
+# squid/core/accounts/errors.py:310
 accounts-creator-name-check = Check the spelling against the creator list on a build you worked on.
 
-# squid/core/accounts/errors.py:318
+# squid/core/accounts/errors.py:327
 accounts-creator-name-claimed = A selected build credit already belongs to another account.
 
-# squid/core/accounts/errors.py:298
+# squid/core/accounts/errors.py:307
 accounts-creator-name-not-found = Creator name not found
 
-# squid/core/accounts/errors.py:163
+# squid/core/accounts/errors.py:172
 accounts-deletion-blocked = Your account has submissions under review or votes still open.
 
-# squid/core/accounts/errors.py:167
+# squid/core/accounts/errors.py:176
 accounts-deletion-wait-for-review = Wait until those reviews and votes close, then delete your account.
 
-# squid/core/accounts/models.py:210
+# squid/core/accounts/models.py:221
 accounts-discord-identity-subjects = Discord identity subjects must be positive signed 64-bit integers, got { $subject }.
 
 # squid/core/accounts/domain/privacy.py:13
@@ -646,25 +646,25 @@ accounts-domain-profiles-link-url = Link URL
 # squid/core/accounts/domain/profiles.py:192
 accounts-domain-profiles-pronouns = Pronouns
 
-# squid/core/accounts/errors.py:223
+# squid/core/accounts/errors.py:232
 accounts-errors-account-already-linked = Account already linked
 
 # squid/core/accounts/errors.py:46
 accounts-errors-account-not-found = Account not found.
 
-# squid/core/accounts/errors.py:322
+# squid/core/accounts/errors.py:331
 accounts-errors-ask-staff-to-review-the-claim-if = Ask staff to review the claim if you believe you worked on the build.
 
-# squid/core/accounts/errors.py:365
+# squid/core/accounts/errors.py:374
 accounts-errors-claim-not-found = Claim not found
 
-# squid/core/accounts/errors.py:250
+# squid/core/accounts/errors.py:259
 accounts-errors-consent-required = Consent required
 
-# squid/core/accounts/errors.py:164
+# squid/core/accounts/errors.py:173
 accounts-errors-deletion-blocked = Account deletion blocked
 
-# squid/core/accounts/errors.py:185
+# squid/core/accounts/errors.py:194
 accounts-errors-generate-a-new-code-and-try-again = Generate a new code and try again.
 
 # squid/core/accounts/errors.py:125
@@ -679,32 +679,35 @@ accounts-errors-invalid-merge-code = Invalid merge code
 # squid/core/accounts/errors.py:113
 accounts-errors-invalid-profile = Invalid profile
 
-# squid/core/accounts/errors.py:182
+# squid/core/accounts/errors.py:191
 accounts-errors-invalid-verification-code = Invalid verification code
 
 # squid/core/accounts/errors.py:97
 accounts-errors-last-identity = Last identity
 
-# squid/core/accounts/errors.py:295
+# squid/core/accounts/errors.py:135
+accounts-errors-merge-offer-not-found = Merge offer not found
+
+# squid/core/accounts/errors.py:304
 accounts-errors-no-build-credits-a-creator-by-that = No build credits a creator by that name.
 
-# squid/core/accounts/errors.py:194
+# squid/core/accounts/errors.py:203
 accounts-errors-prompt-expired = Prompt expired
 
-# squid/core/accounts/errors.py:150
+# squid/core/accounts/errors.py:159
 accounts-errors-recent-sign-in-required = Sign in again
 
-# squid/core/accounts/errors.py:208
+# squid/core/accounts/errors.py:217
 accounts-errors-too-many-attempts = Too many attempts
 
-# squid/core/accounts/errors.py:211
+# squid/core/accounts/errors.py:220
 accounts-errors-wait-for-the-cooling-off-period-to = Wait for the cooling-off period to pass, then generate a new code in game.
 
-# squid/core/accounts/models.py:232
+# squid/core/accounts/models.py:243
 accounts-java-identity-subjects = Java identity subjects must be UUIDs, got { $subject }.
 
 # squid/core/accounts/errors.py:96
-accounts-last-identity-required = You cannot unlink your only remaining identity.
+accounts-last-identity-required = You cannot unlink the last identity you can sign in with.
 
 # squid/core/accounts/domain/profiles.py:138
 accounts-link-credentials-forbidden = Links may not carry credentials.
@@ -718,13 +721,13 @@ accounts-link-invalid-scheme = Links must be https URLs, got { $scheme }.
 # squid/core/accounts/domain/profiles.py:102
 accounts-link-label-required = Every link needs a label.
 
-# squid/core/accounts/errors.py:381
+# squid/core/accounts/errors.py:390
 accounts-link-minecraft-first = Link a Minecraft account first, then try again.
 
-# squid/core/accounts/errors.py:193
+# squid/core/accounts/errors.py:202
 accounts-link-prompt-expired = The linking prompt expired before you answered it.
 
-# squid/core/accounts/errors.py:197
+# squid/core/accounts/errors.py:206
 accounts-link-restart = Run /account link again with a fresh code from the game.
 
 # squid/core/accounts/domain/profiles.py:108
@@ -745,40 +748,46 @@ accounts-list-linked-identities = List your linked identities and try again with
 # squid/core/accounts/errors.py:121
 accounts-merge-code-invalid = That merge code is invalid or expired.
 
+# squid/core/accounts/errors.py:137
+accounts-merge-offer-link-again = Link the other account again to get a new offer.
+
 # squid/core/accounts/errors.py:134
+accounts-merge-offer-not-found = This merge offer has expired or was already used.
+
+# squid/core/accounts/errors.py:143
 accounts-merge-proof-required = Both accounts must be authenticated again before they can be merged.
 
-# squid/core/accounts/errors.py:139
+# squid/core/accounts/errors.py:148
 accounts-merge-reauthenticate = Authenticate both accounts again, then retry the merge.
 
-# squid/core/accounts/errors.py:391
+# squid/core/accounts/errors.py:400
 accounts-minecraft-account-not-found = Minecraft account not found.
 
-# squid/core/accounts/errors.py:377
+# squid/core/accounts/errors.py:386
 accounts-minecraft-account-required = You do not have a Minecraft account linked.
 
-# squid/core/accounts/errors.py:408
+# squid/core/accounts/errors.py:417
 accounts-minecraft-account-service = The Minecraft account service is temporarily unavailable.
 
-# squid/core/accounts/errors.py:378
+# squid/core/accounts/errors.py:387
 accounts-no-minecraft-account-linked = No Minecraft account linked
 
-# squid/core/accounts/errors.py:364
+# squid/core/accounts/errors.py:373
 accounts-no-pending-claim-matches-id = No pending claim matches that ID.
 
-# squid/core/accounts/errors.py:246
+# squid/core/accounts/errors.py:255
 accounts-privacy-consent-required = You need to accept the current privacy notice before completing this action.
 
-# squid/core/accounts/errors.py:253
+# squid/core/accounts/errors.py:262
 accounts-privacy-notice-consent = Review and accept the current privacy notice, then try again.
 
-# squid/core/accounts/errors.py:276
+# squid/core/accounts/errors.py:285
 accounts-privacy-notice-outdated = Privacy notice out of date
 
-# squid/core/accounts/errors.py:279
+# squid/core/accounts/errors.py:288
 accounts-privacy-notice-refresh = Re-read the current privacy notice, then accept it again.
 
-# squid/core/accounts/errors.py:275
+# squid/core/accounts/errors.py:284
 accounts-privacy-notice-updated = The privacy notice has changed since this one was shown.
 
 # squid/core/accounts/domain/profiles.py:53
@@ -793,28 +802,28 @@ accounts-profile-field-too-long = { $field } may be at most { $limit } character
 # squid/core/accounts/domain/profiles.py:201
 accounts-profile-link-limit = A profile may have at most { $limit } links, got { $count }.
 
-# squid/core/accounts/errors.py:137
+# squid/core/accounts/errors.py:146
 accounts-recent-account-proof-required = Recent account proof required
 
-# squid/core/accounts/errors.py:147
+# squid/core/accounts/errors.py:156
 accounts-recent-sign-in-required = Sign in again to confirm it is you before changing this account.
 
-# squid/core/accounts/errors.py:413
+# squid/core/accounts/errors.py:422
 accounts-retry-soon = Try again in a few minutes.
 
-# squid/core/accounts/errors.py:153
+# squid/core/accounts/errors.py:162
 accounts-sign-in-again-then-retry = Sign out, sign in again, then retry.
 
 # squid/core/accounts/application/presentation.py:15
 accounts-unidentified-account-internal = unidentified account (internal ID { $account_id })
 
-# squid/core/accounts/errors.py:226
+# squid/core/accounts/errors.py:235
 accounts-unlink-before-link = Unlink the current account before linking a new one.
 
-# squid/core/accounts/errors.py:207
+# squid/core/accounts/errors.py:216
 accounts-verification-attempts-exceeded = Too many incorrect verification codes.
 
-# squid/core/accounts/errors.py:181
+# squid/core/accounts/errors.py:190
 accounts-verification-code-invalid = The verification code is invalid or expired.
 
 # squid/bot/admin_cog.py:343
@@ -4448,10 +4457,10 @@ minecraft-auth-current-privacy-required = Current privacy consent is required.
 # squid/core/minecraft_auth/errors.py:143
 minecraft-auth-fabric-pkce-proof = The Fabric PKCE proof is invalid.
 
-# squid/core/minecraft_auth/application/services.py:561
+# squid/core/minecraft_auth/application/services.py:582
 minecraft-auth-installation-label-length = Installation label must contain 1 to 80 characters.
 
-# squid/core/minecraft_auth/application/services.py:258
+# squid/core/minecraft_auth/application/services.py:259
 minecraft-auth-minecraft-authorization-limits = Minecraft authorization limits must be positive.
 
 # squid/core/minecraft_auth/application/crypto.py:49
