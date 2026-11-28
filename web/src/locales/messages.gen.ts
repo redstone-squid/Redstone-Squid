@@ -98,27 +98,105 @@ export function commandPaletteClose(locale: Locale = getLocale()): string {
   }
 }
 
-/** Find a page or action */
+/** Find a page, build or record */
 export function commandPaletteFilter(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Find a page or action";
+      return "Find a page, build or record";
     case "zh-CN":
-      return "查找页面或操作";
+      return "查找页面、作品或纪录";
     case "en-XA":
-      return "[" + "Ƒîñđ å þåĝé öŕ åçţîöñ" + "·········]";
+      return "[" + "Ƒîñđ å þåĝé, ƀûîļđ öŕ ŕéçöŕđ" + "············]";
   }
 }
 
-/** No matching commands */
-export function commandPaletteEmpty(locale: Locale = getLocale()): string {
+/** Searching builds and records… */
+export function commandPaletteSearching(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "No matching commands";
+      return "Searching builds and records…";
     case "zh-CN":
-      return "没有匹配的命令";
+      return "正在搜索作品和纪录…";
     case "en-XA":
-      return "[" + "Ñö ɱåţçĥîñĝ çöɱɱåñđš" + "········]";
+      return "[" + "Šéåŕçĥîñĝ ƀûîļđš åñđ ŕéçöŕđš…" + "············]";
+  }
+}
+
+/** { $count -> [one] One build or record *[other] { $count } builds and records } */
+export function commandPaletteResults(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "One build or record",
+          other: formatNumber(locale, args.count) + " builds and records",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个作品和纪录";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Öñé ƀûîļđ öŕ ŕéçöŕđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš åñđ ŕéçöŕđš",
+          },
+          "other",
+        ) +
+        "········]"
+      );
+  }
+}
+
+/** No builds or records match. */
+export function commandPaletteNoMatches(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No builds or records match.";
+    case "zh-CN":
+      return "没有匹配的作品或纪录。";
+    case "en-XA":
+      return "[" + "Ñö ƀûîļđš öŕ ŕéçöŕđš ɱåţçĥ." + "···········]";
+  }
+}
+
+/** Search is unavailable right now. Press Enter to open the search page. */
+export function commandPaletteFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search is unavailable right now. Press Enter to open the search page.";
+    case "zh-CN":
+      return "搜索暂时不可用。按 Enter 打开搜索页。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šéåŕçĥ îš ûñåṽåîļåƀļé ŕîĝĥţ ñöŵ. Þŕéšš Éñţéŕ ţö öþéñ ţĥé šéåŕçĥ þåĝé." +
+        "····························]"
+      );
+  }
+}
+
+/** See all results for “{ $query }” */
+export function commandPaletteSeeAll(
+  args: { query: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "See all results for “" + formatValue(locale, args.query) + "”";
+    case "zh-CN":
+      return "查看“" + formatValue(locale, args.query) + "”的全部结果";
+    case "en-XA":
+      return "[" + "Šéé åļļ ŕéšûļţš ƒöŕ “" + formatValue(locale, args.query) + "”" + "·········]";
   }
 }
 

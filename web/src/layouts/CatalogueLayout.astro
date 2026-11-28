@@ -29,12 +29,8 @@ const nav = [
   [m.navAbout, "/about"],
 ] as const;
 const palette = {
-  labels: {
-    title: m.commandPaletteTitle(),
-    filter: m.commandPaletteFilter(),
-    close: m.commandPaletteClose(),
-    empty: m.commandPaletteEmpty(),
-  },
+  apiBaseUrl: config.apiBaseUrl,
+  searchHref: localizePath("/search"),
   commands: (
     [...nav, [m.navSearch, "/search"], [m.navSubmit, "/drafts"], [m.siteName, "/"]] as const
   ).map(([label, href]) => ({ label: label(), href: localizePath(href) })),

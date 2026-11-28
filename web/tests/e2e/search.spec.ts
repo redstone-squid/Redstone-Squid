@@ -81,8 +81,44 @@ test("shortcut opens a separate palette and returns focus to the header field", 
   await expect(query).toHaveValue("door");
 
   await page.keyboard.press(`${modifier}+k`);
+  // Reopening clears the field, so type only once the palette has focus again.
+  await expect(filter).toBeFocused();
   await filter.fill(m.navRecords("zh-CN"));
-  await expect(palette.getByRole("link")).toHaveCount(1);
+  await expect(palette.getByRole("link", { name: m.navBuilds("zh-CN"), exact: true })).toHaveCount(
+    0,
+  );
+  // Let the live hits land first: WebKit logs a cross-origin request that navigation aborts
+  // as an access control failure, and the test API is on another origin.
+  await expect(palette.getByRole("list", { name: m.searchTitle("zh-CN") })).toBeVisible();
   await filter.press("Enter");
   await expect(page).toHaveURL("/zh-cn/records");
+});
+
+test("palette lists matching builds and records as the visitor types", async ({ page }) => {
+  await page.goto("/about");
+  const modifier = await page.evaluate(() =>
+    /Mac|iPhone|iPad/.test(navigator.platform) ? "Meta" : "Control",
+  );
+  await page.keyboard.press(`${modifier}+k`);
+  const palette = page.getByRole("dialog", { name: m.commandPaletteTitle("en") });
+  const filter = palette.getByRole("searchbox");
+  await filter.fill("door");
+  const hits = palette.getByRole("list", { name: m.searchTitle("en") });
+  const build = hits.getByRole("link", { name: "Copper Bolt 5×5" });
+  await expect(build).toBeVisible();
+  await expect(
+    hits.getByRole("link", {
+      name: "Fastest Smallest Observerless 5×5 seamless door (Directional)",
+    }),
+  ).toBeVisible();
+  // The tag hit has no page to link to yet.
+  await expect(palette.getByText("Seamless", { exact: true })).toHaveCount(0);
+
+  await filter.press("ArrowDown");
+  await expect(build).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(filter).toBeFocused();
+  // No page is called "door", so Enter opens the full results.
+  await filter.press("Enter");
+  await expect(page).toHaveURL("/search?q=door");
 });

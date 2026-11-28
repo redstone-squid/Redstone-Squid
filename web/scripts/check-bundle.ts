@@ -51,10 +51,12 @@ const budgets: EntryBudget[] = [
     renderer: false,
   },
   {
-    // Loads when a visitor opens the palette with the keyboard shortcut.
-    entries: ["src/features/search/command-palette.ts"],
+    // Loads when a visitor opens the palette with the keyboard shortcut. About 100 KiB: Svelte,
+    // the dialog primitive, the shared message catalog, the API client and the query cache.
+    entries: ["src/features/catalogue/command-palette.ts"],
     label: "Command palette, on demand",
-    ...interactiveBudget,
+    initialKiB: 112,
+    completeKiB: 112,
     renderer: false,
   },
   {

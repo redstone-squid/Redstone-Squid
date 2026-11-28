@@ -6,8 +6,16 @@ nav-clear-search = Clear search
 nav-search-builds = Search builds
 command-palette-title = Command palette
 command-palette-close = Close command palette
-command-palette-filter = Find a page or action
-command-palette-empty = No matching commands
+command-palette-filter = Find a page, build or record
+command-palette-searching = Searching builds and records…
+command-palette-results =
+    { $count ->
+        [one] One build or record
+       *[other] { $count } builds and records
+    }
+command-palette-no-matches = No builds or records match.
+command-palette-failed = Search is unavailable right now. Press Enter to open the search page.
+command-palette-see-all = See all results for “{ $query }”
 nav-submit = Submit
 nav-about = About
 nav-language = Language

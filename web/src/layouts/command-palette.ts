@@ -17,7 +17,7 @@ document.addEventListener("keydown", (event) => {
     return;
   event.preventDefault();
   const trigger = document.activeElement;
-  void import("@/features/search/command-palette").then(
+  void import("@/features/catalogue/command-palette").then(
     ({ showCommandPalette }) => showCommandPalette(props, trigger),
     // A missing chunk leaves the visitor on the current page.
     () => undefined,
