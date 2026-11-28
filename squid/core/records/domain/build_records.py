@@ -17,6 +17,7 @@ class BuildRecord:
     version_scope: VersionScope
     since: datetime | None
     retired: bool = False
+    until: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -371,6 +371,7 @@ export type BuildRecord = {
     version_scope: VersionScope;
     since: string | null;
     retired?: boolean;
+    until?: string | null;
 };
 
 /**

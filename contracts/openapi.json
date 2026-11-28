@@ -34552,6 +34552,17 @@
           "retired": {
             "type": "boolean",
             "default": false
+          },
+          "until": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

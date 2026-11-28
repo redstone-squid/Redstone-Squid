@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from sqlalchemy import and_, case, false, func, select, text, true
+from sqlalchemy import and_, case, false, func, null, select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain import IdentityProvider
@@ -112,6 +112,7 @@ class BuildLoader:
                 RecordResult.record_id,
                 RecordHolder.completion_at.label("since"),
                 true().label("held"),
+                null().cast(RecordHolderHistory.held_until.type).label("until"),
             )
             .join(RecordResult, RecordResult.id == RecordHolder.result_id)
             .where(RecordHolder.build_id.in_(build_ids))
@@ -121,9 +122,10 @@ class BuildLoader:
             RecordHolderHistory.record_id,
             RecordHolderHistory.held_from,
             false(),
+            RecordHolderHistory.held_until,
         ).where(RecordHolderHistory.build_id.in_(build_ids))
         holdings = current.union_all(intervals).subquery()
-        build_id, record_id, since, held = holdings.c
+        build_id, record_id, since, held, until = holdings.c
         # A build can hold one record under several definitions; name it by the newest.
         title = (
             select(RecordDefinition.title)
@@ -143,6 +145,7 @@ class BuildLoader:
                 Record.retired_at.is_not(None),
                 func.max(since),
                 func.bool_or(held),
+                func.max(until),
             )
             .select_from(holdings)
             .join(Record, Record.public_id == record_id)
@@ -151,7 +154,7 @@ class BuildLoader:
         )
         held_records: dict[int, list[BuildRecord]] = defaultdict(list)
         former_records: dict[int, list[BuildRecord]] = defaultdict(list)
-        for identifier, public_id, record_title, criterion, scope, retired, start, is_held in rows:
+        for identifier, public_id, record_title, criterion, scope, retired, start, is_held, end in rows:
             target = held_records if is_held else former_records
             target[identifier].append(
                 BuildRecord(
@@ -161,6 +164,7 @@ class BuildLoader:
                     scope,
                     start.to_stdlib() if start else None,
                     retired=bool(retired),
+                    until=end.to_stdlib() if end and not is_held else None,
                 )
             )
         return {
