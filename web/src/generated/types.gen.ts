@@ -2334,21 +2334,6 @@ export type PointStatus = 'supported' | 'outside_domain' | 'unresolved' | 'unmap
 export type PollScope = 'guild' | 'network';
 
 /**
- * PredictedRecord
- */
-export type PredictedRecord = {
-    record_id: string | null;
-    category_key: string;
-    title: string;
-    criterion: RecordCriterion;
-    scope: VersionScope;
-    version_id: number | null;
-    outcome: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided';
-    missing: Array<PreviewGap>;
-    current_holders: Array<PreviewHolder>;
-};
-
-/**
  * PreviewGap
  */
 export type PreviewGap = {
@@ -2364,6 +2349,21 @@ export type PreviewHolder = {
     build_id: number;
     title: string | null;
     deltas: Array<MetricDelta>;
+};
+
+/**
+ * PreviewRecord
+ */
+export type PreviewRecord = {
+    record_id: string | null;
+    category_key: string;
+    title: string;
+    criterion: RecordCriterion;
+    scope: VersionScope;
+    version_id: number | null;
+    outcome: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided';
+    missing: Array<PreviewGap>;
+    current_holders: Array<PreviewHolder>;
 };
 
 /**
@@ -2984,7 +2984,7 @@ export type RecordPreview = {
     revision: number | null;
     evaluated_at: string;
     missing_fields: Array<string>;
-    records: Array<PredictedRecord>;
+    records: Array<PreviewRecord>;
 };
 
 /**

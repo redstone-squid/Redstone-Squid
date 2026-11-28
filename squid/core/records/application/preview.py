@@ -47,7 +47,7 @@ class PreviewHolder:
 
 
 @dataclass(frozen=True)
-class PredictedRecord:
+class PreviewRecord:
     record_id: UUID | None
     category_key: str
     title: str
@@ -64,7 +64,7 @@ class RecordPreview:
     revision: int | None
     evaluated_at: datetime
     missing_fields: tuple[str, ...]
-    records: tuple[PredictedRecord, ...]
+    records: tuple[PreviewRecord, ...]
 
 
 _FACT_FIELDS = {
@@ -86,13 +86,13 @@ _FACT_FIELDS = {
 type RecordKey = tuple[int | None, str, RecordCriterion]
 
 
-def predicted_record(
+def preview_record(
     proposed: ComputedRecordResult,
     existing: ComputedRecordResult | None,
     build_id: int,
     record_id: UUID | None,
     titles: dict[int, str | None],
-) -> PredictedRecord:
+) -> PreviewRecord:
     resolution = proposed.resolution
     relevant = tuple(
         gap
@@ -143,7 +143,7 @@ def predicted_record(
                 continue
             deltas.append(MetricDelta(metric, unit, value, previous, diff))
         holders.append(PreviewHolder(holder, titles.get(holder), tuple(deltas)))
-    return PredictedRecord(
+    return PreviewRecord(
         record_id,
         proposed.category.identity.key,
         proposed.title.title,
@@ -221,5 +221,5 @@ class RecordPreviews:
             inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec, context=context))
         if isinstance(inputs, RecordPreview):
             return inputs
-        results = await self.engine.predict(inputs.snapshot, inputs.candidate, inputs.identities, inputs.titles)
+        results = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.identities, inputs.titles)
         return RecordPreview(inputs.revision, inputs.snapshot.captured_at, (), results)

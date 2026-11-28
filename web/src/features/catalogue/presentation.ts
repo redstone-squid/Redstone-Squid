@@ -87,7 +87,7 @@ export const creditRoleLabel = (role: CreditRole): string => CREDIT_ROLES[role](
 export const ticks = (value: number | null): string =>
   value === null ? m.buildTimingUnknown() : m.buildTicks({ ticks: value });
 
-// Record metrics and prediction deltas share these keys.
+// Record metrics and record preview deltas share these keys.
 const METRIC_FACTS = {
   opening_time: "opening",
   visible_opening_time: "opening_visible",

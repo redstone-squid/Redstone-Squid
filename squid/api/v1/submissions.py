@@ -1022,7 +1022,7 @@ async def decide_submission(
 async def draft_record_preview(
     draft_id: FromPath[UUID], services: Services, context: SubmissionContext
 ) -> RecordPreview:
-    """Predict records for the saved draft revision."""
+    """Preview records for the saved draft revision."""
     return await services.record_previews.draft(draft_id, context=context)
 
 

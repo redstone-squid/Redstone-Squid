@@ -339,7 +339,7 @@ def _door(
     ("volume", "day", "outcome"),
     [(9, 2, "holds"), (10, 1, "shares"), (10, 2, "ties_later"), (11, 1, "loses"), (10, None, "undecided")],
 )
-async def test_prediction_uses_publication_precedence(volume: int, day: int | None, outcome: str) -> None:
+async def test_preview_uses_publication_precedence(volume: int, day: int | None, outcome: str) -> None:
     holder = _door(1, volume=10, opening=4, restrictions=())
     proposed = _door(2, volume=volume, opening=4, restrictions=())
     proposed = replace(
@@ -355,7 +355,7 @@ async def test_prediction_uses_publication_precedence(volume: int, day: int | No
         requested=(),
         captured_at=datetime.now(UTC),
     )
-    rows = await service.predict(snapshot, proposed, {}, {1: "Current holder"})
+    rows = await service.preview(snapshot, proposed, {}, {1: "Current holder"})
     row = next(row for row in rows if row.criterion == RecordCriterion.SMALLEST)
     assert row.outcome == outcome
     assert row.current_holders[0].title == "Current holder"

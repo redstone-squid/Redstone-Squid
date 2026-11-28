@@ -74,18 +74,18 @@ test.describe("with JavaScript disabled", () => {
     );
   });
 
-  test("opens a prediction for the reviewed revision", async ({ page, context }) => {
+  test("opens a record preview for the reviewed revision", async ({ page, context }) => {
     await signInAs(context, "member");
     await page.goto("/account/submissions");
     await page.getByRole("link", { name: "Piston relay" }).click();
-    const [prediction] = await Promise.all([
+    const [preview] = await Promise.all([
       context.waitForEvent("page"),
-      page.getByRole("link", { name: m.predictionTitle("en") }).click(),
+      page.getByRole("link", { name: m.recordPreviewTitle("en") }).click(),
     ]);
-    await expect(prediction.getByRole("heading", { name: "First 2×2 door" })).toBeVisible();
-    await expect(prediction.getByText(/Undecided/)).toBeVisible();
+    await expect(preview.getByRole("heading", { name: "First 2×2 door" })).toBeVisible();
+    await expect(preview.getByText(/Undecided/)).toBeVisible();
     await expect(
-      prediction.getByText(m.predictionMissingThis({ fact: "Completion date" }, "en")),
+      preview.getByText(m.recordPreviewMissingThis({ fact: "Completion date" }, "en")),
     ).toBeVisible();
   });
 

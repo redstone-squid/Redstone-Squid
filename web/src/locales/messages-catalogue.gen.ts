@@ -422,7 +422,7 @@ export function storyNewCreator(locale: Locale = getLocale()): string {
 }
 
 /** What a submission would do to the records, compared with the builds approved today. */
-export function storyRecordpredictionDescription(locale: Locale = getLocale()): string {
+export function storyRecordpreviewDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "What a submission would do to the records, compared with the builds approved today.";

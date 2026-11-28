@@ -56,7 +56,7 @@ from squid.core.records.application.ports import (
     RecordUnitOfWork,
     StoredRecord,
 )
-from squid.core.records.application.preview import PredictedRecord, RecordKey, predicted_record
+from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
     BuildKind,
@@ -198,20 +198,20 @@ class RecordComputationService:
         # finishes, so repeated cancelled requests cannot spawn unbounded work.
         return await anyio.to_thread.run_sync(self.compute_snapshot, snapshot, limiter=self._compute_limiter)
 
-    async def predict(
+    async def preview(
         self,
         snapshot: RecordSnapshot,
         proposed: CandidateBuild,
         identities: dict[RecordKey, UUID],
         titles: dict[int, str | None],
-    ) -> tuple[PredictedRecord, ...]:
+    ) -> tuple[PreviewRecord, ...]:
         """Resolve categories twice, before and after replacing the proposed build."""
 
-        def compare() -> tuple[PredictedRecord, ...]:
+        def compare() -> tuple[PreviewRecord, ...]:
             build_id = proposed.candidate.build_id
             competitors = (source for source in snapshot.sources if source.candidate.build_id != build_id)
             after = replace(snapshot, sources=(*competitors, proposed))
-            rows: list[PredictedRecord] = []
+            rows: list[PreviewRecord] = []
             for version in snapshot.version_ids:
                 scoped = tuple(
                     source for source in snapshot.sources if version is None or version in source.version_ids
@@ -226,7 +226,7 @@ class RecordComputationService:
                         else {}
                     )
                     rows.extend(
-                        predicted_record(
+                        preview_record(
                             record,
                             existing.get(record.criterion),
                             build_id,

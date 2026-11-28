@@ -1,6 +1,6 @@
 import * as m from "@/locales/messages.gen";
 import type {
-  PredictedRecord,
+  PreviewRecord,
   RecordPreview,
   SubmissionDetail,
   VoteSessionDetail,
@@ -95,11 +95,11 @@ export function submissionScenarios() {
   };
 }
 
-function predicted(
+function previewed(
   title: string,
-  outcome: PredictedRecord["outcome"],
-  overrides: Partial<PredictedRecord> = {},
-): PredictedRecord {
+  outcome: PreviewRecord["outcome"],
+  overrides: Partial<PreviewRecord> = {},
+): PreviewRecord {
   return {
     record_id: null,
     category_key: title,
@@ -115,10 +115,7 @@ function predicted(
 }
 
 /** What a submission would do to the records: every outcome, unknown facts, and no categories. */
-export function predictionScenarios(): Record<
-  "outcomes" | "missingFacts" | "empty",
-  RecordPreview
-> {
+export function previewScenarios(): Record<"outcomes" | "missingFacts" | "empty", RecordPreview> {
   const evaluated_at = "2026-01-12T09:30:00Z";
   return {
     outcomes: {
@@ -126,7 +123,7 @@ export function predictionScenarios(): Record<
       evaluated_at,
       missing_fields: [],
       records: [
-        predicted(m.storyFastestFlushDoor(), "holds", {
+        previewed(m.storyFastestFlushDoor(), "holds", {
           current_holders: [
             {
               build_id: 2,
@@ -143,9 +140,9 @@ export function predictionScenarios(): Record<
             },
           ],
         }),
-        predicted(m.storySmallestIris(), "shares", { scope: "up_to_date" }),
-        predicted(m.storySlimExtender(), "ties_later"),
-        predicted(m.storyCopperBolt55(), "loses", {
+        previewed(m.storySmallestIris(), "shares", { scope: "up_to_date" }),
+        previewed(m.storySlimExtender(), "ties_later"),
+        previewed(m.storyCopperBolt55(), "loses", {
           current_holders: [
             {
               build_id: 2,
@@ -163,7 +160,7 @@ export function predictionScenarios(): Record<
       evaluated_at,
       missing_fields: ["opening_time", "dimensions"],
       records: [
-        predicted(m.storyFastestFlushDoor(), "undecided", {
+        previewed(m.storyFastestFlushDoor(), "undecided", {
           missing: [
             { fact: "opening", fields: ["opening_time"], build_id: null },
             { fact: "completion_at", fields: ["completion_date"], build_id: 2 },

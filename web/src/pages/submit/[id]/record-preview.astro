@@ -1,5 +1,5 @@
 ---
-import RecordPrediction from "@/features/catalogue/RecordPrediction.svelte";
+import RecordPreview from "@/features/catalogue/RecordPreview.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { submissionDraftRecordPreview } from "@/generated/sdk.gen";
@@ -14,6 +14,6 @@ const preview = await load(
 );
 ---
 
-<CatalogueLayout title={m.predictionTitle()} noindex>
-  <RecordPrediction {preview} />
+<CatalogueLayout title={m.recordPreviewTitle()} noindex>
+  <RecordPreview {preview} />
 </CatalogueLayout>

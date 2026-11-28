@@ -2319,7 +2319,7 @@ export const browserImpersonationGet = <ThrowOnError extends boolean = false>(op
 /**
  * DraftRecordPreview
  *
- * Predict records for the saved draft revision.
+ * Preview records for the saved draft revision.
  */
 export const submissionDraftRecordPreview = <ThrowOnError extends boolean = false>(options: Options<SubmissionDraftRecordPreviewData, ThrowOnError>): RequestResult<SubmissionDraftRecordPreviewResponses, SubmissionDraftRecordPreviewErrors, ThrowOnError> => (options.client ?? client).get<SubmissionDraftRecordPreviewResponses, SubmissionDraftRecordPreviewErrors, ThrowOnError>({
     security: [

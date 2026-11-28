@@ -15,7 +15,7 @@
   import RecordCard from "@/features/catalogue/RecordCard.svelte";
   import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
   import RecordList from "@/features/catalogue/RecordList.svelte";
-  import RecordPrediction from "@/features/catalogue/RecordPrediction.svelte";
+  import RecordPreview from "@/features/catalogue/RecordPreview.svelte";
   import RecordRow from "@/features/catalogue/RecordRow.svelte";
   import RecordTable from "@/features/catalogue/RecordTable.svelte";
   import SchematicViewer from "@/features/catalogue/SchematicViewer.svelte";
@@ -33,7 +33,7 @@
     recordTableFixtures,
     unnamedHistory,
   } from "@/workbench/fixtures";
-  import { predictionScenarios, submissionScenarios } from "@/workbench/submission-fixtures";
+  import { previewScenarios, submissionScenarios } from "@/workbench/submission-fixtures";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
 
@@ -43,7 +43,7 @@
   const buildPages = buildDetailScenarios();
   const creator = creatorFixtures();
   const submissions = submissionScenarios();
-  const predictions = predictionScenarios();
+  const previews = previewScenarios();
   const holderHistory = details.single.history ?? [];
   const [fastest] = recordPerCriterion().slice(3);
   const smallestExtender = recordTableFixtures().find((record) => record.build_kind === "extender");
@@ -370,18 +370,18 @@
 </Story>
 
 <Story
-  name="RecordPrediction"
-  source="features/catalogue/RecordPrediction.svelte"
-  description={m.storyRecordpredictionDescription()}
+  name="RecordPreview"
+  source="features/catalogue/RecordPreview.svelte"
+  description={m.storyRecordpreviewDescription()}
 >
   <Variant label={m.storyEveryOutcome()}>
-    <div class={pageFrame}><RecordPrediction preview={predictions.outcomes} /></div>
+    <div class={pageFrame}><RecordPreview preview={previews.outcomes} /></div>
   </Variant>
   <Variant label={m.storyFactsStillMissing()}>
-    <div class={pageFrame}><RecordPrediction preview={predictions.missingFacts} /></div>
+    <div class={pageFrame}><RecordPreview preview={previews.missingFacts} /></div>
   </Variant>
   <Variant label={m.storyNoCategories()}>
-    <div class={pageFrame}><RecordPrediction preview={predictions.empty} /></div>
+    <div class={pageFrame}><RecordPreview preview={previews.empty} /></div>
   </Variant>
 </Story>
 
@@ -430,7 +430,7 @@
           title={scenario.detail.submission.title ?? ""}
           detail={scenario.detail}
           vote={scenario.vote}
-          previewHref="#recordprediction"
+          previewHref="#recordpreview"
         />
       </div>
     </Variant>

@@ -22,7 +22,7 @@
    * A submission as its submitter and reviewers see it: the submitted details, what changed
    * in the reviewed revision, and, as the viewer's permissions allow, the review vote and the
    * approve and reject form. Both forms post to the current page, which handles them.
-   * `previewHref` opens the record prediction for this submission in a new tab.
+   * `previewHref` opens the record preview for this submission in a new tab.
    */
   type Props = {
     title: string;
@@ -73,7 +73,7 @@
     {/snippet}
     {#snippet actions()}
       <Button href={previewHref} target="_blank" rel="noopener noreferrer" iconEnd={ExternalLink}>
-        {m.predictionTitle()}
+        {m.recordPreviewTitle()}
       </Button>
     {/snippet}
     {#snippet notice()}

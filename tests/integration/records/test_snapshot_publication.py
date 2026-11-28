@@ -185,7 +185,7 @@ async def test_tag_changes_advance_both_input_generations(
         assert kinds == {BuildKind.DOOR, BuildKind.EXTENDER}
 
 
-async def test_predict_saved_draft_and_historical_edit_without_publishing(
+async def test_preview_saved_draft_and_historical_edit_without_publishing(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory

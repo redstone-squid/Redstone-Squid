@@ -194,7 +194,7 @@ Rules that apply to every screen:
   - Supplied files.
   - When the manifest is upgraded, a notice with "Update form".
   - Expiry notice.
-  - Submit panel: an error summary, the records this build would hold, share or miss (a prediction), then finalize.
+  - Submit panel: an error summary, the records this build would hold, share or miss (a record preview), then finalize.
 - *Actions:* edit, upload, remove (with undo), choose the primary schematic, submit, discard the draft.
 
 **S3. Submission status `/submit/[draftId]/status`**

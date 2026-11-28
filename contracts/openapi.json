@@ -22092,7 +22092,7 @@
           "submissions"
         ],
         "summary": "DraftRecordPreview",
-        "description": "Predict records for the saved draft revision.",
+        "description": "Preview records for the saved draft revision.",
         "operationId": "submission_draft_record_preview",
         "parameters": [
           {
@@ -41025,7 +41025,67 @@
         "title": "PollScope",
         "description": "How far a generic poll is published."
       },
-      "PredictedRecord": {
+      "PreviewGap": {
+        "properties": {
+          "fact": {
+            "$ref": "#/components/schemas/RecordFact"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "build_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "fact",
+          "fields"
+        ],
+        "title": "PreviewGap"
+      },
+      "PreviewHolder": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deltas": {
+            "items": {
+              "$ref": "#/components/schemas/MetricDelta"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "deltas",
+          "title"
+        ],
+        "title": "PreviewHolder"
+      },
+      "PreviewRecord": {
         "properties": {
           "record_id": {
             "oneOf": [
@@ -41095,67 +41155,7 @@
           "title",
           "version_id"
         ],
-        "title": "PredictedRecord"
-      },
-      "PreviewGap": {
-        "properties": {
-          "fact": {
-            "$ref": "#/components/schemas/RecordFact"
-          },
-          "fields": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "build_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_id",
-          "fact",
-          "fields"
-        ],
-        "title": "PreviewGap"
-      },
-      "PreviewHolder": {
-        "properties": {
-          "build_id": {
-            "type": "integer"
-          },
-          "title": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "deltas": {
-            "items": {
-              "$ref": "#/components/schemas/MetricDelta"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_id",
-          "deltas",
-          "title"
-        ],
-        "title": "PreviewHolder"
+        "title": "PreviewRecord"
       },
       "PrivacyNoticeDetail": {
         "properties": {
@@ -43748,7 +43748,7 @@
           },
           "records": {
             "items": {
-              "$ref": "#/components/schemas/PredictedRecord"
+              "$ref": "#/components/schemas/PreviewRecord"
             },
             "type": "array"
           }

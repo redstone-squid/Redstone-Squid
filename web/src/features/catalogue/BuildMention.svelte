@@ -9,7 +9,7 @@
 
   /**
    * A build named by its thumbnail and linked title, wherever a build is referred to rather
-   * than shown: a record's holder, a history period, a prediction. `inline` sits in a line of
+   * than shown: a record's holder, a history period, a record preview. `inline` sits in a line of
    * text; `block` adds the creators underneath, for a holder under a record card.
    */
   type Props = { build: BuildIdentity; layout?: "inline" | "block" };

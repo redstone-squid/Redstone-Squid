@@ -4180,50 +4180,50 @@ export function submissionCorrectionInbox(locale: Locale = getLocale()): string 
   }
 }
 
-/** Record prediction */
-export function predictionTitle(locale: Locale = getLocale()): string {
+/** Record preview */
+export function recordPreviewTitle(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Record prediction";
+      return "Record preview";
     case "zh-CN":
-      return "纪录预测";
+      return "纪录预览";
     case "en-XA":
-      return "[" + "Ŕéçöŕđ þŕéđîçţîöñ" + "·······]";
+      return "[" + "Ŕéçöŕđ þŕéṽîéŵ" + "······]";
   }
 }
 
-/** Predict records for saved draft (opens in a new tab) */
-export function predictionSavedDraft(locale: Locale = getLocale()): string {
+/** Preview records for saved draft (opens in a new tab) */
+export function recordPreviewSavedDraft(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Predict records for saved draft (opens in a new tab)";
+      return "Preview records for saved draft (opens in a new tab)";
     case "zh-CN":
-      return "预测已保存草稿的纪录（在新标签页打开）";
+      return "预览已保存草稿的纪录（在新标签页打开）";
     case "en-XA":
       return (
-        "[" + "Þŕéđîçţ ŕéçöŕđš ƒöŕ šåṽéđ đŕåƒţ (öþéñš îñ å ñéŵ ţåƀ)" + "·····················]"
+        "[" + "Þŕéṽîéŵ ŕéçöŕđš ƒöŕ šåṽéđ đŕåƒţ (öþéñš îñ å ñéŵ ţåƀ)" + "·····················]"
       );
   }
 }
 
-/** Compared with currently approved builds. Approvals and changes to the rules can change this prediction. */
-export function predictionExplanation(locale: Locale = getLocale()): string {
+/** Compared with currently approved builds. Approvals and changes to the rules can change this preview. */
+export function recordPreviewExplanation(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Compared with currently approved builds. Approvals and changes to the rules can change this prediction.";
+      return "Compared with currently approved builds. Approvals and changes to the rules can change this preview.";
     case "zh-CN":
-      return "与当前已批准的作品比较。新作品获批或规则调整可能改变预测结果。";
+      return "与当前已批准的作品比较。新作品获批或规则调整可能改变预览结果。";
     case "en-XA":
       return (
         "[" +
-        "Çöɱþåŕéđ ŵîţĥ çûŕŕéñţļý åþþŕöṽéđ ƀûîļđš. Åþþŕöṽåļš åñđ çĥåñĝéš ţö ţĥé ŕûļéš çåñ çĥåñĝé ţĥîš þŕéđîçţîöñ." +
-        "··········································]"
+        "Çöɱþåŕéđ ŵîţĥ çûŕŕéñţļý åþþŕöṽéđ ƀûîļđš. Åþþŕöṽåļš åñđ çĥåñĝéš ţö ţĥé ŕûļéš çåñ çĥåñĝé ţĥîš þŕéṽîéŵ." +
+        "········································]"
       );
   }
 }
 
 /** Would hold */
-export function predictionHolds(locale: Locale = getLocale()): string {
+export function recordPreviewHolds(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Would hold";
@@ -4235,7 +4235,7 @@ export function predictionHolds(locale: Locale = getLocale()): string {
 }
 
 /** Would share */
-export function predictionShares(locale: Locale = getLocale()): string {
+export function recordPreviewShares(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Would share";
@@ -4247,7 +4247,7 @@ export function predictionShares(locale: Locale = getLocale()): string {
 }
 
 /** Would tie */
-export function predictionTies(locale: Locale = getLocale()): string {
+export function recordPreviewTies(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Would tie";
@@ -4259,7 +4259,7 @@ export function predictionTies(locale: Locale = getLocale()): string {
 }
 
 /** Would lose */
-export function predictionLoses(locale: Locale = getLocale()): string {
+export function recordPreviewLoses(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Would lose";
@@ -4271,7 +4271,7 @@ export function predictionLoses(locale: Locale = getLocale()): string {
 }
 
 /** Undecided */
-export function predictionUndecided(locale: Locale = getLocale()): string {
+export function recordPreviewUndecided(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Undecided";
@@ -4283,7 +4283,7 @@ export function predictionUndecided(locale: Locale = getLocale()): string {
 }
 
 /** No applicable record categories. */
-export function predictionNoCategories(locale: Locale = getLocale()): string {
+export function recordPreviewNoCategories(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "No applicable record categories.";
@@ -4295,7 +4295,7 @@ export function predictionNoCategories(locale: Locale = getLocale()): string {
 }
 
 /** Current record: */
-export function predictionCurrentHolder(locale: Locale = getLocale()): string {
+export function recordPreviewCurrentHolder(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Current record:";
@@ -5273,29 +5273,25 @@ export function recordSiblingLabel(
   }
 }
 
-/** Add { $fields } to predict every record. */
-export function predictionMissingFields(
+/** Add { $fields } to see every record. */
+export function recordPreviewMissingFields(
   args: { fields: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return "Add " + formatValue(locale, args.fields) + " to predict every record.";
+      return "Add " + formatValue(locale, args.fields) + " to see every record.";
     case "zh-CN":
-      return "补充" + formatValue(locale, args.fields) + "后即可预测全部纪录。";
+      return "补充" + formatValue(locale, args.fields) + "后即可查看全部纪录。";
     case "en-XA":
       return (
-        "[" +
-        "Åđđ " +
-        formatValue(locale, args.fields) +
-        " ţö þŕéđîçţ éṽéŕý ŕéçöŕđ." +
-        "············]"
+        "[" + "Åđđ " + formatValue(locale, args.fields) + " ţö šéé éṽéŕý ŕéçöŕđ." + "··········]"
       );
   }
 }
 
 /** This build needs: { $fact } */
-export function predictionMissingThis(
+export function recordPreviewMissingThis(
   args: { fact: string | number },
   locale: Locale = getLocale(),
 ): string {
@@ -5310,7 +5306,7 @@ export function predictionMissingThis(
 }
 
 /** { $build } needs: { $fact } */
-export function predictionMissingOther(
+export function recordPreviewMissingOther(
   args: { build: string | number; fact: string | number },
   locale: Locale = getLocale(),
 ): string {
@@ -5331,7 +5327,7 @@ export function predictionMissingOther(
 }
 
 /** { $holder } → { $candidate } */
-export function predictionDelta(
+export function recordPreviewDelta(
   args: { candidate: string | number; holder: string | number },
   locale: Locale = getLocale(),
 ): string {
@@ -5348,7 +5344,7 @@ export function predictionDelta(
 }
 
 /** { $amount } better */
-export function predictionBetter(
+export function recordPreviewBetter(
   args: { amount: string | number },
   locale: Locale = getLocale(),
 ): string {
@@ -5363,7 +5359,7 @@ export function predictionBetter(
 }
 
 /** { $amount } worse */
-export function predictionWorse(
+export function recordPreviewWorse(
   args: { amount: string | number },
   locale: Locale = getLocale(),
 ): string {
@@ -5378,7 +5374,7 @@ export function predictionWorse(
 }
 
 /** Equal */
-export function predictionEqual(locale: Locale = getLocale()): string {
+export function recordPreviewEqual(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Equal";
@@ -5771,7 +5767,7 @@ export function storyOrientationFlush(locale: Locale = getLocale()): string {
 }
 
 /** It matches the record on every measure but was completed later, so the record stands. */
-export function predictionTiesDescription(locale: Locale = getLocale()): string {
+export function recordPreviewTiesDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "It matches the record on every measure but was completed later, so the record stands.";
