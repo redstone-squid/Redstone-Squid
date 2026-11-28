@@ -38,6 +38,7 @@ const languages = PUBLIC_LOCALES.map((language) => ({
       name: `${LOCALES[locale].label} · ${m.navLanguage()}`,
       lang: locale,
       icon: Languages,
+      variant: "quiet",
     }}
     items={languages.map((language) => ({
       ...language,

@@ -19,12 +19,14 @@ const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
 ---
 
 {inFlow ? null : user === null ? (
-  <Button href={`${localizePath("/sign-in")}?redirect_to=${back}`}>{m.navSignIn()}</Button>
+  <Button variant="quiet" href={`${localizePath("/sign-in")}?redirect_to=${back}`}>
+    {m.navSignIn()}
+  </Button>
 ) : (
   <Menu
     nojs
     label={m.navAccount()}
-    trigger={{ label: user.display_name ?? m.navAccount(), icon: CircleUser }}
+    trigger={{ label: user.display_name ?? m.navAccount(), icon: CircleUser, variant: "quiet" }}
     items={[
       { label: m.accountDrafts(), href: localizePath("/drafts") },
       { label: m.accountBuilds(), href: localizePath("/me/builds") },

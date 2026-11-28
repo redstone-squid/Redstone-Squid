@@ -44,6 +44,7 @@
     </a>
     <nav aria-label={label} class="min-w-0 @4xl:flex-1 print:hidden">
       <Button
+        variant="quiet"
         class="@4xl:hidden"
         icon={MenuIcon}
         popovertarget={`${id}-links`}
@@ -57,7 +58,7 @@
         class={cn(
           floatingPanelClass,
           "dropdown-start max-h-[70dvh] min-w-56 overflow-auto p-1 @max-4xl:not-open:opacity-0",
-          "@4xl:popover-inline @4xl:flex @4xl:items-center @4xl:gap-6 @4xl:motion-safe:transition-none",
+          "@4xl:popover-inline @4xl:flex @4xl:items-center @4xl:gap-2 @4xl:motion-safe:transition-none",
         )}
       >
         {#each links as link (link.href)}
@@ -66,10 +67,8 @@
               href={link.href}
               aria-current={link.current === true ? "page" : undefined}
               class={cn(
-                "flex min-h-control-sm items-center rounded-xs px-3 py-2 text-base text-fg-muted no-underline hover:bg-surface-muted hover:text-fg",
-                "current:forced-highlight current:font-semibold current:text-fg",
-                "border-s-2 border-transparent current:border-accent",
-                "@4xl:min-h-0 @4xl:rounded-none @4xl:border-s-0 @4xl:border-b-2 @4xl:px-0 @4xl:hover:bg-transparent",
+                "flex min-h-control-sm items-center rounded-xs px-3 py-2 text-base text-fg-muted no-underline hover:bg-surface-muted hover:text-fg active:shadow-pressed @4xl:px-2",
+                "current:forced-highlight current:font-semibold current:text-fg current:underline",
               )}>{link.label}</a
             >
           </li>
