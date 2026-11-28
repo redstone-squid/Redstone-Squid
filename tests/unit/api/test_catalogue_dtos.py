@@ -76,6 +76,7 @@ async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
     }
     assert detail.status_code == listing.status_code == 200
     details = {**expected, "viewer": None, "description": None, "rules_anchor": None, "revision": definition.revision}
+    details["opposite_names"] = []
     assert detail.json() == details
     assert listing.json() == {"items": [expected], "total": 1, "next": None, "prev": None}
     schema = app.openapi_schema.to_schema()["components"]["schemas"]["TagDetail"]

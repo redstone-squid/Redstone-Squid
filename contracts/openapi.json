@@ -47239,6 +47239,13 @@
           "record_count": {
             "type": "integer"
           },
+          "opposite_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "Names for the absence of this tag, preferred title wording first."
+          },
           "description": {
             "oneOf": [
               {
@@ -47286,6 +47293,7 @@
           "kind",
           "name",
           "numeric_step",
+          "opposite_names",
           "query_name",
           "record_count",
           "record_operator",

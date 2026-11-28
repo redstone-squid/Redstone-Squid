@@ -158,6 +158,8 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
     normalized_name: Mapped[str] = mapped_column(Text, nullable=False, default="")
     description: Mapped[str | None] = mapped_column(Text, default=None)
+    opposite_names: Mapped[list[str]] = mapped_column(ARRAY(Text), default_factory=list, server_default=text("'{}'"))
+    """Names for the absence of this tag, with the preferred title wording first."""
     rules_anchor: Mapped[str | None] = mapped_column(Text, default=None)
     build_count: Mapped[int] = query_expression(literal(0))
     record_count: Mapped[int] = query_expression(literal(0))

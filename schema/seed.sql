@@ -117,6 +117,8 @@ where kind = 'Door' or restriction_type = 'component' or stable_key = 'flush'
     or (kind in ('Entrance', 'Extender', 'Utility') and stable_key in ('full_seamless', 'quart_seamless'))
     or (kind = 'Entrance' and stable_key = 'full_floor_hipster');
 
+update tag_definitions set opposite_names = ARRAY['Slimeful', 'Uses Slime'] where stable_key = 'no_slime_blocks';
+
 -- Common aliases for the example catalogue. The live catalogue
 -- uses separate catalogue data.
 with aliases (stable_key, alias) as (

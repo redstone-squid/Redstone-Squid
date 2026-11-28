@@ -63,6 +63,7 @@ class TagSummary(BaseModel):
 
 
 class TagDetail(TagSummary):
+    opposite_names: list[str] = Field(description="Names for the absence of this tag, preferred title wording first.")
     description: str | None
     rules_anchor: str | None
     revision: int

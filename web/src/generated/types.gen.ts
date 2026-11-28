@@ -3957,6 +3957,10 @@ export type TagDetail = {
     aliases: Array<string>;
     build_count: number;
     record_count: number;
+    /**
+     * Names for the absence of this tag, preferred title wording first.
+     */
+    opposite_names: Array<string>;
     description: string | null;
     rules_anchor: string | null;
     revision: number;
