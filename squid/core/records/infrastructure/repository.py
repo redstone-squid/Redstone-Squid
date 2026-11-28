@@ -91,6 +91,7 @@ from squid.core.records.models import (
     RecordHolder,
     RecordHolderHistory,
     RecordInputGeneration,
+    RecordLedgerEntry,
     RecordMember,
     RecordRecomputeQueueItem,
     RecordResult,
@@ -378,12 +379,13 @@ class PostgresRecordRepository:
             if record_ids
             else {}
         )
-        holders = await _holders_of(session, tuple(result.id for result in existing.values()))
+        holders = await _holder_snapshots_of(session, tuple(result.id for result in existing.values()))
         members = await _members_of(session, tuple(record_ids))
 
         now = Instant.now()
         changes: list[RecordChange] = []
         drift: list[RecordDriftRow] = []
+        ledger: list[RecordLedgerEntry] = []
         changed = retired = 0
         member_writes: list[dict[str, object]] = []
         member_deletes: list[tuple[UUID, int]] = []
@@ -393,7 +395,8 @@ class PostgresRecordRepository:
                 continue
             record.input_generation = batch.input_generation
             result = existing.get(record_id)
-            previous = holders.get(result.id, ()) if result is not None else ()
+            previous_snapshots = holders.get(result.id, {}) if result is not None else {}
+            previous = tuple(previous_snapshots)
             previous_members = members.get(record_id, frozenset())
             category = (record.version_id, record.category_key)
             expected = batch.expected is None or category in batch.expected
@@ -418,6 +421,16 @@ class PostgresRecordRepository:
                 record.retired_at = now
                 retired += 1
                 changes.append(RecordChange(record_id, RecordChangeKind.RETIRED, previous, ()))
+                ledger.append(
+                    RecordLedgerEntry(
+                        record_id=record_id,
+                        run_id=run.id,
+                        definition_id=result.definition_id,
+                        published_at=now,
+                        retired=True,
+                        holders=[],
+                    )
+                )
                 continue
 
             computed_record, definition = computed[record_id]
@@ -456,6 +469,8 @@ class PostgresRecordRepository:
                     )
                 )
             holder_ids = computed_record.resolution.holder_ids
+            # A new result always enters the ledger, since it ends a retirement or a gap in coverage.
+            enters_ledger = result is None
             if result is None:
                 result = RecordResult(
                     record_id=record_id, run_id=run.id, definition_id=definition.id, fingerprint=fingerprint
@@ -481,7 +496,18 @@ class PostgresRecordRepository:
             record.retired_at = None
             changed += 1
             await session.flush()
-            self._write_holders(session, result, computed_record)
+            published = self._write_holders(session, result, computed_record)
+            if enters_ledger or previous_snapshots != {h["build_id"]: h["metric_snapshot"] for h in published}:
+                ledger.append(
+                    RecordLedgerEntry(
+                        record_id=record_id,
+                        run_id=run.id,
+                        definition_id=definition.id,
+                        published_at=now,
+                        retired=False,
+                        holders=published,
+                    )
+                )
             await session.execute(delete(RecordHolderHistory).where(RecordHolderHistory.record_id == record_id))
             await self._write_history(session, record_id, definition.id, computed_record)
 
@@ -494,6 +520,7 @@ class PostgresRecordRepository:
                 insert(RecordMember).on_conflict_do_nothing().returning(RecordMember.build_id), member_writes
             )
         session.add_all(drift)
+        session.add_all(ledger)
         await session.flush()
         if changes:
             await publish_domain_event(
@@ -539,23 +566,30 @@ class PostgresRecordRepository:
         return {result.record_id: result for result, version_id, key in rows if (version_id, key) in categories}
 
     @staticmethod
-    def _write_holders(session: AsyncSession, result: RecordResult, computed: ComputedRecordResult) -> None:
+    def _write_holders(
+        session: AsyncSession, result: RecordResult, computed: ComputedRecordResult
+    ) -> list[dict[str, object]]:
+        """Add the result's holder rows and return them as ledger holders."""
         candidates_by_id = {candidate.build_id: candidate for candidate in computed.category.candidates}
         name = computed.title.catalogue_name
+        published: list[dict[str, object]] = []
         for build_id in computed.resolution.holder_ids:
             candidate = candidates_by_id[build_id]
+            snapshot = metric_snapshot(computed, candidate)
+            published.append({"build_id": build_id, "metric_snapshot": snapshot})
             session.add(
                 RecordHolder(
                     result_id=result.id,
                     build_id=build_id,
                     rank=1,
-                    metric_snapshot=metric_snapshot(computed, candidate),
+                    metric_snapshot=snapshot,
                     title=name.formal.first_line,
                     subtitle=name.formal.second_line,
                     completion_at=_holder_completion(computed, candidate),
                 )
             )
         session.add_all(RecordTiedBuild(result_id=result.id, build_id=id) for id in computed.resolution.tied_ids)
+        return published
 
     @staticmethod
     async def _write_history(
@@ -1517,6 +1551,23 @@ async def _holders_of(session: AsyncSession, result_ids: Sequence[int]) -> dict[
     for result_id, build_id in rows:
         holders[result_id].append(build_id)
     return {result_id: tuple(build_ids) for result_id, build_ids in holders.items()}
+
+
+async def _holder_snapshots_of(
+    session: AsyncSession, result_ids: Sequence[int]
+) -> dict[int, dict[int, dict[str, object]]]:
+    """Map each result to its holders' metric snapshots, in rank order."""
+    if not result_ids:
+        return {}
+    rows = await session.execute(
+        select(RecordHolder.result_id, RecordHolder.build_id, RecordHolder.metric_snapshot)
+        .where(RecordHolder.result_id.in_(result_ids))
+        .order_by(RecordHolder.result_id, RecordHolder.rank, RecordHolder.build_id)
+    )
+    holders: dict[int, dict[int, dict[str, object]]] = defaultdict(dict)
+    for result_id, build_id, snapshot in rows:
+        holders[result_id][build_id] = snapshot
+    return holders
 
 
 async def _members_of(session: AsyncSession, record_ids: Sequence[UUID]) -> dict[UUID, frozenset[int]]:

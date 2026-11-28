@@ -91,5 +91,9 @@ Fastest, Smallest, Fastest Smallest, and Smallest Fastest. Its UUID, `record_id`
 changes. All-time records include every qualifying version. Up-to-date records are scoped to a Minecraft version.
 
 A `RecordDefinition` stores the record name and tags under a `RulesRevision`. A `ComputationRun` produces
-`RecordResult` rows, with zero or more `RecordHolder` rows and a separate holder history. The public detail URL
-takes the stable `record_id` and reads the active result. Pagination uses the calculation's `result_id`.
+`RecordResult` rows, with zero or more `RecordHolder` rows. The public detail URL takes the stable `record_id` and
+reads the active result. Pagination uses the calculation's `result_id`.
+
+Records keep two timelines. Holder history (`title_holder_history`) replays today's catalogue by completion date and is
+rewritten on every publication. The ledger (`title_ledger`) is append-only and keeps what Squid actually published:
+the holders and measurements, the definition they were published under, and retirements.

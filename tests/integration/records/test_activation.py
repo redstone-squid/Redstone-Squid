@@ -3,9 +3,13 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from itertools import pairwise
+from typing import cast
 
 import anyio
-from sqlalchemy import select, update
+import pytest
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 from whenever import Instant
@@ -35,6 +39,7 @@ from squid.core.records.models import (
     RecordDefinition,
     RecordDefinitionTag,
     RecordHolderHistory,
+    RecordLedgerEntry,
     RecordResult,
     RulesRevision,
 )
@@ -221,6 +226,53 @@ async def test_retirement_keeps_history_and_revival_keeps_the_record(
     assert revived.result_id is not None
     assert prior.memberships == {build_id: batch.categories for build_id in build_ids}
     assert [change[0][0] for change in _changes(await _events(sessions))] == ["appeared", "retired", "revived"]
+
+
+async def test_ledger_keeps_each_published_state_and_rejects_rewrites(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    build_ids = await _doors(sessions, 2)
+    records = partial(SqlAlchemyUnitOfWork, sessions)
+    batch = _batch(await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True), build_ids)
+    first, last = build_ids
+    publish = partial(transact, records, commit=True)
+
+    await publish(lambda uow: uow.records.publish(batch))
+    # A new title with the same holders and measurements is not a new ledger state.
+    renamed = replace(batch.records[0], title=formatted_title("Renamed door"))
+    await publish(lambda uow: uow.records.publish(_with_records(replace(batch, input_generation=2), (renamed,))))
+    # The holder improving its own build changes the published measurement.
+    category = renamed.category
+    improved = replace(
+        renamed,
+        category=replace(
+            category, candidates=(category.candidates[0], replace(category.candidates[1], fixed_volume=5))
+        ),
+    )
+    await publish(lambda uow: uow.records.publish(_with_records(replace(batch, input_generation=3), (improved,))))
+    moved = replace(improved, resolution=RecordResolution(holder_ids=(first,)))
+    await publish(lambda uow: uow.records.publish(_with_records(replace(batch, input_generation=4), (moved,))))
+    await publish(lambda uow: uow.records.publish(replace(batch, records=(), input_generation=5)))
+    await publish(lambda uow: uow.records.publish(_with_records(replace(batch, input_generation=6), (moved,))))
+
+    async with sessions() as session:
+        entries = (await session.scalars(select(RecordLedgerEntry).order_by(RecordLedgerEntry.id))).all()
+    assert [(entry.retired, [holder["build_id"] for holder in entry.holders]) for entry in entries] == [
+        (False, [last]),
+        (False, [last]),
+        (False, [first]),
+        (True, []),
+        (False, [first]),
+    ]
+    assert [cast(dict[str, object], entry.holders[0]["metric_snapshot"])["volume"] for entry in entries[:2]] == [19, 5]
+    assert len({entry.run_id for entry in entries}) == len(entries)
+    assert all(a.published_at < b.published_at for a, b in pairwise(entries))
+
+    for statement in (update(RecordLedgerEntry).values(retired=False), delete(RecordLedgerEntry)):
+        async with sessions() as session:
+            with pytest.raises(DBAPIError, match="append-only"):
+                await session.execute(statement)
 
 
 async def test_an_older_generation_cannot_replace_a_newer_publication(

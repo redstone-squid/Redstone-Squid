@@ -11,7 +11,8 @@ competes for, updated in place while the record lives. RecordHolder stores each
 holder and RecordTiedBuild each build tied with them. RecordMember indexes every
 build in a live record's category, so a build change can find the records it
 used to affect. RecordHolderHistory keeps reconstructed holder periods per
-record, and survives the record's retirement.
+record, and survives the record's retirement. RecordLedgerEntry is the
+append-only log of what was actually published.
 
 ComputationRun logs one published batch. RecordDrift stores differences that a
 backstop recompute found but no queued change explained.
@@ -474,6 +475,51 @@ class RecordHolderHistory(Base, kw_only=True):
     held_from: Mapped[Instant] = mapped_column(InstantUTC(), nullable=False)
     held_until: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     metric_snapshot: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+
+
+class RecordLedgerEntry(Base, kw_only=True):
+    """What Squid published for a record from `published_at` until the record's next entry.
+
+    Unlike RecordHolderHistory, entries are never rewritten: they keep the
+    holders and measurements as published, even after later edits or rules
+    changes would compute something else. A publication appends an entry when a
+    record appears, retires, or revives, or when its holders or their
+    measurements change. Records published before the ledger existed start with
+    their result at that time; retired ones start at their next revival.
+    """
+
+    __tablename__ = "title_ledger"
+    __table_args__ = (
+        Index("title_ledger_title_published_idx", "title_id", "published_at"),
+        Index("title_ledger_run_idx", "run_id"),
+        Index("title_ledger_definition_idx", "definition_id"),
+        CheckConstraint("NOT retired OR holders = '[]'::jsonb", name="title_ledger_retired_holders_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    record_id: Mapped[uuid.UUID] = mapped_column(
+        "title_id",
+        UUID(as_uuid=True),
+        ForeignKey("record_titles.public_id", name="title_ledger_title_id_fkey", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    run_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("record_computation_runs.id", name="title_ledger_run_id_fkey", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    definition_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("title_definitions.id", name="title_ledger_definition_id_fkey", ondelete="RESTRICT"),
+        nullable=False,
+        comment="The wording and rules the entry was published under; a retirement keeps the last one.",
+    )
+    published_at: Mapped[Instant] = mapped_column(InstantUTC(), nullable=False)
+    retired: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    # No foreign key to builds: the ledger outlives deleted builds.
+    holders: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, comment="Holders as objects with build_id and metric_snapshot."
+    )
 
 
 class RecordDrift(Base, kw_only=True):
