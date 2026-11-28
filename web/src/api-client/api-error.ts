@@ -1,17 +1,22 @@
 import type { FieldErrorCode, ValidationIssue } from "@/generated/types.gen";
-import { z } from "zod";
+// The mini build keeps every island that reports API errors about 25 KiB lighter.
+import * as z from "zod/mini";
+
+// The site's CSP forbids eval, so skip zod's `new Function` probe, which browsers report as a
+// violation even though zod catches it.
+z.config({ jitless: true });
 
 // An RFC 9457 error body. Validated rather than taken from the generated types because error
 // responses are untrusted, and `code` stays a string so a newer API can add codes.
 const problemDetail = z.object({
   title: z.string(),
-  status: z.int().min(100).max(599),
-  type: z.string().optional(),
-  detail: z.string().nullish(),
-  instance: z.string().nullish(),
-  code: z.string().nullish(),
-  resource: z.string().nullish(),
-  context: z.record(z.string(), z.unknown()).nullish(),
+  status: z.int().check(z.gte(100), z.lte(599)),
+  type: z.optional(z.string()),
+  detail: z.nullish(z.string()),
+  instance: z.nullish(z.string()),
+  code: z.nullish(z.string()),
+  resource: z.nullish(z.string()),
+  context: z.nullish(z.record(z.string(), z.unknown())),
 });
 export type ApiProblemDetail = z.infer<typeof problemDetail>;
 

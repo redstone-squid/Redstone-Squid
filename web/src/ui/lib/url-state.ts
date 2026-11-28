@@ -1,6 +1,10 @@
 import { isEqual } from "es-toolkit";
 import { z } from "zod";
 
+// The site's CSP forbids eval, so skip zod's `new Function` probe, which browsers report as a
+// violation even though zod catches it.
+z.config({ jitless: true });
+
 /**
  * A listing's query-string state. Give every field a `.catch(default)`, so an invalid or
  * missing value falls back instead of failing, and so parsing nothing yields the defaults:
