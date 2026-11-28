@@ -2,6 +2,8 @@
 
 from squid.core.search.domain import (
     BooleanExpression,
+    BooleanOperator,
+    ComparisonOperator,
     FieldExpression,
     NotExpression,
     PresenceExpression,
@@ -10,7 +12,7 @@ from squid.core.search.domain import (
     TextExpression,
     TextMatch,
 )
-from squid.core.search.domain.text import close_distance, terms
+from squid.core.search.domain.text import close_distance, normalize_text, terms
 
 
 def positive_text_expressions(query: SearchQuery) -> tuple[TextExpression | FieldExpression, ...]:
@@ -59,6 +61,23 @@ def close_match_terms(query: SearchQuery) -> frozenset[str]:
         value = expression.value if isinstance(expression, TextExpression) else str(expression.value)
         found.update(term for term in terms(value) if close_distance(term))
     return frozenset(found)
+
+
+def required_keywords(query: SearchQuery) -> frozenset[tuple[str, str]]:
+    """Return exact text filters shared by every branch, keyed like indexed search evidence."""
+
+    def visit(expression: QueryExpression | None) -> frozenset[tuple[str, str]]:
+        if isinstance(expression, BooleanExpression):
+            branches = [visit(operand) for operand in expression.operands]
+            first, *rest = branches
+            return first.union(*rest) if expression.operator is BooleanOperator.AND else first.intersection(*rest)
+        if isinstance(expression, FieldExpression) and expression.operator is ComparisonOperator.EQUAL:
+            storage, value = expression.stored()
+            if expression.field.text_match is TextMatch.KEYWORD and isinstance(value, str):
+                return frozenset({(storage, normalize_text(value))})
+        return frozenset()
+
+    return visit(query.expression)
 
 
 def mentions_field(query: SearchQuery, name: str) -> bool:

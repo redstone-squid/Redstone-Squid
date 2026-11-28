@@ -19,6 +19,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.records.domain.models import RecordCriterion, VersionScope
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
+from squid.core.search.application.query_analysis import required_keywords
 from squid.core.search.application.results import (
     BuildSearchHit,
     MetadataSearchHit,
@@ -35,7 +36,8 @@ from squid.core.search.domain import (
     SearchText,
 )
 from squid.core.search.domain.query import RecordQuery
-from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
+from squid.core.search.domain.text import normalize_text
+from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES, VOCABULARY
 from squid_i18n import Text, md_tr, strong
 from squid_reactivity import untracked
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -389,12 +391,15 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
                 if criteria and len(criteria) == 1:
                     common_criterion = next(iter(criteria))
                     title += " · " + RECORD_CRITERIA[common_criterion]
+        shared_filters = required_keywords(request.parsed_query or page.query)
         self._browser = sp.Browser(
             self._source,
             key="search",
             identity=_hit_identity,
             label=lambda hit: _result_label(hit, request),
-            summary=lambda hit: _result_description(hit, request, common_criterion=common_criterion),
+            summary=lambda hit: _result_description(
+                hit, request, common_criterion=common_criterion, shared_filters=shared_filters
+            ),
             detail=self._detail,
             overview=self._overview,
             fetch_size=request.page_size,
@@ -600,14 +605,18 @@ def _title(hit: BuildSearchHit | MetadataSearchHit) -> Text:
     return _highlighted(hit.evidence.highlight(hit.title, "title"))
 
 
-def _match_note(hit: SearchHit) -> Text | None:
+def _match_note(hit: SearchHit, shared_filters: frozenset[tuple[str, str]]) -> Text | None:
     """Say where a hit matched when its heading does not show it, and mark close spellings.
 
     A holder match is always named, because a record found through its holder's build
     title must not read as a restriction of the record itself.
     """
     evidence = hit.evidence
-    shown = [match for match in evidence.matches if match.spans]
+    shown = [
+        match
+        for match in evidence.matches
+        if match.spans and (match.field, normalize_text(match.text)) not in shared_filters
+    ]
     if isinstance(hit, RecordSearchHit) and hit.catalogue_name.inline.casefold().startswith(
         RECORD_CRITERIA[RecordCriterion(hit.criterion)].resolve().casefold()
     ):
@@ -621,7 +630,10 @@ def _match_note(hit: SearchHit) -> Text | None:
         other := next((match for match in shown if match.field not in _HEADING_FIELDS), None)
     ):
         label = DEFAULT_FIELD_REGISTRY.display_name(other.field)
-        note = Text(t"↳ {label}: {_excerpt(other)}")
+        field = DEFAULT_FIELD_REGISTRY.stored(other.field)
+        choices = VOCABULARY.get(field.vocabulary, {}) if field and field.vocabulary else {}
+        value = strong(choices[other.text]) if other.text in choices else _excerpt(other)
+        note = Text(t"↳ {label}: {value}")
     if evidence.close:
         close = tr(t"search-close-match = close spelling")
         note = Text(t"{note} · {close}") if note is not None else Text(t"↳ {close}")
@@ -688,7 +700,11 @@ def _highlighted(value: SearchText) -> Text:
 
 
 def _result_description(
-    hit: SearchHit, request: SearchRequest, *, common_criterion: RecordCriterion | None = None
+    hit: SearchHit,
+    request: SearchRequest,
+    *,
+    common_criterion: RecordCriterion | None = None,
+    shared_filters: frozenset[tuple[str, str]] = frozenset(),
 ) -> sl.TextLike:
     """Describe a result with the same rows as the catalogue, with matched words in bold."""
     if isinstance(hit, BuildSearchHit):
@@ -698,7 +714,7 @@ def _result_description(
             extra = len(hit.records) - 1
             return record + f" (+{extra}) · #{hit.source_id}" if extra else record + f" · #{hit.source_id}"
         build = build_row(hit.source_id, _title(hit), hit.dimensions)
-        note = _match_note(hit)
+        note = _match_note(hit, shared_filters)
         if not request.group_by_build:
             return Text.join("\n", (build, note)) if note is not None else build
         others = hit.records
@@ -713,7 +729,7 @@ def _result_description(
             count = len(others) - 2
             lines.append(tr(t"search-grouped-more-records = +{count} more records"))
         return Text.join("\n", lines)
-    note = _match_note(hit)
+    note = _match_note(hit, shared_filters)
     if isinstance(hit, RecordSearchHit):
         return Text.join(
             "\n", (_record_line(hit, common_criterion), record_result_line(hit), *((note,) if note is not None else ()))
