@@ -1972,15 +1972,15 @@ export function recordsClearFilters(locale: Locale = getLocale()): string {
   }
 }
 
-/** Recently broken */
+/** Recent record changes */
 export function recordsRecentChanges(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Recently broken";
+      return "Recent record changes";
     case "zh-CN":
-      return "最近打破";
+      return "最近的纪录变动";
     case "en-XA":
-      return "[" + "Ŕéçéñţļý ƀŕöķéñ" + "······]";
+      return "[" + "Ŕéçéñţ ŕéçöŕđ çĥåñĝéš" + "·········]";
   }
 }
 
@@ -1993,6 +1993,30 @@ export function recordsChangeReplacing(locale: Locale = getLocale()): string {
       return "取代";
     case "en-XA":
       return "[" + "ŕéþļåçîñĝ" + "····]";
+  }
+}
+
+/** tying with */
+export function recordsChangeTying(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "tying with";
+    case "zh-CN":
+      return "并列于";
+    case "en-XA":
+      return "[" + "ţýîñĝ ŵîţĥ" + "····]";
+  }
+}
+
+/** new record */
+export function recordsChangeNew(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "new record";
+    case "zh-CN":
+      return "新纪录";
+    case "en-XA":
+      return "[" + "ñéŵ ŕéçöŕđ" + "····]";
   }
 }
 

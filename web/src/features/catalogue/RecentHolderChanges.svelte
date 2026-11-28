@@ -11,11 +11,30 @@
   import { holderBuild, recordHref, recordMeasurements } from "./presentation";
 
   /**
-   * Records that recently changed hands: the record, its new and previous holders, and the
-   * deciding value on each side as published. Holders that are no longer public are left out.
+   * Records that recently gained holders: the record, its new holders, the holders they tied
+   * with or replaced, and the deciding value on each side as published. Holders that are no
+   * longer public are left out.
    */
   type Props = { changes: RecordHolderChange[] };
   let { changes }: Props = $props();
+
+  const relation = {
+    new: m.recordsChangeNew,
+    tied: m.recordsChangeTying,
+    broken: m.recordsChangeReplacing,
+  } satisfies Record<RecordHolderChange["kind"], unknown>;
+
+  /** The holders the change added, and the ones it tied with or replaced. */
+  const holderSides = (change: RecordHolderChange) => {
+    const before = new Set(change.previous_holder_build_ids);
+    return {
+      added: change.holders.filter((holder) => !before.has(holder.build_id)),
+      others:
+        change.kind === "tied"
+          ? change.holders.filter((holder) => before.has(holder.build_id))
+          : change.previous_holders,
+    };
+  };
 
   const value = (change: RecordHolderChange) => {
     const now = recordMeasurements(change)[0]?.value;
@@ -38,15 +57,14 @@
           <span>{m.catalogueDate({ date: change.published_at })}</span>
         {/snippet}
         <Layout pattern="cluster" gap="xs" align="center">
-          {#each change.holders as holder (holder.build_id)}
+          {@const sides = holderSides(change)}
+          {#each sides.added as holder (holder.build_id)}
             <BuildMention build={holderBuild(holder)} />
           {/each}
-          {#if change.previous_holders.length > 0}
-            <Text as="span" size="sm" tone="muted">{m.recordsChangeReplacing()}</Text>
-            {#each change.previous_holders as holder (holder.build_id)}
-              <BuildMention build={holderBuild(holder)} />
-            {/each}
-          {/if}
+          <Text as="span" size="sm" tone="muted">{relation[change.kind]()}</Text>
+          {#each sides.others as holder (holder.build_id)}
+            <BuildMention build={holderBuild(holder)} />
+          {/each}
         </Layout>
       </ListItem>
     {/each}

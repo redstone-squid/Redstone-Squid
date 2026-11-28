@@ -5374,19 +5374,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -5734,19 +5734,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -17392,7 +17392,7 @@
           "records"
         ],
         "summary": "ListHolderChanges",
-        "description": "List the latest changes of live records' holders in one version scope, newest first.\n\nA change is a publication whose holders differ from the record's previous ones, with\nboth sides' first-holder measurements as published. Holders that are no longer public\nare left out of the summaries but keep their IDs.",
+        "description": "List the latest changes of live records' holders in one version scope, newest first.\n\nA change is a publication that adds a holder: a new record, a tie, or a broken record,\nas `kind` says. It carries both sides' first-holder measurements as published; a new\nrecord has no previous side. Holders that are no longer public are left out of the\nsummaries but keep their IDs.",
         "operationId": "records_changes",
         "parameters": [
           {
@@ -44631,6 +44631,9 @@
             },
             "type": "array",
             "default": []
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RecordHolderChangeKind"
           }
         },
         "type": "object",
@@ -44639,11 +44642,22 @@
           "catalogue_name",
           "criterion",
           "holder_build_ids",
+          "kind",
           "previous_holder_build_ids",
           "published_at",
           "record_id"
         ],
         "title": "RecordHolderChange"
+      },
+      "RecordHolderChangeKind": {
+        "type": "string",
+        "enum": [
+          "new",
+          "tied",
+          "broken"
+        ],
+        "title": "RecordHolderChangeKind",
+        "description": "What a holder change did.\n\n`new` is a record gaining its first holders, or regaining holders after it retired.\n`tied` adds holders beside at least one previous holder. `broken` replaces every\nprevious holder.\n"
       },
       "RecordHolderPeriod": {
         "properties": {

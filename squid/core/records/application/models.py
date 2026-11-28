@@ -373,12 +373,26 @@ class RecordHolderPeriod:
     holders: tuple[RecordHolderSummary, ...] = ()
 
 
+class RecordHolderChangeKind(StrEnum):
+    """What a holder change did.
+
+    `new` is a record gaining its first holders, or regaining holders after it retired.
+    `tied` adds holders beside at least one previous holder. `broken` replaces every
+    previous holder.
+    """
+
+    NEW = "new"
+    TIED = "tied"
+    BROKEN = "broken"
+
+
 @dataclass(frozen=True, slots=True)
 class RecordHolderChange:
     """A published change of a live record's holders, as the ledger recorded it.
 
     `metrics` and `previous_metrics` are the first holder's measurements as published on
-    each side. `holders` and `previous_holders` summarize the builds that are still public.
+    each side; a new record has no previous side. `holders` and `previous_holders`
+    summarize the builds that are still public.
     """
 
     record_id: int
@@ -392,6 +406,16 @@ class RecordHolderChange:
     previous_metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     holders: tuple[RecordHolderSummary, ...] = ()
     previous_holders: tuple[RecordHolderSummary, ...] = ()
+    kind: RecordHolderChangeKind = field(init=False)
+
+    def __post_init__(self) -> None:
+        if not self.previous_holder_build_ids:
+            kind = RecordHolderChangeKind.NEW
+        elif set(self.previous_holder_build_ids) & set(self.holder_build_ids):
+            kind = RecordHolderChangeKind.TIED
+        else:
+            kind = RecordHolderChangeKind.BROKEN
+        object.__setattr__(self, "kind", kind)
 
     def with_builds(self, builds: Mapping[int, PublicBuildSummary]) -> Self:
         def summaries(ids: tuple[int, ...]) -> tuple[RecordHolderSummary, ...]:

@@ -41,6 +41,7 @@ from squid.core.records.application.models import (
     RecordDrift,
     RecordGap,
     RecordHolderChange,
+    RecordHolderChangeKind,
     RecordHolderPeriod,
     RecordLedgerState,
     RecordListFilters,
@@ -727,6 +728,32 @@ async def test_holder_changes_summarize_public_holders_on_both_sides() -> None:
     # Build 40 is no longer public, so only its ID remains.
     assert [holder.build_id for holder in change.previous_holders] == [41]
     assert builds.requests == [(42, 41, 40)]
+
+
+@pytest.mark.parametrize(
+    ("previous", "holders", "kind"),
+    [
+        ((), (42,), RecordHolderChangeKind.NEW),
+        ((41,), (41, 42), RecordHolderChangeKind.TIED),
+        ((41, 40), (41, 42), RecordHolderChangeKind.TIED),
+        ((41, 40), (42,), RecordHolderChangeKind.BROKEN),
+    ],
+)
+def test_holder_change_kind_compares_holders(
+    previous: tuple[int, ...], holders: tuple[int, ...], kind: RecordHolderChangeKind
+) -> None:
+    change = RecordHolderChange(
+        record_id=2222,
+        catalogue_name=catalogue_name("Fastest 2x3 door"),
+        criterion=RecordCriterion.FASTEST,
+        build_kind=BuildKind.DOOR,
+        published_at=datetime(2026, 9, 1, tzinfo=UTC),
+        holder_build_ids=holders,
+        previous_holder_build_ids=previous,
+    )
+
+    assert change.kind is kind
+    assert change.with_builds({}).kind is kind
 
 
 @pytest.mark.asyncio

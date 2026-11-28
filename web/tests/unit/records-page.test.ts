@@ -78,6 +78,7 @@ describe("records page", () => {
           published_at: "2026-09-01T00:00:00Z",
           holder_build_ids: [2],
           previous_holder_build_ids: [1],
+          kind: "broken",
           metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
           previous_metrics: { opening_time: { value: 10, unit: "game_ticks", display: "10 gt" } },
           holders: [],
@@ -104,6 +105,7 @@ describe("records page", () => {
     expect(
       within(recent).getByText(m.recordsChangeValue({ value: "8 gt", previous: "10 gt" })),
     ).toBeVisible();
+    expect(within(recent).getByText(m.recordsChangeReplacing())).toBeVisible();
     expect(screen.getByText(m.recordsNoMatch())).toBeVisible();
     expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
       "href",

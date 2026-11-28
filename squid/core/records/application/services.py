@@ -749,7 +749,7 @@ class PublicRecordQueryService:
         limit: int = 5,
         context: ActingContext,
     ) -> tuple[RecordHolderChange, ...]:
-        """Return the latest holder changes of live records in a version scope, newest first."""
+        """Return the latest new, tied, or broken records in a version scope, newest first."""
         async with self._uow_factory() as uow:
             changes = await uow.records.list_holder_changes(
                 filters=replace(filters, version_scopes=(version_scope,)), limit=limit

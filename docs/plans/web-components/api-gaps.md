@@ -13,7 +13,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 
 ### Records
 
-64. **Recent record changes (P1).** "Latest record changes" needs each change's kind (broken, tied, new record), new and previous holders, and when it was published, from the record ledger (`list_ledger`). The `recently_changed` sort alone cannot tell a broken record from a tie.
 66. **Follow doors by size (P7).** `RecordSubscriptionFilter` has no door size, so "follow 3x3 doors" cannot be stored.
 67. **Link records to range queries (P7, P8).** A door record should expose its range query ID, or enough category fields (types, restrictions) to look one up. `records/ranges/door` filters only by orientation, height and depth.
 
@@ -92,6 +91,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 15. **Range discovery and labels.** `GET /v1/records/ranges/door?orientation&height&depth` pages registered queries newest first with `published_at`. Registrations, publications and live results carry `labels: {types: [{id, name, slug}], restrictions: [{id, name, slug, operator, value}], version}`; `operator` and `value` are null for plain restrictions. Publications and live results carry `holders` for every build that holds a region, so the chart looks them up by ID.
 16. **Door options come from the form option sources.** `GET /v1/submissions/form/options/{source}` is anonymous: `approved_patterns` for types, `approved_restrictions` and `approved_source_versions`; orientations come from the form manifest. P9 uses these, so no new endpoint is needed.
 63. **Record categories (P7).** `GET /v1/records/categories` pages categories in one `version_scope` (default all-time), each with its current records in criterion order and a name without the criterion term. It takes the record list's kind, criterion and tag filters plus `door_size`. `choices` counts categories per kind and per door size, each ignoring its own filter, and lists the criteria present.
+64. **Recent record changes (P1).** `GET /v1/records/changes` lists the latest ledger entries that added a holder, newest first, with the category listing's scope, kind, tag and door size filters. Each has a `kind` (`new`, `tied` or `broken`), new and previous holders, and both sides' first-holder metrics as published. Records published before the ledger existed start as `new` at their last change.
 
 ### Search
 

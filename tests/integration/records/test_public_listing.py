@@ -13,7 +13,12 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import DoorBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
-from squid.core.records.application.models import RecordListFilters, RecordListSort, RecordStatus
+from squid.core.records.application.models import (
+    RecordHolderChangeKind,
+    RecordListFilters,
+    RecordListSort,
+    RecordStatus,
+)
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -133,7 +138,10 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             (RecordCriterion.FIRST, VersionScope.ALL_TIME),
         }
         assert all("2x2" in sibling.catalogue_name.formal.first_line for sibling in siblings)
-        assert await records.list_holder_changes(filters=all_time, limit=5) == ()
+        appeared = await records.list_holder_changes(filters=all_time, limit=5)
+        assert appeared
+        assert {change.kind for change in appeared} == {RecordHolderChangeKind.NEW}
+        assert all(change.previous_holder_build_ids == () for change in appeared)
 
     async with build_edit_session(sessions) as session:
         faster = door(2, 2022)
@@ -151,6 +159,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
     async with factory() as uow:
         changes = await uow.records.list_holder_changes(filters=all_time, limit=10)
     fastest = next(change for change in changes if change.criterion is RecordCriterion.FASTEST)
+    assert fastest.kind is RecordHolderChangeKind.BROKEN
     assert (fastest.previous_holder_build_ids, fastest.holder_build_ids) == ((small_id,), (faster_id,))
     assert (fastest.previous_metrics["opening_time"].value, fastest.metrics["opening_time"].value) == (10, 5)
     assert all(change.holder_build_ids != change.previous_holder_build_ids for change in changes)

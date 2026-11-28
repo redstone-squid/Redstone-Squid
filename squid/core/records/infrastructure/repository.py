@@ -900,9 +900,10 @@ class PostgresRecordRepository:
     ) -> tuple[RecordHolderChange, ...]:
         """Return the latest holder changes of live records, newest first.
 
-        An entry counts when its holder set differs from the record's previous entry and that
-        entry was live with holders, so appearances, revivals, and new measurements of the same
-        holders are left out.
+        An entry counts when it adds a holder the record's previous entry didn't have. A record's
+        first entry, or its first after a retirement, counts as new. So do the first entries of
+        records published before the ledger existed, though they hold whatever result was current.
+        Lost holders and new measurements of the same holders are left out.
         """
         entry = RecordLedgerEntry
         window = {"partition_by": entry.record_id, "order_by": (entry.published_at, entry.id)}
@@ -910,7 +911,6 @@ class PostgresRecordRepository:
             select(
                 entry.id,
                 func.lag(entry.holders).over(**window).label("holders"),
-                func.lag(entry.retired).over(**window).label("retired"),
             )
             .join(Record, Record.id == entry.record_id)
             .where(Record.retired_at.is_(None))
@@ -927,10 +927,12 @@ class PostgresRecordRepository:
             .join(RecordResult, RecordResult.record_id == Record.id)
             .options(selectinload(RecordDefinition.record))
             .where(
-                not_(entry.retired),
-                previous.c.retired.is_(False),
-                func.jsonb_array_length(previous.c.holders) > 0,
-                not_(and_(holder_ids.op("@>")(previous_ids), previous_ids.op("@>")(holder_ids))),
+                func.jsonb_array_length(entry.holders) > 0,
+                # A missing or retired previous entry has no holders, so the record is new.
+                or_(
+                    func.coalesce(func.jsonb_array_length(previous.c.holders), 0) == 0,
+                    not_(previous_ids.op("@>")(holder_ids)),
+                ),
             )
             .order_by(entry.published_at.desc(), entry.id.desc())
             .limit(limit)
@@ -938,6 +940,7 @@ class PostgresRecordRepository:
         rows = await self._session().execute(await self._filtered(statement, filters))
         changes: list[RecordHolderChange] = []
         for change, definition, previous_holders in rows:
+            previous_holders = previous_holders or []
             kind = definition.record.build_kind
             changes.append(
                 RecordHolderChange(
@@ -951,7 +954,9 @@ class PostgresRecordRepository:
                     metrics=holder_metrics(kind, cast(dict[str, object], change.holders[0]["metric_snapshot"])),
                     previous_metrics=holder_metrics(
                         kind, cast(dict[str, object], previous_holders[0]["metric_snapshot"])
-                    ),
+                    )
+                    if previous_holders
+                    else {},
                 )
             )
         return tuple(changes)

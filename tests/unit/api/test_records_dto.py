@@ -161,6 +161,7 @@ async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:
 
     assert response.status_code == 200
     (item,) = response.json()
+    assert item["kind"] == "broken"
     assert (item["holder_build_ids"], item["previous_holder_build_ids"]) == ([42], [41])
     assert [holder["build_id"] for holder in item["holders"]] == [42]
     assert item["previous_holders"] == []

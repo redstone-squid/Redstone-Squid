@@ -3032,7 +3032,20 @@ export type RecordHolderChange = {
     };
     holders?: Array<RecordHolderSummary>;
     previous_holders?: Array<RecordHolderSummary>;
+    kind: RecordHolderChangeKind;
 };
+
+/**
+ * RecordHolderChangeKind
+ *
+ * What a holder change did.
+ *
+ * `new` is a record gaining its first holders, or regaining holders after it retired.
+ * `tied` adds holders beside at least one previous holder. `broken` replaces every
+ * previous holder.
+ *
+ */
+export type RecordHolderChangeKind = 'new' | 'tied' | 'broken';
 
 /**
  * RecordHolderPeriod

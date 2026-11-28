@@ -248,9 +248,10 @@ async def list_holder_changes(
 ) -> list[RecordHolderChange]:
     """List the latest changes of live records' holders in one version scope, newest first.
 
-    A change is a publication whose holders differ from the record's previous ones, with
-    both sides' first-holder measurements as published. Holders that are no longer public
-    are left out of the summaries but keep their IDs.
+    A change is a publication that adds a holder: a new record, a tie, or a broken record,
+    as `kind` says. It carries both sides' first-holder measurements as published; a new
+    record has no previous side. Holders that are no longer public are left out of the
+    summaries but keep their IDs.
     """
     filters = RecordListFilters(
         build_kinds=tuple(dict.fromkeys(build_kind or ())),

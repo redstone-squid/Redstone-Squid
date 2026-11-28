@@ -316,6 +316,7 @@ function holderChanges(url: URL): RecordHolderChange[] {
       published_at: frozenDate,
       holder_build_ids: [1],
       previous_holder_build_ids: [3],
+      kind: "broken",
       metrics: door.metrics,
       previous_metrics: { opening_time: { value: 15, unit: "game_ticks", display: "15 gt" } },
       holders: door.holders,
