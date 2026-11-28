@@ -4,6 +4,7 @@ import ipaddress
 import re
 import socket
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 
 import aiohttp
@@ -14,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from yarl import URL
 
-from squid.core.media.application.image_mirrors import MirrorClaim
+from squid.core.media.application.image_mirrors import ImageHostRateLimited, MirrorClaim
 from squid.discord_rest import RestOnlyClient
 
 MAX_PAGE_BYTES = 1024 * 1024
@@ -65,6 +66,8 @@ async def fetch_image(source: str, path: Path) -> None:
                     if response.status in {301, 302, 303, 307, 308} and "Location" in response.headers:
                         url = url.join(URL(response.headers["Location"]))
                         continue
+                    if response.status == 429:
+                        raise ImageHostRateLimited(response.headers.get("Retry-After"))
                     if response.status != 200:
                         msg = "Image request failed"
                         raise ValueError(msg)
@@ -149,6 +152,7 @@ class BuildImageSourceFetcher:
         msg = "Discord source message has no matching accessible attachment"
         raise ValueError(msg)
 
+
 class PostgresImageMirrorRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
@@ -164,6 +168,10 @@ class PostgresImageMirrorRepository:
             LEFT JOIN build_image_mirrors m USING (build_id,url)
             WHERE l.media_type='image' AND (m.id IS NULL OR
                 (m.content IS NULL AND m.attempts<3 AND m.retry_at<=now()))
+            AND NOT EXISTS (
+                SELECT FROM image_mirror_host_cooldowns c
+                WHERE c.host=lower(split_part(l.url,'/',3)) AND c.retry_at>now()
+            )
             ORDER BY l.build_id DESC LIMIT 1
             ON CONFLICT (build_id,url) DO UPDATE SET attempts=build_image_mirrors.attempts+1,
                 retry_at=now()+interval '10 minutes'
@@ -173,6 +181,23 @@ class PostgresImageMirrorRepository:
             )
         ).first()
         return None if row is None else MirrorClaim(row.id, row.build_id, row.url, row.attempts)
+
+    async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None:
+        await self._session().execute(
+            text("""
+            INSERT INTO image_mirror_host_cooldowns (host,retry_at)
+            VALUES (:host, now()+CAST(:delay AS interval))
+            ON CONFLICT (host) DO UPDATE SET retry_at=greatest(image_mirror_host_cooldowns.retry_at,excluded.retry_at)
+        """),
+            {"host": host, "delay": delay},
+        )
+        await self._session().execute(
+            text("""
+            UPDATE build_image_mirrors SET attempts=attempts-1, retry_at=now()+CAST(:delay AS interval)
+            WHERE id=:id AND attempts=:attempts AND content IS NULL
+        """),
+            {"id": claim.id, "attempts": claim.attempts, "delay": delay},
+        )
 
     async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None:
         """Save the copy unless a later claim has taken the link over."""

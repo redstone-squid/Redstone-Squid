@@ -1,4 +1,5 @@
 import socket
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import Mock, create_autospec
 
@@ -34,6 +35,9 @@ class Mirrors:
     async def claim(self) -> MirrorClaim | None:
         claim, self.pending = self.pending, None
         return claim
+
+    async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None:
+        raise AssertionError("Unexpected rate limit")
 
     async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None:
         self.stored.append((claim, content, content_type, public_url))

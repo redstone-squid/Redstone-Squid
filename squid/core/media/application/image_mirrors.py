@@ -4,12 +4,16 @@ import logging
 import tempfile
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Protocol
 
 import aiohttp
 import anyio
 import discord
+from yarl import URL
+from yarl import URL
 
 from squid.core.actors import ActingContext
 from squid.core.media.application.commands import MediaProcessingRequest
@@ -32,8 +36,24 @@ class MirrorClaim:
     attempts: int
 
 
+class ImageHostRateLimited(Exception):
+    def __init__(self, retry_after: str | None) -> None:
+        self.delay = timedelta(hours=1)
+        if retry_after:
+            try:
+                if retry_after.isascii() and retry_after.isdecimal():
+                    delay = timedelta(seconds=int(retry_after))
+                else:
+                    delay = parsedate_to_datetime(retry_after) - datetime.now(UTC)
+                self.delay = max(self.delay, delay)
+            except TypeError, ValueError, OverflowError:
+                pass
+
+
 class ImageMirrorRepository(Protocol):
     async def claim(self) -> MirrorClaim | None: ...
+
+    async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None: ...
 
     async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None: ...
 
@@ -72,6 +92,11 @@ class BuildImageMirrorWorker:
                     MediaProcessingRequest(MediaKind.IMAGE, source, output), context=context
                 )
                 content = await anyio.Path(output).read_bytes()
+        except ImageHostRateLimited as exc:
+            async with self._uow_factory() as uow:
+                await uow.image_mirrors.back_off(claim, URL(claim.url).host, exc.delay)
+                await uow.commit()
+            return
         except (
             ValueError,
             aiohttp.ClientError,
