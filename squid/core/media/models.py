@@ -270,3 +270,10 @@ class BuildImageMirror(Base, kw_only=True):
     public_url: Mapped[str | None] = mapped_column(Text)
     content: Mapped[bytes | None]
     content_type: Mapped[str | None] = mapped_column(Text)
+
+
+class ImageMirrorHostCooldown(Base, kw_only=True):
+    __tablename__ = "image_mirror_host_cooldowns"
+
+    host: Mapped[str] = mapped_column(Text, primary_key=True)
+    retry_at: Mapped[Instant] = mapped_column(InstantUTC())
