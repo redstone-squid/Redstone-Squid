@@ -62,15 +62,63 @@ export function navClearSearch(locale: Locale = getLocale()): string {
   }
 }
 
-/** Close search */
-export function navCloseSearch(locale: Locale = getLocale()): string {
+/** Search builds */
+export function navSearchBuilds(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Close search";
+      return "Search builds";
     case "zh-CN":
-      return "关闭搜索";
+      return "搜索作品";
     case "en-XA":
-      return "[" + "Çļöšé šéåŕçĥ" + "·····]";
+      return "[" + "Šéåŕçĥ ƀûîļđš" + "······]";
+  }
+}
+
+/** Command palette */
+export function commandPaletteTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Command palette";
+    case "zh-CN":
+      return "命令面板";
+    case "en-XA":
+      return "[" + "Çöɱɱåñđ þåļéţţé" + "······]";
+  }
+}
+
+/** Close command palette */
+export function commandPaletteClose(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Close command palette";
+    case "zh-CN":
+      return "关闭命令面板";
+    case "en-XA":
+      return "[" + "Çļöšé çöɱɱåñđ þåļéţţé" + "·········]";
+  }
+}
+
+/** Find a page or action */
+export function commandPaletteFilter(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Find a page or action";
+    case "zh-CN":
+      return "查找页面或操作";
+    case "en-XA":
+      return "[" + "Ƒîñđ å þåĝé öŕ åçţîöñ" + "·········]";
+  }
+}
+
+/** No matching commands */
+export function commandPaletteEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No matching commands";
+    case "zh-CN":
+      return "没有匹配的命令";
+    case "en-XA":
+      return "[" + "Ñö ɱåţçĥîñĝ çöɱɱåñđš" + "········]";
   }
 }
 

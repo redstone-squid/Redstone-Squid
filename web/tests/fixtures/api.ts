@@ -583,6 +583,10 @@ async function routeRequest(request: Request): Promise<Response> {
       filters: [],
       counts: null,
     };
+    if (url.searchParams.get("scope") === "builds") {
+      page.items = page.items.filter((item) => item.resource_kind === "build");
+      page.total = page.items.length;
+    }
     return json(page);
   }
   return problem(request, 404, "not_found");

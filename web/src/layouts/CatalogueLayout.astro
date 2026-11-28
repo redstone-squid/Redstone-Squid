@@ -23,6 +23,17 @@ const nav = [
   [m.navRecords, "/records"],
   [m.navAbout, "/about"],
 ] as const;
+const palette = {
+  labels: {
+    title: m.commandPaletteTitle(),
+    filter: m.commandPaletteFilter(),
+    close: m.commandPaletteClose(),
+    empty: m.commandPaletteEmpty(),
+  },
+  commands: (
+    [...nav, [m.navSearch, "/search"], [m.navSubmit, "/drafts"], [m.siteName, "/"]] as const
+  ).map(([label, href]) => ({ label: label(), href: localizePath(href) })),
+};
 ---
 
 <!doctype html>
@@ -34,7 +45,7 @@ const nav = [
   <head>
     <DocumentHead {...Astro.props} />
   </head>
-  <body>
+  <body data-command-palette={JSON.stringify(palette)}>
     <SkipLink href="#main-content" label={m.navSkip()} />
     <header class="border-b border-line bg-surface view-transition-header">
       <Container>
@@ -94,3 +105,5 @@ const nav = [
     <Announcer />
   </body>
 </html>
+
+<script src="./command-palette.ts"></script>

@@ -17,7 +17,7 @@ const catalogueWorkbenchBudget = { initialKiB: 256, completeKiB: 300 };
 // inventory in sync with page composition; locale routes share the same code.
 const budgets: EntryBudget[] = [
   {
-    // Loads on every page, so it must stay tiny: the document head, the header search shortcut
+    // Loads on every page, so it must stay tiny: the document head, the command palette shortcut
     // and the footer appearance switch.
     entries: [
       "src/layouts/DocumentHead.astro?astro&type=script&index=0&lang.ts",
@@ -25,10 +25,10 @@ const budgets: EntryBudget[] = [
       "src/layouts/DocumentHead.astro?astro&type=script&index=2&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=3&lang.ts",
       "src/layouts/AppearanceSwitch.astro?astro&type=script&index=0&lang.ts",
-      "src/layouts/HeaderSearch.astro?astro&type=script&index=0&lang.ts",
+      "src/layouts/CatalogueLayout.astro?astro&type=script&index=0&lang.ts",
     ],
     label: "Shared page scripts",
-    // Most of this is the search shortcut and Vite's helper for loading the dialog on demand.
+    // Most of this is the command palette shortcut and Vite's helper for loading the palette on demand.
     initialKiB: 2.5,
     completeKiB: 2.5,
     renderer: false,
@@ -51,9 +51,9 @@ const budgets: EntryBudget[] = [
     renderer: false,
   },
   {
-    // Loads when a visitor opens search from the header or the keyboard shortcut.
-    entries: ["src/features/search/search-dialog.ts"],
-    label: "Search dialog, on demand",
+    // Loads when a visitor opens the palette with the keyboard shortcut.
+    entries: ["src/features/search/command-palette.ts"],
+    label: "Command palette, on demand",
     ...interactiveBudget,
     renderer: false,
   },

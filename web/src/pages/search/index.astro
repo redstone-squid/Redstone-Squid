@@ -10,22 +10,25 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import SearchBox from "@/ui/patterns/SearchBox.svelte";
 
 const q = Astro.url.searchParams.get("q")?.trim() ?? "";
+const scope = Astro.url.searchParams.get("scope") === "builds" ? "builds" : "all";
+const title = scope === "builds" ? m.navSearchBuilds() : m.searchTitle();
 const results = q
   ? await load(
       searchExecute({
         client: Astro.locals.api,
-        query: { q, scope: "all", ...readPageAddress(Astro.url.searchParams) },
+        query: { q, scope, ...readPageAddress(Astro.url.searchParams) },
       }),
     )
   : null;
 ---
 
-<CatalogueLayout title={m.searchTitle()} canonicalPath="/search" noindex>
-  <PageHeader title={m.searchTitle()} />
+<CatalogueLayout title={title} canonicalPath="/search" noindex>
+  <PageHeader title={title} />
   <SearchBox
     action={localizePath("/search")}
     value={q}
-    label={m.navSearch()}
+    hidden={scope === "builds" ? [["scope", scope]] : undefined}
+    label={scope === "builds" ? title : m.navSearch()}
     submitLabel={m.navSearch()}
     clearLabel={m.navClearSearch()}
   />

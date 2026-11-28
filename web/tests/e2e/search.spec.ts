@@ -1,38 +1,66 @@
 import { expect, test } from "@tests/support/test";
 import * as m from "@/locales/messages.gen";
 
-for (const [prefix, locale] of [
-  ["", "en"],
-  ["/zh-cn", "zh-CN"],
-] as const) {
-  test(`header search dialog opens catalogue results at ${prefix}/search`, async ({ page }) => {
+test.describe("native header search", () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const [prefix, locale] of [
+    ["", "en"],
+    ["/zh-cn", "zh-CN"],
+  ] as const) {
+    test(`header field submits build search at ${prefix}/search`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${prefix}/about`);
+      const header = page.getByRole("banner");
+      const query = header.getByRole("searchbox", { name: m.navSearchBuilds(locale) });
+      await query.fill("door");
+      await query.press("Enter");
+      await expect(page).toHaveURL(`${prefix}/search?scope=builds&q=door`);
+      const main = page.getByRole("main");
+      await expect(main.getByRole("searchbox")).toHaveValue("door");
+      await expect(main.locator(`a[href^="${prefix}/builds/"]`).first()).toBeVisible();
+      await expect(main.locator(`a[href^="${prefix}/records/"]`)).toHaveCount(0);
+      await main.getByRole("searchbox").fill("piston");
+      await main.getByRole("button", { name: m.navSearch(locale) }).click();
+      await expect(page).toHaveURL(`${prefix}/search?scope=builds&q=piston`);
+    });
+  }
+
+  test("narrow header links directly to the build search page", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto(`${prefix}/about`);
+    await page.goto("/about");
     await page
       .getByRole("banner")
-      .getByRole("link", { name: m.navSearch(locale) })
+      .getByRole("link", { name: m.navSearchBuilds("en") })
       .click();
-    const query = page.getByRole("dialog").getByRole("searchbox");
-    await expect(query).toBeFocused();
-    await query.fill("door");
-    await query.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`${prefix}/search\\?q=door$`));
-    const main = page.getByRole("main");
-    await expect(main.getByRole("searchbox")).toHaveValue("door");
-    await expect(main.locator(`a[href^="${prefix}/builds/"]`).first()).toBeVisible();
+    await expect(page).toHaveURL("/search?scope=builds");
+    await expect(page.getByRole("main").getByRole("searchbox")).toBeVisible();
   });
-}
+});
 
-// Ctrl+K is not a typing key, so it should open search even from another field.
-test("keyboard shortcut opens search from a focused field", async ({ page }) => {
+test("shortcut opens a separate palette and returns focus to the header field", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/search?q=door");
+  await page.goto("/zh-cn/about");
   const modifier = await page.evaluate(() =>
     /Mac|iPhone|iPad/.test(navigator.platform) ? "Meta" : "Control",
   );
-  await page.getByRole("main").getByRole("searchbox").focus();
+  const query = page.getByRole("banner").getByRole("searchbox");
+  await query.fill("door");
   await page.keyboard.press(`${modifier}+k`);
-  const input = page.getByRole("dialog").getByRole("searchbox");
-  await expect(input).toBeFocused();
-  await expect(input).toHaveValue("");
+
+  const palette = page.getByRole("dialog", { name: m.commandPaletteTitle("zh-CN") });
+  const filter = palette.getByRole("searchbox");
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(query).toBeFocused();
+  await expect(query).toHaveValue("door");
+
+  await page.keyboard.press(`${modifier}+k`);
+  await filter.fill(m.navRecords("zh-CN"));
+  await expect(palette.getByRole("link")).toHaveCount(1);
+  await filter.press("Enter");
+  await expect(page).toHaveURL("/zh-cn/records");
 });

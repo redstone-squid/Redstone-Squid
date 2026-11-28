@@ -3,31 +3,20 @@ import Search from "@lucide/svelte/icons/search";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
-import Icon from "@/ui/content/Icon.svelte";
+import SearchBox from "@/ui/patterns/SearchBox.svelte";
 
-// Both links go to the search page; the script opens the search dialog from them instead.
-// Wide headers show a bar that reads as a search field, narrow ones an icon button.
-const href = localizePath("/search");
-const dialog = {
-  action: href,
-  labels: {
-    title: m.searchTitle(),
-    close: m.navCloseSearch(),
-    clear: m.navClearSearch(),
-    submit: m.navSearch(),
-  },
-};
+const action = localizePath("/search");
+const label = m.navSearchBuilds();
 ---
 
-<div data-header-search={JSON.stringify(dialog)} class="contents">
-  <Button {href} icon={Search} iconOnly label={m.navSearch()} class="@5xl:hidden" />
-  <a
-    {href}
-    class="hidden min-h-control w-48 items-center gap-2 rounded-sm border border-line-strong bg-surface px-3 text-fg-muted no-underline hover:border-fg-muted hover:text-fg @5xl:flex"
-  >
-    <Icon icon={Search} />
-    <span class="flex-1 truncate">{m.navSearch()}</span>
-    <kbd hidden aria-hidden="true" class="rounded-xs border border-line px-1 text-xs"></kbd>
-  </a>
-</div>
-<script src="./header-search.ts"></script>
+<Button href={`${action}?scope=builds`} icon={Search} iconOnly {label} class="@5xl:hidden" />
+<SearchBox
+  {action}
+  {label}
+  placeholder={label}
+  submitLabel={label}
+  clearLabel={m.navClearSearch()}
+  hidden={[["scope", "builds"]]}
+  compact
+  class="hidden w-56 @5xl:block"
+/>

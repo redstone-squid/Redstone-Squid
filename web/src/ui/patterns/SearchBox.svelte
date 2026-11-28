@@ -10,9 +10,8 @@
    * A search form that submits `name` (default `q`) to `action` with GET, so results have a
    * URL and it works without JavaScript. `hidden` keeps other query parameters, such as the
    * scope and view, across a new search. `suggestions` turns the field into an
-   * `Autocomplete`. `compact` hides the label and the submit button, for a field that stands alone, such as in
-   * a dialog; Enter submits it. Once hydrated, a button named `clearLabel` empties the field; it does
-   * not search again, since `ActiveFilters` removes an applied query.
+   * `Autocomplete`. `compact` hides the field label visually and uses an icon-only submit button.
+   * Once hydrated, a button named `clearLabel` empties the field without submitting the form.
    */
   type Props = {
     action: string;
@@ -60,14 +59,17 @@
         labels={suggestions.labels}
         clearable
         {clearLabel}
-        icon={Search}
+        icon={compact ? undefined : Search}
       />
     {:else}
       <TextField
         class="min-w-0 flex-1"
         type="search"
         enterkeyhint="search"
-        icon={Search}
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck={false}
+        icon={compact ? undefined : Search}
         clearable
         {clearLabel}
         {name}
@@ -77,6 +79,10 @@
         {placeholder}
       />
     {/if}
-    {#if !compact}<Button type="submit" variant="primary">{submitLabel}</Button>{/if}
+    {#if compact}
+      <Button type="submit" icon={Search} iconOnly label={submitLabel} />
+    {:else}
+      <Button type="submit" variant="primary">{submitLabel}</Button>
+    {/if}
   </form>
 </search>
