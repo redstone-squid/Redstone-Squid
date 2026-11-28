@@ -8,7 +8,7 @@
     "src/layouts/browser-telemetry.ts",
     "src/ui/overlays/dropdown-position.ts",
     "src/layouts/appearance-switch.ts",
-    "src/layouts/header-search.ts",
+    "src/layouts/command-palette.ts",
   ],
   "ignore": ["src/generated/**", "**/*.gen.ts"],
   // Approved libraries installed before their first use, so agents reach for them instead of
