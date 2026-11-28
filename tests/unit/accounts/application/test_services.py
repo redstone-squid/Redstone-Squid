@@ -34,6 +34,7 @@ from squid.core.accounts.errors import (
     MinecraftAccountNotFoundError,
     NoLinkedMinecraftAccountError,
     RecentSignInRequiredError,
+    StaleConsentNoticeError,
     VerificationAttemptsExhaustedError,
 )
 from squid.core.accounts.models import (
@@ -164,6 +165,49 @@ async def test_reserving_returns_the_preview_the_prompt_needs() -> None:
     assert reservation.token
 
 
+async def test_a_browser_caller_is_charged_through_its_sign_in_identity() -> None:
+    """A web session carries only the account, so its guesses count against the account's Discord identity."""
+    repository = FakeAccountRepository()
+    account = repository.seed_account(123, consent=CONSENT)
+    web = ActingContext.direct(UserActor(account_id=account.id))
+    repository.reservable["good"] = _preview()
+    repository.link_result = _linked(account)
+    accounts = InMemoryAccountService(repository)
+
+    with pytest.raises(InvalidVerificationCodeError):
+        await accounts.reserve_minecraft_link("bad", context=web)
+    assert repository.failures[ATTEMPT] == 1
+    reservation = await accounts.reserve_minecraft_link("good", context=web)
+    await accounts.link_minecraft_account("good", consent=CONSENT, reservation_token=reservation.token, context=web)
+
+    assert repository.consumed_token == reservation.token
+
+
+async def test_reserving_a_conflicting_player_releases_the_code() -> None:
+    repository = FakeAccountRepository()
+    account = repository.seed_account(123, consent=CONSENT, java_uuid=OTHER_JAVA_UUID)
+    repository.reservable["good"] = _preview()
+
+    with pytest.raises(AccountAlreadyLinkedError):
+        await InMemoryAccountService(repository).reserve_minecraft_link(
+            "good", context=ActingContext.direct(UserActor(account_id=account.id))
+        )
+
+    assert repository.reservations == set()
+
+
+async def test_linking_refuses_consent_to_an_outdated_notice() -> None:
+    repository = FakeAccountRepository()
+    account = repository.seed_account(123, consent=CONSENT)
+
+    with pytest.raises(StaleConsentNoticeError):
+        await InMemoryAccountService(repository).link_minecraft_account(
+            "valid",
+            consent=PrivacyNoticeReceipt("2000-01-01", NOW),
+            context=ActingContext.direct(UserActor(account_id=account.id)),
+        )
+
+
 async def test_reservation_lockout_is_enforced_before_reserving() -> None:
     """Reservation reveals whether a code is valid, so it needs the same attempt limit as redemption."""
     repository = FakeAccountRepository()
@@ -191,7 +235,7 @@ async def test_committing_a_reservation_passes_the_token_through() -> None:
     await accounts.link_minecraft_account(
         "good",
         consent=CONSENT,
-        reservation=reservation,
+        reservation_token=reservation.token,
         context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
     )
 
@@ -209,14 +253,14 @@ async def test_a_lapsed_reservation_is_not_reported_as_a_bad_code() -> None:
         "good", context=ActingContext.direct(UserActor(discord_user_id=123))
     )
     await accounts.release_minecraft_link(
-        "good", reservation, context=ActingContext.direct(UserActor(discord_user_id=123))
+        "good", reservation.token, context=ActingContext.direct(UserActor(discord_user_id=123))
     )
 
     with pytest.raises(LinkReservationExpiredError):
         await accounts.link_minecraft_account(
             "good",
             consent=CONSENT,
-            reservation=reservation,
+            reservation_token=reservation.token,
             context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
         )
 
@@ -239,7 +283,7 @@ async def test_committing_a_reservation_is_not_charged_again() -> None:
         await accounts.link_minecraft_account(
             "good",
             consent=CONSENT,
-            reservation=reservation,
+            reservation_token=reservation.token,
             context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
         )
 

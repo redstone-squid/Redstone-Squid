@@ -14,7 +14,7 @@ import squid_ui_widgets as sp
 from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.bot.accounts.link_confirmation import LINK_CONFIRMATION_TIMEOUT_SECONDS, request_link_confirmation
 from squid.bot.accounts.overview import AccountOverview, LinkConfirmationAnswer, LinkConfirmationRequest
-from squid.bot.accounts.presentation import link_conflict, link_message, refresh_message
+from squid.bot.accounts.presentation import link_message, refresh_message
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.lookup import pick
@@ -26,7 +26,7 @@ from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.application.edits import account_target
 from squid.core.accounts.domain import IdentityProvider, LinkPreview, PrivacyNoticeReceipt
-from squid.core.accounts.errors import AccountAlreadyLinkedError, AccountNotFoundError
+from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, Actor
 from squid.core.edits.application import EditRunner
@@ -416,17 +416,6 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             context=context,
             ttl_seconds=int(LINK_CONFIRMATION_TIMEOUT_SECONDS),
         )
-        conflict = (
-            None
-            if account is None
-            else link_conflict(reservation.preview, account.identities_for(IdentityProvider.JAVA))
-        )
-        if conflict is not None:
-            await self._accounts.release_minecraft_link(code, reservation, context=context)
-            raise AccountAlreadyLinkedError(
-                account_id=account.id if account is not None else None, minecraft_uuid=conflict
-            )
-
         settled = False
         settlement = asyncio.Lock()
 
@@ -436,7 +425,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 async with settlement:
                     if settled:
                         return
-                    await self._accounts.release_minecraft_link(code, reservation, context=context)
+                    await self._accounts.release_minecraft_link(code, reservation.token, context=context)
                     settled = True
 
         async def consented_account_id(consent: PrivacyNoticeReceipt) -> int:
@@ -468,7 +457,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                         context=ActingContext.for_actor(
                             replace((await self._edit_actor()).require_user(), account_id=linked_account_id)
                         ),
-                        reservation=reservation,
+                        reservation_token=reservation.token,
                     )
                     settled = True
             except BaseException:

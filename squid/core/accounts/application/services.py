@@ -14,6 +14,7 @@ from squid.core.accounts.application.ports import AccountUnitOfWork, ClaimReview
 from squid.core.accounts.domain import (
     MERGE_CODE_BYTES,
     MERGE_TICKET_TTL_SECONDS,
+    PRIVACY_NOTICE_VERSION,
     AccountMerge,
     ClaimStatus,
     CreatorProfile,
@@ -38,6 +39,7 @@ from squid.core.accounts.errors import (
     MinecraftAccountNotFoundError,
     NoLinkedMinecraftAccountError,
     RecentSignInRequiredError,
+    StaleConsentNoticeError,
     VerificationAttemptsExhaustedError,
 )
 from squid.core.accounts.models import (
@@ -370,6 +372,22 @@ class AccountService:
                 )
                 raise VerificationAttemptsExhaustedError(retry_after)
 
+    async def _attempted_by(self, actor: Actor) -> tuple[IdentityProvider, str]:
+        """Return the external identity whose wrong verification codes count toward a lockout.
+
+        Discord callers are charged by their own user ID, which exists before they have an account.
+        Browser callers are charged by their account's first identity that can sign in, so every
+        session of one account shares a single budget.
+        """
+        user = actor.require_user()
+        if user.discord_user_id is not None:
+            return IdentityProvider.DISCORD, str(user.discord_user_id)
+        account = await self.get_account_by_id(actor.require_account_id())
+        if account is None or not account.identities:
+            raise AccountNotFoundError(user.account_id)
+        identity = min(account.identities, key=lambda identity: not identity.provider.signs_in)
+        return identity.provider, identity.subject
+
     @application_operation
     async def reserve_minecraft_link(
         self,
@@ -381,9 +399,15 @@ class AccountService:
         """Reserve a valid code so a consent prompt can preview the link.
 
         Apply the same guessing limit as direct redemption and count rejected codes as
-        failures. A reservation records only a token and expiry on the code row.
+        failures. A reservation records only a token and expiry on the code row. When the
+        caller already has an account, a code whose player conflicts with its Java identities
+        is released and refused here rather than after the user has consented.
+
+        Raises:
+            InvalidVerificationCodeError: The code is unknown, spent, expired or already held.
+            AccountAlreadyLinkedError: The account holds another Java player, or another account holds this one.
         """
-        attempted_by = (IdentityProvider.DISCORD, str(context.effective.require_discord_user_id()))
+        attempted_by = await self._attempted_by(context.effective)
         await self._guard_verification_attempts(attempted_by)
         async with self._uow_factory() as uow:
             reservation = await uow.accounts.reserve_verification_code(code, ttl_seconds=ttl_seconds)
@@ -391,17 +415,24 @@ class AccountService:
         if reservation is None:
             await self._record_verification_failure(attempted_by)
             raise InvalidVerificationCodeError
+        account_id = context.effective.linked_account_id
+        account = None if account_id is None else await self.get_account_by_id(account_id)
+        if account is not None and (
+            conflict := reservation.preview.conflict_with(account.identities_for(IdentityProvider.JAVA))
+        ):
+            await self.release_minecraft_link(code, reservation.token, context=context)
+            raise AccountAlreadyLinkedError(account_id=account.id, minecraft_uuid=conflict)
         return reservation
 
     @application_operation
-    async def release_minecraft_link(self, code: str, reservation: LinkReservation, *, context: ActingContext) -> None:
+    async def release_minecraft_link(self, code: str, reservation_token: str, *, context: ActingContext) -> None:
         """Give a held code back after a declined or abandoned prompt.
 
         Best-effort by design: if this never runs, `reserved_until` lapses on its own, so a crash
         costs one prompt's delay rather than a permanently stuck code.
         """
         async with self._uow_factory() as uow:
-            await uow.accounts.release_verification_code(code, reservation.token)
+            await uow.accounts.release_verification_code(code, reservation_token)
             await uow.commit()
 
     @application_operation
@@ -411,20 +442,22 @@ class AccountService:
         *,
         consent: PrivacyNoticeReceipt,
         context: ActingContext,
-        reservation: LinkReservation | None = None,
+        reservation_token: str | None = None,
     ) -> IdentityRefresh:
-        """Link a verified Java identity and reconcile its creator credit.
+        """Link a verified Java identity to the caller's account and reconcile its creator credit.
 
-        The target account must exist. attempted_by identifies the external identity
-        whose wrong guesses count toward a lockout. A reservation has already passed
-        that check, so redeeming its token does not charge another attempt.
+        The account must exist, and the consent must name the current privacy notice. Wrong
+        codes count toward the caller's lockout. Redeeming a reservation token does not
+        charge another attempt, since reserving the code already did.
 
         The result includes retained aliases and any contested name sent for staff
         review. Conflicting Java links are rejected without consuming the code.
         """
+        if consent.version != PRIVACY_NOTICE_VERSION:
+            raise StaleConsentNoticeError(offered=consent.version, current=PRIVACY_NOTICE_VERSION)
         account_id = context.effective.require_account_id()
-        attempted_by = (IdentityProvider.DISCORD, str(context.effective.require_discord_user_id()))
-        if reservation is None:
+        attempted_by = await self._attempted_by(context.effective)
+        if reservation_token is None:
             await self._guard_verification_attempts(attempted_by)
         async with (
             self._uow_factory() as uow,
@@ -434,7 +467,7 @@ class AccountService:
                 account_id=account_id,
                 code=code,
                 consent=consent,
-                reservation_token=None if reservation is None else reservation.token,
+                reservation_token=reservation_token,
             )
             if result.account is not None and result.conflicting_java_uuid is None:
                 await uow.accounts.clear_verification_failures(*attempted_by)
@@ -445,7 +478,7 @@ class AccountService:
             # A wrong code is the only failure that counts: the conflicts below prove the caller
             # held a *correct* code, so charging them for it would let anyone lock out a user
             # whose account is already linked.
-            if reservation is None:
+            if reservation_token is None:
                 await self._record_verification_failure(attempted_by)
             raise InvalidVerificationCodeError
         if result.conflicting_java_uuid is not None:

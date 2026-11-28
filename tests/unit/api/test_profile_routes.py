@@ -15,20 +15,38 @@ from squid.api.v1.accounts import (
     clear_profile,
     complete_merge,
     create_merge_code,
+    link_minecraft,
     list_identities,
     preview_merge,
+    preview_minecraft_link,
     set_identity_visibility,
     unlink_identity,
     update_profile,
 )
-from squid.api.v1.schemas.accounts import IdentityVisibilityRequest, MergeRequest, ProfileUpdateRequest
+from squid.api.v1.schemas.accounts import (
+    IdentityVisibilityRequest,
+    MergeRequest,
+    MinecraftLinkCodeRequest,
+    MinecraftLinkRequest,
+    ProfileUpdateRequest,
+)
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.application.edits import AccountEditorSnapshot
-from squid.core.accounts.domain import AccountMerge, IdentityProvider, MergePreview, ProfileLink, ProfileUpdate
+from squid.core.accounts.domain import (
+    AccountMerge,
+    IdentityProvider,
+    IdentityRefresh,
+    LinkPreview,
+    LinkReservation,
+    MergePreview,
+    PrivacyNoticeReceipt,
+    ProfileLink,
+    ProfileUpdate,
+)
 from squid.core.accounts.errors import InvalidMergeCodeError, LastIdentityError
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, MergeTicket
 from squid.core.actors import ActingContext
-from squid.core.errors import AuthenticationError
+from squid.core.errors import AuthenticationError, AuthorizationError
 from squid.core.sentinel import UNSET
 from tests.support.account_edits import AccountEditRecorder
 
@@ -338,3 +356,55 @@ async def test_account_writes_accept_latest_state(kind: str) -> None:
         operation = unlink_identity.fn(2, _caller(), services, uuid4(), None, _reservation=None)
     await operation
     assert recorder.commands[0].expected[0].value is None
+
+
+class MinecraftLinkRecorder(AccountService):
+    def __init__(self) -> None:
+        self.links: list[tuple[str, PrivacyNoticeReceipt, str | None]] = []
+
+    @override
+    async def reserve_minecraft_link(
+        self, code: str, *, context: ActingContext, ttl_seconds: int = 180
+    ) -> LinkReservation:
+        return LinkReservation("held", Instant.from_utc(2026, 8, 1), LinkPreview(JAVA_UUID, "Steve"))
+
+    @override
+    async def link_minecraft_account(
+        self,
+        code: str,
+        *,
+        consent: PrivacyNoticeReceipt,
+        context: ActingContext,
+        reservation_token: str | None = None,
+    ) -> IdentityRefresh:
+        self.links.append((code, consent, reservation_token))
+        return IdentityRefresh(context.effective.require_account_id(), JAVA_UUID, "Steve")
+
+
+class TestMinecraftLink:
+    async def test_preview_holds_the_code_and_linking_passes_consent_through(self) -> None:
+        accounts = MinecraftLinkRecorder()
+        browser = replace(_caller(), browser_session_id="session")
+
+        preview = await preview_minecraft_link.fn(
+            MinecraftLinkCodeRequest(code="1234567890"), accounts, browser, _reservation=None
+        )
+        linked = await link_minecraft.fn(
+            MinecraftLinkRequest(
+                code="1234567890", reservation_token=preview.reservation_token, privacy_notice_version="v1"
+            ),
+            accounts,
+            browser,
+            _reservation=None,
+        )
+
+        assert (preview.minecraft_uuid, preview.ign, preview.reservation_token) == (JAVA_UUID, "Steve", "held")
+        ((code, consent, token),) = accounts.links
+        assert (code, consent.version, token) == ("1234567890", "v1", "held")
+        assert linked.ign == "Steve"
+
+    async def test_only_a_browser_session_can_consent(self) -> None:
+        with pytest.raises(AuthorizationError):
+            await preview_minecraft_link.fn(
+                MinecraftLinkCodeRequest(code="1234567890"), MinecraftLinkRecorder(), _caller(), _reservation=None
+            )

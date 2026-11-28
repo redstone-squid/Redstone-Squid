@@ -15,6 +15,7 @@ from litestar.params import (
     SkipValidation,
 )
 from litestar.typing import FieldDefinition
+from whenever import Instant
 
 from squid.api.contract import (
     ANONYMOUS,
@@ -43,6 +44,9 @@ from squid.api.v1.schemas.accounts import (
     MergeCodeDetail,
     MergeRequest,
     MinecraftIdentityRefresh,
+    MinecraftLinkCodeRequest,
+    MinecraftLinkPreview,
+    MinecraftLinkRequest,
     ProfileEditorDetail,
     ProfileUpdateRequest,
 )
@@ -55,7 +59,13 @@ from squid.core.accounts.application.edits import (
     ProfileValues,
     account_target,
 )
-from squid.core.accounts.domain import AccountMerge, CreditRetention, MergePreview, PublicCreatorProfile
+from squid.core.accounts.domain import (
+    AccountMerge,
+    CreditRetention,
+    MergePreview,
+    PrivacyNoticeReceipt,
+    PublicCreatorProfile,
+)
 from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotFoundError
 from squid.core.builds.application.queries import CreatorStats
 from squid.core.builds.domain import BuildListFilters
@@ -426,6 +436,65 @@ async def unlink_identity(
 
 
 @post(
+    "/me/minecraft-link/preview",
+    responses=responses(400, 401, 403, 404, 409, 422, 429, 503),
+    operation_id="account_minecraft_link_preview",
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    status_code=200,
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+)
+async def preview_minecraft_link(
+    data: JSONBody[MinecraftLinkCodeRequest],
+    accounts: Accounts,
+    caller: ManageCaller,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> MinecraftLinkPreview:
+    """Hold an in-game `/link` code and show the Java player it would link.
+
+    Wrong codes count toward a lockout (429). A player that conflicts with the caller's
+    Java identities, or that another account holds, returns 409 `ACCOUNT_ALREADY_LINKED`.
+    """
+    caller.browser_binding()
+    return MinecraftLinkPreview.from_domain(await accounts.reserve_minecraft_link(data.code, context=caller.context()))
+
+
+@post(
+    "/me/minecraft-link",
+    responses=responses(400, 401, 403, 404, 409, 422, 429, 503),
+    operation_id="account_minecraft_link",
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    status_code=200,
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+)
+async def link_minecraft(
+    data: JSONBody[MinecraftLinkRequest],
+    accounts: Accounts,
+    caller: ManageCaller,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> MinecraftIdentityRefresh:
+    """Link the previewed Java player after the user accepts the privacy notice.
+
+    `privacy_notice_version` must be the version `GET /privacy/policy` returns now, or 409
+    `CONSENT_VERSION_STALE` asks the page to show the new notice. A lapsed hold returns 422
+    `LINK_RESERVATION_EXPIRED`; preview the code again.
+    """
+    caller.browser_binding()
+    refresh = await accounts.link_minecraft_account(
+        data.code,
+        consent=PrivacyNoticeReceipt(version=data.privacy_notice_version, granted_at=Instant.now()),
+        reservation_token=data.reservation_token,
+        context=caller.context(),
+    )
+    return MinecraftIdentityRefresh.from_domain(refresh)
+
+
+@post(
     "/me/merge-code",
     responses=responses(401, 403, 404, 503),
     operation_id="account_merge_code_create",
@@ -713,6 +782,8 @@ router = Router(
         list_identities,
         set_identity_visibility,
         unlink_identity,
+        preview_minecraft_link,
+        link_minecraft,
         create_merge_code,
         preview_merge,
         complete_merge,

@@ -2,13 +2,14 @@
 
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
 from squid.core.accounts.application.edits import AccountEditorSnapshot
 from squid.core.accounts.domain import (
     IdentityProvider,
     IdentityRefresh,
+    LinkReservation,
     ProfileLink,
     ProfileUpdate,
     avatar_url_for,
@@ -234,6 +235,48 @@ class MinecraftIdentityRefresh(BaseModel):
             contested_creator_name=None if refresh.contested_alias is None else refresh.contested_alias.name,
             pending_claim_id=None if refresh.opened_claim is None else refresh.opened_claim.id,
         )
+
+
+class MinecraftLinkCodeRequest(BaseModel):
+    """The code `/link` showed in game."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=1, max_length=32)
+
+
+class MinecraftLinkPreview(BaseModel):
+    """The Java player an in-game code would link, held for the caller until `expires_at`.
+
+    Send `reservation_token` back with the consent to complete the link. Nobody else can
+    redeem the code while it is held.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    minecraft_uuid: UUID
+    ign: str
+    reservation_token: str
+    expires_at: Instant
+
+    @classmethod
+    def from_domain(cls, reservation: LinkReservation) -> MinecraftLinkPreview:
+        return cls(
+            minecraft_uuid=reservation.preview.java_uuid,
+            ign=reservation.preview.username,
+            reservation_token=reservation.token,
+            expires_at=reservation.expires_at,
+        )
+
+
+class MinecraftLinkRequest(BaseModel):
+    """Consent to link the previewed player, naming the privacy notice version the user read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=1, max_length=32)
+    reservation_token: str = Field(min_length=1, max_length=128)
+    privacy_notice_version: str = Field(min_length=1, max_length=64)
 
 
 class MergeCodeDetail(BaseModel):

@@ -1,21 +1,8 @@
 """Shared presentation for Minecraft identity reconciliation."""
 
-from collections.abc import Sequence
-from uuid import UUID
-
-from squid.core.accounts.domain import IdentityRefresh, LinkPreview
-from squid.core.accounts.models import AccountIdentity
+from squid.core.accounts.domain import IdentityRefresh
 from squid_i18n import Text, md_tr
 from squid_ui.content.text import md
-
-
-def link_conflict(preview: LinkPreview, existing_java: Sequence[AccountIdentity]) -> UUID | None:
-    """Return the first linked UUID that blocks this link, in persistence order."""
-    if mismatched := next((identity for identity in existing_java if identity.java_uuid != preview.java_uuid), None):
-        return mismatched.java_uuid
-    if preview.java_uuid_held_elsewhere and not existing_java:
-        return preview.java_uuid
-    return None
 
 
 def link_message(refresh: IdentityRefresh) -> Text:

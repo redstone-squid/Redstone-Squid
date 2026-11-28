@@ -16,6 +16,7 @@ creator ID becomes a redirect.
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -216,8 +217,8 @@ class CreditPreview:
 class LinkPreview:
     """The Java identity and creator credit associated with a verification code.
 
-    The preview contains no caller identity. Callers separately check whether the
-    account receiving the link already has a conflicting Java identity.
+    The preview contains no caller identity; `conflict_with` checks it against the
+    account receiving the link.
     """
 
     java_uuid: UUID
@@ -226,6 +227,19 @@ class LinkPreview:
     """`None` when no build credits this name yet, so there is nothing to move."""
 
     java_uuid_held_elsewhere: bool = False
+
+    def conflict_with(self, existing_java: Sequence[AccountIdentity]) -> UUID | None:
+        """Return the first Java UUID, in persistence order, that blocks linking this one.
+
+        The receiving account's own different Java identity is reported first, because unlinking
+        it is what the user must do. Relinking the same UUID is how a renamed player refreshes
+        their name, so it never conflicts.
+        """
+        if mismatched := next((identity for identity in existing_java if identity.java_uuid != self.java_uuid), None):
+            return mismatched.java_uuid
+        if self.java_uuid_held_elsewhere and not existing_java:
+            return self.java_uuid
+        return None
 
 
 @dataclass(frozen=True, slots=True)

@@ -231,17 +231,17 @@ class LinkAccountService(InMemoryAccountService):
         *,
         consent: PrivacyNoticeReceipt,
         context: ActingContext,
-        reservation: LinkReservation | None = None,
+        reservation_token: str | None = None,
     ) -> IdentityRefresh:
         account_id = context.effective.require_account_id()
         del consent
-        assert reservation is self.reservation
+        assert reservation_token == self.reservation.token
         self.linked.append((account_id, code))
         return IdentityRefresh(account_id, JAVA_UUID, "Notch")
 
     @override
-    async def release_minecraft_link(self, code: str, reservation: LinkReservation, *, context: ActingContext) -> None:
-        assert reservation is self.reservation
+    async def release_minecraft_link(self, code: str, reservation_token: str, *, context: ActingContext) -> None:
+        assert reservation_token == self.reservation.token
         self.released.append(code)
 
 
