@@ -121,7 +121,9 @@ test.describe("native workbench forms", () => {
 
 test("keeps the theme and query when changing language", async ({ page }) => {
   await page.goto("/design-system/data?theme=dark");
-  await page.getByLabel(`${LOCALES.en.label} · ${m.navLanguage("en")}`).click();
+  await page
+    .getByLabel(`${LOCALES.en.short} · ${LOCALES.en.label} · ${m.navLanguage("en")}`)
+    .click();
   await page.getByRole("link", { name: LOCALES["zh-CN"].label }).click();
   await expect(page).toHaveURL(/\/zh-cn\/design-system\/data\?theme=dark$/);
   await expect(

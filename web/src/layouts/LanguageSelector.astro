@@ -30,7 +30,8 @@ const languages = PUBLIC_LOCALES.map((language) => ({
   label={m.navLanguage()}
   trigger={{
     label: LOCALES[locale].short,
-    name: `${LOCALES[locale].label} · ${m.navLanguage()}`,
+    // The name starts with the visible abbreviation so voice-control users can say what they see.
+    name: `${LOCALES[locale].short} · ${LOCALES[locale].label} · ${m.navLanguage()}`,
     lang: locale,
     icon: Languages,
     variant: "quiet",

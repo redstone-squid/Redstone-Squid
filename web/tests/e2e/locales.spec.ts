@@ -5,7 +5,9 @@ import { expect, test } from "@tests/support/test";
 test("the language selector preserves a detail URL and its query", async ({ page }) => {
   await page.goto("/tags/zero-tick?view=compact");
   const header = page.getByRole("banner");
-  await header.getByLabel(`${LOCALES.en.label} · ${m.navLanguage("en")}`).click();
+  await header
+    .getByLabel(`${LOCALES.en.short} · ${LOCALES.en.label} · ${m.navLanguage("en")}`)
+    .click();
   await header.getByRole("link", { name: LOCALES["zh-CN"].label }).click();
   await expect(page).toHaveURL("/zh-cn/tags/zero-tick?view=compact");
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
@@ -13,9 +15,9 @@ test("the language selector preserves a detail URL and its query", async ({ page
 
 test("the language menu closes on Escape and on a click outside it", async ({ page }) => {
   await page.goto("/tags/zero-tick");
-  const trigger = page
-    .getByRole("banner")
-    .getByRole("button", { name: `${LOCALES.en.label} · ${m.navLanguage("en")}` });
+  const trigger = page.getByRole("banner").getByRole("button", {
+    name: `${LOCALES.en.short} · ${LOCALES.en.label} · ${m.navLanguage("en")}`,
+  });
   const menu = page.getByRole("list", { name: m.navLanguage("en") });
 
   await trigger.click();
