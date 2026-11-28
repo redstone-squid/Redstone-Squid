@@ -9,8 +9,6 @@
  */
 export const REDIRECTS: Readonly<Record<string, string>> = {
   "/design-system/media": "/design-system/data",
-  "/submissions/:id/record-preview": "/submissions/:id",
-  "/submit/:id/record-preview": "/submit/:id",
 };
 
 export type CompiledRedirect = { pattern: RegExp; target: string };

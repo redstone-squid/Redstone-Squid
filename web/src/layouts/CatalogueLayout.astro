@@ -54,7 +54,7 @@ const nav = [
               value={activePath === "/search" ? (Astro.url.searchParams.get("q") ?? "") : ""}
             />
             <LanguageSelector />
-            <Button variant="primary" href={localizePath("/submit")} iconEnd={ArrowUpRight}>
+            <Button variant="primary" href={localizePath("/drafts")} iconEnd={ArrowUpRight}>
               {m.navSubmit()}
             </Button>
             <AccountMenu />

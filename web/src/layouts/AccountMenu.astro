@@ -26,9 +26,9 @@ const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
     label={m.navAccount()}
     trigger={{ label: user.display_name ?? m.navAccount(), icon: CircleUser }}
     items={[
-      { label: m.accountDrafts(), href: localizePath("/submit") },
-      { label: m.accountBuilds(), href: localizePath("/account/builds") },
-      { label: m.accountSubmissions(), href: localizePath("/account/submissions") },
+      { label: m.accountDrafts(), href: localizePath("/drafts") },
+      { label: m.accountBuilds(), href: localizePath("/me/builds") },
+      { label: m.accountSubmissions(), href: localizePath("/me/submissions") },
       ...(session?.counts.review_queue != null
         ? [{ label: m.submissionReviewQueue(), href: localizePath("/review") }]
         : []),

@@ -158,7 +158,7 @@ Rules that apply to every screen:
   - Paper server installations: label, sponsor profile, created and rotated dates, with create, rotate secret, edit sponsor profile, and revoke. The secret is shown once.
   - Sign out.
 
-**A5. My Submissions `/account/submissions` and My Builds `/account/builds`**
+**A5. My Submissions `/me/submissions` and My Builds `/me/builds`**
 - My Submissions tracks new builds and proposed edits by submitter. Each row opens the submitted details and review outcome.
 - My Builds lists published work by credit, including submissions by other people. Each row shows the caller’s roles and opens the public build.
 
@@ -174,7 +174,7 @@ Rules that apply to every screen:
 
 ## Submissions
 
-**S1. Submit `/submit`**
+**S1. Submit `/drafts`**
 - *Goal:* start or resume a submission.
 - *Needs:*
   - Category picker as large choice cards with a short description each.
@@ -183,7 +183,7 @@ Rules that apply to every screen:
   - A CLI and plugin hint.
 - *Actions:* start, resume, discard.
 
-**S2. Draft editor `/submit/[draftId]`**
+**S2. Draft editor `/drafts/[draftId]`**
 - *Goal:* complete a submission confidently, without losing work.
 - *Needs:*
   - A schema-driven form: sections, conditional fields, repeatable fields, credits and showcase-tag editors, duration fields with units, and choice fields fed by option sources.
@@ -197,7 +197,7 @@ Rules that apply to every screen:
   - Submit panel: an error summary, the records this build would hold, share or miss (a record preview), then finalize.
 - *Actions:* edit, upload, remove (with undo), choose the primary schematic, submit, discard the draft.
 
-**S3. Submission status `/submit/[draftId]/status`**
+**S3. Submission status `/drafts/[draftId]/status`**
 - *Goal:* know what happens after submitting.
 - *Needs:* attempt status as steps (queued, processing, needs attention, completed). Issues link back to their fields. When complete, a link to the build. Once the build is pending, the submission page shows vote progress and the records it would change.
 

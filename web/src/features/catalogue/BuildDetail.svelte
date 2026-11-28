@@ -36,7 +36,7 @@
   /**
    * A build's page: its media, headline timings and size, the records it holds and held,
    * its specifications, credits, downloads, and the server that sponsors it. With
-   * `schematic`, the preview opens in the 3D viewer. The edit form posts to `/submit`.
+   * `schematic`, the preview opens in the 3D viewer. The edit form posts to `/drafts`.
    */
   type Props = {
     build: BuildDetail;
@@ -174,7 +174,7 @@
     {/snippet}
     {#snippet actions()}
       {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
-        <form method="post" action={localizePath("/submit")}>
+        <form method="post" action={localizePath("/drafts")}>
           <input type="hidden" name="source_build_id" value={build.id} />
           <input type="hidden" name="category" value={build.category.toLowerCase()} />
           <Button type="submit" icon={Pencil}>

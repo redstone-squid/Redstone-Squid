@@ -28,9 +28,9 @@ const labels = { nav: "Pages", previous: "Previous", next: "Next" };
 
 describe("Button", () => {
   it("renders a link, and a disabled link without an href", () => {
-    render(Button, { href: "/submit", children: text("Submit") });
+    render(Button, { href: "/drafts", children: text("Submit") });
     render(Button, { href: "/next", disabled: true, children: text("Next") });
-    expect(screen.getByRole("link", { name: "Submit" })).toHaveAttribute("href", "/submit");
+    expect(screen.getByRole("link", { name: "Submit" })).toHaveAttribute("href", "/drafts");
     const disabled = screen.getByRole("link", { name: "Next" });
     expect(disabled).not.toHaveAttribute("href");
     expect(disabled).toHaveAttribute("aria-disabled", "true");

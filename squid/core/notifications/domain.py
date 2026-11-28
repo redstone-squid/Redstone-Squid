@@ -198,7 +198,7 @@ class NotificationMessage:
     def href(self) -> str | None:
         """The site path this message leads to: its draft, its build, or its only record."""
         if self.draft is not None:
-            return f"/submit/{self.draft.id}"
+            return f"/drafts/{self.draft.id}"
         if self.submission_id is not None:
             return f"/submissions/{self.submission_id}"
         if self.build is not None:

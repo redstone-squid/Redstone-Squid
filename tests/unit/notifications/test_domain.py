@@ -230,7 +230,7 @@ def test_draft_invitations_name_and_link_to_the_draft() -> None:
     assert delivery.message.build is None
     assert render_delivery(delivery, "https://example.test") == (
         "You were invited to edit the build draft **Compact door**.\n"
-        f"https://example.test/submit/{draft_id}\n\n"
+        f"https://example.test/drafts/{draft_id}\n\n"
         "View your inbox and manage updates with `/notifications`."
     )
     assert render_delivery(delivery, None).splitlines()[1] == "Open it with `/build drafts`."
