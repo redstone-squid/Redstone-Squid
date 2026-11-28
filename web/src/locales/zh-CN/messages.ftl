@@ -1177,5 +1177,4 @@ story-tiles = 卡片
 story-inline-leading = 行内，首个数字突出
 story-icon-fallback = 缩略图占位
 submission-records-ties-description = 各项指标与现有纪录相同，但完成时间较晚，因此现有纪录保持不变。
-story-with-eyebrow = 带眉标
 story-build-of-the-week = 本周作品

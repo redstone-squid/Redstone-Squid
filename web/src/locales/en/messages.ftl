@@ -1195,5 +1195,4 @@ story-tiles = Tiles
 story-inline-leading = Inline, first number leading
 story-icon-fallback = Thumbnail fallback
 submission-records-ties-description = It matches the record on every measure but was completed later, so the record stands.
-story-with-eyebrow = With an eyebrow
 story-build-of-the-week = Build of the week

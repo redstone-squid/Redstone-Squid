@@ -219,8 +219,8 @@
       measurements={recordMeasurements(smallestExtender ?? records.single)}
     />
   </Variant>
-  <Variant label={m.storyWithEyebrow()}>
-    <FeaturedBuild build={builds.crowded} eyebrow={m.storyBuildOfTheWeek()} />
+  <Variant label={m.storyBuildOfTheWeek()}>
+    <FeaturedBuild build={builds.crowded} featureLabel={m.storyBuildOfTheWeek()} />
   </Variant>
 </Story>
 

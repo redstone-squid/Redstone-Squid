@@ -881,18 +881,6 @@ export function storyCompactRows(locale: Locale = getLocale()): string {
   }
 }
 
-/** With an eyebrow */
-export function storyWithEyebrow(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "With an eyebrow";
-    case "zh-CN":
-      return "带眉标";
-    case "en-XA":
-      return "[" + "Ŵîţĥ åñ éýéƀŕöŵ" + "······]";
-  }
-}
-
 /** Build of the week */
 export function storyBuildOfTheWeek(locale: Locale = getLocale()): string {
   switch (locale) {

@@ -13,17 +13,17 @@
 
   /**
    * One build shown large: a record's only holder, or a build picked for the home page.
-   * `eyebrow` says why it is featured, such as "Record holder". `measurements` are the
+   * `featureLabel` says why it is featured, such as "Record holder". `measurements` are the
    * numbers it is featured for, shown large; `since` is when it took the record. Without a
    * preview the text stands alone rather than beside an empty frame.
    */
   type Props = {
     build: PublicBuildSummary;
-    eyebrow?: string;
+    featureLabel?: string;
     measurements?: Measurement[];
     since?: string | null;
   };
-  let { build, eyebrow, measurements = [], since = null }: Props = $props();
+  let { build, featureLabel, measurements = [], since = null }: Props = $props();
 </script>
 
 <article class="@container">
@@ -39,9 +39,10 @@
     {/if}
     <Layout pattern="stack" gap="md">
       <Layout pattern="stack" gap="xs">
-        <Heading level={2} {eyebrow}>
+        <Heading level={2}>
           <Link href={buildHref(build.id)} variant="standalone">{buildName(build)}</Link>
         </Heading>
+        {#if featureLabel}<Text size="sm" tone="muted">{featureLabel}</Text>{/if}
         {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
       </Layout>
       {#if measurements.length > 0}

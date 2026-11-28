@@ -39,12 +39,12 @@
   title={buildName(build)}
   href={buildHref(build.id)}
   {headingLevel}
-  eyebrow={category}
   padding={compact ? "sm" : "md"}
 >
   {#snippet media()}
     <BuildPreview {build} {priority} />
   {/snippet}
+  <Text size="sm" tone="muted">{category}</Text>
   {#if compact}
     <Text size="sm" tone="muted" lines={1}>
       {formatList(build.creators.map((creator) => creator.name))}
