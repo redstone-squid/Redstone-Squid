@@ -128,7 +128,7 @@ class BuildLoader:
         build_id, record_id, since, held, until = holdings.c
         # A build can hold one record under several definitions; name it by the newest.
         title = (
-            select(RecordDefinition.title)
+            select(RecordDefinition.one_line_title())
             .where(RecordDefinition.record_id == Record.public_id)
             .order_by(RecordDefinition.id.desc())
             .limit(1)

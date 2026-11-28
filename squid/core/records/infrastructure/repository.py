@@ -599,7 +599,7 @@ class PostgresRecordRepository:
         return tuple(
             RecordNameDiagnostic(
                 definition_id=definition.id,
-                title=definition.title,
+                title=FormattedTitle(definition.title, definition.subtitle).one_line_title,
                 diagnostics=tuple(definition.title_diagnostics),
                 build_kind=definition.build_kind,
             )
@@ -707,7 +707,7 @@ class PostgresRecordRepository:
         if record is None:
             return None
         title = await session.scalar(
-            select(RecordDefinition.title)
+            select(RecordDefinition.one_line_title())
             .where(RecordDefinition.record_id == record_id)
             .order_by(RecordDefinition.id.desc())
             .limit(1)
@@ -1010,7 +1010,7 @@ class PostgresRecordRepository:
 
     async def list_drift(self, *, selector: PageSelector = FIRST_PAGE, page_size: int) -> Page[RecordDrift]:
         title = (
-            select(RecordDefinition.title)
+            select(RecordDefinition.one_line_title())
             .where(RecordDefinition.record_id == RecordDriftRow.record_id)
             .order_by(RecordDefinition.id.desc())
             .limit(1)

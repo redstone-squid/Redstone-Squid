@@ -292,7 +292,7 @@ class PostgresNotificationRepository:
         if not subscription_ids:
             return {}
         latest = (
-            select(RecordDefinition.record_id, RecordDefinition.title)
+            select(RecordDefinition.record_id, RecordDefinition.one_line_title().label("title"))
             .distinct(RecordDefinition.record_id)
             .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
             .subquery()
@@ -737,7 +737,7 @@ class PostgresNotificationRepository:
         if not record_ids:
             return {}
         title = (
-            select(RecordDefinition.title)
+            select(RecordDefinition.one_line_title())
             .where(RecordDefinition.record_id == Record.public_id)
             .order_by(RecordDefinition.id.desc())
             .limit(1)

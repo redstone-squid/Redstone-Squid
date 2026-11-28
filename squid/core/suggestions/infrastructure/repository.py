@@ -126,13 +126,13 @@ class PostgresSuggestionRepository:
         `/records lookup` materializes the all-time definition regardless of which id it gets.
         """
         statement = (
-            select(RecordDefinition.id, RecordDefinition.title, Record.build_kind)
+            select(RecordDefinition.id, RecordDefinition.one_line_title().label("title"), Record.build_kind)
             .join(Record, Record.public_id == RecordDefinition.record_id)
             .where(Record.version_scope == VersionScope.ALL_TIME)
         )
         terms = query.strip()
         if terms:
-            condition = RecordDefinition.title.ilike(f"%{terms}%")
+            condition = RecordDefinition.one_line_title().ilike(f"%{terms}%")
             if terms.isdigit():
                 condition = or_(condition, RecordDefinition.id == int(terms))
             statement = statement.where(condition)

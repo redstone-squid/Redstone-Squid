@@ -130,6 +130,11 @@ class RecordDefinition(Base, kw_only=True):
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
     )
 
+    @classmethod
+    def one_line_title(cls) -> ColumnElement[str]:
+        """Select a complete label from the stored heading and restriction line."""
+        return func.concat_ws(" · ", cls.title, func.nullif(cls.subtitle, ""), type_=Text)
+
     @property
     def criterion(self) -> RecordCriterion:
         return self.record.criterion

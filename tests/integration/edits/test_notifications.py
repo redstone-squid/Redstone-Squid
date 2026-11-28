@@ -72,6 +72,7 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
                     record_id=title.public_id,
                     rules_revision_id=revision.id,
                     title=wording,
+                    subtitle="Observerless Directional",
                     materialization_source=MaterializationSource.EAGER,
                 )
             )
@@ -85,7 +86,7 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
         ]
         session.add_all(follows)
         await session.flush()
-        expected = {follows[0].id: "Discovered builder", follows[1].id: "Latest wording"}
+        expected = {follows[0].id: "Discovered builder", follows[1].id: "Latest wording · Observerless Directional"}
     snapshot = await NotificationService(
         uow_factory=factory, permissions=PermissionService(uow_factory=factory)
     ).editor_snapshot(context=ActingContext.direct(UserActor(account_id=owner.id)))
