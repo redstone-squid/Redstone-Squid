@@ -84,9 +84,10 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         description=tr(t"command-search-help = Search builds, records, and tags"),
         options={
             "private": sd.Option(
+                name=tr(t"catalogue-command-private-name = private"),
                 description=tr(
                     t"catalogue-command-private = Only show the results to you, using your title preference."
-                )
+                ),
             ),
             "scope": sd.Option(
                 name=SEARCH_SCOPE_NAME,
@@ -162,9 +163,10 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         description=tr(t"command-build-browse-help = Browse builds and record holders."),
         options={
             "private": sd.Option(
+                name=tr(t"catalogue-command-private-name = private"),
                 description=tr(
                     t"catalogue-command-private = Only show the results to you, using your title preference."
-                )
+                ),
             ),
             "build_id": sd.Option(
                 name=tr(t"command-build-browse-build-id-name = id"),

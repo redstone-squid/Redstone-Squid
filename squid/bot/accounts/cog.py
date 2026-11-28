@@ -37,6 +37,14 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
     @sd.command(
         name=tr(t"command-title-baseline = title-baseline"),
         description=tr(t"command-title-baseline-help = Choose the restriction implied by catalogue titles"),
+        options={
+            "choice": sd.Option(
+                name=tr(t"command-title-baseline-choice-name = choice"),
+                description=tr(
+                    t"command-title-baseline-choice-help = default, none, or a restriction name. Leave empty to list them."
+                ),
+            )
+        },
     )
     async def title_baseline(self, request: sd.Request[Self, BotT], choice: str = "") -> sd.CommandResult:
         """Set a display preference without requiring a Squid account."""
