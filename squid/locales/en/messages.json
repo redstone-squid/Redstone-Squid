@@ -16016,7 +16016,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/models.py:99"
+      "squid/core/permissions/domain/models.py:98"
     ]
   },
   "permissions-list-pending-creator": {
@@ -16052,7 +16052,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/models.py:98"
+      "squid/core/permissions/domain/models.py:97"
     ]
   },
   "permissions-outside-authority": {

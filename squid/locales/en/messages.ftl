@@ -4890,7 +4890,7 @@ permissions-inspect-nonpublic-schematics = Inspect and render schematics that ar
 # squid/core/permissions/domain/catalogue.py:223
 permissions-inspect-record-gaps = Inspect record gaps, lookups and title issues.
 
-# squid/core/permissions/domain/models.py:99
+# squid/core/permissions/domain/models.py:98
 permissions-invalid-permission-pattern = Invalid permission pattern
 
 # squid/core/permissions/domain/catalogue.py:285
@@ -4902,7 +4902,7 @@ permissions-list-pending-tag = List pending tag proposals.
 # squid/core/permissions/domain/catalogue.py:216
 permissions-measure-schematic-timing = Measure a schematic's timing.
 
-# squid/core/permissions/domain/models.py:98
+# squid/core/permissions/domain/models.py:97
 permissions-not-valid-permission = That is not a valid permission pattern.
 
 # squid/core/permissions/application/administration.py:82
