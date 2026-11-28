@@ -12,6 +12,7 @@ from uuid import UUID
 from squid.core.actors import ActingContext, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole
+from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, DoorBuild
@@ -73,16 +74,6 @@ class PublicBuildTag:
     name: str
     value: Decimal | str | bool | None
     unit: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class PublicBuildPreview:
-    """The preferred HTTPS image for a public build card."""
-
-    kind: Literal["render", "image"]
-    url: str
-    width: int | None = None
-    height: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +222,8 @@ def _public_preview(build: Build) -> PublicBuildPreview | None:
         ),
     )
     for kind, urls in sources:
+        if kind == "image" and build.submission_status is BuildStatus.APPROVED and build.retained_preview:
+            return build.retained_preview
         for candidate in urls:
             parsed = urlsplit(candidate)
             if parsed.scheme == "https" and parsed.netloc:

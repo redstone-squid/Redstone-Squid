@@ -199,6 +199,9 @@ class _ServiceGraph:
             self.db.async_session,
             verification_code_pepper=self.config.verification_code_pepper.get_secret_value(),
             idempotency_cipher=self.idempotency_cipher,
+            media_base_url=str(base)
+            if (base := self.config.media.public_base_url or self.config.schematics.render_public_base_url)
+            else None,
         )
 
     @cached_property

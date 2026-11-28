@@ -35,6 +35,7 @@ from squid.core.builds.application.queries import (
     CreatorRecord,
     CreatorStats,
     CreatorYear,
+    PublicBuildPreview,
     PublicBuildSummary,
     PublicBuildTag,
 )
@@ -113,6 +114,7 @@ def _write_load_options() -> tuple[Any, ...]:
 def _public_summary_from_selected_row(
     row: Mapping[str, Any],
     *,
+    retained_preview: PublicBuildPreview | None = None,
     credits: Sequence[Credit],
     versions: Sequence[str],
     links: Sequence[BuildLink],
@@ -179,6 +181,7 @@ def _public_summary_from_selected_row(
         )
     else:
         build = BUILD_CLASS_BY_CATEGORY[category](**common)
+    build.retained_preview = retained_preview
     try:
         return replace(PublicBuildSummary.from_build(build), tags=tuple(tags))
     except InvalidBuildError as exc:
@@ -191,9 +194,9 @@ class BuildRepository:
 
     __slots__ = ("_loader", "_session")
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
+    def __init__(self, session: Callable[[], AsyncSession], *, media_base_url: str | None = None) -> None:
         self._session = session
-        self._loader = BuildLoader()
+        self._loader = BuildLoader(media_base_url)
 
     async def get_by_id(self, build_id: int) -> Build | None:
         """Load a build and its related display facts, or return None if missing."""
@@ -353,9 +356,11 @@ class BuildRepository:
             elif tag_row.semantic_kind == TagSemanticKind.RESTRICTION and tag_row.restriction_type is not None:
                 title_tags[assignment.build_id][tag_row.restriction_type].append(tag_row.display_name)
 
+        previews = await self._loader.retained_previews(session, public_ids)
         by_id = {
             row["id"]: _public_summary_from_selected_row(
                 cast(Mapping[str, Any], row),
+                retained_preview=previews.get(row["id"]),
                 credits=credits[row["id"]],
                 versions=versions[row["id"]],
                 links=links[row["id"]],

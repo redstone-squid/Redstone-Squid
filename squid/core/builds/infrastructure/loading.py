@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from sqlalchemy import and_, case, false, func, select, true
+from sqlalchemy import and_, case, false, func, select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain import IdentityProvider
@@ -12,6 +12,7 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildCategory, BuildStatus, Credit
 from squid.core.builds.domain.credits import CreditRole
+from squid.core.builds.domain.models import PublicBuildPreview
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
     Build,
@@ -49,6 +50,29 @@ class _CrossContextValues:
 
 class BuildLoader:
     """Enrich loaded builds with facts owned by other contexts."""
+
+    def __init__(self, media_base_url: str | None = None) -> None:
+        self.media_base_url = media_base_url.rstrip("/") if media_base_url else None
+
+    async def retained_previews(self, session: AsyncSession, build_ids: Sequence[int]) -> dict[int, PublicBuildPreview]:
+        if not self.media_base_url or not build_ids:
+            return {}
+        rows = await session.execute(
+            text("""
+            SELECT build_id, upload_id, width, height FROM build_retained_image_previews
+            WHERE build_id = ANY(CAST(:ids AS bigint[]))
+        """),
+            {"ids": list(build_ids)},
+        )
+        return {
+            row.build_id: PublicBuildPreview(
+                "image",
+                f"{self.media_base_url}/v1/builds/{row.build_id}/media/{row.upload_id}/content",
+                row.width,
+                row.height,
+            )
+            for row in rows
+        }
 
     @staticmethod
     def credit_rows(build_ids: Sequence[int]):
@@ -157,10 +181,11 @@ class BuildLoader:
         if not sql_builds:
             return []
         values = await self._load_cross_context(session, sql_builds)
-        records = await self.records(
-            session, [build.id for build in sql_builds if build.submission_status is BuildStatus.APPROVED]
-        )
+        approved = [build.id for build in sql_builds if build.submission_status is BuildStatus.APPROVED]
+        records = await self.records(session, approved)
+        previews = await self.retained_previews(session, approved)
         for build in sql_builds:
+            build.retained_preview = previews.get(build.id)
             build.published_records = records.get(build.id, BuildRecords())
         return [self._populate(sql_build, values) for sql_build in sql_builds]
 

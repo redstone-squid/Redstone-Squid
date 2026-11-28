@@ -45,7 +45,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, StagedCredits
 from squid.core.builds.domain.expansion import DoorExpansion
-from squid.core.builds.domain.models import StagedMedia, StagedTags, freeze_fields, frozen_field
+from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorExpansionJSON
 from squid.core.errors import InvalidStateError
@@ -219,6 +219,7 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
     component_restrictions: list[str] = field(default_factory=list)
     miscellaneous_restrictions: list[str] = field(default_factory=list)
     credits: list[Credit] = field(default_factory=list)
+    retained_preview: PublicBuildPreview | None = field(default=None, init=False, compare=False)
     published_records: BuildRecords = field(default_factory=BuildRecords, init=False, compare=False)
     credited_creator_account_ids: frozenset[int] = field(default_factory=frozenset, init=False, compare=False)
     sponsor: Final[PublicSponsor | None] = frozen_field(default=None)

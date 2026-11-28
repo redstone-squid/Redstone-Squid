@@ -28,6 +28,17 @@ from squid.core.sponsors import PublicSponsor
 from squid.core.tags.models import TagAssignment
 from squid_i18n import md_tr
 
+
+@dataclass(frozen=True, slots=True)
+class PublicBuildPreview:
+    """The preferred HTTPS image for a public build card."""
+
+    kind: Literal["render", "image"]
+    url: str
+    width: int | None = None
+    height: int | None = None
+
+
 RecordCategoryLiteral = Literal["Smallest", "Fastest", "First"]
 RECORD_CATEGORIES: Sequence[RecordCategoryLiteral] = cast(
     Sequence[RecordCategoryLiteral], get_args(RecordCategoryLiteral)

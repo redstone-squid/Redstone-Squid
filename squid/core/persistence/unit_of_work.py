@@ -88,6 +88,7 @@ class SqlAlchemyUnitOfWork:
         self,
         sessions: async_sessionmaker[AsyncSession],
         *,
+        media_base_url: str | None = None,
         verification_code_pepper: str | None = None,
         idempotency_cipher: IdempotencyResponseCipher | None = None,
     ) -> None:
@@ -103,7 +104,7 @@ class SqlAlchemyUnitOfWork:
         self._records = PostgresRecordRepository(self._active_session)
         self._record_ranges = PostgresRangePublicationRepository(self._active_session)
         self._idempotency = PostgresIdempotencyRepository(self._active_session, idempotency_cipher)
-        self._builds = BuildRepository(self._active_session)
+        self._builds = BuildRepository(self._active_session, media_base_url=media_base_url)
         self._build_history = BuildHistoryQueries(self._active_session)
         self._build_locks = PostgresBuildLockRepository(self._active_session)
         self._submission_drafts = PostgresDraftRepository(self._active_session)
