@@ -3,12 +3,11 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
-from typing import ClassVar, Self, override
+from typing import TYPE_CHECKING, ClassVar, Self, override
 
 from squid.core.errors import ConfigurationError, InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector, collection_page
-from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
 from squid_i18n import Text
 
 
@@ -257,3 +256,8 @@ class PermissionSubjectFilters:
 
 
 ALL_SUBJECTS = PermissionSubjectFilters()
+
+
+# Annotations only: importing ORM models would load SQLAlchemy into every domain import.
+if TYPE_CHECKING:
+    from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
