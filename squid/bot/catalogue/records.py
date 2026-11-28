@@ -115,7 +115,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             sl.sources.list_source(gaps),
             key="evidence-gaps",
             identity=lambda gap: str(gap.definition_id),
-            label=lambda gap: truncate_display_text(_gap_title(gap), 80),
+            label=lambda gap: truncate_display_text(gap.one_line_title, 80),
             summary=_gap_summary,
             detail=self._gap_detail,
             fetch_size=15,
@@ -149,7 +149,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _gap_detail(self, gap: RecordGap) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
         needs = _needed_facts(gap)
         return sl.section(
-            sl.heading(_gap_title(gap)),
+            sl.heading(gap.one_line_title),
             sl.paragraph(tr(t"records-gap-needs = Needs {needs} on these builds:")),
             sl.action_controls(
                 *(
@@ -436,12 +436,8 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
 
-def _gap_title(gap: RecordGap) -> str:
-    return f"{gap.title} · {gap.subtitle}" if gap.subtitle else gap.title
-
-
 def _gap_summary(gap: RecordGap) -> sl.TextLike:
-    title = _gap_title(gap)
+    title = gap.one_line_title
     needs = _needed_facts(gap)
     return tr(t"records-gap-summary = {title} · needs {needs}")
 

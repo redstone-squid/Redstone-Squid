@@ -90,11 +90,21 @@ class TitleDiagnostic:
 
 
 @dataclass(frozen=True, slots=True)
-class FormattedTitle:
-    """Rendered text plus the tokens and diagnostics which produced it."""
+class CatalogueHeading:
+    """Paired display fields. Use one_line_title wherever only one label fits."""
 
     title: str
     subtitle: str | None = None
+
+    @property
+    def one_line_title(self) -> str:
+        return f"{self.title} · {self.subtitle}" if self.subtitle else self.title
+
+
+@dataclass(frozen=True, slots=True)
+class FormattedTitle(CatalogueHeading):
+    """Rendered text plus the tokens and diagnostics which produced it."""
+
     title_tokens: tuple[TitleToken, ...] = ()
     subtitle_tokens: tuple[TitleToken, ...] = ()
     diagnostics: tuple[TitleDiagnostic, ...] = ()
@@ -334,6 +344,26 @@ class RulesTitleFormatter:
             category.component_restrictions, category.miscellaneous_restrictions, diagnostics
         )
         return FormattedTitle.from_tokens(title_tokens, subtitle_tokens, diagnostics)
+
+    def format_generic(
+        self,
+        noun: str,
+        *,
+        wiring: tuple[str, ...],
+        animated: tuple[str, ...],
+        patterns: tuple[str, ...],
+        components: tuple[str, ...],
+        miscellaneous: tuple[str, ...],
+    ) -> FormattedTitle:
+        """Format a build category without a size or orientation grammar."""
+        diagnostics: list[TitleDiagnostic] = []
+        tokens = (
+            *self._terms(wiring, TitleSection.WIRING, _WIRING_ORDER, diagnostics),
+            *self._terms(animated, TitleSection.ANIMATED, _ANIMATED_ORDER, diagnostics),
+            *self._terms(patterns, TitleSection.TYPE, (), diagnostics, omit={"regular"}),
+            _fixed_token(noun, TitleSection.FIXED_NOUN),
+        )
+        return FormattedTitle.from_tokens(tokens, self._subtitle(components, miscellaneous, diagnostics), diagnostics)
 
     def format_record(self, criterion: str, category: FormattedTitle) -> FormattedTitle:
         """Prefix the base title while preserving the category's subtitle and diagnostics."""

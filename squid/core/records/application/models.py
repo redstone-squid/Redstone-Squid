@@ -10,6 +10,7 @@ from uuid import UUID
 
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.catalogue.domain.titles import CatalogueHeading
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import (
     BuildKind,
@@ -189,6 +190,10 @@ class RecordGap:
     fields: tuple[RecordFact, ...]
     build_kind: BuildKind
 
+    @property
+    def one_line_title(self) -> str:
+        return CatalogueHeading(self.title, self.subtitle).one_line_title
+
 
 @dataclass(frozen=True, slots=True)
 class RecordNameDiagnostic:
@@ -279,8 +284,7 @@ class PublishedRecordResult:
 
     @property
     def one_line_title(self) -> str:
-        """The title and subtitle on one line; many records share a title and differ only by subtitle."""
-        return f"{self.title} · {self.subtitle}" if self.subtitle else self.title
+        return CatalogueHeading(self.title, self.subtitle).one_line_title
 
 
 @dataclass(frozen=True, slots=True)
@@ -323,6 +327,10 @@ class RecordSibling:
     criterion: RecordCriterion
     version_scope: VersionScope
     retired: bool
+
+    @property
+    def one_line_title(self) -> str:
+        return CatalogueHeading(self.title, self.subtitle).one_line_title
 
 
 @dataclass(frozen=True, slots=True)

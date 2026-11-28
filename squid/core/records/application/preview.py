@@ -146,7 +146,7 @@ def preview_record(
     return PreviewRecord(
         record_id,
         proposed.category.identity.key,
-        proposed.title.title,
+        proposed.title.one_line_title,
         proposed.criterion,
         proposed.scope,
         proposed.version_id,

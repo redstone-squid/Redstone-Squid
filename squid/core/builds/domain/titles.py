@@ -12,6 +12,7 @@ from squid.core.catalogue.domain import (
     TitleSection,
     TitleToken,
 )
+from squid.core.catalogue.domain.titles import CatalogueHeading
 
 from .models import BuildStatus
 from .tags import UnresolvedTags
@@ -23,6 +24,15 @@ def format_build_category(build: Build) -> FormattedTitle:
     """Format the canonical category title without individual-build decoration."""
     formatter = RulesTitleFormatter()
     unresolved = UnresolvedTags.read(build.extra_info)
+    components = (*build.component_restrictions, *unresolved.restriction_names("component_restrictions"))
+    miscellaneous = (
+        *build.miscellaneous_restrictions,
+        *(
+            value
+            for value in unresolved.restriction_names("miscellaneous_restrictions")
+            if not _SHOWCASE_QUALIFIER.match(value)
+        ),
+    )
     match build:
         case DoorBuild():
             return formatter.format_door(
@@ -38,18 +48,8 @@ def format_build_category(build: Build) -> FormattedTitle:
                     size=_door_size(build),
                     types=(*build.patterns, *unresolved.patterns),
                     orientation=build.orientation or "Door*",
-                    component_restrictions=(
-                        *build.component_restrictions,
-                        *unresolved.restriction_names("component_restrictions"),
-                    ),
-                    miscellaneous_restrictions=(
-                        *build.miscellaneous_restrictions,
-                        *(
-                            value
-                            for value in unresolved.restriction_names("miscellaneous_restrictions")
-                            if not _SHOWCASE_QUALIFIER.match(value)
-                        ),
-                    ),
+                    component_restrictions=components,
+                    miscellaneous_restrictions=miscellaneous,
                 )
             )
         case ExtenderBuild():
@@ -65,32 +65,28 @@ def format_build_category(build: Build) -> FormattedTitle:
                         *(build.patterns or ([build.extender_type] if build.extender_type else [])),
                         *unresolved.patterns,
                     ),
-                    component_restrictions=(
-                        *build.component_restrictions,
-                        *unresolved.restriction_names("component_restrictions"),
-                    ),
-                    miscellaneous_restrictions=(
-                        *build.miscellaneous_restrictions,
-                        *(
-                            value
-                            for value in unresolved.restriction_names("miscellaneous_restrictions")
-                            if not _SHOWCASE_QUALIFIER.match(value)
-                        ),
-                    ),
+                    component_restrictions=components,
+                    miscellaneous_restrictions=miscellaneous,
                 )
             )
         case UtilityBuild() | EntranceBuild() | OtherBuild():
-            title = build.category.value
-            return FormattedTitle(
-                title=title,
-                title_tokens=(TitleToken(title, TitleSection.FIXED_NOUN),),
+            return formatter.format_generic(
+                build.category.value,
+                wiring=(
+                    *build.wiring_placement_restrictions,
+                    *unresolved.restriction_names("wiring_placement_restrictions"),
+                ),
+                animated=(*build.animated_restrictions, *unresolved.restriction_names("animated_restrictions")),
+                patterns=(*build.patterns, *unresolved.patterns),
+                components=components,
+                miscellaneous=miscellaneous,
             )
         case _:
             msg = f"Title grammar does not support {build.category or 'uncategorized builds'}."
             raise NotImplementedError(msg)
 
 
-def format_build_display_title(build: Build, *, markdown: bool) -> str:
+def format_build_heading(build: Build, *, markdown: bool) -> CatalogueHeading:
     """Add moderation status and timing qualifiers to a category title.
 
     With markdown enabled, unrecognized terms are italicized.
@@ -107,18 +103,8 @@ def format_build_display_title(build: Build, *, markdown: bool) -> str:
     terms.extend(build.component_restrictions)
     terms.extend(_unknown_components(build, markdown=markdown))
     terms.extend(_render_tokens(category.title_tokens, markdown=markdown))
-    return " ".join(terms)
-
-
-def format_build_subtitle(build: Build) -> str | None:
-    """Return the miscellaneous restrictions that the display title leaves out, or None.
-
-    The display title already names component restrictions, so only the category
-    subtitle's miscellaneous terms remain.
-    """
-    category = format_build_category(build)
-    terms = [token.value for token in category.subtitle_tokens if token.section is TitleSection.MISCELLANEOUS]
-    return " ".join(terms) or None
+    miscellaneous = (token.value for token in category.subtitle_tokens if token.section is TitleSection.MISCELLANEOUS)
+    return CatalogueHeading(title=" ".join(terms), subtitle=" ".join(miscellaneous) or None)
 
 
 def _door_size(build: DoorBuild) -> str:

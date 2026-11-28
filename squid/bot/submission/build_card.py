@@ -27,7 +27,6 @@ from squid.core.actors import ActingContext
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
-from squid.core.builds.domain.titles import format_build_display_title
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
@@ -151,12 +150,14 @@ def build_card(
     schematic: BuildSchematicSummary | None = None,
 ) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
     """Compose the full card from a build and its resolved resources."""
+    heading = build.heading()
     fields = build_metadata_fields(build)
     fallbacks = _field_ladders(build)
     restrictions = _build_restrictions(build)
     description = build.description
     return sl.section(
-        sl.heading(user_inline_text(format_build_display_title(build, markdown=False))),
+        sl.heading(user_inline_text(heading.title)),
+        sl.note(user_inline_text(heading.subtitle)) if heading.subtitle else None,
         restrictions and sl.paragraph(restrictions),
         description and user_markdown_paragraph(description),
         _field_section("Review warnings", fields, fallbacks, {"⚠ Possible duplicate", "⚠ Attachment issues"}),

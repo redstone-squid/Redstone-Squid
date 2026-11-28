@@ -16,6 +16,7 @@ from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPre
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, DoorBuild
+from squid.core.catalogue.domain.titles import CatalogueHeading
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -147,6 +148,10 @@ class PublicBuildSummary:
     subtitle: str | None = None
     credits: tuple[PublicBuildCredit, ...] = ()
 
+    @property
+    def one_line_title(self) -> str:
+        return CatalogueHeading(self.title, self.subtitle).one_line_title
+
     @classmethod
     def from_build(cls, build: Build) -> PublicBuildSummary:
         """Copy display fields from a persisted build.
@@ -158,11 +163,12 @@ class PublicBuildSummary:
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             msg = "persisted build is missing its identifier"
             raise DataIntegrityError(msg)
+        heading = build.heading(markdown=True)
         return cls(
             id=build.id,
             revision=build.revision,
-            title=build.title,
-            subtitle=build.subtitle,
+            title=heading.title,
+            subtitle=heading.subtitle,
             record_summary=BuildRecordSummary(len(build.published_records.held), len(build.published_records.former)),
             display_name=build.display_name,
             status=PublicBuildStatus[build.submission_status.name]

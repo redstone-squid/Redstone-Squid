@@ -80,4 +80,4 @@ class RecordHolderSummary:
 
     @classmethod
     def from_build(cls, build: PublicBuildSummary) -> Self:
-        return cls(build.id, build.title, build.creators, build.preview)
+        return cls(build.id, build.one_line_title, build.creators, build.preview)

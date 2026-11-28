@@ -37,7 +37,7 @@ BUILD_COLUMNS = {
 def build_row(build: PublicBuildSummary) -> dict[str, object]:
     return {
         "id": str(build.id),
-        "title": build.title,
+        "title": build.one_line_title,
         "category": build.category,
         "status": build.status,
         "width": build.dimensions.width,
@@ -162,7 +162,7 @@ class CatalogueExports:
                                 yield details
                                 continue
                             details["matching_records"] = [record.source_id for record in hit.records]
-                            title = build.title
+                            title = build.one_line_title
                         elif hit.resource_kind == "record":
                             title = hit.one_line_title
                             details = {

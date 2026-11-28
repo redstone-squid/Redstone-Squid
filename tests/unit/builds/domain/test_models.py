@@ -13,7 +13,7 @@ from squid.core.builds.domain import (
     GeneralDraftDetails,
 )
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.domain.titles import format_build_category, format_build_display_title
+from squid.core.builds.domain.titles import format_build_category, format_build_heading
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build, DoorBuild, EntranceBuild, ExtenderBuild, OtherBuild, UtilityBuild
 from squid.core.errors import InvalidStateError
@@ -130,7 +130,7 @@ class TestBuildTitle:
         sample_build.wiring_placement_restrictions = ["1-wide"]
         sample_build.component_restrictions = ["No pistons"]
         sample_build.ai_generated = False
-        assert sample_build.title == "Pending: No pistons 1-wide 2x3 Door"
+        assert sample_build.heading(markdown=True).title == "Pending: No pistons 1-wide 2x3 Door"
 
     def test_display_title_preserves_ux_decorations_and_unknown_markdown(self, sample_build: DoorBuild) -> None:
         sample_build.ai_generated = True
@@ -144,7 +144,7 @@ class TestBuildTitle:
             },
         }
 
-        assert sample_build.title == (
+        assert sample_build.heading(markdown=True).title == (
             "Pending: 🤖 0.3s 524 Blocks No pistons *Mysteryless* "
             "1-wide *Odd Wiring* Symmetrical 2x3 *Mystery Shape* Door"
         )
@@ -158,7 +158,7 @@ class TestBuildTitle:
             component_restrictions=["Observerless"],
         )
 
-        assert extender.title == "Observerless Upward 3 Piston Extender"
+        assert extender.one_line_title == "Observerless Upward 3 Piston Extender"
 
     @pytest.mark.parametrize(
         ("build", "expected"),
@@ -169,7 +169,7 @@ class TestBuildTitle:
         ],
     )
     def test_generic_category_display_titles(self, build: Build, expected: str) -> None:
-        assert build.title == expected
+        assert build.one_line_title == expected
 
     def test_search_display_title_is_plain_and_keeps_canonical_data(self, sample_build: DoorBuild) -> None:
         sample_build.versions = ["Java 1.20.0"]
@@ -180,11 +180,13 @@ class TestBuildTitle:
             }
         }
 
+        sample_build.miscellaneous_restrictions = ["Directional"]
         formatted = format_build_category(sample_build)
-        display = format_build_display_title(sample_build, markdown=False)
+        display = format_build_heading(sample_build, markdown=False).title
 
         assert formatted.title == "1-wide Odd Wiring 2x3 Door"
-        assert formatted.subtitle == "Mysteryless No pistons"
+        assert formatted.subtitle == "Mysteryless No pistons Directional"
+        assert sample_build.one_line_title == f"{display} · Directional"
         assert display == "Pending: No pistons Mysteryless 1-wide Odd Wiring 2x3 Door"
         assert "*" not in display
 

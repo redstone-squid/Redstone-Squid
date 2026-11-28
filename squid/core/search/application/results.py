@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
+from squid.core.catalogue.domain.titles import CatalogueHeading
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery
@@ -35,8 +36,7 @@ class RecordSearchHit:
 
     @property
     def one_line_title(self) -> str:
-        """The title and subtitle on one line; many records share a title and differ only by subtitle."""
-        return f"{self.title} · {self.subtitle}" if self.subtitle else self.title
+        return CatalogueHeading(self.title, self.subtitle).one_line_title
 
 
 @dataclass(frozen=True, slots=True)
