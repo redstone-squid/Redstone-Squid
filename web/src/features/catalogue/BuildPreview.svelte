@@ -14,14 +14,17 @@
     class?: string;
   };
   let { build, priority = false, thumbnail, class: className }: Props = $props();
-  const src = $derived(previewUrl(build.preview));
+  const square = $derived(thumbnail === "square");
+  const src = $derived(
+    square ? previewUrl({ url: build.preview?.thumbnail_url ?? "" }) : previewUrl(build.preview),
+  );
 </script>
 
 <Image
   {src}
   alt={m.buildPreviewAlt({ title: buildName(build) })}
-  width={640}
-  height={400}
+  width={square ? 80 : 640}
+  height={square ? 80 : 400}
   aspect={thumbnail ?? "wide"}
   fallback={thumbnail === undefined ? "label" : "icon"}
   {priority}

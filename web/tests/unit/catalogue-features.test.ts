@@ -24,6 +24,37 @@ describe("catalogue", () => {
     expect(screen.getByText(m.recordRefreshPending(), { exact: false })).toBeVisible();
   });
 
+  it("loads at most one small image per record and skips originals while backfill is pending", () => {
+    const [shared, pending] = recordFixtures();
+    const [holder] = shared?.holders ?? [];
+    if (!shared || !pending || !holder)
+      throw new Error("The workbench needs a record with a holder.");
+    const preview = {
+      kind: "image" as const,
+      url: "https://example.com/original.png",
+      thumbnail_url: "https://example.com/thumbnail.webp",
+    };
+    const { container } = render(RecordList, {
+      records: [
+        {
+          ...shared,
+          holders: [
+            { ...holder, preview },
+            { ...holder, build_id: holder.build_id + 1, preview },
+          ],
+        },
+        { ...pending, holders: [{ ...holder, preview: { ...preview, thumbnail_url: null } }] },
+      ],
+      prevHref: null,
+      nextHref: null,
+    });
+
+    const images = container.querySelectorAll("img");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveAttribute("src", preview.thumbnail_url);
+    expect(images[0]).toHaveAttribute("loading", "lazy");
+  });
+
   it("shows one holder apart from contenders and tied builds, or says there is none", () => {
     const [fastest, smallest] = recordFixtures();
     const [holder, tied, contender] = buildFixtures();

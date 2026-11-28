@@ -46,8 +46,8 @@
       <BuildMention build={holderBuild(record.holders[0])} layout="block" />
     {:else if record.holders.length > 1}
       <Layout as="ul" pattern="cluster" gap="md">
-        {#each record.holders as holder (holder.build_id)}
-          <li><BuildMention build={holderBuild(holder)} /></li>
+        {#each record.holders as holder, index (holder.build_id)}
+          <li><BuildMention build={holderBuild(holder)} showThumbnail={index === 0} /></li>
         {/each}
       </Layout>
     {:else}
