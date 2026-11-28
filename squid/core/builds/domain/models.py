@@ -37,6 +37,7 @@ class PublicBuildPreview:
     url: str
     width: int | None = None
     height: int | None = None
+    thumbnail_url: str | None = None
 
 
 RecordCategoryLiteral = Literal["Smallest", "Fastest", "First"]

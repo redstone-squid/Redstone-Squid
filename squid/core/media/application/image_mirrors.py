@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Protocol
+from uuid import UUID
 
 import aiohttp
 import anyio
@@ -30,7 +31,7 @@ logger = logging.getLogger(__name__)
 class MirrorClaim:
     """One image link claimed for copying. `attempts` fences out workers holding an older claim."""
 
-    id: int
+    id: UUID
     build_id: int
     url: str
     attempts: int
@@ -58,6 +59,10 @@ class ImageMirrorDeferred(Exception):
 
 
 class ImageMirrorRepository(Protocol):
+    async def claim_thumbnail(self) -> tuple[MirrorClaim, bytes | None] | None: ...
+
+    async def store_thumbnail(self, claim: MirrorClaim, content: bytes, public_url: str) -> None: ...
+
     async def claim(self, *, read_embeds: bool) -> MirrorClaim | None: ...
 
     async def defer(self, claim: MirrorClaim, until: datetime) -> None: ...
@@ -80,15 +85,21 @@ class BuildImageMirrorWorker:
         *,
         read_embeds: bool = False,
         fetch: Callable[[MirrorClaim, Path], Awaitable[None]],
+        thumbnail: Callable[[Path, Path], Awaitable[None]],
         uow_factory: UnitOfWorkFactory[ImageMirrorUnitOfWork],
     ) -> None:
         self.read_embeds = read_embeds
         self.fetch = fetch
+        self.thumbnail = thumbnail
         self.public_base_url = public_base_url.rstrip("/")
         self.processing = processing
         self._uow_factory = uow_factory
 
     async def process(self, *, context: ActingContext) -> None:
+        await self._mirror_image(context=context)
+        await self._generate_thumbnail()
+
+    async def _mirror_image(self, *, context: ActingContext) -> None:
         async with self._uow_factory() as uow:
             claim = await uow.image_mirrors.claim(read_embeds=self.read_embeds)
             await uow.commit()
@@ -134,5 +145,39 @@ class BuildImageMirrorWorker:
                 content,
                 result.report.output.content_type,
                 f"{self.public_base_url}/v1/builds/{claim.build_id}/images/{claim.id}",
+            )
+            await uow.commit()
+
+    async def _generate_thumbnail(self) -> None:
+        async with self._uow_factory() as uow:
+            pending = await uow.image_mirrors.claim_thumbnail()
+            await uow.commit()
+        if pending is None:
+            return
+        claim, mirrored = pending
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                source = Path(directory) / "source"
+                output = Path(directory) / "preview.webp"
+                if mirrored is None:
+                    await self.fetch(claim, source)
+                else:
+                    await anyio.Path(source).write_bytes(mirrored)
+                await self.thumbnail(source, output)
+                content = await anyio.Path(output).read_bytes()
+        except (
+            ValueError,
+            aiohttp.ClientError,
+            discord.HTTPException,
+            discord.RateLimited,
+            TimeoutError,
+            ImageHostRateLimited,
+            MediaProcessingError,
+        ):
+            # The claim's ten-minute retry window doubles as the back-off.
+            return
+        async with self._uow_factory() as uow:
+            await uow.image_mirrors.store_thumbnail(
+                claim, content, f"{self.public_base_url}/v1/builds/{claim.build_id}/images/{claim.id}/thumbnail"
             )
             await uow.commit()

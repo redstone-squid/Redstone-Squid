@@ -302,6 +302,27 @@ async def get_mirrored_image(build_id: FromPath[int], mirror_id: FromPath[UUID],
 
 
 @get(
+    "/{build_id:int}/images/{mirror_id:uuid}/thumbnail",
+    responses=responses(404),
+    operation_id="build_thumbnail_get",
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+    media_type="image/webp",
+)
+async def get_thumbnail(build_id: FromPath[int], mirror_id: FromPath[UUID], services: Services) -> Response[bytes]:
+    """Serve the small preview of a public build link."""
+    media = services.published_build_media
+    content = await media.thumbnail_content(build_id, mirror_id, context=ActingContext.current()) if media else None
+    if content is None:
+        raise BuildNotFoundError(build_id)
+    return Response(
+        content,
+        media_type="image/webp",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=300"},
+    )
+
+
+@get(
     "/{build_id:int}/media/{upload_id:uuid}/content",
     responses=responses(404, 503),
     operation_id="build_media_content_get",
@@ -420,6 +441,7 @@ router = Router(
         get_build_history,
         get_build_media,
         get_mirrored_image,
+        get_thumbnail,
         list_builds,
     ],
 )

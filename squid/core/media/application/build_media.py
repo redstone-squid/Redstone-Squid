@@ -14,6 +14,7 @@ from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 class PublishedMediaRepository(Protocol):
     async def mirrored_images(self, build_id: int) -> list[tuple[str, UUID]]: ...
     async def mirror_content(self, build_id: int, mirror_id: UUID) -> tuple[str, bytes] | None: ...
+    async def thumbnail_content(self, build_id: int, mirror_id: UUID) -> bytes | None: ...
     async def published_outputs(self, build_id: int, *, upload_id: UUID | None) -> list[MediaArtifactRecord]: ...
 
 
@@ -85,3 +86,8 @@ class PublishedBuildMedia:
         with context.scope():
             async with self._uow_factory() as uow:
                 return await uow.media_jobs.mirror_content(build_id, mirror_id)
+
+    async def thumbnail_content(self, build_id: int, mirror_id: UUID, *, context: ActingContext) -> bytes | None:
+        with context.scope():
+            async with self._uow_factory() as uow:
+                return await uow.media_jobs.thumbnail_content(build_id, mirror_id)

@@ -92,6 +92,18 @@ class PostgresMediaJobRepository(MediaJobRepository):
         ).first()
         return (row.content_type, row.content) if row else None
 
+    async def thumbnail_content(self, build_id: int, mirror_id: UUID) -> bytes | None:
+        return await self._session().scalar(
+            text("""
+            SELECT m.thumbnail_content FROM build_image_mirrors m
+            JOIN builds b ON b.id = m.build_id
+            JOIN build_links l ON l.build_id = m.build_id AND l.url = m.url
+            WHERE m.build_id = :build AND m.id = :id
+                AND b.submission_status = 1 AND l.media_type IN ('image', 'render')
+        """),
+            {"build": build_id, "id": mirror_id},
+        )
+
     async def published_outputs(self, build_id: int, *, upload_id: UUID | None) -> list[MediaArtifactRecord]:
         stmt = (
             select(MediaArtifactRecord)

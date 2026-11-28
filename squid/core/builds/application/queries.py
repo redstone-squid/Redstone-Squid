@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Literal, Protocol
+from typing import Protocol
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -210,24 +210,17 @@ class PublicBuildSummary:
 
 
 def _public_preview(build: Build) -> PublicBuildPreview | None:
-    sources: tuple[tuple[Literal["render", "image"], tuple[str, ...]], ...] = (
-        ("render", build.render_urls),
-        (
-            "image",
-            tuple(
-                (link.mirrored_url if build.submission_status is BuildStatus.APPROVED else None) or link.url
-                for link in build.links
-                if link.media_type == "image"
-            ),
-        ),
-    )
-    for kind, urls in sources:
-        if kind == "image" and build.submission_status is BuildStatus.APPROVED and build.retained_preview:
+    approved = build.submission_status is BuildStatus.APPROVED
+    for kind in ("render", "image"):
+        if kind == "image" and approved and build.retained_preview:
             return build.retained_preview
-        for candidate in urls:
+        for link in build.links:
+            if link.media_type != kind:
+                continue
+            candidate = (link.mirrored_url if approved and kind == "image" else None) or link.url
             parsed = urlsplit(candidate)
             if parsed.scheme == "https" and parsed.netloc:
-                return PublicBuildPreview(kind, candidate)
+                return PublicBuildPreview(kind, candidate, thumbnail_url=link.thumbnail_url if approved else None)
     return None
 
 

@@ -512,6 +512,22 @@ async def test_raster_originals_preserve_bytes_and_animation(tmp_path: Path, ext
     assert result.report.output.content_type == {"jpg": "image/jpeg"}.get(extension, f"image/{extension}")
 
 
+async def test_square_preview_encodes_one_small_webp_frame(tmp_path: Path) -> None:
+    source = tmp_path / "source.gif"
+    source.write_bytes(
+        bytes.fromhex("47494638396101000100800000000000ffffff21f90400000000002c00000000010001000002024401003b")
+    )
+    preview = tmp_path / "preview.webp"
+    processor = FfmpegMediaProcessor()
+
+    await processor.generate_square_thumbnail(source, preview)
+
+    probe = await processor.probe(preview)
+    assert (probe.width, probe.height) == (80, 80)
+    assert preview.read_bytes()[8:12] == b"WEBP"
+    assert preview.stat().st_size < 1024
+
+
 async def test_unsupported_images_are_rejected_without_conversion(tmp_path: Path) -> None:
     source = tmp_path / "source.ppm"
     source.write_bytes(b"P6\n1 1\n255\n\xff\x00\x00")

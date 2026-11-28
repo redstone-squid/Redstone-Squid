@@ -143,3 +143,7 @@ It accepts public IPv4 HTTP(S) destinations on ports 80 and 443 and up to 8 MiB 
 After validation the worker stores the bytes in PostgreSQL with the source link. Include these
 bytes in database capacity and backup estimates. Failed links keep their original URL and receive
 up to three attempts, ten minutes apart. Removing the link also removes its copy.
+
+The same worker backfills 80 × 80 WebP thumbnails for approved builds' linked images and renders.
+It uses the saved mirror when available. Public build previews include the thumbnail URL once
+it is ready. The endpoint checks build and link visibility and permits caching for five minutes.

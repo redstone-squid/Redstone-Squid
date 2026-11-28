@@ -414,23 +414,24 @@ class _ServiceGraph:
         return MediaStorageCleanup(self.media_job_service, self.artifacts)
 
     @cached_property
-    def media_processing(self) -> MediaProcessingService:
+    def media_processor(self) -> FfmpegMediaProcessor:
         media = self.config.media
-        processing = MediaProcessingService(
-            FfmpegMediaProcessor(
-                ffmpeg=media.ffmpeg,
-                ffprobe=media.ffprobe,
-                process_limits=MediaProcessLimits(
-                    probe_timeout_seconds=media.probe_timeout_seconds,
-                    poster_timeout_seconds=media.poster_timeout_seconds,
-                    memory_bytes=media.memory_bytes,
-                    cpu_seconds=media.cpu_seconds,
-                    max_open_files=media.max_open_files,
-                    threads=media.threads,
-                ),
+        return FfmpegMediaProcessor(
+            ffmpeg=media.ffmpeg,
+            ffprobe=media.ffprobe,
+            process_limits=MediaProcessLimits(
+                probe_timeout_seconds=media.probe_timeout_seconds,
+                poster_timeout_seconds=media.poster_timeout_seconds,
+                memory_bytes=media.memory_bytes,
+                cpu_seconds=media.cpu_seconds,
+                max_open_files=media.max_open_files,
+                threads=media.threads,
             ),
-            limits=self.media_job_service.limits,
         )
+
+    @cached_property
+    def media_processing(self) -> MediaProcessingService:
+        processing = MediaProcessingService(self.media_processor, limits=self.media_job_service.limits)
         self.resources.push_async_callback(processing.aclose)
         return processing
 
@@ -833,6 +834,7 @@ def create_worker_services(
                 str(config.media.public_base_url or config.schematics.render_public_base_url),
                 read_embeds=graph.discord_rest_client is not None,
                 fetch=BuildImageSourceFetcher(db.async_session, graph.discord_rest_client).fetch_source,
+                thumbnail=graph.media_processor.generate_square_thumbnail,
                 uow_factory=graph.uow_factory,
             ).process
             if graph.media_runner and graph.published_build_media

@@ -2,6 +2,7 @@ import socket
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, Mock, create_autospec
+from uuid import uuid4
 
 import pytest
 from yarl import URL
@@ -36,6 +37,8 @@ async def test_fetch_rejects_invalid_urls_before_opening_destination(url: str, t
 class Mirrors:
     def __init__(self, claim: MirrorClaim | None) -> None:
         self.pending = claim
+        self.pending_thumbnail = (claim, b"existing mirror") if claim else None
+        self.thumbnails: list[tuple[MirrorClaim, bytes, str]] = []
         self.stored: list[tuple[MirrorClaim, bytes, str, str]] = []
 
     async def claim(self, *, read_embeds: bool) -> MirrorClaim | None:
@@ -51,6 +54,13 @@ class Mirrors:
     async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None:
         self.stored.append((claim, content, content_type, public_url))
 
+    async def claim_thumbnail(self) -> tuple[MirrorClaim, bytes | None] | None:
+        pending, self.pending_thumbnail = self.pending_thumbnail, None
+        return pending
+
+    async def store_thumbnail(self, claim: MirrorClaim, content: bytes, public_url: str) -> None:
+        self.thumbnails.append((claim, content, public_url))
+
 
 class MirrorScope(FakeUnitOfWork[Mirrors]):
     @property
@@ -59,7 +69,7 @@ class MirrorScope(FakeUnitOfWork[Mirrors]):
 
 
 async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -> None:
-    claim = MirrorClaim(id=3, build_id=7, url="https://example.org/a.png", attempts=1)
+    claim = MirrorClaim(id=uuid4(), build_id=7, url="https://example.org/a.png", attempts=1)
     mirrors = Mirrors(claim)
     state = CommittedState(mirrors, clone=lambda value: value)
 
@@ -72,8 +82,12 @@ async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -
 
     processing = create_autospec(MediaProcessingService, instance=True)
     processing.process.side_effect = process
+
+    async def thumbnail(source: Path, output: Path) -> None:
+        output.write_bytes(source.read_bytes() + b" thumbnail")
+
     worker = BuildImageMirrorWorker(
-        processing, "https://cdn.test/", fetch=fetch, uow_factory=lambda: MirrorScope(state)
+        processing, "https://cdn.test/", fetch=fetch, thumbnail=thumbnail, uow_factory=lambda: MirrorScope(state)
     )
     context = ActingContext.worker("image-mirrors")
 
@@ -81,7 +95,10 @@ async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -
     await worker.process(context=context)
 
     assert mirrors.stored == [
-        (claim, b"https://example.org/a.png!", "image/webp", "https://cdn.test/v1/builds/7/images/3")
+        (claim, b"https://example.org/a.png!", "image/webp", f"https://cdn.test/v1/builds/7/images/{claim.id}")
+    ]
+    assert mirrors.thumbnails == [
+        (claim, b"existing mirror thumbnail", f"https://cdn.test/v1/builds/7/images/{claim.id}/thumbnail")
     ]
 
 

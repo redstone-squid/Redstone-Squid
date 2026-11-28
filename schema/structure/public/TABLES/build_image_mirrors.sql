@@ -6,7 +6,11 @@ CREATE TABLE public.build_image_mirrors (
     retry_at timestamp with time zone DEFAULT (now() + '00:10:00'::interval) NOT NULL,
     public_url text,
     content bytea,
-    content_type text
+    content_type text,
+    thumbnail_attempts integer DEFAULT 0 NOT NULL,
+    thumbnail_retry_at timestamp with time zone,
+    thumbnail_url text,
+    thumbnail_content bytea
 );
 
 COMMENT ON TABLE public.build_image_mirrors IS 'A bounded copy of an image retained for the lifetime of its source link.';

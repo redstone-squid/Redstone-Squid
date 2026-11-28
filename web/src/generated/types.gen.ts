@@ -2517,6 +2517,7 @@ export type PublicBuildPreview = {
     url: string;
     width?: number | null;
     height?: number | null;
+    thumbnail_url?: string | null;
 };
 
 /**
@@ -6437,6 +6438,42 @@ export type BuildMirroredImageGetResponses = {
 };
 
 export type BuildMirroredImageGetResponse = BuildMirroredImageGetResponses[keyof BuildMirroredImageGetResponses];
+
+export type BuildThumbnailGetData = {
+    body?: never;
+    path: {
+        build_id: number;
+        mirror_id: string;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/images/{mirror_id}/thumbnail';
+};
+
+export type BuildThumbnailGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type BuildThumbnailGetError = BuildThumbnailGetErrors[keyof BuildThumbnailGetErrors];
+
+export type BuildThumbnailGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: string;
+};
+
+export type BuildThumbnailGetResponse = BuildThumbnailGetResponses[keyof BuildThumbnailGetResponses];
 
 export type BuildsListData = {
     body?: never;
