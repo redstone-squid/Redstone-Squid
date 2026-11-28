@@ -4,7 +4,7 @@ import ipaddress
 import re
 import socket
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import aiohttp
@@ -15,9 +15,16 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from yarl import URL
 
-from squid.core.media.application.image_mirrors import ImageHostRateLimited, MirrorClaim
+from squid.core.media.application.image_mirrors import (
+    DISCORD_IMAGE_PROXIES,
+    ImageHostRateLimited,
+    ImageMirrorDeferred,
+    MirrorClaim,
+)
 from squid.discord_rest import RestOnlyClient
 
+IMGUR_PAGES = {"imgur.com", "www.imgur.com"}
+DISCORD_ATTACHMENTS = {"cdn.discordapp.com", "media.discordapp.net"}
 MAX_PAGE_BYTES = 1024 * 1024
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
@@ -67,11 +74,11 @@ async def fetch_image(source: str, path: Path) -> None:
                         url = url.join(URL(response.headers["Location"]))
                         continue
                     if response.status == 429:
-                        raise ImageHostRateLimited(response.headers.get("Retry-After"))
+                        raise ImageHostRateLimited(url.host, response.headers.get("Retry-After"))
                     if response.status != 200:
                         msg = "Image request failed"
                         raise ValueError(msg)
-                    if url.host in {"imgur.com", "www.imgur.com"} and response.content_type == "text/html":
+                    if url.host in IMGUR_PAGES and response.content_type == "text/html":
                         page = bytearray()
                         async for chunk in response.content.iter_chunked(65536):
                             page.extend(chunk)
@@ -112,20 +119,35 @@ class BuildImageSourceFetcher:
 
     async def fetch_source(self, claim: MirrorClaim, path: Path) -> None:
         build_id, source = claim.build_id, claim.url
+        url = URL(source)
+        if url.host in IMGUR_PAGES and claim.can_read_embeds:
+            cached = await self.source_post_image(build_id, url)
+            if cached:
+                try:
+                    await fetch_image(cached, path)
+                except ValueError, aiohttp.ClientError, TimeoutError:
+                    pass
+                else:
+                    return
+        if claim.retry_at is not None:
+            raise ImageMirrorDeferred
+        attachment = re.fullmatch(r"/attachments/[0-9]{1,19}/([0-9]{1,19})/[^/]+", url.path)
         try:
             await fetch_image(source, path)
         except ValueError:
-            url = URL(source)
-            attachment = re.fullmatch(r"/attachments/([0-9]{1,19})/([0-9]{1,19})/[^/]+", url.path)
-            if (
-                self.discord_client is None
-                or url.host not in {"cdn.discordapp.com", "media.discordapp.net"}
-                or attachment is None
-            ):
+            if url.host not in DISCORD_ATTACHMENTS or attachment is None:
                 raise
         else:
             return
-        _, attachment_id = attachment.groups()
+        refreshed = await self.source_post_image(build_id, url, attachment.group(1))
+        if refreshed is None:
+            msg = "Discord source message has no matching accessible attachment"
+            raise ValueError(msg)
+        await fetch_image(refreshed, path)
+
+    async def source_post_image(self, build_id: int, url: URL, attachment_id: str | None = None) -> str | None:
+        if self.discord_client is None:
+            return None
         async with self.sessions() as session:
             messages = (
                 await session.execute(
@@ -144,34 +166,52 @@ class BuildImageSourceFetcher:
                 continue
             for item in message["attachments"]:
                 if str(item["id"]) == attachment_id:
-                    await fetch_image(item["url"], path)
-                    return
+                    return item["url"]
             for payload in message.get("embeds", []):
                 embed = discord.Embed.from_dict(payload)
                 for asset in (embed.image, embed.thumbnail):
+                    if url.host in IMGUR_PAGES:
+                        if (
+                            embed.url
+                            and URL(embed.url) == url
+                            and asset.url
+                            and asset.proxy_url
+                            and URL(asset.url).host == "i.imgur.com"
+                            and URL(asset.proxy_url).host in DISCORD_IMAGE_PROXIES
+                        ):
+                            return asset.proxy_url
+                        continue
                     for candidate in (asset.url, asset.proxy_url):
                         if not candidate:
                             continue
                         refreshed = URL(candidate)
                         if (
                             refreshed.scheme == "https"
-                            and refreshed.host in {"cdn.discordapp.com", "media.discordapp.net"}
+                            and refreshed.host in DISCORD_ATTACHMENTS
                             and refreshed.path == url.path
                             and "hm" in refreshed.query
                         ):
-                            await fetch_image(candidate, path)
-                            return
-        msg = "Discord source message has no matching accessible attachment"
-        raise ValueError(msg)
+                            return candidate
+        return None
 
 
 class PostgresImageMirrorRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
 
-    async def claim(self) -> MirrorClaim | None:
+    async def claim(self, *, read_embeds: bool) -> MirrorClaim | None:
         """Claim the newest image link without a copy, retrying failures up to three times."""
         # A claim expires after a crash. The attempt count fences late workers, and link deletion cascades.
+        cooldowns = dict(
+            (
+                await self._session().execute(
+                    text("SELECT host,retry_at FROM image_mirror_host_cooldowns WHERE retry_at>now()")
+                )
+            )
+            .tuples()
+            .all()
+        )
+        can_read_embeds = read_embeds and DISCORD_IMAGE_PROXIES.isdisjoint(cooldowns)
         row = (
             await self._session().execute(
                 text("""
@@ -180,19 +220,33 @@ class PostgresImageMirrorRepository:
             LEFT JOIN build_image_mirrors m USING (build_id,url)
             WHERE l.media_type='image' AND (m.id IS NULL OR
                 (m.content IS NULL AND m.attempts<3 AND m.retry_at<=now()))
-            AND NOT EXISTS (
-                SELECT FROM image_mirror_host_cooldowns c
-                WHERE c.host=lower(split_part(l.url,'/',3)) AND c.retry_at>now()
-            )
+            AND (lower(split_part(l.url,'/',3)) <> ALL(CAST(:blocked AS text[]))
+                 OR (m.id IS NULL AND :embeds AND lower(split_part(l.url,'/',3)) IN ('imgur.com','www.imgur.com')))
             ORDER BY l.build_id DESC LIMIT 1
             ON CONFLICT (build_id,url) DO UPDATE SET attempts=build_image_mirrors.attempts+1,
                 retry_at=now()+interval '10 minutes'
             WHERE build_image_mirrors.content IS NULL AND build_image_mirrors.retry_at<=now()
             RETURNING id,build_id,url,attempts
-        """)
+        """),
+                {"blocked": list(cooldowns), "embeds": can_read_embeds},
             )
         ).first()
-        return None if row is None else MirrorClaim(row.id, row.build_id, row.url, row.attempts)
+        return (
+            None
+            if row is None
+            else MirrorClaim(
+                row.id, row.build_id, row.url, row.attempts, can_read_embeds, cooldowns.get(URL(row.url).host)
+            )
+        )
+
+    async def defer(self, claim: MirrorClaim, until: datetime) -> None:
+        await self._session().execute(
+            text("""
+            UPDATE build_image_mirrors SET attempts=attempts-1, retry_at=:until
+            WHERE id=:id AND attempts=:attempts AND content IS NULL
+        """),
+            {"attempts": claim.attempts, "id": claim.id, "until": until},
+        )
 
     async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None:
         await self._session().execute(

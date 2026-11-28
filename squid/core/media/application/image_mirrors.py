@@ -13,7 +13,6 @@ import aiohttp
 import anyio
 import discord
 from yarl import URL
-from yarl import URL
 
 from squid.core.actors import ActingContext
 from squid.core.media.application.commands import MediaProcessingRequest
@@ -22,6 +21,7 @@ from squid.core.media.domain import MediaKind
 from squid.core.media.errors import InvalidMediaError, MediaLimitExceededError, MediaProcessingError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
+DISCORD_IMAGE_PROXIES = {"images-ext-1.discordapp.net", "images-ext-2.discordapp.net"}
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +34,13 @@ class MirrorClaim:
     build_id: int
     url: str
     attempts: int
+    can_read_embeds: bool = False
+    retry_at: datetime | None = None
 
 
 class ImageHostRateLimited(Exception):
-    def __init__(self, retry_after: str | None) -> None:
+    def __init__(self, host: str | None, retry_after: str | None) -> None:
+        self.host = host
         self.delay = timedelta(hours=1)
         if retry_after:
             try:
@@ -50,8 +53,14 @@ class ImageHostRateLimited(Exception):
                 pass
 
 
+class ImageMirrorDeferred(Exception):
+    pass
+
+
 class ImageMirrorRepository(Protocol):
-    async def claim(self) -> MirrorClaim | None: ...
+    async def claim(self, *, read_embeds: bool) -> MirrorClaim | None: ...
+
+    async def defer(self, claim: MirrorClaim, until: datetime) -> None: ...
 
     async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None: ...
 
@@ -69,9 +78,11 @@ class BuildImageMirrorWorker:
         processing: MediaProcessingService,
         public_base_url: str,
         *,
+        read_embeds: bool = False,
         fetch: Callable[[MirrorClaim, Path], Awaitable[None]],
         uow_factory: UnitOfWorkFactory[ImageMirrorUnitOfWork],
     ) -> None:
+        self.read_embeds = read_embeds
         self.fetch = fetch
         self.public_base_url = public_base_url.rstrip("/")
         self.processing = processing
@@ -79,7 +90,7 @@ class BuildImageMirrorWorker:
 
     async def process(self, *, context: ActingContext) -> None:
         async with self._uow_factory() as uow:
-            claim = await uow.image_mirrors.claim()
+            claim = await uow.image_mirrors.claim(read_embeds=self.read_embeds)
             await uow.commit()
         if claim is None:
             return
@@ -92,9 +103,17 @@ class BuildImageMirrorWorker:
                     MediaProcessingRequest(MediaKind.IMAGE, source, output), context=context
                 )
                 content = await anyio.Path(output).read_bytes()
+        except ImageMirrorDeferred:
+            assert claim.retry_at is not None
+            async with self._uow_factory() as uow:
+                await uow.image_mirrors.defer(claim, claim.retry_at)
+                await uow.commit()
+            return
         except ImageHostRateLimited as exc:
             async with self._uow_factory() as uow:
-                await uow.image_mirrors.back_off(claim, URL(claim.url).host, exc.delay)
+                await uow.image_mirrors.back_off(
+                    claim, exc.host if exc.host in DISCORD_IMAGE_PROXIES else URL(claim.url).host, exc.delay
+                )
                 await uow.commit()
             return
         except (

@@ -831,6 +831,7 @@ def create_worker_services(
             BuildImageMirrorWorker(
                 graph.media_processing,
                 str(config.media.public_base_url or config.schematics.render_public_base_url),
+                read_embeds=graph.discord_rest_client is not None,
                 fetch=BuildImageSourceFetcher(db.async_session, graph.discord_rest_client).fetch_source,
                 uow_factory=graph.uow_factory,
             ).process
