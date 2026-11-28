@@ -5374,19 +5374,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
-                "deprecated": false
-              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
+                "deprecated": false
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -5734,19 +5734,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
-                "deprecated": false
-              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
+                "deprecated": false
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -48412,10 +48412,10 @@
             "type": "string",
             "format": "date-time"
           },
-          "created_by_account_id": {
+          "proposer": {
             "oneOf": [
               {
-                "type": "integer"
+                "$ref": "#/components/schemas/HistoryActor"
               },
               {
                 "type": "null"
@@ -48426,9 +48426,9 @@
         "type": "object",
         "required": [
           "created_at",
-          "created_by_account_id",
           "id",
           "name",
+          "proposer",
           "query_name",
           "revision",
           "status",

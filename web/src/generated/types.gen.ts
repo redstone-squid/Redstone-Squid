@@ -4128,7 +4128,7 @@ export type TagProposalDetail = {
     value_type: TagValueType;
     status: TagModerationStatus;
     created_at: string;
-    created_by_account_id: number | null;
+    proposer: HistoryActor | null;
 };
 
 /**

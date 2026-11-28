@@ -2,10 +2,12 @@
 
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Protocol
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.application.ports import BuildEditingUnitOfWork
+from squid.core.builds.history import HistoryActor
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -13,6 +15,14 @@ from squid.core.tags.models import TagDefinition
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 _QUERY_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
+
+@dataclass(frozen=True, slots=True)
+class TagProposal:
+    """A showcase tag proposal and its proposer, or `None` when the proposing account is gone."""
+
+    definition: TagDefinition
+    proposer: HistoryActor | None
 
 
 class TagDefinitionRepository(Protocol):
@@ -31,7 +41,7 @@ class TagDefinitionRepository(Protocol):
 
     async def reserve_identity(self) -> int: ...
 
-    async def proposals(self, status: TagModerationStatus) -> Sequence[TagDefinition]: ...
+    async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]: ...
 
     async def get(self, tag_id: int | str) -> TagDefinition | None: ...
 
@@ -61,10 +71,12 @@ class TagService:
     @application_operation
     async def pending(self, *, context: ActingContext) -> Sequence[TagDefinition]:
         """List user definitions awaiting staff review."""
-        return await self.list_proposals(TagModerationStatus.PENDING, context=context)
+        proposals = await self.list_proposals(TagModerationStatus.PENDING, context=context)
+        return tuple(proposal.definition for proposal in proposals)
 
     @application_operation
-    async def list_proposals(self, status: TagModerationStatus, *, context: ActingContext) -> Sequence[TagDefinition]:
+    async def list_proposals(self, status: TagModerationStatus, *, context: ActingContext) -> Sequence[TagProposal]:
+        """List showcase proposals in one moderation state, oldest first."""
         async with self._uow_factory() as uow:
             return await uow.tags.proposals(status)
 

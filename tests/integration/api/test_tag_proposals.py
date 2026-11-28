@@ -76,6 +76,10 @@ async def test_tag_review_and_restriction_alias(
             assert queue.status_code == 200
             assert queue.json()["total"] == 2
             assert queue.json()["items"][0]["id"] == item["id"]
+            assert queue.json()["items"][0]["proposer"] == {
+                "display_name": None,
+                "account_id": str(account.public_account_id),
+            }
             base = f"/tags/proposals/{item['id']}"
             approved = await client.post(f"{base}/approve", json={"revision": item["revision"]})
             assert approved.status_code == 200

@@ -17,6 +17,7 @@ from squid.api.idempotency import edit_operation_id, reserve_edit_request, reser
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.private_responses import private_response
 from squid.api.security import requires
+from squid.core.builds.history import HistoryActor
 from squid.core.edits.domain import EditCommand, Revision
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import (
@@ -27,6 +28,7 @@ from squid.core.permissions.domain.catalogue import (
     TAG_PROPOSAL_REJECT,
 )
 from squid.core.permissions.domain.models import PermissionNode
+from squid.core.tags.application import TagProposal
 from squid.core.tags.application.edits import (
     ALIAS_EDIT,
     MODERATION_EDIT,
@@ -38,7 +40,6 @@ from squid.core.tags.application.edits import (
 )
 from squid.core.tags.application.services import normalize_proposal
 from squid.core.tags.domain import TagModerationStatus, TagValueType
-from squid.core.tags.models import TagDefinition
 
 
 class TagProposalRequest(BaseModel):
@@ -66,10 +67,12 @@ class TagProposalDetail(TagEditResponse):
     value_type: TagValueType
     status: TagModerationStatus
     created_at: datetime
-    created_by_account_id: int | None
+    proposer: HistoryActor | None
+    """Null when the proposing account no longer exists; `display_name` is null for hidden profiles."""
 
     @classmethod
-    def from_definition(cls, tag: TagDefinition) -> TagProposalDetail:
+    def from_domain(cls, proposal: TagProposal) -> TagProposalDetail:
+        tag = proposal.definition
         return cls(
             id=tag.id,
             revision=tag.revision,
@@ -78,7 +81,7 @@ class TagProposalDetail(TagEditResponse):
             value_type=tag.value_type,
             status=tag.moderation_status,
             created_at=tag.created_at.to_stdlib(),
-            created_by_account_id=tag.created_by_account_id,
+            proposer=proposal.proposer,
         )
 
 
@@ -107,10 +110,10 @@ async def list_proposals(
         rows,
         selector=resolve_selector(cursor=cursor, offset=offset),
         page_size=page_size,
-        identifier=lambda row: row.id,
-        created_at=lambda row: row.created_at,
+        identifier=lambda row: row.definition.id,
+        created_at=lambda row: row.definition.created_at,
     )
-    return Page[TagProposalDetail].from_domain(page, TagProposalDetail.from_definition)
+    return Page[TagProposalDetail].from_domain(page, TagProposalDetail.from_domain)
 
 
 @post(

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.application.restrictions import RestrictionService
+from squid.core.builds.history import HistoryActor
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, ConflictError, InvalidStateError
@@ -145,9 +146,9 @@ async def test_proposals_keep_identity_through_undo_and_moderation_is_final(
     )
     assert approved.receipt is not None
     assert approved.receipt.final
-    assert [
-        tag.id for tag in await tags.list_proposals(TagModerationStatus.APPROVED, context=ActingContext.direct(actor))
-    ] == [identity]
+    (proposal,) = await tags.list_proposals(TagModerationStatus.APPROVED, context=ActingContext.direct(actor))
+    assert proposal.definition.id == identity
+    assert proposal.proposer == HistoryActor(None, account.public_account_id)
     with pytest.raises(ConflictError):
         await executor.execute(
             EditCommand(

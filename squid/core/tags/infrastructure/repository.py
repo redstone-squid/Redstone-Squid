@@ -8,12 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, with_expression
 from whenever import Instant
 
+from squid.core.accounts.models import Account, AccountProfile
 from squid.core.builds.domain.models import BuildStatus
+from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
 from squid.core.edits.domain import Revision
 from squid.core.persistence.revisions import flush_revision
 from squid.core.records.models import Record, RecordResult
-from squid.core.tags.application import TagDefinitionRepository
+from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagSlug
 
@@ -60,11 +62,13 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         return row
 
     @override
-    async def proposals(self, status: TagModerationStatus) -> Sequence[TagDefinition]:
+    async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:
         session = self._session()
         rows = (
-            await session.scalars(
-                select(TagDefinition)
+            await session.execute(
+                select(TagDefinition, Account.public_account_id, AccountProfile.display_name)
+                .outerjoin(Account, Account.id == TagDefinition.created_by_account_id)
+                .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
                 .where(
                     TagDefinition.moderation_status == status,
                     TagDefinition.withdrawn.is_(False),
@@ -74,7 +78,10 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
                 .order_by(TagDefinition.created_at, TagDefinition.id)
             )
         ).all()
-        return tuple(row for row in rows)
+        return tuple(
+            TagProposal(definition, None if public_id is None else HistoryActor(name, public_id))
+            for definition, public_id, name in rows
+        )
 
     @staticmethod
     def _public_query() -> Select[TagDefinition]:

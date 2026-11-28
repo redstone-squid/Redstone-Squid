@@ -33,7 +33,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 76. **Withdraw a submission (S3).** A route that lets the submitter set a pending submission to `cancelled`.
 77. **Review queue filter (M1).** `/v1/vote-sessions` takes a "not voted by me" filter. Remove `GET /v1/submissions/review-queue`, which duplicates it without tallies.
 78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
-79. **Public proposer on tag proposals (X3).** Tag proposals return `created_by_account_id` as an internal integer, against item 54. Return a public proposer summary.
 80. **Claim detail (X4).** `CreditClaimDetail` carries only IDs. Add the claimant, their identities, build titles and current credit owners.
 81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
 
@@ -105,6 +104,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 22. **Tag page builds.** `GET /v1/builds?tag_slug=` (items 9 and 59) avoids the waterfall of tag, then query name, then search on P12.
 23. **Tag moderation (X3).** Users submit showcase tags to `POST /v1/tags/proposals`. Staff page the queue by status (pending, oldest first by default), approve or reject pending proposals, archive approved tags, and add aliases to official restrictions. Writes to existing tags take the revision the user reviewed.
 65. **Tag descriptions in lists (P11).** Every `GET /v1/tags` entry carries the tag's `description`, so P11 can show it without loading each detail.
+79. **Public proposer on tag proposals (X3).** Proposals carry `proposer: {account_id, display_name}` with the public account ID, like build submitters. It is null once the account is gone, and the name is null for a hidden profile.
 
 ### Creators and accounts
 
