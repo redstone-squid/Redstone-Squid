@@ -17123,6 +17123,269 @@
         }
       }
     },
+    "/v1/records/categories": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "ListRecordCategories",
+        "description": "List record categories with their current records in one version scope, one per criterion.\n\nFilters work as on the record list; `door_size` keeps doors with any of the given openings.\n`choices.kinds` ignores the build kind and door size filters, and `choices.door_sizes`\nignores the door size filter, so a client can offer the alternatives.",
+        "operationId": "records_categories",
+        "parameters": [
+          {
+            "name": "version_scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VersionScope"
+            },
+            "description": "The version population in which builds compete.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "build_kind",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "door_size",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RecordCategorySort"
+            },
+            "description": "Display orders for record categories.\n\n`CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.\n`RECENTLY_CHANGED` orders by the latest change to any of the category's results.\n",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 50.0,
+              "minimum": 1.0,
+              "description": "Maximum number of items to return.",
+              "default": 20
+            },
+            "description": "Maximum number of items to return.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maximum": 10000,
+              "description": "Number of items to skip. Excludes cursor."
+            },
+            "description": "Number of items to skip. Excludes cursor.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "ETag": {
+                "description": "Validator for the current cacheable page.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordCategoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "The cached page is current.",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/records/lookup/door/ranges": {
       "post": {
         "tags": [
@@ -36722,6 +36985,22 @@
         ],
         "title": "DoorRegionConfiguration"
       },
+      "DoorSizeCount": {
+        "properties": {
+          "size": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "size"
+        ],
+        "title": "DoorSizeCount"
+      },
       "DraftChangeRequest": {
         "properties": {
           "base_revision": {
@@ -43840,6 +44119,122 @@
         "title": "RecomputeTarget",
         "description": "What a queued recompute covers.\n\n`kind` recomputes a whole build kind after a rules, version pin or tag change,\nwhere differences are expected. `backstop` does the same but reports each\ndifference that no pending change explains as drift.\n"
       },
+      "RecordCategoryChoices": {
+        "properties": {
+          "kinds": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCriterion"
+            },
+            "type": "array"
+          },
+          "door_sizes": {
+            "items": {
+              "$ref": "#/components/schemas/DoorSizeCount"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criteria",
+          "door_sizes",
+          "kinds"
+        ],
+        "title": "RecordCategoryChoices"
+      },
+      "RecordCategoryPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCategorySummary"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "choices": {
+            "$ref": "#/components/schemas/RecordCategoryChoices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "choices",
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "RecordCategoryPage"
+      },
+      "RecordCategorySort": {
+        "type": "string",
+        "enum": [
+          "catalogue",
+          "recently_changed"
+        ],
+        "title": "RecordCategorySort",
+        "description": "Display orders for record categories.\n\n`CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.\n`RECENTLY_CHANGED` orders by the latest change to any of the category's results.\n",
+        "default": "catalogue"
+      },
+      "RecordCategorySummary": {
+        "properties": {
+          "build_kind": {
+            "$ref": "#/components/schemas/BuildKind"
+          },
+          "category_key": {
+            "type": "string"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/PublicRecordSummary"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_kind",
+          "catalogue_name",
+          "category_key",
+          "changed_at",
+          "records"
+        ],
+        "title": "RecordCategorySummary"
+      },
       "RecordCriterion": {
         "type": "string",
         "enum": [
@@ -48495,7 +48890,8 @@
           "up_to_date"
         ],
         "title": "VersionScope",
-        "description": "The version population in which builds compete."
+        "description": "The version population in which builds compete.",
+        "default": "all_time"
       },
       "VideoCamera": {
         "properties": {

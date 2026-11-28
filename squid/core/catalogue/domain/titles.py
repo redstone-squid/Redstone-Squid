@@ -101,6 +101,19 @@ class CatalogueName:
     formal: FormalHeading
     inline: str
 
+    def without_criterion(self, criterion: str) -> CatalogueName:
+        """Drop a record name's leading criterion term, leaving its category's name."""
+        term = criterion_term(criterion) + " "
+        return CatalogueName(
+            FormalHeading(self.formal.first_line.removeprefix(term), self.formal.second_line),
+            self.inline.removeprefix(term),
+        )
+
+
+def criterion_term(criterion: str) -> str:
+    """The term a record's criterion puts before its category's title, such as `Fastest Smallest`."""
+    return criterion.replace("_", " ").title()
+
 
 @dataclass(frozen=True, slots=True)
 class FormattedTitle:
@@ -373,8 +386,7 @@ class RulesTitleFormatter:
 
     def format_record(self, criterion: str, category: FormattedTitle) -> FormattedTitle:
         """Prefix the base title while preserving the category's subtitle and diagnostics."""
-        record_name = criterion.replace("_", " ").title()
-        record_token = _fixed_token(record_name, TitleSection.CRITERION)
+        record_token = _fixed_token(criterion_term(criterion), TitleSection.CRITERION)
         return FormattedTitle((record_token, *category.title_tokens), category.subtitle_tokens, category.diagnostics)
 
     def _subtitle(

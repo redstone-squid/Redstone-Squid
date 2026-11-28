@@ -39,6 +39,9 @@ from squid.core.records.application.models import (
     RebuildSummary,
     RecomputeItem,
     RecomputeTarget,
+    RecordCategoryChoices,
+    RecordCategorySort,
+    RecordCategorySummary,
     RecordDrift,
     RecordGap,
     RecordInspection,
@@ -703,6 +706,39 @@ class PublicRecordQueryService:
         builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
         items = tuple(PublicRecordSummary.with_builds(record, builds) for record in page.items)
         return Page(items, page.total, page.next, page.prev)
+
+    async def list_categories(
+        self,
+        *,
+        version_scope: VersionScope,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int = 20,
+        context: ActingContext,
+    ) -> tuple[Page[RecordCategorySummary], RecordCategoryChoices]:
+        """Return one page of categories in a version scope, and what the listing could be narrowed to.
+
+        `filters.version_scopes` is replaced by `version_scope`. Other filters apply to the
+        records shown, so a criterion filter leaves the other criteria out of each category.
+        """
+        filters = replace(filters, version_scopes=(version_scope,))
+        async with self._uow_factory() as uow:
+            page = await uow.records.list_record_categories(
+                selector=selector, sort=sort, filters=filters, page_size=page_size
+            )
+            choices = await uow.records.record_category_choices(filters=filters)
+        holder_ids = tuple(
+            dict.fromkeys(
+                build_id for records in page.items for record in records for build_id in record.holder_build_ids
+            )
+        )
+        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
+        items = tuple(
+            RecordCategorySummary.of(tuple(PublicRecordSummary.with_builds(record, builds) for record in records))
+            for records in page.items
+        )
+        return Page(items, page.total, page.next, page.prev), choices
 
     async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
         """Return a record's current result, or its retired state, with the builds it names.

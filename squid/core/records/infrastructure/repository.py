@@ -35,7 +35,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import DoorBuild, ExtenderBuild
 from squid.core.errors import ServiceUnavailableError
 from squid.core.events.infrastructure.repository import publish_domain_event
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.measurements import metric_snapshot
@@ -47,10 +47,13 @@ from squid.core.records.application.models import (
     CategoryIdentity,
     ComputationBatch,
     ComputedRecordResult,
+    DoorSizeCount,
     PriorPublication,
     PublishedRecordResult,
     RebuildSummary,
     RecomputeItem,
+    RecordCategoryChoices,
+    RecordCategorySort,
     RecordDrift,
     RecordGap,
     RecordHolderPeriod,
@@ -78,7 +81,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.models import RecomputeTarget
-from squid.core.records.infrastructure.catalogue_order import category_order_key
+from squid.core.records.infrastructure.catalogue_order import category_order_key, door_opening
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from squid.core.records.models import (
     ComputationRun,
@@ -806,6 +809,90 @@ class PostgresRecordRepository:
         statement = select(func.count()).select_from(RecordResult).join(Record, Record.id == RecordResult.record_id)
         return await self._session().scalar(await self._filtered(statement, filters)) or 0
 
+    async def list_record_categories(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int,
+    ) -> Page[tuple[PublishedRecordResult, ...]]:
+        """List one offset-addressed page of categories, each as its current results in criterion order.
+
+        Results group by category key alone, so callers filter to one version scope.
+        """
+        session = self._session()
+        grouped = await self._filtered(
+            select(Record.category_key)
+            .select_from(RecordResult)
+            .join(Record, Record.id == RecordResult.record_id)
+            .group_by(Record.category_key),
+            filters,
+        )
+        total = await session.scalar(select(func.count()).select_from(grouped.subquery())) or 0
+        match sort:
+            case RecordCategorySort.CATALOGUE:
+                order = (category_order_key(Record.category_key.expression), Record.category_key)
+            case RecordCategorySort.RECENTLY_CHANGED:
+                order = (func.max(RecordResult.computed_at).desc(), Record.category_key)
+        offset = selector.offset or 0
+        keys = list(await session.scalars(grouped.order_by(*order).offset(offset).limit(page_size)))
+        listing = self._published_statement(include_evidence=False).where(Record.category_key.in_(keys))
+        rows = (await session.execute(await self._filtered(listing, filters))).all()
+        by_key: dict[str, list[PublishedRecordResult]] = defaultdict(list)
+        for record in await self._published(rows, include_evidence=False):
+            by_key[record.category_key].append(record)
+        criteria = list(RecordCriterion)
+        categories = tuple(
+            tuple(sorted(by_key[key], key=lambda record: criteria.index(record.criterion))) for key in keys
+        )
+        return offset_page(categories, offset=offset, page_size=page_size, total=total)
+
+    async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
+        """Summarize what a category listing with these filters could be narrowed to."""
+        session = self._session()
+        categories = func.count(Record.category_key.distinct())
+        any_kind = replace(filters, build_kinds=(), door_sizes=())
+        kinds = await session.execute(
+            await self._filtered(
+                select(Record.build_kind, categories)
+                .select_from(RecordResult)
+                .join(Record, Record.id == RecordResult.record_id)
+                .group_by(Record.build_kind),
+                any_kind,
+            )
+        )
+        criteria = set(
+            await session.scalars(
+                await self._filtered(
+                    select(Record.criterion)
+                    .select_from(RecordResult)
+                    .join(Record, Record.id == RecordResult.record_id)
+                    .distinct(),
+                    filters,
+                )
+            )
+        )
+        opening = door_opening(Record.category_key.expression)
+        sizes = await session.execute(
+            await self._filtered(
+                select(opening, categories)
+                .select_from(RecordResult)
+                .join(Record, Record.id == RecordResult.record_id)
+                .where(opening.is_not(None))
+                .group_by(opening),
+                replace(filters, door_sizes=()),
+            )
+        )
+        return RecordCategoryChoices(
+            kinds={kind: count for kind, count in kinds},
+            criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
+            door_sizes=tuple(
+                DoorSizeCount(size, count)
+                for size, count in sorted(sizes, key=lambda row: [int(part) for part in row[0].split("x")])
+            ),
+        )
+
     async def _filtered[S: Select[*tuple[Any, ...]]](self, statement: S, filters: RecordListFilters) -> S:
         """Apply list filters to a statement that joins `RecordResult` and `Record`."""
         for build_kind in filters.build_kinds:
@@ -814,6 +901,8 @@ class PostgresRecordRepository:
             statement = statement.where(Record.criterion == criterion)
         for version_scope in filters.version_scopes:
             statement = statement.where(Record.version_scope == version_scope)
+        if filters.door_sizes:
+            statement = statement.where(door_opening(Record.category_key.expression).in_(filters.door_sizes))
         for status in filters.statuses:
             has_gaps = func.coalesce(func.jsonb_array_length(RecordResult.gap_reasons["missing"]), 0) > 0
             statement = statement.where(has_gaps if status is RecordStatus.UNRESOLVED else not_(has_gaps))

@@ -237,9 +237,42 @@ class RecordListFilters:
     tag_ids: tuple[int, ...] = ()
     tag_slugs: tuple[str, ...] = ()
     """Current or former slugs."""
+    door_sizes: tuple[str, ...] = ()
+    """Door opening sizes such as `3x3` or `3x3x2`; matching any one keeps a door record."""
 
 
 ALL_RECORDS = RecordListFilters()
+
+
+class RecordCategorySort(StrEnum):
+    """Display orders for record categories.
+
+    `CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.
+    `RECENTLY_CHANGED` orders by the latest change to any of the category's results.
+    """
+
+    CATALOGUE = "catalogue"
+    RECENTLY_CHANGED = "recently_changed"
+
+
+@dataclass(frozen=True, slots=True)
+class DoorSizeCount:
+    size: str
+    categories: int
+
+
+@dataclass(frozen=True, slots=True)
+class RecordCategoryChoices:
+    """What a category listing could be narrowed to.
+
+    `kinds` counts categories per build kind and `door_sizes` counts door categories per
+    opening size, each ignoring its own filter so a listing can offer the alternatives.
+    `criteria` lists the criteria the matching categories have, in `RecordCriterion` order.
+    """
+
+    kinds: Mapping[BuildKind, int]
+    criteria: tuple[RecordCriterion, ...]
+    door_sizes: tuple[DoorSizeCount, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -296,6 +329,32 @@ class PublicRecordSummary(PublishedRecordResult):
         return cls(
             **_init_fields(result),
             holders=tuple(RecordHolderSummary.from_build(builds[id]) for id in result.holder_build_ids if id in builds),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class RecordCategorySummary:
+    """A category's current records in one version scope, one per criterion.
+
+    `catalogue_name` is the records' name without its criterion term, and `changed_at` is
+    the latest `computed_at` among them.
+    """
+
+    build_kind: BuildKind
+    category_key: str
+    catalogue_name: CatalogueName
+    changed_at: datetime
+    records: tuple[PublicRecordSummary, ...]
+
+    @classmethod
+    def of(cls, records: tuple[PublicRecordSummary, ...]) -> Self:
+        first = records[0]
+        return cls(
+            build_kind=first.build_kind,
+            category_key=first.category_key,
+            catalogue_name=first.catalogue_name.without_criterion(first.criterion),
+            changed_at=max(record.computed_at for record in records),
+            records=records,
         )
 
 

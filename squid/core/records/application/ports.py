@@ -20,6 +20,8 @@ from squid.core.records.application.models import (
     RebuildSummary,
     RecomputeItem,
     RecomputeTarget,
+    RecordCategoryChoices,
+    RecordCategorySort,
     RecordDrift,
     RecordGap,
     RecordHolderPeriod,
@@ -154,6 +156,12 @@ class RecordRunRepository(Protocol):
     ) -> Page[PublishedRecordResult]: ...
 
     async def count_published_records(self, *, filters: RecordListFilters) -> int: ...
+
+    async def list_record_categories(
+        self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
+    ) -> Page[tuple[PublishedRecordResult, ...]]: ...
+
+    async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]: ...
 

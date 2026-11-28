@@ -1,5 +1,6 @@
 """Public record lists filter, sort and page current results, with holder facts attached."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 
@@ -104,6 +105,22 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert [record.computed_at for record in recent] == sorted(
             (record.computed_at for record in recent), reverse=True
         )
+
+        all_time = RecordListFilters(version_scopes=(VersionScope.ALL_TIME,))
+        categories = await records.list_record_categories(filters=all_time, page_size=1)
+        assert categories.total == 2
+        assert categories.next is not None
+        (first_category,) = categories.items
+        assert {record.category_key for record in first_category} == {two.category_key}
+        criteria = [record.criterion for record in first_category]
+        assert criteria == sorted(criteria, key=list(RecordCriterion).index)
+        three = replace(all_time, door_sizes=("3x3",))
+        (sized,) = (await records.list_record_categories(filters=three, page_size=5)).items
+        assert sized[0].category_key.startswith("door:door|3x3|")
+        choices = await records.record_category_choices(filters=three)
+        assert choices.kinds == {BuildKind.DOOR: 2}
+        assert [(size.size, size.categories) for size in choices.door_sizes] == [("2x2", 1), ("3x3", 1)]
+        assert RecordCriterion.SMALLEST in choices.criteria
 
         (period,) = await records.get_record_history(two.record_id)
         assert period.build_ids == (small_id,)

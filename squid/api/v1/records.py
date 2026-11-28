@@ -29,6 +29,7 @@ from squid.api.pagination import (
     ListResponse,
     OffsetParam,
     Page,
+    PageAnchor,
     PageSizeParam,
     resolve_selector,
 )
@@ -36,13 +37,16 @@ from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews
 from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.exports import ExportFormat
-from squid.core.pagination import ChronologicalSort
+from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.expansion_regions import DoorRangeQuery, DoorRangeResult
 from squid.core.records.application.models import (
     PublicRecordDetail,
     PublicRecordSummary,
     RecomputeItem,
+    RecordCategoryChoices,
+    RecordCategorySort,
+    RecordCategorySummary,
     RecordDrift,
     RecordInspection,
     RecordListFilters,
@@ -54,6 +58,19 @@ from squid.core.records.application.range_ports import RangeListFilters
 from squid.core.records.application.range_snapshots import RangePublication, RangeRegistration
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.errors import RecordNotFoundError
+
+DoorSize = Annotated[str, Meta(pattern=r"^[1-9][0-9]*x[1-9][0-9]*(x[1-9][0-9]*)?$", examples=["3x3", "3x3x2"])]
+
+
+@dataclass
+class RecordCategoryPage:
+    """One page of record categories, with what the listing could be narrowed to."""
+
+    items: list[RecordCategorySummary]
+    total: int
+    next: PageAnchor | None
+    prev: PageAnchor | None
+    choices: RecordCategoryChoices
 
 
 def record_filters(
@@ -164,6 +181,51 @@ async def list_records(
         context=caller.context(),
     )
     return Page[PublicRecordSummary].from_domain(page)
+
+
+@get(
+    "/categories",
+    responses=responses(400, 422, 503),
+    response_class=ListResponse,
+    operation_id="records_categories",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_record_categories(
+    records: PublicRecords,
+    caller: CurrentCaller,
+    version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
+    build_kind: FromQuery[list[BuildKind] | None] = None,
+    criterion: FromQuery[list[RecordCriterion] | None] = None,
+    tag_slug: FromQuery[list[str] | None] = None,
+    door_size: FromQuery[list[DoorSize] | None] = None,
+    sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
+    page_size: PageSizeParam = 20,
+    offset: OffsetParam = None,
+) -> RecordCategoryPage:
+    """List record categories with their current records in one version scope, one per criterion.
+
+    Filters work as on the record list; `door_size` keeps doors with any of the given openings.
+    `choices.kinds` ignores the build kind and door size filters, and `choices.door_sizes`
+    ignores the door size filter, so a client can offer the alternatives.
+    """
+    filters = RecordListFilters(
+        build_kinds=tuple(dict.fromkeys(build_kind or ())),
+        criteria=tuple(dict.fromkeys(criterion or ())),
+        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
+        door_sizes=tuple(dict.fromkeys(door_size or ())),
+    )
+    page, choices = await records.list_categories(
+        version_scope=version_scope,
+        selector=PageSelector(offset=offset),
+        sort=sort,
+        filters=filters,
+        page_size=page_size,
+        context=caller.context(),
+    )
+    listing = Page[RecordCategorySummary].from_domain(page)
+    return RecordCategoryPage(listing.items, listing.total, listing.next, listing.prev, choices)
 
 
 @post(
@@ -419,6 +481,7 @@ router = Router(
         export_records,
         get_record,
         list_records,
+        list_record_categories,
         lookup_door_ranges,
         list_door_ranges,
         get_door_ranges,

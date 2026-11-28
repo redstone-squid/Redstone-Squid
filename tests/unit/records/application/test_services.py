@@ -36,6 +36,8 @@ from squid.core.records.application.models import (
     RebuildSummary,
     RecomputeItem,
     RecomputeTarget,
+    RecordCategoryChoices,
+    RecordCategorySort,
     RecordDrift,
     RecordGap,
     RecordHolderPeriod,
@@ -210,6 +212,25 @@ class FakeRuns:
             all(record.version_scope is scope for scope in filters.version_scopes)
             for record in self.published_records.values()
         )
+
+    async def list_record_categories(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int,
+    ) -> Page[tuple[PublishedRecordResult, ...]]:
+        categories: dict[str, list[PublishedRecordResult]] = {}
+        for record in self.published_records.values():
+            if all(record.version_scope is scope for scope in filters.version_scopes):
+                categories.setdefault(record.category_key, []).append(record)
+        return offset_page(
+            [tuple(categories[key]) for key in sorted(categories)], offset=selector.offset, page_size=page_size
+        )
+
+    async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
+        return RecordCategoryChoices(kinds={}, criteria=(), door_sizes=())
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
         return tuple(self.requested.get(kind, ()))
@@ -643,6 +664,35 @@ async def test_public_record_query_preserves_holder_order() -> None:
     assert detail is not None
     assert [build.id for build in detail.holder_builds] == [41, 42]
     assert builds.requests == [(41, 42)]
+
+
+@pytest.mark.asyncio
+async def test_public_record_categories_name_each_category_in_one_scope() -> None:
+    runs = FakeRuns()
+    fastest = _published_record(41)
+    runs.published_records[7] = fastest
+    runs.published_records[8] = replace(
+        fastest,
+        result_id=8,
+        record_id=2223,
+        catalogue_name=catalogue_name("Smallest 2x3 door"),
+        criterion=RecordCriterion.SMALLEST,
+        computed_at=datetime(2026, 9, 1, tzinfo=UTC),
+    )
+    runs.published_records[9] = replace(fastest, result_id=9, version_scope=VersionScope.UP_TO_DATE)
+    service = PublicRecordQueryService(
+        FakePublicBuilds((_public_build(41),)), uow_factory=lambda: RecordQueryScope(runs)
+    )
+
+    page, _ = await service.list_categories(
+        version_scope=VersionScope.ALL_TIME, context=ActingContext.direct(AnonymousActor())
+    )
+
+    (category,) = page.items
+    assert category.catalogue_name.inline == "2x3 door"
+    assert [record.result_id for record in category.records] == [7, 8]
+    assert category.changed_at == datetime(2026, 9, 1, tzinfo=UTC)
+    assert [holder.build_id for holder in category.records[0].holders] == [41]
 
 
 @pytest.mark.asyncio

@@ -4,6 +4,11 @@ from sqlalchemy import String, func
 from sqlalchemy.sql.elements import ColumnElement
 
 
+def door_opening(category: ColumnElement[str]) -> ColumnElement[str]:
+    """A door category key's opening size, such as `3x3` or `3x3x2`; null for other kinds."""
+    return func.substring(category, r"^door:door\|([0-9]+x[0-9]+(?:x[0-9]+)?)\|")
+
+
 def category_order_key(category: ColumnElement[str]) -> ColumnElement[str]:
     """Order by restriction count and numeric opening dimensions, with extenders ordered by length.
 
@@ -12,7 +17,7 @@ def category_order_key(category: ColumnElement[str]) -> ColumnElement[str]:
     """
     restrictions = func.substring(category, r":r\[([0-9,]*)\]:p\[")
     count = func.cardinality(func.string_to_array(restrictions, ","))
-    opening = func.substring(category, r"^door:door\|([0-9]+x[0-9]+(?:x[0-9]+)?)\|")
+    opening = door_opening(category)
     length = func.substring(category, r"^extender:extender\|[^|]*\|([0-9]+)\|")
     width = func.coalesce(func.split_part(opening, "x", 1), length)
     height = func.split_part(opening, "x", 2)

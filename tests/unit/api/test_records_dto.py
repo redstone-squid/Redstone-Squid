@@ -15,6 +15,7 @@ from squid.api.v1.records import (
     get_door_ranges,
     get_record,
     list_door_ranges,
+    list_record_categories,
     list_records,
     lookup_door_ranges,
 )
@@ -23,7 +24,7 @@ from squid.core.builds.application.queries import PublicBuildCreator, PublicBuil
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch
 from squid.core.builds.domain.expansion_evaluation import PointStatus
-from squid.core.pagination import Page, PageAnchor, PageCursor
+from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.expansion_regions import (
     DoorRangeQuery,
@@ -35,9 +36,13 @@ from squid.core.records.application.expansion_regions import (
 from squid.core.records.application.live import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
+    DoorSizeCount,
     PublicRecordDetail,
     PublicRecordSummary,
     PublishedRecordResult,
+    RecordCategoryChoices,
+    RecordCategorySort,
+    RecordCategorySummary,
     RecordListFilters,
     RecordListSort,
     RecordStatus,
@@ -83,6 +88,48 @@ _RECORD_JSON = {
     "holder_since": None,
     "status": "resolved",
 }
+
+
+async def test_record_categories_serialize_names_records_and_choices() -> None:
+    category = RecordCategorySummary.of((PublicRecordSummary.with_builds(_RECORD, {42: _holder()}),))
+    choices = RecordCategoryChoices(
+        kinds={BuildKind.DOOR: 3}, criteria=(RecordCriterion.FASTEST,), door_sizes=(DoorSizeCount("2x3", 1),)
+    )
+    records = create_autospec(PublicRecordQueryService, instance=True)
+    records.list_categories.return_value = (
+        Page(items=(category,), total=3, next=PageAnchor(offset=1), prev=None),
+        choices,
+    )
+    handler = get("/categories", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(
+        list_record_categories.fn
+    )
+    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+
+    # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
+    transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
+    async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
+        response = await client.get(
+            "/categories", params={"door_size": ["2x3", "2x3"], "sort": "recently_changed", "offset": 1}
+        )
+        rejected = await client.get("/categories", params={"door_size": "2by3"})
+
+    assert response.status_code == 200
+    body = response.json()
+    (item,) = body["items"]
+    assert item["catalogue_name"]["formal"]["first_line"] == "2x3 door"
+    assert [record["record_id"] for record in item["records"]] == [2222]
+    assert body["next"] == {"offset": 1, "cursor": None}
+    assert body["choices"] == {
+        "kinds": {"door": 3},
+        "criteria": ["fastest"],
+        "door_sizes": [{"size": "2x3", "categories": 1}],
+    }
+    kwargs = records.list_categories.call_args.kwargs
+    assert kwargs["version_scope"] is VersionScope.ALL_TIME
+    assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
+    assert kwargs["selector"] == PageSelector(offset=1)
+    assert kwargs["filters"] == RecordListFilters(door_sizes=("2x3",))
+    assert rejected.status_code == 400
 
 
 async def test_record_listing_serializes_holders_and_metrics_and_passes_filters() -> None:
