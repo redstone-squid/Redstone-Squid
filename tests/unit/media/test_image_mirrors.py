@@ -1,15 +1,21 @@
 import socket
 from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import Mock, create_autospec
+from unittest.mock import AsyncMock, MagicMock, Mock, create_autospec
 
 import pytest
+from yarl import URL
 
 from squid.core.actors import ActingContext
 from squid.core.media.application.commands import MediaProcessingRequest
 from squid.core.media.application.image_mirrors import BuildImageMirrorWorker, MirrorClaim
 from squid.core.media.application.services import MediaProcessingService
-from squid.core.media.infrastructure.image_mirrors import fetch_image, imgur_image, public_socket
+from squid.core.media.infrastructure.image_mirrors import (
+    BuildImageSourceFetcher,
+    fetch_image,
+    imgur_image,
+    public_socket,
+)
 from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
 
 
@@ -88,3 +94,39 @@ def test_imgur_album_uses_the_cover_image_id() -> None:
 def test_imgur_requires_an_image_on_its_media_host(target: str) -> None:
     with pytest.raises(ValueError, match="no downloadable image"):
         imgur_image(f'<meta property="og:image" content="{target}">'.encode())
+
+
+@pytest.mark.parametrize("imgur", [True, False], ids=["imgur-cover", "pasted-attachment"])
+async def test_mirror_uses_only_the_matching_image_in_the_source_post(imgur: bool) -> None:
+    sessions = MagicMock()
+    session = sessions.return_value.__aenter__.return_value
+    session.execute = AsyncMock()
+    session.execute.return_value = MagicMock()
+    session.execute.return_value.all.return_value = [(9, 10)]
+    discord = MagicMock()
+    source = URL("https://imgur.com/a/album" if imgur else "https://cdn.discordapp.com/attachments/1/2/picture.png")
+    thumbnail = "https://i.imgur.com/cover.jpg" if imgur else str(source)
+    proxy = (
+        "https://images-ext-1.discordapp.net/external/key/https/i.imgur.com/cover.jpg"
+        if imgur
+        else "https://media.discordapp.net/attachments/1/2/picture.png?hm=signed"
+    )
+    discord.http.get_message = AsyncMock(
+        return_value={
+            "attachments": [],
+            "embeds": [
+                {
+                    "url": "https://imgur.com/a/other",
+                    "thumbnail": {
+                        "url": "https://i.imgur.com/wrong.jpg",
+                        "proxy_url": "https://images-ext-1.discordapp.net/other",
+                    },
+                },
+                {"url": str(source), "thumbnail": {"url": thumbnail, "proxy_url": proxy}},
+            ],
+        }
+    )
+    fetcher = BuildImageSourceFetcher(sessions, discord)
+    result = await fetcher.source_post_image(42, source, None if imgur else "2")
+    assert result == proxy
+    discord.http.get_message.assert_awaited_once_with(9, 10)
