@@ -13,7 +13,13 @@ from squid.api.errors import responses
 from squid.api.idempotency import reserve_idempotent_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.security import requires
-from squid.api.v1.schemas.creators import CreatorAliasDetail, CreditClaimApproval, CreditClaimDetail, CreditClaimRequest
+from squid.api.v1.schemas.creators import (
+    CreatorAliasDetail,
+    CreditClaimApproval,
+    CreditClaimDetail,
+    CreditClaimRequest,
+    CreditClaimReview,
+)
 from squid.core.accounts.errors import CreatorAliasNotFoundError
 from squid.core.builds.application.queries import CreatorStats
 from squid.core.builds.domain import BuildListFilters
@@ -127,15 +133,14 @@ async def claim_queue(
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.OLDEST,
     cursor: CursorParam = None,
     page_size: PageSizeParam = 20,
-) -> Page[CreditClaimDetail]:
-    """List pending credit claims oldest first."""
-    page = await accounts.credit_claim_page(
+) -> Page[CreditClaimReview]:
+    """List pending credit claims oldest first, with the claimant's identities and each credit's build and owner."""
+    page = await accounts.claim_review_page(
         context=caller.context(),
-        staff_queue=True,
         selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size=page_size,
     )
-    return Page.from_domain(page, CreditClaimDetail.from_claim)
+    return Page.from_domain(page, CreditClaimReview.from_review)
 
 
 @post(

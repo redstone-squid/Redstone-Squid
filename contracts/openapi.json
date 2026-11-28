@@ -3665,7 +3665,7 @@
           "creators"
         ],
         "summary": "ClaimQueue",
-        "description": "List pending credit claims oldest first.",
+        "description": "List pending credit claims oldest first, with the claimant's identities and each credit's build and owner.",
         "operationId": "credit_claim_queue",
         "parameters": [
           {
@@ -3748,7 +3748,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.api.v1.schemas.creators.CreditClaimDetail_"
+                  "$ref": "#/components/schemas/Page_squid.api.v1.schemas.creators.CreditClaimReview_"
                 }
               }
             }
@@ -35691,6 +35691,45 @@
         "title": "ClaimStatus",
         "description": "Review state of an explicit alias claim."
       },
+      "ClaimantIdentity": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/IdentityProvider"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "display_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verified_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "display_name",
+          "provider",
+          "subject",
+          "verified_at"
+        ],
+        "title": "ClaimantIdentity"
+      },
       "CliDeviceResponse": {
         "properties": {
           "id": {
@@ -36296,6 +36335,45 @@
           "credit_ids"
         ],
         "title": "CreditClaimRequest"
+      },
+      "CreditClaimReview": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "claimant": {
+            "$ref": "#/components/schemas/HistoryActor"
+          },
+          "claimant_identities": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimantIdentity"
+            },
+            "type": "array"
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedCredit"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claimant",
+          "claimant_identities",
+          "created_at",
+          "credits",
+          "id",
+          "name"
+        ],
+        "title": "CreditClaimReview"
       },
       "CreditKind": {
         "type": "string",
@@ -40779,6 +40857,47 @@
           "total"
         ],
         "title": "Page[CreditClaimDetail]"
+      },
+      "Page_squid.api.v1.schemas.creators.CreditClaimReview_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CreditClaimReview"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "Page[CreditClaimReview]"
       },
       "Page_squid.api.v1.schemas.diagnostics.ErrorReportSummary_": {
         "properties": {
@@ -45384,6 +45503,56 @@
           "voters"
         ],
         "title": "ReviewVoteSummary"
+      },
+      "ReviewedCredit": {
+        "properties": {
+          "credit_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "build_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HistoryActor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "author_name",
+          "build_id",
+          "catalogue_name",
+          "credit_id",
+          "owner"
+        ],
+        "title": "ReviewedCredit"
       },
       "RoleCreateRequest": {
         "properties": {

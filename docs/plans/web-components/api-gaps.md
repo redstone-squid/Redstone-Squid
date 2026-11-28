@@ -27,7 +27,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 76. **Withdraw a submission (S3).** A route that lets the submitter set a pending submission to `cancelled`.
 77. **Review queue filter (M1).** `/v1/vote-sessions` takes a "not voted by me" filter. Remove `GET /v1/submissions/review-queue`, which duplicates it without tallies.
 78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
-80. **Claim detail (X4).** `CreditClaimDetail` carries only IDs. Add the claimant, their identities, build titles and current credit owners.
 81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
 
 ## Finished
@@ -111,6 +110,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 27. **Staff account picker (X5, X6).** `GET /v1/suggest/accounts?q=&limit=` suggests public account UUIDs by name, linked handle or exact ID for callers with `account.profile.moderate` or `perm.subject.inspect`.
 28. **Account deletion (A2).** `GET /v1/accounts/me/export` downloads account records in JSON or zipped CSV. `DELETE /v1/accounts/me?credits=keep_name|remove` deletes the account and clears the session cookies. It returns 403 `RECENT_SIGN_IN_REQUIRED` when the browser sign-in is over ten minutes old, and 409 `ACCOUNT_DELETION_BLOCKED` with `pending_submissions` and `open_votes` counts while reviews are open. See [account deletion](../../account-deletion.md).
 29. **Merge codes (A3).** Preview and completion accept lowercase, whitespace and hyphens in a merge code.
+80. **Claim detail (X4).** The staff queue `GET /v1/claims` returns `CreditClaimReview`: the claim's name and date, the claimant as a public summary, all of the claimant's linked identities (provider, subject, display name, verification time) as evidence, and each claimed credit with its build's catalogue and author names and its current owner. Applicants' own claims keep the plain `CreditClaimDetail`.
 
 ### Notifications
 

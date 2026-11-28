@@ -13,7 +13,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.application.ports import VerificationLinkResult
+from squid.core.accounts.application.ports import ClaimReview, VerificationLinkResult
 from squid.core.accounts.domain import (
     AccountMerge,
     ClaimMethod,
@@ -359,6 +359,9 @@ class FakeAccountRepository:
         ]
         claims.sort(key=lambda claim: (claim.created_at, claim.id), reverse=account_id is not None)
         return offset_page(claims, offset=selector.offset, page_size=page_size)
+
+    async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:
+        raise NotImplementedError("Claim reviews read builds and owners from the database.")
 
     async def get_claim(self, claim_id: int) -> AliasClaim | None:
         return self.claims.get(claim_id)

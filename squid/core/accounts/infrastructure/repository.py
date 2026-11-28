@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.accounts.application.ports import VerificationLinkResult
+from squid.core.accounts.application.ports import ClaimReview, ReviewedCredit, VerificationLinkResult
 from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
@@ -54,6 +54,8 @@ from squid.core.accounts.models import (
 from squid.core.accounts.models import VerificationAttempt as VerificationAttemptModel
 from squid.core.accounts.models import VerificationCode as VerificationCodeModel
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.history import HistoryActor
+from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.edits.domain import Revision
 from squid.core.errors import ConflictError, ValidationError
@@ -81,6 +83,18 @@ def _hydrate_claim(claim: AliasClaim, alias_name: str, claimant: Account | None 
     claim.alias_name = alias_name
     claim.claimant = claimant
     return claim
+
+
+async def _current_owners(session: AsyncSession, credit_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int | None]:
+    """Map each existing credit to the account that owns it now under the shared attribution rule."""
+    owners = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
+    rows = await session.execute(
+        select(BuildCredit.id, owners.c.account_id)
+        .select_from(BuildCredit)
+        .outerjoin(owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position))
+        .where(BuildCredit.id.in_(credit_ids))
+    )
+    return {credit_id: owner for credit_id, owner in rows}
 
 
 class AccountRepository:
@@ -662,6 +676,42 @@ class AccountRepository:
         items = tuple(_hydrate_claim(claim, name, claimants.get(claim.account_id)) for claim, name in page.items)
         return Page(items, page.total, page.next, page.prev)
 
+    async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:
+        session = self._session()
+        credit_ids = {uuid.UUID(key) for claim in claims for key in claim.selected_credits}
+        owners = await _current_owners(session, credit_ids)
+        build_ids = sorted({item["build_id"] for claim in claims for item in claim.selected_credits.values()})
+        builds = {build.id: build for build in await BuildRepository(self._session).get_many(build_ids)}
+        account_ids = {claim.account_id for claim in claims} | {owner for owner in owners.values() if owner is not None}
+        people = {
+            account_id: HistoryActor(name, public_id)
+            for account_id, public_id, name in await session.execute(
+                select(Account.id, Account.public_account_id, AccountProfile.display_name)
+                .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
+                .where(Account.id.in_(account_ids))
+            )
+        }
+
+        def credit(key: str, build_id: int) -> ReviewedCredit:
+            build = builds.get(build_id)
+            owner = owners.get(uuid.UUID(key))
+            return ReviewedCredit(
+                uuid.UUID(key),
+                build_id,
+                None if build is None else build.catalogue_name,
+                None if build is None else build.display_name,
+                None if owner is None else people.get(owner),
+            )
+
+        return tuple(
+            ClaimReview(
+                claim,
+                people[claim.account_id],
+                tuple(credit(key, item["build_id"]) for key, item in claim.selected_credits.items()),
+            )
+            for claim in claims
+        )
+
     async def get_claim(self, claim_id: int) -> AliasClaim | None:
         """Return one claim by identifier."""
         session = self._session()
@@ -737,22 +787,7 @@ class AccountRepository:
                     .with_for_update()
                 )
             ).all()
-            owners = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
-            current = dict(
-                (
-                    await session.execute(
-                        select(BuildCredit.id, owners.c.account_id)
-                        .select_from(BuildCredit)
-                        .outerjoin(
-                            owners,
-                            (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position),
-                        )
-                        .where(BuildCredit.id.in_(ids))
-                    )
-                )
-                .tuples()
-                .all()
-            )
+            current = await _current_owners(session, ids)
             if len(credits) != len(ids) or (
                 claim.selected_credits
                 and any(current[key] != claim.selected_credits[str(key)]["account_id"] for key in ids)

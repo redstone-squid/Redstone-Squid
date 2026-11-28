@@ -29,8 +29,36 @@ from squid.core.accounts.models import (
     MergeTicket,
 )
 from squid.core.builds.application.ports import BuildEditingUnitOfWork
+from squid.core.builds.history import HistoryActor
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewedCredit:
+    """A claimed credit as staff decide it: its build's names and the credit's current owner.
+
+    The build is null when it no longer exists, and `owner` when nobody owns the credit.
+    """
+
+    credit_id: UUID
+    build_id: int
+    catalogue_name: CatalogueName | None
+    author_name: str | None
+    owner: HistoryActor | None
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimReview:
+    """A pending claim with what staff need to decide it, in the claim's credit order.
+
+    `claim.claimant` is loaded with its identities.
+    """
+
+    claim: AliasClaim
+    claimant: HistoryActor
+    credits: tuple[ReviewedCredit, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +176,10 @@ class AccountRepository(Protocol):
     async def claim_page(
         self, *, account_id: int | None, selector: PageSelector, page_size: int
     ) -> Page[AliasClaim]: ...
+
+    async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:
+        """Describe claims loaded with their claimants for staff, in a fixed number of queries."""
+        ...
 
     async def get_claim(self, claim_id: int) -> AliasClaim | None: ...
 

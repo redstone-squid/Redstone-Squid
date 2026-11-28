@@ -442,7 +442,7 @@ export const accountProfileGet = <ThrowOnError extends boolean = false>(options:
 /**
  * ClaimQueue
  *
- * List pending credit claims oldest first.
+ * List pending credit claims oldest first, with the claimant's identities and each credit's build and owner.
  */
 export const creditClaimQueue = <ThrowOnError extends boolean = false>(options?: Options<CreditClaimQueueData, ThrowOnError>): RequestResult<CreditClaimQueueResponses, CreditClaimQueueErrors, ThrowOnError> => (options?.client ?? client).get<CreditClaimQueueResponses, CreditClaimQueueErrors, ThrowOnError>({
     security: [{

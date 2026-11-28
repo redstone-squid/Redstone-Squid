@@ -554,6 +554,16 @@ export type ClaimSelection = {
 export type ClaimStatus = 'pending' | 'approved' | 'rejected';
 
 /**
+ * ClaimantIdentity
+ */
+export type ClaimantIdentity = {
+    provider: IdentityProvider;
+    subject: string;
+    display_name: string | null;
+    verified_at: string | null;
+};
+
+/**
  * CliDeviceResponse
  */
 export type CliDeviceResponse = {
@@ -758,6 +768,18 @@ export type CreditClaimDetail = {
  */
 export type CreditClaimRequest = {
     credit_ids: Array<string>;
+};
+
+/**
+ * CreditClaimReview
+ */
+export type CreditClaimReview = {
+    id: number;
+    name: string;
+    created_at: string;
+    claimant: HistoryActor;
+    claimant_identities: Array<ClaimantIdentity>;
+    credits: Array<ReviewedCredit>;
 };
 
 /**
@@ -2069,6 +2091,16 @@ export type PageSquidApiV1SchemasCreatorsCreditClaimDetail = {
 };
 
 /**
+ * Page[CreditClaimReview]
+ */
+export type PageSquidApiV1SchemasCreatorsCreditClaimReview = {
+    items: Array<CreditClaimReview>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[ErrorReportSummary]
  */
 export type PageSquidApiV1SchemasDiagnosticsErrorReportSummary = {
@@ -3269,6 +3301,17 @@ export type ReviewVoteSummary = {
     viewer?: VoteViewer | null;
     build: PublicBuildSummary | null;
     submitted_by: HistoryActor | null;
+};
+
+/**
+ * ReviewedCredit
+ */
+export type ReviewedCredit = {
+    credit_id: string;
+    build_id: number;
+    catalogue_name: CatalogueName | null;
+    author_name: string | null;
+    owner: HistoryActor | null;
 };
 
 /**
@@ -5878,7 +5921,7 @@ export type CreditClaimQueueResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidApiV1SchemasCreatorsCreditClaimDetail;
+    200: PageSquidApiV1SchemasCreatorsCreditClaimReview;
 };
 
 export type CreditClaimQueueResponse = CreditClaimQueueResponses[keyof CreditClaimQueueResponses];

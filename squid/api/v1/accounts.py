@@ -669,7 +669,6 @@ async def own_credit_claims(
     """Return the caller's credit claims and their outcomes."""
     page = await accounts.credit_claim_page(
         context=caller.context(),
-        staff_queue=False,
         selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size=page_size,
     )

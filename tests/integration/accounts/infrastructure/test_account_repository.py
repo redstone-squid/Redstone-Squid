@@ -28,7 +28,9 @@ from squid.core.accounts.models import (
     VerificationCode,
 )
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
+from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import BuildCredit
+from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import transact_build_edit as transact
@@ -367,6 +369,33 @@ async def test_claiming_a_held_credit_is_rejected(
             ),
             commit=True,
         )
+
+
+async def test_claim_review_names_the_claimant_builds_and_current_owners(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    holder = await _create_discord_account(repository, 1)
+    claimant = await _create_discord_account(repository, 2)
+    (credit,) = await publish_credits(async_session_factory, ["Player"], owner=holder.id)
+    claim = await transact(
+        repository, lambda uow: uow.accounts.request_claim(name="Player", account_id=claimant.id), commit=True
+    )
+
+    async def review(uow: SqlAlchemyUnitOfWork):
+        page = await uow.accounts.claim_page(account_id=None, selector=FIRST_PAGE, page_size=5)
+        return await uow.accounts.review_claims(page.items)
+
+    (reviewed,) = await transact(repository, review)
+
+    assert reviewed.claim.id == claim.id
+    assert reviewed.claimant == HistoryActor(None, claimant.public_account_id)
+    assert reviewed.claim.claimant is not None
+    assert [identity.provider for identity in reviewed.claim.claimant.identities] == [IdentityProvider.DISCORD]
+    (item,) = reviewed.credits
+    assert (item.credit_id, item.build_id) == (credit.id, credit.build_id)
+    assert item.catalogue_name is not None
+    assert item.owner == HistoryActor(None, holder.public_account_id)
 
 
 async def test_claim_request_for_an_uncredited_name_is_rejected(

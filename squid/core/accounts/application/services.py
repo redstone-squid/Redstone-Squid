@@ -10,7 +10,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.accounts.application.edits import AccountEditorSnapshot
-from squid.core.accounts.application.ports import AccountUnitOfWork
+from squid.core.accounts.application.ports import AccountUnitOfWork, ClaimReview
 from squid.core.accounts.domain import (
     MERGE_CODE_BYTES,
     MERGE_TICKET_TTL_SECONDS,
@@ -623,17 +623,25 @@ class AccountService:
         return conflict.with_holder_name(profile.aliases[0])
 
     async def credit_claim_page(
-        self, *, context: ActingContext, staff_queue: bool, selector: PageSelector, page_size: int
+        self, *, context: ActingContext, selector: PageSelector, page_size: int
     ) -> Page[AliasClaim]:
+        """Page the caller's own claims newest first."""
         with context.scope():
             async with self._uow_factory() as uow:
-                if staff_queue:
-                    await self._permissions.require(context.effective, ACCOUNT_CLAIM_LIST, uow=uow)
                 return await uow.accounts.claim_page(
-                    account_id=None if staff_queue else context.effective.require_account_id(),
-                    selector=selector,
-                    page_size=page_size,
+                    account_id=context.effective.require_account_id(), selector=selector, page_size=page_size
                 )
+
+    async def claim_review_page(
+        self, *, context: ActingContext, selector: PageSelector, page_size: int
+    ) -> Page[ClaimReview]:
+        """Page pending claims oldest first, with the claimant, build names and current credit owners."""
+        with context.scope():
+            async with self._uow_factory() as uow:
+                await self._permissions.require(context.effective, ACCOUNT_CLAIM_LIST, uow=uow)
+                page = await uow.accounts.claim_page(account_id=None, selector=selector, page_size=page_size)
+                reviews = await uow.accounts.review_claims(page.items)
+                return Page(reviews, page.total, page.next, page.prev)
 
     async def pending_alias_claims(
         self, *, context: ActingContext, with_claimants: bool = False
