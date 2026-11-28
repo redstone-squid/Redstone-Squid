@@ -286,7 +286,10 @@
       <RecordRow
         record={{
           record_id: "retired",
-          title: m.storyFirstIris(),
+          catalogue_name: {
+            formal: { first_line: m.storyFirstIris(), second_line: null },
+            inline: m.storyFirstIris(),
+          },
           since: "2025-03-01T00:00:00Z",
           until: "2025-04-01T00:00:00Z",
         }}
@@ -297,7 +300,7 @@
   <Variant label={m.storyTitleOnly()}>
     <List>
       {#each creator.stats.records_held as record (record.id)}
-        <RecordRow record={{ record_id: record.id, title: record.title }} />
+        <RecordRow record={{ record_id: record.id, catalogue_name: record.catalogue_name }} />
       {/each}
     </List>
   </Variant>

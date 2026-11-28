@@ -1,18 +1,17 @@
 <script lang="ts">
-  import type { RecordCriterion, RecordHolderSummary, RecordMetric } from "@/generated/types.gen";
+  import type {
+    CatalogueName,
+    RecordCriterion,
+    RecordHolderSummary,
+    RecordMetric,
+  } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import {
-    buildName,
-    holderBuild,
-    oneLineTitle,
-    recordHref,
-    recordMeasurements,
-  } from "./presentation";
+  import { buildName, holderBuild, recordHref, recordMeasurements } from "./presentation";
 
   /**
    * A record as one row of a `List`, for the records a build or creator holds. It shows what
@@ -22,8 +21,7 @@
   type Props = {
     record: {
       record_id: string;
-      title: string;
-      subtitle?: string | null;
+      catalogue_name: CatalogueName;
       criterion?: RecordCriterion;
       metrics?: Record<string, RecordMetric>;
       holders?: RecordHolderSummary[];
@@ -66,7 +64,7 @@
 {/snippet}
 
 <ListItem
-  title={oneLineTitle(record)}
+  title={record.catalogue_name.inline}
   href={recordHref(record.record_id)}
   {description}
   leading={holders.length > 0 ? thumbnail : undefined}

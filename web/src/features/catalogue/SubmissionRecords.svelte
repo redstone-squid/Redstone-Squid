@@ -55,8 +55,10 @@
             <Layout pattern="stack" gap="2xs">
               <Heading level={3} size="md">
                 {#if row.record_id !== null}
-                  <Link href={recordHref(row.record_id)} variant="standalone">{row.title}</Link>
-                {:else}{row.title}{/if}
+                  <Link href={recordHref(row.record_id)} variant="standalone"
+                    >{row.catalogue_name.inline}</Link
+                  >
+                {:else}{row.catalogue_name.inline}{/if}
               </Heading>
               <Text size="sm" tone="muted">{versionScopeLabel(row.scope)}</Text>
             </Layout>
@@ -70,7 +72,8 @@
               <Text size="sm">
                 {m.submissionRecordsCurrentHolder()}
                 <Link href={buildHref(holder.build_id)}>
-                  {holder.title ?? m.submissionBuildNumber({ id: holder.build_id })}
+                  {holder.catalogue_name?.inline ??
+                    m.submissionBuildNumber({ id: holder.build_id })}
                 </Link>
               </Text>
               {#each holder.deltas as delta (delta.metric)}

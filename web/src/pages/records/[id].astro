@@ -1,5 +1,4 @@
 ---
-import { oneLineTitle } from "@/features/catalogue/presentation";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -11,8 +10,8 @@ const record = await load(
 ---
 
 <CatalogueLayout
-  title={oneLineTitle(record)}
-  description={record.subtitle ?? record.title}
+  title={record.catalogue_name.inline}
+  description={record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line}
   canonicalPath={`/records/${record.record_id}`}
 >
   <RecordDetail {record} />

@@ -88,7 +88,10 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader title={record.title} description={record.subtitle ?? undefined}>
+  <PageHeader
+    title={record.catalogue_name.formal.first_line}
+    description={record.catalogue_name.formal.second_line ?? undefined}
+  >
     {#snippet meta()}
       {#if retiredAt !== null}
         <Text as="span" tone="muted"

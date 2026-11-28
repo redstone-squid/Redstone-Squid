@@ -44,7 +44,7 @@
     {
       id: "record",
       header: m.catalogueRecord(),
-      value: (record) => record.title,
+      value: (record) => record.catalogue_name.formal.first_line,
       sortKey: "title",
       width: "lg",
     },
@@ -100,8 +100,10 @@
   {#snippet cell(record, column)}
     {#if column.id === "record"}
       <span class="grid">
-        <span>{record.title}</span>
-        {#if record.subtitle}<Text as="span" size="xs" tone="muted">{record.subtitle}</Text>{/if}
+        <span>{record.catalogue_name.formal.first_line}</span>
+        {#if record.catalogue_name.formal.second_line}<Text as="span" size="xs" tone="muted"
+            >{record.catalogue_name.formal.second_line}</Text
+          >{/if}
       </span>
     {:else if column.id === "holder"}
       {#if record.holders.length > 0}

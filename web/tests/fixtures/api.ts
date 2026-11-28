@@ -22,14 +22,19 @@ import type {
 
 // Deterministic public catalogue data for browser checks; this is not a full API emulator.
 const port = Number(process.env.FIXTURE_API_PORT ?? 8787);
+const fixtureName = (first_line: string, second_line: string | null = null) => ({
+  formal: { first_line, second_line },
+  inline: second_line === null ? first_line : `${first_line} (${second_line})`,
+});
+
 const frozenDate = "2026-08-10T12:00:00Z";
 
 const builds = [
   {
     id: 1,
     revision: 3,
-    title: "Copper Bolt 5×5",
-    display_name: "Copper Bolt",
+    catalogue_name: fixtureName("Copper Bolt 5×5"),
+    author_name: "Copper Bolt",
     status: "approved",
     category: "Door",
     dimensions: { width: 9, height: 7, depth: 4 },
@@ -52,8 +57,8 @@ const builds = [
   {
     id: 2,
     revision: 1,
-    title: "Observerless Iris",
-    display_name: null,
+    catalogue_name: fixtureName("Observerless Iris"),
+    author_name: null,
     status: "approved",
     category: "Entrance",
     dimensions: { width: 12, height: 12, depth: 5 },
@@ -70,8 +75,8 @@ const builds = [
   {
     id: 3,
     revision: 2,
-    title: "Slim Piston Extender",
-    display_name: null,
+    catalogue_name: fixtureName("Slim Piston Extender"),
+    author_name: null,
     status: "approved",
     category: "Extender",
     dimensions: { width: 3, height: 5, depth: 8 },
@@ -130,8 +135,13 @@ const records = [
     result_id: 11,
     definition_id: 4,
     record_id: "11111111-1111-1111-1111-111111111111",
-    title: "Fastest 5×5 seamless door",
-    subtitle: "Java, all time",
+    catalogue_name: {
+      formal: {
+        first_line: "Fastest Smallest 5×5 seamless door",
+        second_line: "Observerless Directional",
+      },
+      inline: "Fastest Smallest Observerless 5×5 seamless door (Directional)",
+    },
     criterion: "fastest_smallest",
     build_kind: "door",
     version_scope: "all_time",
@@ -141,7 +151,8 @@ const records = [
     holders: [
       {
         build_id: 1,
-        title: builds[0].display_name,
+        catalogue_name: builds[0].catalogue_name,
+        author_name: builds[0].author_name,
         creators: builds[0].creators,
         preview: builds[0].preview,
       },
@@ -153,15 +164,21 @@ const records = [
     result_id: 12,
     definition_id: 5,
     record_id: "22222222-2222-2222-2222-222222222222",
-    title: "Smallest piston extender",
-    subtitle: null,
+    catalogue_name: fixtureName("Smallest piston extender", null),
     criterion: "smallest",
     build_kind: "extender",
     version_scope: "up_to_date",
     category_key: "extender:extender|Upward|3|t[]:r[]:p[]",
     status: "resolved",
     holder_build_ids: [3],
-    holders: [{ build_id: 3, title: builds[2].title, creators: builds[2].creators, preview: null }],
+    holders: [
+      {
+        build_id: 3,
+        catalogue_name: builds[2].catalogue_name,
+        creators: builds[2].creators,
+        preview: null,
+      },
+    ],
     computed_at: frozenDate,
   },
 ] satisfies [PublicRecordSummary, PublicRecordSummary];
@@ -171,13 +188,13 @@ const expandableRecord: PublicRecordDetail = {
   ...records[0],
   result_id: 13,
   record_id: "33333333-3333-3333-3333-333333333333",
-  title: "Smallest 6×3 door",
+  catalogue_name: fixtureName("Smallest 6×3 door"),
   criterion: "smallest",
   door_evidence: doorEvidence,
   holder_builds: [
     {
       ...builds[0],
-      title: "Expandable n×3 door",
+      catalogue_name: fixtureName("Expandable n×3 door"),
       dimensions: { width: 99, height: 3, depth: 1 },
       opening_time: 198,
     },
@@ -364,7 +381,7 @@ async function routeRequest(request: Request): Promise<Response> {
         {
           record_id: null,
           category_key: "door:2x2",
-          title: "First 2×2 door",
+          catalogue_name: fixtureName("First 2×2 door"),
           criterion: "first",
           scope: "all_time",
           version_id: null,
@@ -556,10 +573,8 @@ async function routeRequest(request: Request): Promise<Response> {
           score: 0.8,
           record: {
             record_id: records[0].record_id,
-            title: records[0].title,
-            subtitle: records[0].subtitle,
+            catalogue_name: records[0].catalogue_name,
             build_id: 1,
-            build_title: builds[0].title,
             criterion: records[0].criterion,
             version_scope: records[0].version_scope,
             metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },

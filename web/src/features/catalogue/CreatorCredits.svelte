@@ -95,7 +95,7 @@
     {:else}
       <List>
         {#each stats.records_held as record (record.id)}
-          <RecordRow record={{ record_id: record.id, title: record.title }} />
+          <RecordRow record={{ record_id: record.id, catalogue_name: record.catalogue_name }} />
         {/each}
       </List>
     {/if}

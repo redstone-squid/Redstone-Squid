@@ -221,8 +221,8 @@ export type BuildCategory = 'Door' | 'Extender' | 'Utility' | 'Entrance' | 'Othe
 export type BuildDetail = {
     id: number;
     revision: number;
-    title: string;
-    display_name: string | null;
+    catalogue_name: CatalogueName;
+    author_name: string | null;
     status: PublicBuildStatus;
     category: BuildCategory;
     dimensions: PublicBuildDimensions;
@@ -236,7 +236,6 @@ export type BuildDetail = {
     created_at: string | null;
     updated_at: string | null;
     record_summary?: BuildRecordSummary;
-    subtitle?: string | null;
     credits?: Array<PublicBuildCredit>;
     details: DoorDetails | ExtenderDetails | GeneralDetails;
     restrictions: {
@@ -366,7 +365,7 @@ export type BuildPatch = {
  */
 export type BuildRecord = {
     record_id: string;
-    title: string;
+    catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     version_scope: VersionScope;
     since: string | null;
@@ -441,6 +440,14 @@ export type BuildViewer = {
 export type CandidateGap = {
     build_id: number;
     field: RecordFact;
+};
+
+/**
+ * CatalogueName
+ */
+export type CatalogueName = {
+    formal: FormalHeading;
+    inline: string;
 };
 
 /**
@@ -651,7 +658,7 @@ export type CreatorBuildNotification = {
  */
 export type CreatorRecord = {
     id: string;
-    title: string;
+    catalogue_name: CatalogueName;
 };
 
 /**
@@ -766,7 +773,8 @@ export type CreditedAlias = {
  */
 export type CreditedBuild = {
     build_id: number;
-    title: string | null;
+    catalogue_name: CatalogueName;
+    author_name: string | null;
     roles: Array<string>;
 };
 
@@ -1516,6 +1524,14 @@ export type FormSectionResponse = {
 };
 
 /**
+ * FormalHeading
+ */
+export type FormalHeading = {
+    first_line: string;
+    second_line: string | null;
+};
+
+/**
  * GeneralDetails
  */
 export type GeneralDetails = {
@@ -1927,7 +1943,8 @@ export type NotificationSubscriptionDetail = {
  */
 export type NotifiedBuildDetail = {
     id: number;
-    title: string | null;
+    catalogue_name: CatalogueName | null;
+    author_name: string | null;
 };
 
 /**
@@ -1935,7 +1952,8 @@ export type NotifiedBuildDetail = {
  */
 export type NotifiedRecordDetail = {
     id: string;
-    title: string;
+    catalogue_name: CatalogueName | null;
+    historical_label: string | null;
 };
 
 /**
@@ -2348,7 +2366,8 @@ export type PreviewGap = {
  */
 export type PreviewHolder = {
     build_id: number;
-    title: string | null;
+    catalogue_name: CatalogueName | null;
+    author_name: string | null;
     deltas: Array<MetricDelta>;
 };
 
@@ -2358,7 +2377,7 @@ export type PreviewHolder = {
 export type PreviewRecord = {
     record_id: string | null;
     category_key: string;
-    title: string;
+    catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     scope: VersionScope;
     version_id: number | null;
@@ -2543,8 +2562,8 @@ export type PublicBuildStatus = 'pending' | 'approved' | 'rejected' | 'unknown';
 export type PublicBuildSummary = {
     id: number;
     revision: number;
-    title: string;
-    display_name: string | null;
+    catalogue_name: CatalogueName;
+    author_name: string | null;
     status: PublicBuildStatus;
     category: BuildCategory;
     dimensions: PublicBuildDimensions;
@@ -2558,7 +2577,6 @@ export type PublicBuildSummary = {
     created_at: string | null;
     updated_at: string | null;
     record_summary?: BuildRecordSummary;
-    subtitle?: string | null;
     credits?: Array<PublicBuildCredit>;
 };
 
@@ -2579,8 +2597,7 @@ export type PublicRecordDetail = {
     result_id: number | null;
     definition_id: number;
     record_id: string;
-    title: string;
-    subtitle: string | null;
+    catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
     version_scope: VersionScope;
@@ -2614,8 +2631,7 @@ export type PublicRecordSummary = {
     result_id: number | null;
     definition_id: number;
     record_id: string;
-    title: string;
-    subtitle: string | null;
+    catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
     version_scope: VersionScope;
@@ -2878,7 +2894,7 @@ export type RecordCriterion = 'first' | 'fastest' | 'smallest' | 'fastest_smalle
 export type RecordDrift = {
     id: number;
     record_id: string;
-    title: string;
+    catalogue_name: CatalogueName | null;
     run_id: number;
     detected_at: string;
     published: {
@@ -2933,9 +2949,10 @@ export type RecordHolderPeriod = {
  */
 export type RecordHolderSummary = {
     build_id: number;
-    title: string;
+    catalogue_name: CatalogueName;
     creators: Array<PublicBuildCreator>;
     preview: PublicBuildPreview | null;
+    author_name?: string | null;
 };
 
 /**
@@ -2943,7 +2960,7 @@ export type RecordHolderSummary = {
  */
 export type RecordInspection = {
     record_id: string;
-    title: string;
+    catalogue_name: CatalogueName | null;
     published_holder_ids: Array<number>;
     computed_holder_ids: Array<number>;
     published_gaps: Array<CandidateGap>;
@@ -3011,10 +3028,8 @@ export type RecordRetiredNotification = {
  */
 export type RecordSearchEntry = {
     record_id: string;
-    title: string;
-    subtitle: string | null;
+    catalogue_name: CatalogueName;
     build_id: number;
-    build_title: string;
     criterion: string;
     version_scope: string;
     metrics: {
@@ -3041,8 +3056,7 @@ export type RecordSearchResult = {
  */
 export type RecordSibling = {
     record_id: string;
-    title: string;
-    subtitle: string | null;
+    catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     version_scope: VersionScope;
     retired: boolean;

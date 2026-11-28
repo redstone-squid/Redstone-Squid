@@ -39,10 +39,12 @@ const results = q
           {results.items.map((item) => (
             <li>
               {"build" in item ? (
-                <a href={localizePath(`/builds/${item.build.id}`)}>{item.build.title}</a>
+                <a href={localizePath(`/builds/${item.build.id}`)}>
+                  {item.build.catalogue_name.inline}
+                </a>
               ) : "record" in item ? (
                 <a href={localizePath(`/records/${encodeURIComponent(item.record.record_id)}`)}>
-                  {item.record.title}
+                  {item.record.catalogue_name.inline}
                 </a>
               ) : (
                 <>

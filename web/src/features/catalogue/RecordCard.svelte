@@ -30,8 +30,15 @@
   ]);
 </script>
 
-<Card {as} title={record.title} href={recordHref(record.record_id)} {headingLevel}>
-  {#if record.subtitle}<Text size="sm" tone="muted">{record.subtitle}</Text>{/if}
+<Card
+  {as}
+  title={record.catalogue_name.formal.first_line}
+  href={recordHref(record.record_id)}
+  {headingLevel}
+>
+  {#if record.catalogue_name.formal.second_line}<Text size="sm" tone="muted"
+      >{record.catalogue_name.formal.second_line}</Text
+    >{/if}
   <StatGroup layout="inline" lead items={recordMeasurements(record)} />
   {#if facts.length > 0}<MetaList items={facts} />{/if}
   {#snippet footer()}

@@ -105,13 +105,23 @@ function previewed(
   return {
     record_id: null,
     category_key: title,
-    title,
+    catalogue_name: { formal: { first_line: title, second_line: null }, inline: title },
     criterion: "fastest",
     scope: "all_time",
     version_id: null,
     outcome,
     missing: [],
-    current_holders: [{ build_id: 2, title: m.storyObserverlessIris(), deltas: [] }],
+    current_holders: [
+      {
+        build_id: 2,
+        catalogue_name: {
+          formal: { first_line: m.storyObserverlessIris(), second_line: null },
+          inline: m.storyObserverlessIris(),
+        },
+        author_name: null,
+        deltas: [],
+      },
+    ],
     ...overrides,
   };
 }
@@ -129,7 +139,11 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
           current_holders: [
             {
               build_id: 2,
-              title: m.storyObserverlessIris(),
+              catalogue_name: {
+                formal: { first_line: m.storyObserverlessIris(), second_line: null },
+                inline: m.storyObserverlessIris(),
+              },
+              author_name: null,
               deltas: [
                 {
                   metric: "opening_time",
@@ -148,7 +162,8 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
           current_holders: [
             {
               build_id: 2,
-              title: null,
+              catalogue_name: null,
+              author_name: null,
               deltas: [
                 { metric: "volume", unit: "blocks", candidate: 252, holder: 180, difference: 72 },
               ],

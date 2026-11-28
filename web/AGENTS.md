@@ -65,7 +65,10 @@ const record = await load(
 );
 ---
 
-<CatalogueLayout title={record.title} canonicalPath={`/records/${record.record_id}`}>
+<CatalogueLayout
+  title={record.catalogue_name.inline}
+  canonicalPath={`/records/${record.record_id}`}
+>
   <RecordDetail {record} />
 </CatalogueLayout>
 ```

@@ -17,6 +17,11 @@ import type {
 
 const creators = (...names: string[]) => names.map((name) => ({ name, account_id: null }));
 
+const fixtureName = (first_line: string, second_line: string | null = null) => ({
+  formal: { first_line, second_line },
+  inline: second_line === null ? first_line : `${first_line} (${second_line})`,
+});
+
 function build(
   id: number,
   title: string,
@@ -25,8 +30,8 @@ function build(
   return {
     id,
     revision: 1,
-    title,
-    display_name: null,
+    catalogue_name: fixtureName(title),
+    author_name: null,
     status: "approved",
     category: "Door",
     dimensions: { width: 9, height: 7, depth: 4 },
@@ -106,7 +111,8 @@ export function buildScenarios() {
 
 const holderOf = (build: PublicBuildSummary): RecordHolderSummary => ({
   build_id: build.id,
-  title: build.display_name ?? build.title,
+  catalogue_name: build.catalogue_name,
+  author_name: build.author_name,
   creators: build.creators,
   preview: build.preview,
 });
@@ -133,8 +139,7 @@ function record(
     result_id: id,
     definition_id: id,
     record_id: `story-record-${id}`,
-    title,
-    subtitle: null,
+    catalogue_name: fixtureName(title),
     criterion: "fastest",
     build_kind: "door",
     version_scope: "all_time",
@@ -156,7 +161,7 @@ export function recordFixtures(): PublicRecordSummary[] {
   return [
     record(1, m.storyFastestFlushDoor(), {
       record_id: "fastest-3x3-flush",
-      subtitle: m.storyFullFlushSeamless(),
+      catalogue_name: fixtureName(m.storyFastestFlushDoor(), m.storyFullFlushSeamless()),
     }),
     record(2, m.storySmallestIris(), {
       record_id: "smallest-iris",
@@ -198,7 +203,7 @@ export function recordTableFixtures(): PublicRecordSummary[] {
 export function recordScenarios() {
   const title = m.storyFastestFlushDoor();
   return {
-    single: record(10, title, { subtitle: m.storyFullFlushSeamless() }),
+    single: record(10, title, { catalogue_name: fixtureName(title, m.storyFullFlushSeamless()) }),
     noSubtitle: record(11, title),
     noHolder: record(17, title, { holder_build_ids: [], metrics: {} }),
     shared: record(12, title, { holder_build_ids: [1, 2] }),
@@ -206,7 +211,7 @@ export function recordScenarios() {
     currentVersion: record(14, title, { version_scope: "up_to_date" }),
     refreshPending: record(15, title, { refresh_pending: true }),
     everything: record(16, title, {
-      subtitle: m.storyFullFlushSeamless(),
+      catalogue_name: fixtureName(title, m.storyFullFlushSeamless()),
       holder_build_ids: [1, 2],
       tied_build_ids: [3],
       version_scope: "up_to_date",
@@ -297,23 +302,24 @@ export function recordDetailScenarios() {
   const { standard, noPreview, unknownMeasurements, crowded } = buildScenarios();
   const title = m.storyFastestFlushDoor();
   const base = (id: number, overrides: Partial<PublicRecordSummary> = {}) =>
-    record(id, title, { subtitle: m.storyFullFlushSeamless(), ...overrides });
+    record(id, title, {
+      catalogue_name: fixtureName(title, m.storyFullFlushSeamless()),
+      ...overrides,
+    });
   return {
     single: detail(base(30), [standard], {
       history: history(),
       siblings: [
         {
           record_id: "smallest-3x3-flush",
-          title: m.storySmallestFlushDoor(),
-          subtitle: null,
+          catalogue_name: fixtureName(m.storySmallestFlushDoor()),
           criterion: "smallest",
           version_scope: "all_time",
           retired: false,
         },
         {
           record_id: "fastest-3x3-flush-current",
-          title,
-          subtitle: null,
+          catalogue_name: fixtureName(title),
           criterion: "fastest",
           version_scope: "up_to_date",
           retired: false,
@@ -365,8 +371,8 @@ export function creatorFixtures() {
       { year: 2025, count: 1 },
     ],
     records_held: [
-      { id: "fastest-3x3-flush", title: m.storyFastestFlushDoor() },
-      { id: "smallest-iris", title: m.storySmallestIris() },
+      { id: "fastest-3x3-flush", catalogue_name: fixtureName(m.storyFastestFlushDoor()) },
+      { id: "smallest-iris", catalogue_name: fixtureName(m.storySmallestIris()) },
     ],
     records_ever: 4,
   };
@@ -399,7 +405,10 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       ...base,
       closing_time: 10,
       version_spec: "Java 1.21+",
-      subtitle: m.storyFullFlushSeamless(),
+      catalogue_name: fixtureName(
+        copper.catalogue_name.formal.first_line,
+        m.storyFullFlushSeamless(),
+      ),
       credits: [credit("CircuitSage", "d1", 7), { ...credit("红石猫", "d2", 8), role: "layout" }],
       tags: [
         { key: "seamless", name: m.storySeamless(), value: null, unit: null },
@@ -427,7 +436,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       records_held: [
         {
           record_id: "fastest-3x3-flush",
-          title: m.storyFastestFlushDoor(),
+          catalogue_name: fixtureName(m.storyFastestFlushDoor()),
           criterion: "fastest",
           version_scope: "all_time",
           since: "2026-01-12T00:00:00Z",
@@ -436,7 +445,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       records_former: [
         {
           record_id: "smallest-iris",
-          title: m.storySmallestIris(),
+          catalogue_name: fixtureName(m.storySmallestIris()),
           criterion: "smallest",
           version_scope: "up_to_date",
           since: null,

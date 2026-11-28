@@ -1,5 +1,6 @@
 import type {
   BuildCategory,
+  CatalogueName,
   CreditRole,
   PublicBuildCreator,
   PublicBuildDimensions,
@@ -19,9 +20,8 @@ import { buildKindLabel, recordFactLabel } from "@/locales/vocabulary.gen";
  */
 export type BuildIdentity = {
   id: number;
-  title: string;
-  display_name?: string | null;
-  subtitle?: string | null;
+  catalogue_name: CatalogueName;
+  author_name?: string | null;
   preview: PublicBuildPreview | null;
   creators?: PublicBuildCreator[];
 };
@@ -31,24 +31,12 @@ export const holderBuild = (holder: RecordHolderSummary): BuildIdentity => ({
   id: holder.build_id,
 });
 
-export function oneLineTitle({
-  title,
-  subtitle,
-}: Pick<BuildIdentity, "title" | "subtitle">): string {
-  return subtitle != null && subtitle !== "" ? `${title} · ${subtitle}` : title;
+export function buildName(build: Pick<BuildIdentity, "catalogue_name" | "author_name">): string {
+  const name = build.catalogue_name.inline;
+  return build.author_name != null && build.author_name !== "" && build.author_name !== name
+    ? `${name} · ${build.author_name}`
+    : name;
 }
-
-type BuildHeading = Pick<BuildIdentity, "title" | "subtitle" | "display_name">;
-
-export function buildHeading(build: BuildHeading): Pick<BuildIdentity, "title" | "subtitle"> {
-  const name = build.display_name;
-  if (name != null && name !== "" && name !== build.title) {
-    return { title: name, subtitle: oneLineTitle(build) };
-  }
-  return build;
-}
-
-export const buildName = (build: BuildHeading): string => oneLineTitle(buildHeading(build));
 
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);
 
