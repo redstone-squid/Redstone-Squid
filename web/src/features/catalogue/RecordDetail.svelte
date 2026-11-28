@@ -80,11 +80,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader
-    title={record.title}
-    eyebrow={recordCriterionLabel(record.criterion)}
-    description={record.subtitle ?? undefined}
-  >
+  <PageHeader title={record.title} description={record.subtitle ?? undefined}>
     {#snippet meta()}
       <MetaList items={[kind, versionScopeLabel(record.version_scope)]} />
       <Text as="span" size="sm" tone="muted">

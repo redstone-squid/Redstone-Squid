@@ -155,12 +155,9 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader
-    {title}
-    eyebrow={categoryLabel(build.category)}
-    description={build.subtitle ?? undefined}
-  >
+  <PageHeader {title} description={build.subtitle ?? undefined}>
     {#snippet meta()}
+      <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
       {#if build.status !== "approved"}
         <Badge tone={build.status === "rejected" ? "danger" : "warning"} dot>
           {buildStatusLabel(build.status === "unknown" ? "pending" : build.status)}
