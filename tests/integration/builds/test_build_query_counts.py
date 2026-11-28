@@ -152,7 +152,7 @@ async def test_private_provider_identity_does_not_reveal_credit_ownership_on_a_p
     account_id, _ = await _seed(migrated_session_factory, 1)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
     build = OtherBuild(
-        submission_status=BuildStatus.PENDING,
+        submission_status=BuildStatus.APPROVED,
         submitter_account_id=account_id,
         credits=[Credit(name="Private Discord name", kind=CreditKind.DISCORD, subject="123456789")],
     )

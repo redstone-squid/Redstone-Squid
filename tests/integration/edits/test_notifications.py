@@ -6,10 +6,8 @@ import anyio
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from whenever import Instant
 
-from squid.core.accounts.domain import ClaimMethod, PrivacyNoticeReceipt
-from squid.core.accounts.models import CreatorAlias
+from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import DoorBuild
@@ -41,6 +39,7 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.models import Record, RecordDefinition, RulesRevision
+from tests.support.creator_credits import publish_credits
 
 
 async def test_follow_labels_resolve_public_names_and_latest_titles(
@@ -51,15 +50,9 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
         owner = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
         creator = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
         await uow.commit()
+    # Creator follows take their name from the creator's credits on approved builds.
+    await publish_credits(migrated_session_factory, ["Discovered builder"], owner=creator.id)
     async with migrated_session_factory.begin() as session:
-        session.add(
-            CreatorAlias(
-                name="Discovered builder",
-                account_id=creator.id,
-                claimed_at=Instant.now(),
-                claim_method=ClaimMethod.VERIFIED_IGN,
-            )
-        )
         title = Record(
             criterion=RecordCriterion.SMALLEST,
             build_kind=BuildKind.DOOR,
