@@ -1322,65 +1322,65 @@ bot-submission-schematics-tick-gt-after-input = tick { $tick } ({ $duration } gt
 # squid/bot/submission/cog.py:171
 bot-submission-search-open-this-build-directly = Open this build directly.
 
-# squid/bot/catalogue/search/results.py:731
+# squid/bot/catalogue/search/results.py:747
 bot-submission-search-view-build-base-title =
     { "*" }*Build**
     { $build_title } ({ $build_id })
     { "*" }*Record criterion**
     { $criterion } · { $version_scope }
 
-# squid/bot/catalogue/search/results.py:569
+# squid/bot/catalogue/search/results.py:574
 bot-submission-search-view-creator = Creator
 
-# squid/bot/catalogue/search/results.py:765
+# squid/bot/catalogue/search/results.py:781
 bot-submission-search-view-kind =
     { "*" }*Kind**
     { $kind }
 
-# squid/bot/catalogue/search/results.py:742
+# squid/bot/catalogue/search/results.py:758
 bot-submission-search-view-metrics =
     { $fields }
     { "*" }*Metrics**
     { $metrics }
 
-# squid/bot/catalogue/search/results.py:565
+# squid/bot/catalogue/search/results.py:570
 bot-submission-search-view-pattern = Pattern
 
-# squid/bot/catalogue/search/results.py:563
+# squid/bot/catalogue/search/results.py:568
 bot-submission-search-view-restriction = Restriction
 
-# squid/bot/catalogue/search/results.py:317, squid/bot/catalogue/search/results.py:407
+# squid/bot/catalogue/search/results.py:319, squid/bot/catalogue/search/results.py:412
 bot-submission-search-view-retry = Retry
 
-# squid/bot/catalogue/search/results.py:383
+# squid/bot/catalogue/search/results.py:385
 bot-submission-search-view-search-results = Search results
 
-# squid/bot/catalogue/search/results.py:567
+# squid/bot/catalogue/search/results.py:572
 bot-submission-search-view-showcase-tag = Showcase tag
 
-# squid/bot/catalogue/search/results.py:754
+# squid/bot/catalogue/search/results.py:770
 bot-submission-search-view-status =
     { "*" }*Status**
     { $status }
 
-# squid/bot/catalogue/search/results.py:573
+# squid/bot/catalogue/search/results.py:578
 bot-submission-search-view-tag = Tag
 
-# squid/bot/catalogue/search/results.py:774
+# squid/bot/catalogue/search/results.py:790
 bot-submission-search-view-tags =
     { $fields }
     { "*" }*Tags**
     { $tags }
 
-# squid/bot/catalogue/search/results.py:782
+# squid/bot/catalogue/search/results.py:798
 bot-submission-search-view-value =
     { $description }
     { $fields }
 
-# squid/bot/catalogue/search/results.py:571
+# squid/bot/catalogue/search/results.py:576
 bot-submission-search-view-version = Version
 
-# squid/bot/catalogue/search/results.py:163
+# squid/bot/catalogue/search/results.py:165
 bot-submission-search-view-view-build = Expand
 
 # squid/bot/submission/form.py:90
@@ -2074,19 +2074,19 @@ build-schematic-tools-hide = Hide schematic tools
 # squid/bot/catalogue/browse.py:279
 build-schematic-tools-show = Schematic tools
 
-# squid/bot/catalogue/search/results.py:178, squid/bot/catalogue/search/results.py:182, squid/bot/catalogue/search/results.py:261, squid/bot/catalogue/search/results.py:314
+# squid/bot/catalogue/search/results.py:180, squid/bot/catalogue/search/results.py:184, squid/bot/catalogue/search/results.py:263, squid/bot/catalogue/search/results.py:316
 build-search-build-unavailable = That build is no longer available.
 
-# squid/bot/catalogue/search/results.py:406
+# squid/bot/catalogue/search/results.py:411
 build-search-load-failed = Could not load search results.
 
-# squid/bot/catalogue/search/results.py:405
+# squid/bot/catalogue/search/results.py:410
 build-search-loading = Loading search results…
 
 # squid/bot/submission/cog.py:111
 build-search-matching-mode-help = Use keyword matching or smart meaning-based matching.
 
-# squid/bot/catalogue/search/results.py:403
+# squid/bot/catalogue/search/results.py:408
 build-search-no-results = No results match this query.
 
 # squid/bot/submission/cog.py:121
@@ -5229,7 +5229,7 @@ record-browse-computed = Computed { $computed_at }
 # squid/bot/catalogue/record_browser.py:105
 record-browse-empty = No published records are available.
 
-# squid/bot/catalogue/record_display.py:44, squid/bot/catalogue/record_display.py:84
+# squid/bot/catalogue/record_display.py:45, squid/bot/catalogue/record_display.py:84
 record-browse-no-holders = No record holders yet.
 
 # squid/bot/catalogue/record_display.py:74
@@ -5238,10 +5238,10 @@ record-browse-open-holder = Open build #{ $build_id }
 # squid/bot/catalogue/record_browser.py:81
 record-browse-pending = Newer inputs are waiting to be checked.
 
-# squid/bot/catalogue/record_display.py:36
+# squid/bot/catalogue/record_display.py:37
 record-browse-tie-count = { $count } tied builds
 
-# squid/bot/catalogue/record_browser.py:104, squid/bot/catalogue/search/results.py:386
+# squid/bot/catalogue/record_browser.py:104, squid/bot/catalogue/search/results.py:388
 record-browse-title = Records
 
 # squid/bot/catalogue/browse.py:785
@@ -5656,7 +5656,7 @@ search-boolean-minimum-operands = Boolean expressions require at least two opera
 # squid/core/search/application/ranking.py:75
 search-branch-limit-positive = branch_limit must be positive
 
-# squid/bot/catalogue/search/results.py:626
+# squid/bot/catalogue/search/results.py:638
 search-close-match = close spelling
 
 # squid/core/search/application/fields.py:61
@@ -5725,25 +5725,25 @@ search-filter-not = Not: { $inner }
 # squid/bot/catalogue/search/labels.py:91
 search-filter-range = { $name } { $lower } to { $upper }
 
-# squid/bot/catalogue/search/results.py:529
+# squid/bot/catalogue/search/results.py:534
 search-grouped-build-count = { $total } builds
 
-# squid/bot/catalogue/search/results.py:271
+# squid/bot/catalogue/search/results.py:273
 search-grouped-build-details = Build details
 
-# squid/bot/catalogue/search/results.py:322
+# squid/bot/catalogue/search/results.py:324
 search-grouped-loading-build = Loading build…
 
-# squid/bot/catalogue/search/results.py:209
+# squid/bot/catalogue/search/results.py:211
 search-grouped-matching-records = Matching records
 
-# squid/bot/catalogue/search/results.py:714
+# squid/bot/catalogue/search/results.py:730
 search-grouped-more-records = +{ $count } more records
 
-# squid/bot/catalogue/search/results.py:211
+# squid/bot/catalogue/search/results.py:213
 search-grouped-records = Records
 
-# squid/bot/catalogue/search/results.py:531
+# squid/bot/catalogue/search/results.py:536
 search-grouped-result-count = { $total } results
 
 # squid/bot/catalogue/record_display.py:70
@@ -5752,7 +5752,7 @@ search-grouped-tied-holders = Tied holders
 # squid/core/search/application/ranking.py:73
 search-k-positive = k must be positive
 
-# squid/bot/catalogue/search/results.py:618
+# squid/bot/catalogue/search/results.py:627
 search-match-holder = Holder
 
 # squid/core/search/domain/query.py:197
