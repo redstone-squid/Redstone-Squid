@@ -4556,10 +4556,10 @@ notifications-denied-summary = { $build } was rejected.
 # squid/bot/notifications_view.py:195
 notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are suspended until you re-enable them.
 
-# squid/core/notifications/domain.py:400
+# squid/core/notifications/domain.py:418
 notifications-domain-invalid-tag-predicate = invalid tag predicate
 
-# squid/core/notifications/domain.py:534
+# squid/core/notifications/domain.py:359, squid/core/notifications/domain.py:553
 notifications-domain-unsupported = unsupported { $name }: { $value }
 
 # squid/bot/notification_text.py:31
@@ -4568,10 +4568,10 @@ notifications-draft-shared = You were invited to edit a build draft.
 # squid/bot/notification_text.py:28
 notifications-draft-shared-titled = You were invited to edit the build draft **{ $title }**.
 
-# squid/core/notifications/domain.py:299
+# squid/core/notifications/domain.py:301
 notifications-exact-predicate-value-required = exact predicates require a value
 
-# squid/core/notifications/domain.py:486
+# squid/core/notifications/domain.py:505
 notifications-filter-build-kind =
     { $kind ->
         [door] Doors
@@ -4580,7 +4580,7 @@ notifications-filter-build-kind =
        *[utility] Utilities
     }
 
-# squid/core/notifications/domain.py:497
+# squid/core/notifications/domain.py:516
 notifications-filter-criterion =
     { $criterion ->
         [first] First
@@ -4590,16 +4590,16 @@ notifications-filter-criterion =
        *[smallest_fastest] Smallest fastest
     }
 
-# squid/core/notifications/domain.py:321
+# squid/core/notifications/domain.py:323
 notifications-filter-tag-value = { $name }: { $value }
 
-# squid/core/notifications/domain.py:320
+# squid/core/notifications/domain.py:322
 notifications-filter-tagged = Tagged { $name }
 
-# squid/core/notifications/domain.py:318
+# squid/core/notifications/domain.py:320
 notifications-filter-unknown-tag = Tag #{ $tag_id }
 
-# squid/core/notifications/domain.py:509
+# squid/core/notifications/domain.py:528
 notifications-filter-version-scope =
     { $scope ->
         [all_time] All time
@@ -4630,10 +4630,10 @@ notifications-inbox-heading = Recent notifications
 # squid/bot/notifications_view.py:503
 notifications-inbox-help = Select a notification to see details and open its build, or select several to change their read state.
 
-# squid/core/notifications/domain.py:402
+# squid/core/notifications/domain.py:420
 notifications-invalid-exact-tag-value = invalid exact tag value
 
-# squid/core/notifications/domain.py:520, squid/core/notifications/domain.py:525
+# squid/core/notifications/domain.py:539, squid/core/notifications/domain.py:544
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
 # squid/bot/notifications_cog.py:153
@@ -4657,25 +4657,28 @@ notifications-open-in-discord = Open it in Discord with `/build browse id:{ $bui
 # squid/core/notifications/application.py:266
 notifications-page-size = page_size must be between 1 and 100
 
-# squid/core/notifications/domain.py:421
+# squid/core/notifications/domain.py:440
 notifications-persisted-record-filter = persisted record filter violates the notification contract
 
-# squid/core/notifications/domain.py:407
+# squid/core/notifications/domain.py:425
 notifications-persisted-tag-predicate = persisted tag predicate violates the notification contract
 
-# squid/core/notifications/domain.py:294
+# squid/core/notifications/domain.py:296
 notifications-presence-predicates-include = presence predicates cannot include a value
 
 # squid/bot/notification_text.py:57
 notifications-record-detail = • { $title }
 
-# squid/core/notifications/domain.py:347
+# squid/core/notifications/domain.py:362
+notifications-record-filter-door-sizes = door sizes can only be combined with doors
+
+# squid/core/notifications/domain.py:352
 notifications-record-filter-predicate-limit = a record filter must contain at least one predicate
 
 # squid/bot/notifications_view.py:374
 notifications-record-filter-required = Choose at least one record filter.
 
-# squid/core/notifications/domain.py:354
+# squid/core/notifications/domain.py:366
 notifications-record-filter-single-predicate = record filters may contain only one predicate per tag
 
 # squid/bot/notification_text.py:35
@@ -4707,16 +4710,16 @@ notifications-tab-delivery = Delivery
 # squid/bot/notifications_view.py:80
 notifications-tab-inbox = Inbox
 
-# squid/core/notifications/domain.py:284
+# squid/core/notifications/domain.py:286
 notifications-tag-id-positive = tag_id must be positive
 
-# squid/core/notifications/domain.py:289
+# squid/core/notifications/domain.py:291
 notifications-tag-predicate-operator = tag predicate operator must be 'present' or 'exact'
 
-# squid/core/notifications/domain.py:394
+# squid/core/notifications/domain.py:412
 notifications-tag-predicates-objects = tag predicates must be objects
 
-# squid/core/notifications/domain.py:389
+# squid/core/notifications/domain.py:407
 notifications-tags-list = tags must be a list
 
 # squid/bot/diagnostics/permissions.py:88
@@ -5277,7 +5280,7 @@ record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:
 # squid/bot/catalogue/records.py:239
 records-active-version = the active version
 
-# squid/core/records/application/services.py:922, squid/core/records/application/services.py:953
+# squid/core/records/application/services.py:941, squid/core/records/application/services.py:972
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.
 
 # squid/bot/catalogue/records.py:456
@@ -5313,10 +5316,10 @@ records-exact-heading = Category without a record
 # squid/bot/catalogue/records.py:277
 records-exact-purpose = Create and compute a record category by its exact key, optionally narrowed by restrictions.
 
-# squid/core/records/application/services.py:966
+# squid/core/records/application/services.py:985
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
-# squid/core/records/domain/models.py:130
+# squid/core/records/domain/models.py:134
 records-fixed-volume-positive = Fixed volume must be positive.
 
 # squid/bot/catalogue/records.py:153
@@ -5367,7 +5370,7 @@ records-no-titles-need-review = Every active record title uses known terms.
 # squid/core/records/application/published_points.py:75
 records-opening-width-invalid = Opening width must be a positive 32-bit integer.
 
-# squid/core/records/application/services.py:883
+# squid/core/records/application/services.py:902
 records-parameterized-record-restriction = Parameterized record restriction is missing a category value.
 
 # squid/bot/catalogue/records.py:432
@@ -5385,7 +5388,7 @@ records-record-category-not-found = Record category not found.
 # squid/core/records/errors.py:11
 records-record-not-found-title = Record not found
 
-# squid/core/records/application/services.py:984
+# squid/core/records/application/services.py:1003
 records-records-not-supported = Records are not supported for { $kind_name }.
 
 # squid/bot/catalogue/records.py:460
@@ -5403,10 +5406,10 @@ records-restriction-ids-help = Restriction IDs, comma separated
 # squid/bot/catalogue/records.py:396
 records-restriction-ids-invalid = Restriction IDs must be whole numbers separated by commas.
 
-# squid/core/records/domain/models.py:100
+# squid/core/records/domain/models.py:104
 records-timing-variant-minimum-items = A timing variant must contain at least its primary timing method.
 
-# squid/core/records/domain/models.py:162
+# squid/core/records/domain/models.py:166
 records-title-holders-forbidden = Only a record with holders can have tied builds or gaps.
 
 # squid/bot/catalogue/records.py:206
@@ -6160,7 +6163,7 @@ submissions-application-forms-vertical-upward = Vertical upward
 # squid/core/submissions/application/attachments.py:84
 submissions-attachment-upload-authority = The draft attachment upload authority is no longer available.
 
-# squid/core/submissions/application/finalization.py:242
+# squid/core/submissions/application/finalization.py:243
 submissions-attention-retention-positive = finalization attention retention must be positive
 
 # squid/core/submissions/domain/drafts.py:130
@@ -6202,7 +6205,7 @@ submissions-choice-value-type = choice value types must be text, numeric, boolea
 # squid/core/submissions/application/forms.py:405
 submissions-choose-explicitly-publication = Nothing is published unless you choose Anyone.
 
-# squid/core/submissions/application/finalization.py:475
+# squid/core/submissions/application/finalization.py:476
 submissions-claim-limit = finalization claim limit must be between 1 and { $maximum }
 
 # squid/core/submissions/application/finalization.py:77
@@ -6331,10 +6334,10 @@ submissions-field-not-string = validated field { $field_id } is not a string
 # squid/core/submissions/domain/forms.py:306
 submissions-field-purpose = field { $field_id } must apply to at least one purpose
 
-# squid/core/submissions/application/finalization.py:289
+# squid/core/submissions/application/finalization.py:290
 submissions-finalization-job-missing = processing draft has no active finalization job
 
-# squid/core/submissions/application/finalization.py:295
+# squid/core/submissions/application/finalization.py:296
 submissions-finalization-result-missing = submitted draft has no retained finalization result
 
 # squid/core/submissions/domain/finalization.py:404
@@ -6451,7 +6454,7 @@ submissions-repeatable-field-use = repeatable field { $field_id } must use strin
 # squid/core/submissions/application/forms.py:324
 submissions-restrictions-tags = Restrictions and tags
 
-# squid/core/submissions/application/finalization.py:456
+# squid/core/submissions/application/finalization.py:457
 submissions-retry-retention-limits = finalization retry and retention limits must be positive
 
 # squid/core/submissions/domain/finalization.py:186
@@ -6637,7 +6640,7 @@ tags-history-proposal = Propose showcase tag
 # squid/bot/tags_view.py:237
 tags-link-account-instructions = Link and consent an account in `/account` before proposing tags.
 
-# squid/core/tags/application/services.py:105
+# squid/core/tags/application/services.py:117
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 
 # squid/bot/tags_view.py:177
@@ -6649,7 +6652,7 @@ tags-public-catalogue-warning = This changes the public tag catalogue and cannot
 # squid/core/tags/domain/values.py:43
 tags-requires-value = { $display_name } requires a { $value_type } value.
 
-# squid/core/tags/application/services.py:101
+# squid/core/tags/application/services.py:113
 tags-tag-name-length = Tag names must contain between 1 and 80 characters.
 
 # squid/core/tags/errors.py:11

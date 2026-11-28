@@ -3001,6 +3001,10 @@ export type RecordFilterInput = {
     build_kinds?: Array<'door' | 'entrance' | 'extender' | 'utility'>;
     criteria?: Array<'first' | 'fastest' | 'smallest' | 'fastest_smallest' | 'smallest_fastest'>;
     version_scopes?: Array<'all_time' | 'up_to_date'>;
+    /**
+     * Door openings, as `GET /v1/records/categories` names them.
+     */
+    door_sizes?: Array<string>;
     tags?: Array<TagPredicateInput>;
 };
 

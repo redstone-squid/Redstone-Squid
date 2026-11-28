@@ -14921,7 +14921,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:400"
+      "squid/core/notifications/domain.py:418"
     ]
   },
   "notifications-domain-unsupported": {
@@ -14941,7 +14941,8 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:534"
+      "squid/core/notifications/domain.py:359",
+      "squid/core/notifications/domain.py:553"
     ]
   },
   "notifications-draft-shared": {
@@ -14974,7 +14975,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:299"
+      "squid/core/notifications/domain.py:301"
     ]
   },
   "notifications-filter-build-kind": {
@@ -14989,7 +14990,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:486"
+      "squid/core/notifications/domain.py:505"
     ]
   },
   "notifications-filter-criterion": {
@@ -15004,7 +15005,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:497"
+      "squid/core/notifications/domain.py:516"
     ]
   },
   "notifications-filter-tag-value": {
@@ -15024,7 +15025,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:321"
+      "squid/core/notifications/domain.py:323"
     ]
   },
   "notifications-filter-tagged": {
@@ -15039,7 +15040,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:320"
+      "squid/core/notifications/domain.py:322"
     ]
   },
   "notifications-filter-unknown-tag": {
@@ -15054,7 +15055,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:318"
+      "squid/core/notifications/domain.py:320"
     ]
   },
   "notifications-filter-version-scope": {
@@ -15069,7 +15070,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:509"
+      "squid/core/notifications/domain.py:528"
     ]
   },
   "notifications-follow-filter-confirmation": {
@@ -15150,7 +15151,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:402"
+      "squid/core/notifications/domain.py:420"
     ]
   },
   "notifications-list-nonempty-strings": {
@@ -15165,8 +15166,8 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:520",
-      "squid/core/notifications/domain.py:525"
+      "squid/core/notifications/domain.py:539",
+      "squid/core/notifications/domain.py:544"
     ]
   },
   "notifications-manage-hint": {
@@ -15251,7 +15252,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:421"
+      "squid/core/notifications/domain.py:440"
     ]
   },
   "notifications-persisted-tag-predicate": {
@@ -15260,7 +15261,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:407"
+      "squid/core/notifications/domain.py:425"
     ]
   },
   "notifications-presence-predicates-include": {
@@ -15269,7 +15270,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:294"
+      "squid/core/notifications/domain.py:296"
     ]
   },
   "notifications-record-detail": {
@@ -15287,13 +15288,22 @@
       "squid/bot/notification_text.py:57"
     ]
   },
+  "notifications-record-filter-door-sizes": {
+    "fingerprint": "e05dc6d2eb808fa2b3a8e44b2c50afd030eebe061aaf92c1349f4e5e2733ae8d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/notifications/domain.py:362"
+    ]
+  },
   "notifications-record-filter-predicate-limit": {
     "fingerprint": "f4cec07908dfe5a66214b2e9c1230eec06d0dc97d48a4c97332118ca29772507",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:347"
+      "squid/core/notifications/domain.py:352"
     ]
   },
   "notifications-record-filter-required": {
@@ -15311,7 +15321,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:354"
+      "squid/core/notifications/domain.py:366"
     ]
   },
   "notifications-record-summary": {
@@ -15417,7 +15427,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:284"
+      "squid/core/notifications/domain.py:286"
     ]
   },
   "notifications-tag-predicate-operator": {
@@ -15426,7 +15436,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:289"
+      "squid/core/notifications/domain.py:291"
     ]
   },
   "notifications-tag-predicates-objects": {
@@ -15435,7 +15445,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:394"
+      "squid/core/notifications/domain.py:412"
     ]
   },
   "notifications-tags-list": {
@@ -15444,7 +15454,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:389"
+      "squid/core/notifications/domain.py:407"
     ]
   },
   "permission-add-reactions": {
@@ -17246,8 +17256,8 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:922",
-      "squid/core/records/application/services.py:953"
+      "squid/core/records/application/services.py:941",
+      "squid/core/records/application/services.py:972"
     ]
   },
   "records-category-id": {
@@ -17371,7 +17381,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:966"
+      "squid/core/records/application/services.py:985"
     ]
   },
   "records-fixed-volume-positive": {
@@ -17380,7 +17390,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/models.py:130"
+      "squid/core/records/domain/models.py:134"
     ]
   },
   "records-gap-needs": {
@@ -17595,7 +17605,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/application/services.py:883"
+      "squid/core/records/application/services.py:902"
     ]
   },
   "records-rebuild-summary": {
@@ -17678,7 +17688,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:984"
+      "squid/core/records/application/services.py:1003"
     ]
   },
   "records-remove-restriction": {
@@ -17738,7 +17748,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/models.py:100"
+      "squid/core/records/domain/models.py:104"
     ]
   },
   "records-title-holders-forbidden": {
@@ -17747,7 +17757,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/models.py:162"
+      "squid/core/records/domain/models.py:166"
     ]
   },
   "records-titles-purpose": {
@@ -20428,7 +20438,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/finalization.py:242"
+      "squid/core/submissions/application/finalization.py:243"
     ]
   },
   "submissions-base-revision-negative": {
@@ -20583,7 +20593,7 @@
       }
     ],
     "locations": [
-      "squid/core/submissions/application/finalization.py:475"
+      "squid/core/submissions/application/finalization.py:476"
     ]
   },
   "submissions-claimed-finalization-metadata-invalid": {
@@ -21038,7 +21048,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/finalization.py:289"
+      "squid/core/submissions/application/finalization.py:290"
     ]
   },
   "submissions-finalization-result-missing": {
@@ -21047,7 +21057,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/finalization.py:295"
+      "squid/core/submissions/application/finalization.py:296"
     ]
   },
   "submissions-finalized-build-identity": {
@@ -21441,7 +21451,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/finalization.py:456"
+      "squid/core/submissions/application/finalization.py:457"
     ]
   },
   "submissions-reviewer-schematics-carry": {
@@ -22094,7 +22104,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/tags/application/services.py:105"
+      "squid/core/tags/application/services.py:117"
     ]
   },
   "tags-no-proposals-awaiting-review": {
@@ -22141,7 +22151,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/tags/application/services.py:101"
+      "squid/core/tags/application/services.py:113"
     ]
   },
   "tags-tag-not-found-title": {

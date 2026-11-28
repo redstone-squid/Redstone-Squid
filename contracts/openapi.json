@@ -44539,6 +44539,15 @@
             },
             "type": "array"
           },
+          "door_sizes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "description": "Door openings, as `GET /v1/records/categories` names them."
+          },
           "tags": {
             "items": {
               "$ref": "#/components/schemas/TagPredicateInput"

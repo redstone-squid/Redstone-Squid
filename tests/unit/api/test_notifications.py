@@ -142,7 +142,9 @@ async def test_channels_stay_off_until_they_are_explicitly_turned_on() -> None:
 
 async def test_record_filter_subscription_preserves_presence_and_exact_predicates() -> None:
     notifications = NotificationRecorder()
-    record_filter = RecordSubscriptionFilter(tags=(TagPredicate(4), TagPredicate(7, "exact", "slim")))
+    record_filter = RecordSubscriptionFilter(
+        door_sizes=frozenset({"3x3"}), tags=(TagPredicate(4), TagPredicate(7, "exact", "slim"))
+    )
     notifications.subscription_result = NotificationSubscription(
         id=9,
         account_id=7,
@@ -154,7 +156,8 @@ async def test_record_filter_subscription_preserves_presence_and_exact_predicate
         {
             "kind": "record_filter",
             "filter": {
-                "tags": [{"tag_id": 4, "operator": "present"}, {"tag_id": 7, "operator": "exact", "value": "slim"}]
+                "door_sizes": ["3x3"],
+                "tags": [{"tag_id": 4, "operator": "present"}, {"tag_id": 7, "operator": "exact", "value": "slim"}],
             },
         }
     )
@@ -172,7 +175,7 @@ async def test_record_filter_subscription_preserves_presence_and_exact_predicate
     expected = record_filter.as_dict()
     expected["criteria"] = expected.pop("base_titles")
     assert response.filter == expected
-    assert response.filter_summary == "Tagged Tag #4 · Tag #7: slim"
+    assert response.filter_summary == "3x3 · Tagged Tag #4 · Tag #7: slim"
     assert notifications.subscription_calls == [
         (7, SubscriptionTarget(SubscriptionKind.RECORD_FILTER, record_filter=record_filter))
     ]

@@ -12,6 +12,7 @@ it carries the message snapshot and identifiers needed to report that attempt's
 result without overwriting a newer claim.
 """
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -27,6 +28,7 @@ from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
+from squid.core.records.domain.models import DOOR_SIZE_PATTERN
 from squid.core.validation import BelowMinimum, BelowMinimumParams, FieldErrorCode, SimpleIssue
 from squid_i18n import Text, md_tr
 
@@ -334,21 +336,31 @@ class RecordSubscriptionFilter:
 
     Empty fields impose no restriction. Nonempty fields must all match; values
     within each field are alternatives, and every tag predicate is required.
+    `door_sizes` are door openings as record categories spell them, so they only
+    match doors.
     """
 
     build_kinds: frozenset[str] = frozenset()
     criteria: frozenset[str] = frozenset()
     version_scopes: frozenset[str] = frozenset()
+    door_sizes: frozenset[str] = frozenset()
     tags: tuple[TagPredicate, ...] = ()
 
     def __post_init__(self) -> None:
-        if not any((self.build_kinds, self.criteria, self.version_scopes, self.tags)):
+        if not any((self.build_kinds, self.criteria, self.version_scopes, self.door_sizes, self.tags)):
             raise ValidationError(
                 tr(t"notifications-record-filter-predicate-limit = a record filter must contain at least one predicate")
             )
         _validate_values(self.build_kinds, _BUILD_KINDS, "build kind")
         _validate_values(self.criteria, _RECORD_CRITERIA, "record criterion")
         _validate_values(self.version_scopes, _VERSION_SCOPES, "version scope")
+        if invalid := sorted(size for size in self.door_sizes if not re.fullmatch(DOOR_SIZE_PATTERN, size)):
+            name, value = "door size", invalid[0]
+            raise ValidationError(md_tr(t"notifications-domain-unsupported = unsupported {name}: {value}"))
+        if self.door_sizes and self.build_kinds - {"door"}:
+            raise ValidationError(
+                tr(t"notifications-record-filter-door-sizes = door sizes can only be combined with doors")
+            )
         if len({predicate.tag_id for predicate in self.tags}) != len(self.tags):
             raise ValidationError(
                 tr(
@@ -369,17 +381,23 @@ class RecordSubscriptionFilter:
             )
             if values
         ]
+        if self.door_sizes:
+            groups.append(Text.join(", ", sorted(self.door_sizes)))
         groups.extend(predicate.summary(tag_names.get(predicate.tag_id)) for predicate in self.tags)
         return Text.join(" · ", groups)
 
     def as_dict(self) -> dict[str, JsonValue]:
         """Serialize the filter into a stable JSON shape."""
-        return {
+        value: dict[str, JsonValue] = {
             "build_kinds": [*sorted(self.build_kinds)],
             "base_titles": [*sorted(self.criteria)],
             "version_scopes": [*sorted(self.version_scopes)],
             "tags": [predicate.as_dict() for predicate in self.tags],
         }
+        # Follows are deduplicated by comparing stored JSON, which predates door sizes.
+        if self.door_sizes:
+            value["door_sizes"] = [*sorted(self.door_sizes)]
+        return value
 
     @classmethod
     def from_dict(cls, value: Mapping[str, object]) -> RecordSubscriptionFilter:
@@ -414,6 +432,7 @@ class RecordSubscriptionFilter:
                 build_kinds=_string_set(value.get("build_kinds", []), "build_kinds"),
                 criteria=_string_set(value.get("base_titles", []), "criteria"),
                 version_scopes=_string_set(value.get("version_scopes", []), "version_scopes"),
+                door_sizes=_string_set(value.get("door_sizes", []), "door_sizes"),
                 tags=tuple(tags),
             )
         except ValidationError as error:

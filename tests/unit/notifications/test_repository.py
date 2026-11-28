@@ -7,10 +7,11 @@ from typing import cast
 from sqlalchemy import CheckConstraint
 from sqlalchemy.dialects.postgresql import dialect
 
-from squid.core.notifications.domain import NotificationKind, SubscriptionKind
-from squid.core.notifications.infrastructure.repository import _exact_value
+from squid.core.notifications.domain import NotificationKind, RecordSubscriptionFilter, SubscriptionKind
+from squid.core.notifications.infrastructure.repository import _exact_value, _filter_matches, _RecordGain
 from squid.core.notifications.models import InboxNotification, NotificationSubscription
 from squid.core.persistence.types import StrEnumText
+from tests.support.catalogue import catalogue_name
 from tests.support.schema import model_table
 
 
@@ -21,6 +22,17 @@ def test_exact_tag_matching_does_not_cross_boolean_and_numeric_types() -> None:
     assert _exact_value(stored=True, expected=True) is True
     assert _exact_value(stored=True, expected=1) is False
     assert _exact_value("1", 1) is False
+
+
+def test_door_size_filters_match_only_records_of_that_opening() -> None:
+    def gain(door_size: str | None, kind: str = "door") -> _RecordGain:
+        return _RecordGain(1, 2, catalogue_name("Fastest door"), "fastest", kind, "all_time", door_size)
+
+    three = RecordSubscriptionFilter(door_sizes=frozenset({"3x3"}))
+
+    assert _filter_matches(three, gain("3x3"), {})
+    assert not _filter_matches(three, gain("3x3x2"), {})
+    assert not _filter_matches(three, gain(None, "extender"), {})
 
 
 def test_persisted_kind_checks_are_total_over_domain_enums() -> None:

@@ -44,6 +44,7 @@ from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import PermissionRole, PermissionRoleAssignment
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, retry_delay
+from squid.core.records.infrastructure.catalogue_order import door_opening
 from squid.core.records.models import (
     Record,
     RecordDefinition,
@@ -100,6 +101,7 @@ class _RecordGain:
     criterion: str
     build_kind: str
     version_scope: str
+    door_size: str | None = None
 
 
 class PostgresNotificationRepository:
@@ -753,7 +755,7 @@ class PostgresNotificationRepository:
         if not record_ids:
             return {}
         rows = await session.execute(
-            select(Record, RecordDefinition)
+            select(Record, RecordDefinition, door_opening(Record.category_key.expression))
             .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.id))
             .where(Record.id.in_(record_ids))
         )
@@ -765,8 +767,9 @@ class PostgresNotificationRepository:
                 record.criterion,
                 record.build_kind,
                 record.version_scope,
+                door_size,
             )
-            for record, definition in rows
+            for record, definition, door_size in rows
         }
 
     async def _retirement_recipients(
@@ -1143,6 +1146,8 @@ def _filter_matches(
     if record_filter.criteria and gain.criterion not in record_filter.criteria:
         return False
     if record_filter.version_scopes and gain.version_scope not in record_filter.version_scopes:
+        return False
+    if record_filter.door_sizes and gain.door_size not in record_filter.door_sizes:
         return False
     for predicate in record_filter.tags:
         if predicate.tag_id not in tags:

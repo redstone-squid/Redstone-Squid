@@ -13,6 +13,7 @@ from squid.core.errors import ValidationError
 from squid.core.notifications import NotificationPreferences, RecordSubscriptionFilter, SubscriptionKind, TagPredicate
 from squid.core.notifications.application import FollowedSubject, Inbox, InboxEntry
 from squid.core.notifications.domain import NotificationKind, NotifiedBuild, NotifiedRecord, SubscriptionTarget
+from squid.core.records.domain.models import DOOR_SIZE_PATTERN
 
 
 class NotificationPreferencesDetail(BaseModel):
@@ -75,6 +76,9 @@ class RecordFilterInput(BaseModel):
         default_factory=set
     )
     version_scopes: set[Literal["all_time", "up_to_date"]] = Field(default_factory=set)
+    door_sizes: set[Annotated[str, Field(pattern=DOOR_SIZE_PATTERN, examples=["3x3", "3x3x2"])]] = Field(
+        default_factory=set, max_length=16, description="Door openings, as `GET /v1/records/categories` names them."
+    )
     tags: list[TagPredicateInput] = Field(default_factory=list, max_length=8)
 
     def to_domain(self) -> RecordSubscriptionFilter:
@@ -82,6 +86,7 @@ class RecordFilterInput(BaseModel):
             build_kinds=frozenset(self.build_kinds),
             criteria=frozenset(self.criteria),
             version_scopes=frozenset(self.version_scopes),
+            door_sizes=frozenset(self.door_sizes),
             tags=tuple(tag.to_domain() for tag in self.tags),
         )
 
@@ -138,6 +143,7 @@ class NotificationSubscriptionDetail(BaseModel):
         criteria_filter = None if subscription.record_filter is None else subscription.record_filter.as_dict()
         if criteria_filter is not None:
             criteria_filter["criteria"] = criteria_filter.pop("base_titles")
+            criteria_filter.setdefault("door_sizes", [])
         return cls(
             id=subscription.id,
             kind=subscription.kind,

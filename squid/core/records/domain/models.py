@@ -20,6 +20,10 @@ class RecordCriterion(StrEnum):
     SMALLEST_FASTEST = "smallest_fastest"
 
 
+DOOR_SIZE_PATTERN = r"^[1-9][0-9]*x[1-9][0-9]*(x[1-9][0-9]*)?$"
+"""A door opening size as record categories spell it, such as `3x3`, or `3x3x2` when deeper than 1."""
+
+
 class BuildKind(StrEnum):
     """A kind of redstone build recognized by the rules."""
 

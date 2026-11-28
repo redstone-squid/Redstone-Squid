@@ -58,9 +58,10 @@ from squid.core.records.application.published_points import PublishedDoorPoint
 from squid.core.records.application.range_ports import RangeListFilters
 from squid.core.records.application.range_snapshots import RangePublication, RangeRegistration
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain.models import DOOR_SIZE_PATTERN
 from squid.core.records.errors import RecordNotFoundError
 
-DoorSize = Annotated[str, Meta(pattern=r"^[1-9][0-9]*x[1-9][0-9]*(x[1-9][0-9]*)?$", examples=["3x3", "3x3x2"])]
+DoorSize = Annotated[str, Meta(pattern=DOOR_SIZE_PATTERN, examples=["3x3", "3x3x2"])]
 
 
 @dataclass

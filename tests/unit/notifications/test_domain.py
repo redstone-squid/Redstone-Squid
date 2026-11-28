@@ -35,6 +35,28 @@ def test_record_filter_round_trips_presence_and_exact_tag_predicates() -> None:
     assert RecordSubscriptionFilter.from_dict(record_filter.as_dict()) == record_filter
 
 
+def test_door_size_filters_round_trip_and_leave_older_filters_unchanged() -> None:
+    sized = RecordSubscriptionFilter(build_kinds=frozenset({"door"}), door_sizes=frozenset({"3x3", "3x3x2"}))
+
+    assert RecordSubscriptionFilter.from_dict(sized.as_dict()) == sized
+    assert sized.as_dict()["door_sizes"] == ["3x3", "3x3x2"]
+    # Follows are deduplicated by stored JSON, which has no door sizes key before they existed.
+    assert "door_sizes" not in RecordSubscriptionFilter(build_kinds=frozenset({"door"})).as_dict()
+    assert sized.summary({}).resolve() == "Doors · 3x3, 3x3x2"
+
+
+@pytest.mark.parametrize(
+    ("build_kinds", "door_size", "message"),
+    [
+        (frozenset(), "3by3", "unsupported door size"),
+        (frozenset({"door", "extender"}), "3x3", "only be combined with doors"),
+    ],
+)
+def test_record_filter_rejects_unusable_door_sizes(build_kinds: frozenset[str], door_size: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        RecordSubscriptionFilter(build_kinds=build_kinds, door_sizes=frozenset({door_size}))
+
+
 def test_follow_equivalence_matches_stored_filters() -> None:
     def target(value: bool | int | float, *, reverse: bool = False) -> SubscriptionTarget:
         tags = (TagPredicate(1), TagPredicate(2, "exact", value))

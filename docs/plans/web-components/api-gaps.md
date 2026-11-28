@@ -13,7 +13,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 
 ### Records
 
-66. **Follow doors by size (P7).** `RecordSubscriptionFilter` has no door size, so "follow 3x3 doors" cannot be stored.
 67. **Link records to range queries (P7, P8).** A door record should expose its range query ID, or enough category fields (types, restrictions) to look one up. `records/ranges/door` filters only by orientation, height and depth.
 
 ### Identity
@@ -92,6 +91,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 16. **Door options come from the form option sources.** `GET /v1/submissions/form/options/{source}` is anonymous: `approved_patterns` for types, `approved_restrictions` and `approved_source_versions`; orientations come from the form manifest. P9 uses these, so no new endpoint is needed.
 63. **Record categories (P7).** `GET /v1/records/categories` pages categories in one `version_scope` (default all-time), each with its current records in criterion order and a name without the criterion term. It takes the record list's kind, criterion and tag filters plus `door_size`. `choices` counts categories per kind and per door size, each ignoring its own filter, and lists the criteria present.
 64. **Recent record changes (P1).** `GET /v1/records/changes` lists the latest ledger entries that added a holder, newest first, with the category listing's scope, kind, tag and door size filters. Each has a `kind` (`new`, `tied` or `broken`), new and previous holders, and both sides' first-holder metrics as published. Records published before the ledger existed start as `new` at their last change.
+66. **Follow doors by size (P7).** Record filter follows take `door_sizes`, spelled as `GET /v1/records/categories` spells `door_size` (`3x3`, `3x3x2`), and match a record's door opening when it is gained or retired. They combine only with the door kind, and the filter summary lists them.
 
 ### Search
 
