@@ -1,7 +1,7 @@
 <script lang="ts">
   import X from "@lucide/svelte/icons/x";
   import type { LucideIcon } from "@lucide/svelte";
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
   import { cn } from "@/ui/cn";
   import type { FieldMessages } from "@/ui/forms/field";
@@ -20,6 +20,7 @@
   type Props = Omit<HTMLInputAttributes, "prefix" | "width"> &
     FieldMessages & {
       icon?: LucideIcon;
+      trailing?: Snippet;
       prefix?: string;
       suffix?: string;
       counter?: boolean;
@@ -39,6 +40,7 @@
     "aria-invalid": invalid,
     class: className,
     icon: Glyph,
+    trailing,
     prefix,
     suffix,
     counter = false,
@@ -116,6 +118,7 @@
           aria-label={clearLabel}
           onclick={clear}><X class="size-4" aria-hidden="true" /></button
         >{/if}
+      {@render trailing?.()}
     </div>
   {/snippet}
 </FieldFrame>

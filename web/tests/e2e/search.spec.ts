@@ -14,7 +14,11 @@ test.describe("native header search", () => {
       const header = page.getByRole("banner");
       const query = header.getByRole("searchbox", { name: m.navSearchBuilds(locale) });
       await query.fill("door");
-      await query.press("Enter");
+      if (locale === "en") {
+        await query.press("Enter");
+      } else {
+        await header.getByRole("button", { name: m.navSearchBuilds(locale) }).click();
+      }
       await expect(page).toHaveURL(`${prefix}/search?scope=builds&q=door`);
       const main = page.getByRole("main");
       await expect(main.getByRole("searchbox")).toHaveValue("door");
