@@ -148,8 +148,8 @@ fonts for repeatable previews. Keep those font imports in the workbench.
 
 Run `bun run check:bundle` and `bun run test:lighthouse` after a production build for changes
 that affect page weight or rendering. Lighthouse reports the median of three mobile runs
-for the API-backed tag page and the Svelte draft trial. It checks LCP and CLS on both,
-transfer size on the tag page, and blocking time on the draft. CI uploads the raw runs
+for the API-backed record detail page and the Svelte draft trial. It checks LCP and CLS on both,
+transfer size on the record page, and blocking time on the draft. CI uploads the raw runs
 and `summary.json` in its catalogue quality artifact.
 
 ## Libraries
@@ -226,7 +226,7 @@ declaration and explain surprising decisions beside the code that depends on the
   [autocomplete](tests/unit/autocomplete.test.ts) for keyboard behavior and
   [API errors](tests/unit/server-api.test.ts) for HTTP contracts with MSW.
 - `tests/e2e`: Playwright against the built site and the fixture API in `tests/fixtures/api.ts`.
-  Follow [tag pages](tests/e2e/tag-slugs.spec.ts) for visible page content and HTTP contracts.
+  Follow [record details](tests/e2e/records.spec.ts) for visible page content and HTTP contracts.
   Remove a route from the placeholder matrix when its page ships.
 - `tests/review`: axe, overflow, alignment, and recorded workflows of the design-system workbench. CI
   also compares its screenshots with master's and reports differences without failing.

@@ -8,7 +8,7 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 /**
  * A page that is only a message. Error pages pass `status` for the matching copy; the route
  * itself sets the response status. Other pages default to the "being rebuilt" description.
- * Every placeholder links home, except home, which links to the records that already exist.
+ * Every placeholder links home, except home, which links to the records index.
  */
 type Props = { title: () => string; description?: () => string; home?: true } | { status: number };
 

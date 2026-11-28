@@ -13,14 +13,13 @@ const pages = [
   { name: "home", route: "/", profile: "desktop", budgets: [] },
   { name: "chinese-home", route: "/zh-cn", profile: "desktop", budgets: [] },
   {
-    name: "mobile-tag",
-    route: "/zh-cn/tags/zero-tick",
+    name: "mobile-record",
+    route: "/zh-cn/records/11111111-1111-1111-1111-111111111111",
     profile: "mobile",
-    // A text-only catalogue page should leave room for media on other routes.
     budgets: [
       ["lcpMs", 1_500],
       ["cls", 0.05],
-      ["transferBytes", 80 * 1024],
+      ["transferBytes", 120 * 1024],
     ],
   },
   {

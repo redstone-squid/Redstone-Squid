@@ -29,7 +29,6 @@ creator-claims-empty = No credit claims yet.
 creator-claim-approved = Approved
 creator-claim-rejected = Rejected
 creator-claim-pending = Awaiting review
-creator-hidden = Hidden creator profile
 build-creators = Creators
 records-title = Active records
 record-computed = Computed { DATETIME($date, dateStyle: "medium") }
@@ -118,7 +117,6 @@ placeholder-rebuilding = The Redstone Squid website is being rebuilt.
 offline-title = You are offline
 offline-body = This page needs a connection. Reconnect and try again.
 
-records-intro = Every active record, recomputed whenever a build is approved.
 records-empty = No records have been published yet.
 record-holders = Record holder
 record-co-holders = Shared record

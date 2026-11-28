@@ -374,18 +374,6 @@ export function creatorClaimPending(locale: Locale = getLocale()): string {
   }
 }
 
-/** Hidden creator profile */
-export function creatorHidden(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Hidden creator profile";
-    case "zh-CN":
-      return "已隐藏的创作者资料";
-    case "en-XA":
-      return "[" + "Ĥîđđéñ çŕéåţöŕ þŕöƒîļé" + "·········]";
-  }
-}
-
 /** Creators */
 export function buildCreators(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1410,22 +1398,6 @@ export function offlineBody(locale: Locale = getLocale()): string {
     case "en-XA":
       return (
         "[" + "Ţĥîš þåĝé ñééđš å çöññéçţîöñ. Ŕéçöññéçţ åñđ ţŕý åĝåîñ." + "······················]"
-      );
-  }
-}
-
-/** Every active record, recomputed whenever a build is approved. */
-export function recordsIntro(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Every active record, recomputed whenever a build is approved.";
-    case "zh-CN":
-      return "所有现行纪录，每当有作品获批时重新计算。";
-    case "en-XA":
-      return (
-        "[" +
-        "Éṽéŕý åçţîṽé ŕéçöŕđ, ŕéçöɱþûţéđ ŵĥéñéṽéŕ å ƀûîļđ îš åþþŕöṽéđ." +
-        "·························]"
       );
   }
 }

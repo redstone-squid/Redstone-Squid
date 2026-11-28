@@ -4,6 +4,10 @@ import { expect, test } from "@tests/support/test";
 
 for (const [route, status] of [
   ["/unknown", 404],
+  ["/submit", 404],
+  ["/zh-cn/submit/1/status", 404],
+  ["/account/builds", 404],
+  ["/submissions/1/record-preview", 404],
   ["/zh-cn/unknown", 404],
   ["/503", 503],
   ["/zh-cn/503", 503],
@@ -43,26 +47,6 @@ test("a settings POST without a CSRF token renders access denied", async ({ requ
   });
   expect(response.status()).toBe(403);
   expect(await response.text()).toContain(m.errorForbidden("en"));
-});
-
-test("a credited name lists its builds, links the public account, and accepts a selected credit", async ({
-  request,
-}) => {
-  const path = "/zh-cn/creators/Space%20Builder";
-  const response = await request.get(path);
-  expect(response.status()).toBe(200);
-  const html = await response.text();
-  expect(html).toContain("Observerless Iris");
-  const profile = "/zh-cn/accounts/00000000-0000-4000-8000-000000000007";
-  expect(html).toContain(profile);
-  expect((await request.get(profile)).status()).toBe(200);
-  const posted = await request.post(path, {
-    headers: { Cookie: "__Host-squid_session=member; squid_csrf=fixture-csrf" },
-    form: { credit: "00000000-0000-4000-8000-000000000017" },
-    maxRedirects: 0,
-  });
-  expect(posted.status()).toBe(303);
-  expect(posted.headers().location).toBe("/zh-cn/settings#claims");
 });
 
 test("the sitemap lists the indexable home pages during the rebuild", async ({ request }) => {

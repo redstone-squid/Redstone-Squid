@@ -1,9 +1,8 @@
 ---
 import { tagsLookup } from "@/generated/sdk.gen";
-import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
 import { localizePath } from "@/locales/locale";
 import { load } from "@/server/api";
-import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 const slug = Astro.params.slug;
 if (!slug) return Astro.rewrite("/404");
@@ -19,6 +18,4 @@ if (slug !== tag.slug) {
 }
 ---
 
-<CatalogueLayout title={tag.name}>
-  <PageHeader title={tag.name} />
-</CatalogueLayout>
+<PlaceholderPage title={() => tag.name} />

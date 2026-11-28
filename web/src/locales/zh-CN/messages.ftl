@@ -29,7 +29,6 @@ creator-claims-empty = 尚无署名申请。
 creator-claim-approved = 已批准
 creator-claim-rejected = 已拒绝
 creator-claim-pending = 待审核
-creator-hidden = 已隐藏的创作者资料
 build-creators = 作者
 records-title = 当前纪录
 record-computed = 计算于 { DATETIME($date, dateStyle: "medium") }
@@ -118,7 +117,6 @@ placeholder-rebuilding = 红石鱿鱼网站正在重建。
 offline-title = 你已离线
 offline-body = 此页面需要联网。请连接网络后重试。
 
-records-intro = 所有现行纪录，每当有作品获批时重新计算。
 records-empty = 尚未发布任何纪录。
 record-holders = 纪录保持者
 record-co-holders = 共同保持
