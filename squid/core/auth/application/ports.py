@@ -1,5 +1,6 @@
 """Authentication persistence ports."""
 
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
@@ -9,7 +10,7 @@ from squid.core.accounts.domain import IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account
 from squid.core.auth.domain.sessions import WebSessionIdentity
 from squid.core.auth.models.entities import ApiKey
-from squid.core.auth.models.sessions import ImpersonationSession, OAuthState
+from squid.core.auth.models.sessions import ImpersonationSession, OAuthState, WebSession
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import Pattern
 from squid.core.unit_of_work import UnitOfWork
@@ -36,9 +37,21 @@ class WebSessionRepository(Protocol):
         user_agent: str | None,
     ) -> str: ...
 
-    async def authenticate(self, token_hash: bytes, *, now: Instant) -> WebSessionIdentity | None: ...
+    async def authenticate(self, token_hash: bytes, *, now: Instant, seen_before: Instant) -> WebSessionIdentity | None:
+        """Return the active session, updating its last use only if that predates `seen_before`."""
+        ...
 
     async def revoke(self, token_hash: bytes, *, now: Instant) -> None: ...
+
+    async def list_active(self, account_id: int, *, now: Instant) -> Sequence[WebSession]: ...
+
+    async def revoke_owned(self, account_id: int, *, now: Instant, session_id: UUID) -> bool:
+        """Revoke one active session of the account; return False if there is none."""
+        ...
+
+    async def revoke_others(self, account_id: int, *, now: Instant, keep_session_id: UUID) -> int:
+        """Revoke every active session of the account except one, returning how many ended."""
+        ...
 
 
 class ApiKeyRepository(Protocol):

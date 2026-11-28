@@ -17,12 +17,14 @@ import hashlib
 import hmac
 import secrets
 from collections.abc import Callable, Mapping
+from uuid import UUID
 
 from whenever import Instant
 
 from squid.core.actors import ActingContext, UserActor, application_operation
 from squid.core.auth.application.ports import WebSessionUnitOfWork
 from squid.core.auth.application.providers import OAuthProvider
+from squid.core.auth.domain.sessions import BrowserSession
 from squid.core.auth.models.sessions import OAuthState
 from squid.core.errors import (
     AuthenticationError,
@@ -32,6 +34,8 @@ from squid.core.errors import (
     ValidationError,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
+
+LAST_SEEN_WRITE_INTERVAL_SECONDS = 60
 
 
 def hash_web_session_token(pepper: bytes, token: str) -> bytes:
@@ -185,11 +189,47 @@ class WebSessionService:
             return token, saved.redirect_to
 
     async def authenticate(self, token: str):
-        """Return an active session identity and record its use, or None if invalid."""
+        """Return an active session identity and record its use, or None if invalid.
+
+        Use is recorded at most once a minute, so ordinary page loads do not each write a row.
+        """
+        now = self._now()
         async with self._uow_factory() as uow:
-            result = await uow.web_sessions.authenticate(self.hash_token(token), now=self._now())
+            result = await uow.web_sessions.authenticate(
+                self.hash_token(token), now=now, seen_before=now.subtract(seconds=LAST_SEEN_WRITE_INTERVAL_SECONDS)
+            )
             await uow.commit()
             return result
+
+    @application_operation
+    async def list_sessions(self, *, context: ActingContext) -> tuple[BrowserSession, ...]:
+        """List the caller's signed-in browsers, oldest sign-in first, marking the one asking."""
+        account_id, current = self._browser_session(context)
+        async with self._uow_factory() as uow:
+            sessions = await uow.web_sessions.list_active(account_id, now=self._now())
+            return tuple(BrowserSession.from_session(session, current=session.id == current) for session in sessions)
+
+    @application_operation
+    async def revoke_session(self, session_id: UUID, *, context: ActingContext) -> None:
+        """Sign out one of the caller's browsers, which may be the calling one.
+
+        Raises:
+            NotFoundError: The caller has no active session with this ID.
+        """
+        account_id, _ = self._browser_session(context)
+        async with self._uow_factory() as uow:
+            if not await uow.web_sessions.revoke_owned(account_id, now=self._now(), session_id=session_id):
+                raise NotFoundError(resource="browser_session", public_context={"session_id": str(session_id)})
+            await uow.commit()
+
+    @application_operation
+    async def revoke_other_sessions(self, *, context: ActingContext) -> int:
+        """Sign out every browser of the caller's account except the calling one; return how many."""
+        account_id, current = self._browser_session(context)
+        async with self._uow_factory() as uow:
+            revoked = await uow.web_sessions.revoke_others(account_id, now=self._now(), keep_session_id=current)
+            await uow.commit()
+            return revoked
 
     @application_operation
     async def logout(self, token: str, *, context: ActingContext) -> None:
@@ -200,6 +240,18 @@ class WebSessionService:
 
     def hash_token(self, token: str) -> bytes:
         return hash_web_session_token(self._pepper, token)
+
+    @classmethod
+    def _browser_session(cls, context: ActingContext) -> tuple[int, UUID]:
+        """Return the account and session of a caller using its own browser session.
+
+        Impersonation and other credentials are refused, since sessions belong to the person signed in.
+        """
+        account_id = cls._browser_account(context)
+        if account_id is None:
+            raise AuthorizationError
+        credential = context.effective.credential_reference or ""
+        return account_id, UUID(credential.removeprefix("browser:"))
 
     @staticmethod
     def _browser_account(context: ActingContext) -> int | None:

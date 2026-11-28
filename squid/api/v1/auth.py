@@ -3,10 +3,11 @@
 import secrets
 from typing import Annotated, Literal
 from urllib.parse import urlencode, urlparse
+from uuid import UUID
 
-from litestar import Request, Response, Router, get, post
+from litestar import Request, Response, Router, delete, get, post
 from litestar.di import NamedDependency, Provide
-from litestar.params import PathParameter, QueryParameter, SkipValidation
+from litestar.params import FromPath, FromQuery, PathParameter, QueryParameter, SkipValidation
 from litestar.response import Redirect
 from pydantic import BaseModel
 
@@ -14,12 +15,15 @@ from squid.api.contract import ANONYMOUS, WEB, WEB_WRITE, browser_only, contract
 from squid.api.dependencies import CurrentCaller, WebAuth, get_web_auth
 from squid.api.errors import responses
 from squid.api.idempotency import reserve_idempotent_request
+from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.private_responses import private_response
 from squid.api.security import requires
 from squid.api.v1.schemas.auth import CsrfTokenResponse
 from squid.core.auth.application.web import CallbackFailure
+from squid.core.auth.domain.sessions import BrowserSession
 from squid.core.errors import AuthenticationError, ValidationError
-from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_MANAGE
+from squid.core.pagination import ChronologicalSort
+from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_MANAGE, ACCOUNT_SELF_READ
 from squid.core.validation import (
     FieldErrorCode,
     SimpleIssue,
@@ -81,6 +85,84 @@ async def logout(
         raise AuthenticationError
     await web_auth.logout(token, context=caller.context())
     return signed_out_response()
+
+
+@get(
+    "/sessions",
+    responses=responses(400, 401, 403, 422, 503),
+    operation_id="browser_sessions_list",
+    security=[WEB],
+    opt=contract(cli=browser_only()),
+    guards=[requires(ACCOUNT_SELF_READ)],
+)
+@private_response
+async def list_sessions(
+    web_auth: WebAuth,
+    caller: CurrentCaller,
+    sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
+    offset: OffsetParam = None,
+    cursor: CursorParam = None,
+    page_size: PageSizeParam = 50,
+) -> Page[BrowserSession]:
+    """List the browsers signed in to the caller's account, marking this one `current`."""
+    if web_auth is None:
+        raise AuthenticationError
+    sessions = await web_auth.list_sessions(context=caller.context())
+    return Page.from_domain(
+        sort.page(
+            sessions,
+            selector=resolve_selector(offset=offset, cursor=cursor),
+            page_size=page_size,
+            identifier=lambda row: row.id,
+            created_at=lambda row: row.signed_in_at,
+            id_type=UUID,
+        )
+    )
+
+
+@delete(
+    "/sessions/{session_id:uuid}",
+    status_code=204,
+    responses=responses(401, 403, 404, 409, 503),
+    operation_id="browser_session_sign_out",
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+)
+async def sign_out_session(
+    session_id: FromPath[UUID],
+    web_auth: WebAuth,
+    caller: CurrentCaller,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> Response[None]:
+    """Sign out one browser of the caller's account. Signing out this one also clears its cookies."""
+    if web_auth is None:
+        raise AuthenticationError
+    await web_auth.revoke_session(session_id, context=caller.context())
+    if caller.browser_session_id == str(session_id):
+        return signed_out_response()
+    return Response(content=None, status_code=204)
+
+
+@delete(
+    "/sessions/others",
+    status_code=204,
+    responses=responses(401, 403, 409, 503),
+    operation_id="browser_sessions_sign_out_others",
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+)
+async def sign_out_other_sessions(
+    web_auth: WebAuth, caller: CurrentCaller, *, _reservation: NamedDependency[SkipValidation[None]]
+) -> None:
+    """Sign out every browser of the caller's account except this one."""
+    if web_auth is None:
+        raise AuthenticationError
+    await web_auth.revoke_other_sessions(context=caller.context())
 
 
 def signed_out_response() -> Response[None]:
@@ -225,6 +307,9 @@ router = Router(
         link_provider,
         csrf_token,
         logout,
+        list_sessions,
+        sign_out_session,
+        sign_out_other_sessions,
         browser_authorization_start,
         browser_authorization_callback,
     ],

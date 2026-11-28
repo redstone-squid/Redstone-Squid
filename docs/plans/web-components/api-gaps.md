@@ -14,7 +14,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 ### Identity
 
 70. **Merge on link conflict (A3).** When a link callback hits `identity_in_use`, issue a merge ticket; preview and complete the merge by ticket. Completing needs a recent sign-in; `signed_in_at` in `/v1/session` lets the page ask before the 403.
-71. **Browser sessions (A4).** List the caller's sessions (sign-in time, last seen, browser summary) and revoke one or all others.
 
 ### Submissions and review
 
@@ -60,6 +59,7 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 68. **Link Minecraft from the web (A3).** `POST /v1/accounts/me/minecraft-link/preview` with the `/link` code holds it for three minutes and returns the player's UUID and name with a `reservation_token`. `POST /v1/accounts/me/minecraft-link` with the code, token and the `privacy_notice_version` the user accepted links the player and returns the same result as a name refresh. Both need the browser session itself, not impersonation. A notice version other than the current one is 409 `CONSENT_VERSION_STALE`; a player that conflicts with the account's Java identity, or belongs to another account, is 409 `ACCOUNT_ALREADY_LINKED` at preview. Wrong codes share the bot's lockout, charged to the account's Discord identity.
 69. **Last sign-in identity (A3).** Unlinking refuses with 409 `LAST_IDENTITY` the account's last identity that can sign in (Discord today), and its last identity of any kind. Each `IdentityDetail` carries `can_unlink`, so A3 disables the button instead of waiting for the 409.
 
+71. **Browser sessions (A4).** `GET /v1/auth/sessions` pages the account's signed-in browsers with `current`, `signed_in_at`, `last_seen_at`, `expires_at`, and `browser` and `platform` product names read from the user agent (null when unrecognized). `DELETE /v1/auth/sessions/{id}` signs out one, clearing the cookies when it is the current one, and `DELETE /v1/auth/sessions/others` signs out the rest. These need the browser session itself, not impersonation. `last_seen_at` is written at most once a minute.
 72. **Minecraft challenge preview (L2).** `GET /v1/minecraft/auth/challenges/approval?user_code=` returns the player's UUID, origin, Paper server label, expiry, `approved_at` and `owned`, whether the caller has linked the player. `player_name` is the caller's verified name for it, so it is null when `owned` is false and approval would answer 403. Unknown, spent and expired codes fail as approval does.
 
 ### Builds

@@ -1,10 +1,10 @@
 """PostgreSQL opaque-session repository."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import override
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -61,8 +61,7 @@ class PostgresWebSessionRepository(WebSessionRepository):
         return str(model.id)
 
     @override
-    async def authenticate(self, token_hash: bytes, *, now: Instant) -> WebSessionIdentity | None:
-        """Return an active session identity and update last_seen_at, or None if invalid."""
+    async def authenticate(self, token_hash: bytes, *, now: Instant, seen_before: Instant) -> WebSessionIdentity | None:
         session = self._session()
         row = (
             await session.execute(
@@ -78,8 +77,13 @@ class PostgresWebSessionRepository(WebSessionRepository):
         if row is None:
             return None
         web_session, account = row
-        await session.execute(update(WebSession).where(WebSession.id == web_session.id).values(last_seen_at=now))
-        await session.flush()
+        if web_session.last_seen_at < seen_before:
+            await session.execute(
+                update(WebSession)
+                .where(WebSession.id == web_session.id, WebSession.last_seen_at < seen_before)
+                .values(last_seen_at=now)
+            )
+            await session.flush()
         return WebSessionIdentity(str(web_session.id), account.id, web_session.created_at)
 
     @override
@@ -87,6 +91,41 @@ class PostgresWebSessionRepository(WebSessionRepository):
         session = self._session()
         await session.execute(update(WebSession).where(WebSession.token_hash == token_hash).values(revoked_at=now))
         await session.flush()
+
+    @override
+    async def list_active(self, account_id: int, *, now: Instant) -> Sequence[WebSession]:
+        rows = await self._session().scalars(
+            select(WebSession).where(*self._active(account_id, now)).order_by(WebSession.created_at, WebSession.id)
+        )
+        return rows.all()
+
+    @override
+    async def revoke_owned(self, account_id: int, *, now: Instant, session_id: UUID) -> bool:
+        revoked = await self._session().scalar(
+            update(WebSession)
+            .where(*self._active(account_id, now), WebSession.id == session_id)
+            .values(revoked_at=now)
+            .returning(WebSession.id)
+        )
+        return revoked is not None
+
+    @override
+    async def revoke_others(self, account_id: int, *, now: Instant, keep_session_id: UUID) -> int:
+        revoked = await self._session().scalars(
+            update(WebSession)
+            .where(*self._active(account_id, now), WebSession.id != keep_session_id)
+            .values(revoked_at=now)
+            .returning(WebSession.id)
+        )
+        return len(revoked.all())
+
+    @staticmethod
+    def _active(account_id: int, now: Instant) -> tuple[ColumnElement[bool], ...]:
+        return (
+            WebSession.account_id == account_id,
+            WebSession.revoked_at.is_(None),
+            WebSession.expires_at > now,
+        )
 
 
 class PostgresImpersonationRepository(ImpersonationRepository):

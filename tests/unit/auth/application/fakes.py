@@ -70,7 +70,7 @@ class SessionRepository:
         self.expires_at = expires_at
         return "session-id"
 
-    async def authenticate(self, token_hash: bytes, *, now: Instant) -> WebSessionIdentity | None:
+    async def authenticate(self, token_hash: bytes, *, now: Instant, seen_before: Instant) -> WebSessionIdentity | None:
         if (
             token_hash != self.token_hash
             or self.account_id is None
