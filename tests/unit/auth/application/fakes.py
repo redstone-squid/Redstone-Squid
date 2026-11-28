@@ -6,20 +6,31 @@ or a test-only member in the production identity enum.
 
 from dataclasses import dataclass, field
 from typing import override
+from uuid import UUID
 
 from whenever import Instant
 
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityDetails, IdentityProvider, PrivacyNoticeReceipt
-from squid.core.accounts.models import Account
+from squid.core.accounts.models import Account, MergeTicket
 from squid.core.auth.domain.sessions import WebSessionIdentity
 from squid.core.auth.models.sessions import OAuthState
+
+HOLDER_PUBLIC_ID = UUID("44444444-4444-4444-8444-444444444444")
 
 
 @dataclass
 class AccountServiceRecorder(AccountService):
     account_id: int = 42
     identities: list[tuple[IdentityProvider, str]] = field(default_factory=list)
+    offers: list[tuple[int, int]] = field(default_factory=list)
+
+    async def get_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None:
+        return Account(id=self.account_id, public_account_id=HOLDER_PUBLIC_ID)
+
+    async def offer_merge(self, absorbed_account_id: int, surviving_account_id: int, ttl_seconds: int) -> MergeTicket:
+        self.offers.append((absorbed_account_id, surviving_account_id))
+        return MergeTicket(account_id=absorbed_account_id, offered_to_account_id=surviving_account_id)
 
     async def link_browser_identity(self, account_id: int, provider: IdentityProvider, subject: str) -> bool:
         self.identities.append((provider, subject))

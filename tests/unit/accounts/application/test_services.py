@@ -31,6 +31,7 @@ from squid.core.accounts.errors import (
     InvalidMergeProofError,
     InvalidVerificationCodeError,
     LinkReservationExpiredError,
+    MergeOfferNotFoundError,
     MinecraftAccountNotFoundError,
     NoLinkedMinecraftAccountError,
     RecentSignInRequiredError,
@@ -780,6 +781,37 @@ class TestMergeCodes:
     async def test_the_ticket_window_matches_the_proof_window(self) -> None:
         """Keep ticket expiry aligned with the maximum age accepted for merge proof."""
         assert MERGE_TICKET_TTL_SECONDS == ACCOUNT_PROOF_MAX_AGE_SECONDS
+
+
+class TestMergeOffers:
+    """A link conflict offers the identity holder's account to the linking account only."""
+
+    async def test_an_offer_previews_and_completes_for_its_recipient_after_a_recent_sign_in(self) -> None:
+        repository = FakeAccountRepository()
+        survivor = repository.seed_account(1, consent=CONSENT)
+        absorbed = repository.seed_account(2, consent=CONSENT)
+        stranger = repository.seed_account(3, consent=CONSENT)
+        repository.merge_result = AccountMerge(survivor.id, absorbed.id, UUID(int=1), UUID(int=2))
+        await repository.offer_merge(absorbed.id, survivor.id, MERGE_TICKET_TTL_SECONDS)
+        accounts = InMemoryAccountService(repository)
+        context = ActingContext.direct(UserActor(account_id=survivor.id))
+        offered = absorbed.public_account_id
+
+        preview = await accounts.preview_merge_offer(offered, context=context)
+        with pytest.raises(MergeOfferNotFoundError):
+            await accounts.preview_merge_offer(offered, context=ActingContext.direct(UserActor(account_id=stranger.id)))
+        with pytest.raises(RecentSignInRequiredError):
+            await accounts.complete_merge_offer(
+                offered, RecentAccountProof(survivor.id, NOW.subtract(hours=1)), now=NOW, context=context
+            )
+        merge = await accounts.complete_merge_offer(
+            offered, RecentAccountProof(survivor.id, NOW), now=NOW, context=context
+        )
+
+        assert preview.absorbed_public_account_id == offered
+        assert merge.absorbed_account_id == absorbed.id
+        with pytest.raises(MergeOfferNotFoundError):
+            await accounts.complete_merge_offer(offered, RecentAccountProof(survivor.id, NOW), now=NOW, context=context)
 
 
 async def test_an_account_can_be_created_with_its_consent_receipt_in_one_write() -> None:

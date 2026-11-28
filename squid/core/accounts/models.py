@@ -526,11 +526,20 @@ class VerificationAttempt(Base):
 
 
 class MergeTicket(CreatedAtMixin, Base, kw_only=True):
-    """A single-use proof that an account consents to being merged into another account."""
+    """A single-use proof that an account consents to being merged into another account.
+
+    A ticket either carries a code that any account may redeem, or is offered to one account
+    and has no code. Offers come from linking an identity the absorbed account holds.
+    """
 
     __tablename__ = "account_merge_tickets"
     __table_args__ = (
         CheckConstraint("expires_at > created_at", name="account_merge_tickets_expiry_after_creation"),
+        CheckConstraint(
+            "(offered_to_account_id IS NULL) = (code_digest <> '') "
+            "AND offered_to_account_id IS DISTINCT FROM account_id",
+            name="account_merge_tickets_code_or_offer",
+        ),
         Index("account_merge_tickets_code_digest_idx", "code_digest"),
     )
 
@@ -540,7 +549,13 @@ class MergeTicket(CreatedAtMixin, Base, kw_only=True):
         primary_key=True,
     )
     code_digest: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    """Digest of the code shown once when the ticket is minted."""
+    """Digest of the code shown once when the ticket is minted; empty for an offer."""
+    offered_to_account_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("accounts.id", name="account_merge_tickets_offered_to_account_id_fkey", ondelete="CASCADE"),
+        default=None,
+    )
+    """The only account that may redeem this ticket, or None for a code anyone may redeem."""
 
     expires_at: Mapped[Instant] = mapped_column(
         InstantUTC(),

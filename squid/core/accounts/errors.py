@@ -128,6 +128,15 @@ class InvalidMergeCodeError(ValidationError):
     )
 
 
+class MergeOfferNotFoundError(NotFoundError):
+    """No live merge offer from that account exists for the caller."""
+
+    default_message = tr(t"accounts-merge-offer-not-found = This merge offer has expired or was already used.")
+    default_title = tr(t"accounts-errors-merge-offer-not-found = Merge offer not found")
+    default_resource = "account_merge"
+    default_end_user_action = tr(t"accounts-merge-offer-link-again = Link the other account again to get a new offer.")
+
+
 class InvalidMergeProofError(ValidationError):
     """The merge names the same account twice or lacks recent proof for both accounts."""
 

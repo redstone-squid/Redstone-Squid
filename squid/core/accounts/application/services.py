@@ -36,6 +36,7 @@ from squid.core.accounts.errors import (
     InvalidMergeProofError,
     InvalidVerificationCodeError,
     LinkReservationExpiredError,
+    MergeOfferNotFoundError,
     MinecraftAccountNotFoundError,
     NoLinkedMinecraftAccountError,
     RecentSignInRequiredError,
@@ -281,18 +282,10 @@ class AccountService:
                     # Self-merge is refused here as well as in `merge_accounts`, so the preview never
                     # renders a confirmation for something that cannot commit.
                     raise InvalidMergeCodeError
-                absorbed = await uow.accounts.get_by_id(ticket.account_id)
-                # ORM identity columns may still be None before flush.
-                if absorbed is None or absorbed.public_account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
+                preview = await self._merge_preview(uow, ticket.account_id)
+                if preview is None:
                     raise InvalidMergeCodeError
-                record = await uow.accounts.get_creator_profile_record(absorbed.public_account_id)
-                aliases = () if record is None else record.aliases
-                return MergePreview(
-                    absorbed_public_account_id=absorbed.public_account_id,
-                    alias_names=tuple(alias.name for alias in aliases),
-                    identity_count=len(absorbed.identities),
-                    build_count=sum(alias.build_count for alias in aliases),
-                )
+                return preview
 
     async def complete_merge(self, code: str, *, context: ActingContext, now: Instant | None = None) -> AccountMerge:
         """Merge the account named by the code into the caller's account.
@@ -309,16 +302,101 @@ class AccountService:
             ):
                 await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
                 ticket = await uow.accounts.consume_merge_ticket(_normalize_merge_code(code))
-                checked_at = now or Instant.now()
                 if ticket is None:
                     raise InvalidMergeCodeError
-                if ticket.account_id == surviving_account_id or not RecentAccountProof(
-                    ticket.account_id, ticket.created_at
-                ).is_recent_at(checked_at):
-                    raise InvalidMergeProofError
-                result = await uow.accounts.merge(surviving_account_id, ticket.account_id)
+                result = await self._merge_ticket(uow, surviving_account_id, ticket, now or Instant.now())
                 await uow.commit()
                 return result
+
+    @application_operation
+    async def preview_merge_offer(self, absorbed_public_id: UUID, *, context: ActingContext) -> MergePreview:
+        """Describe the account a link conflict offered to merge into the caller's account.
+
+        Linking an identity that another account holds issues the offer; see
+        `WebSessionService.callback`.
+
+        Raises:
+            MergeOfferNotFoundError: No live offer from that account names the caller.
+        """
+        surviving_account_id = context.effective.require_account_id()
+        async with self._uow_factory() as uow:
+            await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
+            absorbed_account_id = await uow.accounts.account_id_for_public_id(absorbed_public_id)
+            if (
+                absorbed_account_id is None
+                or await uow.accounts.peek_merge_offer(absorbed_account_id, surviving_account_id) is None
+            ):
+                raise MergeOfferNotFoundError
+            preview = await self._merge_preview(uow, absorbed_account_id)
+            if preview is None:
+                raise MergeOfferNotFoundError
+            return preview
+
+    @application_operation
+    async def complete_merge_offer(
+        self,
+        absorbed_public_id: UUID,
+        proof: RecentAccountProof,
+        *,
+        context: ActingContext,
+        now: Instant | None = None,
+    ) -> AccountMerge:
+        """Merge the account a link conflict offered into the caller's account.
+
+        The merge cannot be undone, so the caller's browser sign-in must be recent, as for
+        account deletion. The offer's creation proves the absorbed account recently.
+
+        Raises:
+            RecentSignInRequiredError: The proof is for another account or too old.
+            MergeOfferNotFoundError: No live offer from that account names the caller.
+        """
+        surviving_account_id = context.effective.require_account_id()
+        checked_at = now or Instant.now()
+        if proof.account_id != surviving_account_id or not proof.is_recent_at(checked_at):
+            raise RecentSignInRequiredError
+        async with (
+            self._uow_factory() as uow,
+            uow.builds.editing(actor=surviving_account_id, operation="account_merge", source="account_merge"),
+        ):
+            await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
+            absorbed_account_id = await uow.accounts.account_id_for_public_id(absorbed_public_id)
+            ticket = (
+                None
+                if absorbed_account_id is None
+                else await uow.accounts.consume_merge_offer(absorbed_account_id, surviving_account_id)
+            )
+            if ticket is None:
+                raise MergeOfferNotFoundError
+            result = await self._merge_ticket(uow, surviving_account_id, ticket, checked_at)
+            await uow.commit()
+            return result
+
+    @staticmethod
+    async def _merge_preview(uow: AccountUnitOfWork, absorbed_account_id: int) -> MergePreview | None:
+        """Summarize what merging an account would move, or None if the account is gone."""
+        absorbed = await uow.accounts.get_by_id(absorbed_account_id)
+        # ORM identity columns may still be None before flush.
+        if absorbed is None or absorbed.public_account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
+            return None
+        record = await uow.accounts.get_creator_profile_record(absorbed.public_account_id)
+        aliases = () if record is None else record.aliases
+        return MergePreview(
+            absorbed_public_account_id=absorbed.public_account_id,
+            alias_names=tuple(alias.name for alias in aliases),
+            identity_count=len(absorbed.identities),
+            build_count=sum(alias.build_count for alias in aliases),
+        )
+
+    @staticmethod
+    async def _merge_ticket(
+        uow: AccountUnitOfWork, surviving_account_id: int, ticket: MergeTicket, now: Instant
+    ) -> AccountMerge:
+        """Merge a consumed ticket's account, whose creation time proves the absorbed side recently."""
+        if ticket.account_id == surviving_account_id or not RecentAccountProof(
+            ticket.account_id, ticket.created_at
+        ).is_recent_at(now):
+            raise InvalidMergeProofError
+        return await uow.accounts.merge(surviving_account_id, ticket.account_id)
 
     @application_operation
     async def get_creator_alias(self, alias: int | str, *, context: ActingContext) -> CreatorAlias | None:

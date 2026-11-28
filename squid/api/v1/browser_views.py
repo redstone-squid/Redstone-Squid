@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from litestar import Request
 from pydantic import BaseModel, Field
+from whenever import Instant
 
 from squid.api.links import relative_url_for
 from squid.api.security import Caller
@@ -34,6 +35,8 @@ class SessionSnapshot:
     user: SessionUser | None
     permissions: tuple[str, ...]
     counts: SessionCounts
+    signed_in_at: Instant | None
+    """When this browser signed in; irreversible changes need it within ten minutes. Null without a browser session."""
 
 
 @dataclass(frozen=True)
@@ -89,9 +92,9 @@ class BrowserViews:
 
     async def session(self) -> SessionSnapshot:
         if self.account_id is None:
-            return SessionSnapshot(user=None, permissions=(), counts=SessionCounts(0, 0, 0, None))
+            return SessionSnapshot(user=None, permissions=(), counts=SessionCounts(0, 0, 0, None), signed_in_at=None)
         user, counts, permissions = await self.services.viewer_queries.session(context=self.caller.context())
-        return SessionSnapshot(user, permissions, counts)
+        return SessionSnapshot(user, permissions, counts, self.caller.browser_signed_in_at)
 
     async def build(self, build: Build, request: Request) -> BuildDetail:
         """Assemble a build page; the caller must already have checked that the viewer can see `build`."""

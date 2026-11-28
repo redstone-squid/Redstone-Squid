@@ -11,10 +11,15 @@ from squid.config import OAuthClientCredentials, OAuthConfig, UpstreamHttpConfig
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.auth.application.providers import DiscordOAuthProvider, OAuthProvider
-from squid.core.auth.application.web import WebSessionService
+from squid.core.auth.application.web import CallbackFailure, WebSessionService
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError
 from tests.support.identity_uow import WebScope
-from tests.unit.auth.application.fakes import AccountServiceRecorder, FakeXboxOAuthProvider, SessionRepository
+from tests.unit.auth.application.fakes import (
+    HOLDER_PUBLIC_ID,
+    AccountServiceRecorder,
+    FakeXboxOAuthProvider,
+    SessionRepository,
+)
 
 NOW = Instant.from_utc(2026, 8, 5)
 
@@ -178,6 +183,31 @@ def test_a_deployment_with_no_providers_reports_itself_unconfigured() -> None:
     )
 
     assert web.configured is False
+
+
+async def test_linking_an_identity_another_account_holds_offers_that_account_for_merging() -> None:
+    repository = SessionRepository()
+    accounts = AccountServiceRecorder(account_id=42)
+    web = WebSessionService(
+        {"discord": discord_provider()},
+        336,
+        "session-pepper-for-tests",
+        now=lambda: NOW,
+        uow_factory=lambda: WebScope(repository, accounts),
+    )
+    linking = ActingContext.direct(UserActor(account_id=41, credential_id="browser:41"))
+    await web.authorize_url("discord", "/settings/connections", link=True, context=linking)
+    assert repository.state is not None
+
+    with pytest.raises(CallbackFailure) as failure:
+        await web.callback("discord", "code", repository.state.state, user_agent=None, context=linking)
+
+    assert failure.value.callback_code == "identity_in_use"
+    assert failure.value.merge_offer == HOLDER_PUBLIC_ID
+    assert failure.value.redirect_to == "/settings/connections"
+    assert accounts.offers == [(42, 41)]
+    # The offer needs a fresh sign-in to complete, so the link issues no session.
+    assert repository.token_hash is None
 
 
 @pytest.mark.parametrize("returning_account", [None, 51, 42])

@@ -445,32 +445,69 @@ class AccountRepository:
         )
         return MergeTicket(account_id=account_id, created_at=timestamp, expires_at=expires_at)
 
-    async def peek_merge_ticket(self, code: str) -> MergeTicket | None:
-        """Return a live ticket without spending it, for a confirmation screen."""
-        session = self._session()
-        row = await session.scalar(
-            select(MergeTicket).where(
-                MergeTicket.code_digest == self.hash_verification_code(code),
-                MergeTicket.expires_at > Instant.now(),
-            )
+    async def offer_merge(self, absorbed_account_id: int, surviving_account_id: int, ttl_seconds: int) -> MergeTicket:
+        """Replace the absorbed account's merge ticket with one only the surviving account may redeem."""
+        timestamp = Instant.now()
+        expires_at = timestamp.add(seconds=ttl_seconds)
+        values = {
+            "code_digest": "",
+            "offered_to_account_id": surviving_account_id,
+            "created_at": timestamp,
+            "expires_at": expires_at,
+        }
+        await self._session().execute(
+            insert(MergeTicket)
+            .values(account_id=absorbed_account_id, **values)
+            .on_conflict_do_update(index_elements=[MergeTicket.account_id], set_=values)
         )
-        return None if row is None else row
+        return MergeTicket(
+            account_id=absorbed_account_id,
+            offered_to_account_id=surviving_account_id,
+            created_at=timestamp,
+            expires_at=expires_at,
+        )
+
+    async def peek_merge_ticket(self, code: str) -> MergeTicket | None:
+        """Return a live code ticket without spending it, for a confirmation screen."""
+        return await self._session().scalar(select(MergeTicket).where(*self._live_code_ticket(code)))
 
     async def consume_merge_ticket(self, code: str) -> MergeTicket | None:
-        """Delete and return an unexpired ticket, or return None if none matches.
+        """Delete and return a live code ticket, or return None if none matches.
 
         The caller must commit to consume the ticket. Rolling back restores it.
         """
-        session = self._session()
-        row = await session.scalar(
+        return await self._session().scalar(
+            delete(MergeTicket).where(*self._live_code_ticket(code)).returning(MergeTicket)
+        )
+
+    async def peek_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
+        """Return the live ticket the absorbed account offers to the surviving one, without spending it."""
+        return await self._session().scalar(
+            select(MergeTicket).where(*self._live_offer(absorbed_account_id, surviving_account_id))
+        )
+
+    async def consume_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
+        """Delete and return the live offer between two accounts; the caller must commit."""
+        return await self._session().scalar(
             delete(MergeTicket)
-            .where(
-                MergeTicket.code_digest == self.hash_verification_code(code),
-                MergeTicket.expires_at > Instant.now(),
-            )
+            .where(*self._live_offer(absorbed_account_id, surviving_account_id))
             .returning(MergeTicket)
         )
-        return None if row is None else row
+
+    def _live_code_ticket(self, code: str) -> tuple[ColumnElement[bool], ...]:
+        return (
+            MergeTicket.code_digest == self.hash_verification_code(code),
+            MergeTicket.offered_to_account_id.is_(None),
+            MergeTicket.expires_at > Instant.now(),
+        )
+
+    @staticmethod
+    def _live_offer(absorbed_account_id: int, surviving_account_id: int) -> tuple[ColumnElement[bool], ...]:
+        return (
+            MergeTicket.account_id == absorbed_account_id,
+            MergeTicket.offered_to_account_id == surviving_account_id,
+            MergeTicket.expires_at > Instant.now(),
+        )
 
     async def merge(self, surviving_account_id: int, absorbed_account_id: int) -> AccountMerge:
         """Move resources to one account and preserve the absorbed public ID as a redirect."""

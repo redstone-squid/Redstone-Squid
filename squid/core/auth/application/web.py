@@ -21,6 +21,7 @@ from uuid import UUID
 
 from whenever import Instant
 
+from squid.core.accounts.domain import MERGE_TICKET_TTL_SECONDS
 from squid.core.actors import ActingContext, UserActor, application_operation
 from squid.core.auth.application.ports import WebSessionUnitOfWork
 from squid.core.auth.application.providers import OAuthProvider
@@ -49,13 +50,26 @@ def hash_web_session_token(pepper: bytes, token: str) -> bytes:
 
 
 class CallbackFailure(AuthenticationError):
-    """A public callback error with an optional validated retry destination."""
+    """A public callback error with an optional validated retry destination.
 
-    def __init__(self, code: str, redirect_to: str | None = None, locale: str | None = None):
+    `merge_offer` is the public ID of the account that holds an identity the caller tried
+    to link. That account is offered for merging into the caller's; see
+    `AccountService.preview_merge_offer`.
+    """
+
+    def __init__(
+        self,
+        code: str,
+        redirect_to: str | None = None,
+        locale: str | None = None,
+        *,
+        merge_offer: UUID | None = None,
+    ):
         super().__init__(code)
         self.callback_code = code
         self.redirect_to = redirect_to
         self.locale = locale
+        self.merge_offer = merge_offer
 
 
 class WebSessionService:
@@ -141,6 +155,9 @@ class WebSessionService:
         State consumption commits before contacting the provider. A provider mismatch
         or failed exchange therefore spends the state, and the browser must start a
         new login. Account creation and session issuance share a second transaction.
+
+        Linking an identity another account holds fails with `identity_in_use` and offers
+        that account for merging into the caller's.
         """
         provider = self._provider(slug)
         async with self._uow_factory() as uow:
@@ -172,8 +189,19 @@ class WebSessionService:
                 if not await uow.accounts.link_browser_identity(
                     current_account_id, identity.provider, identity.subject
                 ):
+                    # The exchange proved control of the holder's identity, as signing in to it
+                    # would, so the holder's account is offered for merging into this one.
+                    holder = await uow.accounts.get_by_identity(identity.provider, identity.subject)
+                    if holder is not None:
+                        await uow.accounts.offer_merge(holder.id, current_account_id, MERGE_TICKET_TTL_SECONDS)
+                        await uow.commit()
                     msg = "identity_in_use"
-                    raise CallbackFailure(msg, saved.redirect_to, saved.locale)
+                    raise CallbackFailure(
+                        msg,
+                        saved.redirect_to,
+                        saved.locale,
+                        merge_offer=None if holder is None else holder.public_account_id,
+                    )
                 account_id = current_account_id
             else:
                 account = await uow.accounts.get_or_create_identity(identity.provider, identity.subject)

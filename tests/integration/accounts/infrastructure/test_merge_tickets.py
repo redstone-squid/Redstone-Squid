@@ -207,3 +207,32 @@ async def test_failed_merge_restores_the_ticket_and_account_resources(
     await service.complete_merge(code, context=ActingContext.direct(UserActor(account_id=survivor.id)))
     assert await service.get_account_by_id(absorbed.id) is None
     assert await transact(repository, lambda uow: uow.accounts.peek_merge_ticket(code)) is None
+
+
+async def test_an_offer_is_redeemable_only_by_its_recipient_and_never_as_a_code(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+) -> None:
+    absorbed = await _account(repository, 1)
+    survivor = await _account(repository, 2)
+    stranger = await _account(repository, 3)
+    await transact(
+        repository,
+        lambda uow: uow.accounts.replace_merge_ticket(absorbed.id, "CODE1234", MERGE_TICKET_TTL_SECONDS),
+        commit=True,
+    )
+
+    # The offer replaces the absorbed account's code ticket, so the older code stops working.
+    await transact(
+        repository,
+        lambda uow: uow.accounts.offer_merge(absorbed.id, survivor.id, MERGE_TICKET_TTL_SECONDS),
+        commit=True,
+    )
+
+    assert await transact(repository, lambda uow: uow.accounts.peek_merge_ticket("CODE1234")) is None
+    assert await transact(repository, lambda uow: uow.accounts.peek_merge_offer(absorbed.id, stranger.id)) is None
+    offer = await transact(
+        repository, lambda uow: uow.accounts.consume_merge_offer(absorbed.id, survivor.id), commit=True
+    )
+    assert offer is not None
+    assert offer.offered_to_account_id == survivor.id
+    assert await transact(repository, lambda uow: uow.accounts.peek_merge_offer(absorbed.id, survivor.id)) is None

@@ -25,7 +25,7 @@ from squid.core.exports import Download
 from squid.core.idempotency import IdempotencyService, PendingRequest, StoredResponse, UnsafeHttpMethod
 from tests.support.identity_uow import WebScope
 from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, build_app
-from tests.unit.auth.application.fakes import AccountServiceRecorder, SessionRepository
+from tests.unit.auth.application.fakes import HOLDER_PUBLIC_ID, AccountServiceRecorder, SessionRepository
 
 
 @dataclass(slots=True)
@@ -214,7 +214,26 @@ def test_expired_session_returns_anonymous_snapshot(login: BrowserLogin) -> None
         "user": None,
         "permissions": [],
         "counts": {"unread_notifications": 0, "drafts": 0, "drafts_needing_attention": 0, "review_queue": None},
+        "signed_in_at": None,
     }
+
+
+def test_a_link_conflict_returns_to_the_linking_page_with_a_merge_offer(login: BrowserLogin) -> None:
+    login.sign_in()
+    csrf = {"CSRF-Token": login.client.cookies["squid_csrf"]}
+    # Another account now holds the Discord identity this browser is about to link.
+    login.accounts.account_id = 7
+    started = login.client.post("/v1/auth/discord/link", params={"redirect_to": "/settings?tab=1"}, headers=csrf)
+    assert started.status_code == 200
+    assert login.sessions.state is not None
+
+    callback = login.client.get("/v1/auth/discord/callback", params={"code": "c", "state": login.sessions.state.state})
+
+    assert callback.status_code == 307
+    assert callback.headers["location"] == (
+        f"/settings?tab=1&auth_error=identity_in_use&merge_offer={HOLDER_PUBLIC_ID}"
+    )
+    assert login.accounts.offers == [(7, 42)]
 
 
 def test_impersonation_header_is_request_scoped_and_bound_to_browser_login(login: BrowserLogin) -> None:

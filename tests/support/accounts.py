@@ -67,6 +67,7 @@ class FakeAccountRepository:
         self.preferences: dict[tuple[int, str], CataloguePreference] = {}
         self.profiles: dict[int, AccountProfile] = {}
         self.merge_tickets: dict[str, MergeTicket] = {}
+        self.merge_offers: dict[int, MergeTicket] = {}
         self.avatar_keys: dict[tuple[int, int], str | None] = {}
         self.next_id = next_id
 
@@ -146,6 +147,28 @@ class FakeAccountRepository:
         ticket = await self.peek_merge_ticket(code)
         if ticket is not None:
             del self.merge_tickets[code]
+        return ticket
+
+    async def offer_merge(self, absorbed_account_id: int, surviving_account_id: int, ttl_seconds: int) -> MergeTicket:
+        ticket = MergeTicket(
+            account_id=absorbed_account_id,
+            offered_to_account_id=surviving_account_id,
+            created_at=NOW,
+            expires_at=NOW.add(seconds=ttl_seconds),
+        )
+        self.merge_offers[absorbed_account_id] = ticket
+        return ticket
+
+    async def peek_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
+        ticket = self.merge_offers.get(absorbed_account_id)
+        if ticket is None or ticket.offered_to_account_id != surviving_account_id or not ticket.is_live_at(NOW):
+            return None
+        return ticket
+
+    async def consume_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
+        ticket = await self.peek_merge_offer(absorbed_account_id, surviving_account_id)
+        if ticket is not None:
+            del self.merge_offers[absorbed_account_id]
         return ticket
 
     def expire_merge_tickets(self) -> None:

@@ -245,7 +245,12 @@ async def browser_authorization_callback(
     oauth_state: Annotated[str | None, QueryParameter(name="state", max_length=512)] = None,
     error: Annotated[str | None, QueryParameter(max_length=256)] = None,
 ) -> Redirect:
-    """Exchange an authorization code and set a revocable opaque session cookie."""
+    """Exchange an authorization code and set a revocable opaque session cookie.
+
+    Failures return to the sign-in page with `auth_error`. A link whose identity another
+    account holds instead returns to the linking page with `auth_error=identity_in_use` and
+    `merge_offer`, that account's public ID, which `/accounts/me/merge-offers/{id}` previews.
+    """
     public_site = request.app.state.config.notification.public_site_url
     site = str(public_site).rstrip("/") if public_site else ""
     if not oauth_state or web_auth is None or provider not in web_auth.provider_ids:
@@ -260,6 +265,13 @@ async def browser_authorization_callback(
             context=caller.context(),
         )
     except CallbackFailure as failure:
+        if failure.merge_offer is not None:
+            # The page that started linking previews and confirms the offered merge.
+            destination = failure.redirect_to or "/"
+            _validate_redirect(request, destination)
+            separator = "&" if "?" in destination else "?"
+            query = urlencode({"auth_error": failure.callback_code, "merge_offer": str(failure.merge_offer)})
+            return Redirect(f"{destination}{separator}{query}", status_code=307)
         params = {"auth_error": failure.callback_code}
         if failure.redirect_to:
             _validate_redirect(request, failure.redirect_to)

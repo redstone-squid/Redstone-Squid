@@ -7,7 +7,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityProvider, PrivacyNoticeReceipt
-from squid.core.accounts.models import Account
+from squid.core.accounts.models import Account, MergeTicket
 from squid.core.auth.domain.sessions import WebSessionIdentity
 from squid.core.auth.models.entities import ApiKey
 from squid.core.auth.models.sessions import ImpersonationSession, OAuthState, WebSession
@@ -90,6 +90,12 @@ class ApiKeyUnitOfWork(PermissionUnitOfWork, Protocol):
 
 class BrowserAccountRepository(Protocol):
     async def link_browser_identity(self, account_id: int, provider: IdentityProvider, subject: str) -> bool: ...
+
+    async def get_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None: ...
+
+    async def offer_merge(
+        self, absorbed_account_id: int, surviving_account_id: int, ttl_seconds: int
+    ) -> MergeTicket: ...
 
     async def get_or_create_identity(
         self, provider: IdentityProvider, subject: str, *, consent: PrivacyNoticeReceipt | None = None

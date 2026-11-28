@@ -574,6 +574,55 @@ async def complete_merge(
 
 
 @get(
+    "/me/merge-offers/{absorbed_account_id:uuid}",
+    responses=responses(401, 403, 404, 422, 503),
+    operation_id="account_merge_offer_preview",
+    return_dto=MergePreviewDTO,
+    security=[WEB],
+    opt=contract(cli=browser_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+)
+async def preview_merge_offer(
+    absorbed_account_id: FromPath[UUID], accounts: Accounts, caller: ManageCaller
+) -> MergePreview:
+    """Describe the account a link conflict offered to merge into the caller's.
+
+    The offer lasts ten minutes from the link, and only the account that linked may see or
+    complete it.
+    """
+    caller.browser_binding()
+    return await accounts.preview_merge_offer(absorbed_account_id, context=caller.context())
+
+
+@post(
+    "/me/merge-offers/{absorbed_account_id:uuid}",
+    responses=responses(401, 403, 404, 422, 503),
+    operation_id="account_merge_offer_complete",
+    return_dto=AccountMergeDTO,
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    status_code=200,
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+)
+async def complete_merge_offer(
+    absorbed_account_id: FromPath[UUID],
+    accounts: Accounts,
+    caller: ManageCaller,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> AccountMerge:
+    """Absorb the offered account into the caller's. Irreversible.
+
+    Requires a browser sign-in from the last ten minutes (`signed_in_at` on `/session`);
+    otherwise 403 `RECENT_SIGN_IN_REQUIRED` asks the user to sign in again.
+    """
+    return await accounts.complete_merge_offer(
+        absorbed_account_id, caller.recent_account_proof(), context=caller.context()
+    )
+
+
+@get(
     "/{account_id:uuid}",
     responses=responses(404, 422, 503),
     operation_id="account_public_get",
@@ -787,6 +836,8 @@ router = Router(
         create_merge_code,
         preview_merge,
         complete_merge,
+        preview_merge_offer,
+        complete_merge_offer,
         get_public_account,
         refresh_minecraft_identity,
         get_profile,
