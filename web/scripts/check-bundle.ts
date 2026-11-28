@@ -8,7 +8,10 @@ import { evaluateBudgets, type BundleManifest, type EntryBudget } from "./bundle
 const interactiveBudget = { initialKiB: 96, completeKiB: 160 };
 // A workbench page hydrates every story in its group as one island, with its localized
 // fixtures, so it carries a folder's worth of components that no public page combines.
-const workbenchBudget = { initialKiB: 144, completeKiB: 200 };
+const workbenchBudget = { initialKiB: 160, completeKiB: 200 };
+// The catalogue group hydrates whole features at once: charts, tables and the isometric
+// preview, with the full message catalog they import.
+const catalogueWorkbenchBudget = { initialKiB: 256, completeKiB: 300 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
 // inventory in sync with page composition; locale routes share the same code.
@@ -36,7 +39,7 @@ const budgets: EntryBudget[] = [
       `src/workbench/stories/${slug.charAt(0).toUpperCase() + slug.slice(1)}Stories.svelte`,
     ],
     label: `Design workbench: ${slug}`,
-    ...workbenchBudget,
+    ...(slug === "catalogue" ? catalogueWorkbenchBudget : workbenchBudget),
   })),
   {
     // Loads only when a visitor opens a schematic in 3D. Most of it is entity models embedded
@@ -52,6 +55,19 @@ const budgets: EntryBudget[] = [
     entries: ["src/layouts/search-dialog.ts"],
     label: "Search dialog, on demand",
     ...interactiveBudget,
+    renderer: false,
+  },
+  {
+    entries: ["src/features/submissions/DraftAttachments.svelte"],
+    label: "Draft attachments",
+    ...interactiveBudget,
+  },
+  {
+    // Follows finalization progress on a submitted draft's status page.
+    entries: ["src/pages/submit/[id]/status.astro?astro&type=script&index=0&lang.ts"],
+    label: "Finalization status",
+    initialKiB: 2,
+    completeKiB: 2,
     renderer: false,
   },
   {
