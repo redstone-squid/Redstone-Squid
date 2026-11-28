@@ -3,40 +3,31 @@ import Search from "@lucide/svelte/icons/search";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
-import SearchBox from "@/ui/patterns/SearchBox.svelte";
+import Icon from "@/ui/content/Icon.svelte";
 
-type Props = { value: string };
+// Both links go to the search page; the script opens the search dialog from them instead.
+// Wide headers show a bar that reads as a search field, narrow ones an icon button.
+const href = localizePath("/search");
+const dialog = {
+  action: href,
+  labels: {
+    title: m.searchTitle(),
+    close: m.navCloseSearch(),
+    clear: m.navClearSearch(),
+    submit: m.navSearch(),
+  },
+};
 ---
 
-<div data-header-search>
-  <Button
-    icon={Search}
-    iconOnly
-    label={m.navSearch()}
-    class="@6xl:hidden"
-    popovertarget="header-search-field"
-  />
-  <div
-    id="header-search-field"
-    popover="auto"
-    class="fixed inset-x-0 top-20 bottom-auto m-0 w-full border border-line bg-surface p-gutter @6xl:popover-inline @6xl:block"
+<div data-header-search={JSON.stringify(dialog)} class="contents">
+  <Button {href} icon={Search} iconOnly label={m.navSearch()} class="@5xl:hidden" />
+  <a
+    {href}
+    class="hidden min-h-control w-48 items-center gap-2 rounded-sm border border-line-strong bg-surface px-3 text-fg-muted no-underline hover:border-fg-muted hover:text-fg @5xl:flex"
   >
-    <div class="relative @6xl:w-64">
-      <SearchBox
-        compact
-        action={localizePath("/search")}
-        value={Astro.props.value}
-        label={m.searchTitle()}
-        placeholder={m.searchTitle()}
-        clearLabel={m.navClearSearch()}
-        submitLabel={m.navSearch()}
-      />
-      <kbd
-        hidden
-        aria-hidden="true"
-        class="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 rounded-xs border border-line px-1 text-xs text-fg-muted @max-6xl:hidden"
-      ></kbd>
-    </div>
-  </div>
+    <Icon icon={Search} />
+    <span class="flex-1 truncate">{m.navSearch()}</span>
+    <kbd hidden aria-hidden="true" class="rounded-xs border border-line px-1 text-xs"></kbd>
+  </a>
 </div>
 <script src="./header-search.ts"></script>

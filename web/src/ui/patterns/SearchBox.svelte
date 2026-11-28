@@ -10,7 +10,8 @@
    * A search form that submits `name` (default `q`) to `action` with GET, so results have a
    * URL and it works without JavaScript. `hidden` keeps other query parameters, such as the
    * scope and view, across a new search. `suggestions` turns the field into an
-   * `Autocomplete`. `compact` hides the label and uses a single field for the header. Enter submits it. Once hydrated, a button named `clearLabel` empties the field; it does
+   * `Autocomplete`. `compact` hides the label and the submit button, for a field that stands alone, such as in
+   * a dialog; Enter submits it. Once hydrated, a button named `clearLabel` empties the field; it does
    * not search again, since `ActiveFilters` removes an applied query.
    */
   type Props = {
@@ -42,7 +43,7 @@
   const labelVisibility = $derived(compact ? "hidden" : "visible");
 </script>
 
-<search class={cn("block min-w-0", compact && "@6xl:[&_input]:pe-14", className)}>
+<search class={cn("block min-w-0", className)}>
   <form method="get" {action} class="flex min-w-0 items-end gap-2">
     {#each hidden as [key, hiddenValue], index (index)}
       <input type="hidden" name={key} value={hiddenValue} />

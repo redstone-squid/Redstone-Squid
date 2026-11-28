@@ -62,6 +62,18 @@ export function navClearSearch(locale: Locale = getLocale()): string {
   }
 }
 
+/** Close search */
+export function navCloseSearch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Close search";
+    case "zh-CN":
+      return "关闭搜索";
+    case "en-XA":
+      return "[" + "Çļöšé šéåŕçĥ" + "·····]";
+  }
+}
+
 /** Submit */
 export function navSubmit(locale: Locale = getLocale()): string {
   switch (locale) {

@@ -3,6 +3,7 @@ nav-builds = Builds
 nav-records = Records
 nav-search = Search
 nav-clear-search = Clear search
+nav-close-search = Close search
 nav-submit = Submit
 nav-about = About
 nav-language = Language

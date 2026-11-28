@@ -14,7 +14,8 @@ const workbenchBudget = { initialKiB: 144, completeKiB: 200 };
 // inventory in sync with page composition; locale routes share the same code.
 const budgets: EntryBudget[] = [
   {
-    // Loads on every page, so it must stay tiny: the document head, header search and footer appearance switch.
+    // Loads on every page, so it must stay tiny: the document head, the header search shortcut
+    // and the footer appearance switch.
     entries: [
       "src/layouts/DocumentHead.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=1&lang.ts",
@@ -24,8 +25,9 @@ const budgets: EntryBudget[] = [
       "src/layouts/HeaderSearch.astro?astro&type=script&index=0&lang.ts",
     ],
     label: "Shared page scripts",
-    initialKiB: 1,
-    completeKiB: 1,
+    // Most of this is the search shortcut and Vite's helper for loading the dialog on demand.
+    initialKiB: 2.5,
+    completeKiB: 2.5,
     renderer: false,
   },
   // Each workbench page hydrates its group's stories as one island.
@@ -43,6 +45,13 @@ const budgets: EntryBudget[] = [
     label: "Schematic viewer, on demand",
     initialKiB: 2700,
     completeKiB: 3200,
+    renderer: false,
+  },
+  {
+    // Loads when a visitor opens search from the header or the keyboard shortcut.
+    entries: ["src/layouts/search-dialog.ts"],
+    label: "Search dialog, on demand",
+    ...interactiveBudget,
     renderer: false,
   },
   {
