@@ -13,7 +13,6 @@ from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildCategory, BuildInput, BuildStatus, ShowcaseTag
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, name_credits
 from squid.core.builds.domain.tags import RestrictionField
-from squid.core.builds.domain.titles import format_build_heading
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
 from squid.core.errors import DataIntegrityError, JSONValue, ValidationError
@@ -683,7 +682,7 @@ async def test_unknown_metadata_survives_payload_build_and_title(category: Submi
     assert isinstance(build, DoorBuild | ExtenderBuild)
     assert build.orientation is None
     assert build.creators_ign == []
-    title = format_build_heading(build, markdown=False).title
+    title = build.catalogue_name.inline
     assert "None" not in title
     assert "?" in title
 

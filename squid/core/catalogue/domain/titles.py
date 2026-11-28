@@ -90,24 +90,39 @@ class TitleDiagnostic:
 
 
 @dataclass(frozen=True, slots=True)
-class CatalogueHeading:
-    """Paired display fields. Use one_line_title wherever only one label fits."""
-
-    title: str
-    subtitle: str | None = None
-
-    @property
-    def one_line_title(self) -> str:
-        return f"{self.title} · {self.subtitle}" if self.subtitle else self.title
+class FormalHeading:
+    first_line: str
+    second_line: str | None
 
 
 @dataclass(frozen=True, slots=True)
-class FormattedTitle(CatalogueHeading):
-    """Rendered text plus the tokens and diagnostics which produced it."""
+class CatalogueName:
+    """The formal rules heading and the conventional single-line wording."""
 
+    formal: FormalHeading
+    inline: str
+
+
+@dataclass(frozen=True, slots=True)
+class FormattedTitle:
+    """The classified terms, formal wording and diagnostics of a formatted category."""
+
+    title: str
+    subtitle: str | None = None
     title_tokens: tuple[TitleToken, ...] = ()
     subtitle_tokens: tuple[TitleToken, ...] = ()
     diagnostics: tuple[TitleDiagnostic, ...] = ()
+
+    @property
+    def catalogue_name(self) -> CatalogueName:
+        components = [t.value for t in self.subtitle_tokens if t.section == TitleSection.COMPONENT]
+        misc = [t.value for t in self.subtitle_tokens if t.section == TitleSection.MISCELLANEOUS]
+        criterion = [t.value for t in self.title_tokens if t.section == TitleSection.CRITERION]
+        category = [t.value for t in self.title_tokens if t.section != TitleSection.CRITERION]
+        words = [*criterion, *components, *category] if self.title_tokens else [self.title]
+        if misc:
+            words.append(f"({' '.join(misc)})")
+        return CatalogueName(FormalHeading(self.title, self.subtitle), " ".join(words))
 
     @classmethod
     def from_tokens(

@@ -48,7 +48,7 @@ from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorExpansionJSON
-from squid.core.catalogue.domain.titles import CatalogueHeading
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
 from squid.core.media.models import BuildImageMirror
@@ -261,16 +261,11 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
     def dimensions(self, dimensions: tuple[int | None, int | None, int | None]) -> None:
         self.width, self.height, self.depth = dimensions
 
-    def heading(self, *, markdown: bool = False) -> CatalogueHeading:
-        """Return both lines of the build's display heading."""
-        from squid.core.builds.domain.titles import format_build_heading
-
-        return format_build_heading(self, markdown=markdown)
-
     @property
-    def one_line_title(self) -> str:
-        """The complete plain-text label for a list or selection menu."""
-        return self.heading().one_line_title
+    def catalogue_name(self) -> CatalogueName:
+        from squid.core.builds.domain.titles import format_build_category
+
+        return format_build_category(self).catalogue_name
 
     def edit_values(self) -> dict[str, Any]:
         """Return comparable fields, replacing related objects with their display data."""
