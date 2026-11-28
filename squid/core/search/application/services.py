@@ -163,7 +163,10 @@ class SearchService:
             holders = tuple(
                 RecordHolderSummary.from_build(builds[id]) for id in record.holder_build_ids if id in builds
             )
-            return replace(record, holders=holders)
+            build = builds.get(record.build_id)
+            return replace(
+                record, holders=holders, build_title=build.catalogue_name.inline if build else record.build_title
+            )
 
         return tuple(
             replace(hit, records=tuple(summarize(record) for record in hit.records))

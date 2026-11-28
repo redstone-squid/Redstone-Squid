@@ -83,6 +83,11 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         name=SEARCH_COMMAND_NAME,
         description=tr(t"command-search-help = Search builds, records, and tags"),
         options={
+            "private": sd.Option(
+                description=tr(
+                    t"catalogue-command-private = Only show the results to you, using your title preference."
+                )
+            ),
             "scope": sd.Option(
                 name=SEARCH_SCOPE_NAME,
                 description=tr(
@@ -124,15 +129,18 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         scope: SearchTarget | None = None,
         sort: str | None = None,
         mode: SearchModeChoice = SearchModeChoice.keyword,
+        private: bool = False,
         *,
         query: str,
     ) -> BuildBrowseScreen | SearchScreen | None:
         """Search records, builds, patterns, and restrictions using text and field filters."""
-        if request.interaction is not None and await request.client.contextual_searches.handle_command(
-            request, query, scoped=scope is not None
+        if (
+            not private
+            and request.interaction is not None
+            and await request.client.contextual_searches.handle_command(request, query, scoped=scope is not None)
         ):
             return None
-        await request.defer("public")
+        await request.defer("private" if private else "public")
         return await open_search(
             request,
             scope=scope,
@@ -152,8 +160,12 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     @build_group.command(
         name=tr(t"command-build-browse-name = browse"),
         description=tr(t"command-build-browse-help = Browse builds and record holders."),
-        defer="public",
         options={
+            "private": sd.Option(
+                description=tr(
+                    t"catalogue-command-private = Only show the results to you, using your title preference."
+                )
+            ),
             "build_id": sd.Option(
                 name=tr(t"command-build-browse-build-id-name = id"),
                 description=tr(t"bot-submission-search-open-this-build-directly = Open this build directly."),
@@ -161,8 +173,11 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             ),
         },
     )
-    async def browse_builds(self, request: sd.Request[Self, BotT], build_id: int | None = None) -> sd.CommandResult:
+    async def browse_builds(
+        self, request: sd.Request[Self, BotT], build_id: int | None = None, private: bool = False
+    ) -> sd.CommandResult:
         """Browse builds and record holders."""
+        await request.defer("private" if private else "public")
         if build_id is None:
             return await BuildBrowseScreen.open_index(request)
         return await BuildBrowseScreen.open_detail(request, build_id=build_id)

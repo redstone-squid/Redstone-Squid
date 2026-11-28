@@ -17,6 +17,7 @@ from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.results import SearchFocus
 from squid.bot.submission.build_card import render_build_card
+from squid.bot.ui import HOST_DEFAULTS
 from squid.bot.utils.web import MediaPreviewClient
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.models import CataloguePreference
@@ -24,6 +25,7 @@ from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildListSort, BuildQueryService, BuildService
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole
 from squid.core.builds.models import Build, DoorBuild
+from squid.core.catalogue.domain.baseline import BaselineRestriction, display_baseline
 from squid.core.messages.domain import MessageRef
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.permissions.domain.catalogue import (
@@ -1555,3 +1557,14 @@ async def test_catalogue_reopens_with_field_filters_and_sort() -> None:
     await reopened._reset_search(press_event())
     reset = accounts.save_catalogue_preference.await_args.kwargs
     assert (reset["scope"], reset["filters"], reset["sort"]) == ("records", "", "")
+
+
+async def test_search_results_explain_the_preference_on_the_visible_screen() -> None:
+    baseline = BaselineRestriction(42, "No Glass", "Uses Glass", (), ("Door",))
+    with display_baseline.set(baseline):
+        screen = _screen(initial_id=None)
+        async with stage(screen, owner=object(), config=sd.Config(defaults=HOST_DEFAULTS)) as ui:
+            with display_baseline.set(None):
+                await submit_search(ui, "door")
+                assert 'NOT restriction:"No Glass"' in "\n".join(ui.texts())
+                ui.assert_within_limits()

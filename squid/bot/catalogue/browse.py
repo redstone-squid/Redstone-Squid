@@ -33,6 +33,7 @@ from squid.core.builds.application import BuildListSort, BuildQueryService, Buil
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole, EditAccess
 from squid.core.builds.models import Build
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues
 from squid.core.pagination import PageCursor, PageSelector
@@ -493,6 +494,11 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             initial_records: Start on the records instead of the build list.
         """
         subject = await request.client.actors.resolve(request)
+        prefs = await request.client.services.settings.baseline_preferences(
+            context=ActingContext.for_actor(subject),
+            shared=request.guild is not None and request.audience != "personal",
+        )
+        display_baseline.set(prefs.effective)
         grants = await Grants.load(
             request,
             BUILD_SUBMISSION_VIEW_PENDING,

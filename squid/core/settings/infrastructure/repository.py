@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Collection, Iterable, Sequence
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -122,7 +122,19 @@ class PostgresSettingsRepository:
     async def record_runtime_change(
         self, actor_account_id: int, before: RuntimeSettings, after: RuntimeSettings
     ) -> None:
-        self._session().add(
+        session = self._session()
+        if before.title_baseline != after.title_baseline:
+            await session.execute(
+                text("""
+                SELECT public.upsert_discord_sync_request(resource_kind, resource_key, 'refresh')
+                FROM (
+                    SELECT DISTINCT resource_kind, resource_key FROM discord_posts
+                    WHERE resource_kind IN ('build', 'vote_session') AND suppressed_at IS NULL
+                    ORDER BY resource_kind, resource_key
+                ) AS live_posts
+            """)
+            )
+        session.add(
             RuntimeSettingChange(
                 actor_account_id=actor_account_id,
                 before=before.model_dump(mode="json"),

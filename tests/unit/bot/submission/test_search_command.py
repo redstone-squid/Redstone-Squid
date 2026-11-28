@@ -35,12 +35,12 @@ from squid.core.search.domain import (
     SortDirection,
 )
 from squid.core.search.domain.fields import FieldDefinition, FieldType
-from squid.core.settings.application import SettingsService
 from squid.runtime import BotServices
 from squid_i18n import source_text
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
 from tests.support.services import bot_services
+from tests.support.settings import RuntimeSettingsStub
 from tests.unit.bot.catalogue.test_build_browse_state import _screen, submit_search
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
@@ -72,10 +72,7 @@ class BuildQueryRecorder(BuildQueryService):
         return None
 
 
-class SettingsRecorder(SettingsService):
-    def __init__(self) -> None:
-        pass
-
+class SettingsRecorder(RuntimeSettingsStub):
     @override
     async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
         return None
@@ -106,7 +103,9 @@ async def _run(cog: BuildCommands[Any], **kwargs: Any) -> BuildBrowseScreen | Se
         return screen
 
     with patch.object(BuildBrowseScreen, "create", side_effect=create):
-        request = cast(Any, SimpleNamespace(client=cog.bot, interaction=None, defer=AsyncMock()))
+        request = cast(
+            Any, SimpleNamespace(client=cog.bot, interaction=None, guild=object(), audience="public", defer=AsyncMock())
+        )
         result = await unwrap(cast(Any, BuildCommands).search_records.callback)(cog, request, **kwargs)
     target = kwargs.get("scope", SearchTarget.builds)
     assert isinstance(

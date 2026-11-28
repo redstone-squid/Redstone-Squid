@@ -8,7 +8,9 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildCategory
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.search.application.completion import render_value
 from squid_i18n import md_tr
 from squid_ui.authoring.semantic import Fields, Paragraph
 from squid_ui.content.text import Text
@@ -35,6 +37,18 @@ RECORD_EXAMPLES = (
         "criterion:fastest_smallest OR criterion:smallest_fastest",
     ),
 )
+
+
+def baseline_search_hint() -> Text | None:
+    baseline = display_baseline.get()
+    if baseline is None:
+        return None
+    name, opposite = baseline.name, baseline.opposite
+    query = "restriction:" + render_value(name, quoted=True)
+    return md_tr(
+        t"search-baseline-help = Search ignores your title preference. Leave “{opposite}” out of the name you type. "
+        t"Add `{query}` for {name}, or `NOT {query}` for the others."
+    )
 
 
 def search_help(
@@ -131,15 +145,8 @@ def search_help(
                 ),
             ),
         )
-    fields += (
-        sl.paragraph(
-            md_tr(
-                t"search-reference-slimeful = Looking for “Slimeful 3x3 Door”? Search `3x3 door`. "
-                t"If your title setting adds “Slimeful” to the name you see, typing the whole name can miss it. "
-                t"Add `restriction:slimeless` for Slimeless only or `NOT restriction:slimeless` for Slimeful only."
-            )
-        ),
-    )
+    if hint := baseline_search_hint():
+        fields += (sl.paragraph(hint),)
     examples = RECORD_EXAMPLES if records else BUILD_EXAMPLES
     example_nodes = (
         sl.paragraph(

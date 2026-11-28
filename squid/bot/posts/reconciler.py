@@ -24,6 +24,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.message_adapter import to_message_snapshot
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.core.actors import ActingContext
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, run_all
 from squid.core.posts.domain import ResourceKind, Surface
 from squid.core.posts.models import DiscordPost
@@ -83,7 +84,12 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         existing = await self.bot.services.posts.list_for_resource(
             resource_kind, resource_key, context=ActingContext.current()
         )
-        desired = await renderer.desired(resource_key)
+        if resource_kind in {"build", "vote_session"}:
+            prefs = await self.bot.services.settings.baseline_preferences(context=ActingContext.current(), shared=True)
+            with display_baseline.set(prefs.effective):
+                desired = await renderer.desired(resource_key)
+        else:
+            desired = await renderer.desired(resource_key)
 
         if desired is None:
             await self._remove_all(existing)

@@ -35,6 +35,36 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
         self.account_service = bot.services.accounts
 
     @sd.command(
+        name=tr(t"command-title-baseline = title-baseline"),
+        description=tr(t"command-title-baseline-help = Choose the restriction implied by catalogue titles"),
+    )
+    async def title_baseline(self, request: sd.Request[Self, BotT], choice: str = "") -> sd.CommandResult:
+        """Set a display preference without requiring a Squid account."""
+        context = ActingContext.for_actor(await request.client.actors.resolve(request))
+        settings = self.bot.services.settings
+        prefs = await settings.baseline_preferences(context=context)
+        choices: dict[str, int | None] = {"default": None, "none": 0}
+        for item in prefs.options:
+            choices.update({name.casefold(): item.id for name in (item.name, *item.aliases)})
+        choice = choice.strip().casefold()
+        if choice in choices:
+            await settings.save_title_preference(choices[choice], context=context)
+            return sd.Response(
+                text_node(
+                    tr(
+                        t"title-baseline-saved = Saved. Your preference applies in DMs and when you choose private in /search or /build browse."
+                    )
+                ),
+                audience="personal",
+            )
+        selected = prefs.effective.name if prefs.effective else "None"
+        labels = ", ".join(["default", "none", *(item.name for item in prefs.options)])
+        return sd.Response(
+            text_node(tr(t"title-baseline-choices = Current baseline: {selected}. Choose one of: {labels}.")),
+            audience="personal",
+        )
+
+    @sd.command(
         name=tr(t"command-account-name = account"),
         description=tr(t"command-account-help = Manage your account, credits, and notifications"),
     )

@@ -16,6 +16,7 @@ import discord
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.chrome import CHROME
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.i18n import tr
 from squid_i18n import NEUTRAL, Text, resolve_text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -160,7 +161,9 @@ def truncate_display_text(content: str, limit: int) -> str:
     return content[: limit - 1].rstrip() + "\u2026"
 
 
-HOST_DEFAULTS = sd.MessageRootDefaults(chrome=CHROME, palette=PALETTES.resolve())
+HOST_DEFAULTS = sd.MessageRootDefaults(
+    chrome=CHROME, palette=PALETTES.resolve(), presentation_variables=(display_baseline,)
+)
 """Shared chrome and palette defaults; `sd.install` supplies runtime services and challenge handling."""
 
 

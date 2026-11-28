@@ -9,6 +9,11 @@ to reject an edit if another operator has changed settings in the meantime.
 Viewing and editing require their respective runtime-setting permissions; edits
 also require an account with current privacy consent.
 
+Inspect `title_baseline` to see the eligible restriction IDs. Set it to an ID to
+use that restriction in catalogue titles, or to `0` for no baseline. Changing
+the default also refreshes published Discord build and vote cards. Readers can
+override it in **Title preference** on the site or with `/title-baseline` in Discord.
+
 The hidden owner-only prefix command `s` synchronizes application commands. Use
 the configured bot prefix before these forms:
 

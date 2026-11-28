@@ -24,6 +24,7 @@ from squid.core.posts.application import PostService
 from squid.core.posts.domain import ResourceKind, Surface
 from squid.core.posts.models import DiscordPost
 from tests.support.services import bot_services
+from tests.support.settings import RuntimeSettingsStub
 
 GUILD = 500
 
@@ -238,7 +239,7 @@ class FakeRenderer:
 class FakeBot:
     def __init__(self, channels: Sequence[FakeChannel]) -> None:
         self.channels = {channel.id: channel for channel in channels}
-        self.services = bot_services(posts=FakePosts(), messages=FakeMessages())
+        self.services = bot_services(posts=FakePosts(), messages=FakeMessages(), settings=RuntimeSettingsStub())
 
     async def get_or_fetch_messageable_channel(self, channel_id: int) -> FakeChannel | None:
         return self.channels.get(channel_id)

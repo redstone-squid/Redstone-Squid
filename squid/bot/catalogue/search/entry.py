@@ -8,6 +8,7 @@ from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.routes import AppRequest
 from squid.bot.submission.build_card import render_build_card
 from squid.core.actors import ActingContext
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain import SearchMode, SearchRequest, SearchScope, SearchSort
 from squid.core.search.domain.query import FieldExpression, NotExpression, PresenceExpression, query_leaves
@@ -84,6 +85,11 @@ async def open_search(
     )
     client = request.client
     search = client.services.search
+    if search_scope is not SearchScope.METADATA:
+        shared = request.guild is not None and request.audience != "personal"
+        context = ActingContext.current() if shared else ActingContext.for_actor(await client.actors.resolve(request))
+        prefs = await client.services.settings.baseline_preferences(context=context, shared=shared)
+        display_baseline.set(prefs.effective)
     page = await search.search(search_request, context=ActingContext.current())
     return SearchScreen(
         search,

@@ -77,14 +77,30 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
     assert option.opposite == "Glassful"
     assert option.applies("door")
 
+    async with migrated_session_factory.begin() as session:
+        await session.execute(text("INSERT INTO messages (id, author_id) VALUES (100, 1), (101, 1)"))
+        await session.execute(
+            text("""
+            INSERT INTO discord_posts (message_id, channel_id, resource_kind, resource_key, surface, suppressed_at)
+            VALUES (100, 7, 'build', '1', 'build_card', NULL), (101, 7, 'build', '2', 'build_card', now())
+        """)
+        )
+
     await settings.save_title_preference(tag_id, context=discord)
     assert (await settings.baseline_preferences(context=discord)).effective == option
     assert (await settings.baseline_preferences(context=discord, shared=True)).effective is None
     async with factory() as uow:
         account = await uow.accounts.get_or_create_identity(IdentityProvider.DISCORD, "12345")
         runtime = await uow.settings.runtime(RuntimeSettings(), for_update=True)
+        before = RuntimeSettings.model_validate(runtime)
         runtime.title_baseline = tag_id
+        await uow.settings.record_runtime_change(account.id, before, RuntimeSettings.model_validate(runtime))
         await uow.commit()
+    async with migrated_session_factory() as session:
+        queued = await session.execute(
+            text("SELECT source_key, action FROM discord_sync_queue WHERE resource_kind = 'build'")
+        )
+        assert queued.all() == [("1", "refresh")]
     browser = ActingContext.direct(UserActor(account_id=account.id))
     assert (await settings.baseline_preferences(context=browser)).selection == tag_id
     assert (await settings.baseline_preferences(context=guest)).effective == option

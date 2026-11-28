@@ -2161,6 +2161,9 @@ builds-revision-conflict = The build changed after it was read.
 # squid/core/builds/errors.py:89
 builds-revision-conflict-action = Fetch the latest build, merge the changes, and try again.
 
+# squid/bot/submission/cog.py:165, squid/bot/submission/cog.py:87
+catalogue-command-private = Only show the results to you, using your title preference.
+
 # squid/core/catalogue/domain/titles.py:147
 catalogue-piston-extender-length = Piston extender length must be positive.
 
@@ -2706,6 +2709,12 @@ command-tags-help = Browse, propose, and moderate build tags
 
 # squid/bot/admin_cog.py:55
 command-tags-name = tags
+
+# squid/bot/accounts/cog.py:38
+command-title-baseline = title-baseline
+
+# squid/bot/accounts/cog.py:39
+command-title-baseline-help = Choose the restriction implied by catalogue titles
 
 # squid/bot/version_tracking_cog.py:128
 command-versions-help = Browse recognized Minecraft versions
@@ -5635,6 +5644,9 @@ schematics-zoom-positive = Render zoom must be positive.
 # squid/core/search/application/fields.py:485
 search-align-increments = { $field_name } must align to increments of { $step }
 
+# squid/bot/catalogue/search/help.py:48
+search-baseline-help = Search ignores your title preference. Leave “{ $opposite }” out of the name you type. Add `{ $query }` for { $name }, or `NOT { $query }` for the others.
+
 # squid/core/search/domain/query.py:131
 search-boolean-minimum-operands = Boolean expressions require at least two operands
 
@@ -5841,9 +5853,6 @@ search-reference-record-types = The Smallest, Fastest and First buttons match re
 
 # squid/bot/catalogue/search/help.py:110
 search-reference-size = `width<=5`, `height:[3 TO 5]`, `depth`, `volume`. The whole build in blocks, not the door opening.
-
-# squid/bot/catalogue/search/help.py:136
-search-reference-slimeful = Looking for “Slimeful 3x3 Door”? Search `3x3 door`. If your title setting adds “Slimeful” to the name you see, typing the whole name can miss it. Add `restriction:slimeless` for Slimeless only or `NOT restriction:slimeless` for Slimeful only.
 
 # squid/bot/catalogue/search/help.py:196
 search-reference-sort = - Order results with Sort, not in the query.
@@ -6639,6 +6648,12 @@ tags-workspace-heading = Tags
 
 # squid/bot/tags_view.py:223
 tags-workspace-help = Browse the tag library and propose new tags. To tag one of your builds, open the build and choose **Edit**.
+
+# squid/bot/accounts/cog.py:63
+title-baseline-choices = Current baseline: { $selected }. Choose one of: { $labels }.
+
+# squid/bot/accounts/cog.py:54
+title-baseline-saved = Saved. Your preference applies in DMs and when you choose private in /search or /build browse.
 
 # squid/bot/chrome.py:296
 ui-chrome-approve = Approve

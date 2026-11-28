@@ -11,6 +11,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.record_display import record_standings
 from squid.bot.catalogue.rows import build_row
+from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
@@ -511,6 +512,8 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
                 if self.request.scope in {SearchScope.BUILDS, SearchScope.RECORDS}
                 else tr(t"search-grouped-result-count = {total} results")
             )
+        if self.request.scope is not SearchScope.METADATA and (hint := baseline_search_hint()):
+            notes.append(hint)
         notes.extend(f"⚠ {item}" for item in page.warnings)
         return sl.note(Text.join("\n", notes)) if notes else ()
 
