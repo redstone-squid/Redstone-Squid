@@ -32,7 +32,12 @@ export const test = base.extend<{ browserDiagnostics: undefined; fixtureMedia: u
   browserDiagnostics: [
     async ({ page }, use) => {
       const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("pageerror", (error) => {
+        // fixtureMedia's route makes Playwright intercept every request, and Chromium then
+        // sometimes reveals the next page before it sees its view transition opt-in and
+        // rejects the transition. Without interception, as in production, it does not happen.
+        if (!error.message.endsWith("ViewTransition opt-in disabled")) errors.push(error.message);
+      });
       page.on("console", (message) => {
         // WebKit refuses speculation-rule prefetches over HTTP and logs it as an error. The test
         // servers are HTTP, and production is HTTPS, so this says nothing about the page.
