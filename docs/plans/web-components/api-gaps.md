@@ -6,7 +6,9 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 
 ## Not finished
 
-None.
+### Search
+
+61. **Link tag hits.** P2 and the header search dialog link a tag hit to `/tags/{slug}`, but `MetadataSearchEntry` has no slug: the tag projection stores `tag_id` and `query_name`, not `TagDefinition.slug`. Store the slug in the projection and return it on tag entries. Until then, the dialog shows only builds and records. Creator hits can already link by title to `/creators/{name}`. Version hits have no page, so the dialog leaves them out.
 
 ## Finished
 
