@@ -33,5 +33,5 @@ async def test_record_notes_respect_the_effective_query(query: str, expected: st
     request = SearchRequest(query, scope=SearchScope.RECORDS, parsed_query=effective)
     screen = SearchScreen(RecordingSearch(), request, SearchPage((record,), 1, None, None))
     async with stage(screen, owner=object()) as ui:
-        notes = [line for text in ui.texts() for line in text.splitlines() if line.startswith("↳")]
-        assert notes == ([f"↳ {expected}"] if expected else [])
+        notes = [line for text in ui.texts() for line in text.splitlines() if "↳" in line]
+        assert notes == ([f"\u200b\u3000↳ {expected}"] if expected else [])

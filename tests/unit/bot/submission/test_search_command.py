@@ -433,7 +433,7 @@ def test_a_record_found_through_its_holder_names_the_holder() -> None:
 
     description = source_text(_result_description(record, SearchRequest("furnaces")), format="plain")
 
-    assert "↳ Holder #57 No Furnaces Door" in description.splitlines()
+    assert "\u200b\u3000↳ Holder #57 No Furnaces Door" in description.splitlines()
 
 
 def test_a_build_found_by_its_name_shows_the_name_and_marks_close_spellings() -> None:
@@ -447,7 +447,10 @@ def test_a_build_found_by_its_name_shows_the_name_and_marks_close_spellings() ->
         _result_description(hit, SearchRequest("hiden", scope=SearchScope.BUILDS)), format="plain"
     )
 
-    assert description.splitlines() == ["#42 2x2 Seamless Door", "↳ Name: hidden enchant table · close spelling"]
+    assert description.splitlines() == [
+        "#42 2x2 Seamless Door",
+        "\u200b\u3000↳ Name: hidden enchant table · close spelling",
+    ]
 
 
 def test_grouped_result_titles_follow_the_scope_and_do_not_repeat_the_heading() -> None:

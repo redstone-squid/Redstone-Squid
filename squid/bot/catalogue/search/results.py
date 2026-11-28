@@ -10,7 +10,7 @@ import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.record_display import record_result_line, record_standings
-from squid.bot.catalogue.rows import build_row
+from squid.bot.catalogue.rows import DETAIL_INDENT, build_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.ui import tr, truncate_display_text
@@ -637,7 +637,7 @@ def _match_note(hit: SearchHit, shared_filters: frozenset[tuple[str, str]]) -> T
     if evidence.close:
         close = tr(t"search-close-match = close spelling")
         note = Text(t"{note} · {close}") if note is not None else Text(t"↳ {close}")
-    return note
+    return DETAIL_INDENT + note if note is not None else None
 
 
 _HEADING_FIELDS = frozenset({"title", "subtitle"})

@@ -7,6 +7,9 @@ is the same row as its catalogue entry, with the matched words in bold.
 import squid_ui as sl
 from squid_i18n import Text
 
+# The zero-width space preserves the visible indent through Markdown whitespace normalization.
+DETAIL_INDENT = Text("\u200b\u3000")
+
 type Dimensions = tuple[int | None, int | None, int | None]
 
 
