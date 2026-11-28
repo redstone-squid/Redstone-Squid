@@ -36,6 +36,7 @@ from squid.api.idempotency import (
     edit_operation_id,
     reserve_edit_before_request,
     reserve_edit_request,
+    reserve_idempotent_before_request,
     reserve_idempotent_request,
 )
 from squid.api.pagination import (
@@ -985,6 +986,24 @@ async def decide_submission(
     )
 
 
+@post(
+    "/{submission_id:uuid}/withdrawal",
+    operation_id="submissions_withdraw",
+    security=[WEB_WRITE],
+    opt=contract(cli=transport_only()),
+    responses=responses(401, 403, 404, 409, 422, 503),
+    status_code=200,
+    before_request=reserve_idempotent_before_request,
+    dependencies={"context": Provide(submission_reader)},
+)
+@private_response
+async def withdraw_submission(
+    submission_id: FromPath[UUID], services: Services, context: SubmissionContext
+) -> SubmissionDetail:
+    """Withdraw the caller's pending submission, closing its review vote without a decision."""
+    return await services.submission_reviews.withdraw(submission_id, context=context)
+
+
 @get(
     "/drafts/{draft_id:uuid}/record-preview",
     operation_id="submission_draft_record_preview",
@@ -1027,6 +1046,7 @@ router = Router(
         draft_record_preview,
         submission_record_preview,
         decide_submission,
+        withdraw_submission,
         list_submissions,
         get_submission,
         list_correction_inbox,

@@ -77,6 +77,7 @@ from squid.core.submissions.infrastructure.finalization_repository import (
 )
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftChange, SubmissionDraftEditor
 from squid.core.submissions.models.finalization import SubmissionFinalizationInput, SubmissionFinalizationJob
+from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.submissions.payload_integrity import submission_payload_digest
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.application import VersionService
@@ -1323,6 +1324,22 @@ async def test_review_outcome_notifies_every_maintainer(
             ).all()
         )
     assert recipients == {submitter_id, creator_id}
+
+    # A withdrawn submission is rejected silently.
+    async with migrated_session_factory.begin() as session:
+        await session.execute(
+            update(BuildSubmission).where(BuildSubmission.build_id == build.id).values(decision="cancelled")
+        )
+        session.add(DomainEvent(event_type="build.denied", aggregate_kind="build", aggregate_id=build.id))
+    async with migrated_session_factory() as session:
+        withdrawn = await session.scalar(select(DomainEvent).order_by(DomainEvent.id.desc()).limit(1))
+        assert withdrawn is not None
+        session.expunge(withdrawn)
+    await transact(notifications, lambda uow: uow.notifications.materialize(withdrawn), commit=True)
+    async with migrated_session_factory() as session:
+        assert not (
+            await session.scalars(select(InboxNotification).where(InboxNotification.event_id == withdrawn.id))
+        ).all()
 
 
 async def test_draft_invitations_reach_editors_who_still_hold_them(

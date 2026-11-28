@@ -11739,6 +11739,63 @@ export type SubmissionsDecideResponses = {
 
 export type SubmissionsDecideResponse = SubmissionsDecideResponses[keyof SubmissionsDecideResponses];
 
+export type SubmissionsWithdrawData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        submission_id: string;
+    };
+    query?: never;
+    url: '/v1/submissions/{submission_id}/withdrawal';
+};
+
+export type SubmissionsWithdrawErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type SubmissionsWithdrawError = SubmissionsWithdrawErrors[keyof SubmissionsWithdrawErrors];
+
+export type SubmissionsWithdrawResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: SubmissionDetail;
+};
+
+export type SubmissionsWithdrawResponse = SubmissionsWithdrawResponses[keyof SubmissionsWithdrawResponses];
+
 export type SubmissionsListData = {
     body?: never;
     path?: never;

@@ -49,6 +49,7 @@ from squid.core.records.models import (
     Record,
     RecordDefinition,
 )
+from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor
 from squid.core.submissions.models.reviews import BuildSubmission
@@ -551,6 +552,16 @@ class PostgresNotificationRepository:
         )
         return {"submission_id": str(identifier)} if identifier is not None else {}
 
+    @staticmethod
+    async def _is_withdrawn(session: AsyncSession, build_id: int) -> bool:
+        """Whether the submitter withdrew the build, which rejects it without telling anyone."""
+        decision = await session.scalar(
+            select(BuildSubmission.decision).where(
+                BuildSubmission.build_id == build_id, BuildSubmission.edit_vote_id.is_(None)
+            )
+        )
+        return decision == SubmissionStatus.CANCELLED
+
     async def _materialize_staff_submission(self, session: AsyncSession, event: DomainEvent) -> None:
         build = await BuildRepository(self._session).get_by_id(event.aggregate_id)
         if build is None or build.submission_status != BuildStatus.PENDING:
@@ -592,6 +603,7 @@ class PostgresNotificationRepository:
             build is None
             or build.submission_status != expected_status
             or not await self._is_latest_outcome(session, event)
+            or await self._is_withdrawn(session, build.id)
         ):
             return
         kind = (

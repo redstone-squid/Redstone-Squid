@@ -123,3 +123,12 @@ class DraftValidationError(ValidationError):
 
     def __init__(self, issues: tuple[ValidationIssue, ...]) -> None:
         super().__init__(issues=issues)
+
+
+class SubmissionNotPendingError(ConflictError):
+    """The submission was decided, cancelled, or made stale before the request."""
+
+    default_message = "This submission is no longer pending."
+    default_title = "Submission not pending"
+    default_resource = "submission"
+    default_end_user_action = "Reload the submission to see its outcome."

@@ -695,7 +695,7 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
             views,
             uow_factory=graph.uow_factory,
         ),
-        submission_reviews=SubmissionReviews(views, graph.edits),
+        submission_reviews=SubmissionReviews(views, graph.edits, graph.uow_factory, graph.permissions),
         settings=graph.settings,
         edits=graph.edits,
         builds=graph.builds,

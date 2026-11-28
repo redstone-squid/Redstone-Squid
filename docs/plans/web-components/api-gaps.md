@@ -24,7 +24,6 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 73. **Inferred draft provenance (S2).** Draft responses need an `inferred` flag, the source messages, and the fields the bot could not resolve.
 74. **Edit draft base and rebase (S2).** Edit drafts return their source answers (or a diff), and a stale edit draft can be rebased onto the latest build after a 412.
 75. **Reviewed revision on submissions (S3).** `GET /v1/submissions/{id}` returns the reviewed revision as a `BuildDetail`, with media and schematics. `SubmissionDetail` has only flat `facts`, and `GET /v1/builds/{id}` is 404 while pending.
-76. **Withdraw a submission (S3).** A route that lets the submitter set a pending submission to `cancelled`.
 78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
 81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
 
@@ -130,6 +129,8 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 34. **Field units.** Dimension fields have `unit: blocks`, and duration fields have `unit: game_ticks`. Layout (width, placeholders) stays with the client. Labels and help text are localized to the request locale. Add section descriptions once there's copy for them.
 35. **Media previews.** Each artifact in a draft media response has a root-relative `url` for `GET /v1/submissions/drafts/{id}/media/{upload_id}/artifacts/{role}`. The route serves completed outputs and thumbnails to callers who can access the draft. Islands are same-origin with cookie auth (item 52), so no signed URLs.
 36. **Correction proposals list.** `GET /v1/submissions/revisions` lists proposals for staff, filtered by `status` (`pending`, `applied`, `expired`) and `build_id`, sorted by `id` or `oldest`. Pending includes proposals that don't have a matched build yet. `before` and `after` are keyed by a fixed set of build attributes, not form fields, so M3 labels them itself. Needed by M1 and M3.
+
+76. **Withdraw a submission.** `POST /v1/submissions/{id}/withdrawal` lets the submitter cancel a pending submission and returns the updated `SubmissionDetail`; anything no longer pending is a 409. An edit's review vote closes without a decision. A new build's vote closes the same way and the build becomes rejected, so it leaves pending lists, but nobody gets a rejection notice. Discord cards refresh through the usual sync queue. Needed by S3.
 
 ### Voting and review
 

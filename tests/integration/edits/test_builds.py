@@ -37,7 +37,7 @@ from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild, OtherBuild
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
-from squid.core.errors import AuthorizationError
+from squid.core.errors import AuthorizationError, NotFoundError
 from squid.core.events import DomainEvent
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application.services import PermissionService
@@ -54,6 +54,7 @@ from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.forms import CheckedInFormManifestRegistry
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
+from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagValueType
 from squid.core.versions.application import VersionService
@@ -457,7 +458,9 @@ async def test_submission_decision_returns_the_reviewed_facts_and_feedback(
     factory = partial(SqlAlchemyUnitOfWork, sessions)
     permissions = PermissionService(uow_factory=factory)
     views = ViewerQueries(factory, permissions)
-    reviews = SubmissionReviews(views, EditExecutor(factory, {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)}))
+    reviews = SubmissionReviews(
+        views, EditExecutor(factory, {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)}), factory, permissions
+    )
     async with sessions() as session:
         identifier = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))
     assert identifier is not None
@@ -471,6 +474,75 @@ async def test_submission_decision_returns_the_reviewed_facts_and_feedback(
     assert (await views.submission(identifier, context=ActingContext.direct(owner))).feedback == "Show the reset cycle."
     with pytest.raises(RevisionConflictError):
         await reviews.decide(identifier, build.revision, "approve", None, uuid4(), context=moderator)
+
+
+async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    service, _, owner, build = await setup(sessions)
+    assert build.id is not None
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    permissions = PermissionService(uow_factory=factory)
+    reviews = SubmissionReviews(ViewerQueries(factory, permissions), AsyncMock(), factory, permissions)
+    async with factory() as uow:
+        vote_id = await uow.votes.create_build_session(
+            author_account_id=owner.account_id or 0,
+            pass_threshold=3,
+            fail_threshold=-3,
+            build_id=build.id,
+            changes=[],
+        )
+        await uow.commit()
+    async with sessions.begin() as session:
+        identifier = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))
+        stranger = Account()
+        session.add(stranger)
+    assert identifier is not None
+
+    with pytest.raises(NotFoundError):
+        await reviews.withdraw(identifier, context=ActingContext.direct(UserActor(account_id=stranger.id)))
+    result = await reviews.withdraw(identifier, context=ActingContext.direct(owner))
+
+    assert result.submission.status == "cancelled"
+    current = await service.get(build.id, context=ActingContext.direct(owner))
+    assert current is not None
+    assert current.submission_status is BuildStatus.REJECTED
+    async with factory() as uow:
+        vote = await uow.votes.get_by_id(vote_id)
+    assert vote is not None
+    assert vote.result is VoteSessionResult.CANCELLED
+    with pytest.raises(SubmissionNotPendingError):
+        await reviews.withdraw(identifier, context=ActingContext.direct(owner))
+
+
+async def test_submitter_withdraws_a_pending_edit_by_cancelling_its_vote(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    _, _, owner, build = await setup(sessions)
+    assert build.id is not None
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    permissions = PermissionService(uow_factory=factory)
+    reviews = SubmissionReviews(ViewerQueries(factory, permissions), AsyncMock(), factory, permissions)
+    identifier = uuid4()
+    async with factory() as uow:
+        vote_id = await uow.votes.create_build_edit_session(
+            author_account_id=owner.account_id or 0,
+            pass_threshold=3,
+            fail_threshold=-3,
+            target=BuildEditVoteTarget(build.id, build.revision, {"description": "new"}, (), submission_id=identifier),
+            submitter_account_id=owner.account_id or 0,
+        )
+        await uow.commit()
+
+    result = await reviews.withdraw(identifier, context=ActingContext.direct(owner))
+
+    assert (result.submission.kind, result.submission.status) == ("edit", "cancelled")
+    async with factory() as uow:
+        vote = await uow.votes.get_by_id(vote_id)
+    assert vote is not None
+    assert vote.result is VoteSessionResult.CANCELLED
 
 
 async def test_review_undo_redo_preserves_history_and_rejects_stale_decisions(

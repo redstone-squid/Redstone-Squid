@@ -972,6 +972,12 @@ class BuildRepository:
 
         await self._set_status(build, BuildStatus.REJECTED, operation="reject")
 
+    async def get_submission_for_update(self, submission_id: uuid.UUID) -> BuildSubmission | None:
+        """Lock a submitted build or edit for a lifecycle change."""
+        return await self._session().scalar(
+            select(BuildSubmission).where(BuildSubmission.id == submission_id).with_for_update()
+        )
+
     async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None:
         """Write a review status, including PENDING when undoing a decision."""
         await self._set_status(build, status, operation="review")
