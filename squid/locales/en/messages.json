@@ -4443,7 +4443,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:173"
+      "squid/bot/submission/cog.py:174"
     ]
   },
   "bot-submission-search-view-build-base-title": {
@@ -4672,7 +4672,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:287"
+      "squid/bot/submission/cog.py:288"
     ]
   },
   "bot-submission-submit-nothing-to-recalculate": {
@@ -4690,7 +4690,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:296"
+      "squid/bot/submission/cog.py:297"
     ]
   },
   "bot-submission-ui-opening-cannot-edit-this-build": {
@@ -5484,7 +5484,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:173"
+      "squid/bot/version_tracking_cog.py:189"
     ]
   },
   "bot-version-tracking-add-version": {
@@ -5493,7 +5493,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:99"
+      "squid/bot/version_tracking_cog.py:104"
     ]
   },
   "bot-version-tracking-added": {
@@ -5508,7 +5508,7 @@
       }
     ],
     "locations": [
-      "squid/bot/version_tracking_cog.py:116"
+      "squid/bot/version_tracking_cog.py:128"
     ]
   },
   "bot-version-tracking-bedrock": {
@@ -5517,7 +5517,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:180"
+      "squid/bot/version_tracking_cog.py:196"
     ]
   },
   "bot-version-tracking-edition": {
@@ -5526,8 +5526,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:176",
-      "squid/bot/version_tracking_cog.py:82"
+      "squid/bot/version_tracking_cog.py:192",
+      "squid/bot/version_tracking_cog.py:87"
     ]
   },
   "bot-version-tracking-java": {
@@ -5536,7 +5536,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:179"
+      "squid/bot/version_tracking_cog.py:195"
     ]
   },
   "bot-version-tracking-loading-versions": {
@@ -5545,7 +5545,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:92"
+      "squid/bot/version_tracking_cog.py:97"
     ]
   },
   "bot-version-tracking-version": {
@@ -5554,8 +5554,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:183",
-      "squid/bot/version_tracking_cog.py:81"
+      "squid/bot/version_tracking_cog.py:199",
+      "squid/bot/version_tracking_cog.py:86"
     ]
   },
   "bot-version-tracking-version-added-successfully": {
@@ -5570,7 +5570,7 @@
       }
     ],
     "locations": [
-      "squid/bot/version_tracking_cog.py:156"
+      "squid/bot/version_tracking_cog.py:172"
     ]
   },
   "bot-voting-actors-that-vote-is-already-closed": {
@@ -6445,7 +6445,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:456"
+      "squid/core/submissions/application/forms.py:473"
     ]
   },
   "build-edit-form-command": {
@@ -6454,7 +6454,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:715"
+      "squid/core/submissions/application/forms.py:732"
     ]
   },
   "build-edit-form-coordinates": {
@@ -6463,7 +6463,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:714"
+      "squid/core/submissions/application/forms.py:731"
     ]
   },
   "build-edit-form-images": {
@@ -6472,7 +6472,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:710"
+      "squid/core/submissions/application/forms.py:727"
     ]
   },
   "build-edit-form-links-location": {
@@ -6481,8 +6481,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:706",
-      "squid/core/submissions/application/forms.py:708"
+      "squid/core/submissions/application/forms.py:723",
+      "squid/core/submissions/application/forms.py:725"
     ]
   },
   "build-edit-form-one-per-line": {
@@ -6491,7 +6491,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:679"
+      "squid/core/submissions/application/forms.py:696"
     ]
   },
   "build-edit-form-server": {
@@ -6500,7 +6500,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:713"
+      "squid/core/submissions/application/forms.py:730"
     ]
   },
   "build-edit-form-versions": {
@@ -6509,7 +6509,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:306"
+      "squid/core/submissions/application/forms.py:308"
     ]
   },
   "build-edit-form-videos": {
@@ -6518,7 +6518,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:711"
+      "squid/core/submissions/application/forms.py:728"
     ]
   },
   "build-edit-form-world-downloads": {
@@ -6527,7 +6527,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:712"
+      "squid/core/submissions/application/forms.py:729"
     ]
   },
   "build-edit-history-fields": {
@@ -6959,7 +6959,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:112"
+      "squid/bot/submission/cog.py:113"
     ]
   },
   "build-search-no-results": {
@@ -6977,7 +6977,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:122"
+      "squid/bot/submission/cog.py:123"
     ]
   },
   "build-search-sort-help": {
@@ -6986,7 +6986,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:107"
+      "squid/bot/submission/cog.py:108"
     ]
   },
   "build-search-target-types-help": {
@@ -6995,7 +6995,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:94"
+      "squid/bot/submission/cog.py:95"
     ]
   },
   "builds-alias-restriction": {
@@ -7211,8 +7211,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:167",
-      "squid/bot/submission/cog.py:88"
+      "squid/bot/submission/cog.py:168",
+      "squid/bot/submission/cog.py:89"
     ]
   },
   "catalogue-command-private-name": {
@@ -7221,8 +7221,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:166",
-      "squid/bot/submission/cog.py:87"
+      "squid/bot/submission/cog.py:167",
+      "squid/bot/submission/cog.py:88"
     ]
   },
   "catalogue-piston-extender-length": {
@@ -9087,8 +9087,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:172",
-      "squid/bot/submission/cog.py:396"
+      "squid/bot/submission/cog.py:173",
+      "squid/bot/submission/cog.py:397",
+      "squid/bot/submission/cog.py:427"
     ]
   },
   "command-build-browse-help": {
@@ -9097,7 +9098,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:163"
+      "squid/bot/submission/cog.py:164"
     ]
   },
   "command-build-browse-name": {
@@ -9106,7 +9107,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:162"
+      "squid/bot/submission/cog.py:163"
     ]
   },
   "command-build-category-help": {
@@ -9115,7 +9116,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:392"
+      "squid/bot/submission/cog.py:393"
     ]
   },
   "command-build-category-id": {
@@ -9124,7 +9125,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:397"
+      "squid/bot/submission/cog.py:398"
     ]
   },
   "command-build-category-name": {
@@ -9133,7 +9134,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:391"
+      "squid/bot/submission/cog.py:392"
     ]
   },
   "command-build-drafts-help": {
@@ -9142,7 +9143,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:421"
+      "squid/bot/submission/cog.py:457"
     ]
   },
   "command-build-drafts-inbox-help": {
@@ -9151,7 +9152,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:425"
+      "squid/bot/submission/cog.py:461"
     ]
   },
   "command-build-drafts-inbox-name": {
@@ -9160,7 +9161,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:424"
+      "squid/bot/submission/cog.py:460"
     ]
   },
   "command-build-drafts-name": {
@@ -9169,7 +9170,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:419"
+      "squid/bot/submission/cog.py:455"
     ]
   },
   "command-build-help": {
@@ -9178,7 +9179,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:61"
+      "squid/bot/submission/cog.py:62"
     ]
   },
   "command-build-issues-help": {
@@ -9187,7 +9188,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:155"
+      "squid/bot/submission/cog.py:156"
     ]
   },
   "command-build-issues-name": {
@@ -9196,7 +9197,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:154"
+      "squid/bot/submission/cog.py:155"
     ]
   },
   "command-build-name": {
@@ -9205,7 +9206,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:60"
+      "squid/bot/submission/cog.py:61"
     ]
   },
   "command-build-report-compatibility-build": {
@@ -9268,7 +9269,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:295"
+      "squid/bot/submission/cog.py:296"
     ]
   },
   "command-build-submit-category-name": {
@@ -9277,7 +9278,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:265"
+      "squid/bot/submission/cog.py:266"
     ]
   },
   "command-build-submit-choice-category-door": {
@@ -9286,7 +9287,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:268"
+      "squid/bot/submission/cog.py:269"
     ]
   },
   "command-build-submit-choice-category-entrance": {
@@ -9295,7 +9296,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:271"
+      "squid/bot/submission/cog.py:272"
     ]
   },
   "command-build-submit-choice-category-extender": {
@@ -9304,7 +9305,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:269"
+      "squid/bot/submission/cog.py:270"
     ]
   },
   "command-build-submit-choice-category-other": {
@@ -9313,7 +9314,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:272"
+      "squid/bot/submission/cog.py:273"
     ]
   },
   "command-build-submit-choice-category-utility": {
@@ -9322,7 +9323,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:270"
+      "squid/bot/submission/cog.py:271"
     ]
   },
   "command-build-submit-choice-door-type-door": {
@@ -9331,7 +9332,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:289"
+      "squid/bot/submission/cog.py:290"
     ]
   },
   "command-build-submit-choice-door-type-skydoor": {
@@ -9340,7 +9341,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:290"
+      "squid/bot/submission/cog.py:291"
     ]
   },
   "command-build-submit-choice-door-type-trapdoor": {
@@ -9349,7 +9350,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:291"
+      "squid/bot/submission/cog.py:292"
     ]
   },
   "command-build-submit-creators-name": {
@@ -9358,7 +9359,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:301"
+      "squid/bot/submission/cog.py:302"
     ]
   },
   "command-build-submit-description-name": {
@@ -9367,7 +9368,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:329"
+      "squid/bot/submission/cog.py:330"
     ]
   },
   "command-build-submit-door-size-name": {
@@ -9376,7 +9377,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:280"
+      "squid/bot/submission/cog.py:281"
     ]
   },
   "command-build-submit-door-type-name": {
@@ -9385,7 +9386,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:286"
+      "squid/bot/submission/cog.py:287"
     ]
   },
   "command-build-submit-file-2-name": {
@@ -9394,7 +9395,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:337"
+      "squid/bot/submission/cog.py:338"
     ]
   },
   "command-build-submit-file-3-name": {
@@ -9403,7 +9404,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:341"
+      "squid/bot/submission/cog.py:342"
     ]
   },
   "command-build-submit-file-4-name": {
@@ -9412,7 +9413,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:345"
+      "squid/bot/submission/cog.py:346"
     ]
   },
   "command-build-submit-file-name": {
@@ -9421,7 +9422,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:333"
+      "squid/bot/submission/cog.py:334"
     ]
   },
   "command-build-submit-help": {
@@ -9430,7 +9431,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:260"
+      "squid/bot/submission/cog.py:261"
     ]
   },
   "command-build-submit-name": {
@@ -9439,7 +9440,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:258"
+      "squid/bot/submission/cog.py:259"
     ]
   },
   "command-build-submit-name-name": {
@@ -9448,7 +9449,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:276"
+      "squid/bot/submission/cog.py:277"
     ]
   },
   "command-build-submit-patterns-name": {
@@ -9457,7 +9458,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:315"
+      "squid/bot/submission/cog.py:316"
     ]
   },
   "command-build-submit-restrictions-name": {
@@ -9466,7 +9467,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:322"
+      "squid/bot/submission/cog.py:323"
     ]
   },
   "command-build-submit-versions-name": {
@@ -9475,7 +9476,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:308"
+      "squid/bot/submission/cog.py:309"
     ]
   },
   "command-connection-help": {
@@ -9709,7 +9710,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:208"
+      "squid/bot/submission/cog.py:209"
     ]
   },
   "command-fastest-name": {
@@ -9718,7 +9719,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:207"
+      "squid/bot/submission/cog.py:208"
     ]
   },
   "command-fastest-query-help": {
@@ -9727,7 +9728,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:213"
+      "squid/bot/submission/cog.py:214"
     ]
   },
   "command-help-command-name": {
@@ -9970,7 +9971,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:77"
+      "squid/bot/submission/cog.py:78"
     ]
   },
   "command-records-browse-help": {
@@ -9979,7 +9980,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:189"
+      "squid/bot/submission/cog.py:190"
     ]
   },
   "command-records-name": {
@@ -9988,7 +9989,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:188"
+      "squid/bot/submission/cog.py:189"
     ]
   },
   "command-records-query-name": {
@@ -9997,9 +9998,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:192",
-      "squid/bot/submission/cog.py:212",
-      "squid/bot/submission/cog.py:227"
+      "squid/bot/submission/cog.py:193",
+      "squid/bot/submission/cog.py:213",
+      "squid/bot/submission/cog.py:228"
     ]
   },
   "command-recount-context": {
@@ -10143,7 +10144,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:116"
+      "squid/bot/submission/cog.py:117"
     ]
   },
   "command-search-choice-mode-smart": {
@@ -10152,7 +10153,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:117"
+      "squid/bot/submission/cog.py:118"
     ]
   },
   "command-search-choice-scope-builds": {
@@ -10161,7 +10162,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:99"
+      "squid/bot/submission/cog.py:100"
     ]
   },
   "command-search-choice-scope-everything": {
@@ -10170,7 +10171,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:102"
+      "squid/bot/submission/cog.py:103"
     ]
   },
   "command-search-choice-scope-patterns": {
@@ -10179,7 +10180,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:100"
+      "squid/bot/submission/cog.py:101"
     ]
   },
   "command-search-choice-scope-records": {
@@ -10188,7 +10189,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:98"
+      "squid/bot/submission/cog.py:99"
     ]
   },
   "command-search-choice-scope-restrictions": {
@@ -10197,7 +10198,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:101"
+      "squid/bot/submission/cog.py:102"
     ]
   },
   "command-search-help": {
@@ -10206,7 +10207,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:84"
+      "squid/bot/submission/cog.py:85"
     ]
   },
   "command-search-mode-name": {
@@ -10215,7 +10216,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:111"
+      "squid/bot/submission/cog.py:112"
     ]
   },
   "command-search-name": {
@@ -10233,7 +10234,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:121"
+      "squid/bot/submission/cog.py:122"
     ]
   },
   "command-search-scope-name": {
@@ -10251,7 +10252,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:106"
+      "squid/bot/submission/cog.py:107"
     ]
   },
   "command-settings-help": {
@@ -10278,7 +10279,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:223"
+      "squid/bot/submission/cog.py:224"
     ]
   },
   "command-smallest-name": {
@@ -10287,7 +10288,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:222"
+      "squid/bot/submission/cog.py:223"
     ]
   },
   "command-smallest-query-help": {
@@ -10296,7 +10297,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:228"
+      "squid/bot/submission/cog.py:229"
     ]
   },
   "command-starboard-help": {
@@ -10413,7 +10414,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:128"
+      "squid/bot/version_tracking_cog.py:140"
     ]
   },
   "command-versions-name": {
@@ -10422,7 +10423,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:127"
+      "squid/bot/version_tracking_cog.py:139"
     ]
   },
   "command-vote-to-delete-name": {
@@ -12619,7 +12620,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/form.py:181"
+      "squid/bot/submission/form.py:185"
     ]
   },
   "draft-editor-use-file": {
@@ -18782,7 +18783,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:193"
+      "squid/bot/submission/cog.py:194"
     ]
   },
   "records-candidate-no-typed": {
@@ -21566,7 +21567,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:197"
+      "squid/core/submissions/application/forms.py:199"
     ]
   },
   "submissions-ai-generated-ai": {
@@ -21575,7 +21576,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:468"
+      "squid/core/submissions/application/forms.py:485"
     ]
   },
   "submissions-application-forms-build-depth": {
@@ -21584,7 +21585,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:272"
+      "squid/core/submissions/application/forms.py:274"
     ]
   },
   "submissions-application-forms-build-height": {
@@ -21593,7 +21594,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:265"
+      "squid/core/submissions/application/forms.py:267"
     ]
   },
   "submissions-application-forms-build-identity": {
@@ -21602,7 +21603,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:210"
+      "squid/core/submissions/application/forms.py:212"
     ]
   },
   "submissions-application-forms-build-width": {
@@ -21611,7 +21612,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:258"
+      "squid/core/submissions/application/forms.py:260"
     ]
   },
   "submissions-application-forms-cc": {
@@ -21620,7 +21621,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:789"
+      "squid/core/submissions/application/forms.py:806"
     ]
   },
   "submissions-application-forms-cc-by": {
@@ -21629,7 +21630,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:790"
+      "squid/core/submissions/application/forms.py:807"
     ]
   },
   "submissions-application-forms-closing-time": {
@@ -21638,7 +21639,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:593"
+      "squid/core/submissions/application/forms.py:610"
     ]
   },
   "submissions-application-forms-creators": {
@@ -21647,7 +21648,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:238"
+      "squid/core/submissions/application/forms.py:240"
     ]
   },
   "submissions-application-forms-description": {
@@ -21656,7 +21657,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:228"
+      "squid/core/submissions/application/forms.py:230"
     ]
   },
   "submissions-application-forms-display-name": {
@@ -21665,7 +21666,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:215"
+      "squid/core/submissions/application/forms.py:217"
     ]
   },
   "submissions-application-forms-door": {
@@ -21674,8 +21675,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:535",
-      "squid/core/submissions/application/forms.py:570"
+      "squid/core/submissions/application/forms.py:552",
+      "squid/core/submissions/application/forms.py:587"
     ]
   },
   "submissions-application-forms-door-geometry": {
@@ -21684,7 +21685,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:539"
+      "squid/core/submissions/application/forms.py:556"
     ]
   },
   "submissions-application-forms-door-orientation": {
@@ -21694,7 +21695,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/category_change.py:139",
-      "squid/core/submissions/application/forms.py:564"
+      "squid/core/submissions/application/forms.py:581"
     ]
   },
   "submissions-application-forms-entrance": {
@@ -21703,7 +21704,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:505"
+      "squid/core/submissions/application/forms.py:522"
     ]
   },
   "submissions-application-forms-extender": {
@@ -21712,7 +21713,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:609"
+      "squid/core/submissions/application/forms.py:626"
     ]
   },
   "submissions-application-forms-extender-movement": {
@@ -21721,7 +21722,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:613"
+      "squid/core/submissions/application/forms.py:630"
     ]
   },
   "submissions-application-forms-extension-length": {
@@ -21731,7 +21732,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/category_change.py:181",
-      "squid/core/submissions/application/forms.py:638"
+      "squid/core/submissions/application/forms.py:655"
     ]
   },
   "submissions-application-forms-extension-time": {
@@ -21740,7 +21741,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:651"
+      "squid/core/submissions/application/forms.py:668"
     ]
   },
   "submissions-application-forms-horizontal": {
@@ -21749,7 +21750,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:624"
+      "squid/core/submissions/application/forms.py:641"
     ]
   },
   "submissions-application-forms-known-patterns": {
@@ -21758,7 +21759,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:727"
+      "squid/core/submissions/application/forms.py:744"
     ]
   },
   "submissions-application-forms-known-restrictions": {
@@ -21767,7 +21768,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:328"
+      "squid/core/submissions/application/forms.py:345"
     ]
   },
   "submissions-application-forms-mechanism-patterns": {
@@ -21776,7 +21777,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:723"
+      "squid/core/submissions/application/forms.py:740"
     ]
   },
   "submissions-application-forms-movement-orientation": {
@@ -21786,7 +21787,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/category_change.py:172",
-      "squid/core/submissions/application/forms.py:617"
+      "squid/core/submissions/application/forms.py:634"
     ]
   },
   "submissions-application-forms-opening-depth": {
@@ -21795,7 +21796,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:529"
+      "squid/core/submissions/application/forms.py:546"
     ]
   },
   "submissions-application-forms-opening-height": {
@@ -21804,7 +21805,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:524"
+      "squid/core/submissions/application/forms.py:541"
     ]
   },
   "submissions-application-forms-opening-time": {
@@ -21813,7 +21814,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:585"
+      "squid/core/submissions/application/forms.py:602"
     ]
   },
   "submissions-application-forms-opening-width": {
@@ -21822,7 +21823,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:519"
+      "squid/core/submissions/application/forms.py:536"
     ]
   },
   "submissions-application-forms-origin": {
@@ -21831,7 +21832,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:195"
+      "squid/core/submissions/application/forms.py:197"
     ]
   },
   "submissions-application-forms-other": {
@@ -21840,7 +21841,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:510"
+      "squid/core/submissions/application/forms.py:527"
     ]
   },
   "submissions-application-forms-public-download": {
@@ -21849,7 +21850,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:421"
+      "squid/core/submissions/application/forms.py:438"
     ]
   },
   "submissions-application-forms-retraction-time": {
@@ -21858,7 +21859,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:655"
+      "squid/core/submissions/application/forms.py:672"
     ]
   },
   "submissions-application-forms-reviewer-only": {
@@ -21867,7 +21868,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:417"
+      "squid/core/submissions/application/forms.py:434"
     ]
   },
   "submissions-application-forms-schematic-visibility": {
@@ -21876,7 +21877,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:402"
+      "squid/core/submissions/application/forms.py:419"
     ]
   },
   "submissions-application-forms-showcase-tags": {
@@ -21885,7 +21886,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:384"
+      "squid/core/submissions/application/forms.py:401"
     ]
   },
   "submissions-application-forms-skydoor": {
@@ -21894,7 +21895,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:571"
+      "squid/core/submissions/application/forms.py:588"
     ]
   },
   "submissions-application-forms-trapdoor": {
@@ -21903,7 +21904,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:573"
+      "squid/core/submissions/application/forms.py:590"
     ]
   },
   "submissions-application-forms-utility": {
@@ -21912,7 +21913,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:500"
+      "squid/core/submissions/application/forms.py:517"
     ]
   },
   "submissions-application-forms-vertical-downward": {
@@ -21921,7 +21922,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:632"
+      "squid/core/submissions/application/forms.py:649"
     ]
   },
   "submissions-application-forms-vertical-upward": {
@@ -21930,7 +21931,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:628"
+      "squid/core/submissions/application/forms.py:645"
     ]
   },
   "submissions-attachment-upload-authority": {
@@ -22001,7 +22002,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:793"
+      "squid/core/submissions/application/forms.py:810"
     ]
   },
   "submissions-cc-by-nc-nd": {
@@ -22010,7 +22011,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:795"
+      "squid/core/submissions/application/forms.py:812"
     ]
   },
   "submissions-cc-by-nc-sa": {
@@ -22019,7 +22020,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:794"
+      "squid/core/submissions/application/forms.py:811"
     ]
   },
   "submissions-cc-by-nd": {
@@ -22028,7 +22029,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:792"
+      "squid/core/submissions/application/forms.py:809"
     ]
   },
   "submissions-cc-by-sa": {
@@ -22037,7 +22038,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:791"
+      "squid/core/submissions/application/forms.py:808"
     ]
   },
   "submissions-choice-characters-without": {
@@ -22088,7 +22089,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:405"
+      "squid/core/submissions/application/forms.py:422"
     ]
   },
   "submissions-claim-limit": {
@@ -22121,7 +22122,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:531"
+      "squid/core/submissions/application/forms.py:548"
     ]
   },
   "submissions-clear-opening-height": {
@@ -22130,7 +22131,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:526"
+      "squid/core/submissions/application/forms.py:543"
     ]
   },
   "submissions-clear-opening-width": {
@@ -22139,7 +22140,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:521"
+      "squid/core/submissions/application/forms.py:538"
     ]
   },
   "submissions-client-instance-id": {
@@ -22175,7 +22176,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:460"
+      "squid/core/submissions/application/forms.py:477"
     ]
   },
   "submissions-credit-minecraft-server": {
@@ -22184,7 +22185,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:202"
+      "squid/core/submissions/application/forms.py:204"
     ]
   },
   "submissions-credits": {
@@ -22193,7 +22194,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:236"
+      "squid/core/submissions/application/forms.py:238"
     ]
   },
   "submissions-declared-version-compatibility": {
@@ -22202,7 +22203,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:315"
+      "squid/core/submissions/application/forms.py:332"
     ]
   },
   "submissions-dimensions-versions": {
@@ -22211,7 +22212,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:254"
+      "squid/core/submissions/application/forms.py:256"
     ]
   },
   "submissions-draft-account-required": {
@@ -22434,7 +22435,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:777"
+      "squid/core/submissions/application/forms.py:794"
     ]
   },
   "submissions-exact-source-minecraft": {
@@ -22443,7 +22444,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:279"
+      "squid/core/submissions/application/forms.py:281"
     ]
   },
   "submissions-extender-length-positive": {
@@ -22461,7 +22462,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:704"
+      "squid/core/submissions/application/forms.py:721"
     ]
   },
   "submissions-field-apply": {
@@ -22612,7 +22613,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:438"
+      "squid/core/submissions/application/forms.py:455"
     ]
   },
   "submissions-invalid-draft-field-id": {
@@ -22717,7 +22718,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:208"
+      "squid/core/submissions/application/forms.py:210"
     ]
   },
   "submissions-negative": {
@@ -22801,7 +22802,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:85"
+      "squid/core/submissions/application/forms.py:86"
     ]
   },
   "submissions-optional-default-timing": {
@@ -22810,8 +22811,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:582",
-      "squid/core/submissions/application/forms.py:648"
+      "squid/core/submissions/application/forms.py:599",
+      "squid/core/submissions/application/forms.py:665"
     ]
   },
   "submissions-optional-name-shown": {
@@ -22820,7 +22821,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:217"
+      "squid/core/submissions/application/forms.py:219"
     ]
   },
   "submissions-owner-account-id": {
@@ -22865,7 +22866,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:371"
+      "squid/core/submissions/application/forms.py:388"
     ]
   },
   "submissions-propose-component-restrictions": {
@@ -22874,7 +22875,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:375"
+      "squid/core/submissions/application/forms.py:392"
     ]
   },
   "submissions-propose-missing-patterns": {
@@ -22883,7 +22884,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:736"
+      "squid/core/submissions/application/forms.py:753"
     ]
   },
   "submissions-propose-missing-restrictions": {
@@ -22892,7 +22893,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:337"
+      "squid/core/submissions/application/forms.py:354"
     ]
   },
   "submissions-propose-wiring-restrictions": {
@@ -22901,7 +22902,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:367"
+      "squid/core/submissions/application/forms.py:384"
     ]
   },
   "submissions-public-schematic-license": {
@@ -22910,7 +22911,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:427"
+      "squid/core/submissions/application/forms.py:444"
     ]
   },
   "submissions-public-schematic-rights-required": {
@@ -22946,7 +22947,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/preparation.py:46"
+      "squid/core/submissions/application/preparation.py:47"
     ]
   },
   "submissions-repeatable-field-use": {
@@ -22970,7 +22971,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:324"
+      "squid/core/submissions/application/forms.py:341"
     ]
   },
   "submissions-retry-retention-limits": {
@@ -23015,7 +23016,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:397"
+      "squid/core/submissions/application/forms.py:414"
     ]
   },
   "submissions-section-blank-title": {
@@ -23039,7 +23040,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:200"
+      "squid/core/submissions/application/forms.py:202"
     ]
   },
   "submissions-source-version-help": {
@@ -23048,7 +23049,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:282"
+      "squid/core/submissions/application/forms.py:284"
     ]
   },
   "submissions-sponsor-installation-match-required": {
@@ -23141,8 +23142,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:339",
-      "squid/core/submissions/application/forms.py:738"
+      "squid/core/submissions/application/forms.py:356",
+      "squid/core/submissions/application/forms.py:755"
     ]
   },
   "submissions-unique": {
@@ -23190,7 +23191,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:170"
+      "squid/core/submissions/application/forms.py:171"
     ]
   },
   "submissions-validated-field-not": {
@@ -23223,7 +23224,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:597"
+      "squid/core/submissions/application/forms.py:614"
     ]
   },
   "submissions-visible-opening-time": {
@@ -23232,7 +23233,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/forms.py:589"
+      "squid/core/submissions/application/forms.py:606"
     ]
   },
   "submit-another-attachment-help": {
@@ -23241,9 +23242,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:338",
-      "squid/bot/submission/cog.py:342",
-      "squid/bot/submission/cog.py:346"
+      "squid/bot/submission/cog.py:339",
+      "squid/bot/submission/cog.py:343",
+      "squid/bot/submission/cog.py:347"
     ]
   },
   "submit-attachment-types-help": {
@@ -23252,7 +23253,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:334"
+      "squid/bot/submission/cog.py:335"
     ]
   },
   "submit-author-indexing-off": {
@@ -23303,7 +23304,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:266"
+      "squid/bot/submission/cog.py:267"
     ]
   },
   "submit-comma-separated-examples-help": {
@@ -23312,7 +23313,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:323"
+      "squid/bot/submission/cog.py:324"
     ]
   },
   "submit-confirmed-version-prompt": {
@@ -23330,7 +23331,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:302"
+      "squid/bot/submission/cog.py:303"
     ]
   },
   "submit-door-dimensions-help": {
@@ -23339,7 +23340,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:281"
+      "squid/bot/submission/cog.py:282"
     ]
   },
   "submit-door-options-only": {
@@ -23376,7 +23377,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:277"
+      "squid/bot/submission/cog.py:278"
     ]
   },
   "submit-pattern-options-only": {
@@ -23394,7 +23395,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:316"
+      "squid/bot/submission/cog.py:317"
     ]
   },
   "submit-staff-notes-prompt": {
@@ -23403,7 +23404,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:330"
+      "squid/bot/submission/cog.py:331"
     ]
   },
   "suggestions-duplicate-suggestion-source": {
@@ -24459,7 +24460,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:108"
+      "squid/bot/version_tracking_cog.py:113"
     ]
   },
   "versions-breaking-release": {
@@ -24558,7 +24559,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:86"
+      "squid/bot/version_tracking_cog.py:91"
     ]
   },
   "versions-recognized-list-title": {
@@ -24567,7 +24568,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/version_tracking_cog.py:85"
+      "squid/bot/version_tracking_cog.py:90"
     ]
   },
   "versions-use-supported-minecraft": {
