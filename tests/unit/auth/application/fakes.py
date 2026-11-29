@@ -4,6 +4,7 @@ The Bedrock provider exercises provider selection without an external OAuth serv
 or a test-only member in the production identity enum.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import override
 from uuid import UUID
@@ -14,7 +15,7 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityDetails, IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account, MergeTicket
 from squid.core.auth.domain.sessions import WebSessionIdentity
-from squid.core.auth.models.sessions import OAuthState
+from squid.core.auth.models.sessions import OAuthState, WebSession
 
 HOLDER_PUBLIC_ID = UUID("44444444-4444-4444-8444-444444444444")
 
@@ -95,6 +96,16 @@ class SessionRepository:
         del now
         if token_hash == self.token_hash:
             self.token_hash = None
+
+    # Listing and signing out sessions are covered against PostgreSQL.
+    async def list_active(self, account_id: int, *, now: Instant) -> Sequence[WebSession]:
+        raise NotImplementedError
+
+    async def revoke_owned(self, account_id: int, *, now: Instant, session_id: UUID) -> bool:
+        raise NotImplementedError
+
+    async def revoke_others(self, account_id: int, *, now: Instant, keep_session_id: UUID) -> int:
+        raise NotImplementedError
 
 
 class FakeXboxOAuthProvider:

@@ -31,6 +31,7 @@ ERASED_REFERENCES = (
     AccountReference("account_profiles", "account_id"),
     AccountReference("account_identities", "account_id"),
     AccountReference("account_merge_tickets", "account_id"),
+    AccountReference("account_merge_tickets", "offered_to_account_id"),
     AccountReference("catalogue_preferences", "account_id"),
     AccountReference("creator_alias_claims", "account_id"),
     AccountReference("web_sessions", "account_id"),
