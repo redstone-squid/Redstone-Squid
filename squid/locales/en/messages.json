@@ -15428,7 +15428,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:86"
+      "squid/core/media/domain/models.py:89"
     ]
   },
   "media-file-processing-failed": {
@@ -15515,7 +15515,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:62"
+      "squid/core/media/domain/models.py:65"
     ]
   },
   "media-media-changed-submission": {
@@ -15542,7 +15542,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:122"
+      "squid/core/media/domain/models.py:125"
     ]
   },
   "media-media-draft-upload": {
@@ -15560,7 +15560,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:128"
+      "squid/core/media/domain/models.py:131"
     ]
   },
   "media-media-frame-count": {
@@ -15569,7 +15569,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:131"
+      "squid/core/media/domain/models.py:134"
     ]
   },
   "media-media-frame-rate": {
@@ -15578,7 +15578,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:125"
+      "squid/core/media/domain/models.py:128"
     ]
   },
   "media-media-job-claim": {
@@ -15758,7 +15758,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:172"
+      "squid/core/media/domain/models.py:175"
     ]
   },
   "media-normalized-artifact-sha": {
@@ -15767,7 +15767,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:175"
+      "squid/core/media/domain/models.py:178"
     ]
   },
   "media-normalized-images-png": {
@@ -15776,7 +15776,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:205"
+      "squid/core/media/domain/models.py:208"
     ]
   },
   "media-normalized-media-object": {
@@ -15794,7 +15794,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:193"
+      "squid/core/media/domain/models.py:196"
     ]
   },
   "media-normalized-object-unconfirmed": {
@@ -15812,7 +15812,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:199"
+      "squid/core/media/domain/models.py:202"
     ]
   },
   "media-normalized-videos-poster": {
@@ -15821,7 +15821,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:196"
+      "squid/core/media/domain/models.py:199"
     ]
   },
   "media-queued-raw-media": {
@@ -15857,7 +15857,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:202"
+      "squid/core/media/domain/models.py:205"
     ]
   },
   "media-reports-not-pixel": {
@@ -15902,7 +15902,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/domain/models.py:212"
+      "squid/core/media/domain/models.py:215"
     ]
   },
   "media-video-requires-poster": {

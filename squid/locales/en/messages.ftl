@@ -4709,7 +4709,7 @@ media-errors-reload-the-draft-and-choose-one-of = Reload the draft and choose on
 # squid/core/media/errors.py:78
 media-errors-reload-the-draft-before-trying-again = Reload the draft before trying again.
 
-# squid/core/media/domain/models.py:86
+# squid/core/media/domain/models.py:89
 media-every-media-limit = Every media limit must be positive.
 
 # squid/core/media/errors.py:163
@@ -4736,7 +4736,7 @@ media-media-artifact-dimensions = Media artifact dimensions must be positive.
 # squid/core/media/application/jobs.py:362
 media-media-attempts-positive = Media processing attempts must be positive.
 
-# squid/core/media/domain/models.py:62
+# squid/core/media/domain/models.py:65
 media-media-batch-totals = Media batch totals cannot be negative.
 
 # squid/core/media/errors.py:73
@@ -4745,19 +4745,19 @@ media-media-changed-submission = Media cannot be changed while this submission d
 # squid/core/media/application/jobs.py:1028
 media-media-content-types = Media content types must be 1-255 printable characters without surrounding whitespace.
 
-# squid/core/media/domain/models.py:122
+# squid/core/media/domain/models.py:125
 media-media-dimensions-positive = Media dimensions must be positive.
 
 # squid/core/media/application/jobs.py:93
 media-media-draft-upload = Media draft upload authorization is invalid.
 
-# squid/core/media/domain/models.py:128
+# squid/core/media/domain/models.py:131
 media-media-duration-negative = Media duration cannot be negative.
 
-# squid/core/media/domain/models.py:131
+# squid/core/media/domain/models.py:134
 media-media-frame-count = Media frame count cannot be negative.
 
-# squid/core/media/domain/models.py:125
+# squid/core/media/domain/models.py:128
 media-media-frame-rate = Media frame rate must be non-negative with a positive denominator.
 
 # squid/core/media/application/jobs.py:520
@@ -4808,28 +4808,28 @@ media-media-uploads-empty = Media uploads cannot be empty.
 # squid/core/media/application/jobs.py:913
 media-media-uploads-staged = Media uploads must be staged as regular files.
 
-# squid/core/media/domain/models.py:172
+# squid/core/media/domain/models.py:175
 media-normalized-artifact-dimensions = Normalized artifact dimensions and size are invalid.
 
-# squid/core/media/domain/models.py:175
+# squid/core/media/domain/models.py:178
 media-normalized-artifact-sha = Normalized artifact SHA-256 must be lowercase hexadecimal.
 
-# squid/core/media/domain/models.py:205
+# squid/core/media/domain/models.py:208
 media-normalized-images-png = Processed images must use a supported raster format.
 
 # squid/core/media/errors.py:269
 media-normalized-media-object = A normalized media object is being cleaned up.
 
-# squid/core/media/domain/models.py:193
+# squid/core/media/domain/models.py:196
 media-normalized-media-source = Normalized media source size cannot be negative.
 
 # squid/core/media/errors.py:260
 media-normalized-object-unconfirmed = Object storage did not confirm a normalized media artifact.
 
-# squid/core/media/domain/models.py:199
+# squid/core/media/domain/models.py:202
 media-normalized-video-poster = A normalized video must have a poster artifact.
 
-# squid/core/media/domain/models.py:196
+# squid/core/media/domain/models.py:199
 media-normalized-videos-poster = Only normalized videos have a poster artifact.
 
 # squid/core/media/errors.py:253
@@ -4841,7 +4841,7 @@ media-reload-draft-upload = Reload the draft and upload the attachment again.
 # squid/core/media/errors.py:103
 media-reload-uploading-attachment = Reload your drafts before uploading the attachment again.
 
-# squid/core/media/domain/models.py:202
+# squid/core/media/domain/models.py:205
 media-report-actions-duplicate = Normalization report actions cannot contain duplicates.
 
 # squid/core/media/application/jobs.py:192
@@ -4856,7 +4856,7 @@ media-submission-draft-changed = The submission draft changed while its attachme
 # squid/core/media/errors.py:100
 media-submission-draft-not-found = Submission draft not found.
 
-# squid/core/media/domain/models.py:212
+# squid/core/media/domain/models.py:215
 media-video-format-unsupported = Processed videos must contain a supported video and JPEG thumbnail.
 
 # squid/core/media/application/commands.py:37
