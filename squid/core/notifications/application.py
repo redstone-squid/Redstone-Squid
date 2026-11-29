@@ -50,7 +50,7 @@ class FollowedSubject:
         """The site path of the followed creator or record."""
         match self.subscription.kind:
             case SubscriptionKind.CREATOR if self.label is not None:
-                return f"/accounts/{self.subscription.creator_id}"
+                return f"/creators/{self.subscription.creator_id}"
             case SubscriptionKind.RECORD:
                 return f"/records/{self.subscription.record_id}"
             case _:

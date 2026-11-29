@@ -431,6 +431,8 @@ async function routeRequest(request: Request): Promise<Response> {
     records_ever: 0,
     collaborators: [],
   };
+  if (url.pathname === "/v1/creator-aliases/lookup" && url.searchParams.get("name") === "SB")
+    return json({ id: 12, name: "SB" });
   // Space Builder's credits all belong to the fixture account; CircuitSage's belong to nobody.
   if (url.pathname === "/v1/creator-aliases/summary") {
     const name = url.searchParams.get("name")?.toLowerCase();
@@ -445,7 +447,29 @@ async function routeRequest(request: Request): Promise<Response> {
         name: "Space Builder",
         stats: { ...stats, collaborators: [] },
         account_id: profileId,
+        owners: [
+          { account_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
+        ],
         unlinked_credits: [],
+        viewer,
+      });
+    // Shared: the fixture account owns one build under the name, and nobody owns the other.
+    if (name === "copper")
+      return json({
+        id: 11,
+        name: "Copper",
+        stats: { ...stats, build_count: 2 },
+        account_id: null,
+        owners: [
+          { account_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
+        ],
+        unlinked_credits: [
+          {
+            credit_id: "00000000-0000-4000-8000-000000000018",
+            role: "creator",
+            build: { id: builds[0].id, catalogue_name: builds[0].catalogue_name },
+          },
+        ],
         viewer,
       });
     if (name === "circuitsage")
@@ -454,6 +478,7 @@ async function routeRequest(request: Request): Promise<Response> {
         name: "CircuitSage",
         stats,
         account_id: null,
+        owners: [],
         unlinked_credits: [
           {
             credit_id: creditId,
@@ -480,6 +505,7 @@ async function routeRequest(request: Request): Promise<Response> {
       aliases: [
         { name: "Space Builder", build_count: 1 },
         { name: "SB", build_count: 1 },
+        { name: "Copper", build_count: 1 },
       ],
       viewer:
         session(request).user === null
@@ -531,6 +557,9 @@ async function routeRequest(request: Request): Promise<Response> {
     creatorFollows.delete(user);
     return new Response(null, { status: 204 });
   }
+  // The fixture account has no builds credited as SB.
+  if (url.pathname === "/v1/builds" && url.searchParams.get("creator_name_id") === "12")
+    return json({ items: [], total: 0, prev: null, next: null });
   if (
     url.pathname === "/v1/builds" &&
     (url.searchParams.has("creator_name_id") || url.searchParams.has("account_id"))
@@ -630,16 +659,10 @@ async function routeRequest(request: Request): Promise<Response> {
     request.method === "POST" &&
     csrfMatches(request)
   ) {
-    const body: unknown = await request.json();
-    if (
-      typeof body === "object" &&
-      body !== null &&
-      "credit_ids" in body &&
-      Array.isArray(body.credit_ids) &&
-      body.credit_ids.includes(creditId)
-    ) {
-      const user = cookie(request, "__Host-squid_session");
-      if (user !== undefined) claimed.add(user);
+    const user = cookie(request, "__Host-squid_session");
+    // A claim covers the whole name; asking twice has nothing left to claim.
+    if (user !== undefined && !claimed.has(user)) {
+      claimed.add(user);
       return json(
         {
           id: 1,

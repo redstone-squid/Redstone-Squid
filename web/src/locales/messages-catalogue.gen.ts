@@ -397,15 +397,27 @@ export function storyBuildsAndRecords(locale: Locale = getLocale()): string {
   }
 }
 
-/** Claiming credits */
-export function storyClaimingCredits(locale: Locale = getLocale()): string {
+/** Claiming the name */
+export function storyClaimingName(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Claiming credits";
+      return "Claiming the name";
     case "zh-CN":
       return "认领署名";
     case "en-XA":
-      return "[" + "Çļåîɱîñĝ çŕéđîţš" + "·······]";
+      return "[" + "Çļåîɱîñĝ ţĥé ñåɱé" + "·······]";
+  }
+}
+
+/** Shared by two creators */
+export function storySharedName(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shared by two creators";
+    case "zh-CN":
+      return "两位创作者共用";
+    case "en-XA":
+      return "[" + "Šĥåŕéđ ƀý ţŵö çŕéåţöŕš" + "·········]";
   }
 }
 

@@ -409,7 +409,29 @@ export function creatorFixtures() {
     stats,
     name,
     signedIn: { ...name, viewer: { pending_credit_ids: [] } },
-    pending: { ...name, viewer: { pending_credit_ids: ["c1"] } },
+    pending: {
+      ...name,
+      viewer: { pending_credit_ids: name.unlinked_credits.map((c) => c.credit_id) },
+    },
+    // Two people credited as CircuitSage, and one build nobody has claimed.
+    shared: {
+      ...name,
+      owners: [
+        {
+          account_id: "00000000-0000-4000-8000-000000000001",
+          name: "Sage",
+          avatar_url: null,
+          build_count: 1,
+        },
+        {
+          account_id: "00000000-0000-4000-8000-000000000002",
+          name: "Circuit",
+          avatar_url: null,
+          build_count: 1,
+        },
+      ],
+      unlinked_credits: name.unlinked_credits.slice(1, 2),
+    },
     newcomer,
   };
 }

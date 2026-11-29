@@ -31,7 +31,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Needs:*
   - Autocomplete while typing (JS). A rejected query shows its message under the box, marked at `context.position`, with each suggestion as a link that applies it.
   - Chips come from `filters`; each links to its `without` query.
-  - The all scope groups by build (`group_by_build`): a build and its matching records are one card ("Holds 3 matching records"). Tag and creator hits are a "Did you mean" row linking to P12 and P17, not a tab: they are lookups, not results.
+  - The all scope groups by build (`group_by_build`): a build and its matching records are one card ("Holds 3 matching records"). Tag and creator hits are a "Did you mean" row linking to P12 and the creator's page, not a tab: they are lookups, not results.
   - A curated panel, not one control per field; rare fields are what the query language is for. Records: kind, criterion, version scope (all-time default), restrictions and types, door size. Controls write query clauses.
   - Sort: relevance when the query has free text, otherwise newest, plus the scope's sortable fields.
   - Records: a table with `metric` columns and the title pinned. No column hiding.
@@ -149,26 +149,28 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Actions:* search with this tag (primary); follow new records with it (not for showcase tags, which define no record). Staff: add a restriction alias (item 23).
 - *Data:* items 11, 21, 22, 59.
 
-**P13. Creator `/accounts/[id]?view=&page=`**
+Creator pages are about people. A creator is a person with an account, or a name on builds that nobody has claimed yet; both live at `/creators/[key]`, by public account ID or by credited name. "Account" appears only in sign-in and settings.
+
+**P13. Creator `/creators/[id]?view=&page=&name=`**
 - *Goal:* see what a person has built and what records they hold, and follow them.
 - *Layout:*
   1. Identity: the avatar, name, pronouns and "Joined *month year*", actions at the right, then `RelatedLinks` for builds, records held and past records, which jump to the sections below.
   2. A sidebar beside the lists on wide screens, right after the identity on phones:
-     - About: bio, links, linked Discord and Minecraft names, and "Also credited as" links to P17 for names that differ from the display name. Left out when empty.
+     - About: bio, links, linked Discord and Minecraft names, and "Also credited as" names that differ from the display name. Each name narrows the builds to it (`name=`). Left out when empty.
      - Activity: first build, busiest year and records ever held, the facts the counts don't give.
-     - Frequent collaborators: up to six creators credited on the same builds, with the shared build count, linking to their P13 or P17 (item 84).
+     - Frequent collaborators: up to six creators credited on the same builds, with the shared build count (item 84).
   3. Records held as compact cards (the record's two-line name), six at most, the rest behind a "Show N more" disclosure. A line under them counts records held in the past.
-  4. Builds, newest first: on the first page a builds-per-year chart (chart 5) with quiet years as zeros, then cards with a table toggle (`view=table`) and numbered pages.
-- *States:* a hidden profile exposes only its ID, so the page says the profile is hidden and shows no counts or builds; credits keep the printed name. A merged account redirects to the account it merged into. Hidden profiles and later pages are `noindex`.
+  4. Builds, newest first: on the first unfiltered page a builds-per-year chart (chart 5) with quiet years as zeros, then cards with a table toggle (`view=table`) and numbered pages. With `name=`, an active-filter chip says "Credited as *name*" and removes it; a name the creator isn't credited as is a 404.
+- *States:* a hidden profile exposes only its ID, so the page says the profile is hidden and shows no counts or builds; credits keep the printed name. A merged account redirects to the account it merged into. Hidden profiles and any query are `noindex`.
 - *Actions:* follow or unfollow (primary; anonymous visitors get a sign-in link), or "Edit profile" for the owner, linking to A2. Staff: "Clear profile" (X5). Each is a POST form to this page, so none needs JavaScript.
-- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
+- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=&creator_name_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
 
 **P17. Credited name `/creators/[name]?view=&page=&claim=`**
-- *Goal:* see the builds credited under a name, and claim them if they are yours.
-- Credits with no visible account link here. Once one visible account owns every credit under the name, the page redirects (302, since claims can change it) to that account's P13. Another spelling of the name redirects to the credited one. Accounts are followed, not names, so there is no follow.
-- *Layout:* P13's body with "Credited name" in place of the profile details and no About: counts, the sidebar's Activity and collaborators, records held, then builds.
-- *Actions:* "Is this you?" (primary while credits remain that nobody owns or the viewer has not asked for; anonymous visitors go to sign-in and come back to the checklist). It opens `claim=1`, a checklist of the unowned credits above the records, explaining that a moderator reviews each claim and later builds under the name are not included. Submitting with nothing chosen returns 422 with the error. Afterwards the header says how many credits await review, and those stay checked and disabled.
-- *Data:* `creator-aliases/summary` (`account_id`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=`, claims (items 24–26).
+- *Goal:* see the builds credited under a name no single person owns, and claim it if it is yours.
+- Once one visible creator owns every credit, the name redirects (302, since claims can change it) to their P13 with `name=`. Another spelling redirects to the credited one. Names are not followed.
+- *Layout:* P13's body with no About. The header says "Unclaimed name" when nobody owns any credit, otherwise "Credited name". When some credits have owners, "Creators credited as *name*" opens the content column: each owner with their build count, linking to their P13 with `name=`, then how many builds nobody has claimed.
+- *Actions:* "Is this you?" (primary while credits remain that nobody owns or the viewer has asked for; anonymous visitors go to sign-in and come back to the confirmation). It opens `claim=1`: "Claim *name*?", saying a moderator checks each claim and later builds under the name aren't included, with "Send claim" and "Cancel". The claim covers every credit under the name the viewer doesn't own; picking credits is the moderator's job (X4). Afterwards the header says the claim awaits review and links to Credits.
+- *Data:* `creator-aliases/summary` (`account_id`, `owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=`, claims (items 24–26).
 
 **P14. Content pages: `/about`, `/rules`, `/privacy`, `/terms`**
 - `/about`: what Squid is, how records work, the four ways to submit (web, Discord bot, CLI, Minecraft plugin) and the community. The plugin part lists servers with a public profile (name, copyable address, description, website), only when any exist; S1's plugin hint links there (item 49). This replaces a sponsors page, which an unlaunched site would leave empty.

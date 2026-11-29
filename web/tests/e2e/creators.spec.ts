@@ -3,9 +3,9 @@ import { signInAs } from "@tests/support/session";
 import { expect, test } from "@tests/support/test";
 
 // Fixture accounts in tests/fixtures/api.ts.
-const creator = "/accounts/00000000-0000-4000-8000-000000000007";
-const hidden = "/accounts/00000000-0000-4000-8000-000000000008";
-const merged = "/accounts/00000000-0000-4000-8000-000000000009";
+const creator = "/creators/00000000-0000-4000-8000-000000000007";
+const hidden = "/creators/00000000-0000-4000-8000-000000000008";
+const merged = "/creators/00000000-0000-4000-8000-000000000009";
 
 test("introduces a creator, then their records and builds", async ({ page }) => {
   await page.goto(creator);
@@ -18,9 +18,12 @@ test("introduces a creator, then their records and builds", async ({ page }) => 
     counts.getByRole("link", { name: `${m.creatorRelatedPast("en")} 2` }),
   ).toHaveAttribute("href", "#records-past");
 
-  // The display name is not repeated as another credited name.
+  // Other credited names narrow this page's builds; the display name is not repeated.
   const about = main.getByRole("region", { name: m.creatorAbout("en") });
-  await expect(about.getByRole("link", { name: "SB" })).toHaveAttribute("href", "/creators/SB");
+  await expect(about.getByRole("link", { name: "SB" })).toHaveAttribute(
+    "href",
+    `${creator}?name=SB#builds`,
+  );
   await expect(about.getByRole("link", { name: "Space Builder" })).toHaveCount(0);
 
   const records = main.getByRole("region", { name: m.creatorRecordsHeld("en") });
@@ -35,7 +38,7 @@ test("introduces a creator, then their records and builds", async ({ page }) => 
     records.getByRole("link", { name: /Fastest Smallest/ }).filter({ visible: true }),
   ).toHaveCount(8);
 
-  // Unlinked names open their credited-name page; linked people open their account.
+  // Unclaimed names open the name's page; people open theirs.
   const collaborators = main.getByRole("region", { name: m.creatorCollaborators("en") });
   await expect(collaborators.getByRole("link", { name: "CircuitSage" })).toHaveAttribute(
     "href",
@@ -43,7 +46,7 @@ test("introduces a creator, then their records and builds", async ({ page }) => 
   );
   await expect(collaborators.getByRole("link", { name: "Copper Fan" })).toHaveAttribute(
     "href",
-    "/accounts/00000000-0000-4000-8000-000000000010",
+    "/creators/00000000-0000-4000-8000-000000000010",
   );
   await expect(collaborators.getByText(m.creatorSharedBuilds({ count: 3 }, "en"))).toBeVisible();
 
@@ -98,11 +101,26 @@ test("redirects a merged account to the account it joined", async ({ request }) 
   expect(response.headers().location).toBe(`/zh-cn${creator}?view=table`);
 });
 
+test("narrows a creator's builds to one name they are credited as", async ({ page, request }) => {
+  await page.goto(`${creator}?name=SB`);
+  const builds = page.getByRole("region", { name: m.navBuilds("en") });
+  await expect(builds.getByText(m.creatorNameFilter({ name: "SB" }, "en"))).toBeVisible();
+  await expect(builds.getByText(m.creatorAccountBuildsEmpty("en"))).toBeVisible();
+  await expect(builds.getByRole("link", { name: m.creatorNameFilterClear("en") })).toHaveAttribute(
+    "href",
+    `${creator}#builds`,
+  );
+  await expect(page).toPassAxe();
+
+  // A name the creator isn't credited as is not a page.
+  expect((await request.get(`${creator}?name=CircuitSage`)).status()).toBe(404);
+});
+
 test.describe("credited names", () => {
-  test("hands a name over to the account that owns all its credits", async ({ request }) => {
+  test("hands a name over to the creator who owns all its credits", async ({ request }) => {
     const response = await request.get("/zh-cn/creators/Space%20Builder", { maxRedirects: 0 });
     expect(response.status()).toBe(302);
-    expect(response.headers().location).toBe(`/zh-cn${creator}`);
+    expect(response.headers().location).toBe(`/zh-cn${creator}?name=Space+Builder#builds`);
     // Claims can change who owns the name, so no cache may keep the redirect.
     expect(response.headers()["cache-control"]).toContain("no-store");
   });
@@ -113,11 +131,12 @@ test.describe("credited names", () => {
     expect(response.headers().location).toBe("/creators/CircuitSage?view=table");
   });
 
-  test("asks anonymous visitors to sign in before claiming", async ({ page }) => {
+  test("marks an unclaimed name and asks anonymous visitors to sign in", async ({ page }) => {
     await page.goto("/creators/CircuitSage");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: "CircuitSage" })).toBeVisible();
-    // Names are not followed; accounts are.
+    await expect(main.getByText(m.creditedNameUnclaimed("en"))).toBeVisible();
+    // Names are not followed; people are.
     await expect(main.getByRole("link", { name: m.creatorFollow("en") })).toHaveCount(0);
     await expect(main.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveAttribute(
       "href",
@@ -125,42 +144,45 @@ test.describe("credited names", () => {
     );
     await expect(page).toPassAxe();
   });
+
+  test("lists the creators sharing a name", async ({ page }) => {
+    await page.goto("/creators/Copper");
+    const owners = page.getByRole("region", {
+      name: m.creditedNameOwners({ name: "Copper" }, "en"),
+    });
+    await expect(owners.getByRole("link", { name: "Space Builder" })).toHaveAttribute(
+      "href",
+      `${creator}?name=Copper#builds`,
+    );
+    await expect(owners.getByText(m.creditedNameUnowned({ count: 1 }, "en"))).toBeVisible();
+    await expect(page.getByText(m.creditedNameUnclaimed("en"))).toHaveCount(0);
+    await expect(page).toPassAxe();
+  });
 });
 
-test("opens the claim checklist for a signed-in visitor", async ({ context, page }) => {
+test("asks a signed-in visitor to confirm the claim", async ({ context, page }) => {
   await signInAs(context, "member");
   await page.goto("/creators/CircuitSage?claim=1");
-  const claim = page.getByRole("region", { name: m.creatorClaimTitle("en") });
-  await expect(claim.getByRole("checkbox")).not.toBeChecked();
-  await expect(page).toPassAxe();
-});
-
-test("sends an empty claim back with its error", async ({ request }) => {
-  const response = await request.post("/creators/CircuitSage?claim=1", {
-    headers: { Cookie: "__Host-squid_session=member; squid_csrf=fixture-csrf" },
-    form: { action: "claim" },
+  const claim = page.getByRole("region", {
+    name: m.creatorClaimTitle({ name: "CircuitSage" }, "en"),
   });
-  expect(response.status()).toBe(422);
-  expect(await response.text()).toContain(m.creditedNameClaimNone("en"));
+  await expect(claim.getByRole("button", { name: m.creatorClaimSubmit("en") })).toBeVisible();
+  await expect(page).toPassAxe();
 });
 
 test.describe("claiming a credited name with JavaScript disabled", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("requests the chosen credits and shows the claim as pending", async ({ context, page }) => {
+  test("claims the whole name and shows the claim as pending", async ({ context, page }) => {
     await signInAs(context, "member");
     await page.goto("/creators/CircuitSage");
     await page.getByRole("link", { name: m.creditedNameClaim("en") }).click();
     await expect(page).toHaveURL("/creators/CircuitSage?claim=1#claim");
 
-    await page
-      .getByRole("region", { name: m.creatorClaimTitle("en") })
-      .getByRole("checkbox")
-      .check();
     await page.getByRole("button", { name: m.creatorClaimSubmit("en") }).click();
     // The browser keeps the form's #claim through the redirect; the form itself is gone.
     await expect(page).toHaveURL(/\/creators\/CircuitSage(#claim)?$/);
-    await expect(page.getByText(m.creditedNamePending({ count: 1 }, "en"))).toBeVisible();
+    await expect(page.getByText(m.creditedNamePending("en"))).toBeVisible();
     // Every unowned credit is now asked for, so there is nothing left to claim.
     await expect(page.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
   });

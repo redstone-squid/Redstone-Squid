@@ -379,7 +379,6 @@
       pagination={{}}
       signInHref="#creditedname"
       {claiming}
-      claimError={null}
     />
   </div>
 {/snippet}
@@ -390,8 +389,9 @@
   description={m.storyCreditednameDescription()}
 >
   <Variant label={m.storyBuildsAndRecords()}>{@render creditedName(creator.name)}</Variant>
-  <Variant label={m.storyClaimingCredits()}>{@render creditedName(creator.signedIn, true)}</Variant>
+  <Variant label={m.storyClaimingName()}>{@render creditedName(creator.signedIn, true)}</Variant>
   <Variant label={m.storyClaimPending()}>{@render creditedName(creator.pending)}</Variant>
+  <Variant label={m.storySharedName()}>{@render creditedName(creator.shared)}</Variant>
   <Variant label={m.storyNewCreator()}>{@render creditedName(creator.newcomer)}</Variant>
 </Story>
 

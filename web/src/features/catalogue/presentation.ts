@@ -78,13 +78,9 @@ export function recordPath(record: RecordLink): string {
 
 export const recordHref = (record: RecordLink): string => localizePath(recordPath(record));
 
-/** A creator's account when they claimed one, otherwise the page for the credited name. */
+/** The creator's page: by account once someone owns the credit, otherwise by the credited name. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>
-  localizePath(
-    creator.account_id === null
-      ? `/creators/${encodeURIComponent(creator.name)}`
-      : `/accounts/${creator.account_id}`,
-  );
+  localizePath(`/creators/${creator.account_id ?? encodeURIComponent(creator.name)}`);
 
 /**
  * The preview URL when it is safe to show: HTTPS or same-origin. The API should never send

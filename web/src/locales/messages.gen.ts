@@ -857,27 +857,15 @@ export function buildHoldsRecords(args: { count: number }, locale: Locale = getL
   }
 }
 
-/** Select the build credits you want to claim */
-export function creatorClaimSelect(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Select the build credits you want to claim";
-    case "zh-CN":
-      return "选择要认领的作品署名";
-    case "en-XA":
-      return "[" + "Šéļéçţ ţĥé ƀûîļđ çŕéđîţš ýöû ŵåñţ ţö çļåîɱ" + "·················]";
-  }
-}
-
-/** Request credit */
+/** Send claim */
 export function creatorClaimSubmit(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Request credit";
+      return "Send claim";
     case "zh-CN":
-      return "申请认领";
+      return "提交认领";
     case "en-XA":
-      return "[" + "Ŕéǫûéšţ çŕéđîţ" + "······]";
+      return "[" + "Šéñđ çļåîɱ" + "····]";
   }
 }
 
@@ -7665,64 +7653,30 @@ export function creditedNameClaimCancel(locale: Locale = getLocale()): string {
   }
 }
 
-/** Choose at least one credit. */
-export function creditedNameClaimNone(locale: Locale = getLocale()): string {
+/** Your claim to this name is awaiting review */
+export function creditedNamePending(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Choose at least one credit.";
+      return "Your claim to this name is awaiting review";
     case "zh-CN":
-      return "请至少选择一项署名。";
+      return "你对这个署名的认领正在等待审核";
     case "en-XA":
-      return "[" + "Çĥööšé åţ ļéåšţ öñé çŕéđîţ." + "···········]";
+      return "[" + "Ýöûŕ çļåîɱ ţö ţĥîš ñåɱé îš åŵåîţîñĝ ŕéṽîéŵ" + "·················]";
   }
 }
 
-/** { $count -> [one] Your claim for 1 credit is awaiting review *[other] Your claim for { $count } credits is awaiting review } */
-export function creditedNamePending(args: { count: number }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "Your claim for 1 credit is awaiting review",
-          other:
-            "Your claim for " + formatNumber(locale, args.count) + " credits is awaiting review",
-        },
-        "other",
-      );
-    case "zh-CN":
-      return "你认领的 " + formatNumber(locale, args.count) + " 项署名正在等待审核";
-    case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Ýöûŕ çļåîɱ ƒöŕ 1 çŕéđîţ îš åŵåîţîñĝ ŕéṽîéŵ",
-            other:
-              "Ýöûŕ çļåîɱ ƒöŕ " + formatNumber(locale, args.count) + " çŕéđîţš îš åŵåîţîñĝ ŕéṽîéŵ",
-          },
-          "other",
-        ) +
-        "·················]"
-      );
-  }
-}
-
-/** A moderator will link the credits to your account once they confirm it. */
+/** Once a moderator approves it, these builds show on your profile. */
 export function creditedNamePendingDetail(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "A moderator will link the credits to your account once they confirm it.";
+      return "Once a moderator approves it, these builds show on your profile.";
     case "zh-CN":
-      return "管理员确认后，这些署名会关联到你的账号。";
+      return "管理员批准后，这些作品会显示在你的主页上。";
     case "en-XA":
       return (
         "[" +
-        "Å ɱöđéŕåţöŕ ŵîļļ ļîñķ ţĥé çŕéđîţš ţö ýöûŕ åççöûñţ öñçé ţĥéý çöñƒîŕɱ îţ." +
-        "·····························]"
+        "Öñçé å ɱöđéŕåţöŕ åþþŕöṽéš îţ, ţĥéšé ƀûîļđš šĥöŵ öñ ýöûŕ þŕöƒîļé." +
+        "··························]"
       );
   }
 }
@@ -7799,30 +7753,46 @@ export function creatorYear(locale: Locale = getLocale()): string {
   }
 }
 
-/** Claim these credits */
-export function creatorClaimTitle(locale: Locale = getLocale()): string {
+/** Claim { $name }? */
+export function creatorClaimTitle(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return "Claim these credits";
+      return "Claim " + formatValue(locale, args.name) + "?";
     case "zh-CN":
-      return "认领署名";
+      return "认领 " + formatValue(locale, args.name) + "？";
     case "en-XA":
-      return "[" + "Çļåîɱ ţĥéšé çŕéđîţš" + "········]";
+      return "[" + "Çļåîɱ " + formatValue(locale, args.name) + "?" + "···]";
   }
 }
 
-/** Choose the credits that are yours. A moderator reviews each claim, and builds credited to this name later are not included. */
-export function creatorClaimDescription(locale: Locale = getLocale()): string {
+/** A moderator checks each claim. Once they approve it, builds credited to { $name } show on your profile. Builds credited to the name later aren’t included. */
+export function creatorClaimDescription(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return "Choose the credits that are yours. A moderator reviews each claim, and builds credited to this name later are not included.";
+      return (
+        "A moderator checks each claim. Once they approve it, builds credited to " +
+        formatValue(locale, args.name) +
+        " show on your profile. Builds credited to the name later aren’t included."
+      );
     case "zh-CN":
-      return "请选择属于你的署名。每项申请都会由管理员审核，之后以此署名提交的作品不在其中。";
+      return (
+        "每项认领都由管理员审核。批准后，署名为 " +
+        formatValue(locale, args.name) +
+        " 的作品会显示在你的主页上。之后以此署名提交的作品不包括在内。"
+      );
     case "en-XA":
       return (
         "[" +
-        "Çĥööšé ţĥé çŕéđîţš ţĥåţ åŕé ýöûŕš. Å ɱöđéŕåţöŕ ŕéṽîéŵš éåçĥ çļåîɱ, åñđ ƀûîļđš çŕéđîţéđ ţö ţĥîš ñåɱé ļåţéŕ åŕé ñöţ îñçļûđéđ." +
-        "··················································]"
+        "Å ɱöđéŕåţöŕ çĥéçķš éåçĥ çļåîɱ. Öñçé ţĥéý åþþŕöṽé îţ, ƀûîļđš çŕéđîţéđ ţö " +
+        formatValue(locale, args.name) +
+        " šĥöŵ öñ ýöûŕ þŕöƒîļé. Ɓûîļđš çŕéđîţéđ ţö ţĥé ñåɱé ļåţéŕ åŕéñ’ţ îñçļûđéđ." +
+        "··························································]"
       );
   }
 }
@@ -8526,5 +8496,147 @@ export function submissionRecordsTiesDescription(locale: Locale = getLocale()): 
         "Îţ ɱåţçĥéš ţĥé ŕéçöŕđ öñ éṽéŕý ɱéåšûŕé ƀûţ ŵåš çöɱþļéţéđ ļåţéŕ, šö ţĥé ŕéçöŕđ šţåñđš." +
         "··································]"
       );
+  }
+}
+
+/** Unclaimed name */
+export function creditedNameUnclaimed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unclaimed name";
+    case "zh-CN":
+      return "未认领的署名";
+    case "en-XA":
+      return "[" + "Ûñçļåîɱéđ ñåɱé" + "······]";
+  }
+}
+
+/** Creators credited as { $name } */
+export function creditedNameOwners(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Creators credited as " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "署名为 " + formatValue(locale, args.name) + " 的创作者";
+    case "en-XA":
+      return "[" + "Çŕéåţöŕš çŕéđîţéđ åš " + formatValue(locale, args.name) + "·········]";
+  }
+}
+
+/** { $count -> [one] 1 build *[other] { $count } builds } */
+export function creditedNameOwnerBuilds(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "1 build", other: formatNumber(locale, args.count) + " builds" },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个作品";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "1 ƀûîļđ", other: formatNumber(locale, args.count) + " ƀûîļđš" },
+          "other",
+        ) +
+        "···]"
+      );
+  }
+}
+
+/** { $count -> [one] 1 build isn’t claimed by anyone yet. *[other] { $count } builds aren’t claimed by anyone yet. } */
+export function creditedNameUnowned(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "1 build isn’t claimed by anyone yet.",
+          other: formatNumber(locale, args.count) + " builds aren’t claimed by anyone yet.",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "还有 " + formatNumber(locale, args.count) + " 个作品无人认领。";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "1 ƀûîļđ îšñ’ţ çļåîɱéđ ƀý åñýöñé ýéţ.",
+            other: formatNumber(locale, args.count) + " ƀûîļđš åŕéñ’ţ çļåîɱéđ ƀý åñýöñé ýéţ.",
+          },
+          "other",
+        ) +
+        "···············]"
+      );
+  }
+}
+
+/** Build filters */
+export function creatorBuildsFilters(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build filters";
+    case "zh-CN":
+      return "作品筛选";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ƒîļţéŕš" + "······]";
+  }
+}
+
+/** Credited as { $name } */
+export function creatorNameFilter(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Credited as " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "署名为 " + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Çŕéđîţéđ åš " + formatValue(locale, args.name) + "·····]";
+  }
+}
+
+/** Stop filtering by { $name } */
+export function creatorNameFilterRemove(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Stop filtering by " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "取消按 " + formatValue(locale, args.name) + " 筛选";
+    case "en-XA":
+      return "[" + "Šţöþ ƒîļţéŕîñĝ ƀý " + formatValue(locale, args.name) + "········]";
+  }
+}
+
+/** Show all builds */
+export function creatorNameFilterClear(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Show all builds";
+    case "zh-CN":
+      return "显示全部作品";
+    case "en-XA":
+      return "[" + "Šĥöŵ åļļ ƀûîļđš" + "······]";
   }
 }

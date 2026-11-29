@@ -33,7 +33,8 @@
    *
    * Follow and moderation are POST forms answered by the page. `signInHref` is for anonymous
    * visitors, whose `viewer` is null. `moderation` carries the profile's ETag for staff who
-   * may clear it; with `confirming`, the header asks before clearing.
+   * may clear it; with `confirming`, the header asks before clearing. `nameFilter` is the
+   * credited name the builds are narrowed to, from "Also credited as".
    */
   type Props = {
     url: URL;
@@ -41,11 +42,13 @@
     stats: CreatorStats | null;
     builds: { items: PublicBuildSummary[]; total: number } | null;
     view: CreatorView;
-    pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
+    pagination: Omit<ComponentProps<typeof Pagination>, "labels"> | null;
     signInHref: string;
     moderation: { etag: string; confirming: boolean } | null;
+    nameFilter: string | null;
   };
-  let { url, profile, stats, builds, view, pagination, signInHref, moderation }: Props = $props();
+  let { url, profile, stats, builds, view, pagination, signInHref, moderation, nameFilter }: Props =
+    $props();
 
   const nav = $derived(creatorRoute.at(url));
   const name = $derived(profile.display_name ?? profile.aliases?.[0]?.name ?? m.creatorUnnamed());
@@ -173,7 +176,7 @@
             {#each aliases as alias (alias.name)}
               <li>
                 <Link
-                  href={localizePath(`/creators/${encodeURIComponent(alias.name)}`)}
+                  href={`${nav.update({ name: alias.name, page: null })}#builds`}
                   variant="standalone">{alias.name}</Link
                 >
               </li>
@@ -185,7 +188,7 @@
   </Section>
 {/snippet}
 
-{#if profile.hidden || stats === null || builds === null}
+{#if profile.hidden || stats === null || builds === null || pagination === null}
   <Layout pattern="stack" gap="lg">
     <PageHeader title={m.creatorHidden()} {actions} />
     <EmptyState icon={EyeOff} size="page" title={m.creatorHiddenDetail()} />
@@ -203,5 +206,12 @@
     {actions}
     notice={moderation?.confirming === true ? confirmClear : undefined}
     about={hasAbout ? about : undefined}
+    buildsFilter={nameFilter === null
+      ? undefined
+      : {
+          label: m.creatorNameFilter({ name: nameFilter }),
+          removeLabel: m.creatorNameFilterRemove({ name: nameFilter }),
+          clearHref: `${nav.update({ name: null, page: null })}#builds`,
+        }}
   />
 {/if}

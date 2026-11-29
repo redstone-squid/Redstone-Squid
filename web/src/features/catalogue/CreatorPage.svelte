@@ -18,6 +18,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+  import ActiveFilters from "@/ui/patterns/ActiveFilters.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import Section from "@/ui/patterns/Section.svelte";
@@ -34,7 +35,8 @@
    *
    * The header's `media`, `meta`, `actions` and `notice` pass through to `PageHeader`.
    * `about` leads the sidebar; `intro` spans the content column above the records, for a
-   * task the visitor asked for, such as a claim form.
+   * task the visitor asked for, such as a claim form. `buildsFilter` narrows the builds,
+   * and its link removes the filter.
    */
   type Props = {
     url: URL;
@@ -49,6 +51,7 @@
     notice?: Snippet;
     about?: Snippet;
     intro?: Snippet;
+    buildsFilter?: { label: string; removeLabel: string; clearHref: string };
   };
   let {
     url,
@@ -63,6 +66,7 @@
     notice,
     about,
     intro,
+    buildsFilter,
   }: Props = $props();
 
   const nav = $derived(creatorRoute.at(url));
@@ -229,42 +233,57 @@
             />
           {/if}
         {/snippet}
-        {#if builds.items.length === 0}
-          <EmptyState icon={Blocks} title={m.creatorAccountBuildsEmpty()} />
-        {:else}
-          <Layout pattern="stack" gap="md">
-            {#if years.length > 1 && firstPage}
-              <SeriesChart
-                title={m.creatorBuildsPerYear()}
-                description={m.creatorBuildsPerYearDescription()}
-                kind="bar"
-                height="sm"
-                x={{ type: "band", label: m.creatorYear() }}
-                y={{
-                  label: m.navBuilds(),
-                  // Counts are whole; hide the axis's in-between ticks.
-                  format: (count) => (Number.isInteger(count) ? String(count) : ""),
-                }}
-                series={[{ id: "builds", label: m.navBuilds(), tone: 1, points: yearPoints }]}
-                labels={{ showData: m.catalogueShowData() }}
-              />
-            {/if}
-            {#if view === "table"}
-              <BuildTable
-                builds={builds.items}
-                caption={m.creatorBuildsTable({ name })}
-                captionHidden
-              />
-            {:else}
-              <Layout as="ul" pattern="grid">
-                {#each builds.items as build (build.id)}
-                  <BuildCard {build} category={categoryLabel(build.category)} as="li" />
-                {/each}
-              </Layout>
-            {/if}
-            <Pagination {...pagination} labels={pageLabels} />
-          </Layout>
-        {/if}
+        <Layout pattern="stack" gap="md">
+          {#if buildsFilter !== undefined}
+            <ActiveFilters
+              items={[
+                {
+                  label: buildsFilter.label,
+                  removeLabel: buildsFilter.removeLabel,
+                  removeHref: buildsFilter.clearHref,
+                },
+              ]}
+              clearHref={buildsFilter.clearHref}
+              labels={{ region: m.creatorBuildsFilters(), clear: m.creatorNameFilterClear() }}
+            />
+          {/if}
+          {#if builds.items.length === 0}
+            <EmptyState icon={Blocks} title={m.creatorAccountBuildsEmpty()} />
+          {:else}
+            <Layout pattern="stack" gap="md">
+              {#if years.length > 1 && firstPage && buildsFilter === undefined}
+                <SeriesChart
+                  title={m.creatorBuildsPerYear()}
+                  description={m.creatorBuildsPerYearDescription()}
+                  kind="bar"
+                  height="sm"
+                  x={{ type: "band", label: m.creatorYear() }}
+                  y={{
+                    label: m.navBuilds(),
+                    // Counts are whole; hide the axis's in-between ticks.
+                    format: (count) => (Number.isInteger(count) ? String(count) : ""),
+                  }}
+                  series={[{ id: "builds", label: m.navBuilds(), tone: 1, points: yearPoints }]}
+                  labels={{ showData: m.catalogueShowData() }}
+                />
+              {/if}
+              {#if view === "table"}
+                <BuildTable
+                  builds={builds.items}
+                  caption={m.creatorBuildsTable({ name })}
+                  captionHidden
+                />
+              {:else}
+                <Layout as="ul" pattern="grid">
+                  {#each builds.items as build (build.id)}
+                    <BuildCard {build} category={categoryLabel(build.category)} as="li" />
+                  {/each}
+                </Layout>
+              {/if}
+              <Pagination {...pagination} labels={pageLabels} />
+            </Layout>
+          {/if}
+        </Layout>
       </Section>
     </Layout>
   </SplitLayout>

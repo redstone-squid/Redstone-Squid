@@ -7,25 +7,24 @@
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import MetaList from "@/ui/content/MetaList.svelte";
+  import Text from "@/ui/content/Text.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
-  import CheckField from "@/ui/forms/CheckField.svelte";
-  import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import type Pagination from "@/ui/navigation/Pagination.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import CreatorPage from "./CreatorPage.svelte";
   import { creatorRoute, type CreatorView } from "./creator-route";
-  import { creditRoleLabel } from "./presentation";
 
   /**
-   * The builds credited under a name that no single account owns, and the way to claim them.
-   * Accounts are followed, not names, so there is no follow.
+   * A name on builds that no single creator owns: either nobody has claimed it yet, or it is
+   * shared, and the page lists the creators credited under it. Names aren't followed, so
+   * there is no follow.
    *
-   * "Is this you?" stays while credits remain that nobody owns or has asked for. It opens
-   * `claim`, the checklist of those credits, which posts to the page; anonymous visitors get
-   * `signInHref` instead. `claimError` explains a checklist sent back unchanged.
+   * "Is this you?" stays while credits remain that nobody owns or the viewer has asked for.
+   * With `claiming`, a confirmation posts the claim for the whole name; anonymous visitors get
+   * `signInHref` instead.
    */
   type Props = {
     url: URL;
@@ -35,16 +34,19 @@
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     signInHref: string;
     claiming: boolean;
-    claimError: string | null;
   };
-  let { url, summary, builds, view, pagination, signInHref, claiming, claimError }: Props =
-    $props();
+  let { url, summary, builds, view, pagination, signInHref, claiming }: Props = $props();
 
   const nav = $derived(creatorRoute.at(url));
   const pending = $derived(new Set(summary.viewer?.pending_credit_ids ?? []));
   const claimable = $derived(
     summary.unlinked_credits.filter((credit) => !pending.has(credit.credit_id)),
   );
+  const unownedBuilds = $derived(
+    new Set(summary.unlinked_credits.map((credit) => credit.build.id)).size,
+  );
+  const ownerHref = (owner: CreditedNameSummary["owners"][number]) =>
+    `${localizePath(`/creators/${owner.account_id}`)}?${new URLSearchParams({ name: summary.name })}#builds`;
 </script>
 
 {#snippet avatar()}
@@ -52,7 +54,13 @@
 {/snippet}
 
 {#snippet meta()}
-  <MetaList items={[m.creditedNameKind()]} />
+  <MetaList
+    items={[
+      summary.owners.length === 0 && unownedBuilds > 0
+        ? m.creditedNameUnclaimed()
+        : m.creditedNameKind(),
+    ]}
+  />
 {/snippet}
 
 {#snippet actions()}
@@ -66,39 +74,21 @@
 {/snippet}
 
 {#snippet notice()}
-  <Notice tone="info" role="status" title={m.creditedNamePending({ count: pending.size })}>
+  <Notice tone="info" role="status" title={m.creditedNamePending()}>
     {m.creditedNamePendingDetail()}
     <Link href={localizePath("/settings/credits")}>{m.creatorClaims()}</Link>
   </Notice>
 {/snippet}
 
-{#snippet claimForm()}
-  <Section
-    id="claim"
-    title={m.creatorClaimTitle()}
-    description={m.creatorClaimDescription()}
-    surface
-  >
-    <form method="post">
-      <Layout pattern="stack" gap="md">
-        <FieldGroup
-          label={m.creatorClaimSelect()}
-          labelVisibility="hidden"
-          error={claimError ?? undefined}
-        >
-          {#each summary.unlinked_credits as credit (credit.credit_id)}
-            <CheckField
-              name="credit"
-              value={credit.credit_id}
-              label={credit.build.catalogue_name.inline}
-              hint={pending.has(credit.credit_id)
-                ? m.creatorClaimPending()
-                : creditRoleLabel(credit.role)}
-              checked={pending.has(credit.credit_id)}
-              disabled={pending.has(credit.credit_id)}
-            />
-          {/each}
-        </FieldGroup>
+{#snippet intro()}
+  {#if claiming && claimable.length > 0}
+    <Section
+      id="claim"
+      title={m.creatorClaimTitle({ name: summary.name })}
+      description={m.creatorClaimDescription({ name: summary.name })}
+      surface
+    >
+      <form method="post">
         <FormActions>
           {#snippet primary()}
             <Button type="submit" name="action" value="claim" variant="primary"
@@ -111,9 +101,31 @@
             >
           {/snippet}
         </FormActions>
+      </form>
+    </Section>
+  {/if}
+  {#if summary.owners.length > 0}
+    <Section title={m.creditedNameOwners({ name: summary.name })} surface>
+      <Layout pattern="stack" gap="sm">
+        <Layout as="ul" pattern="stack" gap="sm">
+          {#each summary.owners as owner (owner.account_id)}
+            <Layout as="li" pattern="cluster" gap="xs" wrap={false}>
+              <Avatar src={owner.avatar_url} name={owner.name} size="sm" />
+              <Layout pattern="stack" gap="none">
+                <Link href={ownerHref(owner)} variant="standalone">{owner.name}</Link>
+                <Text size="sm" tone="muted"
+                  >{m.creditedNameOwnerBuilds({ count: owner.build_count })}</Text
+                >
+              </Layout>
+            </Layout>
+          {/each}
+        </Layout>
+        {#if unownedBuilds > 0}
+          <Text size="sm" tone="muted">{m.creditedNameUnowned({ count: unownedBuilds })}</Text>
+        {/if}
       </Layout>
-    </form>
-  </Section>
+    </Section>
+  {/if}
 {/snippet}
 
 <CreatorPage
@@ -127,5 +139,5 @@
   {meta}
   {actions}
   notice={pending.size > 0 ? notice : undefined}
-  intro={claiming && summary.unlinked_credits.length > 0 ? claimForm : undefined}
+  intro={(claiming && claimable.length > 0) || summary.owners.length > 0 ? intro : undefined}
 />

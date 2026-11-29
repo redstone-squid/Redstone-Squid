@@ -73,8 +73,7 @@ build-holds-records = { $count ->
     [one] Holds a record
    *[other] Holds { NUMBER($count) } records
 }
-creator-claim-select = Select the build credits you want to claim
-creator-claim-submit = Request credit
+creator-claim-submit = Send claim
 creator-claims = Your credit claims
 creator-claims-empty = No credit claims yet.
 creator-claim-approved = Approved
@@ -1221,7 +1220,8 @@ story-could-change = Could change
 story-retired = Retired
 story-no-holders = No holders
 story-builds-and-records = Builds and records
-story-claiming-credits = Claiming credits
+story-claiming-name = Claiming the name
+story-shared-name = Shared by two creators
 story-claim-pending = Claim awaiting review
 story-new-creator = New creator
 story-submissionrecords-description = What a submission would do to the records, compared with the builds approved today.
@@ -1348,20 +1348,16 @@ creator-shared-builds = { $count ->
 credited-name-kind = Credited name
 credited-name-claim = Is this you?
 credited-name-claim-cancel = Cancel
-credited-name-claim-none = Choose at least one credit.
-credited-name-pending = { $count ->
-    [one] Your claim for 1 credit is awaiting review
-   *[other] Your claim for { $count } credits is awaiting review
-}
-credited-name-pending-detail = A moderator will link the credits to your account once they confirm it.
+credited-name-pending = Your claim to this name is awaiting review
+credited-name-pending-detail = Once a moderator approves it, these builds show on your profile.
 creator-view = Builds view
 creator-view-cards = Cards
 creator-view-table = Table
 creator-builds-per-year = Builds per year
 creator-builds-per-year-description = How many credited builds were submitted each year.
 creator-year = Year
-creator-claim-title = Claim these credits
-creator-claim-description = Choose the credits that are yours. A moderator reviews each claim, and builds credited to this name later are not included.
+creator-claim-title = Claim { $name }?
+creator-claim-description = A moderator checks each claim. Once they approve it, builds credited to { $name } show on your profile. Builds credited to the name later aren’t included.
 record-since = Record since { DATETIME($date, dateStyle: "medium") }
 record-former = Former holder
 record-none-yet = None yet
@@ -1442,3 +1438,17 @@ story-inline-leading = Inline, first number leading
 story-icon-fallback = Thumbnail fallback
 submission-records-ties-description = It matches the record on every measure but was completed later, so the record stands.
 story-build-of-the-week = Build of the week
+credited-name-unclaimed = Unclaimed name
+credited-name-owners = Creators credited as { $name }
+credited-name-owner-builds = { $count ->
+    [one] 1 build
+   *[other] { $count } builds
+}
+credited-name-unowned = { $count ->
+    [one] 1 build isn’t claimed by anyone yet.
+   *[other] { $count } builds aren’t claimed by anyone yet.
+}
+creator-builds-filters = Build filters
+creator-name-filter = Credited as { $name }
+creator-name-filter-remove = Stop filtering by { $name }
+creator-name-filter-clear = Show all builds
