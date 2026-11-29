@@ -107,6 +107,8 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 83. **Past records (P13).** `CreatorStats` lists the records an account held but no longer holds, each with its catalogue name and the date it was lost, newest first, so P13 can open them instead of only counting them.
 84. **Collaborators (P13, P17).** `CreatorStats.collaborators` lists up to six other people credited, in any role, on the creator's approved builds, by shared builds then name. A person is their public account, else their alias, else their folded name, and shows the name printed on their newest shared build. `account_id` is null for unlinked names and hidden profiles.
 85. **New credits under your names (A3).** Credits are owned one by one, so a build credited to a name after its claim is unowned. List the caller's unowned credits under names they already own credits under, so Credits can offer to claim them in one step.
+86. **Claim notes (P17, X4).** A claim takes an optional note for the moderator, such as a link proving the builds are the claimant's, and the review queue shows it. Needs a column on `alias_claims`.
+87. **One credit for a person and a name (P13).** `builds?account_id=&creator_name_id=` matches each filter on any credit, so a build crediting the person under another name and someone else under this one shows on P13's `name=` view. Match both on the same credit when both are given.
 
 ### Notifications
 
