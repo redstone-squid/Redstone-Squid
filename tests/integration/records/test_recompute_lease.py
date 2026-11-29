@@ -125,6 +125,12 @@ async def test_build_changes_queue_one_item_per_build(
     """A build's lease carries the build, so the worker recomputes only what it affects."""
     owner = await seed_account_and_version(migrated_session_factory)
     builds = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    # Finish the full rebuild requested by the new Java version before changing builds.
+    async with builds() as uow:
+        while (lease := await uow.records.claim_recompute(limit=10)).kind is not None:
+            await uow.records.complete_recompute(lease)
+        await uow.commit()
+
     ids: list[int] = []
     for _ in range(2):
         build = submission_build(BuildCategory.DOOR, owner)
