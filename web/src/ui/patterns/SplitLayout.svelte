@@ -46,7 +46,7 @@
 <div class={cn("@container min-w-0", className)}>
   <div
     class={cn(
-      "grid min-w-0 gap-6 @3xl:gap-8",
+      "grid min-w-0 grid-cols-1 gap-6 @3xl:gap-8",
       side === "start"
         ? "@3xl:grid-cols-[var(--container-sidebar)_minmax(0,1fr)]"
         : "@3xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar)]",
