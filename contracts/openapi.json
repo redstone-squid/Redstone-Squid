@@ -47171,13 +47171,20 @@
               "$ref": "#/components/schemas/DoorSizeCount"
             },
             "type": "array"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagCount"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
           "criteria",
           "door_sizes",
-          "kinds"
+          "kinds",
+          "tags"
         ],
         "title": "RecordCategoryChoices"
       },
@@ -51272,6 +51279,26 @@
         ],
         "title": "TagAuthority",
         "description": "Who controls a tag definition."
+      },
+      "TagCount": {
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "name",
+          "slug"
+        ],
+        "title": "TagCount"
       },
       "TagDetail": {
         "properties": {

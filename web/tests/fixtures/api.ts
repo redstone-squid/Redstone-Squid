@@ -329,6 +329,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
               { width: 9, height: 9, depth: 1, categories: 1 },
             ]
           : [],
+      tags: items.length > 0 ? [{ slug: "flush", name: "Flush", categories: 1 }] : [],
     },
   };
 }

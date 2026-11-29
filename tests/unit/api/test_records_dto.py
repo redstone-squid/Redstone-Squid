@@ -49,6 +49,7 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordStatus,
+    TagCount,
 )
 from squid.core.records.application.range_ports import RangeListFilters
 from squid.core.records.application.range_publication import RangePublicationService
@@ -108,7 +109,10 @@ _RECORD_JSON = {
 async def test_record_categories_serialize_names_records_and_choices() -> None:
     category = RecordCategorySummary.of((_RECORD,), {})
     choices = RecordCategoryChoices(
-        kinds={BuildKind.DOOR: 3}, criteria=(RecordCriterion.FASTEST,), door_sizes=(DoorSizeCount(2, 3, 1, 3),)
+        kinds={BuildKind.DOOR: 3},
+        criteria=(RecordCriterion.FASTEST,),
+        door_sizes=(DoorSizeCount(2, 3, 1, 3),),
+        tags=(TagCount("glass", "Glass", 2),),
     )
     records = create_autospec(PublicRecordQueryService, instance=True)
     records.list_categories.return_value = (
@@ -145,6 +149,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         "kinds": {"door": 3},
         "criteria": ["fastest"],
         "door_sizes": [{"width": 2, "height": 3, "depth": 1, "categories": 3}],
+        "tags": [{"slug": "glass", "name": "Glass", "categories": 2}],
     }
     kwargs = records.list_categories.call_args.kwargs
     assert kwargs["version_scope"] is VersionScope.ALL_TIME

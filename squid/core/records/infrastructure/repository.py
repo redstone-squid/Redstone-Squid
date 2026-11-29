@@ -9,10 +9,12 @@ from itertools import batched, pairwise
 from typing import Any, cast
 
 from sqlalchemy import (
+    BigInteger,
     ColumnElement,
     Row,
     Select,
     String,
+    Subquery,
     and_,
     case,
     delete,
@@ -25,6 +27,7 @@ from sqlalchemy import (
     select,
     text,
     tuple_,
+    union,
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONPATH, insert
@@ -68,6 +71,7 @@ from squid.core.records.application.models import (
     RecordSibling,
     RecordStatus,
     ScopedCategory,
+    TagCount,
 )
 from squid.core.records.application.ports import RecomputeLease, StoredRecord
 from squid.core.records.domain import (
@@ -109,6 +113,7 @@ from squid.core.records.models import (
     RulesRevision,
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
+from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.infrastructure.loading import assignment_units
 from squid.core.tags.models import TagAssignment, TagDefinition, TagSlug, display_conversion_scale
 
@@ -982,7 +987,35 @@ class PostgresRecordRepository:
             kinds={kind: count for kind, count in counts},
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
             door_sizes=tuple(DoorSizeCount(*row) for row in openings),
+            tags=await self._category_tag_counts(matching),
         )
+
+    async def _category_tag_counts(self, categories: Subquery) -> tuple[TagCount, ...]:
+        """Count `categories` per published tag, as `RecordResult.matches_tag` matches them."""
+        # Types live in the category key as t[3,17]; restrictions belong to the result's definition.
+        types = select(
+            Record.category_key,
+            func.unnest(func.string_to_array(func.substring(Record.category_key, r"\|t\[([0-9,]*)\]"), ",")).cast(
+                BigInteger
+            ),
+        )
+        restrictions = (
+            select(Record.category_key, RecordDefinitionTag.tag_id)
+            .join(RecordResult, RecordResult.record_id == Record.id)
+            .join(RecordDefinitionTag, RecordDefinitionTag.definition_id == RecordResult.definition_id)
+        )
+        tagged = union(types, restrictions).subquery()
+        tag_id = tagged.c[1]
+        count = func.count(categories.c.category_key.distinct())
+        rows = await self._session().execute(
+            select(TagDefinition.slug, TagDefinition.display_name, count)
+            .join(tagged, tagged.c.category_key == categories.c.category_key)
+            .join(TagDefinition, TagDefinition.id == tag_id)
+            .where(TagDefinition.moderation_status == TagModerationStatus.APPROVED, not_(TagDefinition.withdrawn))
+            .group_by(TagDefinition.id)
+            .order_by(count.desc(), TagDefinition.display_name)
+        )
+        return tuple(TagCount(*row) for row in rows)
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int

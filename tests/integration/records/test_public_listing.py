@@ -20,6 +20,7 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordStatus,
+    TagCount,
 )
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
@@ -138,7 +139,12 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         tagged = replace(smallest, tag_slugs=(pattern.slug,))
         (tagged_category,) = (await records.list_record_categories(filters=tagged, page_size=1)).items
         assert [record.record_id for record in tagged_category] == [two.record_id]
-        assert (await records.record_category_choices(filters=tagged)).door_sizes == (DoorSizeCount(2, 2, 1, 1),)
+        tagged_choices = await records.record_category_choices(filters=tagged)
+        assert tagged_choices.door_sizes == (DoorSizeCount(2, 2, 1, 1),)
+        # Tag counts keep the tag filter, since adding a tag narrows what is already listed.
+        assert tagged_choices.tags == (TagCount(pattern.slug, "Glass", 1),)
+        everywhere = (await records.record_category_choices(filters=all_time)).tags
+        assert TagCount(pattern.slug, "Glass", 1) in everywhere
 
         (period,) = await records.get_record_history(two.record_id)
         assert period.build_ids == (small_id,)

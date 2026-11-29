@@ -3065,6 +3065,7 @@ export type RecordCategoryChoices = {
     };
     criteria: Array<RecordCriterion>;
     door_sizes: Array<DoorSizeCount>;
+    tags: Array<TagCount>;
 };
 
 /**
@@ -4257,6 +4258,15 @@ export type TagAliasRequest = {
  * Who controls a tag definition.
  */
 export type TagAuthority = 'official' | 'user';
+
+/**
+ * TagCount
+ */
+export type TagCount = {
+    slug: string;
+    name: string;
+    categories: number;
+};
 
 /**
  * TagDetail

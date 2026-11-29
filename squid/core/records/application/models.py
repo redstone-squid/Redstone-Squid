@@ -265,11 +265,23 @@ class RecordCategoryChoices:
     `kinds` counts categories per build kind and `door_sizes` counts them per door opening,
     smallest first. Each ignores its own filter so a listing can offer the alternatives.
     `criteria` lists the criteria the matching categories have, in `RecordCriterion` order.
+    `tags` counts the matching categories that carry each published tag, most first. Tag
+    filters stack, so these counts keep them: each is what adding that tag would leave.
     """
 
     kinds: Mapping[BuildKind, int]
     criteria: tuple[RecordCriterion, ...]
     door_sizes: tuple[DoorSizeCount, ...]
+    tags: tuple[TagCount, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class TagCount:
+    """How many listed categories carry one tag."""
+
+    slug: str
+    name: str
+    categories: int
 
 
 @dataclass(frozen=True, slots=True)

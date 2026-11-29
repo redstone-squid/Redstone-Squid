@@ -188,6 +188,7 @@ describe("records page", () => {
         { width: 3, height: 3, depth: 1, categories: 2 },
         { width: 30, height: 5, depth: 1, categories: 1 },
       ],
+      tags: [],
     },
   });
 
@@ -288,7 +289,7 @@ describe("records page", () => {
     render(RecordsPage, {
       url,
       state: readRecordsState(url.searchParams),
-      listing: { ...listing([]), choices: { kinds: {}, criteria: [], door_sizes: [] } },
+      listing: { ...listing([]), choices: { kinds: {}, criteria: [], door_sizes: [], tags: [] } },
       changes: [],
       prevHref: null,
       nextHref: null,
