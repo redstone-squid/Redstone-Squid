@@ -1,5 +1,6 @@
 ---
 import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
+import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import { buildName } from "@/features/catalogue/presentation";
 import { buildsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -20,5 +21,16 @@ const build = await load(
 ---
 
 <CatalogueLayout title={buildName(build)} canonicalPath={`/builds/${id}`}>
-  <BuildDetail {build} />
+  <BuildDetail {build}>
+    <BuildMedia
+      slot="media"
+      client:visible
+      build={{
+        media: build.media,
+        catalogue_name: build.catalogue_name,
+        author_name: build.author_name,
+        preview: build.preview,
+      }}
+    />
+  </BuildDetail>
 </CatalogueLayout>

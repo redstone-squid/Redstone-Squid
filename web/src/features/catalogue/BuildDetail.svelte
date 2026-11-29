@@ -2,6 +2,7 @@
   import BuildLabel from "./BuildLabel.svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import { groupBy } from "es-toolkit";
+  import type { Snippet } from "svelte";
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
@@ -11,7 +12,6 @@
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
-  import Gallery from "@/ui/data/Gallery.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
@@ -20,7 +20,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import BuildPreview from "./BuildPreview.svelte";
+  import BuildMedia from "./BuildMedia.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
   import RecordRow from "./RecordRow.svelte";
   import SchematicViewer from "./SchematicViewer.svelte";
@@ -36,31 +36,17 @@
   /**
    * A build's page: its media, headline timings and size, the records it holds and held,
    * its specifications, credits, downloads, and the server that sponsors it. With
-   * `schematic`, the preview opens in the 3D viewer. The edit form posts to `/drafts`.
+   * `schematic`, the preview opens in the 3D viewer. Otherwise the page passes `media`, a
+   * hydrated `BuildMedia`, so only the gallery ships JavaScript. The edit form posts to `/drafts`.
    */
   type Props = {
     build: BuildDetail;
     schematic?: { url: string; resourcePackUrl: string };
+    media?: Snippet;
   };
-  let { build, schematic }: Props = $props();
+  let { build, schematic, media }: Props = $props();
   const { first_line: title, second_line: subtitle } = $derived(build.catalogue_name.formal);
   const details = $derived(build.details);
-  const gallery = $derived(
-    build.media.flatMap((media) => {
-      const src = media.kind === "video" ? null : previewUrl(media);
-      if (src === null) return [];
-      return [
-        {
-          kind: "image" as const,
-          src,
-          thumb: previewUrl({ url: media.thumbnail_url ?? media.url }) ?? src,
-          width: media.width ?? 1600,
-          height: media.height ?? 1000,
-          alt: media.alt ?? m.buildPreviewAlt({ title }),
-        },
-      ];
-    }),
-  );
   const timings = $derived.by(() => {
     const items = [
       { label: m.buildOpening(), value: build.opening_time },
@@ -197,20 +183,10 @@
           previewUrl={previewUrl(build.preview)}
           resourcePackUrl={schematic.resourcePackUrl}
         />
-      {:else if gallery.length > 1}
-        <Gallery
-          items={gallery}
-          labels={{
-            previous: m.commonPrevious(),
-            next: m.commonNext(),
-            close: m.catalogueGalleryClose(),
-            openItem: m.catalogueGalleryOpen(),
-            fallback: m.buildImageUnavailable(),
-            position: (current, total) => m.catalogueGalleryPosition({ current, total }),
-          }}
-        />
+      {:else if media}
+        {@render media()}
       {:else}
-        <BuildPreview {build} fullSize priority class="rounded-md border border-line" />
+        <BuildMedia {build} />
       {/if}
     </div>
     <Layout pattern="stack" gap="lg">
