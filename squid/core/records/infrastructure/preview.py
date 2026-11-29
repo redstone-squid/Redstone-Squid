@@ -14,7 +14,7 @@ from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.history_models import BuildHistorySnapshot
-from squid.core.builds.models import Build, BuildVersion, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, BuildCompatibleVersion, DoorBuild, ExtenderBuild
 from squid.core.records.application.preview import PreviewInputs, RecordPreview
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import TimingVariant
@@ -111,7 +111,11 @@ class PostgresPreviewReader:
         if not isinstance(build, DoorBuild | ExtenderBuild):
             return RecordPreview(revision, at, (), ())
         build.id = build_id
-        build.build_versions = [BuildVersion(versions[name]) for name in build.versions if name in versions]
+        build.compatible_versions = [
+            BuildCompatibleVersion(versions[name], versions[name], "declared")
+            for name in build.versions
+            if name in versions
+        ]
         if patch is not None:
             changes = patch.attributes()
             selected: dict[str, set[str]] = {}

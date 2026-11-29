@@ -6,7 +6,7 @@ from sqlalchemy import ColumnElement, Select, SQLColumnExpression, func, select
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningShape
-from squid.core.builds.models import Build, BuildCredit, BuildVersion, DoorBuild
+from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, DoorBuild
 from squid.core.tags.models import TagAssignment, TagSlug
 
 
@@ -25,8 +25,8 @@ def filter_build_listing[S: Select[Any]](
         statement = statement.where(Build.category == category)
     for version_id in filters.version_ids:
         statement = statement.where(
-            select(BuildVersion.build_id)
-            .where(BuildVersion.build_id == Build.id, BuildVersion.version_id == version_id)
+            select(BuildCompatibleVersion.build_id)
+            .where(BuildCompatibleVersion.build_id == Build.id, BuildCompatibleVersion.version_id == version_id)
             .exists()
         )
     for creator_name_id in filters.creator_name_ids:

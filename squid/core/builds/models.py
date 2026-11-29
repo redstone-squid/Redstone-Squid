@@ -20,6 +20,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     SmallInteger,
@@ -193,6 +194,13 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
         passive_deletes=True,
         compare=False,
     )
+    compatible_versions: Mapped[list[BuildCompatibleVersion]] = relationship(
+        foreign_keys="BuildCompatibleVersion.build_id",
+        default_factory=list,
+        lazy="raise_on_sql",
+        viewonly=True,
+        compare=False,
+    )
     tags: Mapped[list[TagAssignment]] = relationship(
         default_factory=list,
         lazy="raise_on_sql",
@@ -215,6 +223,10 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
     }
 
     versions: list[str] = field(default_factory=list)
+    effective_version_names: list[str] | None = field(default=None, repr=False, compare=False)
+    attested_version: str | None = field(default=None, repr=False, compare=False)
+    compatibility_server: str | None = field(default=None, repr=False, compare=False)
+    compatibility_server_only: bool = field(default=False, repr=False, compare=False)
     patterns: list[str] = field(default_factory=list)
     wiring_placement_restrictions: list[str] = field(default_factory=list)
     animated_restrictions: list[str] = field(default_factory=list)
@@ -631,6 +643,39 @@ class BuildVersion(Base):
     )
 
     build: Mapped[Build] = relationship(back_populates="build_versions", lazy="raise_on_sql", repr=False, default=None)
+
+
+class BuildVersionReport(Base, kw_only=True):
+    __tablename__ = "build_version_reports"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('attested', 'incompatible', 'submission_date')", name="build_version_reports_outcome_check"
+        ),
+        CheckConstraint("NOT server_only OR server_key IS NOT NULL", name="build_version_reports_server_scope"),
+        Index("build_version_reports_build_version_idx", "build_id", "version_id", desc("id")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    build_id: Mapped[int] = mapped_column(ForeignKey("builds.id", ondelete="CASCADE"))
+    version_id: Mapped[int] = mapped_column(ForeignKey("versions.id", ondelete="RESTRICT"))
+    outcome: Mapped[str] = mapped_column(Text)
+    reported_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
+    account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), default=None)
+    server_key: Mapped[str | None] = mapped_column(Text, default=None)
+    server_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class BuildCompatibleVersion(Base):
+    __tablename__ = "build_compatible_versions"
+    __table_args__ = (Index("build_compatible_versions_version_idx", "version_id"),)
+
+    build_id: Mapped[int] = mapped_column(ForeignKey("builds.id", ondelete="CASCADE"), primary_key=True, init=False)
+    version_id: Mapped[int] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), primary_key=True)
+    basis_version_id: Mapped[int] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"))
+    origin: Mapped[str] = mapped_column(Text)
+    report_id: Mapped[int | None] = mapped_column(
+        ForeignKey("build_version_reports.id", ondelete="CASCADE"), default=None
+    )
 
 
 class BuildLink(Base):

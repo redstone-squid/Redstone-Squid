@@ -34,8 +34,8 @@ from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.loading import BuildLoader
 from squid.core.builds.models import (
     Build,
+    BuildCompatibleVersion,
     BuildCredit,
-    BuildVersion,
     DoorBuild,
     ExtenderBuild,
 )
@@ -390,8 +390,8 @@ class SearchProjectionLoader:
             (
                 await self._session.scalars(
                     select(Version)
-                    .join(BuildVersion, BuildVersion.version_id == Version.id)
-                    .where(BuildVersion.build_id == build_id)
+                    .join(BuildCompatibleVersion, BuildCompatibleVersion.version_id == Version.id)
+                    .where(BuildCompatibleVersion.build_id == build_id)
                     .order_by(Version.edition, Version.major_version, Version.minor_version, Version.patch_number)
                 )
             ).all()

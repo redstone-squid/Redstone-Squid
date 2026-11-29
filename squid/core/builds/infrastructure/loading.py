@@ -16,6 +16,7 @@ from squid.core.builds.domain.models import PublicBuildPreview
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
     Build,
+    BuildCompatibleVersion,
     BuildCredit,
     BuildSourceMessage,
     BuildVersion,
@@ -46,6 +47,7 @@ class _CrossContextValues:
     credited_creator_accounts: Mapping[int, set[int]]
     submitter_discord_ids: Mapping[int, int]
     versions: Mapping[int, list[str]]
+    effective_versions: Mapping[int, list[str]]
     source_messages: Mapping[int, list[MessageRef]]
     source_message_contents: Mapping[int, str | None]
 
@@ -246,6 +248,15 @@ class BuildLoader:
         ):
             versions[build_id].append(version.name)
 
+        effective_versions: dict[int, list[str]] = {build_id: [] for build_id in build_ids}
+        for build_id, version in await session.execute(
+            select(BuildCompatibleVersion.build_id, Version)
+            .join(Version, BuildCompatibleVersion.version_id == Version.id)
+            .where(BuildCompatibleVersion.build_id.in_(build_ids))
+            .order_by(Version.edition, Version.major_version, Version.minor_version, Version.patch_number)
+        ):
+            effective_versions[build_id].append(version.name)
+
         # Join source links to messages so the whole page needs one origin query.
         source_messages: dict[int, list[MessageRef]] = {build_id: [] for build_id in build_ids}
         source_message_contents: dict[int, str | None] = {}
@@ -267,7 +278,13 @@ class BuildLoader:
                 source_message_contents.setdefault(build_id, content)
 
         return _CrossContextValues(
-            credits, creator_accounts, submitter_discord_ids, versions, source_messages, source_message_contents
+            credits,
+            creator_accounts,
+            submitter_discord_ids,
+            versions,
+            effective_versions,
+            source_messages,
+            source_message_contents,
         )
 
     @staticmethod
@@ -297,6 +314,7 @@ class BuildLoader:
             if assignment.definition.semantic_kind is TagSemanticKind.PATTERN
         ]
         sql_build.versions = list(values.versions.get(sql_build.id, ()))
+        sql_build.effective_version_names = list(values.effective_versions.get(sql_build.id, ()))
         sql_build.patterns = patterns
         sql_build.wiring_placement_restrictions = [
             r.display_name for r in restrictions if r.restriction_type == "wiring-placement"

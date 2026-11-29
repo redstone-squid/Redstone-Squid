@@ -61,10 +61,12 @@ from squid.core.builds.infrastructure.loading import BuildLoader
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
     Build,
+    BuildCompatibleVersion,
     BuildCredit,
     BuildLink,
     BuildSourceMessage,
     BuildVersion,
+    BuildVersionReport,
     DoorBuild,
     ExtenderBuild,
 )
@@ -310,15 +312,15 @@ class BuildRepository:
         versions: dict[int, list[str]] = defaultdict(list)
         for build_id, edition, major, minor, patch in await session.execute(
             select(
-                BuildVersion.build_id,
+                BuildCompatibleVersion.build_id,
                 Version.edition,
                 Version.major_version,
                 Version.minor_version,
                 Version.patch_number,
             )
-            .join(Version, Version.id == BuildVersion.version_id)
-            .where(BuildVersion.build_id.in_(public_ids))
-            .order_by(BuildVersion.build_id, BuildVersion.version_id)
+            .join(Version, Version.id == BuildCompatibleVersion.version_id)
+            .where(BuildCompatibleVersion.build_id.in_(public_ids))
+            .order_by(BuildCompatibleVersion.build_id, BuildCompatibleVersion.version_id)
         ):
             versions[build_id].append(f"{edition} {major}.{minor}.{patch}")
 
@@ -615,15 +617,19 @@ class BuildRepository:
         build.edited_time = Instant.now()
         build.embedding = None
 
+        session = self._session()
+        # A release registered mid-save must see this build or vice versa.
+        await session.execute(
+            select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
+        )
         # ORM identity columns may still be None before flush.
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
-            session = self._session()
             await self._insert(session, build)
             await session.flush()
         else:
-            session = self._session()
             await self._update(session, build)
             await publish_domain_event(session, BuildEdited(build.id, build.revision))
+        await session.execute(select(func.refresh_build_compatibility(build.id)))
 
     async def change_category(self, current: Build, target: Build) -> int:
         """Replace a locked subtype in the active attributed build-edit transaction."""
@@ -712,6 +718,19 @@ class BuildRepository:
             await self._setup_relationships(build, session, sql_build)
         await session.flush()
         await self._sync_source_messages(build, session, store_snapshots=False)
+        if build.attested_version is not None:
+            (version,) = await self._get_versions(session, [build.attested_version])
+            session.add(
+                BuildVersionReport(
+                    build_id=build.id,
+                    version_id=version.id,
+                    outcome="attested",
+                    account_id=build.submitter_account_id,
+                    server_key=build.compatibility_server,
+                    server_only=build.compatibility_server_only,
+                )
+            )
+            await session.flush()
 
     async def _update(self, session: AsyncSession, build: Build) -> None:
         """Update a prepared build and its events within the caller's transaction."""

@@ -229,7 +229,7 @@ class PublicBuildSummary:
             ),
             preview=_public_preview(build),
             version_spec=build.version_spec,
-            versions=tuple(build.versions),
+            versions=tuple(build.versions if build.effective_version_names is None else build.effective_version_names),
             opening_time=build.normal_opening_time if isinstance(build, DoorBuild) else None,
             closing_time=build.normal_closing_time if isinstance(build, DoorBuild) else None,
             created_at=build.submission_time.to_stdlib() if build.submission_time is not None else None,

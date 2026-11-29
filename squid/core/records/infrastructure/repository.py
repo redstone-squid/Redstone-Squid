@@ -223,12 +223,12 @@ class PostgresRecordRepository:
             )
             .options(
                 selectinload(DoorBuild.tags).options(*assignment_display_options()),
-                selectinload(DoorBuild.build_versions),
+                selectinload(DoorBuild.compatible_versions),
             )
             .order_by(DoorBuild.id)
         )
         if version_id is not None:
-            statement = statement.where(DoorBuild.build_versions.any(version_id=version_id))
+            statement = statement.where(DoorBuild.compatible_versions.any(version_id=version_id))
         doors = tuple((await session.execute(statement)).unique().scalars())
         timings = await self._door_timings(tuple(door.id for door in doors if door.expansion is None))
         return tuple(
@@ -1431,7 +1431,7 @@ class PostgresRecordRepository:
             )
             .options(
                 selectinload(DoorBuild.tags).options(*assignment_display_options()),
-                selectinload(DoorBuild.build_versions),
+                selectinload(DoorBuild.compatible_versions),
             )
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
@@ -1452,7 +1452,7 @@ class PostgresRecordRepository:
             )
             .options(
                 selectinload(ExtenderBuild.tags).options(*assignment_display_options()),
-                selectinload(ExtenderBuild.build_versions),
+                selectinload(ExtenderBuild.compatible_versions),
             )
         )
         extenders = tuple((await session.execute(statement)).unique().scalars())
@@ -1656,7 +1656,7 @@ def door_candidate(door: DoorBuild, timing: tuple[TimingVariant, ...], *, size: 
         door_opening=(door.door_width, door.door_height, door.door_depth or 1)
         if door.expansion is None and door.door_width is not None and door.door_height is not None
         else None,
-        version_ids=frozenset(version.version_id for version in door.build_versions),
+        version_ids=frozenset(version.version_id for version in door.compatible_versions),
         restrictions=restrictions,
         types=patterns,
         door=DoorCategory(
@@ -1693,7 +1693,7 @@ def extender_candidate(
     return CandidateBuild(
         kind=BuildKind.EXTENDER,
         candidate=candidate,
-        version_ids=frozenset(version.version_id for version in extender.build_versions),
+        version_ids=frozenset(version.version_id for version in extender.compatible_versions),
         restrictions=restrictions,
         types=patterns,
         extender=ExtenderCategory(

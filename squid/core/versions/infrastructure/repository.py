@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
@@ -37,8 +37,12 @@ class VersionRepository:
             released_at=released_at,
             breaks_compatibility=breaks_compatibility,
         )
+        await self._session().execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
+        )
         self._session().add(row)
         await self._flush(version)
+        await self._session().execute(select(func.refresh_build_compatibility(None)))
         return self._to_entry(row)
 
     async def get(self, version_id: int) -> VersionEntry | None:
@@ -54,6 +58,9 @@ class VersionRepository:
         row = await self._session().get(Version, entry.id)
         if row is None:
             return None
+        await self._session().execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
+        )
         row.edition = entry.version.edition
         row.major_version = entry.version.major
         row.minor_version = entry.version.minor
@@ -62,6 +69,7 @@ class VersionRepository:
         row.released_at = entry.released_at
         row.breaks_compatibility = entry.breaks_compatibility
         await self._flush(entry.version)
+        await self._session().execute(select(func.refresh_build_compatibility(None)))
         return self._to_entry(row)
 
     async def delete(self, version_id: int) -> bool:
@@ -73,6 +81,9 @@ class VersionRepository:
         row = await session.get(Version, version_id)
         if row is None:
             return False
+        await self._session().execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
+        )
         await session.delete(row)
         try:
             await session.flush()
@@ -80,6 +91,7 @@ class VersionRepository:
             if getattr(error.orig, "sqlstate", None) == _FOREIGN_KEY_VIOLATION:
                 raise VersionInUseError(version_id) from error
             raise
+        await session.execute(select(func.refresh_build_compatibility(None)))
         return True
 
     async def list(self, edition: Edition) -> list[VersionEntry]:
