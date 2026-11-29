@@ -1,6 +1,7 @@
 <script lang="ts">
   import BuildLabel from "./BuildLabel.svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
+  import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import Heading from "@/ui/content/Heading.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -10,7 +11,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
-  import { buildHref, buildSize, ticks, type Measurement } from "./presentation";
+  import { buildHref, buildSize, timing, type Measurement } from "./presentation";
 
   /**
    * One build shown large: a record's only holder, or a build picked for the home page.
@@ -25,6 +26,7 @@
     since?: string | null;
   };
   let { build, featureLabel, measurements = [], since = null }: Props = $props();
+  const unit = $derived(timeUnit([build.opening_time, build.closing_time]));
 </script>
 
 <article class="@container">
@@ -54,8 +56,8 @@
         size="sm"
         items={[
           { term: m.buildDimensions(), value: buildSize(build.dimensions), numeric: true },
-          { term: m.buildOpening(), value: ticks(build.opening_time), numeric: true },
-          { term: m.buildClosing(), value: ticks(build.closing_time), numeric: true },
+          { term: m.buildOpening(), value: timing(build.opening_time, unit), numeric: true },
+          { term: m.buildClosing(), value: timing(build.closing_time, unit), numeric: true },
         ]}
       />
       {#if since !== null}

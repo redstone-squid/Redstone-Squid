@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import BuildRow from "@/features/catalogue/BuildRow.svelte";
+import BuildTable from "@/features/catalogue/BuildTable.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import { recordPath } from "@/features/catalogue/presentation";
@@ -28,6 +29,25 @@ describe("catalogue", () => {
     expect(within(link).getByRole("img", { name: "AI-assisted submission" })).toHaveTextContent(
       "🤖",
     );
+  });
+
+  it("keeps each timing column in one unit and shows the other unit on hover", () => {
+    const [fixture] = buildFixtures();
+    if (!fixture) throw new Error("The workbench needs a build fixture.");
+    render(BuildTable, {
+      caption: "Builds",
+      builds: [
+        { ...fixture, id: 1, opening_time: 14, closing_time: 14 },
+        { ...fixture, id: 2, opening_time: 70, closing_time: 20 },
+      ],
+    });
+    // One opening is over three seconds, so the whole opening column switches to seconds.
+    const [quick] = screen.getAllByText("0.7 s");
+    expect(quick).toHaveAttribute("title", "14 game ticks");
+    expect(quick).toHaveAttribute("datetime", "PT0.7S");
+    expect(screen.getAllByText("3.5 s")).not.toHaveLength(0);
+    const [closing] = screen.getAllByText("14 gt");
+    expect(closing).toHaveAttribute("title", "0.7 seconds");
   });
 
   it("explains an empty record list and links to the next page", () => {

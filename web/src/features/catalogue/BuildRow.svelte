@@ -1,6 +1,7 @@
 <script lang="ts">
   import BuildLabel from "./BuildLabel.svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
+  import { durationText } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import MetaList from "@/ui/content/MetaList.svelte";
@@ -23,7 +24,9 @@
   let { build, missingFacts = [], density = "comfortable" }: Props = $props();
   const facts = $derived([
     buildSize(build.dimensions),
-    ...(build.opening_time === null ? [] : [m.buildOpensIn({ ticks: build.opening_time })]),
+    ...(build.opening_time === null
+      ? []
+      : [m.buildOpensIn({ time: durationText(build.opening_time) })]),
   ]);
 </script>
 

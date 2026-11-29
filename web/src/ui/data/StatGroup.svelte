@@ -1,13 +1,22 @@
 <script lang="ts">
   import { cn } from "@/ui/cn";
+  import Timestamp from "@/ui/content/Timestamp.svelte";
+  import type { TimeText } from "@/ui/content/types";
 
-  type Stat = { label: string; value: string; unit?: string; hint?: string; href?: string };
+  type Stat = {
+    label: string;
+    value: string | TimeText;
+    unit?: string;
+    hint?: string;
+    href?: string;
+  };
 
   /**
    * Headline numbers, such as a build's size and speed or a creator's record count. `tiles`
    * draws each in a bordered tile; `inline` sets them in a wrapping row inside a card or
    * header. `lead` keeps only the first at full size and mutes the rest, for numbers ranked
-   * by importance, such as the measurements that decide a record.
+   * by importance, such as the measurements that decide a record. A `TimeText` value renders
+   * as a `Timestamp`.
    */
   type Props = {
     items: Stat[];
@@ -20,6 +29,10 @@
   const sizes = { sm: "text-lg", md: "text-2xl", lg: "text-3xl" };
   const followers = { sm: "text-base", md: "text-lg", lg: "text-xl" };
 </script>
+
+{#snippet value(value: string | TimeText)}
+  {#if typeof value === "string"}{value}{:else}<Timestamp {...value} />{/if}
+{/snippet}
 
 <dl
   class={cn(
@@ -45,8 +58,8 @@
         )}
       >
         {#if stat.href !== undefined}<a class="no-underline hover:underline" href={stat.href}
-            >{stat.value}</a
-          >{:else}{stat.value}{/if}{#if stat.unit}<span
+            >{@render value(stat.value)}</a
+          >{:else}{@render value(stat.value)}{/if}{#if stat.unit}<span
             class="ms-1 text-sm font-normal tracking-normal text-fg-muted">{stat.unit}</span
           >{/if}
       </dd>

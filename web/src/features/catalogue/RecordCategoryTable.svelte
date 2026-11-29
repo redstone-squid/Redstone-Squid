@@ -8,10 +8,17 @@
   import { recordCriterionLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
+  import Timestamp from "@/ui/content/Timestamp.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
-  import { holderBuild, recordHref, recordMeasurements, tableLabels } from "./presentation";
+  import {
+    holderBuild,
+    recordHref,
+    recordMeasurements,
+    tableLabels,
+    valueText,
+  } from "./presentation";
   import RecordHolder from "./RecordHolder.svelte";
   import { CRITERION_COLUMNS } from "./records-route";
 
@@ -42,7 +49,10 @@
     ...CRITERION_COLUMNS.filter((criterion) => criteria.includes(criterion)).map((criterion) => ({
       id: criterion,
       header: recordCriterionLabel(criterion),
-      value: (category: RecordCategorySummary) => value(recordFor(category, criterion)),
+      value: (category: RecordCategorySummary) => {
+        const shown = value(recordFor(category, criterion));
+        return shown === null ? null : valueText(shown);
+      },
       width: "md" as const,
     })),
   ]);
@@ -67,9 +77,12 @@
     {:else}
       {@const record = recordFor(category, column.id)}
       {#if record !== undefined}
+        {@const shown = value(record)}
         <Layout pattern="stack" gap="2xs">
           <Link href={recordHref(record)} variant="standalone"
-            >{value(record) ?? recordCriterionLabel(record.criterion)}</Link
+            >{#if shown !== null && typeof shown === "object"}<Timestamp
+                {...shown}
+              />{:else}{shown ?? recordCriterionLabel(record.criterion)}{/if}</Link
           >
           {#if record.holders.length > 0}
             <RecordHolder holders={record.holders.map(holderBuild)} />

@@ -2776,6 +2776,85 @@ export function buildTicks(args: { ticks: string | number }, locale: Locale = ge
   }
 }
 
+/** { NUMBER($seconds, maximumFractionDigits: 2) } s */
+export function buildSeconds(args: { seconds: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.seconds, { maximumFractionDigits: 2 }) + " s";
+    case "zh-CN":
+      return formatNumber(locale, args.seconds, { maximumFractionDigits: 2 }) + " 秒";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.seconds, { maximumFractionDigits: 2 }) + " š" + "·]";
+  }
+}
+
+/** { $seconds -> [one] { NUMBER($seconds, maximumFractionDigits: 2) } second *[other] { NUMBER($seconds, maximumFractionDigits: 2) } seconds } */
+export function buildTicksInSeconds(
+  args: { seconds: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.seconds,
+        {
+          one: formatNumber(locale, args.seconds, { maximumFractionDigits: 2 }) + " second",
+          other: formatNumber(locale, args.seconds, { maximumFractionDigits: 2 }) + " seconds",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.seconds, { maximumFractionDigits: 2 }) + " 秒";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.seconds,
+          {
+            one: formatNumber(locale, args.seconds, { maximumFractionDigits: 2 }) + " šéçöñđ",
+            other: formatNumber(locale, args.seconds, { maximumFractionDigits: 2 }) + " šéçöñđš",
+          },
+          "other",
+        ) +
+        "····]"
+      );
+  }
+}
+
+/** { $ticks -> [one] { $ticks } game tick *[other] { $ticks } game ticks } */
+export function buildSecondsInTicks(args: { ticks: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.ticks,
+        {
+          one: formatNumber(locale, args.ticks) + " game tick",
+          other: formatNumber(locale, args.ticks) + " game ticks",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.ticks) + " 游戏刻";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.ticks,
+          {
+            one: formatNumber(locale, args.ticks) + " ĝåɱé ţîçķ",
+            other: formatNumber(locale, args.ticks) + " ĝåɱé ţîçķš",
+          },
+          "other",
+        ) +
+        "·····]"
+      );
+  }
+}
+
 /** Preview of { $title } */
 export function buildPreviewAlt(
   args: { title: string | number },
@@ -5606,18 +5685,18 @@ export function buildBlocks(args: { count: number }, locale: Locale = getLocale(
   }
 }
 
-/** Opens in { $ticks } gt */
+/** Opens in { $time } */
 export function buildOpensIn(
-  args: { ticks: string | number },
+  args: { time: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return "Opens in " + formatValue(locale, args.ticks) + " gt";
+      return "Opens in " + formatValue(locale, args.time);
     case "zh-CN":
-      return formatValue(locale, args.ticks) + " 游戏刻开门";
+      return formatValue(locale, args.time) + "开门";
     case "en-XA":
-      return "[" + "Öþéñš îñ " + formatValue(locale, args.ticks) + " ĝţ" + "·····]";
+      return "[" + "Öþéñš îñ " + formatValue(locale, args.time) + "····]";
   }
 }
 

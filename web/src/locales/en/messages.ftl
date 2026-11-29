@@ -222,6 +222,15 @@ record-build-kind = Build kind
 record-version-scope = Versions
 build-size = { $width } × { $height } × { $depth }
 build-ticks = { $ticks } gt
+build-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
+build-ticks-in-seconds = { $seconds ->
+    [one] { NUMBER($seconds, maximumFractionDigits: 2) } second
+   *[other] { NUMBER($seconds, maximumFractionDigits: 2) } seconds
+}
+build-seconds-in-ticks = { $ticks ->
+    [one] { $ticks } game tick
+   *[other] { $ticks } game ticks
+}
 build-preview-alt = Preview of { $title }
 build-no-preview = No preview available
 build-image-unavailable = Preview could not be loaded
@@ -1167,7 +1176,7 @@ build-blocks = { $count ->
     [one] { NUMBER($count) } block
    *[other] { NUMBER($count) } blocks
 }
-build-opens-in = Opens in { $ticks } gt
+build-opens-in = Opens in { $time }
 build-closing = Closing
 build-visible-opening = Visible opening
 build-visible-closing = Visible closing

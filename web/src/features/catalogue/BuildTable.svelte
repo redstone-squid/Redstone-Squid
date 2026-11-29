@@ -2,14 +2,24 @@
   import BuildLabel from "./BuildLabel.svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
+  import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
+  import Timestamp from "@/ui/content/Timestamp.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn, DataTableSort, SortDirection } from "@/ui/table/types";
   import BuildPreview from "./BuildPreview.svelte";
-  import { buildHref, buildName, buildSize, buildVolume, tableLabels, ticks } from "./presentation";
+  import {
+    buildHref,
+    buildName,
+    buildSize,
+    buildVolume,
+    tableLabels,
+    timing,
+    valueText,
+  } from "./presentation";
 
   /**
    * Builds side by side for comparing measurements, such as the doors competing for a record.
@@ -37,6 +47,16 @@
     visibilityHref,
     highlight,
   }: Props = $props();
+
+  // Each timing column picks its unit from every row, so a column never mixes units.
+  const units = $derived({
+    opening: timeUnit(builds.map((build) => build.opening_time)),
+    closing: timeUnit(builds.map((build) => build.closing_time)),
+  });
+  const timings = $derived({
+    opening: (build: PublicBuildSummary) => timing(build.opening_time, units.opening),
+    closing: (build: PublicBuildSummary) => timing(build.closing_time, units.closing),
+  });
 
   const columns: DataTableColumn<PublicBuildSummary>[] = [
     { id: "build", header: m.catalogueBuild(), value: buildName, sortKey: "title", width: "lg" },
@@ -68,14 +88,14 @@
     {
       id: "opening",
       header: m.buildOpening(),
-      value: (build) => ticks(build.opening_time),
+      value: (build) => valueText(timings.opening(build)),
       numeric: true,
       sortKey: "opening",
     },
     {
       id: "closing",
       header: m.buildClosing(),
-      value: (build) => ticks(build.closing_time),
+      value: (build) => valueText(timings.closing(build)),
       numeric: true,
       hideable: true,
     },
@@ -118,6 +138,9 @@
           <Badge tone="success">{highlight.label}</Badge>
         {/if}
       </Layout>
+    {:else if column.id === "opening" || column.id === "closing"}
+      {@const value = timings[column.id](build)}
+      {#if typeof value === "string"}{value}{:else}<Timestamp {...value} />{/if}
     {:else}
       {column.value(build) ?? ""}
     {/if}

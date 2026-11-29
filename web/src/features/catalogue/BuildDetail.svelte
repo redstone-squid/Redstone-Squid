@@ -3,6 +3,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import { groupBy } from "es-toolkit";
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
+  import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
@@ -29,7 +30,7 @@
     categoryLabel,
     creditRoleLabel,
     previewUrl,
-    ticks,
+    timing,
   } from "./presentation";
 
   /**
@@ -77,9 +78,10 @@
         { label: m.buildRetraction(), value: details.retraction_time },
       );
     }
+    const unit = timeUnit(items.map((item) => item.value));
     return items
       .filter((item) => item.value !== null)
-      .map((item) => ({ label: item.label, value: ticks(item.value) }));
+      .map((item) => ({ label: item.label, value: timing(item.value, unit) }));
   });
   const volume = $derived(buildVolume(build.dimensions));
   const headline = $derived([

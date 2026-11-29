@@ -1,3 +1,4 @@
+import { durationText } from "@/locales/durations";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { recordFactLabel } from "@/locales/vocabulary.gen";
@@ -48,7 +49,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function display(key: string, value: unknown): string | null {
   if (value == null) return null;
   if (typeof value === "boolean") return value ? m.commonYes() : m.commonNo();
-  if (typeof value === "number" && key.endsWith("_time")) return m.buildTicks({ ticks: value });
+  if (typeof value === "number" && key.endsWith("_time")) return durationText(value);
   if (typeof value === "string" || typeof value === "number") return String(value);
   if (isRecord(value) && ["width", "height", "depth"].every((side) => side in value)) {
     const side = (name: string) => {

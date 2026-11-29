@@ -2,6 +2,7 @@
   import BuildLabel from "./BuildLabel.svelte";
   import type { MetricDelta, PreviewRecord, RecordPreview } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
+  import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import { recordFactLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
   import Heading from "@/ui/content/Heading.svelte";
@@ -28,8 +29,11 @@
     undecided: { label: m.submissionRecordsUndecided, tone: "warning" },
   } as const satisfies Record<PreviewRecord["outcome"], unknown>;
   // Every metric a record compares is better lower: fewer ticks, fewer blocks, an earlier date.
+  // The holder's value, the candidate's, and their difference share one unit.
+  const deltaUnit = (delta: MetricDelta) =>
+    timeUnit([delta.holder, delta.candidate].filter((value) => typeof value === "number"));
   const comparison = (delta: MetricDelta) => {
-    const amount = metricValue(Math.abs(delta.difference), delta.unit);
+    const amount = metricValue(Math.abs(delta.difference), delta.unit, deltaUnit(delta));
     if (delta.difference < 0)
       return { text: m.submissionRecordsBetter({ amount }), tone: "success" } as const;
     if (delta.difference > 0)
@@ -84,8 +88,8 @@
                   <Text as="span" size="sm" tone="muted">{metricLabel(delta.metric)}</Text>
                   <Text as="span" weight="semibold" numeric>
                     {m.submissionRecordsDelta({
-                      holder: metricValue(delta.holder, delta.unit),
-                      candidate: metricValue(delta.candidate, delta.unit),
+                      holder: metricValue(delta.holder, delta.unit, deltaUnit(delta)),
+                      candidate: metricValue(delta.candidate, delta.unit, deltaUnit(delta)),
                     })}
                   </Text>
                   <Badge tone={result.tone}>{result.text}</Badge>

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { cn } from "@/ui/cn";
+  import Timestamp from "@/ui/content/Timestamp.svelte";
+  import type { TimeText } from "@/ui/content/types";
 
-  type Item = { term: string; value: string; numeric?: boolean; href?: string };
+  type Item = { term: string; value: string | TimeText; numeric?: boolean; href?: string };
 
   /**
    * Labelled values, such as a build's specifications. `stacked` puts each term above its
    * value, `inline` puts pairs side by side in a wrapping row, and `grid` lays pairs out in
-   * responsive columns. `numeric` uses tabular figures for measurements.
+   * responsive columns. `numeric` uses tabular figures for measurements. A `TimeText` value renders as a `Timestamp`.
    */
   type Props = {
     items: Item[];
@@ -29,6 +31,10 @@
   };
 </script>
 
+{#snippet value(value: string | TimeText)}
+  {#if typeof value === "string"}{value}{:else}<Timestamp {...value} />{/if}
+{/snippet}
+
 <dl
   class={cn(
     "min-w-0",
@@ -42,7 +48,8 @@
     <div class="min-w-0">
       <dt class="text-fg-muted">{item.term}</dt>
       <dd class={cn("mt-0.5 wrap-break-word text-fg", item.numeric === true && "tabular-nums")}>
-        {#if item.href !== undefined}<a href={item.href}>{item.value}</a>{:else}{item.value}{/if}
+        {#if item.href !== undefined}<a href={item.href}>{@render value(item.value)}</a
+          >{:else}{@render value(item.value)}{/if}
       </dd>
     </div>
   {/each}

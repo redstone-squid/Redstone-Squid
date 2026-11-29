@@ -4,7 +4,7 @@
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
-  import { buildSize, ticks } from "./presentation";
+  import { buildSize, timing } from "./presentation";
 
   let { build }: { build: PublicBuildSummary } = $props();
 </script>
@@ -15,6 +15,6 @@
   size="sm"
   items={[
     { term: m.buildDimensions(), value: buildSize(build.dimensions), numeric: true },
-    { term: m.buildOpening(), value: ticks(build.opening_time), numeric: true },
+    { term: m.buildOpening(), value: timing(build.opening_time), numeric: true },
   ]}
 />

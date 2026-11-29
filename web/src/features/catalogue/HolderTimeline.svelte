@@ -3,7 +3,7 @@
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import Timeline from "@/ui/data/Timeline.svelte";
-  import { buildHref, buildName, recordMeasurements } from "./presentation";
+  import { buildHref, buildName, recordMeasurements, valueText } from "./presentation";
 
   /**
    * Who held a record and when, newest first, with the number each holder set. A period
@@ -30,7 +30,7 @@
         description:
           headline === undefined
             ? undefined
-            : m.recordHistoryMetric({ label: headline.label, value: headline.value }),
+            : m.recordHistoryMetric({ label: headline.label, value: valueText(headline.value) }),
         tone: period.held_until == null ? ("accent" as const) : undefined,
       };
     }),

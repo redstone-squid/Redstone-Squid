@@ -11,6 +11,8 @@ import type {
   RecordMetric,
 } from "@/generated/types.gen";
 import { localizePath } from "@/locales/locale";
+import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
+import type { TimeText } from "@/ui/content/types";
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, buildStatusLabel, recordFactLabel } from "@/locales/vocabulary.gen";
 
@@ -123,8 +125,25 @@ const CREDIT_ROLES = {
 
 export const creditRoleLabel = (role: CreditRole): string => CREDIT_ROLES[role]();
 
-export const ticks = (value: number | null): string =>
-  value === null ? m.buildTimingUnknown() : m.buildTicks({ ticks: value });
+/**
+ * A timing in game ticks for `Timestamp`, with the other unit on hover, or "Unknown" text
+ * when it is missing. `unit` defaults to the one that suits this timing alone; pass the
+ * unit of the group it is shown in.
+ */
+export function timing(ticks: number | null, unit = timeUnit([ticks])): TimeText | string {
+  if (ticks === null) return m.buildTimingUnknown();
+  const seconds = ticks / TICKS_PER_SECOND;
+  return {
+    label: durationText(ticks, unit),
+    title:
+      unit === "seconds" ? m.buildSecondsInTicks({ ticks }) : m.buildTicksInSeconds({ seconds }),
+    datetime: `PT${seconds}S`,
+  };
+}
+
+/** A value from `timing` or `recordMeasurements` as plain text, for messages and table sorting. */
+export const valueText = (value: TimeText | string): string =>
+  typeof value === "string" ? value : value.label;
 
 // Record metrics and record preview deltas share these keys.
 const METRIC_FACTS = {
@@ -153,16 +172,19 @@ export function metricLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** A raw metric value with its unit, such as `8 gt` or `64 blocks`. */
-export function metricValue(value: number | string, unit: string): string {
+/**
+ * A raw metric value with its unit, such as `8 gt` or `64 blocks`. Timings shown together
+ * pass their shared `time` unit.
+ */
+export function metricValue(value: number | string, unit: string, time?: TimeUnit): string {
   if (typeof value === "string") return value;
-  if (unit === "game_ticks") return m.buildTicks({ ticks: value });
+  if (unit === "game_ticks") return durationText(value, time);
   if (unit === "blocks") return m.buildBlocks({ count: value });
   return String(value);
 }
 
 /** One deciding metric, shaped for `StatGroup`. */
-export type Measurement = { key: string; label: string; value: string };
+export type Measurement = { key: string; label: string; value: TimeText | string };
 
 /**
  * The metrics that decide a record, headline first: the completion date for "first", the
@@ -178,7 +200,11 @@ export function recordMeasurements(record: {
   const measure = (key: MetricKey | undefined): Measurement[] => {
     const metric = key === undefined ? undefined : metrics[key];
     if (key === undefined || metric === undefined) return [];
-    return [{ key, label: metricLabel(key), value: metric.display }];
+    const value =
+      typeof metric.value === "number" && metric.unit === "game_ticks"
+        ? timing(metric.value)
+        : metric.display;
+    return [{ key, label: metricLabel(key), value }];
   };
   const speed = measure(TIMINGS.find((key) => metrics[key] !== undefined));
   const volume = measure("volume");

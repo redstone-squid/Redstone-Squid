@@ -3,6 +3,7 @@
   import * as m from "@/locales/messages.gen";
   import { buildKindLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
   import Text from "@/ui/content/Text.svelte";
+  import Timestamp from "@/ui/content/Timestamp.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
@@ -13,6 +14,7 @@
     holderBuild,
     recordHref,
     recordMeasurements,
+    valueText,
     tableLabels,
   } from "./presentation";
 
@@ -51,7 +53,10 @@
     {
       id: "value",
       header: m.catalogueRecordValue(),
-      value: (record) => recordMeasurements(record)[0]?.value ?? null,
+      value: (record) => {
+        const value = recordMeasurements(record)[0]?.value;
+        return value === undefined ? null : valueText(value);
+      },
       numeric: true,
     },
     {
@@ -115,6 +120,9 @@
       {:else}
         <Text as="span" size="sm" tone="muted">{m.recordNoneYet()}</Text>
       {/if}
+    {:else if column.id === "value"}
+      {@const value = recordMeasurements(record)[0]?.value}
+      {#if typeof value === "object"}<Timestamp {...value} />{:else}{value ?? ""}{/if}
     {:else}
       {column.value(record) ?? ""}
     {/if}

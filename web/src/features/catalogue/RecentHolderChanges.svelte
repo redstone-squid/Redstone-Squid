@@ -3,11 +3,12 @@
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
+  import Timestamp from "@/ui/content/Timestamp.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import { holderBuild, recordHref, recordMeasurements, valueText } from "./presentation";
   import RecordHolder from "./RecordHolder.svelte";
 
   /**
@@ -41,7 +42,8 @@
     const now = recordMeasurements(change)[0]?.value;
     const before = recordMeasurements({ ...change, metrics: change.previous_metrics })[0]?.value;
     if (now === undefined) return undefined;
-    return before === undefined ? now : m.recordsChangeValue({ value: now, previous: before });
+    if (before === undefined) return now;
+    return m.recordsChangeValue({ value: valueText(now), previous: valueText(before) });
   };
 </script>
 
@@ -54,7 +56,9 @@
           <Link href={recordHref(change)} variant="standalone">{change.catalogue_name.inline}</Link>
         {/snippet}
         {#snippet meta()}
-          {#if shown !== undefined}<span>{shown}</span>{/if}
+          {#if typeof shown === "object"}<Timestamp {...shown} />{:else if shown !== undefined}<span
+              >{shown}</span
+            >{/if}
           <span>{m.catalogueDate({ date: change.published_at })}</span>
         {/snippet}
         <Layout pattern="cluster" gap="xs" align="center">
