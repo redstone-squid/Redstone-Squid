@@ -1936,6 +1936,12 @@ build-drafts-state-needs-changes = Needs changes
 # squid/bot/submission/ui/saved_drafts.py:94
 build-drafts-state-waiting = Waiting for files
 
+# squid/core/builds/application/durations.py:31
+build-duration-game-ticks = { NUMBER($ticks) } gt
+
+# squid/core/builds/application/durations.py:30
+build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
+
 # squid/core/submissions/application/forms.py:456
 build-edit-form-about = About this build
 
@@ -5355,14 +5361,11 @@ records-maintenance-tools = Recompute
 # squid/core/records/domain/categories.py:50
 records-maximum-category-size = Maximum category size cannot be negative.
 
-# squid/core/records/application/metrics.py:47
+# squid/core/records/application/metrics.py:48
 records-metric-blocks = { NUMBER($value) } blocks
 
-# squid/core/records/application/metrics.py:45
+# squid/core/records/application/metrics.py:46
 records-metric-date = { DATETIME($moment, dateStyle: "medium") }
-
-# squid/core/records/application/metrics.py:49
-records-metric-game-ticks = { NUMBER($value) } gt
 
 # squid/core/records/errors.py:39
 records-no-confirmed-build = No approved build satisfies the requested record category.

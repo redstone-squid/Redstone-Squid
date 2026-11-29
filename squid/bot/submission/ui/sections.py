@@ -721,7 +721,7 @@ def problem_text(reason: str) -> Text:
 
 
 def _seconds(ticks: int) -> str:
-    """Format game ticks as exact seconds, such as 30 as "1.5s", matching build cards."""
+    """Format game ticks as exact seconds for a form to prefill, such as 30 as "1.5s"."""
     return f"{(Decimal(ticks) / 20).normalize():f}s"
 
 

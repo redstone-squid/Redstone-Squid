@@ -515,6 +515,21 @@ def test_build_card_credits_the_sponsoring_server_and_website(display_build: Bui
     assert metadata["Sponsor Website"] == "https://example.test/"
 
 
+@pytest.mark.parametrize(
+    ("closing", "expected"),
+    [(14, ("14 gt", "14 gt")), (61, ("0.7 s", "3.05 s"))],
+)
+def test_build_card_timings_share_one_unit(display_build: Build, closing: int, expected: tuple[str, str]) -> None:
+    """A timing over three seconds switches the whole card to seconds, keeping opening and closing comparable."""
+    assert isinstance(display_build, DoorBuild)
+    display_build.normal_opening_time = 14
+    display_build.normal_closing_time = closing
+
+    metadata = build_metadata_fields(display_build)
+
+    assert (metadata["Opening Time"], metadata["Closing Time"]) == expected
+
+
 def test_build_card_lists_approved_showcase_tags(display_build: Build) -> None:
     def tag(key: str, kind: TagSemanticKind, *, withdrawn: bool = False) -> TagAssignment:
         definition = TagDefinition(

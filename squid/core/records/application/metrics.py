@@ -6,6 +6,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Self
 
+from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildPreview, PublicBuildSummary
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -46,7 +47,7 @@ class RecordMetric:
         elif unit is MetricUnit.BLOCKS:
             display = tr(t"records-metric-blocks = {NUMBER(value)} blocks")
         else:
-            display = tr(t"records-metric-game-ticks = {NUMBER(value)} gt")
+            display = TimeUnit.for_timings([value]).text(value)
         return cls(value, unit, display.resolve())
 
 

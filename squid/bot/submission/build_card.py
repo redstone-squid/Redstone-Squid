@@ -25,6 +25,7 @@ from squid.bot.ui import (
 )
 from squid.bot.utils.web import MediaPreviewClient
 from squid.core.actors import ActingContext
+from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
@@ -356,31 +357,28 @@ def _build_restrictions(build: Build) -> Text | None:
 def build_metadata_fields(build: Build) -> dict[str, str]:
     """Format build facts as display labels and values.
 
-    Callers must escape values for their output format. Timing values are shown
-    in seconds; absent dimensions use question marks.
+    Callers must escape values for their output format. Timings share one unit;
+    absent dimensions use question marks.
     """
     fields = {"Dimensions": f"{build.width or '?'} x {build.height or '?'} x {build.depth or '?'}"}
 
     if build.width and build.height and build.depth:
         fields["Volume"] = str(build.width * build.height * build.depth)
 
-    # The times are stored as game ticks, so they need to be divided by 20 to get seconds
+    timings: dict[str, int | None] = {}
     if isinstance(build, DoorBuild):
         if build.expansion is not None:
             fields["Expandable Size"] = expandable_size_text(build.expansion).resolve()
-        if build.normal_opening_time:
-            fields["Opening Time"] = f"{build.normal_opening_time / 20}s"
-        if build.normal_closing_time:
-            fields["Closing Time"] = f"{build.normal_closing_time / 20}s"
-        if build.visible_opening_time:
-            fields["Visible Opening Time"] = f"{build.visible_opening_time / 20}s"
-        if build.visible_closing_time:
-            fields["Visible Closing Time"] = f"{build.visible_closing_time / 20}s"
+        timings = {
+            "Opening Time": build.normal_opening_time,
+            "Closing Time": build.normal_closing_time,
+            "Visible Opening Time": build.visible_opening_time,
+            "Visible Closing Time": build.visible_closing_time,
+        }
     if isinstance(build, ExtenderBuild):
-        if build.extension_time:
-            fields["Extension Time"] = f"{build.extension_time / 20}s"
-        if build.retraction_time:
-            fields["Retraction Time"] = f"{build.retraction_time / 20}s"
+        timings = {"Extension Time": build.extension_time, "Retraction Time": build.retraction_time}
+    unit = TimeUnit.for_timings(timings.values())
+    fields |= {name: unit.text(ticks).resolve() for name, ticks in timings.items() if ticks}
 
     if build.credits:
         fields["Creators"] = ", ".join(

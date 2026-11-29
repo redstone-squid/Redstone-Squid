@@ -6386,6 +6386,41 @@
       "squid/bot/submission/ui/saved_drafts.py:94"
     ]
   },
+  "build-duration-game-ticks": {
+    "fingerprint": "cbce11702c09c01359afe6b5dc6e80ed4b192c7cf89d5483e126543ccd4422e7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "ticks",
+        "function": "NUMBER",
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/builds/application/durations.py:31"
+    ]
+  },
+  "build-duration-seconds": {
+    "fingerprint": "11e433007248884c407d323243c7fb2ed24fb39265950d1bc8bda26ea5e05553",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "seconds",
+        "function": "NUMBER",
+        "options": [
+          [
+            "maximumFractionDigits",
+            2
+          ]
+        ]
+      }
+    ],
+    "locations": [
+      "squid/core/builds/application/durations.py:30"
+    ]
+  },
   "build-edit-form-about": {
     "fingerprint": "10b73ee3f81599fb0ec9bd58457891ce7f57fa7f5c713ad9b8a21502af1fe4dc",
     "attributes": [],
@@ -17539,7 +17574,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/metrics.py:47"
+      "squid/core/records/application/metrics.py:48"
     ]
   },
   "records-metric-date": {
@@ -17563,22 +17598,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/metrics.py:45"
-    ]
-  },
-  "records-metric-game-ticks": {
-    "fingerprint": "9065389b546fdf0ea538d75f1b06ea971be7626e8e6d1ef677a1149ef4db2e98",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "value",
-        "function": "NUMBER",
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/core/records/application/metrics.py:49"
+      "squid/core/records/application/metrics.py:46"
     ]
   },
   "records-no-confirmed-build": {
