@@ -88,7 +88,9 @@ export default defineConfig({
         hashes: [
           SPECULATION_RULES,
           readFileSync(new URL("./public/pagination-transition.js", import.meta.url)),
-        ].map((source) => `sha256-${createHash("sha256").update(source).digest("base64")}`),
+        ].map(
+          (source) => `sha256-${createHash("sha256").update(source).digest("base64")}` as const,
+        ),
       },
       styleDirective: {
         resources: [
