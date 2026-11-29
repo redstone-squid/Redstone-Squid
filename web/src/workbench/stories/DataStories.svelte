@@ -134,6 +134,8 @@
       previous: m.commonPrevious(),
       next: m.commonNext(),
       close: m.storyClose(),
+      zoom: m.storyZoom(),
+      download: m.storyDownload(),
       openItem: m.storyViewFullSize(),
       fallback: m.storyImageCouldNotBeLoaded(),
       position: (current, total) => m.storyImagePosition({ current, total }),

@@ -6,9 +6,9 @@ test("pages through a build's images in the lightbox instead of leaving for the 
   page,
 }) => {
   await page.goto("/builds/1");
-  // Before hydration the open button is a link to the image file.
+  // Before hydration the full-size link opens the image file.
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
-  await page.getByRole("button", { name: m.catalogueGalleryOpen("en") }).click();
+  await page.getByRole("link", { name: m.catalogueGalleryOpen("en") }).click();
 
   const dialog = page.getByRole("dialog", {
     name: m.catalogueGalleryPosition({ current: 1, total: 2 }, "en"),

@@ -38,6 +38,8 @@
       previous: m.commonPrevious(),
       next: m.commonNext(),
       close: m.catalogueGalleryClose(),
+      zoom: m.catalogueGalleryZoom(),
+      download: m.catalogueGalleryDownload(),
       openItem: m.catalogueGalleryOpen(),
       fallback: m.buildImageUnavailable(),
       position: (current, total) => m.catalogueGalleryPosition({ current, total }),

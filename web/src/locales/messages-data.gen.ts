@@ -344,6 +344,18 @@ export function storyViewFullSize(locale: Locale = getLocale()): string {
   }
 }
 
+/** Zoom */
+export function storyZoom(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Zoom";
+    case "zh-CN":
+      return "缩放";
+    case "en-XA":
+      return "[" + "Žööɱ" + "··]";
+  }
+}
+
 /** Image could not be loaded */
 export function storyImageCouldNotBeLoaded(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -714,6 +726,7 @@ export {
   storyCopperBolt55,
   storyCreator,
   storyDoorEvidence,
+  storyDownload,
   storyEdited3DaysAgo,
   storyEmpty,
   storyFailedToLoad,

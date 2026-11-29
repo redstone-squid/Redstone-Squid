@@ -3409,6 +3409,18 @@ export function storySaving(locale: Locale = getLocale()): string {
   }
 }
 
+/** Download */
+export function storyDownload(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Download";
+    case "zh-CN":
+      return "下载";
+    case "en-XA":
+      return "[" + "Đöŵñļöåđ" + "····]";
+  }
+}
+
 /** Copied */
 export function storyCopied(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6559,6 +6571,30 @@ export function catalogueGalleryPosition(
       return (
         "[" + formatValue(locale, args.current) + " öƒ " + formatValue(locale, args.total) + "··]"
       );
+  }
+}
+
+/** Zoom */
+export function catalogueGalleryZoom(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Zoom";
+    case "zh-CN":
+      return "缩放";
+    case "en-XA":
+      return "[" + "Žööɱ" + "··]";
+  }
+}
+
+/** Download */
+export function catalogueGalleryDownload(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Download";
+    case "zh-CN":
+      return "下载";
+    case "en-XA":
+      return "[" + "Đöŵñļöåđ" + "····]";
   }
 }
 

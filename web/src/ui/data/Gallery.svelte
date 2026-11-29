@@ -1,10 +1,11 @@
 <script lang="ts">
-  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Download from "@lucide/svelte/icons/download";
   import Maximize from "@lucide/svelte/icons/maximize-2";
+  import "photoswipe/style.css";
+  import type PhotoSwipe from "photoswipe";
+  import { mount } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
-  import Dialog from "@/ui/overlays/Dialog.svelte";
   import Image from "./Image.svelte";
 
   type Item = {
@@ -18,10 +19,13 @@
   };
 
   /**
-   * A main viewer over a strip of thumbnails, with a full-size lightbox. Without JavaScript the
-   * first item shows and each thumbnail links to its full file; hydrated, a thumbnail switches
-   * the viewer and arrow keys page through the lightbox. Videos play in native controls and
-   * embeds, such as a schematic viewer, load in a frame titled by `alt`.
+   * A main viewer over a strip of thumbnails. Images open in a full-screen lightbox that
+   * zooms, pans, swipes, pages with arrow keys, and downloads the current image. Videos play in
+   * native controls and embeds, such as a schematic viewer, load in a frame titled by `alt`;
+   * the lightbox skips both.
+   *
+   * Without JavaScript the first item shows and each thumbnail and the full-size button link to
+   * the file. Item sizes may be estimates: the lightbox corrects an image's shape once it loads.
    */
   type Props = {
     items: Item[];
@@ -29,6 +33,8 @@
       previous: string;
       next: string;
       close: string;
+      zoom: string;
+      download: string;
       openItem: string;
       fallback: string;
       position: (current: number, total: number) => string;
@@ -38,22 +44,88 @@
   let { items, labels, class: className }: Props = $props();
 
   let index = $state(0);
-  let open = $state(false);
   const current = $derived(items[index] ?? items[0]);
+  const images = $derived(items.filter((item) => item.kind === "image"));
 
-  function show(next: number) {
-    index = (next + items.length) % items.length;
+  // PhotoSwipe loads on first open, so pages that never open the lightbox don't download it.
+  async function openLightbox(item: Item) {
+    const { default: Lightbox } = await import("photoswipe");
+    const pswp = new Lightbox({
+      dataSource: images.map(({ src, thumb, width, height, alt }) => ({
+        src,
+        msrc: thumb,
+        width,
+        height,
+        alt,
+      })),
+      index: Math.max(images.indexOf(item), 0),
+      showHideAnimationType: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "none"
+        : "fade",
+      counter: false,
+      closeTitle: labels.close,
+      zoomTitle: labels.zoom,
+      arrowPrevTitle: labels.previous,
+      arrowNextTitle: labels.next,
+      errorMsg: labels.fallback,
+    });
+    pswp.on("uiRegister", () => registerControls(pswp));
+    pswp.on("loadComplete", ({ content, slide, isError }) => {
+      // Correct estimated sizes, which would otherwise stretch the image.
+      const element = content.element;
+      if (isError === true || !(element instanceof HTMLImageElement)) return;
+      const { naturalWidth: width, naturalHeight: height } = element;
+      if (width === 0 || (width === content.width && height === content.height)) return;
+      Object.assign(content.data, { width, height });
+      content.width = width;
+      content.height = height;
+      Object.assign(slide, { width, height });
+      slide.resize();
+    });
+    pswp.on("change", () => {
+      pswp.element?.setAttribute(
+        "aria-label",
+        labels.position(pswp.currIndex + 1, pswp.getNumItems()),
+      );
+      // Keep the page's viewer on the image the visitor ends on.
+      const shown = images[pswp.currIndex];
+      if (shown !== undefined) index = items.indexOf(shown);
+    });
+    pswp.init();
+  }
+
+  function registerControls(pswp: PhotoSwipe) {
+    pswp.ui?.registerElement({
+      name: "position",
+      className: "pswp__counter",
+      order: 5,
+      onInit: (element) => {
+        pswp.on("change", () => {
+          element.textContent = labels.position(pswp.currIndex + 1, pswp.getNumItems());
+        });
+      },
+    });
+    // A cross-origin file ignores `download`, so it opens in a new tab instead of replacing the page.
+    pswp.ui?.registerElement({
+      name: "download",
+      tagName: "a",
+      className: "pswp__button pswp__button--download",
+      ariaLabel: labels.download,
+      title: labels.download,
+      order: 8,
+      isButton: true,
+      onInit: (element) => {
+        element.setAttribute("download", "");
+        element.setAttribute("target", "_blank");
+        element.setAttribute("rel", "noopener");
+        mount(Download, { target: element, props: { class: "pswp__icn", "aria-hidden": "true" } });
+        pswp.on("change", () => {
+          element.setAttribute("href", pswp.currSlide?.data.src ?? "");
+        });
+      },
+    });
   }
 </script>
-
-<!-- Arrow keys page through the items while the lightbox is open, wherever focus sits in it. -->
-<svelte:document
-  onkeydown={(event) => {
-    if (!open) return;
-    if (event.key === "ArrowRight") show(index + 1);
-    if (event.key === "ArrowLeft") show(index - 1);
-  }}
-/>
 
 {#snippet media(item: Item, eager: boolean)}
   {#if item.kind === "image"}
@@ -107,37 +179,23 @@
           {/each}
         </figcaption>
       {/if}
-      <div class="absolute top-2 right-2">
-        <Dialog
-          bind:open
-          size="lg"
-          title={labels.position(index + 1, items.length)}
-          description={current.caption ?? current.alt}
-          closeLabel={labels.close}
-          fallbackHref={current.src}
-          trigger={{
-            label: labels.openItem,
-            icon: Maximize,
-            iconOnly: true,
-            variant: "secondary",
-            size: "sm",
-          }}
-        >
-          <div class="grid gap-3">
-            {@render media(current, true)}
-            {#if items.length > 1}
-              <div class="flex items-center justify-between gap-3">
-                <Button size="sm" icon={ChevronLeft} onclick={() => show(index - 1)}
-                  >{labels.previous}</Button
-                >
-                <Button size="sm" iconEnd={ChevronRight} onclick={() => show(index + 1)}
-                  >{labels.next}</Button
-                >
-              </div>
-            {/if}
-          </div>
-        </Dialog>
-      </div>
+      {#if current.kind === "image"}
+        <div class="absolute top-2 right-2">
+          <Button
+            href={current.src}
+            label={labels.openItem}
+            icon={Maximize}
+            iconOnly
+            variant="secondary"
+            size="sm"
+            onclick={(event: MouseEvent) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+              event.preventDefault();
+              void openLightbox(current);
+            }}
+          />
+        </div>
+      {/if}
     </figure>
     {#if items.length > 1}
       <ul class="flex gap-2 overflow-x-auto pb-1">
@@ -155,7 +213,7 @@
               onclick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey) return;
                 event.preventDefault();
-                show(itemIndex);
+                index = itemIndex;
               }}
             >
               <Image
@@ -173,3 +231,15 @@
     {/if}
   </div>
 {/if}
+
+<style>
+  /* Lucide icons are stroked where PhotoSwipe's are filled, so the shadow replaces its outline. */
+  :global(.pswp__button--download .pswp__icn) {
+    top: 18px;
+    left: 13px;
+    width: 24px;
+    height: 24px;
+    fill: none;
+    filter: drop-shadow(0 0 1px var(--pswp-icon-stroke-color));
+  }
+</style>

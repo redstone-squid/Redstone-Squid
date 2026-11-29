@@ -168,6 +168,7 @@ Use these before writing your own. Ask before adding a library that overlaps one
 | Charts                                                   | `layerchart` (pinned exactly), wrapped in `src/ui`                     |
 | Date arithmetic: durations, time zones, "3 days ago"     | `temporal-polyfill` (Node 24 lacks Temporal); format dates in messages |
 | Syntax highlighting                                      | `shiki`, through `content/CodeBlock` and its `lang` list               |
+| Image lightbox: zoom, pan, swipe                         | `photoswipe`, through `data/Gallery`, loaded when it opens             |
 
 `knip.jsonc` lists libraries installed ahead of their first use; remove an entry once code
 imports it.

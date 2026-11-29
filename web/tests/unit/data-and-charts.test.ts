@@ -307,27 +307,22 @@ describe("Gallery", () => {
     previous: "Previous",
     next: "Next",
     close: "Close",
+    zoom: "Zoom",
+    download: "Download",
     openItem: "View full size",
     fallback: "Missing",
     position: (current: number, total: number) => `${current} of ${total}`,
   };
 
-  it("switches the viewer from a thumbnail link and pages the lightbox with arrow keys", async () => {
+  // Paging the lightbox needs real layout, so tests/e2e/builds.spec.ts covers it.
+  it("switches the viewer from a thumbnail link and points the full-size link at it", async () => {
     const user = userEvent.setup();
     render(Gallery, { items, labels });
-    const second = screen.getAllByRole("link")[1];
+    const second = screen.getAllByRole("link", { name: "Image b" })[0];
     expect(second).toHaveAttribute("href", "/b.png");
     if (second !== undefined) await user.click(second);
     expect(second).toHaveAttribute("aria-current", "true");
-
-    await user.click(screen.getByRole("button", { name: "View full size" }));
-    const dialog = await screen.findByRole("dialog", { name: "2 of 3" });
-    await user.keyboard("{ArrowRight}");
-    expect(dialog).toHaveAccessibleName("3 of 3");
-    await user.keyboard("{ArrowRight}");
-    expect(dialog).toHaveAccessibleName("1 of 3");
-    await user.click(within(dialog).getByRole("button", { name: "Previous" }));
-    expect(dialog).toHaveAccessibleName("3 of 3");
+    expect(screen.getByRole("link", { name: "View full size" })).toHaveAttribute("href", "/b.png");
   });
 
   it("plays videos in native controls", () => {

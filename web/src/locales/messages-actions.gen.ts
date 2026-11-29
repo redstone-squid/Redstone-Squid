@@ -98,18 +98,6 @@ export function storyCopySizeMd(locale: Locale = getLocale()): string {
   }
 }
 
-/** Download */
-export function storyDownload(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Download";
-    case "zh-CN":
-      return "下载";
-    case "en-XA":
-      return "[" + "Đöŵñļöåđ" + "····]";
-  }
-}
-
 /** Copy address */
 export function storyCopyAddress(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -141,6 +129,7 @@ export {
   storyCancel,
   storyCopied,
   storyCopyFailed,
+  storyDownload,
   storyFullWidth,
   storyPending,
   storyPreview,
