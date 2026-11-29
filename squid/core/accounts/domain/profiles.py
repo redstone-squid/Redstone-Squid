@@ -253,7 +253,6 @@ class CreatorProfileRecord:
 class CreatorViewer:
     subscription_id: int | None
     is_self: bool
-    can_claim: bool
 
 
 @dataclass(frozen=True, slots=True)

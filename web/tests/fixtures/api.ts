@@ -450,7 +450,7 @@ async function routeRequest(request: Request): Promise<Response> {
       viewer:
         session(request).user === null
           ? null
-          : { subscription_id: subscription ?? null, is_self: false, can_claim: false },
+          : { subscription_id: subscription ?? null, is_self: false },
     });
   }
   if (url.pathname === `/v1/accounts/${hiddenProfileId}`)

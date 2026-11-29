@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 from litestar import Router, get, post
 from litestar.di import NamedDependency, Provide
@@ -23,6 +24,8 @@ from squid.api.v1.schemas.creators import (
 from squid.core.accounts.errors import CreatorAliasNotFoundError
 from squid.core.builds.application.queries import CreatorStats
 from squid.core.builds.domain import BuildListFilters
+from squid.core.builds.domain.credits import CreditRole
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_CLAIM_APPROVE,
@@ -65,17 +68,43 @@ async def look_up_creator_alias(
 
 
 @dataclass(frozen=True, slots=True)
+class CreditedBuild:
+    id: int
+    catalogue_name: CatalogueName
+
+
+@dataclass(frozen=True, slots=True)
+class UnlinkedCreditDetail:
+    """A credit no account owns yet, which the viewer may claim."""
+
+    credit_id: UUID
+    role: CreditRole
+    build: CreditedBuild
+
+
+@dataclass(frozen=True, slots=True)
+class CreditedNameViewer:
+    pending_credit_ids: tuple[UUID, ...]
+    """Credits under this name that the viewer's pending claims cover."""
+
+
+@dataclass(frozen=True, slots=True)
 class CreditedNameSummary:
     id: int
     name: str
     stats: CreatorStats
+    account_id: UUID | None
+    """The visible account owning every credit under the name; its profile replaces this page."""
+    unlinked_credits: tuple[UnlinkedCreditDetail, ...]
+    """Credits without an owner, newest build first."""
+    viewer: CreditedNameViewer | None
 
 
 @get(
     "/summary",
     responses=responses(404, 422, 503),
     operation_id="creator_name_summary",
-    security=[ANONYMOUS],
+    security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
 )
 async def creator_name_summary(
@@ -84,12 +113,31 @@ async def creator_name_summary(
     build_queries: BuildQueries,
     caller: CurrentCaller,
 ) -> CreditedNameSummary:
-    """Summarize approved catalogue builds that credit this name."""
+    """Summarize the approved builds crediting this name, who owns those credits, and what the caller has claimed."""
     alias = await accounts.get_creator_alias(name, context=caller.context())
     if alias is None:
         raise CreatorAliasNotFoundError(name)
-    stats = await build_queries.creator_stats(BuildListFilters(creator_name_ids=(alias.id,)), context=caller.context())
-    return CreditedNameSummary(alias.id, alias.name, stats)
+    context = caller.context()
+    stats = await build_queries.creator_stats(BuildListFilters(creator_name_ids=(alias.id,)), context=context)
+    ownership = await accounts.credit_ownership(alias.id, context=context)
+    builds = {
+        mention.build_id: CreditedBuild(mention.build_id, mention.catalogue_name)
+        for mention in await build_queries.get_public_mentions(
+            [credit.build_id for credit in ownership.unlinked], context=context
+        )
+    }
+    return CreditedNameSummary(
+        alias.id,
+        alias.name,
+        stats,
+        ownership.account_id,
+        tuple(
+            UnlinkedCreditDetail(credit.credit_id, credit.role, builds[credit.build_id])
+            for credit in ownership.unlinked
+            if credit.build_id in builds
+        ),
+        None if caller.account_id is None else CreditedNameViewer(tuple(sorted(ownership.pending_credit_ids, key=str))),
+    )
 
 
 @post(

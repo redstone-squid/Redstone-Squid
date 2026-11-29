@@ -538,6 +538,59 @@ async def test_creator_stats_rank_collaborators_by_shared_builds(
     assert by_name.collaborators == expected
 
 
+async def test_credit_ownership_names_the_sole_owner_once_every_credit_is_claimed(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """A name with an unowned credit has no owner to redirect to until a claim covers it."""
+    account_id = await _seed_catalogue(migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    async with migrated_session_factory.begin() as session:
+        creator = Account()
+        session.add(creator)
+        await session.flush()
+        creator_id, public_id = creator.id, creator.public_account_id
+    builds = []
+    for owned in (True, False):
+        build = _make_build(BuildCategory.UTILITY, account_id)
+        credit = name_credits(["Solo"])[0]
+        build.credits = [replace(credit, proposed_account_id=public_id) if owned else credit]
+        await _resolve_and_save(migrated_session_factory, factory, build)
+        await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
+        builds.append(build)
+    unowned = await transact(factory, lambda uow: uow.builds.get_by_id(builds[1].id))
+    assert unowned is not None
+    credit_id = unowned.credits[0].credit_id
+    assert credit_id is not None
+
+    async with factory() as uow:
+        alias = await uow.accounts.get_alias_by_name("Solo")
+        assert alias is not None
+        ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=creator_id)
+        assert ownership.account_id is None
+        assert [credit.credit_id for credit in ownership.unlinked] == [credit_id]
+        assert ownership.pending_credit_ids == frozenset()
+    claim = await transact(
+        factory,
+        lambda uow: uow.accounts.request_claim(name="Solo", account_id=creator_id, credit_ids=[credit_id]),
+        commit=True,
+    )
+    async with factory() as uow:
+        pending = await uow.accounts.credit_ownership(alias.id, viewer_account_id=creator_id)
+        assert pending.pending_credit_ids == {credit_id}
+        assert (await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)).pending_credit_ids == set()
+    await transact(
+        factory,
+        lambda uow: uow.accounts.resolve_claim(
+            claim_id=claim.id, status=ClaimStatus.APPROVED, resolved_by_account_id=account_id, reassign=False
+        ),
+        commit=True,
+    )
+    async with factory() as uow:
+        claimed = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
+    assert claimed.account_id == public_id
+    assert claimed.unlinked == ()
+
+
 async def test_alias_resolves_to_canonical_display_name(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:

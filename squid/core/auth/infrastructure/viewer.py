@@ -284,5 +284,4 @@ class PostgresViewerRepository:
         is_self, subscription = (
             await session.execute(select(Account.public_account_id == public_id, sub).where(Account.id == account_id))
         ).one()
-        # Public profiles belong to accounts. Claims apply only to unclaimed aliases.
-        return CreatorViewer(subscription, is_self, can_claim=False)
+        return CreatorViewer(subscription, is_self)

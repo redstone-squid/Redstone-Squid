@@ -3981,9 +3981,17 @@ export const creatorAliasLookup = <ThrowOnError extends boolean = false>(options
 /**
  * CreatorNameSummary
  *
- * Summarize approved catalogue builds that credit this name.
+ * Summarize the approved builds crediting this name, who owns those credits, and what the caller has claimed.
  */
-export const creatorNameSummary = <ThrowOnError extends boolean = false>(options: Options<CreatorNameSummaryData, ThrowOnError>): RequestResult<CreatorNameSummaryResponses, CreatorNameSummaryErrors, ThrowOnError> => (options.client ?? client).get<CreatorNameSummaryResponses, CreatorNameSummaryErrors, ThrowOnError>({ url: '/v1/creator-aliases/summary', ...options });
+export const creatorNameSummary = <ThrowOnError extends boolean = false>(options: Options<CreatorNameSummaryData, ThrowOnError>): RequestResult<CreatorNameSummaryResponses, CreatorNameSummaryErrors, ThrowOnError> => (options.client ?? client).get<CreatorNameSummaryResponses, CreatorNameSummaryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-squid_session',
+            type: 'apiKey'
+        }],
+    url: '/v1/creator-aliases/summary',
+    ...options
+});
 
 /**
  * ClaimCredits

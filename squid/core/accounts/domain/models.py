@@ -24,6 +24,8 @@ from uuid import UUID
 
 from whenever import Instant
 
+from squid.core.builds.domain.credits import CreditRole
+
 _POSITIVE_DECIMAL = re.compile(r"[1-9][0-9]*")
 """ASCII decimal without a leading zero.
 
@@ -192,6 +194,27 @@ class VerificationCode:
 def _identity_order(identity: AccountIdentity) -> tuple[bool, int, str]:
     # ORM identity columns may still be None before flush.
     return identity.id is not None, identity.id or 0, identity.subject  # pyright: ignore[reportUnnecessaryComparison]
+
+
+@dataclass(frozen=True, slots=True)
+class UnlinkedCredit:
+    """A published credit that no account owns yet, so anyone may claim it."""
+
+    credit_id: UUID
+    build_id: int
+    role: CreditRole
+
+
+@dataclass(frozen=True, slots=True)
+class CreditedNameOwnership:
+    """Who the published credits under one creator name belong to."""
+
+    account_id: UUID | None
+    """The public account owning every credit, or None when any credit has no visible owner."""
+    unlinked: tuple[UnlinkedCredit, ...]
+    """Credits without any owner, newest build first."""
+    pending_credit_ids: frozenset[UUID]
+    """Credits the viewer's own pending claims cover; empty for anonymous viewers."""
 
 
 @dataclass(frozen=True, slots=True)

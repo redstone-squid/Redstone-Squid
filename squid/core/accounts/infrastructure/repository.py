@@ -18,6 +18,7 @@ from squid.core.accounts.domain import (
     CreatorProfile,
     CreatorProfileRecord,
     CreditedAlias,
+    CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
@@ -25,6 +26,7 @@ from squid.core.accounts.domain import (
     LinkReservation,
     PrivacyNoticeReceipt,
     ProfileUpdate,
+    UnlinkedCredit,
     fold_creator_name,
 )
 from squid.core.accounts.errors import (
@@ -538,6 +540,49 @@ class AccountRepository:
                 .exists(),
             )
         )
+
+    async def credit_ownership(self, alias_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
+        """Report who owns the approved credits under an alias, and what the viewer has claimed."""
+        session = self._session()
+        owners = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
+        public = attributed_credits()
+        visible = (
+            select(Account.public_account_id)
+            .join(public, public.c.account_id == Account.id)
+            .where(public.c.build_id == BuildCredit.build_id, public.c.position == BuildCredit.position)
+            .order_by(Account.id)
+            .limit(1)
+            .correlate(BuildCredit)
+            .scalar_subquery()
+        )
+        rows = await session.execute(
+            select(BuildCredit.id, BuildCredit.build_id, BuildCredit.role, owners.c.account_id, visible)
+            .join(Build, Build.id == BuildCredit.build_id)
+            .outerjoin(
+                owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position)
+            )
+            .where(BuildCredit.alias_id == alias_id, Build.submission_status == BuildStatus.APPROVED)
+            .order_by(BuildCredit.build_id.desc(), BuildCredit.position)
+        )
+        visible_owners: set[uuid.UUID | None] = set()
+        unlinked: list[UnlinkedCredit] = []
+        for credit_id, build_id, role, owner, public_id in rows:
+            visible_owners.add(public_id)
+            if owner is None:
+                unlinked.append(UnlinkedCredit(credit_id, build_id, role))
+        pending: frozenset[uuid.UUID] = frozenset()
+        if viewer_account_id is not None:
+            claims = await session.scalars(
+                select(AliasClaim.selected_credits).where(
+                    AliasClaim.alias_id == alias_id,
+                    AliasClaim.account_id == viewer_account_id,
+                    AliasClaim.status == ClaimStatus.PENDING,
+                )
+            )
+            pending = frozenset(uuid.UUID(key) for selected in claims for key in selected)
+        # One owner shared by every credit; a None among them means some credit has no visible owner.
+        account = next(iter(visible_owners)) if len(visible_owners) == 1 else None
+        return CreditedNameOwnership(account, tuple(unlinked), pending)
 
     async def account_id_for_public_id(self, public_id: uuid.UUID) -> int | None:
         """Return the account a public ID names, following merge redirects."""

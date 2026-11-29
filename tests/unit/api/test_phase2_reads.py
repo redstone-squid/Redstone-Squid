@@ -19,14 +19,17 @@ from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.schemas.votes import VoteSessionDetail
 from squid.config import SchematicConfig
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.domain import CreditedAlias, PublicCreatorProfile
+from squid.core.accounts.domain import CreditedAlias, CreditedNameOwnership, PublicCreatorProfile, UnlinkedCredit
 from squid.core.accounts.models import CreatorAlias
 from squid.core.actors import ActingContext
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.application import BuildQueryService
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.application.queries import CreatorStats, PublicBuildMention
+from squid.core.builds.domain import BuildListFilters, BuildStatus
+from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.history import BuildPublication
 from squid.core.builds.models import Build, DoorBuild
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain.jobs import MediaArtifactRole
 from squid.core.media.models import MediaArtifactRecord
@@ -114,6 +117,39 @@ class AccountFake(AccountService):
             aliases=(CreditedAlias("Builder", build_count=2), CreditedAlias("OldBuilder")),
             display_name="Builder",
         )
+
+
+VISIBLE_CREDIT = UUID("33333333-3333-3333-3333-333333333333")
+
+
+class CreditedNameAccountsFake(AccountFake):
+    @override
+    async def credit_ownership(self, alias_id: int, *, context: ActingContext) -> CreditedNameOwnership:
+        """Build 5 is public; build 6 has since been withdrawn from the catalogue."""
+        return CreditedNameOwnership(
+            None,
+            (
+                UnlinkedCredit(VISIBLE_CREDIT, 5, CreditRole.CREATOR),
+                UnlinkedCredit(UUID("44444444-4444-4444-4444-444444444444"), 6, CreditRole.DESIGNER),
+            ),
+            frozenset(),
+        )
+
+
+class CreditedNameBuildsFake(BuildQueryService):
+    def __init__(self) -> None:
+        pass
+
+    @override
+    async def creator_stats(self, filters: BuildListFilters, *, context: ActingContext) -> CreatorStats:
+        return CreatorStats(1, (), (), 0, ())
+
+    @override
+    async def get_public_mentions(
+        self, build_ids: Sequence[int], *, context: ActingContext
+    ) -> Sequence[PublicBuildMention]:
+        name = CatalogueName(FormalHeading("Piston door", None), "Piston door")
+        return [PublicBuildMention(5, name, None, (), None)] if 5 in build_ids else []
 
 
 class SchematicFake(SchematicService):
@@ -425,6 +461,34 @@ def test_creator_alias_never_exposes_linked_account(
     assert by_id.json() == response.json()
     assert response.json() == {"id": 7, "name": "Builder"}
     assert "user_id" not in response.text
+
+
+def test_credited_name_offers_only_public_unlinked_credits(
+    app_factory: tuple[Litestar, MockDatabaseManager],
+) -> None:
+    app, _database = app_factory
+    _override(app, accounts=CreditedNameAccountsFake(), build_queries=CreditedNameBuildsFake())
+
+    with TestClient(app) as client:
+        response = client.get("/v1/creator-aliases/summary", params={"name": "builder"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["account_id"] is None
+    assert body["viewer"] is None
+    assert body["unlinked_credits"] == [
+        {
+            "credit_id": str(VISIBLE_CREDIT),
+            "role": "creator",
+            "build": {
+                "id": 5,
+                "catalogue_name": {
+                    "formal": {"first_line": "Piston door", "second_line": None},
+                    "inline": "Piston door",
+                },
+            },
+        }
+    ]
 
 
 def test_creator_profile_groups_public_aliases(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:

@@ -21,6 +21,7 @@ from squid.core.accounts.domain import (
     CreatorProfile,
     CreatorProfileRecord,
     CreditedAlias,
+    CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
@@ -341,6 +342,18 @@ class FakeAccountRepository:
     async def get_alias(self, alias_id: int) -> CreatorAlias | None:
         alias = next((alias for alias in self.aliases.values() if alias.id == alias_id), None)
         return None if alias is None else await self.get_alias_by_name(alias.name)
+
+    async def credit_ownership(self, alias_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
+        """Report pending claims only: the fake stores no build credits to own or leave unlinked."""
+        pending = frozenset(
+            UUID(key)
+            for claim in self.claims.values()
+            if claim.alias_id == alias_id
+            and claim.account_id == viewer_account_id
+            and claim.status is ClaimStatus.PENDING
+            for key in claim.selected_credits
+        )
+        return CreditedNameOwnership(None, (), pending)
 
     async def get_alias_by_name(self, name: str) -> CreatorAlias | None:
         return next(

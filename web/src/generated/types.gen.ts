@@ -759,7 +759,6 @@ export type CreatorStats = {
 export type CreatorViewer = {
     subscription_id: number | null;
     is_self: boolean;
-    can_claim: boolean;
 };
 
 /**
@@ -863,24 +862,22 @@ export type CreditedAlias = {
 };
 
 /**
- * CreditedBuild
- */
-export type CreditedBuild = {
-    build_id: number;
-    catalogue_name: CatalogueName;
-    author_name: string | null;
-    roles: Array<string>;
-    status?: PublicBuildStatus;
-    ai_generated?: boolean;
-};
-
-/**
  * CreditedNameSummary
  */
 export type CreditedNameSummary = {
     id: number;
     name: string;
     stats: CreatorStats;
+    account_id: string | null;
+    unlinked_credits: Array<UnlinkedCreditDetail>;
+    viewer: CreditedNameViewer | null;
+};
+
+/**
+ * CreditedNameViewer
+ */
+export type CreditedNameViewer = {
+    pending_credit_ids: Array<string>;
 };
 
 /**
@@ -2426,7 +2423,7 @@ export type PageSquidCoreRecordsApplicationRangeSnapshotsRangeRegistration = {
  * Page[CreditedBuild]
  */
 export type PageSquidCoreSubmissionsApplicationReviewsCreditedBuild = {
-    items: Array<CreditedBuild>;
+    items: Array<CoreSubmissionsApplicationReviewsCreditedBuild>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -4561,6 +4558,15 @@ export type TooShortParams = {
 };
 
 /**
+ * UnlinkedCreditDetail
+ */
+export type UnlinkedCreditDetail = {
+    credit_id: string;
+    role: CreditRole;
+    build: ApiV1CreatorsCreditedBuild;
+};
+
+/**
  * UnresolvedTags
  */
 export type UnresolvedTags = {
@@ -4883,6 +4889,26 @@ export type VoteVisibility = 'anonymous_live' | 'visible_live' | 'anonymous_hidd
 export type VoteVoter = {
     display_name: string | null;
     option_id: string;
+};
+
+/**
+ * CreditedBuild
+ */
+export type ApiV1CreatorsCreditedBuild = {
+    id: number;
+    catalogue_name: CatalogueName;
+};
+
+/**
+ * CreditedBuild
+ */
+export type CoreSubmissionsApplicationReviewsCreditedBuild = {
+    build_id: number;
+    catalogue_name: CatalogueName;
+    author_name: string | null;
+    roles: Array<string>;
+    status?: PublicBuildStatus;
+    ai_generated?: boolean;
 };
 
 export type JsonValue2 = unknown;

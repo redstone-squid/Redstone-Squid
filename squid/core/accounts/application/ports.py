@@ -12,6 +12,7 @@ from squid.core.accounts.domain import (
     ClaimStatus,
     CreatorProfile,
     CreatorProfileRecord,
+    CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
@@ -164,6 +165,8 @@ class AccountRepository(Protocol):
     async def get_alias(self, alias_id: int) -> CreatorAlias | None: ...
 
     async def get_alias_by_name(self, name: str) -> CreatorAlias | None: ...
+
+    async def credit_ownership(self, alias_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership: ...
 
     async def account_id_for_public_id(self, public_id: UUID) -> int | None: ...
 

@@ -34838,7 +34838,7 @@
           "creators"
         ],
         "summary": "CreatorNameSummary",
-        "description": "Summarize approved catalogue builds that credit this name.",
+        "description": "Summarize the approved builds crediting this name, who owns those credits, and what the caller has claimed.",
         "operationId": "creator_name_summary",
         "parameters": [
           {
@@ -34934,7 +34934,10 @@
         },
         "deprecated": false,
         "security": [
-          {}
+          {},
+          {
+            "WebSession": []
+          }
         ],
         "x-squid-cli": {
           "classification": "transport-only"
@@ -39271,14 +39274,10 @@
           },
           "is_self": {
             "type": "boolean"
-          },
-          "can_claim": {
-            "type": "boolean"
           }
         },
         "type": "object",
         "required": [
-          "can_claim",
           "is_self",
           "subscription_id"
         ],
@@ -39578,47 +39577,6 @@
         ],
         "title": "CreditedAlias"
       },
-      "CreditedBuild": {
-        "properties": {
-          "build_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "author_name": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "roles": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PublicBuildStatus"
-          },
-          "ai_generated": {
-            "type": "boolean",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "author_name",
-          "build_id",
-          "catalogue_name",
-          "roles"
-        ],
-        "title": "CreditedBuild"
-      },
       "CreditedNameSummary": {
         "properties": {
           "id": {
@@ -39629,15 +39587,61 @@
           },
           "stats": {
             "$ref": "#/components/schemas/CreatorStats"
+          },
+          "account_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unlinked_credits": {
+            "items": {
+              "$ref": "#/components/schemas/UnlinkedCreditDetail"
+            },
+            "type": "array"
+          },
+          "viewer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreditedNameViewer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
+          "account_id",
           "id",
           "name",
-          "stats"
+          "stats",
+          "unlinked_credits",
+          "viewer"
         ],
         "title": "CreditedNameSummary"
+      },
+      "CreditedNameViewer": {
+        "properties": {
+          "pending_credit_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pending_credit_ids"
+        ],
+        "title": "CreditedNameViewer"
       },
       "CsrfTokenResponse": {
         "properties": {
@@ -45108,7 +45112,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/CreditedBuild"
+              "$ref": "#/components/schemas/core_submissions_application_reviews_CreditedBuild"
             },
             "type": "array"
           },
@@ -52745,6 +52749,27 @@
         "title": "TooShortParams",
         "type": "object"
       },
+      "UnlinkedCreditDetail": {
+        "properties": {
+          "credit_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "$ref": "#/components/schemas/CreditRole"
+          },
+          "build": {
+            "$ref": "#/components/schemas/api_v1_creators_CreditedBuild"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build",
+          "credit_id",
+          "role"
+        ],
+        "title": "UnlinkedCreditDetail"
+      },
       "UnresolvedTags": {
         "properties": {
           "restrictions": {
@@ -53720,6 +53745,63 @@
           "option_id"
         ],
         "title": "VoteVoter"
+      },
+      "api_v1_creators_CreditedBuild": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "id"
+        ],
+        "title": "CreditedBuild"
+      },
+      "core_submissions_application_reviews_CreditedBuild": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "author_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicBuildStatus"
+          },
+          "ai_generated": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "author_name",
+          "build_id",
+          "catalogue_name",
+          "roles"
+        ],
+        "title": "CreditedBuild"
       },
       "JsonValue": {},
       "ValidationIssue": {

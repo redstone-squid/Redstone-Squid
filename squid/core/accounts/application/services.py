@@ -18,6 +18,7 @@ from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
     CreatorProfile,
+    CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
@@ -405,6 +406,12 @@ class AccountService:
             if isinstance(alias, int):
                 return await uow.accounts.get_alias(alias)
             return await uow.accounts.get_alias_by_name(alias)
+
+    @application_operation
+    async def credit_ownership(self, alias_id: int, *, context: ActingContext) -> CreditedNameOwnership:
+        """Report who owns a name's published credits, including the caller's pending claims."""
+        async with self._uow_factory() as uow:
+            return await uow.accounts.credit_ownership(alias_id, viewer_account_id=context.effective.linked_account_id)
 
     @application_operation
     async def resolve_public_id(self, public_id: UUID, *, context: ActingContext) -> int:
