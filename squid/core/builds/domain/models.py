@@ -31,9 +31,9 @@ from squid_i18n import md_tr
 
 @dataclass(frozen=True, slots=True)
 class PublicBuildPreview:
-    """The preferred HTTPS image for a public build card."""
+    """The preferred HTTPS image for a public build card; a video's is a still from it."""
 
-    kind: Literal["render", "image"]
+    kind: Literal["render", "image", "video"]
     url: str
     width: int | None = None
     height: int | None = None

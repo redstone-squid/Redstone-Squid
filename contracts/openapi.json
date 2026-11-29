@@ -46240,7 +46240,8 @@
             "type": "string",
             "enum": [
               "render",
-              "image"
+              "image",
+              "video"
             ]
           },
           "url": {

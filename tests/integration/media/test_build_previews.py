@@ -1,9 +1,10 @@
 """Preview availability across the two published build media sources."""
 
+from collections.abc import Callable
 from functools import partial
 from hashlib import sha256
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
@@ -12,6 +13,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.domain import MediaTypeLiteral
 from squid.core.builds.models import OtherBuild
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain import MediaKind
@@ -29,17 +31,17 @@ from squid.core.submissions.models.finalization import (
 from tests.support.unit_of_work import transact
 
 
-async def test_link_and_retained_previews_reach_the_same_gallery(
-    migrated_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
-) -> None:
-    base_url = "https://media.example"
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, media_base_url=base_url)
-    media = PublishedBuildMedia(factory, LocalArtifactStore(tmp_path), public_base_url=base_url)
-    context = ActingContext.worker("build-image-previews")
+async def _retained_build(
+    session_factory: async_sessionmaker[AsyncSession],
+    factory: Callable[[], SqlAlchemyUnitOfWork],
+    kind: MediaKind,
+    outputs: list[tuple[MediaArtifactRole, str, bytes]],
+    links: tuple[tuple[MediaTypeLiteral, str], ...] = (),
+) -> tuple[OtherBuild, UUID]:
+    """Seed a pending build whose submission retained one upload with these artifacts."""
     draft_id, upload_id, job_id = uuid4(), uuid4(), uuid4()
-    digest = sha256(b"image").hexdigest()
     now = Instant.now()
-    async with migrated_session_factory.begin() as session:
+    async with session_factory.begin() as session:
         account = Account()
         session.add(account)
         await session.flush()
@@ -58,6 +60,7 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
             )
         )
         await session.flush()
+        _, source_type, source = outputs[0]
         session.add_all(
             [
                 SubmissionFinalizationJob(
@@ -65,61 +68,89 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
                     draft_id=draft_id,
                     draft_revision=1,
                     payload={},
-                    payload_sha256=digest,
+                    payload_sha256=sha256(b"payload").hexdigest(),
                     status=FinalizationJobStatus.COMPLETED,
                     completed_at=now,
                 ),
                 MediaUploadRecord(
                     id=upload_id,
                     draft_id=draft_id,
-                    kind=MediaKind.IMAGE,
+                    kind=kind,
                     source_object_key="source",
-                    source_content_type="image/png",
-                    source_byte_size=5,
-                    source_sha256=digest,
-                ),
-                MediaArtifactObjectRecord(
-                    object_key="output",
-                    sha256=digest,
-                    byte_size=5,
-                    first_upload_id=upload_id,
-                    last_upload_id=upload_id,
+                    source_content_type=source_type,
+                    source_byte_size=len(source),
+                    source_sha256=sha256(source).hexdigest(),
                 ),
             ]
         )
         await session.flush()
-        session.add(
-            MediaArtifactRecord(
-                upload_id=upload_id,
-                role=MediaArtifactRole.OUTPUT,
-                object_key="output",
-                content_type="image/png",
-                byte_size=5,
-                sha256=digest,
-                width=640,
-                height=320,
+        for role, content_type, content in outputs:
+            key = f"{upload_id}-{role}"
+            digest = sha256(content).hexdigest()
+            session.add(
+                MediaArtifactObjectRecord(
+                    object_key=key,
+                    sha256=digest,
+                    byte_size=len(content),
+                    first_upload_id=upload_id,
+                    last_upload_id=upload_id,
+                )
             )
-        )
+            await session.flush()
+            session.add(
+                MediaArtifactRecord(
+                    upload_id=upload_id,
+                    role=role,
+                    object_key=key,
+                    content_type=content_type,
+                    byte_size=len(content),
+                    sha256=digest,
+                    width=640,
+                    height=320,
+                )
+            )
 
     build = OtherBuild(submitter_account_id=owner_id, source_submission_draft_id=draft_id)
-    build.add_link("image", "https://example.com/linked.png")
-    build.add_link("video", "https://youtu.be/8j1c4iGM3yI")
+    for media_type, url in links:
+        build.add_link(media_type, url)
     async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
         await uow.builds.save(build)
         await uow.commit()
-    async with migrated_session_factory.begin() as session:
+    async with session_factory.begin() as session:
         session.add(SubmissionFinalizationResult(job_id=job_id, build_id=build.id))
         await session.flush()
         session.add(SubmissionReceiptMedia(job_id=job_id, upload_id=upload_id))
+    return build, upload_id
+
+
+async def _approve(factory: Callable[[], SqlAlchemyUnitOfWork], build_id: int) -> None:
+    async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
+        pending = await uow.builds.get_for_update(build_id)
+        assert pending is not None
+        await uow.builds.approve(pending)
+        await uow.commit()
+
+
+async def test_link_and_retained_previews_reach_the_same_gallery(
+    migrated_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    base_url = "https://media.example"
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, media_base_url=base_url)
+    media = PublishedBuildMedia(factory, LocalArtifactStore(tmp_path), public_base_url=base_url)
+    context = ActingContext.worker("build-image-previews")
+    digest = sha256(b"image").hexdigest()
+    build, upload_id = await _retained_build(
+        migrated_session_factory,
+        factory,
+        MediaKind.IMAGE,
+        [(MediaArtifactRole.OUTPUT, "image/png", b"image")],
+        (("image", "https://example.com/linked.png"), ("video", "https://youtu.be/8j1c4iGM3yI")),
+    )
 
     assert await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True) is None
     assert (await media.gallery(build, context=context))[0].thumbnail_url is None
 
-    async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
-        pending = await uow.builds.get_for_update(build.id)
-        assert pending is not None
-        await uow.builds.approve(pending)
-        await uow.commit()
+    await _approve(factory, build.id)
 
     claim = await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True)
     assert claim is not None
@@ -153,3 +184,39 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
     assert await media.retained_preview_content(build.id, upload_id, medium=False, context=context) == b"square"
     assert await media.retained_preview_content(build.id, upload_id, medium=True, context=context) == b"medium"
     assert await media.retained_preview_content(build.id + 1, upload_id, medium=True, context=context) is None
+
+
+async def test_video_only_builds_are_previewed_by_their_thumbnail(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    base_url = "https://media.example"
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, media_base_url=base_url)
+    build, upload_id = await _retained_build(
+        migrated_session_factory,
+        factory,
+        MediaKind.VIDEO,
+        [
+            (MediaArtifactRole.OUTPUT, "video/mp4", b"video"),
+            (MediaArtifactRole.VIDEO_THUMBNAIL, "image/jpeg", b"thumbnail"),
+        ],
+    )
+    await _approve(factory, build.id)
+
+    claim = await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True)
+    assert claim is not None
+    assert claim.sha256 == sha256(b"thumbnail").hexdigest()
+    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
+    assert loaded is not None
+    assert PublicBuildSummary.from_build(loaded).preview is None
+
+    await transact(
+        factory, lambda uow: uow.media_jobs.store_retained_previews(claim, b"square", b"medium"), commit=True
+    )
+    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
+    assert loaded is not None
+    preview = PublicBuildSummary.from_build(loaded).preview
+    assert preview is not None
+    assert (preview.kind, preview.url) == (
+        "video",
+        f"{base_url}/v1/builds/{build.id}/media/{upload_id}/thumbnail?size=medium",
+    )

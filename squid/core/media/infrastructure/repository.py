@@ -122,7 +122,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         return await self._session().scalar(
             text("""
                 SELECT CASE WHEN :medium THEN p.medium_content ELSE p.square_content END
-                FROM build_retained_media m JOIN retained_image_previews p ON p.artifact_id = m.artifact_id
+                FROM build_retained_media m JOIN retained_media_previews p ON p.artifact_id = m.artifact_id
                 WHERE m.build_id = :build_id AND m.upload_id = :upload_id
                     AND m.submission_status = 1 AND m.preview_ready
             """),
@@ -134,26 +134,29 @@ class PostgresMediaJobRepository(MediaJobRepository):
             await self._session().execute(
                 text("""
                     WITH claim AS (
-                        INSERT INTO retained_image_previews (artifact_id, attempts, retry_at)
+                        INSERT INTO retained_media_previews (artifact_id, attempts, retry_at)
                         SELECT m.artifact_id, 1, now() + interval '10 minutes'
                         FROM build_retained_media m
-                        LEFT JOIN retained_image_previews p ON p.artifact_id = m.artifact_id
-                        WHERE m.submission_status = 1 AND m.content_type IN :image_types
+                        LEFT JOIN retained_media_previews p ON p.artifact_id = m.artifact_id
+                        WHERE m.submission_status = 1 AND m.content_type IN :content_types
                             AND p.medium_content IS NULL AND coalesce(p.attempts, 0) < 3
                             AND (p.retry_at IS NULL OR p.retry_at <= now())
                         ORDER BY m.artifact_id DESC LIMIT 1
                         ON CONFLICT (artifact_id) DO UPDATE SET
-                            attempts = retained_image_previews.attempts + 1,
+                            attempts = retained_media_previews.attempts + 1,
                             retry_at = now() + interval '10 minutes'
-                        WHERE retained_image_previews.medium_content IS NULL
-                            AND retained_image_previews.attempts < 3
-                            AND retained_image_previews.retry_at <= now()
+                        WHERE retained_media_previews.medium_content IS NULL
+                            AND retained_media_previews.attempts < 3
+                            AND retained_media_previews.retry_at <= now()
                         RETURNING artifact_id, attempts
                     )
-                    SELECT a.id, a.object_key, a.byte_size, a.sha256, claim.attempts
+                    -- A video is previewed from its thumbnail, a still from its middle.
+                    SELECT a.id, coalesce(t.object_key, a.object_key), coalesce(t.byte_size, a.byte_size),
+                        coalesce(t.sha256, a.sha256), claim.attempts
                     FROM claim JOIN media_artifacts a ON a.id = claim.artifact_id
-                """).bindparams(bindparam("image_types", expanding=True)),
-                {"image_types": sorted(IMAGE_CONTENT_TYPES)},
+                    LEFT JOIN media_artifacts t ON t.upload_id = a.upload_id AND t.role = 'video_thumbnail'
+                """).bindparams(bindparam("content_types", expanding=True)),
+                {"content_types": sorted(IMAGE_CONTENT_TYPES | VIDEO_CONTENT_TYPES)},
             )
         ).one_or_none()
         return RetainedPreviewClaim(*row) if row is not None else None
@@ -161,7 +164,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
     async def store_retained_previews(self, claim: RetainedPreviewClaim, square: bytes, medium: bytes) -> None:
         await self._session().execute(
             text("""
-                UPDATE retained_image_previews SET square_content = :square, medium_content = :medium
+                UPDATE retained_media_previews SET square_content = :square, medium_content = :medium
                 WHERE artifact_id = :id AND attempts = :attempts
             """),
             {"id": claim.artifact_id, "attempts": claim.attempts, "square": square, "medium": medium},

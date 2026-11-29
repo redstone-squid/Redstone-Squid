@@ -152,6 +152,21 @@ def test_approved_cards_prefer_retained_images_to_external_pages() -> None:
     assert PublicBuildSummary.from_build(build).preview != hosted
 
 
+def test_video_only_builds_are_previewed_by_a_still_after_any_image() -> None:
+    build = catalogue_build(42, video_urls=["https://youtu.be/8j1c4iGM3yI", "https://example.org/clip.mp4"])
+    still = "https://i.ytimg.com/vi/8j1c4iGM3yI/hqdefault.jpg"
+    assert PublicBuildSummary.from_build(build).preview == PublicBuildPreview("video", still, thumbnail_url=still)
+
+    upload = "https://api.example/v1/builds/42/media/upload/thumbnail"
+    build.retained_preview = PublicBuildPreview("video", f"{upload}?size=medium", 1280, 720, upload)
+    assert PublicBuildSummary.from_build(build).preview == build.retained_preview
+
+    build.add_link("image", "https://media.example/image.png")
+    preview = PublicBuildSummary.from_build(build).preview
+    assert preview is not None
+    assert preview.kind == "image"
+
+
 def test_build_detail_inherits_card_fields_without_duplicate_constructor_values() -> None:
     detail = BuildDetail.from_domain(
         catalogue_build(

@@ -2729,7 +2729,7 @@ export type PublicBuildMention = {
  * PublicBuildPreview
  */
 export type PublicBuildPreview = {
-    kind: 'render' | 'image';
+    kind: 'render' | 'image' | 'video';
     url: string;
     width?: number | null;
     height?: number | null;

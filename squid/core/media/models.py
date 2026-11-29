@@ -286,15 +286,15 @@ class ImageMirrorHostCooldown(Base, kw_only=True):
     retry_at: Mapped[Instant] = mapped_column(InstantUTC())
 
 
-class RetainedImagePreview(Base, kw_only=True):
-    """Bounded WebP previews and retry state for a retained image output."""
+class RetainedMediaPreview(Base, kw_only=True):
+    """Bounded WebP previews and retry state for a retained output."""
 
-    __tablename__ = "retained_image_previews"
-    __table_args__ = {"comment": "Bounded WebP previews and retry state for a retained image output."}
+    __tablename__ = "retained_media_previews"
+    __table_args__ = {"comment": "Bounded WebP previews and retry state for a retained output."}
 
     artifact_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("media_artifacts.id", name="retained_image_previews_artifact_id_fkey", ondelete="CASCADE"),
+        ForeignKey("media_artifacts.id", name="retained_media_previews_artifact_id_fkey", ondelete="CASCADE"),
         primary_key=True,
         autoincrement=False,
     )

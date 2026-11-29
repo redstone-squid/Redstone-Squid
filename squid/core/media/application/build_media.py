@@ -98,20 +98,23 @@ class PublishedMediaItem:
         return items
 
     def as_preview(self) -> PublicBuildPreview | None:
-        if self.kind == "video":
+        # A video is previewed by a still from it, which is only known once generated.
+        url = (self.medium_url or self.thumbnail_url) if self.kind == "video" else self.url
+        if url is None:
             return None
         if self.source_url is not None:
-            parsed = urlsplit(self.url)
+            parsed = urlsplit(url)
             if parsed.scheme != "https" or not parsed.netloc:
                 return None
-        return PublicBuildPreview(self.kind, self.url, self.width, self.height, self.thumbnail_url, self.medium_url)
+        return PublicBuildPreview(self.kind, url, self.width, self.height, self.thumbnail_url, self.medium_url)
 
     @staticmethod
     def select_preview(
         items: list[PublishedMediaItem], *, retained: PublicBuildPreview | None = None
     ) -> PublicBuildPreview | None:
-        for kind in ("render", "image"):
-            if kind == "image" and retained is not None:
+        """Prefer renders, then images, then video stills; a retained upload leads its kind."""
+        for kind in ("render", "image", "video"):
+            if retained is not None and retained.kind == kind:
                 return retained
             for item in items:
                 if item.kind == kind and (preview := item.as_preview()) is not None:

@@ -22,6 +22,7 @@ from squid.core.builds.models import (
 )
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
+from squid.core.media.domain.models import VIDEO_CONTENT_TYPES
 from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
 from squid.core.records.domain.build_records import BuildRecord, BuildRecords
@@ -60,7 +61,7 @@ class BuildLoader:
             return {}
         rows = await session.execute(
             text("""
-            SELECT build_id, upload_id, width, height, preview_ready FROM build_retained_image_previews
+            SELECT build_id, upload_id, content_type, width, height, preview_ready FROM build_retained_previews
             WHERE build_id = ANY(CAST(:ids AS bigint[]))
         """),
             {"ids": list(build_ids)},
@@ -71,7 +72,7 @@ class BuildLoader:
                 self.media_base_url,
                 row.build_id,
                 row.upload_id,
-                kind="image",
+                kind="video" if row.content_type in VIDEO_CONTENT_TYPES else "image",
                 width=row.width,
                 height=row.height,
                 preview_ready=row.preview_ready,
