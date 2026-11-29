@@ -13,10 +13,9 @@ from squid.api.v1.schemas.builds import BuildDetail, BuildMedia, BuildSchematicO
 from squid.api.v1.schemas.schematics import SchematicSummary
 from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
-from squid.core.builds.application.queries import PublicBuildPreview
-from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
+from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
 from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
@@ -145,26 +144,11 @@ class BrowserViews:
                 ),
             )
         if media := self.services.published_build_media:
-            retained = await media.gallery(
-                build.id,
-                context=self.caller.context(),
-                unreviewed=build.submission_status is not BuildStatus.APPROVED,
-            )
-            gallery = [
-                BuildMedia(kind=item.kind, url=item.url, width=item.width, height=item.height) for item in retained
-            ]
-            preview = detail.preview
-            mirrors = {item.source_url: item.url for item in retained if item.source_url}
-            if preview and preview.kind == "image" and preview.url in mirrors:
-                preview = replace(preview, url=mirrors[preview.url])
-            if preview is None:
-                first = next((item for item in retained if item.kind == "image"), None)
-                if first is not None:
-                    preview = PublicBuildPreview("image", first.url, first.width, first.height)
+            items = await media.gallery(build, context=self.caller.context())
             detail = replace(
                 detail,
-                media=[*gallery, *(item for item in detail.media if item.kind != "image" or item.url not in mirrors)],
-                preview=preview,
+                media=[BuildMedia.from_item(item) for item in items],
+                preview=PublishedMediaItem.select_preview(items),
             )
         return detail
 

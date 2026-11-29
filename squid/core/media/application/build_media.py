@@ -2,19 +2,23 @@
 
 from dataclasses import dataclass
 from typing import Literal, Protocol
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from squid.core.actors import ActingContext
 from squid.core.artifacts import ArtifactStore
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import PublicBuildPreview
+from squid.core.builds.models import Build
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES
 from squid.core.media.models import MediaArtifactRecord
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
 class PublishedMediaRepository(Protocol):
-    async def mirrored_images(self, build_id: int) -> list[tuple[str, UUID]]: ...
     async def mirror_content(self, build_id: int, mirror_id: UUID) -> tuple[str, bytes] | None: ...
     async def thumbnail_content(self, build_id: int, mirror_id: UUID, *, medium: bool) -> bytes | None: ...
+    async def retained_preview_content(self, build_id: int, upload_id: UUID, *, medium: bool) -> bytes | None: ...
     async def published_outputs(
         self, build_id: int, *, upload_id: UUID | None, approved_only: bool = True
     ) -> list[MediaArtifactRecord]: ...
@@ -27,11 +31,72 @@ class PublishedMediaUnitOfWork(UnitOfWork, Protocol):
 
 @dataclass(frozen=True, slots=True)
 class PublishedMediaItem:
-    kind: Literal["image", "video"]
+    kind: Literal["image", "video", "render"]
     url: str
-    width: int | None
-    height: int | None
+    width: int | None = None
+    height: int | None = None
     source_url: str | None = None
+    thumbnail_url: str | None = None
+    medium_url: str | None = None
+
+    @classmethod
+    def retained(
+        cls,
+        base_url: str,
+        build_id: int,
+        upload_id: UUID,
+        *,
+        kind: Literal["image", "video"],
+        width: int | None,
+        height: int | None,
+        preview_ready: bool,
+    ) -> PublishedMediaItem:
+        url = f"{base_url}/v1/builds/{build_id}/media/{upload_id}"
+        return cls(
+            kind,
+            f"{url}/content",
+            width,
+            height,
+            thumbnail_url=f"{url}/thumbnail" if preview_ready else None,
+            medium_url=f"{url}/thumbnail?size=medium" if preview_ready else None,
+        )
+
+    @classmethod
+    def linked(cls, build: Build) -> list[PublishedMediaItem]:
+        approved = build.submission_status is BuildStatus.APPROVED
+        return [
+            cls(
+                kind,
+                (link.mirrored_url if approved and kind == "image" else None) or link.url,
+                source_url=link.url,
+                thumbnail_url=link.thumbnail_url if approved else None,
+                medium_url=link.medium_url if approved else None,
+            )
+            for kind in ("render", "image", "video")
+            for link in build.links
+            if link.media_type == kind
+        ]
+
+    def as_preview(self) -> PublicBuildPreview | None:
+        if self.kind == "video":
+            return None
+        if self.source_url is not None:
+            parsed = urlsplit(self.url)
+            if parsed.scheme != "https" or not parsed.netloc:
+                return None
+        return PublicBuildPreview(self.kind, self.url, self.width, self.height, self.thumbnail_url, self.medium_url)
+
+    @staticmethod
+    def select_preview(
+        items: list[PublishedMediaItem], *, retained: PublicBuildPreview | None = None
+    ) -> PublicBuildPreview | None:
+        for kind in ("render", "image"):
+            if kind == "image" and retained is not None:
+                return retained
+            for item in items:
+                if item.kind == kind and (preview := item.as_preview()) is not None:
+                    return preview
+        return None
 
 
 class PublishedBuildMedia:
@@ -60,35 +125,34 @@ class PublishedBuildMedia:
                     build_id, upload_id=upload_id, approved_only=not unreviewed
                 )
 
-    async def gallery(
-        self, build_id: int, *, context: ActingContext, unreviewed: bool = False
-    ) -> list[PublishedMediaItem]:
-        """Return unique image and video URLs in retained output order; see `outputs` for `unreviewed`."""
-        with context.scope():
-            items: list[PublishedMediaItem] = []
-            seen: set[str] = set()
-            for artifact in await self.outputs(build_id, context=context, unreviewed=unreviewed):
-                if artifact.sha256 in seen:
-                    continue
-                seen.add(artifact.sha256)
-                url = f"{self._public_base_url}/v1/builds/{build_id}/media/{artifact.upload_id}/content"
-                items.append(
-                    PublishedMediaItem(
-                        "image" if artifact.content_type in IMAGE_CONTENT_TYPES else "video",
-                        url,
-                        artifact.width,
-                        artifact.height,
-                    )
+    async def gallery(self, build: Build, *, context: ActingContext) -> list[PublishedMediaItem]:
+        """Return retained uploads and linked media for a build the viewer can see."""
+        approved = build.submission_status is BuildStatus.APPROVED
+        items: list[PublishedMediaItem] = []
+        seen: set[str] = set()
+        for artifact in await self.outputs(build.id, context=context, unreviewed=not approved):
+            if artifact.sha256 in seen:
+                continue
+            seen.add(artifact.sha256)
+            items.append(
+                PublishedMediaItem.retained(
+                    self._public_base_url,
+                    build.id,
+                    artifact.upload_id,
+                    kind="image" if artifact.content_type in IMAGE_CONTENT_TYPES else "video",
+                    width=artifact.width,
+                    height=artifact.height,
+                    preview_ready=approved and bool(artifact.preview_ready),
                 )
-            for source, mirror_id in await self.mirrored_images(build_id, context=context):
-                url = f"{self._public_base_url}/v1/builds/{build_id}/images/{mirror_id}"
-                items.append(PublishedMediaItem("image", url, None, None, source))
-            return items
+            )
+        return [*items, *PublishedMediaItem.linked(build)]
 
-    async def mirrored_images(self, build_id: int, *, context: ActingContext) -> list[tuple[str, UUID]]:
+    async def retained_preview_content(
+        self, build_id: int, upload_id: UUID, *, medium: bool, context: ActingContext
+    ) -> bytes | None:
         with context.scope():
             async with self._uow_factory() as uow:
-                return await uow.media_jobs.mirrored_images(build_id)
+                return await uow.media_jobs.retained_preview_content(build_id, upload_id, medium=medium)
 
     async def mirror_content(
         self, build_id: int, mirror_id: UUID, *, context: ActingContext

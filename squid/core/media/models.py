@@ -24,7 +24,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, query_expression
 from whenever import Instant
 
 from squid.core.media.domain import MediaKind
@@ -102,6 +102,7 @@ class MediaArtifactRecord(Base, kw_only=True):
         nullable=False,
     )
     role: Mapped[MediaArtifactRole] = mapped_column(StrEnumText(MediaArtifactRole), nullable=False)
+    preview_ready: Mapped[bool | None] = query_expression()
     object_key: Mapped[str] = mapped_column(
         Text, ForeignKey("media_artifact_objects.object_key", name="media_artifacts_object_key_fkey"), nullable=False
     )
@@ -283,3 +284,21 @@ class ImageMirrorHostCooldown(Base, kw_only=True):
 
     host: Mapped[str] = mapped_column(Text, primary_key=True)
     retry_at: Mapped[Instant] = mapped_column(InstantUTC())
+
+
+class RetainedImagePreview(Base, kw_only=True):
+    """Bounded WebP previews and retry state for a retained image output."""
+
+    __tablename__ = "retained_image_previews"
+    __table_args__ = {"comment": "Bounded WebP previews and retry state for a retained image output."}
+
+    artifact_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("media_artifacts.id", name="retained_image_previews_artifact_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    attempts: Mapped[int]
+    retry_at: Mapped[Instant] = mapped_column(InstantUTC())
+    square_content: Mapped[bytes | None]
+    medium_content: Mapped[bytes | None]

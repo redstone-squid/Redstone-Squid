@@ -21,6 +21,7 @@ from squid.core.builds.models import (
     BuildVersion,
 )
 from squid.core.errors import DataIntegrityError
+from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
 from squid.core.records.application.models import CategoryIdentity
@@ -60,20 +61,25 @@ class BuildLoader:
             return {}
         rows = await session.execute(
             text("""
-            SELECT build_id, upload_id, width, height FROM build_retained_image_previews
+            SELECT build_id, upload_id, width, height, preview_ready FROM build_retained_image_previews
             WHERE build_id = ANY(CAST(:ids AS bigint[]))
         """),
             {"ids": list(build_ids)},
         )
-        return {
-            row.build_id: PublicBuildPreview(
-                "image",
-                f"{self.media_base_url}/v1/builds/{row.build_id}/media/{row.upload_id}/content",
-                row.width,
-                row.height,
+        previews: dict[int, PublicBuildPreview] = {}
+        for row in rows:
+            item = PublishedMediaItem.retained(
+                self.media_base_url,
+                row.build_id,
+                row.upload_id,
+                kind="image",
+                width=row.width,
+                height=row.height,
+                preview_ready=row.preview_ready,
             )
-            for row in rows
-        }
+            if (preview := item.as_preview()) is not None:
+                previews[row.build_id] = preview
+        return previews
 
     @staticmethod
     def credit_rows(build_ids: Sequence[int]):

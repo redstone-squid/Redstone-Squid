@@ -244,6 +244,7 @@ class WorkerServices:
     cleanup_submission_inference: WorkerOperation[None]
     open_topic_bridge: TopicBridgeFactory | None = None
     mirror_build_image: WorkerOperation[None] | None = None
+    preview_retained_image: WorkerOperation[None] | None = None
 
 
 @dataclass(frozen=True, slots=True)

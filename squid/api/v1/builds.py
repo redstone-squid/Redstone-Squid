@@ -335,6 +335,36 @@ async def get_thumbnail(
         if media
         else None
     )
+    return _thumbnail_response(build_id, content)
+
+
+@get(
+    "/{build_id:int}/media/{upload_id:uuid}/thumbnail",
+    responses=responses(404),
+    operation_id="build_retained_thumbnail_get",
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+    media_type="image/webp",
+)
+async def get_retained_thumbnail(
+    build_id: FromPath[int],
+    upload_id: FromPath[UUID],
+    services: Services,
+    size: FromQuery[Literal["square", "medium"]] = "square",
+) -> Response[bytes]:
+    """Serve a WebP preview of a retained image on an approved build."""
+    media = services.published_build_media
+    content = (
+        await media.retained_preview_content(
+            build_id, upload_id, medium=size == "medium", context=ActingContext.current()
+        )
+        if media
+        else None
+    )
+    return _thumbnail_response(build_id, content)
+
+
+def _thumbnail_response(build_id: int, content: bytes | None) -> Response[bytes]:
     if content is None:
         raise BuildNotFoundError(build_id)
     return Response(
@@ -485,6 +515,7 @@ router = Router(
         get_build_media,
         get_mirrored_image,
         get_thumbnail,
+        get_retained_thumbnail,
         list_builds,
     ],
 )

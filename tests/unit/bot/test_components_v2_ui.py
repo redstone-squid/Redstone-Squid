@@ -222,7 +222,7 @@ async def test_build_card_displays_retained_media_only_on_approved_builds(
         media.gallery.assert_not_awaited()
         assert images[0] not in str(render_payload([card]).layout.to_components())
     else:
-        media.gallery.assert_awaited_once_with(7, context=discord_screen_context)
+        media.gallery.assert_awaited_once_with(display_build, context=discord_screen_context)
         assert [item.media.url for item in components if isinstance(item, discord.ui.Thumbnail)] == images[:1]
         gallery_urls = [
             entry.media.url for item in components if isinstance(item, discord.ui.MediaGallery) for entry in item.items

@@ -136,7 +136,11 @@ async def render_build_card(
     attached_images: list[str] = []
     attached_videos: list[str] = []
     if published_media is not None and build.submission_status is BuildStatus.APPROVED:
-        items = await published_media.gallery(build.id, context=ActingContext.current())
+        items = [
+            item
+            for item in await published_media.gallery(build, context=ActingContext.current())
+            if item.source_url != item.url
+        ]
         attached_images = [item.url for item in items if item.kind == "image"]
         attached_videos = [item.url for item in items if item.kind == "video"]
         mirrored_sources = {item.source_url for item in items if item.source_url}

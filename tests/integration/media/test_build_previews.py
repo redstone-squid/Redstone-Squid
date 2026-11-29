@@ -1,0 +1,151 @@
+"""Preview availability across the two published build media sources."""
+
+from functools import partial
+from hashlib import sha256
+from pathlib import Path
+from uuid import uuid4
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from whenever import Instant
+
+from squid.core.accounts.models import Account
+from squid.core.actors import ActingContext
+from squid.core.artifacts.infrastructure import LocalArtifactStore
+from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.models import OtherBuild
+from squid.core.media.application.build_media import PublishedBuildMedia
+from squid.core.media.domain import MediaKind
+from squid.core.media.domain.jobs import MediaArtifactRole
+from squid.core.media.models import MediaArtifactObjectRecord, MediaArtifactRecord, MediaUploadRecord
+from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.submissions.domain import DraftStatus, SubmissionOrigin
+from squid.core.submissions.domain.finalization import FinalizationJobStatus
+from squid.core.submissions.models.entities import SubmissionDraft
+from squid.core.submissions.models.finalization import (
+    SubmissionFinalizationJob,
+    SubmissionFinalizationResult,
+    SubmissionReceiptMedia,
+)
+from tests.support.unit_of_work import transact
+
+
+async def test_link_and_retained_previews_reach_the_same_gallery(
+    migrated_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    base_url = "https://media.example"
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, media_base_url=base_url)
+    media = PublishedBuildMedia(factory, LocalArtifactStore(tmp_path), public_base_url=base_url)
+    context = ActingContext.worker("build-image-previews")
+    draft_id, upload_id, job_id = uuid4(), uuid4(), uuid4()
+    digest = sha256(b"image").hexdigest()
+    now = Instant.now()
+    async with migrated_session_factory.begin() as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        owner_id = account.id
+        session.add(
+            SubmissionDraft(
+                id=draft_id,
+                owner_account_id=owner_id,
+                category="other",
+                schema_id="build_submission.v1",
+                schema_revision=1,
+                status=DraftStatus.EDITING,
+                answers={},
+                origin=SubmissionOrigin.WEB,
+                expires_at=now.add(hours=1),
+            )
+        )
+        await session.flush()
+        session.add_all(
+            [
+                SubmissionFinalizationJob(
+                    id=job_id,
+                    draft_id=draft_id,
+                    draft_revision=1,
+                    payload={},
+                    payload_sha256=digest,
+                    status=FinalizationJobStatus.COMPLETED,
+                    completed_at=now,
+                ),
+                MediaUploadRecord(
+                    id=upload_id,
+                    draft_id=draft_id,
+                    kind=MediaKind.IMAGE,
+                    source_object_key="source",
+                    source_content_type="image/png",
+                    source_byte_size=5,
+                    source_sha256=digest,
+                ),
+                MediaArtifactObjectRecord(
+                    object_key="output",
+                    sha256=digest,
+                    byte_size=5,
+                    first_upload_id=upload_id,
+                    last_upload_id=upload_id,
+                ),
+            ]
+        )
+        await session.flush()
+        session.add(
+            MediaArtifactRecord(
+                upload_id=upload_id,
+                role=MediaArtifactRole.OUTPUT,
+                object_key="output",
+                content_type="image/png",
+                byte_size=5,
+                sha256=digest,
+                width=640,
+                height=320,
+            )
+        )
+
+    build = OtherBuild(submitter_account_id=owner_id, source_submission_draft_id=draft_id)
+    build.add_link("image", "https://example.com/linked.png")
+    async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
+        await uow.builds.save(build)
+        await uow.commit()
+    async with migrated_session_factory.begin() as session:
+        session.add(SubmissionFinalizationResult(job_id=job_id, build_id=build.id))
+        await session.flush()
+        session.add(SubmissionReceiptMedia(job_id=job_id, upload_id=upload_id))
+
+    assert await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True) is None
+    assert (await media.gallery(build, context=context))[0].thumbnail_url is None
+
+    async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
+        pending = await uow.builds.get_for_update(build.id)
+        assert pending is not None
+        await uow.builds.approve(pending)
+        await uow.commit()
+
+    claim = await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True)
+    assert claim is not None
+    assert claim.sha256 == digest
+    await transact(
+        factory, lambda uow: uow.media_jobs.store_retained_previews(claim, b"square", b"medium"), commit=True
+    )
+    assert await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True) is None
+
+    linked = await transact(factory, lambda uow: uow.image_mirrors.claim_thumbnail(), commit=True)
+    assert linked is not None
+    linked_claim, _ = linked
+    linked_url = f"{base_url}/v1/builds/{build.id}/images/{linked_claim.id}/thumbnail"
+    await transact(
+        factory,
+        lambda uow: uow.image_mirrors.store_previews(linked_claim, b"linked square", b"linked medium", linked_url),
+        commit=True,
+    )
+
+    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
+    assert loaded is not None
+    gallery = await media.gallery(loaded, context=context)
+    assert [item.thumbnail_url for item in gallery] == [
+        f"{base_url}/v1/builds/{build.id}/media/{upload_id}/thumbnail",
+        linked_url,
+    ]
+    assert PublicBuildSummary.from_build(loaded).preview == gallery[0].as_preview()
+    assert await media.retained_preview_content(build.id, upload_id, medium=False, context=context) == b"square"
+    assert await media.retained_preview_content(build.id, upload_id, medium=True, context=context) == b"medium"
+    assert await media.retained_preview_content(build.id + 1, upload_id, medium=True, context=context) is None

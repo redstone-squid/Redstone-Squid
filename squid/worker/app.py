@@ -188,6 +188,8 @@ class DatabaseWorker:
         ]
         if self._services.mirror_build_image is not None:
             jobs.append(job("build-image-mirrors", 5, self._services.mirror_build_image, critical=False))
+        if self._services.preview_retained_image is not None:
+            jobs.append(job("retained-image-previews", 1, self._services.preview_retained_image, critical=False))
         if self._services.media_runner is not None:
             jobs.append(
                 job(

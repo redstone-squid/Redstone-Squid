@@ -6,7 +6,6 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from squid.core.actors import ActingContext, WorkerActor
@@ -19,6 +18,7 @@ from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuil
 from squid.core.builds.models import Build, DoorBuild
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
+from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -219,23 +219,10 @@ class PublicBuildSummary:
 
 
 def _public_preview(build: Build) -> PublicBuildPreview | None:
-    approved = build.submission_status is BuildStatus.APPROVED
-    for kind in ("render", "image"):
-        if kind == "image" and approved and build.retained_preview:
-            return build.retained_preview
-        for link in build.links:
-            if link.media_type != kind:
-                continue
-            candidate = (link.mirrored_url if approved and kind == "image" else None) or link.url
-            parsed = urlsplit(candidate)
-            if parsed.scheme == "https" and parsed.netloc:
-                return PublicBuildPreview(
-                    kind,
-                    candidate,
-                    thumbnail_url=link.thumbnail_url if approved else None,
-                    medium_url=link.medium_url if approved else None,
-                )
-    return None
+    return PublishedMediaItem.select_preview(
+        PublishedMediaItem.linked(build),
+        retained=build.retained_preview if build.submission_status is BuildStatus.APPROVED else None,
+    )
 
 
 class BuildQueryRepository(Protocol):

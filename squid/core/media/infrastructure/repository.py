@@ -5,13 +5,14 @@ from dataclasses import replace
 from typing import Any, cast, override
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, exists, func, or_, select, text, true, update
+from sqlalchemy import and_, bindparam, column, exists, func, or_, select, table, text, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import with_expression
 from whenever import Instant
 
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import Build
+from squid.core.media.application.image_mirrors import RetainedPreviewClaim
 from squid.core.media.application.jobs import (
     ArtifactCleanupClaim,
     ClaimedMediaJob,
@@ -37,7 +38,6 @@ from squid.core.media.errors import (
 from squid.core.media.infrastructure.artifact_publication import PostgresArtifactPublicationRepository
 from squid.core.media.infrastructure.references import media_for_draft, retained_elsewhere
 from squid.core.media.models import (
-    MediaArtifactObjectRecord,
     MediaArtifactRecord,
     MediaDraftReference,
     MediaProcessingJobRecord,
@@ -51,8 +51,15 @@ from squid.core.persistence.queue import VISIBILITY_TIMEOUT, retry_delay
 from squid.core.persistence.types import database_now
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
-from squid.core.submissions.models.finalization import SubmissionFinalizationResult, SubmissionReceiptMedia
 from squid.core.submissions.models.intake import SubmissionSuppliedAttachment
+
+_retained_media = table(
+    "build_retained_media",
+    column("artifact_id"),
+    column("build_id"),
+    column("submission_status"),
+    column("preview_ready"),
+)
 
 
 class PostgresMediaJobRepository(MediaJobRepository):
@@ -66,18 +73,6 @@ class PostgresMediaJobRepository(MediaJobRepository):
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
         self._publications = PostgresArtifactPublicationRepository(session)
-
-    async def mirrored_images(self, build_id: int) -> list[tuple[str, UUID]]:
-        rows = await self._session().execute(
-            text("""
-            SELECT m.url,m.id FROM build_image_mirrors m JOIN builds b ON b.id=m.build_id
-            JOIN build_links l USING (build_id,url)
-            WHERE m.build_id=:build AND b.submission_status=1 AND l.media_type='image' AND m.content IS NOT NULL
-            ORDER BY m.url
-        """),
-            {"build": build_id},
-        )
-        return [(row.url, row.id) for row in rows]
 
     async def mirror_content(self, build_id: int, mirror_id: UUID) -> tuple[str, bytes] | None:
         row = (
@@ -109,25 +104,68 @@ class PostgresMediaJobRepository(MediaJobRepository):
     ) -> list[MediaArtifactRecord]:
         stmt = (
             select(MediaArtifactRecord)
-            .join(MediaUploadRecord, MediaUploadRecord.id == MediaArtifactRecord.upload_id)
-            .join(SubmissionReceiptMedia, SubmissionReceiptMedia.upload_id == MediaUploadRecord.id)
-            .join(SubmissionFinalizationResult, SubmissionFinalizationResult.job_id == SubmissionReceiptMedia.job_id)
-            .join(Build, Build.id == SubmissionFinalizationResult.build_id)
-            .join(MediaArtifactObjectRecord, MediaArtifactObjectRecord.object_key == MediaArtifactRecord.object_key)
+            .join(_retained_media, _retained_media.c.artifact_id == MediaArtifactRecord.id)
+            .options(with_expression(MediaArtifactRecord.preview_ready, _retained_media.c.preview_ready))
             .where(
-                Build.id == build_id,
-                Build.submission_status == BuildStatus.APPROVED if approved_only else true(),
-                Build.source_submission_draft_id == MediaUploadRecord.draft_id,
-                MediaArtifactRecord.role == MediaArtifactRole.OUTPUT,
+                _retained_media.c.build_id == build_id,
                 MediaArtifactRecord.content_type.in_(IMAGE_CONTENT_TYPES | VIDEO_CONTENT_TYPES),
-                MediaArtifactObjectRecord.deleted_at.is_(None),
             )
             .order_by(MediaArtifactRecord.id)
-            .distinct()
         )
+        if approved_only:
+            stmt = stmt.where(_retained_media.c.submission_status == BuildStatus.APPROVED)
         if upload_id is not None:
-            stmt = stmt.where(MediaUploadRecord.id == upload_id)
+            stmt = stmt.where(MediaArtifactRecord.upload_id == upload_id)
         return list(await self._session().scalars(stmt))
+
+    async def retained_preview_content(self, build_id: int, upload_id: UUID, *, medium: bool) -> bytes | None:
+        return await self._session().scalar(
+            text("""
+                SELECT CASE WHEN :medium THEN p.medium_content ELSE p.square_content END
+                FROM build_retained_media m JOIN retained_image_previews p ON p.artifact_id = m.artifact_id
+                WHERE m.build_id = :build_id AND m.upload_id = :upload_id
+                    AND m.submission_status = 1 AND m.preview_ready
+            """),
+            {"build_id": build_id, "upload_id": upload_id, "medium": medium},
+        )
+
+    async def claim_retained_preview(self) -> RetainedPreviewClaim | None:
+        row = (
+            await self._session().execute(
+                text("""
+                    WITH claim AS (
+                        INSERT INTO retained_image_previews (artifact_id, attempts, retry_at)
+                        SELECT m.artifact_id, 1, now() + interval '10 minutes'
+                        FROM build_retained_media m
+                        LEFT JOIN retained_image_previews p ON p.artifact_id = m.artifact_id
+                        WHERE m.submission_status = 1 AND m.content_type IN :image_types
+                            AND p.medium_content IS NULL AND coalesce(p.attempts, 0) < 3
+                            AND (p.retry_at IS NULL OR p.retry_at <= now())
+                        ORDER BY m.artifact_id DESC LIMIT 1
+                        ON CONFLICT (artifact_id) DO UPDATE SET
+                            attempts = retained_image_previews.attempts + 1,
+                            retry_at = now() + interval '10 minutes'
+                        WHERE retained_image_previews.medium_content IS NULL
+                            AND retained_image_previews.attempts < 3
+                            AND retained_image_previews.retry_at <= now()
+                        RETURNING artifact_id, attempts
+                    )
+                    SELECT a.id, a.object_key, a.byte_size, a.sha256, claim.attempts
+                    FROM claim JOIN media_artifacts a ON a.id = claim.artifact_id
+                """).bindparams(bindparam("image_types", expanding=True)),
+                {"image_types": sorted(IMAGE_CONTENT_TYPES)},
+            )
+        ).one_or_none()
+        return RetainedPreviewClaim(*row) if row is not None else None
+
+    async def store_retained_previews(self, claim: RetainedPreviewClaim, square: bytes, medium: bytes) -> None:
+        await self._session().execute(
+            text("""
+                UPDATE retained_image_previews SET square_content = :square, medium_content = :medium
+                WHERE artifact_id = :id AND attempts = :attempts
+            """),
+            {"id": claim.artifact_id, "attempts": claim.attempts, "square": square, "medium": medium},
+        )
 
     @override
     async def enqueue(

@@ -198,8 +198,12 @@ class PublishedMediaFake(PublishedBuildMedia):
         (tmp_path / self.artifact.object_key).write_bytes(data)
 
     @override
-    async def mirrored_images(self, build_id: int, *, context: ActingContext) -> list[tuple[str, UUID]]:
-        return []
+    async def retained_preview_content(
+        self, build_id: int, upload_id: UUID, *, medium: bool, context: ActingContext
+    ) -> bytes | None:
+        if build_id == 7 and upload_id == self.artifact.upload_id and self.artifact.preview_ready:
+            return b"medium" if medium else b"square"
+        return None
 
     @override
     async def outputs(
@@ -272,12 +276,17 @@ def test_public_build_links_and_serves_retained_media(
     data = b"processed image"
     media = PublishedMediaFake(tmp_path, data)
     _override(app, build_queries=ConfirmedBuildFake(), schematics=MockSchematics(), published_build_media=media)
+    media.artifact.preview_ready = True
     resource = f"/v1/builds/7/media/{media.artifact.upload_id}/content"
+    thumbnail = resource.removesuffix("/content") + "/thumbnail"
 
     with TestClient(app) as client:
         detail = client.get("/v1/builds/7")
         content = client.get(resource)
         unrelated = client.get(resource.replace("/builds/7/", "/builds/8/"))
+        square = client.get(thumbnail)
+        medium = client.get(f"{thumbnail}?size=medium")
+        pending = client.get(thumbnail.replace("/builds/7/", "/builds/9/"))
 
     assert detail.status_code == 200
     assert detail.json()["preview"] == {
@@ -285,8 +294,8 @@ def test_public_build_links_and_serves_retained_media(
         "url": f"https://example.com{resource}",
         "width": 640,
         "height": 320,
-        "thumbnail_url": None,
-        "medium_url": None,
+        "thumbnail_url": f"https://example.com{thumbnail}",
+        "medium_url": f"https://example.com{thumbnail}?size=medium",
     }
     assert [item["url"] for item in detail.json()["media"] if item["kind"] == "image"] == [
         f"https://example.com{resource}"
@@ -294,7 +303,14 @@ def test_public_build_links_and_serves_retained_media(
     assert content.status_code == 200
     assert content.headers["content-type"] == "image/png"
     assert content.content == data
-    assert unrelated.status_code == 404
+    gallery_image = detail.json()["media"][0]
+    assert gallery_image["thumbnail_url"] == f"https://example.com{thumbnail}"
+    assert gallery_image["medium_url"] == f"https://example.com{thumbnail}?size=medium"
+    assert square.status_code == medium.status_code == 200
+    assert square.headers["content-type"] == medium.headers["content-type"] == "image/webp"
+    assert square.content == b"square"
+    assert medium.content == b"medium"
+    assert pending.status_code == unrelated.status_code == 404
 
 
 def test_media_of_a_build_under_review_reaches_only_those_who_can_see_it(

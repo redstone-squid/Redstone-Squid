@@ -7215,6 +7215,44 @@ export type BuildThumbnailGetResponses = {
 
 export type BuildThumbnailGetResponse = BuildThumbnailGetResponses[keyof BuildThumbnailGetResponses];
 
+export type BuildRetainedThumbnailGetData = {
+    body?: never;
+    path: {
+        build_id: number;
+        upload_id: string;
+    };
+    query?: {
+        size?: 'square' | 'medium';
+    };
+    url: '/v1/builds/{build_id}/media/{upload_id}/thumbnail';
+};
+
+export type BuildRetainedThumbnailGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type BuildRetainedThumbnailGetError = BuildRetainedThumbnailGetErrors[keyof BuildRetainedThumbnailGetErrors];
+
+export type BuildRetainedThumbnailGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: string;
+};
+
+export type BuildRetainedThumbnailGetResponse = BuildRetainedThumbnailGetResponses[keyof BuildRetainedThumbnailGetResponses];
+
 export type BuildsListData = {
     body?: never;
     headers?: {

@@ -21,6 +21,7 @@ from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.records.domain.build_records import BuildRecord
 
 
@@ -79,6 +80,17 @@ class BuildMedia(BaseModel):
     width: int | None = None
     height: int | None = None
     alt: str | None = None
+
+    @classmethod
+    def from_item(cls, item: PublishedMediaItem) -> Self:
+        return cls(
+            kind=item.kind,
+            url=item.url,
+            thumbnail_url=item.thumbnail_url,
+            medium_url=item.medium_url,
+            width=item.width,
+            height=item.height,
+        )
 
 
 class BuildSponsor(BaseModel):
@@ -210,11 +222,7 @@ class BuildDetail(PublicBuildSummary):
             records_former=build.published_records.former,
             restrictions={name: list(values or ()) for name, values in build.restrictions.items()},
             description=build.description,
-            media=[
-                *(BuildMedia(kind="render", url=url) for url in build.render_urls),
-                *(BuildMedia(kind="image", url=url) for url in build.image_urls),
-                *(BuildMedia(kind="video", url=url) for url in build.video_urls),
-            ],
+            media=[BuildMedia.from_item(item) for item in PublishedMediaItem.linked(build)],
             links=BuildLinks(
                 world_downloads=list(build.world_download_urls),
                 schematics=list(build.schematic_urls),

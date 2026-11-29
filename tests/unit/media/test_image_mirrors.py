@@ -1,5 +1,6 @@
 import socket
 from datetime import datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, Mock, create_autospec
 from uuid import uuid4
@@ -8,8 +9,9 @@ import pytest
 from yarl import URL
 
 from squid.core.actors import ActingContext
+from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.media.application.commands import MediaProcessingRequest
-from squid.core.media.application.image_mirrors import BuildImageMirrorWorker, MirrorClaim
+from squid.core.media.application.image_mirrors import BuildMediaWorker, MirrorClaim, RetainedPreviewClaim
 from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.infrastructure.image_mirrors import (
     BuildImageSourceFetcher,
@@ -39,7 +41,16 @@ class Mirrors:
         self.pending = claim
         self.pending_thumbnail = (claim, b"existing mirror") if claim else None
         self.thumbnails: list[tuple[MirrorClaim, bytes, bytes, str]] = []
+        self.retained: RetainedPreviewClaim | None = None
+        self.retained_previews: list[tuple[RetainedPreviewClaim, bytes, bytes]] = []
         self.stored: list[tuple[MirrorClaim, bytes, str, str]] = []
+
+    async def claim_retained_preview(self) -> RetainedPreviewClaim | None:
+        claim, self.retained = self.retained, None
+        return claim
+
+    async def store_retained_previews(self, claim: RetainedPreviewClaim, square: bytes, medium: bytes) -> None:
+        self.retained_previews.append((claim, square, medium))
 
     async def claim(self, *, read_embeds: bool) -> MirrorClaim | None:
         claim, self.pending = self.pending, None
@@ -67,11 +78,19 @@ class MirrorScope(FakeUnitOfWork[Mirrors]):
     def image_mirrors(self) -> Mirrors:
         return self.state
 
+    @property
+    def media_jobs(self) -> Mirrors:
+        return self.state
 
-async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -> None:
+
+async def test_build_media_worker_generates_both_preview_sizes_for_links_and_uploads(tmp_path: Path) -> None:
     claim = MirrorClaim(id=uuid4(), build_id=7, url="https://example.org/a.png", attempts=1)
     mirrors = Mirrors(claim)
     state = CommittedState(mirrors, clone=lambda value: value)
+    retained_source = b"retained image"
+    retained = RetainedPreviewClaim(10, "output", len(retained_source), sha256(retained_source).hexdigest(), 1)
+    (tmp_path / retained.object_key).write_bytes(retained_source)
+    mirrors.retained = retained
 
     async def fetch(claim: MirrorClaim, path: Path) -> None:
         path.write_bytes(claim.url.encode())
@@ -87,13 +106,20 @@ async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -
         output.write_bytes(source.read_bytes() + b" thumbnail")
         medium.write_bytes(source.read_bytes() + b" medium")
 
-    worker = BuildImageMirrorWorker(
-        processing, "https://cdn.test/", fetch=fetch, previews=previews, uow_factory=lambda: MirrorScope(state)
+    worker = BuildMediaWorker(
+        processing,
+        "https://cdn.test/",
+        artifacts=LocalArtifactStore(tmp_path),
+        fetch=fetch,
+        previews=previews,
+        uow_factory=lambda: MirrorScope(state),
     )
     context = ActingContext.worker("image-mirrors")
 
-    await worker.process(context=context)
-    await worker.process(context=context)
+    await worker.process_links(context=context)
+    await worker.process_links(context=context)
+    await worker.process_retained(context=context)
+    await worker.process_retained(context=context)
 
     assert mirrors.stored == [
         (claim, b"https://example.org/a.png!", "image/webp", f"https://cdn.test/v1/builds/7/images/{claim.id}")
@@ -106,6 +132,8 @@ async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -
             f"https://cdn.test/v1/builds/7/images/{claim.id}/thumbnail",
         )
     ]
+
+    assert mirrors.retained_previews == [(retained, b"retained image thumbnail", b"retained image medium")]
 
 
 def test_imgur_album_uses_the_cover_image_id() -> None:

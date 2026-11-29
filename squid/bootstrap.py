@@ -67,7 +67,7 @@ from squid.core.events.infrastructure.listener import DomainEventWakeListener
 from squid.core.idempotency import IdempotencyService
 from squid.core.idempotency.infrastructure import IdempotencyResponseCipher
 from squid.core.media.application.build_media import PublishedBuildMedia
-from squid.core.media.application.image_mirrors import BuildImageMirrorWorker
+from squid.core.media.application.image_mirrors import BuildMediaWorker
 from squid.core.media.application.jobs import MediaProcessingJobRunner, MediaProcessingJobService, MediaStorageCleanup
 from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.domain import MediaLimits
@@ -812,6 +812,20 @@ def create_worker_services(
             await uow.commit()
         return removed
 
+    media_worker = (
+        BuildMediaWorker(
+            graph.media_processing,
+            str(config.media.public_base_url or config.schematics.render_public_base_url),
+            artifacts=graph.artifacts,
+            read_embeds=graph.discord_rest_client is not None,
+            fetch=BuildImageSourceFetcher(db.async_session, graph.discord_rest_client).fetch_source,
+            previews=graph.media_processor.generate_previews,
+            uow_factory=graph.uow_factory,
+        )
+        if graph.media_runner and graph.published_build_media
+        else None
+    )
+
     return WorkerServices(
         builds=graph.builds,
         error_reports=graph.error_reports,
@@ -828,18 +842,8 @@ def create_worker_services(
         schematics=graph.schematics,
         schematic_jobs=graph.schematic_jobs,
         schematic_renders=SchematicRenderJobService(uow_factory=graph.uow_factory),
-        mirror_build_image=(
-            BuildImageMirrorWorker(
-                graph.media_processing,
-                str(config.media.public_base_url or config.schematics.render_public_base_url),
-                read_embeds=graph.discord_rest_client is not None,
-                fetch=BuildImageSourceFetcher(db.async_session, graph.discord_rest_client).fetch_source,
-                previews=graph.media_processor.generate_previews,
-                uow_factory=graph.uow_factory,
-            ).process
-            if graph.media_runner and graph.published_build_media
-            else None
-        ),
+        mirror_build_image=media_worker.process_links if media_worker else None,
+        preview_retained_image=media_worker.process_retained if media_worker else None,
         media_runner=graph.media_runner,
         media_cleanup=graph.media_cleanup,
         submission_finalization=graph.submissions.finalization_worker,
