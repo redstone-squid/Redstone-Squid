@@ -1301,6 +1301,41 @@ creator-records-empty = { $ever ->
     [one] No records now, and 1 in the past.
    *[other] No records now, and { $ever } in the past.
 }
+creator-unnamed = Unnamed creator
+creator-hidden = Hidden profile
+creator-hidden-detail = This creator has hidden their profile. Their builds still show the names they were credited under.
+creator-joined = Joined { DATETIME($date, month: "long", year: "numeric") }
+creator-follow = Follow
+creator-following = Following
+creator-unfollow = Stop following this creator
+creator-edit-profile = Edit profile
+creator-clear = Clear profile
+creator-clear-title = Clear { $name }’s profile?
+creator-clear-description = This removes the display name, pronouns, bio, links and avatar, and makes the profile visible. Builds and credits stay.
+creator-clear-cancel = Keep profile
+creator-related = Creator’s builds and records
+creator-related-builds = { $count ->
+    [one] build
+   *[other] builds
+}
+creator-related-records = records held
+creator-related-past = past records
+creator-about = About
+creator-identities = Linked accounts
+creator-identity-discord = Discord
+creator-identity-java = Java
+creator-identity-bedrock = Bedrock
+creator-also-credited = Also credited as
+creator-records-none = Holds no records right now.
+creator-records-past = { $count ->
+    [one] Held 1 other record in the past.
+   *[other] Held { $count } other records in the past.
+}
+creator-account-builds-empty = No published builds yet.
+creator-builds-table = Builds by { $name }
+creator-view = Builds view
+creator-view-cards = Cards
+creator-view-table = Table
 creator-builds-per-year = Builds per year
 creator-builds-per-year-description = How many credited builds were submitted each year.
 creator-year = Year

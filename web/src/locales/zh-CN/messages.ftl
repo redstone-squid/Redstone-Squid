@@ -1256,6 +1256,37 @@ creator-records-empty = { $ever ->
     [0] 暂无纪录。
    *[other] 目前没有纪录，过往有 { $ever } 项。
 }
+creator-unnamed = 未命名创作者
+creator-hidden = 已隐藏的资料
+creator-hidden-detail = 此创作者已隐藏个人资料。其作品仍显示署名时使用的名字。
+creator-joined = { DATETIME($date, month: "long", year: "numeric") }加入
+creator-follow = 关注
+creator-following = 已关注
+creator-unfollow = 取消关注此创作者
+creator-edit-profile = 编辑资料
+creator-clear = 清除资料
+creator-clear-title = 清除 { $name } 的资料？
+creator-clear-description = 这会移除显示名称、代词、简介、链接和头像，并公开此资料。作品和署名保留不变。
+creator-clear-cancel = 保留资料
+creator-related = 创作者的作品与纪录
+creator-related-builds = { $count ->
+   *[other] 作品
+}
+creator-related-records = 现持纪录
+creator-related-past = 过往纪录
+creator-about = 简介
+creator-identities = 已关联账号
+creator-identity-discord = Discord
+creator-identity-java = Java 版
+creator-identity-bedrock = 基岩版
+creator-also-credited = 其他署名
+creator-records-none = 目前没有纪录。
+creator-records-past = 过往还持有过 { $count } 项其他纪录。
+creator-account-builds-empty = 暂无已发布的作品。
+creator-builds-table = { $name } 的作品
+creator-view = 作品视图
+creator-view-cards = 卡片
+creator-view-table = 表格
 creator-builds-per-year = 每年作品数
 creator-builds-per-year-description = 每年提交的署名作品数量。
 creator-year = 年份

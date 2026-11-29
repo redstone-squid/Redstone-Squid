@@ -7169,6 +7169,396 @@ export function creatorRecordsEmpty(args: { ever: number }, locale: Locale = get
   }
 }
 
+/** Unnamed creator */
+export function creatorUnnamed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unnamed creator";
+    case "zh-CN":
+      return "未命名创作者";
+    case "en-XA":
+      return "[" + "Ûññåɱéđ çŕéåţöŕ" + "······]";
+  }
+}
+
+/** Hidden profile */
+export function creatorHidden(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Hidden profile";
+    case "zh-CN":
+      return "已隐藏的资料";
+    case "en-XA":
+      return "[" + "Ĥîđđéñ þŕöƒîļé" + "······]";
+  }
+}
+
+/** This creator has hidden their profile. Their builds still show the names they were credited under. */
+export function creatorHiddenDetail(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This creator has hidden their profile. Their builds still show the names they were credited under.";
+    case "zh-CN":
+      return "此创作者已隐藏个人资料。其作品仍显示署名时使用的名字。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥîš çŕéåţöŕ ĥåš ĥîđđéñ ţĥéîŕ þŕöƒîļé. Ţĥéîŕ ƀûîļđš šţîļļ šĥöŵ ţĥé ñåɱéš ţĥéý ŵéŕé çŕéđîţéđ ûñđéŕ." +
+        "········································]"
+      );
+  }
+}
+
+/** Joined { DATETIME($date, month: "long", year: "numeric") } */
+export function creatorJoined(args: { date: Date | string }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Joined " + formatDateTime(locale, args.date, { month: "long", year: "numeric" });
+    case "zh-CN":
+      return formatDateTime(locale, args.date, { month: "long", year: "numeric" }) + "加入";
+    case "en-XA":
+      return (
+        "[" +
+        "Ĵöîñéđ " +
+        formatDateTime(locale, args.date, { month: "long", year: "numeric" }) +
+        "···]"
+      );
+  }
+}
+
+/** Follow */
+export function creatorFollow(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Follow";
+    case "zh-CN":
+      return "关注";
+    case "en-XA":
+      return "[" + "Ƒöļļöŵ" + "···]";
+  }
+}
+
+/** Following */
+export function creatorFollowing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Following";
+    case "zh-CN":
+      return "已关注";
+    case "en-XA":
+      return "[" + "Ƒöļļöŵîñĝ" + "····]";
+  }
+}
+
+/** Stop following this creator */
+export function creatorUnfollow(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Stop following this creator";
+    case "zh-CN":
+      return "取消关注此创作者";
+    case "en-XA":
+      return "[" + "Šţöþ ƒöļļöŵîñĝ ţĥîš çŕéåţöŕ" + "···········]";
+  }
+}
+
+/** Edit profile */
+export function creatorEditProfile(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Edit profile";
+    case "zh-CN":
+      return "编辑资料";
+    case "en-XA":
+      return "[" + "Éđîţ þŕöƒîļé" + "·····]";
+  }
+}
+
+/** Clear profile */
+export function creatorClear(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Clear profile";
+    case "zh-CN":
+      return "清除资料";
+    case "en-XA":
+      return "[" + "Çļéåŕ þŕöƒîļé" + "······]";
+  }
+}
+
+/** Clear { $name }’s profile? */
+export function creatorClearTitle(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Clear " + formatValue(locale, args.name) + "’s profile?";
+    case "zh-CN":
+      return "清除 " + formatValue(locale, args.name) + " 的资料？";
+    case "en-XA":
+      return "[" + "Çļéåŕ " + formatValue(locale, args.name) + "’š þŕöƒîļé?" + "·······]";
+  }
+}
+
+/** This removes the display name, pronouns, bio, links and avatar, and makes the profile visible. Builds and credits stay. */
+export function creatorClearDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This removes the display name, pronouns, bio, links and avatar, and makes the profile visible. Builds and credits stay.";
+    case "zh-CN":
+      return "这会移除显示名称、代词、简介、链接和头像，并公开此资料。作品和署名保留不变。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥîš ŕéɱöṽéš ţĥé đîšþļåý ñåɱé, þŕöñöûñš, ƀîö, ļîñķš åñđ åṽåţåŕ, åñđ ɱåķéš ţĥé þŕöƒîļé ṽîšîƀļé. Ɓûîļđš åñđ çŕéđîţš šţåý." +
+        "················································]"
+      );
+  }
+}
+
+/** Keep profile */
+export function creatorClearCancel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Keep profile";
+    case "zh-CN":
+      return "保留资料";
+    case "en-XA":
+      return "[" + "Ķééþ þŕöƒîļé" + "·····]";
+  }
+}
+
+/** Creator’s builds and records */
+export function creatorRelated(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Creator’s builds and records";
+    case "zh-CN":
+      return "创作者的作品与纪录";
+    case "en-XA":
+      return "[" + "Çŕéåţöŕ’š ƀûîļđš åñđ ŕéçöŕđš" + "············]";
+  }
+}
+
+/** { $count -> [one] build *[other] builds } */
+export function creatorRelatedBuilds(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(locale, args.count, { one: "build", other: "builds" }, "other");
+    case "zh-CN":
+      return select(locale, args.count, { other: "作品" }, "other");
+    case "en-XA":
+      return "[" + select(locale, args.count, { one: "ƀûîļđ", other: "ƀûîļđš" }, "other") + "···]";
+  }
+}
+
+/** records held */
+export function creatorRelatedRecords(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "records held";
+    case "zh-CN":
+      return "现持纪录";
+    case "en-XA":
+      return "[" + "ŕéçöŕđš ĥéļđ" + "·····]";
+  }
+}
+
+/** past records */
+export function creatorRelatedPast(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "past records";
+    case "zh-CN":
+      return "过往纪录";
+    case "en-XA":
+      return "[" + "þåšţ ŕéçöŕđš" + "·····]";
+  }
+}
+
+/** About */
+export function creatorAbout(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "About";
+    case "zh-CN":
+      return "简介";
+    case "en-XA":
+      return "[" + "Åƀöûţ" + "··]";
+  }
+}
+
+/** Linked accounts */
+export function creatorIdentities(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Linked accounts";
+    case "zh-CN":
+      return "已关联账号";
+    case "en-XA":
+      return "[" + "Ļîñķéđ åççöûñţš" + "······]";
+  }
+}
+
+/** Discord */
+export function creatorIdentityDiscord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discord";
+    case "zh-CN":
+      return "Discord";
+    case "en-XA":
+      return "[" + "Đîšçöŕđ" + "···]";
+  }
+}
+
+/** Java */
+export function creatorIdentityJava(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Java";
+    case "zh-CN":
+      return "Java 版";
+    case "en-XA":
+      return "[" + "Ĵåṽå" + "··]";
+  }
+}
+
+/** Bedrock */
+export function creatorIdentityBedrock(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Bedrock";
+    case "zh-CN":
+      return "基岩版";
+    case "en-XA":
+      return "[" + "Ɓéđŕöçķ" + "···]";
+  }
+}
+
+/** Also credited as */
+export function creatorAlsoCredited(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Also credited as";
+    case "zh-CN":
+      return "其他署名";
+    case "en-XA":
+      return "[" + "Åļšö çŕéđîţéđ åš" + "·······]";
+  }
+}
+
+/** Holds no records right now. */
+export function creatorRecordsNone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Holds no records right now.";
+    case "zh-CN":
+      return "目前没有纪录。";
+    case "en-XA":
+      return "[" + "Ĥöļđš ñö ŕéçöŕđš ŕîĝĥţ ñöŵ." + "···········]";
+  }
+}
+
+/** { $count -> [one] Held 1 other record in the past. *[other] Held { $count } other records in the past. } */
+export function creatorRecordsPast(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "Held 1 other record in the past.",
+          other: "Held " + formatNumber(locale, args.count) + " other records in the past.",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "过往还持有过 " + formatNumber(locale, args.count) + " 项其他纪录。";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Ĥéļđ 1 öţĥéŕ ŕéçöŕđ îñ ţĥé þåšţ.",
+            other: "Ĥéļđ " + formatNumber(locale, args.count) + " öţĥéŕ ŕéçöŕđš îñ ţĥé þåšţ.",
+          },
+          "other",
+        ) +
+        "·············]"
+      );
+  }
+}
+
+/** No published builds yet. */
+export function creatorAccountBuildsEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No published builds yet.";
+    case "zh-CN":
+      return "暂无已发布的作品。";
+    case "en-XA":
+      return "[" + "Ñö þûƀļîšĥéđ ƀûîļđš ýéţ." + "··········]";
+  }
+}
+
+/** Builds by { $name } */
+export function creatorBuildsTable(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Builds by " + formatValue(locale, args.name);
+    case "zh-CN":
+      return formatValue(locale, args.name) + " 的作品";
+    case "en-XA":
+      return "[" + "Ɓûîļđš ƀý " + formatValue(locale, args.name) + "····]";
+  }
+}
+
+/** Builds view */
+export function creatorView(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Builds view";
+    case "zh-CN":
+      return "作品视图";
+    case "en-XA":
+      return "[" + "Ɓûîļđš ṽîéŵ" + "·····]";
+  }
+}
+
+/** Cards */
+export function creatorViewCards(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Cards";
+    case "zh-CN":
+      return "卡片";
+    case "en-XA":
+      return "[" + "Çåŕđš" + "··]";
+  }
+}
+
+/** Table */
+export function creatorViewTable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Table";
+    case "zh-CN":
+      return "表格";
+    case "en-XA":
+      return "[" + "Ţåƀļé" + "··]";
+  }
+}
+
 /** Builds per year */
 export function creatorBuildsPerYear(locale: Locale = getLocale()): string {
   switch (locale) {

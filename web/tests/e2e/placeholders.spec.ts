@@ -11,7 +11,6 @@ const routes = [
   "/minecraft/link?user_code=example",
   "/tags/zero-tick",
   "/creators/Alex",
-  "/accounts/1",
   "/review",
   "/submissions/1",
   "/drafts",

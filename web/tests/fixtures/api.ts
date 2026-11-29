@@ -384,6 +384,8 @@ function cookie(request: Request, name: string): string | undefined {
 
 const indexing = new Map<string, boolean>();
 const titleBaselines = new Map<string, number | null>();
+/** Each session's subscription to the fixture creator. */
+const creatorFollows = new Map<string, number>();
 
 function session(request: Request): SessionSnapshot {
   // Tests may use distinct sessions for the same role so their saved preferences stay isolated.
@@ -413,6 +415,8 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/livez") return new Response("ok");
 
   const profileId = "00000000-0000-4000-8000-000000000007";
+  const hiddenProfileId = "00000000-0000-4000-8000-000000000008";
+  const mergedProfileId = "00000000-0000-4000-8000-000000000009";
   const creditId = "00000000-0000-4000-8000-000000000017";
   const stats = {
     build_count: 1,
@@ -425,9 +429,56 @@ async function routeRequest(request: Request): Promise<Response> {
     url.searchParams.get("name") === "Space Builder"
   )
     return json({ id: 7, name: "Space Builder", stats });
-  if (url.pathname === `/v1/accounts/${profileId}`)
-    return json({ id: profileId, hidden: false, display_name: "Space Builder" });
-  if (url.pathname === `/v1/accounts/${profileId}/creator-stats`) return json(stats);
+  if (url.pathname === `/v1/accounts/${profileId}`) {
+    const user = cookie(request, "__Host-squid_session");
+    const subscription = user === undefined ? undefined : creatorFollows.get(user);
+    return json({
+      id: profileId,
+      hidden: false,
+      display_name: "Space Builder",
+      pronouns: "they/them",
+      bio: "Flush doors and tiny extenders.",
+      joined_at: "2024-03-02T10:00:00Z",
+      avatar_url: null,
+      links: [{ label: "Videos", url: "https://videos.example/space" }],
+      identities: [{ provider: "java", subject: "uuid", display_name: "SpaceBuilder" }],
+      aliases: [
+        { name: "Space Builder", build_count: 1 },
+        { name: "SB", build_count: 1 },
+      ],
+      viewer:
+        session(request).user === null
+          ? null
+          : { subscription_id: subscription ?? null, is_self: false, can_claim: false },
+    });
+  }
+  if (url.pathname === `/v1/accounts/${hiddenProfileId}`)
+    return json({ id: hiddenProfileId, hidden: true });
+  if (url.pathname === `/v1/accounts/${mergedProfileId}`)
+    return json({ id: mergedProfileId, hidden: false, canonical_id: profileId });
+  if (url.pathname === `/v1/accounts/${profileId}/creator-stats`)
+    return json({
+      ...stats,
+      records_held: [{ id: records[0].record_id, catalogue_name: records[0].catalogue_name }],
+      records_ever: 3,
+    });
+  if (url.pathname === "/v1/accounts/me/notifications/subscriptions" && request.method === "POST") {
+    const user = cookie(request, "__Host-squid_session");
+    if (user === undefined || session(request).user === null)
+      return problem(request, 401, "AUTHENTICATION_REQUIRED");
+    if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+    creatorFollows.set(user, 31);
+    return json({ id: 31, kind: "creator", creator_id: profileId }, 201);
+  }
+  if (
+    url.pathname === "/v1/accounts/me/notifications/subscriptions/31" &&
+    request.method === "DELETE"
+  ) {
+    const user = cookie(request, "__Host-squid_session");
+    if (user === undefined || !csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+    creatorFollows.delete(user);
+    return new Response(null, { status: 204 });
+  }
   if (
     url.pathname === "/v1/builds" &&
     (url.searchParams.has("creator_name_id") || url.searchParams.has("account_id"))
