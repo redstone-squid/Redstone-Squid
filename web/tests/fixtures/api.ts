@@ -373,7 +373,12 @@ function showcasePage(url: URL): RecordCategoryPage {
       },
     ],
   };
-  const items = url.searchParams.get("door_orientation") === "Door" ? [category] : [];
+  const tags = new Set(url.searchParams.getAll("tag_slug"));
+  const matchesTags =
+    ["regular", "full-seamless", "no-slime-blocks"].every((slug) => tags.has(slug)) &&
+    (tags.size === 3 || (tags.size === 4 && tags.has("no-observers")));
+  const items =
+    url.searchParams.get("door_orientation") === "Door" && matchesTags ? [category] : [];
   const choices = { kinds: {}, criteria: {}, door_sizes: [], tags: [] };
   return { items, total: items.length, next: null, prev: null, choices };
 }

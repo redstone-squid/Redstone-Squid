@@ -27,7 +27,7 @@ const row = (title: () => string, orientation: Orientation, tags: string[]): Sho
   },
 });
 
-const FULL_SEAMLESS_REGULAR = ["regular", "full-seamless", "no-slime"];
+const FULL_SEAMLESS_REGULAR = ["regular", "full-seamless", "no-slime-blocks"];
 
 export const SHOWCASE_ROWS: ShowcaseRow[] = [
   row(m.homeShowcaseDoorsNoSlime, "Door", FULL_SEAMLESS_REGULAR),
