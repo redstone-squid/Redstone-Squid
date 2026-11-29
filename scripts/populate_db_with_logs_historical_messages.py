@@ -3,7 +3,7 @@
 Dry runs call the model but do not retain inputs or submit drafts. Real imports queue
 shared finalization; the worker must be running to finish them. Repeat the same bounds
 and grouping options to resume retained runs without changing their bundle identities.
-The summary counts intake, not completed builds; finalization runs separately.
+Candidates without an explicit completion date use their first source message's UTC date.
 """
 
 import argparse

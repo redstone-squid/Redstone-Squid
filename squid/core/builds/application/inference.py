@@ -29,7 +29,7 @@ from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKi
 from squid.core.builds.models import BuildLink
 from squid.core.concurrency import run_all_awaitables
 from squid.core.errors import ValidationError
-from squid.core.messages.domain import MessageSnapshot
+from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms
 from squid.core.versions.errors import InvalidVersionError
 
 logger = logging.getLogger(__name__)
@@ -699,7 +699,13 @@ class BuildInferenceService:
                 )
 
         build.display_name = inferred.display_name
-        build.completion_time = inferred.completion_time
+        build.completion_time = (inferred.completion_time or "").strip() or None
+        if build.completion_time is None:
+            submission = build.source_messages[0]
+            submitted_at = submission.created_at or Instant.from_timestamp(
+                snowflake_timestamp_ms(submission.id), unit="millisecond"
+            )
+            build.completion_time = submitted_at.to_stdlib().date().isoformat()
         if inferred.volume:
             notes.append(f"Reported volume: {inferred.volume}")
         for link in inferred.links:

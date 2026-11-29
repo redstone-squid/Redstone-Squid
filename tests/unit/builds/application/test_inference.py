@@ -142,6 +142,7 @@ async def test_infer_maps_structured_build_and_validates_tags() -> None:
     # content: the bundle is a body message plus a follow-up, not one concatenation.
     assert [message.id for message in build.source_messages] == [10, 11]
     assert [message.content for message in build.source_messages] == ["A redstone door", "and it is fast"]
+    assert build.completion_time == "2026-01-01"
     assert build.source_messages[0].channel_id == 30
     assert build.source_messages[0].guild_id == 40
     assert str(build.source_messages[0].created_at) == "2026-01-01T00:00:00Z"
