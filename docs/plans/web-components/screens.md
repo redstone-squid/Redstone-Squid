@@ -175,7 +175,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 ## Account (signed in)
 
-Settings is a set of short pages under `/settings` sharing an `AccountNav`: a side list on wide screens, a scrolling row of links under the page header on phones. Each section posts its own form. Pages: Profile, Connections, Notifications, Sign-ins and devices, Servers (listed once the user has one), Account. Sign-out stays in the header menu.
+Settings is a set of short pages under `/settings`; [settings.md](settings.md) owns their map, shell, and saving patterns. The specs below describe each page's content.
 
 **A1. Sign in `/sign-in?redirect_to=&reauth=`**
 - *Goal:* authenticate, then return to what the user was doing.
@@ -183,14 +183,14 @@ Settings is a set of short pages under `/settings` sharing an `AccountNav`: a si
 - *States:* signed-in visitors are redirected to `redirect_to`, except with `reauth=1`, which A3 and A9 send when an action needs a sign-in from the last ten minutes. That page says why it is asking.
 - *Data:* items 60, 61.
 
-**A2. Profile `/settings`**
+**A2. Profile `/settings/profile`**
 - *Goal:* control what the public creator page shows.
 - *Needs:*
   - Display name, pronouns, and bio, each with its limit (64, 40, 500) and a count on the bio.
   - Up to 10 label/URL links. With JS, rows are added and removed in place; without it, the form always ends in one blank row.
   - An avatar picked from the linked identities.
   - "Hide my profile", explaining that credits keep the printed name but stop linking to the account.
-  - A "View public page" link, and the user's name claims with their status (claims are made on P17).
+  - A "View public page" link. Name claims and their status are on Credits (`/settings/credits`); claims are made on P17.
 - *States:* a 412 (the profile changed in Discord meanwhile) reloads the current values with a notice.
 - *Data:* `GET /v1/accounts/me`, `PATCH /v1/accounts/me/profile` with the account ETag, `GET /v1/accounts/me/claims` (items 26, 51).
 
@@ -207,11 +207,11 @@ Settings is a set of short pages under `/settings` sharing an `AccountNav`: a si
   - When an identity being linked already belongs to another account, the page offers to merge that account into this one. Linking proved control, the same proof as signing in, so there is no code to copy between sessions. The preview lists the names, identities and build count that move, and says the other profile is deleted. Confirming is typed and needs a recent sign-in (item 70). Merge codes remain for the bot and CLI.
 - *Data:* `/v1/accounts/me/identities`, `POST /v1/auth/discord/link`, `POST /v1/accounts/{id}/minecraft/refresh`, `PUT /v1/accounts/me/discord-build-indexing`, items 68–70.
 
-**A4. Sign-ins and devices `/settings/security`**
+**A4. Sign-ins `/settings/security` and Apps and devices `/settings/apps`**
 - *Goal:* see everything that can act as the user, and revoke any of it.
 - *Needs:*
-  - Browser sessions: "this browser", then the others with sign-in time, last seen, and a browser summary. Sign out one, or all others (item 71).
-  - CLI devices: label, fingerprint, created, last used, revoke. An empty list shows the CLI's login command.
+  - Sign-ins: "this browser", then the other browser sessions with sign-in time, last seen, and a browser summary. Sign out one, or all others (item 71).
+  - Apps and devices: CLI devices: label, fingerprint, created, last used, revoke. An empty list shows the CLI's login command.
   - Minecraft grants: Paper server label or "Fabric mod", issued, expiry, revoke.
 - *Data:* `GET/DELETE /v1/cli/auth/devices`, `GET/DELETE /v1/minecraft/auth/grants` (item 57), item 71.
 
@@ -248,9 +248,8 @@ Settings is a set of short pages under `/settings` sharing an `AccountNav`: a si
 - *Data:* `/v1/minecraft/auth/paper/installations` (item 49).
 
 **A9. Account `/settings/account`**
-- *Goal:* account-wide preferences, a copy of the user's data, and deletion.
+- *Goal:* a copy of the user's data, and deletion. The title convention is on Preferences (`/settings/preferences`).
 - *Needs:*
-  - Catalogue title convention.
   - Download my data as JSON or zipped CSV (plain links).
   - Delete account: what is erased and what stays, a choice to keep the user's credits as plain names or remove them, a suggestion to download first, and typed confirmation.
 - *States:* deletion is blocked while submissions or votes the user opened are pending; show the counts with a link to A5. If the sign-in is too old, "Sign in again" (A1 `reauth`) returns here. After deletion the user lands on P1, signed out, with a notice.
