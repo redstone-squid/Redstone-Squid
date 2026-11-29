@@ -12,17 +12,23 @@
     children: Snippet;
   };
   let { summary, open = false, variant = "plain", class: className, children }: Props = $props();
+  const classes = $derived(
+    cn(
+      "group min-w-0",
+      variant === "card" && "rounded-md border border-line bg-surface",
+      className,
+    ),
+  );
 </script>
 
-<details
-  class={cn(
-    "group min-w-0",
-    variant === "card" && "rounded-md border border-line bg-surface",
-    className,
-  )}
-  data-variant={variant}
-  {open}
->
+<!-- A static open attribute lets hydration keep a toggle made before the island loaded. -->
+{#if open}
+  <details class={classes} data-variant={variant} open>{@render content()}</details>
+{:else}
+  <details class={classes} data-variant={variant}>{@render content()}</details>
+{/if}
+
+{#snippet content()}
   <summary
     class={cn(
       "flex min-h-control cursor-pointer list-none items-center gap-2 rounded-sm font-semibold",
@@ -38,7 +44,7 @@
   <div class={cn("min-w-0 pt-2", variant === "card" ? "px-4 pb-4" : "ps-6 pb-1")}>
     {@render children()}
   </div>
-</details>
+{/snippet}
 
 <style>
   /* list-none hides the marker everywhere but Safari, which draws its own. */

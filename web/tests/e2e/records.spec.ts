@@ -110,8 +110,16 @@ test("narrows records by kind, door size and version scope through links", async
 });
 
 test("narrows doors to a custom size range through the size panel", async ({ page }) => {
+  const hydration = Promise.withResolvers<void>();
+  await page.route("**/DoorSizeFilter.*.js", async (route) => {
+    await hydration.promise;
+    await route.continue();
+  });
   await page.goto("/records?tag=flush");
-  await page.getByText(m.doorSizeMore("en")).click();
+  const sizes = page.getByText(m.doorSizeMore("en"));
+  await sizes.click();
+  hydration.resolve();
+  await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
   const panel = page.getByRole("form", { name: m.doorSizeAll("en") });
   await panel.getByRole("textbox", { name: m.doorSizeMinWidth("en") }).fill("6");
   await panel.getByRole("radio", { name: openingShapeLabel("square", "en") }).check();
