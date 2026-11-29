@@ -27,7 +27,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 **P2. Search `/search?q=&scope=&sort=&view=&offset=`**
 - *Goal:* answer a precise question, such as "flush 3x3 doors under 10 ticks", across builds and records.
-- *Layout:* title with a help link; the query box across the full width; filter chips; tabs (All, Builds, Records) with counts. P4 is the plain browse; the Builds tab is for queries. In the builds and records scopes a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
+- *Layout:* title with a help link; the query box across the full width; filter chips; tabs (All, Builds, Records) with counts. P4 offers most of the Builds tab as controls. In the builds and records scopes a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
 - *Needs:*
   - Autocomplete while typing (JS). A rejected query shows its message under the box, marked at `context.position`, with each suggestion as a link that applies it.
   - Chips come from `filters`; each links to its `without` query.
@@ -47,16 +47,17 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - Field reference by `group`: label, aliases, type and unit, scopes, sortable, and examples as links. Tag-backed fields link to P12 instead of repeating the definition.
 - *Data:* item 18.
 
-**P4. Builds `/builds?kind=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&sort=&page=`**
-- *Goal:* browse a family of builds, such as 3x3 doors, newest first or fastest first. Text questions belong to P2.
-- *Layout:* P7's frame, so the two read as siblings: kind tabs with build counts; the same filter row (opening size for doors, tags) and tag chips; `ResultsToolbar` with the count and sort; `BuildCard`s (three columns wide, one on phones); numbered `Pagination`. The header's Builds link goes here.
+**P4. Builds `/builds?q=&kind=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&min_time=&max_time=&min_build_width=&max_build_width=&version=&creator=&sort=&page=`**
+- *Goal:* find builds without learning the query language. P4 covers most of what P2's Builds tab can ask; P2's search bar is a quicker way to ask it.
+- *Layout:* P7's frame, so the two read as siblings: kind tabs with build counts; a words field; a filter row; chips for every active filter; `ResultsToolbar` with the count and sort; `BuildCard`s (three columns wide, one on phones); numbered `Pagination`. The header's Builds link goes here.
 - *Needs:*
-  - Sorts: newest (default), fastest opening, smallest volume, recently updated.
+  - Filters, each a disclosure in the row like P7's: opening size (doors, P7's picker), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
+  - Sorts: newest (default), fastest opening, smallest volume, recently updated, and relevance while words are entered.
   - A card names its record when the build holds one; most builds don't.
   - Only the unfiltered first page is indexed.
-- *States:* a page past the end links to the last page, as P7 does. No results offer clearing the filters.
-- *Actions:* "Search these", which opens P2's Builds tab with the filters as query clauses.
-- *Data:* `GET /v1/builds` with the door opening bounds and tag filters; item 82.
+- *States:* a page past the end links to the last page, as P7 does. No results offer removing the last filter or clearing them all.
+- *Actions:* "Search these", which opens P2 with the filters as query clauses.
+- *Data:* item 82.
 
 **P5. Build detail `/builds/[id]`**
 - *Goal:* decide whether this build is worth using, then get it.
