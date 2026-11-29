@@ -128,7 +128,9 @@
         term: m.buildMiscellaneousRestrictions(),
         values: build.restrictions.miscellaneous_restrictions,
       },
-    ].flatMap(({ term, values }) => (values?.length ? [{ term, value: formatList(values) }] : [])),
+    ].flatMap(({ term, values }) =>
+      values !== undefined && values.length > 0 ? [{ term, value: formatList(values) }] : [],
+    ),
   ]);
   const records = $derived([
     ...(build.records_held ?? []).map((record) => ({ record, former: false })),
