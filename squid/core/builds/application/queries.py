@@ -116,17 +116,18 @@ class PublicBuildCredit:
 
 @dataclass(frozen=True, slots=True)
 class PublicBuildMention:
-    """The linked label and preview for a public build."""
+    """The linked label, creators and preview for a public build."""
 
     build_id: int
     catalogue_name: CatalogueName
     author_name: str | None
+    creators: tuple[PublicBuildCreator, ...]
     preview: PublicBuildPreview | None
     ai_generated: bool = False
 
     @classmethod
     def from_summary(cls, build: PublicBuildSummary) -> PublicBuildMention:
-        return cls(build.id, build.catalogue_name, build.author_name, build.preview, build.ai_generated)
+        return cls(build.id, build.catalogue_name, build.author_name, build.creators, build.preview, build.ai_generated)
 
 
 @dataclass(frozen=True, slots=True)

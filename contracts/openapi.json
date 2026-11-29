@@ -45458,6 +45458,12 @@
               }
             ]
           },
+          "creators": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildCreator"
+            },
+            "type": "array"
+          },
           "preview": {
             "oneOf": [
               {
@@ -45478,6 +45484,7 @@
           "author_name",
           "build_id",
           "catalogue_name",
+          "creators",
           "preview"
         ],
         "title": "PublicBuildMention"

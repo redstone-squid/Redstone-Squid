@@ -2694,6 +2694,7 @@ export type PublicBuildMention = {
     build_id: number;
     catalogue_name: CatalogueName;
     author_name: string | null;
+    creators: Array<PublicBuildCreator>;
     preview: PublicBuildPreview | null;
     ai_generated?: boolean;
 };
