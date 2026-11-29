@@ -5,6 +5,7 @@ import type {
   BuildDetail,
   CandidateGap,
   CreatorStats,
+  CreditedNameSummary,
   PublicBuildCredit,
   PublicBuildSummary,
   RecordView,
@@ -354,7 +355,7 @@ const credit = (name: string, creditId: string, nameId: number): PublicBuildCred
   name_id: nameId,
 });
 
-/** A creator's page: builds with credits, a yearly count, and the records they hold. */
+/** A credited name's page: builds with credits, a yearly count, records, and unclaimed credits. */
 export function creatorFixtures() {
   const [copper, iris, slim] = buildFixtures() as [
     PublicBuildSummary,
@@ -370,23 +371,46 @@ export function creatorFixtures() {
     build_count: builds.length,
     builds_by_year: [
       { year: 2026, count: 2 },
-      { year: 2025, count: 1 },
+      { year: 2024, count: 1 },
     ],
     records_held: [
       { id: 901, catalogue_name: fixtureName(m.storyFastestFlushDoor()) },
       { id: 902, catalogue_name: fixtureName(m.storySmallestIris()) },
     ],
     records_ever: 4,
-    collaborators: [{ name: "CircuitSage", account_id: null, shared_builds: 2 }],
+    collaborators: [{ name: "红石猫", account_id: null, shared_builds: 1 }],
   };
-  const newcomer: CreatorStats = {
-    build_count: 0,
-    builds_by_year: [],
-    records_held: [],
-    records_ever: 0,
-    collaborators: [],
+  const name: CreditedNameSummary = {
+    id: 7,
+    name: "CircuitSage",
+    stats,
+    account_id: null,
+    unlinked_credits: builds.map((build) => ({
+      credit_id: build.credits[0]?.credit_id ?? "",
+      role: "creator",
+      build: { id: build.id, catalogue_name: build.catalogue_name },
+    })),
+    viewer: null,
   };
-  return { builds, stats, newcomer, claimNameId: 7 };
+  const newcomer: CreditedNameSummary = {
+    ...name,
+    stats: {
+      build_count: 0,
+      builds_by_year: [],
+      records_held: [],
+      records_ever: 0,
+      collaborators: [],
+    },
+    unlinked_credits: [],
+  };
+  return {
+    builds,
+    stats,
+    name,
+    signedIn: { ...name, viewer: { pending_credit_ids: [] } },
+    pending: { ...name, viewer: { pending_credit_ids: ["c1"] } },
+    newcomer,
+  };
 }
 
 /** Whole build pages: a door with everything filled in, and a bare extender awaiting review. */

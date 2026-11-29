@@ -97,3 +97,71 @@ test("redirects a merged account to the account it joined", async ({ request }) 
   expect(response.status()).toBe(308);
   expect(response.headers().location).toBe(`/zh-cn${creator}?view=table`);
 });
+
+test.describe("credited names", () => {
+  test("hands a name over to the account that owns all its credits", async ({ request }) => {
+    const response = await request.get("/zh-cn/creators/Space%20Builder", { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toBe(`/zh-cn${creator}`);
+    // Claims can change who owns the name, so no cache may keep the redirect.
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  });
+
+  test("sends another spelling of a name to the credited one", async ({ request }) => {
+    const response = await request.get("/creators/circuitsage?view=table", { maxRedirects: 0 });
+    expect(response.status()).toBe(308);
+    expect(response.headers().location).toBe("/creators/CircuitSage?view=table");
+  });
+
+  test("asks anonymous visitors to sign in before claiming", async ({ page }) => {
+    await page.goto("/creators/CircuitSage");
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1, name: "CircuitSage" })).toBeVisible();
+    // Names are not followed; accounts are.
+    await expect(main.getByRole("link", { name: m.creatorFollow("en") })).toHaveCount(0);
+    await expect(main.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveAttribute(
+      "href",
+      `/sign-in?redirect_to=${encodeURIComponent("/creators/CircuitSage?claim=1")}`,
+    );
+    await expect(page).toPassAxe();
+  });
+});
+
+test("opens the claim checklist for a signed-in visitor", async ({ context, page }) => {
+  await signInAs(context, "member");
+  await page.goto("/creators/CircuitSage?claim=1");
+  const claim = page.getByRole("region", { name: m.creatorClaimTitle("en") });
+  await expect(claim.getByRole("checkbox")).not.toBeChecked();
+  await expect(page).toPassAxe();
+});
+
+test("sends an empty claim back with its error", async ({ request }) => {
+  const response = await request.post("/creators/CircuitSage?claim=1", {
+    headers: { Cookie: "__Host-squid_session=member; squid_csrf=fixture-csrf" },
+    form: { action: "claim" },
+  });
+  expect(response.status()).toBe(422);
+  expect(await response.text()).toContain(m.creditedNameClaimNone("en"));
+});
+
+test.describe("claiming a credited name with JavaScript disabled", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("requests the chosen credits and shows the claim as pending", async ({ context, page }) => {
+    await signInAs(context, "member");
+    await page.goto("/creators/CircuitSage");
+    await page.getByRole("link", { name: m.creditedNameClaim("en") }).click();
+    await expect(page).toHaveURL("/creators/CircuitSage?claim=1#claim");
+
+    await page
+      .getByRole("region", { name: m.creatorClaimTitle("en") })
+      .getByRole("checkbox")
+      .check();
+    await page.getByRole("button", { name: m.creatorClaimSubmit("en") }).click();
+    // The browser keeps the form's #claim through the redirect; the form itself is gone.
+    await expect(page).toHaveURL(/\/creators\/CircuitSage(#claim)?$/);
+    await expect(page.getByText(m.creditedNamePending({ count: 1 }, "en"))).toBeVisible();
+    // Every unowned credit is now asked for, so there is nothing left to claim.
+    await expect(page.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
+  });
+});

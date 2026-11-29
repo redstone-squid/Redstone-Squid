@@ -7115,60 +7115,6 @@ export function creatorRecordsEver(locale: Locale = getLocale()): string {
   }
 }
 
-/** No builds credited to this name yet. */
-export function creatorBuildsEmpty(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No builds credited to this name yet.";
-    case "zh-CN":
-      return "此署名下暂无作品。";
-    case "en-XA":
-      return "[" + "Ñö ƀûîļđš çŕéđîţéđ ţö ţĥîš ñåɱé ýéţ." + "···············]";
-  }
-}
-
-/** { $ever -> [0] No records yet. [one] No records now, and 1 in the past. *[other] No records now, and { $ever } in the past. } */
-export function creatorRecordsEmpty(args: { ever: number }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return select(
-        locale,
-        args.ever,
-        {
-          "0": "No records yet.",
-          one: "No records now, and 1 in the past.",
-          other: "No records now, and " + formatNumber(locale, args.ever) + " in the past.",
-        },
-        "other",
-      );
-    case "zh-CN":
-      return select(
-        locale,
-        args.ever,
-        {
-          "0": "暂无纪录。",
-          other: "目前没有纪录，过往有 " + formatNumber(locale, args.ever) + " 项。",
-        },
-        "other",
-      );
-    case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.ever,
-          {
-            "0": "Ñö ŕéçöŕđš ýéţ.",
-            one: "Ñö ŕéçöŕđš ñöŵ, åñđ 1 îñ ţĥé þåšţ.",
-            other: "Ñö ŕéçöŕđš ñöŵ, åñđ " + formatNumber(locale, args.ever) + " îñ ţĥé þåšţ.",
-          },
-          "other",
-        ) +
-        "··············]"
-      );
-  }
-}
-
 /** Unnamed creator */
 export function creatorUnnamed(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -7683,6 +7629,104 @@ export function creatorSharedBuilds(args: { count: number }, locale: Locale = ge
   }
 }
 
+/** Credited name */
+export function creditedNameKind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Credited name";
+    case "zh-CN":
+      return "署名";
+    case "en-XA":
+      return "[" + "Çŕéđîţéđ ñåɱé" + "······]";
+  }
+}
+
+/** Is this you? */
+export function creditedNameClaim(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Is this you?";
+    case "zh-CN":
+      return "这是你吗？";
+    case "en-XA":
+      return "[" + "Îš ţĥîš ýöû?" + "·····]";
+  }
+}
+
+/** Cancel */
+export function creditedNameClaimCancel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Cancel";
+    case "zh-CN":
+      return "取消";
+    case "en-XA":
+      return "[" + "Çåñçéļ" + "···]";
+  }
+}
+
+/** Choose at least one credit. */
+export function creditedNameClaimNone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose at least one credit.";
+    case "zh-CN":
+      return "请至少选择一项署名。";
+    case "en-XA":
+      return "[" + "Çĥööšé åţ ļéåšţ öñé çŕéđîţ." + "···········]";
+  }
+}
+
+/** { $count -> [one] Your claim for 1 credit is awaiting review *[other] Your claim for { $count } credits is awaiting review } */
+export function creditedNamePending(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "Your claim for 1 credit is awaiting review",
+          other:
+            "Your claim for " + formatNumber(locale, args.count) + " credits is awaiting review",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "你认领的 " + formatNumber(locale, args.count) + " 项署名正在等待审核";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Ýöûŕ çļåîɱ ƒöŕ 1 çŕéđîţ îš åŵåîţîñĝ ŕéṽîéŵ",
+            other:
+              "Ýöûŕ çļåîɱ ƒöŕ " + formatNumber(locale, args.count) + " çŕéđîţš îš åŵåîţîñĝ ŕéṽîéŵ",
+          },
+          "other",
+        ) +
+        "·················]"
+      );
+  }
+}
+
+/** A moderator will link the credits to your account once they confirm it. */
+export function creditedNamePendingDetail(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A moderator will link the credits to your account once they confirm it.";
+    case "zh-CN":
+      return "管理员确认后，这些署名会关联到你的账号。";
+    case "en-XA":
+      return (
+        "[" +
+        "Å ɱöđéŕåţöŕ ŵîļļ ļîñķ ţĥé çŕéđîţš ţö ýöûŕ åççöûñţ öñçé ţĥéý çöñƒîŕɱ îţ." +
+        "·····························]"
+      );
+  }
+}
+
 /** Builds view */
 export function creatorView(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -7767,18 +7811,18 @@ export function creatorClaimTitle(locale: Locale = getLocale()): string {
   }
 }
 
-/** If you built these under this name, choose the credits that are yours. A moderator reviews each claim. */
+/** Choose the credits that are yours. A moderator reviews each claim, and builds credited to this name later are not included. */
 export function creatorClaimDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "If you built these under this name, choose the credits that are yours. A moderator reviews each claim.";
+      return "Choose the credits that are yours. A moderator reviews each claim, and builds credited to this name later are not included.";
     case "zh-CN":
-      return "如果这些作品是你以此署名建造的，请选择属于你的署名。每项申请都会由管理员审核。";
+      return "请选择属于你的署名。每项申请都会由管理员审核，之后以此署名提交的作品不在其中。";
     case "en-XA":
       return (
         "[" +
-        "Îƒ ýöû ƀûîļţ ţĥéšé ûñđéŕ ţĥîš ñåɱé, çĥööšé ţĥé çŕéđîţš ţĥåţ åŕé ýöûŕš. Å ɱöđéŕåţöŕ ŕéṽîéŵš éåçĥ çļåîɱ." +
-        "·········································]"
+        "Çĥööšé ţĥé çŕéđîţš ţĥåţ åŕé ýöûŕš. Å ɱöđéŕåţöŕ ŕéṽîéŵš éåçĥ çļåîɱ, åñđ ƀûîļđš çŕéđîţéđ ţö ţĥîš ñåɱé ļåţéŕ åŕé ñöţ îñçļûđéđ." +
+        "··················································]"
       );
   }
 }

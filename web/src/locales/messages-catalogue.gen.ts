@@ -129,18 +129,18 @@ export function storyRecorddetailDescription(locale: Locale = getLocale()): stri
   }
 }
 
-/** A creator's builds, yearly counts, and records held, with the form to claim their credits. */
-export function storyCreatorcreditsDescription(locale: Locale = getLocale()): string {
+/** A name nobody has claimed yet: its builds and records, then the checklist for claiming them. */
+export function storyCreditednameDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "A creator's builds, yearly counts, and records held, with the form to claim their credits.";
+      return "A name nobody has claimed yet: its builds and records, then the checklist for claiming them.";
     case "zh-CN":
-      return "创作者的作品、按年份统计和所持纪录，以及认领署名的表单。";
+      return "尚无人认领的署名：其作品与纪录，以及认领它们的清单。";
     case "en-XA":
       return (
         "[" +
-        "Å çŕéåţöŕ'š ƀûîļđš, ýéåŕļý çöûñţš, åñđ ŕéçöŕđš ĥéļđ, ŵîţĥ ţĥé ƒöŕɱ ţö çļåîɱ ţĥéîŕ çŕéđîţš." +
-        "····································]"
+        "Å ñåɱé ñöƀöđý ĥåš çļåîɱéđ ýéţ: îţš ƀûîļđš åñđ ŕéçöŕđš, ţĥéñ ţĥé çĥéçķļîšţ ƒöŕ çļåîɱîñĝ ţĥéɱ." +
+        "·····································]"
       );
   }
 }
@@ -406,6 +406,18 @@ export function storyClaimingCredits(locale: Locale = getLocale()): string {
       return "认领署名";
     case "en-XA":
       return "[" + "Çļåîɱîñĝ çŕéđîţš" + "·······]";
+  }
+}
+
+/** Claim awaiting review */
+export function storyClaimPending(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Claim awaiting review";
+    case "zh-CN":
+      return "认领等待审核";
+    case "en-XA":
+      return "[" + "Çļåîɱ åŵåîţîñĝ ŕéṽîéŵ" + "·········]";
   }
 }
 

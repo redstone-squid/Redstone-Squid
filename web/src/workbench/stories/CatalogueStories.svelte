@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { CreditedNameSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages-catalogue.gen";
   import { buildKindLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import BuildCard from "@/features/catalogue/BuildCard.svelte";
@@ -8,7 +9,7 @@
   import BuildPreview from "@/features/catalogue/BuildPreview.svelte";
   import BuildRow from "@/features/catalogue/BuildRow.svelte";
   import BuildTable from "@/features/catalogue/BuildTable.svelte";
-  import CreatorCredits from "@/features/catalogue/CreatorCredits.svelte";
+  import CreditedName from "@/features/catalogue/CreditedName.svelte";
   import FeaturedBuild from "@/features/catalogue/FeaturedBuild.svelte";
   import HolderTimeline from "@/features/catalogue/HolderTimeline.svelte";
   import { recordMeasurements } from "@/features/catalogue/presentation";
@@ -368,37 +369,30 @@
   </Variant>
 </Story>
 
+{#snippet creditedName(summary: CreditedNameSummary, claiming = false)}
+  <div class={pageFrame}>
+    <CreditedName
+      url={new URL("https://squid.test/creators/CircuitSage")}
+      {summary}
+      builds={{ items: summary.stats.build_count === 0 ? [] : creator.builds }}
+      view="cards"
+      pagination={{}}
+      signInHref="#creditedname"
+      {claiming}
+      claimError={null}
+    />
+  </div>
+{/snippet}
+
 <Story
-  name="CreatorCredits"
-  source="features/catalogue/CreatorCredits.svelte"
-  description={m.storyCreatorcreditsDescription()}
+  name="CreditedName"
+  source="features/catalogue/CreditedName.svelte"
+  description={m.storyCreditednameDescription()}
 >
-  <Variant label={m.storyBuildsAndRecords()}>
-    <div class={pageFrame}>
-      <CreatorCredits
-        stats={creator.stats}
-        builds={creator.builds}
-        prevHref={null}
-        nextHref="#creatorcredits"
-      />
-    </div>
-  </Variant>
-  <Variant label={m.storyClaimingCredits()}>
-    <div class={pageFrame}>
-      <CreatorCredits
-        stats={creator.stats}
-        builds={creator.builds}
-        claimNameId={creator.claimNameId}
-        prevHref={null}
-        nextHref={null}
-      />
-    </div>
-  </Variant>
-  <Variant label={m.storyNewCreator()}>
-    <div class={pageFrame}>
-      <CreatorCredits stats={creator.newcomer} builds={[]} prevHref={null} nextHref={null} />
-    </div>
-  </Variant>
+  <Variant label={m.storyBuildsAndRecords()}>{@render creditedName(creator.name)}</Variant>
+  <Variant label={m.storyClaimingCredits()}>{@render creditedName(creator.signedIn, true)}</Variant>
+  <Variant label={m.storyClaimPending()}>{@render creditedName(creator.pending)}</Variant>
+  <Variant label={m.storyNewCreator()}>{@render creditedName(creator.newcomer)}</Variant>
 </Story>
 
 <Story

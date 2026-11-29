@@ -384,6 +384,8 @@ function cookie(request: Request, name: string): string | undefined {
 
 const indexing = new Map<string, boolean>();
 const titleBaselines = new Map<string, number | null>();
+/** Sessions that have claimed CircuitSage's unowned credit. */
+const claimed = new Set<string>();
 /** Each session's subscription to the fixture creator. */
 const creatorFollows = new Map<string, number>();
 
@@ -425,11 +427,39 @@ async function routeRequest(request: Request): Promise<Response> {
     records_ever: 0,
     collaborators: [],
   };
-  if (
-    url.pathname === "/v1/creator-aliases/summary" &&
-    url.searchParams.get("name") === "Space Builder"
-  )
-    return json({ id: 7, name: "Space Builder", stats });
+  // Space Builder's credits all belong to the fixture account; CircuitSage's belong to nobody.
+  if (url.pathname === "/v1/creator-aliases/summary") {
+    const name = url.searchParams.get("name")?.toLowerCase();
+    const user = cookie(request, "__Host-squid_session");
+    const viewer =
+      session(request).user === null
+        ? null
+        : { pending_credit_ids: user !== undefined && claimed.has(user) ? [creditId] : [] };
+    if (name === "space builder")
+      return json({
+        id: 9,
+        name: "Space Builder",
+        stats: { ...stats, collaborators: [] },
+        account_id: profileId,
+        unlinked_credits: [],
+        viewer,
+      });
+    if (name === "circuitsage")
+      return json({
+        id: 7,
+        name: "CircuitSage",
+        stats,
+        account_id: null,
+        unlinked_credits: [
+          {
+            credit_id: creditId,
+            role: "creator",
+            build: { id: builds[1].id, catalogue_name: builds[1].catalogue_name },
+          },
+        ],
+        viewer,
+      });
+  }
   if (url.pathname === `/v1/accounts/${profileId}`) {
     const user = cookie(request, "__Host-squid_session");
     const subscription = user === undefined ? undefined : creatorFollows.get(user);
@@ -603,17 +633,20 @@ async function routeRequest(request: Request): Promise<Response> {
       "credit_ids" in body &&
       Array.isArray(body.credit_ids) &&
       body.credit_ids.includes(creditId)
-    )
+    ) {
+      const user = cookie(request, "__Host-squid_session");
+      if (user !== undefined) claimed.add(user);
       return json(
         {
           id: 1,
-          name: "Space Builder",
+          name: "CircuitSage",
           status: "pending",
           credits: [{ credit_id: creditId, build_id: 2 }],
           approved_credit_ids: [],
         },
         201,
       );
+    }
     return problem(request, 422, "VALIDATION_ERROR");
   }
   if (url.pathname === "/v1/title-baseline") {

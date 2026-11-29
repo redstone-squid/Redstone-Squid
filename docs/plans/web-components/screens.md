@@ -163,12 +163,12 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Actions:* follow or unfollow (primary; anonymous visitors get a sign-in link), or "Edit profile" for the owner, linking to A2. Staff: "Clear profile" (X5). Each is a POST form to this page, so none needs JavaScript.
 - *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
 
-**P17. Credited name `/creators/[name]`**
+**P17. Credited name `/creators/[name]?view=&page=&claim=`**
 - *Goal:* see the builds credited under a name, and claim them if they are yours.
-- Build cards link here for credits with no account. If every credit belongs to one visible account, redirect to that account's P13. Follows target accounts, so this page has no follow.
-- *Layout:* the name, a stat line, and build cards. A card whose credit links to an account says so.
-- *Actions:* "Is this you?" (primary while unlinked credits remain; anonymous visitors go to sign-in). It opens a checklist of unlinked builds, explaining that staff review claims and later builds are unaffected. After submitting, the claim shows as pending.
-- *Data:* `creator-aliases/lookup`, `/summary`, `builds?creator_name_id=`, claims (items 24–26).
+- Credits with no visible account link here. Once one visible account owns every credit under the name, the page redirects (302, since claims can change it) to that account's P13. Another spelling of the name redirects to the credited one. Accounts are followed, not names, so there is no follow.
+- *Layout:* P13's body with "Credited name" in place of the profile details and no About: counts, the sidebar's Activity and collaborators, records held, then builds.
+- *Actions:* "Is this you?" (primary while credits remain that nobody owns or the viewer has not asked for; anonymous visitors go to sign-in and come back to the checklist). It opens `claim=1`, a checklist of the unowned credits above the records, explaining that a moderator reviews each claim and later builds under the name are not included. Submitting with nothing chosen returns 422 with the error. Afterwards the header says how many credits await review, and those stay checked and disabled.
+- *Data:* `creator-aliases/summary` (`account_id`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=`, claims (items 24–26).
 
 **P14. Content pages: `/about`, `/rules`, `/privacy`, `/terms`**
 - `/about`: what Squid is, how records work, the four ways to submit (web, Discord bot, CLI, Minecraft plugin) and the community. The plugin part lists servers with a public profile (name, copyable address, description, website), only when any exist; S1's plugin hint links there (item 49). This replaces a sponsors page, which an unlaunched site would leave empty.

@@ -1199,7 +1199,7 @@ story-featuredbuild-description = One build shown large with the numbers it is f
 story-recordcard-description = A record’s deciding numbers, with the build that set it underneath.
 story-recordlist-description = A page of record cards with its pagination, or the empty state.
 story-recorddetail-description = A whole record page in each layout it can take.
-story-creatorcredits-description = A creator's builds, yearly counts, and records held, with the form to claim their credits.
+story-creditedname-description = A name nobody has claimed yet: its builds and records, then the checklist for claiming them.
 story-with-image = With image
 story-complete = Complete
 story-unknown-size-and-timing = Unknown size and timing
@@ -1222,6 +1222,7 @@ story-retired = Retired
 story-no-holders = No holders
 story-builds-and-records = Builds and records
 story-claiming-credits = Claiming credits
+story-claim-pending = Claim awaiting review
 story-new-creator = New creator
 story-submissionrecords-description = What a submission would do to the records, compared with the builds approved today.
 story-draftattachments-description = A draft's schematic and media uploads, with the files already attached.
@@ -1295,12 +1296,6 @@ catalogue-gallery-download = Download
 catalogue-external = opens another site
 creator-records-held = Records
 creator-records-ever = Records, past and present
-creator-builds-empty = No builds credited to this name yet.
-creator-records-empty = { $ever ->
-    [0] No records yet.
-    [one] No records now, and 1 in the past.
-   *[other] No records now, and { $ever } in the past.
-}
 creator-unnamed = Unnamed creator
 creator-hidden = Hidden profile
 creator-hidden-detail = This creator has hidden their profile. Their builds still show the names they were credited under.
@@ -1350,6 +1345,15 @@ creator-shared-builds = { $count ->
     [one] 1 shared build
    *[other] { $count } shared builds
 }
+credited-name-kind = Credited name
+credited-name-claim = Is this you?
+credited-name-claim-cancel = Cancel
+credited-name-claim-none = Choose at least one credit.
+credited-name-pending = { $count ->
+    [one] Your claim for 1 credit is awaiting review
+   *[other] Your claim for { $count } credits is awaiting review
+}
+credited-name-pending-detail = A moderator will link the credits to your account once they confirm it.
 creator-view = Builds view
 creator-view-cards = Cards
 creator-view-table = Table
@@ -1357,7 +1361,7 @@ creator-builds-per-year = Builds per year
 creator-builds-per-year-description = How many credited builds were submitted each year.
 creator-year = Year
 creator-claim-title = Claim these credits
-creator-claim-description = If you built these under this name, choose the credits that are yours. A moderator reviews each claim.
+creator-claim-description = Choose the credits that are yours. A moderator reviews each claim, and builds credited to this name later are not included.
 record-since = Record since { DATETIME($date, dateStyle: "medium") }
 record-former = Former holder
 record-none-yet = None yet
