@@ -34,7 +34,7 @@ from squid.api.pagination import (
     resolve_selector,
 )
 from squid.api.security import requires
-from squid.api.v1.browser_views import BrowserViews
+from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.exports import ExportFormat
@@ -42,7 +42,6 @@ from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.expansion_regions import DoorRangeQuery, DoorRangeResult
 from squid.core.records.application.models import (
-    PublicRecordDetail,
     PublicRecordSummary,
     RecomputeItem,
     RecordCategoryChoices,
@@ -135,7 +134,7 @@ async def export_records(
 )
 async def get_record(
     record_id: FromPath[int], records: PublicRecords, services: Services, caller: CurrentCaller
-) -> PublicRecordDetail:
+) -> RecordView:
     """Return a record's current result, or its retired state with its holder history.
 
     A record retires when no build competes for it, and keeps its ID and history

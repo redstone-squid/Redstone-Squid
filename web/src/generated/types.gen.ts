@@ -278,6 +278,7 @@ export type BuildDetail = {
     description: string | null;
     links: BuildLinks;
     media: Array<BuildMedia>;
+    original_message_url?: string | null;
     approved_at?: string | null;
     submitted_by?: HistoryActor | null;
     last_edited?: BuildLastEdit | null;
@@ -2775,41 +2776,6 @@ export type PublicBuildTag = {
 };
 
 /**
- * PublicRecordDetail
- */
-export type PublicRecordDetail = {
-    result_id: number | null;
-    definition_id: number;
-    record_id: number;
-    catalogue_name: CatalogueName;
-    criterion: RecordCriterion;
-    build_kind: BuildKind;
-    version_scope: VersionScope;
-    category_key: string;
-    holder_build_ids: Array<number>;
-    computed_at: string;
-    tied_build_ids?: Array<number>;
-    gaps?: Array<CandidateGap>;
-    last_checked_at?: string | null;
-    refresh_pending?: boolean;
-    version_id?: number | null;
-    door_evidence?: DoorRecordEvidence | null;
-    retired_at?: string | null;
-    metrics?: {
-        [key: string]: RecordMetric;
-    };
-    holder_since?: string | null;
-    status: RecordStatus | null;
-    holder_builds: Array<PublicBuildSummary>;
-    tied_builds?: Array<PublicBuildSummary>;
-    contender_builds?: Array<PublicBuildSummary>;
-    history?: Array<RecordHolderPeriod>;
-    siblings?: Array<RecordSibling>;
-    viewer?: RecordViewer | null;
-    range_query_id?: number | null;
-};
-
-/**
  * PublicRecordSummary
  */
 export type PublicRecordSummary = {
@@ -3351,6 +3317,42 @@ export type RecordSibling = {
  * Whether a current result is settled; `UNRESOLVED` results have gaps.
  */
 export type RecordStatus = 'resolved' | 'unresolved';
+
+/**
+ * RecordView
+ */
+export type RecordView = {
+    result_id: number | null;
+    definition_id: number;
+    record_id: number;
+    catalogue_name: CatalogueName;
+    criterion: RecordCriterion;
+    build_kind: BuildKind;
+    version_scope: VersionScope;
+    category_key: string;
+    holder_build_ids: Array<number>;
+    computed_at: string;
+    tied_build_ids?: Array<number>;
+    gaps?: Array<CandidateGap>;
+    last_checked_at?: string | null;
+    refresh_pending?: boolean;
+    version_id?: number | null;
+    door_evidence?: DoorRecordEvidence | null;
+    retired_at?: string | null;
+    metrics?: {
+        [key: string]: RecordMetric;
+    };
+    holder_since?: string | null;
+    status: RecordStatus | null;
+    holder_builds: Array<PublicBuildSummary>;
+    tied_builds?: Array<PublicBuildSummary>;
+    contender_builds?: Array<PublicBuildSummary>;
+    history?: Array<RecordHolderPeriod>;
+    siblings?: Array<RecordSibling>;
+    viewer?: RecordViewer | null;
+    range_query_id?: number | null;
+    holder_media?: Array<BuildMedia>;
+};
 
 /**
  * RecordViewer
@@ -10474,7 +10476,7 @@ export type RecordsGetResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PublicRecordDetail;
+    200: RecordView;
 };
 
 export type RecordsGetResponse = RecordsGetResponses[keyof RecordsGetResponses];

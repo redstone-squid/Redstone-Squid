@@ -11,7 +11,7 @@ import type {
   RecordsListResponse,
   BuildSchematicsListResponse,
   ProblemDetail,
-  PublicRecordDetail,
+  RecordView,
   PublicRecordSummary,
   RecordCategoryPage,
   RecordHolderChange,
@@ -133,6 +133,7 @@ const detail: BuildDetail = {
     { kind: "image", url: "http://unsafe.fixture/image.png" },
     { kind: "video", url: "https://video.example.org/watch/door" },
   ],
+  original_message_url: "https://discord.com/channels/4000/5000/6000",
   links: {
     world_downloads: ["https://downloads.example.org/copper-bolt.zip"],
     schematics: ["https://downloads.example.org/copper-bolt.litematic"],
@@ -192,8 +193,12 @@ const records = [
   },
 ] satisfies [PublicRecordSummary, PublicRecordSummary];
 
-const recordDetail: PublicRecordDetail = { ...records[0], holder_builds: [builds[0]] };
-const expandableRecord: PublicRecordDetail = {
+const recordDetail: RecordView = {
+  ...records[0],
+  holder_builds: [builds[0]],
+  holder_media: detail.media,
+};
+const expandableRecord: RecordView = {
   ...records[0],
   result_id: 13,
   record_id: 33,
@@ -669,7 +674,7 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
   if (url.pathname === "/v1/records/changes") return json(holderChanges(url));
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
-    return json(recordDetail satisfies PublicRecordDetail);
+    return json(recordDetail satisfies RecordView);
   if (url.pathname === `/v1/records/${expandableRecord.record_id}`) return json(expandableRecord);
   if (/^\/v1\/records\/\d+$/.test(url.pathname)) return problem(request, 404, "not_found");
 

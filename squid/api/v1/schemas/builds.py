@@ -198,6 +198,8 @@ class BuildDetail(PublicBuildSummary):
     description: str | None
     links: BuildLinks
     media: list[BuildMedia]
+    original_message_url: str | None = None
+    """The Discord message the build was submitted from, when it was posted in a server."""
     approved_at: datetime | None = None
     submitted_by: HistoryActor | None = None
     last_edited: BuildLastEdit | None = None
@@ -223,6 +225,7 @@ class BuildDetail(PublicBuildSummary):
             restrictions={name: list(values or ()) for name, values in build.restrictions.items()},
             description=build.description,
             media=[BuildMedia.from_item(item) for item in PublishedMediaItem.linked(build)],
+            original_message_url=build.original_link,
             links=BuildLinks(
                 world_downloads=list(build.world_download_urls),
                 schematics=list(build.schematic_urls),

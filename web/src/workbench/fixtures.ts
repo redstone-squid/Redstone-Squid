@@ -7,7 +7,7 @@ import type {
   CreatorStats,
   PublicBuildCredit,
   PublicBuildSummary,
-  PublicRecordDetail,
+  RecordView,
   PublicRecordSummary,
   RecordCriterion,
   RecordHolderPeriod,
@@ -246,8 +246,8 @@ export const recordPerCriterion = () =>
 function detail(
   summary: PublicRecordSummary,
   holders: PublicBuildSummary[],
-  overrides: Partial<PublicRecordDetail> = {},
-): PublicRecordDetail {
+  overrides: Partial<RecordView> = {},
+): RecordView {
   return {
     ...omit(summary, ["holders"]),
     holder_build_ids: holders.map(({ id }) => id),

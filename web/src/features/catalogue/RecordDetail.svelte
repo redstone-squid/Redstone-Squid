@@ -1,6 +1,6 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
-  import type { PublicRecordDetail, RecordCriterion } from "@/generated/types.gen";
+  import type { RecordCriterion, RecordView } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import {
@@ -30,7 +30,7 @@
    * before. Shared records show the first missing tiebreaker. Retired records show their history.
    * Other criteria for the same category appear as tabs under the title.
    */
-  let { record }: { record: PublicRecordDetail } = $props();
+  let { record }: { record: RecordView } = $props();
   const kind = $derived(buildKindLabel(record.build_kind));
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
@@ -58,7 +58,7 @@
     "fastest_smallest",
     "smallest_fastest",
   ];
-  const tabLabel = (criterion: RecordCriterion, scope: PublicRecordDetail["version_scope"]) =>
+  const tabLabel = (criterion: RecordCriterion, scope: RecordView["version_scope"]) =>
     scope === "up_to_date"
       ? m.recordSiblingLabel({
           criterion: recordCriterionLabel(criterion),

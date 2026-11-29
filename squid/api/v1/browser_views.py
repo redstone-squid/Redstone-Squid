@@ -45,6 +45,12 @@ class SubmissionView(SubmissionDetail):
 
 
 @dataclass(frozen=True)
+class RecordView(PublicRecordDetail):
+    holder_media: tuple[BuildMedia, ...] = ()
+    """The gallery of the record's holder, empty when the record has several holders or none."""
+
+
+@dataclass(frozen=True)
 class TagViewer:
     filter_subscription_id: int | None
 
@@ -143,14 +149,20 @@ class BrowserViews:
                     ballot=ballot,
                 ),
             )
-        if media := self.services.published_build_media:
-            items = await media.gallery(build, context=self.caller.context())
+        if self.services.published_build_media:
+            items = await self._gallery(build)
             detail = replace(
                 detail,
                 media=[BuildMedia.from_item(item) for item in items],
                 preview=PublishedMediaItem.select_preview(items),
             )
         return detail
+
+    async def _gallery(self, build: Build) -> list[PublishedMediaItem]:
+        """Return retained uploads and linked media, or only linked media without the media service."""
+        if media := self.services.published_build_media:
+            return await media.gallery(build, context=self.caller.context())
+        return PublishedMediaItem.linked(build)
 
     async def submission(self, detail: SubmissionDetail, request: Request) -> SubmissionView:
         """Add the reviewed build page while the reviewed revision is still the build's current one."""
@@ -160,13 +172,19 @@ class BrowserViews:
         )
         return SubmissionView(**{field.name: getattr(detail, field.name) for field in fields(detail)}, build=reviewed)
 
-    async def record(self, detail: PublicRecordDetail) -> PublicRecordDetail:
+    async def record(self, detail: PublicRecordDetail) -> RecordView:
+        """Add the sole holder's gallery and the viewer's subscription."""
+        view = RecordView(**{field.name: getattr(detail, field.name) for field in fields(detail) if field.init})
+        if len(detail.holder_build_ids) == 1 and (
+            holder := await self.services.build_queries.get(detail.holder_build_ids[0], context=self.caller.context())
+        ):
+            view = replace(view, holder_media=tuple(BuildMedia.from_item(item) for item in await self._gallery(holder)))
         if self.account_id is None:
-            return detail
+            return view
         sub = await self.services.viewer_queries.subscription(
             SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id), context=self.caller.context()
         )
-        return replace(detail, viewer=RecordViewer(sub))
+        return replace(view, viewer=RecordViewer(sub))
 
     async def creator(self, profile: PublicCreatorProfile) -> PublicCreatorProfile:
         if self.account_id is None:

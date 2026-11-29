@@ -243,13 +243,13 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
 
     @property
     def original_link(self) -> str | None:
-        """Return the first source-message link with a known channel, or None.
+        """Return the link to the first source message posted in a server, or None.
 
-        Source order prefers the initial submission over follow-up messages.
-        A source with a known channel but no guild raises NotImplementedError.
+        Source order prefers the initial submission over follow-up messages. DMs have no
+        shareable link, so they are skipped.
         """
         for message in self.source_messages:
-            if (link := message.link) is not None:
+            if message.guild_id is not None and (link := message.link) is not None:
                 return link
         return None
 

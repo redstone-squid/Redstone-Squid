@@ -18613,7 +18613,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicRecordDetail"
+                  "$ref": "#/components/schemas/RecordView"
                 }
               }
             }
@@ -37562,6 +37562,16 @@
             },
             "type": "array"
           },
+          "original_message_url": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "approved_at": {
             "oneOf": [
               {
@@ -46463,208 +46473,6 @@
         ],
         "title": "PublicBuildTag"
       },
-      "PublicRecordDetail": {
-        "properties": {
-          "result_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "definition_id": {
-            "type": "integer"
-          },
-          "record_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "build_kind": {
-            "$ref": "#/components/schemas/BuildKind"
-          },
-          "version_scope": {
-            "$ref": "#/components/schemas/VersionScope"
-          },
-          "category_key": {
-            "type": "string"
-          },
-          "holder_build_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "computed_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "tied_build_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "default": []
-          },
-          "gaps": {
-            "items": {
-              "$ref": "#/components/schemas/CandidateGap"
-            },
-            "type": "array",
-            "default": []
-          },
-          "last_checked_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "refresh_pending": {
-            "type": "boolean",
-            "default": false
-          },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "door_evidence": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DoorRecordEvidence"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "retired_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "metrics": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/RecordMetric"
-            },
-            "type": "object"
-          },
-          "holder_since": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "holder_builds": {
-            "items": {
-              "$ref": "#/components/schemas/PublicBuildSummary"
-            },
-            "type": "array"
-          },
-          "tied_builds": {
-            "items": {
-              "$ref": "#/components/schemas/PublicBuildSummary"
-            },
-            "type": "array",
-            "default": []
-          },
-          "contender_builds": {
-            "items": {
-              "$ref": "#/components/schemas/PublicBuildSummary"
-            },
-            "type": "array",
-            "default": []
-          },
-          "history": {
-            "items": {
-              "$ref": "#/components/schemas/RecordHolderPeriod"
-            },
-            "type": "array",
-            "default": []
-          },
-          "siblings": {
-            "items": {
-              "$ref": "#/components/schemas/RecordSibling"
-            },
-            "type": "array",
-            "default": []
-          },
-          "viewer": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordViewer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "range_query_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_kind",
-          "catalogue_name",
-          "category_key",
-          "computed_at",
-          "criterion",
-          "definition_id",
-          "holder_build_ids",
-          "holder_builds",
-          "record_id",
-          "result_id",
-          "status",
-          "version_scope"
-        ],
-        "title": "PublicRecordDetail"
-      },
       "PublicRecordSummary": {
         "properties": {
           "result_id": {
@@ -48616,6 +48424,215 @@
         ],
         "title": "RecordStatus",
         "description": "Whether a current result is settled; `UNRESOLVED` results have gaps."
+      },
+      "RecordView": {
+        "properties": {
+          "result_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "definition_id": {
+            "type": "integer"
+          },
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "build_kind": {
+            "$ref": "#/components/schemas/BuildKind"
+          },
+          "version_scope": {
+            "$ref": "#/components/schemas/VersionScope"
+          },
+          "category_key": {
+            "type": "string"
+          },
+          "holder_build_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "computed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tied_build_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateGap"
+            },
+            "type": "array",
+            "default": []
+          },
+          "last_checked_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refresh_pending": {
+            "type": "boolean",
+            "default": false
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "door_evidence": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorRecordEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retired_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordMetric"
+            },
+            "type": "object"
+          },
+          "holder_since": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder_builds": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array"
+          },
+          "tied_builds": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array",
+            "default": []
+          },
+          "contender_builds": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array",
+            "default": []
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RecordHolderPeriod"
+            },
+            "type": "array",
+            "default": []
+          },
+          "siblings": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSibling"
+            },
+            "type": "array",
+            "default": []
+          },
+          "viewer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordViewer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "range_query_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder_media": {
+            "items": {
+              "$ref": "#/components/schemas/BuildMedia"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_kind",
+          "catalogue_name",
+          "category_key",
+          "computed_at",
+          "criterion",
+          "definition_id",
+          "holder_build_ids",
+          "holder_builds",
+          "record_id",
+          "result_id",
+          "status",
+          "version_scope"
+        ],
+        "title": "RecordView"
       },
       "RecordViewer": {
         "properties": {

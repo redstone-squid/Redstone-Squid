@@ -1,5 +1,6 @@
 """Public catalogue API contract extensions."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, override
 from uuid import UUID
@@ -13,6 +14,7 @@ from squid.core.actors import ActingContext
 from squid.core.builds.application import PublicBuildPreview, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild, UtilityBuild
+from squid.core.messages.domain.models import MessageRef
 from squid.core.records.application.models import PublicRecordDetail, PublishedRecordResult
 from squid.core.records.application.services import PublicRecordQueryService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
@@ -20,7 +22,7 @@ from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
 from tests.support.catalogue import catalogue_name
-from tests.unit.api.fakes import build_services
+from tests.unit.api.fakes import MockBuildQueries, build_services
 
 
 def catalogue_build(build_id: int, **changes: Any) -> Build:
@@ -66,6 +68,15 @@ def published_record(*holder_build_ids: int) -> PublishedRecordResult:
         holder_build_ids=holder_build_ids,
         computed_at=datetime(2026, 8, 10, 12, tzinfo=UTC),
     )
+
+
+class HolderQueries(MockBuildQueries):
+    def __init__(self, *builds: Build) -> None:
+        self.builds = {build.id: build for build in builds}
+
+    @override
+    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+        return self.builds.get(build_id)
 
 
 class PublicRecordFake(PublicRecordQueryService):
@@ -191,6 +202,29 @@ async def test_record_detail_hydrates_holders_in_record_order() -> None:
     assert detail.holder_build_ids == (41, 42)
     assert [build.id for build in detail.holder_builds] == [41, 42]
     assert records.requests == [record.record_id]
+
+
+@pytest.mark.asyncio
+async def test_record_detail_carries_the_gallery_of_a_sole_holder_only() -> None:
+    images = ["https://media.example/one.png", "https://media.example/two.png"]
+    sole, first, second = (catalogue_build(id, image_urls=images) for id in (41, 42, 43))
+    services = replace(build_services(), build_queries=HolderQueries(sole, first, second))
+
+    alone = await get_record.fn(2222, PublicRecordFake(published_record(41), [sole]), services, ANONYMOUS)
+    shared = await get_record.fn(2222, PublicRecordFake(published_record(42, 43), [first, second]), services, ANONYMOUS)
+
+    assert [media.url for media in alone.holder_media] == images
+    assert shared.holder_media == ()
+
+
+def test_build_detail_links_the_first_source_message_posted_in_a_server() -> None:
+    build = catalogue_build(
+        42,
+        source_messages=(MessageRef(1, channel_id=10), MessageRef(2, channel_id=20, guild_id=200)),
+    )
+
+    assert BuildDetail.from_domain(build).original_message_url == "https://discord.com/channels/200/20/2"
+    assert BuildDetail.from_domain(catalogue_build(43)).original_message_url is None
 
 
 def test_detail_details_are_keyed_by_the_build_category() -> None:

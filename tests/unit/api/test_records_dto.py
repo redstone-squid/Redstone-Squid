@@ -65,6 +65,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
 from squid.core.records.domain.regions import RegionAnalysisStatus, SmallestRegionAnalysis
 from tests.support.catalogue import catalogue_name
+from tests.unit.api.fakes import build_services
 
 _DEPENDENCIES = {
     "caller": Provide(lambda: ANONYMOUS, sync_to_thread=False),
@@ -352,7 +353,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
         "/records/{record_id:int}",
         dependencies={
             "records": Provide(lambda: records, sync_to_thread=False),
-            "services": Provide(lambda: None, sync_to_thread=False),
+            "services": Provide(build_services, sync_to_thread=False),
         },
     )(get_record.fn)
     app = Litestar([handler], dependencies=_DEPENDENCIES)
@@ -373,6 +374,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
         "siblings": [],
         "retired_at": None,
         "range_query_id": None,
+        "holder_media": [],
         "holder_builds": [
             {
                 "id": 42,
@@ -406,7 +408,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
         ],
     }
     schemas = app.openapi_schema.to_schema()["components"]["schemas"]
-    assert schemas["PublicRecordDetail"]["properties"]["holder_builds"]["items"] == {
+    assert schemas["RecordView"]["properties"]["holder_builds"]["items"] == {
         "$ref": "#/components/schemas/PublicBuildSummary"
     }
 
