@@ -526,11 +526,7 @@ class VerificationAttempt(Base):
 
 
 class MergeTicket(CreatedAtMixin, Base, kw_only=True):
-    """A single-use proof that an account consents to being merged into another account.
-
-    A ticket either carries a code that any account may redeem, or is offered to one account
-    and has no code. Offers come from linking an identity the absorbed account holds.
-    """
+    """A single-use proof that an account consents to being merged into another account."""
 
     __tablename__ = "account_merge_tickets"
     __table_args__ = (

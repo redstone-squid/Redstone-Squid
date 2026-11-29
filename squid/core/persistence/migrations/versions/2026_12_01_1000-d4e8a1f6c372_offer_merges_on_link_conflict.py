@@ -14,8 +14,20 @@ branch_labels: str | None = None
 depends_on: str | None = None
 
 
+_CODE_COMMENT = "Digest of the code shown once when the ticket is minted."
+
+
 def upgrade() -> None:
-    op.add_column("account_merge_tickets", sa.Column("offered_to_account_id", sa.Integer(), nullable=True))
+    op.add_column(
+        "account_merge_tickets",
+        sa.Column(
+            "offered_to_account_id",
+            sa.Integer(),
+            nullable=True,
+            comment="The only account that may redeem this ticket, or None for a code anyone may redeem.",
+        ),
+    )
+    op.alter_column("account_merge_tickets", "code_digest", comment=f"{_CODE_COMMENT[:-1]}; empty for an offer.")
     op.create_foreign_key(
         "account_merge_tickets_offered_to_account_id_fkey",
         "account_merge_tickets",
@@ -36,3 +48,4 @@ def downgrade() -> None:
     op.drop_constraint("account_merge_tickets_code_or_offer", "account_merge_tickets", type_="check")
     op.drop_constraint("account_merge_tickets_offered_to_account_id_fkey", "account_merge_tickets", type_="foreignkey")
     op.drop_column("account_merge_tickets", "offered_to_account_id")
+    op.alter_column("account_merge_tickets", "code_digest", comment=_CODE_COMMENT)
