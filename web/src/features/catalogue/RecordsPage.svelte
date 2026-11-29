@@ -1,5 +1,6 @@
 <script lang="ts">
   import Trophy from "@lucide/svelte/icons/trophy";
+  import type { Snippet } from "svelte";
   import type {
     RecordCategoryPage,
     RecordCategorySort,
@@ -18,14 +19,14 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecentHolderChanges from "./RecentHolderChanges.svelte";
-  import DoorSizeFilter from "./DoorSizeFilter.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
-  import { ANY_DOOR_SIZE, DOOR_SIZE_FIELDS, isAnyDoorSize } from "./door-size";
+  import { ANY_DOOR_SIZE, isAnyDoorSize } from "./door-size";
   import { BUILD_KINDS, recordsRoute, type RecordsState } from "./records-route";
 
   /**
    * The records page: who holds each record, one row per category. Kind tabs, the version
-   * scope, door sizes and sort are links or GET forms, so every view has its own URL.
+   * scope, door sizes and sort are links or GET forms, so every view has its own URL. The page
+   * passes the door size filter as `sizeFilter`, so it can hydrate on its own.
    */
   type Props = {
     url: URL;
@@ -35,8 +36,9 @@
     changes: RecordHolderChange[];
     prevHref: string | null;
     nextHref: string | null;
+    sizeFilter?: Snippet;
   };
-  let { url, state, listing, changes, prevHref, nextHref }: Props = $props();
+  let { url, state, listing, changes, prevHref, nextHref, sizeFilter }: Props = $props();
 
   const nav = $derived(recordsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -57,7 +59,6 @@
       current: scope === state.scope,
     })),
   );
-  const sizeForm = $derived(nav.form(DOOR_SIZE_FIELDS, { page: null }));
   const sortLabels = {
     catalogue: m.recordsSortCatalogue,
     recently_changed: m.recordsSortRecent,
@@ -81,14 +82,7 @@
       <Tabs label={m.recordBuildKind()} items={kinds} />
       <SegmentedControl label={m.recordVersionScope()} items={scopes} />
     </Layout>
-    {#if state.kind === "door" && listing.choices.door_sizes.length > 0}
-      <DoorSizeFilter
-        size={state.size}
-        counts={listing.choices.door_sizes}
-        href={(size) => go(size)}
-        form={sizeForm}
-      />
-    {/if}
+    {@render sizeFilter?.()}
     {#if state.tags.length > 0}
       <Layout pattern="cluster" gap="xs">
         {#each state.tags as tag (tag)}

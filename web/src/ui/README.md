@@ -51,6 +51,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Text, numbers, choices from a short list                  | `forms/TextField`, `TextareaField`, `SelectField`, `ChoiceGroup`                 |
 | Booleans                                                  | `forms/CheckField` saved with the form, `Switch` applied at once                 |
 | Related fields, ranges, units, one-time codes             | `forms/FieldGroup`, `RangeField`, `UnitField`, `CodeEntry`                       |
+| A range over two whole-number axes, picked from counts    | `forms/GridRangeField`, such as door width by height                             |
 | Entering dates, times, and spans of dates                 | `forms/DateField` (`time` adds the time), `TimeField`, `DateRangeField`          |
 | Suggestions or picking from a long set                    | `forms/Autocomplete` for free text, `Combobox` for values from a set             |
 | Repeatable rows and files                                 | `forms/ListField`, `FileDrop`                                                    |

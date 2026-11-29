@@ -3,11 +3,10 @@
   import type { DoorSizeCount } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { openingShapeLabel } from "@/locales/vocabulary.gen";
-  import Heading from "@/ui/content/Heading.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
-  import Chip from "@/ui/feedback/Chip.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+  import GridRangeField from "@/ui/forms/GridRangeField.svelte";
   import RangeField from "@/ui/forms/RangeField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
@@ -15,63 +14,70 @@
   import {
     ANY_DOOR_SIZE,
     commonDoorSizes,
-    doorSizeChoices,
+    DOOR_SIZE_FIELDS,
+    doorOpenings,
     doorSizeLabel,
     isAnyDoorSize,
     OPENING_SHAPES,
     type DoorSize,
   } from "./door-size";
+  import { recordsRoute } from "./records-route";
 
   /**
-   * Narrows a listing to door openings: the most common sizes one click away, then a panel
-   * listing every size, with a form for ranges, depth and shape. Everything is a link or
-   * a GET form, so it works without JavaScript.
+   * Narrows the records listing to door openings: the most common sizes one click away, then a
+   * panel with every opening on a width by height grid and fields for ranges, depth and shape.
+   * The picks are links and the panel is a GET form, so it works without JavaScript; hydrated,
+   * dragging across the grid picks a range.
    */
   type Props = {
+    url: URL;
     size: DoorSize;
     /** Openings in the listing whatever the size filter, as the API counts them. */
     counts: DoorSizeCount[];
-    /** The listing narrowed to another size. */
-    href: (size: DoorSize) => string;
-    /** Where the panel's form goes; it owns the `DoorSize` fields. */
-    form: { action: string; hidden: [string, string][]; resetHref: string };
   };
-  let { size, counts, href, form }: Props = $props();
-  const id = $props.id();
+  let { url, size, counts }: Props = $props();
 
-  const choices = $derived(doorSizeChoices(counts));
-  const common = $derived(commonDoorSizes(choices));
-  const isCommon = $derived(
-    isAnyDoorSize(size) || common.some((choice) => isEqual(choice.size, size)),
-  );
+  const nav = $derived(recordsRoute.at(url));
+  // Changing what is listed starts again from the first page.
+  const href = (next: DoorSize) => nav.update({ ...next, page: null });
+  const form = $derived(nav.form(DOOR_SIZE_FIELDS, { page: null }));
+
+  const openings = $derived(doorOpenings(counts));
+  const common = $derived(commonDoorSizes(openings));
+  const isCommon = $derived(isAnyDoorSize(size) || common.some((choice) => isEqual(choice, size)));
   const picks = $derived([
     { label: m.doorSizeAny(), href: href(ANY_DOOR_SIZE), current: isAnyDoorSize(size) },
     ...common.map((choice) => ({
-      label: choice.label,
-      href: href(choice.size),
-      current: isEqual(choice.size, size),
+      label: doorSizeLabel(choice),
+      href: href(choice),
+      current: isEqual(choice, size),
     })),
     // Any other size still shows as the current one.
     ...(isCommon ? [] : [{ label: doorSizeLabel(size), href: href(size), current: true }]),
   ]);
+
   const text = (bound: number | null) => (bound === null ? "" : String(bound));
-  const axes = $derived([
-    {
+  // Seeded from the URL; the grid writes the bounds it picks before submitting the form.
+  // svelte-ignore state_referenced_locally
+  const fields = $state({
+    width: {
       label: m.doorSizeWidth(),
       min: { name: "min_width", value: text(size.min_width), label: m.doorSizeMinWidth() },
       max: { name: "max_width", value: text(size.max_width), label: m.doorSizeMaxWidth() },
     },
-    {
+    height: {
       label: m.doorSizeHeight(),
       min: { name: "min_height", value: text(size.min_height), label: m.doorSizeMinHeight() },
       max: { name: "max_height", value: text(size.max_height), label: m.doorSizeMaxHeight() },
     },
-    {
-      label: m.doorSizeDepth(),
+    depth: {
       min: { name: "min_depth", value: text(size.min_depth), label: m.doorSizeMinDepth() },
       max: { name: "max_depth", value: text(size.max_depth), label: m.doorSizeMaxDepth() },
     },
-  ]);
+  });
+  const cells = $derived(
+    openings.map((opening) => ({ x: opening.width, y: opening.height, count: opening.categories })),
+  );
   const shapes = [
     { value: "", label: m.doorSizeAnyShape() },
     ...OPENING_SHAPES.map((shape) => ({ value: shape, label: openingShapeLabel(shape) })),
@@ -81,41 +87,55 @@
 <Layout pattern="stack" gap="sm">
   <SegmentedControl label={m.doorSizeLabel()} items={picks} />
   <Disclosure summary={m.doorSizeMore()} open={!isCommon}>
-    <Layout pattern="stack" gap="lg">
-      {#if choices.length > 0}
-        <Layout as="nav" pattern="stack" gap="sm" aria-labelledby={`${id}-all`}>
-          <Heading level={2} id={`${id}-all`}>{m.doorSizeAll()}</Heading>
-          <Layout pattern="cluster" gap="xs">
-            {#each choices as choice (choice.label)}
-              <Chip
-                href={href(choice.size)}
-                tone={isEqual(choice.size, size) ? "accent" : "neutral"}
-                >{m.doorSizeChoice({ size: choice.label, count: choice.categories })}</Chip
-              >
-            {/each}
-          </Layout>
-        </Layout>
-      {/if}
-      <FilterPanel
-        action={form.action}
-        hidden={form.hidden}
-        resetHref={form.resetHref}
-        title={m.doorSizeCustom()}
-        applyLabel={m.doorSizeApply()}
-        resetLabel={m.doorSizeReset()}
+    <FilterPanel
+      action={form.action}
+      hidden={form.hidden}
+      resetHref={form.resetHref}
+      title={m.doorSizeAll()}
+      applyLabel={m.doorSizeApply()}
+      resetLabel={m.doorSizeReset()}
+    >
+      <Text size="sm" tone="muted">{m.doorSizeOpenEnded()}</Text>
+      <GridRangeField
+        label={m.doorSizeGrid()}
+        bind:x={fields.width}
+        bind:y={fields.height}
+        {cells}
+        href={(x, y) =>
+          href({
+            ...ANY_DOOR_SIZE,
+            min_width: x.min,
+            max_width: x.max,
+            min_height: y.min,
+            max_height: y.max,
+          })}
+        separator={m.doorSizeTo()}
+        unit={m.doorSizeBlocks()}
+        diagonal
+        labels={{
+          overflow: (min) => m.doorSizeAtLeast({ min }),
+          cell: (x, y, count) => m.doorSizeCell({ width: x, height: y, count }),
+          selection: (x, y, count) =>
+            m.doorSizeSelection({
+              size: doorSizeLabel({
+                ...ANY_DOOR_SIZE,
+                min_width: x.min,
+                max_width: x.max,
+                min_height: y.min,
+                max_height: y.max,
+              }),
+              count,
+            }),
+          gesture: m.doorSizeGesture(),
+        }}
       >
-        <Text size="sm" tone="muted">{m.doorSizeOpenEnded()}</Text>
-        <Layout pattern="cluster" gap="lg" align="start">
-          {#each axes as axis (axis.label)}
-            <RangeField
-              label={axis.label}
-              separator={m.doorSizeTo()}
-              unit={m.doorSizeBlocks()}
-              min={axis.min}
-              max={axis.max}
-            />
-          {/each}
-        </Layout>
+        <RangeField
+          label={m.doorSizeDepth()}
+          separator={m.doorSizeTo()}
+          unit={m.doorSizeBlocks()}
+          bind:min={fields.depth.min}
+          bind:max={fields.depth.max}
+        />
         <ChoiceGroup
           label={m.doorSizeShape()}
           name="shape"
@@ -123,7 +143,7 @@
           options={shapes}
           value={size.shape ?? ""}
         />
-      </FilterPanel>
-    </Layout>
+      </GridRangeField>
+    </FilterPanel>
   </Disclosure>
 </Layout>

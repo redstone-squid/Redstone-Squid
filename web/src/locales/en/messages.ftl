@@ -159,7 +159,6 @@ records-category-count = { $count ->
 door-size-label = Opening size
 door-size-any = Any size
 door-size-more = More sizes
-door-size-custom = Custom size
 door-size-width = Width
 door-size-height = Height
 door-size-depth = Depth
@@ -177,7 +176,16 @@ door-size-any-shape = Any
 door-size-apply = Apply
 door-size-reset = Reset
 door-size-all = All sizes
-door-size-choice = { $size } · { NUMBER($count) }
+door-size-grid = Openings by width and height
+door-size-gesture = Pick a size, or drag across sizes to pick a range.
+door-size-cell = { $width }×{ $height }: { $count ->
+    [one] { NUMBER($count) } category
+   *[other] { NUMBER($count) } categories
+    }
+door-size-selection = { $size }: { $count ->
+    [one] { NUMBER($count) } category
+   *[other] { NUMBER($count) } categories
+    }
 door-size-exact = { NUMBER($width) }×{ NUMBER($height) }
 door-size-exact-deep = { NUMBER($width) }×{ NUMBER($height) }×{ NUMBER($depth) }
 door-size-exactly = { NUMBER($value) }
@@ -564,6 +572,23 @@ story-contact = Contact
 story-give-at-least-one-way-to-reach-you = Give at least one way to reach you.
 story-email = Email
 story-range-field-description = A minimum and maximum.
+story-grid-range-field-description = Click a cell to pick a size, or drag across cells to pick a range. The fields follow.
+story-openings-by-size = Openings by width and height
+story-grid-cell = { $x }×{ $y }: { $count ->
+    [one] { NUMBER($count) } category
+   *[other] { NUMBER($count) } categories
+    }
+story-grid-overflow = { NUMBER($min) }+
+story-grid-selection = { $x } × { $y }: { $count ->
+    [one] { NUMBER($count) } category
+   *[other] { NUMBER($count) } categories
+    }
+story-grid-between = { NUMBER($min) }–{ NUMBER($max) }
+story-grid-at-most = ≤{ NUMBER($max) }
+story-grid-any = any
+story-grid-gesture = Pick a size, or drag across sizes to pick a range.
+story-with-a-range = With a range
+story-door-openings = Door openings
 story-with-unit = with unit
 story-leave-either-end-empty-for-no-limit = Leave either end empty for no limit.
 story-to = to
@@ -1163,7 +1188,10 @@ build-extension-length = Extension length
 build-extender-type = Extender type
 build-orientation = Orientation
 build-patterns = Patterns
-build-restrictions = Restrictions: { $group }
+build-wiring-placement-restrictions = Wiring placement restrictions
+build-animation-restrictions = Animation restrictions
+build-component-restrictions = Component restrictions
+build-miscellaneous-restrictions = Miscellaneous restrictions
 build-category-other = Other
 build-role-creator = Creator
 build-role-designer = Designer

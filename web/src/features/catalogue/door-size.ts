@@ -34,19 +34,6 @@ export const OPENING_SHAPES = ["square", "wide", "tall"] as const satisfies read
 const AXES = ["width", "height", "depth"] as const;
 type Axis = (typeof AXES)[number];
 
-/** An opening of exactly `width` by `height`, any depth unless `depth` is given. */
-function exactDoorSize(width: number, height: number, depth: number | null = null): DoorSize {
-  return {
-    ...ANY_DOOR_SIZE,
-    min_width: width,
-    max_width: width,
-    min_height: height,
-    max_height: height,
-    min_depth: depth,
-    max_depth: depth,
-  };
-}
-
 /**
  * The size named by the query. Bounds that are not positive whole numbers are ignored, and a
  * minimum above its maximum is swapped, so a hand-edited URL still lists something.
@@ -85,46 +72,36 @@ export function doorSizeQuery(size: DoorSize) {
   };
 }
 
-/** An opening to pick, with how many listed categories it keeps. */
-export type DoorSizeChoice = { size: DoorSize; label: string; categories: number };
+/** An opening of any depth, with how many listed categories it keeps. */
+export type DoorOpening = { width: number; height: number; categories: number };
 
-/**
- * The openings in `counts`, which the API sorts smallest first: each width by height of any
- * depth, followed by each of its deeper openings on its own.
- */
-export function doorSizeChoices(counts: DoorSizeCount[]): DoorSizeChoice[] {
-  const choices: DoorSizeChoice[] = [];
-  const areas = new Map<string, DoorSizeChoice>();
-  for (const { width, height, depth, categories } of counts) {
-    let area = areas.get(`${width}x${height}`);
-    if (area === undefined) {
-      area = {
-        size: exactDoorSize(width, height),
-        label: doorOpeningName(width, height),
-        categories: 0,
-      };
-      areas.set(`${width}x${height}`, area);
-      choices.push(area);
-    }
-    area.categories += categories;
-    if (depth > 1)
-      choices.push({
-        size: exactDoorSize(width, height, depth),
-        label: doorOpeningName(width, height, depth),
-        categories,
-      });
+/** The openings in `counts` of any depth, each width by height once, in the API's order. */
+export function doorOpenings(counts: DoorSizeCount[]): DoorOpening[] {
+  const openings = new Map<string, DoorOpening>();
+  for (const { width, height, categories } of counts) {
+    const key = `${String(width)}x${String(height)}`;
+    const opening = openings.get(key) ?? { width, height, categories: 0 };
+    opening.categories += categories;
+    openings.set(key, opening);
   }
-  return choices;
+  return openings.values().toArray();
 }
 
 /**
- * The most common openings of any depth, smallest first. Doors cluster on a few square sizes,
- * so these cover most visits while the rest stay one panel away.
+ * The most common openings, smallest first. Doors cluster on a few square sizes, so these
+ * cover most visits while the rest stay one panel away.
  */
-export function commonDoorSizes(choices: DoorSizeChoice[], limit = 6): DoorSizeChoice[] {
-  const areas = choices.filter((choice) => choice.size.min_depth === null);
-  const common = new Set(areas.toSorted((a, b) => b.categories - a.categories).slice(0, limit));
-  return areas.filter((choice) => common.has(choice));
+export function commonDoorSizes(openings: DoorOpening[], limit = 6): DoorSize[] {
+  const common = new Set(openings.toSorted((a, b) => b.categories - a.categories).slice(0, limit));
+  return openings
+    .filter((opening) => common.has(opening))
+    .map(({ width, height }) => ({
+      ...ANY_DOOR_SIZE,
+      min_width: width,
+      max_width: width,
+      min_height: height,
+      max_height: height,
+    }));
 }
 
 /** An exact opening as catalogue names write it: "3×3", or "3×3×2" when deeper than 1. */

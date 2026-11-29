@@ -1,5 +1,6 @@
 ---
 import { doorSizeQuery } from "@/features/catalogue/door-size";
+import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import { recordsCategories, recordsChanges } from "@/generated/sdk.gen";
@@ -43,5 +44,15 @@ const [listing, changes] = await Promise.all([
     {changes}
     prevHref={listing.prev ? pageHref(Astro.url, listing.prev) : null}
     nextHref={listing.next ? pageHref(Astro.url, listing.next) : null}
-  />
+  >
+    {state.kind === "door" && listing.choices.door_sizes.length > 0 && (
+      <DoorSizeFilter
+        slot="sizeFilter"
+        client:idle
+        url={Astro.url}
+        size={state.size}
+        counts={listing.choices.door_sizes}
+      />
+    )}
+  </RecordsPage>
 </CatalogueLayout>

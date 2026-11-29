@@ -85,7 +85,7 @@ test("narrows records by kind, door size and version scope through links", async
 test("narrows doors to a custom size range through the size panel", async ({ page }) => {
   await page.goto("/records?tag=flush");
   await page.getByText(m.doorSizeMore("en")).click();
-  const panel = page.getByRole("form", { name: m.doorSizeCustom("en") });
+  const panel = page.getByRole("form", { name: m.doorSizeAll("en") });
   await panel.getByRole("textbox", { name: m.doorSizeMinWidth("en") }).fill("6");
   await panel.getByRole("radio", { name: openingShapeLabel("square", "en") }).check();
   await panel.getByRole("button", { name: m.doorSizeApply("en") }).click();
@@ -104,6 +104,28 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
     ),
   );
   await expect(page).toPassAxe();
+});
+
+test("picks a range of door sizes by dragging across the size grid", async ({ page }) => {
+  await page.goto("/records");
+  // The size filter hydrates when the browser is idle; until then a drag follows a link.
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  await page.getByText(m.doorSizeMore("en")).click();
+  const cell = (size: number) =>
+    page.getByRole("link", {
+      name: m.doorSizeCell({ width: String(size), height: String(size), count: 1 }, "en"),
+    });
+  // End past 9×9, the top-right corner: a drag that overshoots the grid stops at its edge.
+  const end = await cell(9).boundingBox();
+  await cell(5).hover();
+  await page.mouse.down();
+  await page.mouse.move((end?.x ?? 0) + (end?.width ?? 0) + 40, (end?.y ?? 0) - 40, { steps: 5 });
+  // While dragging, the readout counts the whole range rather than the hovered cell.
+  const range = m.doorSizeArea({ width: "5–9", height: "5–9" }, "en");
+  await expect(page.getByText(m.doorSizeSelection({ size: range, count: 2 }, "en"))).toBeVisible();
+  await page.mouse.up();
+
+  await expect(page).toHaveURL("/records?min_width=5&max_width=9&min_height=5&max_height=9");
 });
 
 test("loads the holder preview on hover or focus and keeps the thumbnail link", async ({

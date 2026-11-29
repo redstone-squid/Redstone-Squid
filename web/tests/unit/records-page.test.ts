@@ -1,11 +1,12 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
+import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
 import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import {
   ANY_DOOR_SIZE,
   commonDoorSizes,
-  doorSizeChoices,
+  doorOpenings,
   doorSizeLabel,
   doorSizeQuery,
   readDoorSize,
@@ -88,21 +89,19 @@ describe("records page", () => {
     });
   });
 
-  it("offers every opening of any depth, deeper ones on their own, and the most common first", () => {
-    const counts = [
+  it("counts each opening once whatever its depth, and picks the most common", () => {
+    const openings = doorOpenings([
       { width: 2, height: 2, depth: 1, categories: 5 },
       { width: 3, height: 3, depth: 1, categories: 9 },
       { width: 3, height: 3, depth: 3, categories: 2 },
       { width: 30, height: 5, depth: 1, categories: 1 },
-    ];
-    const choices = doorSizeChoices(counts);
-    expect(choices.map((choice) => [choice.label, choice.categories])).toEqual([
-      ["2×2", 5],
-      ["3×3", 11],
-      ["3×3×3", 2],
-      ["30×5", 1],
     ]);
-    expect(commonDoorSizes(choices, 2).map((choice) => choice.label)).toEqual(["2×2", "3×3"]);
+    expect(openings).toEqual([
+      { width: 2, height: 2, categories: 5 },
+      { width: 3, height: 3, categories: 11 },
+      { width: 30, height: 5, categories: 1 },
+    ]);
+    expect(commonDoorSizes(openings, 2).map(doorSizeLabel)).toEqual(["2×2", "3×3"]);
   });
 
   it("puts each record under its criterion and leaves missing criteria empty", () => {
@@ -221,7 +220,6 @@ describe("records page", () => {
       nextHref: null,
     });
 
-    expect(screen.getByRole("link", { name: "3×3" })).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("link", { name: versionScopeLabel("up_to_date") })).toHaveAttribute(
       "href",
       `/records?${threeByThree}&tag=flush&scope=up_to_date`,
@@ -249,13 +247,10 @@ describe("records page", () => {
     const url = new URL(
       "https://catalogue.invalid/records?min_width=4&shape=square&tag=flush&page=3",
     );
-    render(RecordsPage, {
+    render(DoorSizeFilter, {
       url,
-      state: readRecordsState(url.searchParams),
-      listing: listing([]),
-      changes: [],
-      prevHref: null,
-      nextHref: null,
+      size: readRecordsState(url.searchParams).size,
+      counts: listing([]).choices.door_sizes,
     });
 
     const picks = screen.getByRole("navigation", { name: m.doorSizeLabel() });
@@ -268,7 +263,7 @@ describe("records page", () => {
       "href",
       "/records?min_width=3&tag=flush&max_width=3&min_height=3&max_height=3",
     );
-    const panel = screen.getByRole("form", { name: m.doorSizeCustom() });
+    const panel = screen.getByRole("form", { name: m.doorSizeAll() });
     expect(panel).toBeVisible();
     expect(panel).toHaveFormValues({
       min_width: "4",
@@ -280,16 +275,15 @@ describe("records page", () => {
       "href",
       "/records?tag=flush",
     );
-    const all = screen.getByRole("navigation", { name: m.doorSizeAll() });
-    expect(
-      within(all).getByRole("link", { name: m.doorSizeChoice({ size: "30×5", count: 1 }) }),
-    ).toHaveAttribute(
+    // Widths past 20 share the grid's last column.
+    const wide = m.doorSizeCell({ width: m.doorSizeAtLeast({ min: 21 }), height: "5", count: 1 });
+    expect(within(panel).getByRole("link", { name: wide })).toHaveAttribute(
       "href",
-      "/records?min_width=30&tag=flush&max_width=30&min_height=5&max_height=5",
+      "/records?min_width=21&tag=flush&min_height=5&max_height=5",
     );
   });
 
-  it("offers neither door sizes nor clearing outside the filtered door tab", () => {
+  it("offers no clearing outside the filtered door tab", () => {
     const url = new URL("https://catalogue.invalid/records?kind=utility");
     render(RecordsPage, {
       url,
@@ -300,7 +294,6 @@ describe("records page", () => {
       nextHref: null,
     });
 
-    expect(screen.queryByRole("navigation", { name: m.doorSizeLabel() })).toBeNull();
     expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
   });
 });
