@@ -5,6 +5,7 @@ from collections.abc import Callable
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whenever import Instant
 
 from squid.core.errors import DataIntegrityError
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry, parse_version_string
@@ -21,7 +22,9 @@ class VersionRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
 
-    async def add(self, version: MinecraftVersion) -> VersionEntry:
+    async def add(
+        self, version: MinecraftVersion, *, released_at: Instant | None = None, breaks_compatibility: bool = False
+    ) -> VersionEntry:
         """Stage a new version; the caller must commit to save it.
 
         Raises VersionExistsError when the catalogue already has the release.
@@ -31,6 +34,8 @@ class VersionRepository:
             major_version=version.major,
             minor_version=version.minor,
             patch_number=version.patch,
+            released_at=released_at,
+            breaks_compatibility=breaks_compatibility,
         )
         self._session().add(row)
         await self._flush(version)
@@ -54,6 +59,8 @@ class VersionRepository:
         row.minor_version = entry.version.minor
         row.patch_number = entry.version.patch
         row.data_version = entry.data_version
+        row.released_at = entry.released_at
+        row.breaks_compatibility = entry.breaks_compatibility
         await self._flush(entry.version)
         return self._to_entry(row)
 
@@ -102,6 +109,8 @@ class VersionRepository:
                 patch=row.patch_number,
             ),
             data_version=row.data_version,
+            released_at=row.released_at,
+            breaks_compatibility=row.breaks_compatibility,
         )
 
     @staticmethod

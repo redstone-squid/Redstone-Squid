@@ -2,6 +2,8 @@
 
 from typing import Protocol
 
+from whenever import Instant
+
 from squid.core.builds.application.ports import BuildEditingUnitOfWork
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry
@@ -10,7 +12,9 @@ from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry
 class VersionRepository(Protocol):
     """Persistence operations required by :class:`VersionService`."""
 
-    async def add(self, version: MinecraftVersion) -> VersionEntry: ...
+    async def add(
+        self, version: MinecraftVersion, *, released_at: Instant | None = None, breaks_compatibility: bool = False
+    ) -> VersionEntry: ...
 
     async def get(self, version_id: int) -> VersionEntry | None: ...
 

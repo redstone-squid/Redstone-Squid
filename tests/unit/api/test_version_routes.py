@@ -52,6 +52,8 @@ def test_a_correction_clears_data_version_only_when_null_is_sent() -> None:
         "patch": 4,
         "display_name": None,
         "data_version": 4189,
+        "released_at": None,
+        "breaks_compatibility": False,
     }
     assert cleared.json()["data_version"] is None
 

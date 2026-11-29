@@ -2,8 +2,10 @@
 
 from sqlalchemy import CheckConstraint, Integer, SmallInteger, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
+from whenever import Instant
 
 from squid.core.persistence.base import Base
+from squid.core.persistence.types import InstantUTC
 
 
 class Version(Base):
@@ -28,6 +30,9 @@ class Version(Base):
     None means no data version is recorded. Bedrock and early Java releases do not
     have one.
     """
+
+    released_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+    breaks_compatibility: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     @property
     def name(self) -> str:

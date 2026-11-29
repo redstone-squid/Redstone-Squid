@@ -6,6 +6,8 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Literal, override
 
+from whenever import Instant
+
 from squid.core.pagination import Page, PageSelector, collection_page
 from squid.core.sentinel import UNSET
 from squid.core.versions.errors import InvalidVersionError
@@ -40,6 +42,8 @@ class VersionEntry:
     id: int
     version: MinecraftVersion
     data_version: int | None = None
+    released_at: Instant | None = None
+    breaks_compatibility: bool = False
 
     @override
     def __str__(self) -> str:
@@ -58,6 +62,8 @@ class VersionCorrection:
     minor: Patch[int] = UNSET
     patch: Patch[int] = UNSET
     data_version: Patch[int | None] = UNSET
+    released_at: Patch[Instant | None] = UNSET
+    breaks_compatibility: Patch[bool] = UNSET
 
     def apply(self, entry: VersionEntry) -> VersionEntry:
         """Return `entry` with the supplied fields replaced."""
@@ -67,7 +73,15 @@ class VersionCorrection:
             if (value := getattr(self, name)) is not UNSET
         }
         data_version = entry.data_version if self.data_version is UNSET else self.data_version
-        return replace(entry, version=replace(entry.version, **changes), data_version=data_version)
+        return replace(
+            entry,
+            version=replace(entry.version, **changes),
+            data_version=data_version,
+            released_at=entry.released_at if self.released_at is UNSET else self.released_at,
+            breaks_compatibility=(
+                entry.breaks_compatibility if self.breaks_compatibility is UNSET else self.breaks_compatibility
+            ),
+        )
 
 
 def parse_version_string(version_string: str) -> tuple[Edition, int, int, int]:

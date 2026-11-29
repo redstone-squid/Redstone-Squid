@@ -3,6 +3,8 @@
 import re
 from contextlib import AbstractAsyncContextManager
 
+from whenever import Instant
+
 from squid.core.actors import ActingContext, WorkerActor, application_operation
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import VERSION_ENTRY_CREATE, VERSION_ENTRY_DELETE, VERSION_ENTRY_EDIT
@@ -26,7 +28,15 @@ class VersionService:
         self._permissions = PermissionService(uow_factory=uow_factory)
 
     @application_operation
-    async def add(self, version_string: str, *, edition: Edition | None = None, context: ActingContext) -> VersionEntry:
+    async def add(
+        self,
+        version_string: str,
+        *,
+        edition: Edition | None = None,
+        released_at: Instant | None = None,
+        breaks_compatibility: bool = False,
+        context: ActingContext,
+    ) -> VersionEntry:
         """Parse and store a version, using `edition` to override the parsed edition.
 
         Raises VersionExistsError when the catalogue already has the release.
@@ -39,7 +49,7 @@ class VersionService:
                 and context.effective.worker_name == "discord.version-announcement"
             ):
                 await self._permissions.require(context.effective, VERSION_ENTRY_CREATE, uow=uow)
-            stored = await uow.versions.add(version)
+            stored = await uow.versions.add(version, released_at=released_at, breaks_compatibility=breaks_compatibility)
             await uow.commit()
             return stored
 

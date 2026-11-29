@@ -3,6 +3,7 @@
 from litestar import Router, delete, get, patch, post
 from litestar.di import Provide
 from litestar.params import FromPath, FromQuery, JSONBody
+from whenever import Instant
 
 from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import CurrentCaller, Versions, get_versions
@@ -51,7 +52,13 @@ async def create_version(
     data: JSONBody[VersionCreateRequest], versions_service: Versions, caller: CurrentCaller
 ) -> VersionDetail:
     """Add a release the announcement channel missed."""
-    entry = await versions_service.add(data.version, edition=data.edition, context=caller.context())
+    entry = await versions_service.add(
+        data.version,
+        edition=data.edition,
+        context=caller.context(),
+        released_at=Instant.from_stdlib(data.released_at) if data.released_at is not None else None,
+        breaks_compatibility=data.breaks_compatibility,
+    )
     return VersionDetail.from_domain(entry)
 
 
