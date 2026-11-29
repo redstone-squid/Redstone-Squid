@@ -1,5 +1,7 @@
 ---
 import faviconUrl from "@/ui/favicon.svg?url&no-inline";
+// eslint-disable-next-line no-restricted-imports -- the public script is outside the src alias.
+import paginationTransition from "../../public/pagination-transition.js?raw";
 import { DEFAULT_LOCALE, LOCALES, PUBLIC_LOCALES, localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { THEME_COLORS } from "@/ui/themes";
@@ -82,5 +84,6 @@ const jsonLd = Astro.props.structuredData
 <script src="./browser-telemetry.ts"></script>
 <script src="../ui/image-fallback.ts"></script>
 <script src="../ui/overlays/dropdown-position.ts"></script>
-{/* Register before the first render, including on browser history traversal. */}
-<script is:inline src="/pagination-transition.js"></script>
+{/* Register before the first render without blocking it on another request. */}
+{/* eslint-disable-next-line astro/no-set-html-directive, astro/no-unsafe-inline-scripts -- the CSP pins this bundled script by hash. */}
+<script is:inline set:html={paginationTransition} />

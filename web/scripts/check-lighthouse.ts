@@ -14,7 +14,8 @@ const pages = [
   { name: "chinese-home", route: "/zh-cn", profile: "desktop", budgets: [] },
   {
     name: "mobile-record",
-    route: "/zh-cn/records/11-fastest-smallest-observerless-5-5-seamless-door-directional",
+    // Record 33 has a single static preview. Multi-image galleries have a separate bundle budget.
+    route: "/zh-cn/records/33-smallest-6-3-door",
     profile: "mobile",
     budgets: [
       ["lcpMs", 1_500],
