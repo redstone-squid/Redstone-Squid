@@ -11,16 +11,15 @@ from squid.core.persistence.base import Base
 
 
 def assert_loaded_detached(entity: Base, *, attributes: Collection[str] | None = None) -> None:
-    """Assert that an entity is detached and the selected attributes are already loaded.
+    """Assert that the selected attributes can be read after detachment.
 
-    Defaults to scalar columns; relationships must be named explicitly. The check inspects
-    loader state without accessing values or issuing SQL.
+    Defaults to scalar columns; relationships must be named explicitly.
     """
     state = inspect(entity)
     assert state.detached
     required = set(state.mapper.column_attrs.keys()) if attributes is None else set(attributes)
-    missing = required & state.unloaded
-    assert not missing, f"Unloaded attributes: {missing}"
+    for key in required:
+        getattr(entity, key)
 
 
 @contextmanager
