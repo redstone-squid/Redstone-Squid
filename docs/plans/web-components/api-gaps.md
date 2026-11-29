@@ -105,6 +105,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 29. **Merge codes (A3).** Preview and completion accept lowercase, whitespace and hyphens in a merge code.
 80. **Claim detail (X4).** The staff queue `GET /v1/claims` returns `CreditClaimReview`: the claim's name and date, the claimant as a public summary, all of the claimant's linked identities (provider, subject, display name, verification time) as evidence, and each claimed credit with its build's catalogue and author names and its current owner. Applicants' own claims keep the plain `CreditClaimDetail`.
 83. **Past records (P13).** `CreatorStats` lists the records an account held but no longer holds, each with its catalogue name and the date it was lost, newest first, so P13 can open them instead of only counting them.
+84. **Collaborators (P13).** `CreatorStats` lists up to six other creators credited on the account's approved builds, by shared builds then name: the credited name, the nullable public `account_id` (null for hidden or unlinked names), and the shared build count. Hidden accounts appear only by their printed name.
 
 ### Notifications
 

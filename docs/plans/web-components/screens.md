@@ -152,12 +152,16 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 **P13. Creator `/accounts/[id]?view=&page=`**
 - *Goal:* see what a person has built and what records they hold, and follow them.
 - *Layout:*
-  1. A band with the identity on the left and About on the right; on phones About follows. Identity: the avatar, name, pronouns and "Joined *month year*", actions at the right, then `RelatedLinks` for builds, records held and past records, which jump to the sections below. About: bio, links, linked Discord and Minecraft names, and "Also credited as" links to P17 for names that differ from the display name. A profile with none of these has no About.
-  2. Records held, as a compact list of links. A line under it counts records held in the past.
-  3. Builds, newest first, as cards with a table toggle (`view=table`) and numbered pages.
+  1. Identity: the avatar, name, pronouns and "Joined *month year*", actions at the right, then `RelatedLinks` for builds, records held and past records, which jump to the sections below.
+  2. A sidebar beside the lists on wide screens, right after the identity on phones:
+     - About: bio, links, linked Discord and Minecraft names, and "Also credited as" links to P17 for names that differ from the display name. Left out when empty.
+     - Activity: first build, busiest year and records ever held, the facts the counts don't give.
+     - Frequent collaborators: up to six creators credited on the same builds, with the shared build count, linking to their P13 or P17 (item 84).
+  3. Records held as compact cards (the record's two-line name), six at most, the rest behind a "Show N more" disclosure. A line under them counts records held in the past.
+  4. Builds, newest first: on the first page a builds-per-year chart (chart 5) with quiet years as zeros, then cards with a table toggle (`view=table`) and numbered pages.
 - *States:* a hidden profile exposes only its ID, so the page says the profile is hidden and shows no counts or builds; credits keep the printed name. A merged account redirects to the account it merged into. Hidden profiles and later pages are `noindex`.
 - *Actions:* follow or unfollow (primary; anonymous visitors get a sign-in link), or "Edit profile" for the owner, linking to A2. Staff: "Clear profile" (X5). Each is a POST form to this page, so none needs JavaScript.
-- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), item 83 for past records.
+- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
 
 **P17. Credited name `/creators/[name]`**
 - *Goal:* see the builds credited under a name, and claim them if they are yours.
