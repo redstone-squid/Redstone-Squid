@@ -27,7 +27,10 @@ test("shows a record's classification and holders", async ({ page }) => {
 // Record 11's sole holder is build 1, which has two displayable images.
 test("pages through the holder's images in the lightbox", async ({ page }) => {
   await page.goto("/records/11");
-  await page.getByRole("link", { name: m.catalogueGalleryOpen("en") }).click();
+  const open = page.getByRole("link", { name: m.catalogueGalleryOpen("en") });
+  await open.scrollIntoViewIfNeeded();
+  await expect(page.locator("astro-island[ssr]").filter({ has: open })).toHaveCount(0);
+  await open.click();
   const dialog = page.getByRole("dialog", {
     name: m.catalogueGalleryPosition({ current: 1, total: 2 }, "en"),
   });
