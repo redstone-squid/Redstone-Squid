@@ -132,6 +132,7 @@
                 {build}
                 category={categoryLabel(build.category)}
                 as="li"
+                headingLevel={2}
                 priority={index === 0}
               />
             {/each}

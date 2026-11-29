@@ -233,6 +233,10 @@
 {/if}
 
 <style>
+  /* A single tap can advance the image even when a swipe is difficult. */
+  :global(.pswp--touch .pswp__button--arrow) {
+    visibility: visible;
+  }
   /* Lucide icons are stroked where PhotoSwipe's are filled, so the shadow replaces its outline. */
   :global(.pswp__button--download .pswp__icn) {
     top: 18px;
