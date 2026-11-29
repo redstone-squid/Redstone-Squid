@@ -65,7 +65,12 @@ async def _index(
 ) -> None:
     await SearchProjectionRepository(session).replace(
         SearchProjection(
-            kind, key, title, status=status, document_data=data or {}, values=(FieldValue("title", title), *values)
+            kind,
+            key,
+            title,
+            status=status,
+            document_data=data or ({"base_title": "first", "version_scope": "all_time"} if kind == "record" else {}),
+            values=(FieldValue("title", title), *values),
         )
     )
 
@@ -97,12 +102,12 @@ async def seed_grouped_records(session_factory: async_sessionmaker[AsyncSession]
     await seed_builds(session_factory, ["Alpha door", "Bravo door", "Charlie door", "Pending door"])
     async with session_factory.begin() as session:
         await session.execute(text("UPDATE search_documents SET status = 'pending' WHERE source_key = '4'"))
-        for result_id, title, holders, width in (
-            (101, "Smallest door", [1, 2, 4], 2),
-            (102, "Fastest door", [1], 9),
-            (103, "Pending holder door", [4], 1),
-            (104, "Holderless door", [], 1),
-            (105, "Narrowest door", [2], 1),
+        for result_id, title, criterion, holders, width in (
+            (101, "Smallest door", "smallest", [1, 2, 4], 2),
+            (102, "Fastest door", "fastest", [1], 9),
+            (103, "Pending holder door", "first", [4], 1),
+            (104, "Holderless door", "first", [], 1),
+            (105, "First narrow door", "first", [2], 1),
         ):
             await _index(
                 session,
@@ -112,14 +117,14 @@ async def seed_grouped_records(session_factory: async_sessionmaker[AsyncSession]
                 status="current",
                 data={
                     "holder_build_ids": holders,
-                    "base_title": title.split()[0].casefold(),
+                    "base_title": criterion,
                     "version_scope": "all_time",
                     "metric": {"volume": 24},
                     "holder_metrics": {str(holder): {"volume": 20 + width} for holder in holders},
                 },
                 values=(
                     FieldValue("width", Decimal(width)),
-                    FieldValue("base_title", title.split()[0].casefold()),
+                    FieldValue("base_title", criterion),
                     *(FieldValue("holder", str(holder), holder) for holder in holders),
                 ),
             )
