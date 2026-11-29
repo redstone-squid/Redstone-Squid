@@ -3112,3 +3112,94 @@ def test_record_numbering_rewrites_every_stored_record_id(
             )
     finally:
         engine.dispose()
+
+
+def test_untyped_doors_and_extenders_gain_regular_without_history(
+    migration_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Untyped builds must share a category with tagged Regular builds; typed ones keep theirs."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    parent = "7a3c9e2b5d41"
+    command.upgrade(config, parent)
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            _begin_build_edit(connection)
+            account = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
+
+            def tag(key: str, name: str, kinds: tuple[str, ...]) -> int:
+                tag_id = connection.execute(
+                    text("""
+                    INSERT INTO tag_definitions (
+                        stable_key, display_name, normalized_name, authority, semantic_kind,
+                        value_type, render_template, default_display_order, moderation_status
+                    ) VALUES (:key, :name, lower(:name), 'official', 'pattern', 'none', '{name}', 0, 'approved')
+                    RETURNING id
+                """),
+                    {"key": key, "name": name},
+                ).scalar_one()
+                for kind in kinds:
+                    connection.execute(
+                        text("INSERT INTO tag_applicabilities (tag_id, build_kind) VALUES (:tag, :kind)"),
+                        {"tag": tag_id, "kind": kind},
+                    )
+                return tag_id
+
+            regular = tag("legacy_pattern_1", "Regular", ("Door", "Extender"))
+            iris = tag("legacy_pattern_2", "Iris", ("Door",))
+
+            def build(category: str, info: dict[str, object] | None = None, extender_type: str | None = None) -> int:
+                build_id = connection.execute(
+                    text(
+                        "INSERT INTO builds (submission_status, category, submitter_account_id, ai_generated, "
+                        "extra_info) VALUES (1, :category, :account, false, CAST(:info AS jsonb)) RETURNING id"
+                    ),
+                    {"category": category, "account": account, "info": json.dumps(info or {})},
+                ).scalar_one()
+                if category == "Extender":
+                    connection.execute(
+                        text("INSERT INTO extenders (build_id, extender_type) VALUES (:id, :type)"),
+                        {"id": build_id, "type": extender_type},
+                    )
+                else:
+                    connection.execute(
+                        text(f"INSERT INTO {category.lower()}s (build_id) VALUES (:id)"), {"id": build_id}
+                    )
+                return build_id
+
+            builds = {
+                "untyped": build("Door"),
+                "iris": build("Door"),
+                "unresolved": build("Door", {"unknown_patterns": ["Spiral"]}),
+                "extender": build("Extender", extender_type="Regular"),
+                "sand": build("Extender", extender_type="Sand"),
+                "entrance": build("Entrance"),
+            }
+            connection.execute(
+                text(
+                    "INSERT INTO build_tag_assignments (build_id, tag_id, value_type, origin) VALUES (:build, :tag, 'none', 'submitted')"
+                ),
+                {"build": builds["iris"], "tag": iris},
+            )
+        with engine.connect() as connection:
+            history_before = connection.execute(text("SELECT count(*) FROM build_edit_history")).scalar_one()
+
+        command.upgrade(config, "0e4f7329a169")
+        with engine.connect() as connection:
+            tags = connection.execute(text("SELECT build_id, tag_id FROM build_tag_assignments")).all()
+            assert sorted(tags) == sorted(
+                [(builds["untyped"], regular), (builds["iris"], iris), (builds["extender"], regular)]
+            )
+            assert connection.execute(text("SELECT count(*) FROM build_edit_history")).scalar_one() == history_before
+            queued = connection.execute(text("SELECT build_id FROM record_recompute_queue")).scalars().all()
+            assert {builds["untyped"], builds["extender"]} <= set(queued)
+
+        command.downgrade(config, parent)
+        with engine.connect() as connection:
+            restored = connection.execute(text("SELECT build_id FROM build_tag_assignments")).scalars().all()
+            assert restored == [builds["iris"]]
+        command.upgrade(config, "head")
+    finally:
+        engine.dispose()
