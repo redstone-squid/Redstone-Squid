@@ -121,6 +121,7 @@ def _public_summary_from_selected_row(
     links: Sequence[BuildLink],
     tags: Sequence[PublicBuildTag],
     title_tags: Mapping[str, Sequence[str]],
+    assignments: Sequence[TagAssignment],
 ) -> PublicBuildSummary:
     """Map only the columns selected by the public-summary read model."""
     try:
@@ -149,6 +150,7 @@ def _public_summary_from_selected_row(
         "width": row["width"],
         "height": row["height"],
         "depth": row["depth"],
+        "tags": list(assignments),
         "patterns": list(title_tags["patterns"]),
         "wiring_placement_restrictions": list(title_tags["wiring-placement"]),
         "animated_restrictions": list(title_tags["animated"]),
@@ -341,6 +343,7 @@ class BuildRepository:
                 link.medium_url = medium_url
                 links[build_id].append(link)
 
+        assignments: dict[int, list[TagAssignment]] = defaultdict(list)
         public_tags: dict[int, list[PublicBuildTag]] = defaultdict(list)
         title_tags: dict[int, dict[str, list[str]]] = defaultdict(
             lambda: {
@@ -363,6 +366,7 @@ class BuildRepository:
             )
         )
         for assignment in tag_rows.scalars():
+            assignments[assignment.build_id].append(assignment)
             tag_row = assignment.definition
             value = assignment.presentation_value
             public_tags[assignment.build_id].append(
@@ -388,6 +392,7 @@ class BuildRepository:
                 links=links[row["id"]],
                 tags=public_tags[row["id"]],
                 title_tags=title_tags[row["id"]],
+                assignments=assignments[row["id"]],
             )
             for row in rows
         }

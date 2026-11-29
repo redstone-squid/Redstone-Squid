@@ -27,7 +27,7 @@ from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.models import RecordResult
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAssignment, TagDefinition
+from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
 from squid_i18n import localization_scope
 from tests.support.build_edits import build_edit_session
 
@@ -57,13 +57,14 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
 
         small, large = door(2, 2020), door(3, 2021)
         pattern = TagDefinition(
-            stable_key="glass",
-            display_name="Glass",
+            stable_key="woven",
+            display_name="Woven",
             authority=TagAuthority.OFFICIAL,
             semantic_kind=TagSemanticKind.PATTERN,
             value_type=TagValueType.NONE,
             moderation_status=TagModerationStatus.APPROVED,
         )
+        pattern.translations.append(TagTranslation(locale="zh-CN", label="编织"))
         small.tags.append(TagAssignment(pattern))
         session.add_all([pattern, small, large])
         await session.flush()
@@ -97,6 +98,12 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         with localization_scope(localization_for("zh-CN")):
             translated = await records.list_published_records(filters=smallest, page_size=5)
             assert {r.record_id for r in translated.items} == {first.record_id, second.record_id}
+            assert any("编织" in record.catalogue_name.inline for record in translated.items)
+            build = await uow.builds.get_by_id(small_id)
+            assert build is not None
+            assert "编织" in build.catalogue_name.inline
+            (summary,) = await uow.builds.get_public_summaries([small_id])
+            assert summary.catalogue_name == build.catalogue_name
             assert all("最小" in r.catalogue_name.inline and "门" in r.catalogue_name.inline for r in translated.items)
         assert two.category_key.startswith("door:door|2x2|")
         assert two.holder_since == datetime(2020, 1, 1, tzinfo=UTC)
@@ -151,9 +158,9 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         tagged_choices = await records.record_category_choices(filters=tagged)
         assert tagged_choices.door_sizes == (DoorSizeCount(2, 2, 1, 1),)
         # Tag counts keep the tag filter, since adding a tag narrows what is already listed.
-        assert tagged_choices.tags == (TagCount(pattern.slug, "Glass", 1),)
+        assert tagged_choices.tags == (TagCount(pattern.slug, "Woven", 1),)
         everywhere = (await records.record_category_choices(filters=all_time)).tags
-        assert TagCount(pattern.slug, "Glass", 1) in everywhere
+        assert TagCount(pattern.slug, "Woven", 1) in everywhere
 
         (period,) = await records.get_record_history(two.record_id)
         assert period.build_ids == (small_id,)

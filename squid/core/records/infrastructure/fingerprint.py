@@ -19,7 +19,17 @@ def record_fingerprint(record: ComputedRecordResult) -> str:
     with identical wording, matches its stored fingerprint.
     """
     # The identity already includes the dimensions used by the catalogue index.
-    document = _RECORD.dump_python(record, mode="json", exclude={"category": {"dimensions"}})
+    # Translated labels are presentation data. Editing one must not publish a new result.
+    token_labels = {"__all__": {"tag_id", "translations"}}
+    labels = {"title_tokens": token_labels, "subtitle_tokens": token_labels}
+    document = _RECORD.dump_python(
+        record,
+        mode="json",
+        exclude={
+            "category": {"dimensions": True, "tags": {"__all__": {"translations"}}, "category_text": labels},
+            "title": labels,
+        },
+    )
     document["catalogue_name"] = asdict(record.title.catalogue_name)
     resolution = record.resolution
     published_ids = {*resolution.holder_ids, *resolution.tied_ids, *(gap.build_id for gap in resolution.gaps)}

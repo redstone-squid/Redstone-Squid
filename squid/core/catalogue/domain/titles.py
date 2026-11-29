@@ -8,9 +8,9 @@ class, such as Fastest, before the category title.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
-from typing import Final, TypedDict
+from typing import Final, NotRequired, TypedDict
 
 from squid.core.catalogue.domain.title_terms import TITLE_TERMS
 from squid.core.errors import ValidationError
@@ -62,6 +62,8 @@ class TitleToken:
     section: TitleSection
     recognized: bool = True
     source_value: str = ""
+    tag_id: int | None = None
+    translations: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if not self.value.strip():
@@ -73,6 +75,8 @@ class TitleToken:
     def label(self) -> str:
         if current_localization().locale in (None, "en"):
             return self.value
+        if self.tag_id is not None:
+            return dict(self.translations).get(current_localization().locale or "en", self.value)
         # The record vocabulary imports the catalogue grammar during package initialization.
         from squid.core.vocabulary import RECORD_CRITERIA, SEARCH_BUILD_KINDS
 
@@ -142,7 +146,18 @@ def criterion_term(criterion: str) -> str:
     return criterion.replace("_", " ").title()
 
 
+_TAG_SECTIONS = {
+    "pattern": TitleSection.TYPE,
+    "wiring-placement": TitleSection.WIRING,
+    "animated": TitleSection.ANIMATED,
+    "component": TitleSection.COMPONENT,
+    "miscellaneous": TitleSection.MISCELLANEOUS,
+}
+
+
 class StoredTitleTerm(TypedDict):
+    tag_id: NotRequired[int]
+    translations: NotRequired[dict[str, str]]
     section: str
     value: str
 
@@ -155,8 +170,32 @@ class FormattedTitle:
     subtitle_tokens: tuple[TitleToken, ...]
     diagnostics: tuple[TitleDiagnostic, ...] = ()
 
+    def bind_tags(self, tags: list[tuple[str, str, int, dict[str, str]]]) -> FormattedTitle:
+        """Attach the assignments that supplied each classified term."""
+        by_term = {
+            (_TAG_SECTIONS[role], name): (tag_id, labels)
+            for role, name, tag_id, labels in tags
+            if role in _TAG_SECTIONS
+        }
+
+        def bind(token: TitleToken) -> TitleToken:
+            tag = by_term.get((token.section, token.value))
+            if tag is None:
+                return token
+            return replace(token, tag_id=tag[0], translations=tuple(sorted(tag[1].items())))
+
+        return FormattedTitle(
+            tuple(map(bind, self.title_tokens)), tuple(map(bind, self.subtitle_tokens)), self.diagnostics
+        )
+
     def parts(self) -> list[StoredTitleTerm]:
-        return [{"section": t.section.value, "value": t.value} for t in (*self.title_tokens, *self.subtitle_tokens)]
+        parts: list[StoredTitleTerm] = []
+        for token in (*self.title_tokens, *self.subtitle_tokens):
+            part: StoredTitleTerm = {"section": token.section.value, "value": token.value}
+            if token.tag_id is not None:
+                part.update(tag_id=token.tag_id, translations=dict(token.translations))
+            parts.append(part)
+        return parts
 
     @classmethod
     def from_parts(cls, parts: list[StoredTitleTerm]) -> FormattedTitle:
@@ -165,7 +204,14 @@ class FormattedTitle:
         for part in parts:
             section = TitleSection(part["section"])
             tokens = subtitle if section in {TitleSection.COMPONENT, TitleSection.MISCELLANEOUS} else heading
-            tokens.append(TitleToken(part["value"], section))
+            tokens.append(
+                TitleToken(
+                    part["value"],
+                    section,
+                    tag_id=part.get("tag_id"),
+                    translations=tuple(part.get("translations", {}).items()),
+                )
+            )
         return cls(tuple(heading), tuple(subtitle))
 
     def render(self, *, opposite: str = "", omit_criterion: bool = False) -> CatalogueName:
@@ -211,11 +257,15 @@ class FormattedTitle:
         )
         return CatalogueName(FormalHeading(line("", ""), second or None), line(components, notes))
 
-    def without_restriction(self, labels: set[str]) -> FormattedTitle:
+    def without_restriction(self, labels: set[str], *, tag_id: int | None = None) -> FormattedTitle:
         sections = {TitleSection.WIRING, TitleSection.ANIMATED, TitleSection.COMPONENT, TitleSection.MISCELLANEOUS}
 
         def keep(token: TitleToken) -> bool:
-            return token.section not in sections or token.value.casefold() not in labels
+            if token.section not in sections:
+                return True
+            if tag_id is not None and token.tag_id is not None:
+                return token.tag_id != tag_id
+            return token.value.casefold() not in labels
 
         return FormattedTitle(
             tuple(filter(keep, self.title_tokens)), tuple(filter(keep, self.subtitle_tokens)), self.diagnostics

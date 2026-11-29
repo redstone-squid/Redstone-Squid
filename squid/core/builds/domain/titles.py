@@ -17,6 +17,21 @@ _SHOWCASE_QUALIFIER = re.compile(r"(?:\d+\.\d+\s*s|\d+\s*[Bb]locks)")
 
 def format_build_category(build: Build) -> FormattedTitle:
     """Format the canonical category title without individual-build decoration."""
+    title = _format_category(build)
+    return title.bind_tags(
+        [
+            (
+                tag.definition.restriction_type or str(tag.definition.semantic_kind),
+                tag.definition.display_name,
+                tag.definition.id,
+                {row.locale: row.label for row in tag.definition.translations},
+            )
+            for tag in build.tags
+        ]
+    )
+
+
+def _format_category(build: Build) -> FormattedTitle:
     formatter = RulesTitleFormatter()
     unresolved = UnresolvedTags.read(build.extra_info)
     components = (*build.component_restrictions, *unresolved.restriction_names("component_restrictions"))

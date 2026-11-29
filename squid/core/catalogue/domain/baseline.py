@@ -21,7 +21,7 @@ class BaselineRestriction:
     def render(self, title: FormattedTitle, *, present: bool, omit_criterion: bool = False) -> CatalogueName:
         if present:
             labels = {label.casefold() for label in (self.name, *self.aliases)}
-            return title.without_restriction(labels).render(omit_criterion=omit_criterion)
+            return title.without_restriction(labels, tag_id=self.id).render(omit_criterion=omit_criterion)
         return title.render(opposite=self.opposite, omit_criterion=omit_criterion)
 
     def display(self, name: CatalogueName, *, present: bool, criterion: str = "") -> CatalogueName:

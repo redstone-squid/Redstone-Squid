@@ -551,7 +551,17 @@ class RecordComputationService:
         return CategoryCandidates(
             identity=identity,
             tags=tags,
-            category_text=category_text,
+            category_text=category_text.bind_tags(
+                [
+                    (
+                        tag.restriction_type or "pattern",
+                        tag.category_name,
+                        tag.id,
+                        {locale: replace(tag, name=label).category_name for locale, label in tag.translations},
+                    )
+                    for tag in tags
+                ]
+            ),
             candidates=tuple(item[0].candidate for item in items),
             dimensions=dimensions,
             source=MaterializationSource.PUBLIC_LOOKUP if source == "public_lookup" else MaterializationSource.EAGER,
