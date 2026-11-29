@@ -52,9 +52,9 @@ class BuildPreviewHint extends HTMLElement {
     };
     const leave = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (!image.matches(":hover") && !link.matches(":focus-visible, :hover")) close();
-      }, 120);
+      // Either pointer entry cancels the close, giving the pointer time to cross
+      // between the thumbnail and the preview.
+      timer = window.setTimeout(close, 120);
     };
 
     link.addEventListener(
@@ -72,7 +72,13 @@ class BuildPreviewHint extends HTMLElement {
       },
       options,
     );
-    link.addEventListener("blur", leave, options);
+    link.addEventListener(
+      "blur",
+      () => {
+        if (!image.matches(":hover") && !link.matches(":hover")) leave();
+      },
+      options,
+    );
     image.addEventListener("pointerenter", () => window.clearTimeout(timer), options);
     image.addEventListener("pointerleave", leave, options);
     image.addEventListener("error", close, options);

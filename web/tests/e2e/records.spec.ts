@@ -149,6 +149,11 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
   await thumbnail.hover();
   const preview = page.locator(`img[src="${medium}"]:popover-open`);
   await expect(preview).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(preview).toHaveCount(0);
+
+  await thumbnail.hover();
+  await expect(preview).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(preview).toHaveCount(0);
   await page.mouse.move(0, 0);
@@ -157,6 +162,14 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
   await page.keyboard.press("Tab");
   await expect(thumbnail).toBeFocused();
   await expect(preview).toBeVisible();
+
+  await thumbnail.hover();
+  await preview.hover();
+  await expect(preview).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(preview).toHaveCount(0);
+  await expect(thumbnail).toBeFocused();
+
   await thumbnail.press("Enter");
   await expect(page).toHaveURL(/\/builds\/1$/);
 });
