@@ -512,18 +512,21 @@ async def test_raster_originals_preserve_bytes_and_animation(tmp_path: Path, ext
     assert result.report.output.content_type == {"jpg": "image/jpeg"}.get(extension, f"image/{extension}")
 
 
-async def test_square_preview_encodes_one_small_webp_frame(tmp_path: Path) -> None:
-    source = tmp_path / "source.gif"
-    source.write_bytes(
-        bytes.fromhex("47494638396101000100800000000000ffffff21f90400000000002c00000000010001000002024401003b")
-    )
+@pytest.mark.parametrize(
+    ("width", "height", "expected"), [(1, 1, (1, 1)), (1280, 320, (640, 160)), (256, 1024, (160, 640))]
+)
+async def test_previews_crop_only_the_square_and_cap_the_medium_long_edge(
+    tmp_path: Path, width: int, height: int, expected: tuple[int, int]
+) -> None:
+    source = tmp_path / "source.ppm"
+    source.write_bytes(f"P6\n{width} {height}\n255\n".encode() + b"\x22\x77\x11" * (width * height))
     preview = tmp_path / "preview.webp"
     processor = FfmpegMediaProcessor()
 
     medium = tmp_path / "medium.webp"
     await processor.generate_previews(source, preview, medium)
     medium_probe = await processor.probe(medium)
-    assert (medium_probe.width, medium_probe.height) == (1, 1)
+    assert (medium_probe.width, medium_probe.height) == expected
 
     probe = await processor.probe(preview)
     assert (probe.width, probe.height) == (80, 80)
