@@ -1,4 +1,5 @@
 ---
+import Bell from "@lucide/svelte/icons/bell";
 import CircleUser from "@lucide/svelte/icons/circle-user";
 import LogOut from "@lucide/svelte/icons/log-out";
 import Settings from "@lucide/svelte/icons/settings";
@@ -42,6 +43,7 @@ const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
       ...(session?.permissions.includes("build.submission.edit")
         ? [{ label: m.submissionCorrectionInbox(), href: localizePath("/review?tab=corrections") }]
         : []),
+      { label: m.settingsNotifications(), href: localizePath("/notifications"), icon: Bell },
       { label: m.navSettings(), href: localizePath("/settings"), icon: Settings },
       {
         label: m.navSignOut(),

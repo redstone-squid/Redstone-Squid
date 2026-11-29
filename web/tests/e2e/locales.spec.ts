@@ -1,9 +1,11 @@
+import { openHeader } from "@tests/support/header";
 import { LOCALES } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { expect, test } from "@tests/support/test";
 
 test("the language selector preserves a detail URL and its query", async ({ page }) => {
   await page.goto("/tags/zero-tick?view=compact");
+  await openHeader(page, "en");
   const header = page.getByRole("banner");
   await header
     .getByLabel(`${LOCALES.en.short} · ${LOCALES.en.label} · ${m.navLanguage("en")}`)
@@ -15,6 +17,7 @@ test("the language selector preserves a detail URL and its query", async ({ page
 
 test("the language menu closes on Escape and on a click outside it", async ({ page }) => {
   await page.goto("/tags/zero-tick");
+  await openHeader(page, "en");
   const trigger = page.getByRole("banner").getByRole("button", {
     name: `${LOCALES.en.short} · ${LOCALES.en.label} · ${m.navLanguage("en")}`,
   });
@@ -39,6 +42,7 @@ test("the pseudo-locale formats interface text and stays out of search and menus
   await expect(page.locator("html")).toHaveAttribute("lang", "en-XA");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
   await expect(page.locator('link[hreflang="en-XA"]')).toHaveCount(0);
+  await openHeader(page, "en-XA");
   await page.getByLabel(/^\[.*\] · \[.*\]$/).click();
   // Each link also names the language in the page's locale, after its own name.
   const links = page.getByRole("list", { name: /^\[.*\]$/ }).getByRole("link");

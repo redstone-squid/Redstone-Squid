@@ -1,3 +1,4 @@
+import { openHeader } from "@tests/support/header";
 import type { BrowserContext } from "@playwright/test";
 import * as m from "@/locales/messages.gen";
 import { API_PORT } from "@tests/support/servers";
@@ -33,6 +34,7 @@ test.describe("with JavaScript disabled", () => {
 
   test("starts sign-in from the header and keeps the localized destination", async ({ page }) => {
     await page.goto("/zh-cn/records?page_size=3");
+    await openHeader(page, "zh-CN");
     await page.getByRole("link", { name: m.navSignIn("zh-CN") }).click();
     await expect(page).toHaveURL(
       `/zh-cn/sign-in?redirect_to=${encodeURIComponent("/zh-cn/records?page_size=3")}`,
@@ -43,7 +45,7 @@ test.describe("with JavaScript disabled", () => {
     const destination = "/zh-cn/records?page_size=3";
     await expect(provider).toHaveAttribute(
       "href",
-      `http://127.0.0.2:${API_PORT}/v1/auth/discord?redirect_to=${encodeURIComponent(destination)}`,
+      `http://127.0.0.2:${API_PORT}/v1/auth/discord?locale=zh-CN&redirect_to=${encodeURIComponent(destination)}`,
     );
   });
 
@@ -138,12 +140,27 @@ test.describe("with JavaScript disabled", () => {
     });
   }
 
+  test("opens notifications from the narrow account menu", async ({ page, context }) => {
+    await signInAs(context, "member");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/zh-cn/builds");
+    await openHeader(page, "zh-CN");
+    await page.getByRole("button", { name: "Copper Fan" }).click();
+    await page.getByRole("link", { name: m.settingsNotifications("zh-CN"), exact: true }).click();
+    await expect(page).toHaveURL("/zh-cn/notifications");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      m.settingsNotifications("zh-CN"),
+    );
+  });
+
   test("signs out from the account menu", async ({ page, context }) => {
     await signInAs(context, "member");
     await page.goto("/zh-cn/builds");
+    await openHeader(page, "zh-CN");
     await page.getByRole("button", { name: "Copper Fan" }).click();
     await page.getByRole("button", { name: m.navSignOut("zh-CN") }).click();
     await expect(page).toHaveURL("/zh-cn/builds");
+    await openHeader(page, "zh-CN");
     await expect(page.getByRole("link", { name: m.navSignIn("zh-CN") })).toBeVisible();
   });
 });
@@ -161,6 +178,7 @@ test("sign-in, terms and the account menu pass axe", async ({ page, context }) =
   await page.goto("/terms");
   await expect(page).toPassAxe();
   await page.goto("/builds");
+  await openHeader(page, "en");
   await page.getByRole("button", { name: "New Member" }).click();
   await expect(page.getByRole("button", { name: m.navSignOut("en") })).toBeVisible();
   await expect(page).toPassAxe();

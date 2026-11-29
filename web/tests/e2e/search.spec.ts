@@ -1,3 +1,4 @@
+import { openHeader } from "@tests/support/header";
 import { expect, test } from "@tests/support/test";
 import * as m from "@/locales/messages.gen";
 
@@ -38,6 +39,7 @@ test.describe("native header search", () => {
   test("narrow header links directly to the build search page", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/about");
+    await openHeader(page, "en");
     await page
       .getByRole("banner")
       .getByRole("link", { name: m.navSearchBuilds("en") })

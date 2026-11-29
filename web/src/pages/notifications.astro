@@ -1,0 +1,9 @@
+---
+import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import * as m from "@/locales/messages.gen";
+import { requireSession } from "@/server/session";
+
+requireSession(Astro);
+---
+
+<PlaceholderPage title={m.settingsNotifications} />
