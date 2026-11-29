@@ -6398,7 +6398,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/application/durations.py:31"
+      "squid/core/builds/application/durations.py:32"
     ]
   },
   "build-duration-seconds": {
@@ -6418,7 +6418,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/application/durations.py:30"
+      "squid/core/builds/application/durations.py:31"
     ]
   },
   "build-edit-form-about": {

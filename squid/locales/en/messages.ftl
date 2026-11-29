@@ -1936,10 +1936,10 @@ build-drafts-state-needs-changes = Needs changes
 # squid/bot/submission/ui/saved_drafts.py:94
 build-drafts-state-waiting = Waiting for files
 
-# squid/core/builds/application/durations.py:31
+# squid/core/builds/application/durations.py:32
 build-duration-game-ticks = { NUMBER($ticks) } gt
 
-# squid/core/builds/application/durations.py:30
+# squid/core/builds/application/durations.py:31
 build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 
 # squid/core/submissions/application/forms.py:456
