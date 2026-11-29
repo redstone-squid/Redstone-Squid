@@ -32,6 +32,7 @@ TTL = 180
 _TABLES = [
     Base.metadata.tables["accounts"],
     Base.metadata.tables["account_identities"],
+    Base.metadata.tables["discord_title_preferences"],
     Base.metadata.tables["account_profiles"],
     Base.metadata.tables["public_account_redirects"],
     Base.metadata.tables["creator_aliases"],
