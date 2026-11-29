@@ -19,6 +19,20 @@ class RecordCriterion(StrEnum):
     FASTEST_SMALLEST = "fastest_smallest"
     SMALLEST_FASTEST = "smallest_fastest"
 
+    def comparison_fields(self, kind: BuildKind) -> tuple[RecordFact, ...]:
+        """Return the criterion's comparisons from primary metric to final tiebreaker."""
+        methods = {BuildKind.DOOR: DOOR_TIMING_METHODS, BuildKind.EXTENDER: EXTENDER_TIMING_METHODS}.get(kind, ())
+        timing = tuple(RecordFact(method) for method in methods)
+        volume = (RecordFact.FIXED_VOLUME,)
+        metrics = {
+            RecordCriterion.FIRST: (),
+            RecordCriterion.FASTEST: timing,
+            RecordCriterion.SMALLEST: volume,
+            RecordCriterion.FASTEST_SMALLEST: volume + timing,
+            RecordCriterion.SMALLEST_FASTEST: timing + volume,
+        }
+        return (*metrics[self], RecordFact.COMPLETION_AT)
+
 
 DOOR_SIZE_PATTERN = r"^[1-9][0-9]*x[1-9][0-9]*(x[1-9][0-9]*)?$"
 """A door opening size as record categories spell it, such as `3x3`, or `3x3x2` when deeper than 1."""

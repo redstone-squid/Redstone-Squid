@@ -53,7 +53,14 @@ from squid.core.records.application.models import (
 from squid.core.records.application.range_ports import RangeListFilters
 from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.application.range_snapshots import RangeAttempt, RangePublication, RangeRegistration
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordResolution, VersionScope
+from squid.core.records.domain import (
+    BuildKind,
+    CandidateGap,
+    RecordCriterion,
+    RecordFact,
+    RecordResolution,
+    VersionScope,
+)
 from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
 from squid.core.records.domain.regions import RegionAnalysisStatus, SmallestRegionAnalysis
 from tests.support.catalogue import catalogue_name
@@ -240,6 +247,21 @@ async def test_record_listing_serializes_holders_and_metrics_and_passes_filters(
     assert kwargs["filters"] == RecordListFilters(
         build_kinds=(BuildKind.DOOR,), statuses=(RecordStatus.UNRESOLVED,), tag_slugs=("flush",)
     )
+
+
+@pytest.mark.parametrize(
+    ("criterion", "volume_first"),
+    [(RecordCriterion.FASTEST_SMALLEST, True), (RecordCriterion.SMALLEST_FASTEST, False)],
+)
+def test_record_detail_orders_stored_gaps_by_comparison_priority(
+    criterion: RecordCriterion, volume_first: bool
+) -> None:
+    volume, timing, date = RecordFact.FIXED_VOLUME, RecordFact.OPENING_VISIBLE, RecordFact.COMPLETION_AT
+    result = replace(
+        _RECORD, criterion=criterion, gaps=tuple(CandidateGap(42, fact) for fact in (date, volume, timing))
+    )
+    detail = PublicRecordDetail.with_builds(result, {42: _holder()})
+    assert [gap.field for gap in detail.gaps] == ([volume, timing, date] if volume_first else [timing, volume, date])
 
 
 def _holder() -> PublicBuildSummary:

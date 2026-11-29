@@ -526,8 +526,10 @@ class PublicRecordDetail(PublishedRecordResult):
     ) -> Self:
         """Attach public summaries; every holder must be present in `builds`."""
         detail = cls(**_init_fields(result), holder_builds=())
+        priority = result.criterion.comparison_fields(result.build_kind)
         return replace(
             detail,
+            gaps=tuple(sorted(result.gaps, key=lambda gap: priority.index(gap.field))),
             history=tuple(
                 replace(
                     period,
