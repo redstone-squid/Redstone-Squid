@@ -1383,18 +1383,18 @@ export function errorServiceTitle(locale: Locale = getLocale()): string {
   }
 }
 
-/** Explore approved Minecraft redstone builds and active records from the Redstone Squid community. */
+/** Explore Minecraft redstone builds and records from the Redstone Squid community. */
 export function metaDefaultDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Explore approved Minecraft redstone builds and active records from the Redstone Squid community.";
+      return "Explore Minecraft redstone builds and records from the Redstone Squid community.";
     case "zh-CN":
-      return "浏览 Redstone Squid 社区已确认的 Minecraft 红石作品和当前纪录。";
+      return "浏览 Redstone Squid 社区的 Minecraft 红石作品和纪录。";
     case "en-XA":
       return (
         "[" +
-        "Éẋþļöŕé åþþŕöṽéđ Ṁîñéçŕåƒţ ŕéđšţöñé ƀûîļđš åñđ åçţîṽé ŕéçöŕđš ƒŕöɱ ţĥé Ŕéđšţöñé Šǫûîđ çöɱɱûñîţý." +
-        "·······································]"
+        "Éẋþļöŕé Ṁîñéçŕåƒţ ŕéđšţöñé ƀûîļđš åñđ ŕéçöŕđš ƒŕöɱ ţĥé Ŕéđšţöñé Šǫûîđ çöɱɱûñîţý." +
+        "································]"
       );
   }
 }

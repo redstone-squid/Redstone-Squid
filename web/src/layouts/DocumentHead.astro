@@ -23,10 +23,8 @@ const canonical = new URL(localizePath(canonicalPath), config.siteUrl).href;
 const defaultUrl = new URL(localizePath(canonicalPath, DEFAULT_LOCALE), config.siteUrl).href;
 // The pseudo-locale exists for development and review only.
 const noindex = Astro.props.noindex === true || LOCALES[locale].pseudo;
-const image = Astro.props.image && {
-  src: new URL(Astro.props.image.src, config.siteUrl).href,
-  alt: Astro.props.image.alt,
-};
+const image = Astro.props.image ?? { src: "/share-card.png", alt: m.siteName() };
+const imageUrl = new URL(image.src, config.siteUrl).href;
 // Escape HTML script delimiters without changing the parsed JSON-LD value.
 const jsonLd = Astro.props.structuredData
   ? JSON.stringify(Astro.props.structuredData).replaceAll("<", "\\u003c")
@@ -68,10 +66,11 @@ const jsonLd = Astro.props.structuredData
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
 <meta property="og:url" content={canonical} />
-{image && <meta property="og:image" content={image.src} />}
-{image && <meta property="og:image:alt" content={image.alt} />}
-<meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
-{image && <meta name="twitter:image" content={image.src} />}
+<meta property="og:image" content={imageUrl} />
+<meta property="og:image:alt" content={image.alt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content={imageUrl} />
+<meta name="twitter:image:alt" content={image.alt} />
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />
 <title>{title}</title>
