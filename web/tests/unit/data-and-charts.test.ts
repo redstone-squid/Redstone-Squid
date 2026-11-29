@@ -329,7 +329,7 @@ describe("Gallery", () => {
     const user = userEvent.setup();
     render(Gallery, {
       items: items.map((item, i) =>
-        i === 1 ? { ...item, kind: "embed", caption: "Interactive view" } : item,
+        i === 1 ? { ...item, kind: "embed" as const, caption: "Interactive view" } : item,
       ),
       labels,
     });

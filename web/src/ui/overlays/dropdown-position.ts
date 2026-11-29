@@ -30,3 +30,5 @@ if (!CSS.supports("position-area", "block-end")) {
     true,
   );
 }
+
+export {};
