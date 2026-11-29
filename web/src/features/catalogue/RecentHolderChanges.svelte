@@ -27,12 +27,13 @@
   /** The holders the change added, and the ones it tied with or replaced. */
   const holderSides = (change: RecordHolderChange) => {
     const before = new Set(change.previous_holder_build_ids);
+    const holders = change.holders ?? [];
     return {
-      added: change.holders.filter((holder) => !before.has(holder.build_id)),
+      added: holders.filter((holder) => !before.has(holder.build_id)),
       others:
         change.kind === "tied"
-          ? change.holders.filter((holder) => before.has(holder.build_id))
-          : change.previous_holders,
+          ? holders.filter((holder) => before.has(holder.build_id))
+          : (change.previous_holders ?? []),
     };
   };
 
