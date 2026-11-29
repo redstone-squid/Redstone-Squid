@@ -153,6 +153,7 @@ def worker_services(**overrides: object) -> WorkerServices:
         "event_wake_listener": None,
         "media_runner": None,
         "mirror_build_image": None,
+        "preview_retained_image": None,
         "open_topic_bridge": None,
         "refresh_search_index": _unconfigured_job,
         "record_queue_health": _unconfigured_job,
