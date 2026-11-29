@@ -325,6 +325,25 @@ describe("Gallery", () => {
     expect(screen.getByRole("link", { name: "View full size" })).toHaveAttribute("href", "/b.png");
   });
 
+  it("opens the selected image with a download link and an image-only count", async () => {
+    const user = userEvent.setup();
+    render(Gallery, {
+      items: items.map((item, i) =>
+        i === 1 ? { ...item, kind: "embed", caption: "Interactive view" } : item,
+      ),
+      labels,
+    });
+    await user.click(screen.getByRole("link", { name: "Image b" }));
+    expect(screen.getByTitle("Image b")).toHaveAttribute("src", "/b.png");
+    expect(screen.queryByRole("link", { name: labels.openItem })).toBeNull();
+    await user.click(screen.getByRole("link", { name: "Image c" }));
+    await user.click(screen.getByRole("link", { name: labels.openItem }));
+    const viewer = await screen.findByRole("dialog", { name: "2 of 2" });
+    expect(within(viewer).getByText("2 of 2")).toBeVisible();
+    expect(within(viewer).getByLabelText(labels.download)).toHaveAttribute("href", "/c.png");
+    await user.click(within(viewer).getByRole("button", { name: labels.close }));
+  });
+
   it("plays videos in native controls", () => {
     const { container } = render(Gallery, {
       items: items

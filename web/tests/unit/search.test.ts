@@ -1,0 +1,136 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
+import { afterEach, expect, it, vi } from "vitest";
+import CommandPalette from "@/features/catalogue/CommandPalette.svelte";
+import SearchPage from "@/features/catalogue/SearchPage.svelte";
+import { readSearchScope } from "@/features/catalogue/search-route";
+import type { SearchResultPage } from "@/generated/types.gen";
+import * as m from "@/locales/messages.gen";
+import { buildFixtures, recordFixtures } from "@/workbench/fixtures";
+
+function searchResults(): SearchResultPage {
+  const [build] = buildFixtures();
+  const [record] = recordFixtures();
+  if (!build || !record) throw new Error("Search needs a build and a record fixture.");
+  return {
+    normalized_query: "door",
+    expression: null,
+    filters: [],
+    total: 3,
+    next: null,
+    prev: null,
+    counts: { all: 3, builds: 1, records: 1, metadata: 1 },
+    items: [
+      { score: 1, build },
+      { score: 1, record: { ...record, build_id: build.id, metrics: record.metrics ?? {} } },
+      {
+        score: 1,
+        metadata: {
+          id: "tag:1",
+          title: "Seamless",
+          description: null,
+          aliases: [],
+          metadata_kind: "showcase",
+        },
+      },
+    ],
+  };
+}
+const props = {
+  url: new URL("https://catalogue.test/search?q=door&scope=builds&page=2"),
+  query: "door",
+  scope: "builds" as const,
+  nextHref: null,
+  prevHref: null,
+  baselines: {
+    selection: null,
+    default: 1,
+    options: [{ id: 1, name: "Slime", opposite: "Slimeless", aliases: [], kinds: [] }],
+  },
+};
+afterEach(() => vi.unstubAllGlobals());
+
+it("changes search scope, keeps the query and drops the old page", () => {
+  render(SearchPage, { ...props, results: searchResults() });
+  const list = screen.getByRole("list", { name: m.searchResults() });
+  expect(list.children).toHaveLength(3);
+  expect(within(list).getByText("Seamless")).toBeInTheDocument();
+  const tabs = screen.getByRole("navigation", { name: m.searchScopes() });
+  expect(within(tabs).getByRole("link", { name: new RegExp(m.navRecords()) })).toHaveAttribute(
+    "href",
+    "/search?q=door&scope=records",
+  );
+  expect(screen.getByRole("link", { name: /Slimeless/ })).toHaveAttribute(
+    "href",
+    "/search?q=door+NOT+restriction%3A%22Slime%22&scope=builds",
+  );
+  expect(readSearchScope(new URLSearchParams("scope=records"))).toBe("records");
+  expect(readSearchScope(new URLSearchParams("scope=anything"))).toBe("all");
+});
+
+it("distinguishes an untouched search, invalid syntax, and an empty scoped result", async () => {
+  const { rerender } = render(SearchPage, {
+    ...props,
+    scope: "all",
+    results: null,
+    query: "",
+    baselines: undefined,
+  });
+  expect(screen.getByText(m.searchStartTitle())).toBeInTheDocument();
+  await rerender({ ...props, results: null, error: "Invalid syntax" });
+  expect(screen.getByText("Invalid syntax")).toBeInTheDocument();
+  expect(screen.queryByText(m.searchStartTitle())).toBeNull();
+  await rerender({
+    ...props,
+    error: undefined,
+    results: { ...searchResults(), items: [], total: 0, counts: null },
+  });
+  expect(screen.getByRole("link", { name: m.searchEverything() })).toHaveAttribute(
+    "href",
+    "/search?q=door",
+  );
+});
+
+const commands = [{ label: "Browse records", href: "/records" }];
+function openPalette() {
+  const { component } = render(CommandPalette, {
+    commands,
+    apiBaseUrl: "https://api.test",
+    searchHref: "/search",
+  });
+  (component as { show: () => void }).show();
+  return screen.findByRole("searchbox");
+}
+
+it("filters palette commands and cycles keyboard focus through matching destinations", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json(searchResults()));
+  vi.stubGlobal("fetch", fetch);
+  const input = await openPalette();
+  input.focus();
+  await fireEvent.keyDown(input, { key: "ArrowUp" });
+  expect(input).toHaveFocus();
+  await fireEvent.keyDown(input, { key: "ArrowDown" });
+  expect(screen.getByRole("link", { name: "Browse records" })).toHaveFocus();
+  await fireEvent.keyDown(window, { key: "ArrowUp" });
+  expect(input).toHaveFocus();
+  await fireEvent.input(input, { target: { value: "door" } });
+  const hits = await screen.findByRole("list", { name: m.searchTitle() });
+  expect(within(hits).getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.queryByText("Seamless")).toBeNull();
+  expect(screen.queryByText("Browse records")).toBeNull();
+  expect(
+    screen.getByRole("link", { name: m.commandPaletteSeeAll({ query: "door" }) }),
+  ).toHaveAttribute("href", "/search?q=door");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [200, { items: [] }, m.commandPaletteNoMatches("en")],
+  [400, { status: 400, title: "Invalid query", detail: "Unclosed group" }, "Unclosed group"],
+  [403, { status: 403, title: "Forbidden" }, m.commandPaletteFailed("en")],
+] as const)("announces the palette response for HTTP %i", async (status, data, message) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data, { status })));
+  const input = await openPalette();
+  await fireEvent.input(input, { target: { value: `query-${String(status)}` } });
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(message));
+  expect(screen.queryByRole("list", { name: m.searchTitle() })).toBeNull();
+});
