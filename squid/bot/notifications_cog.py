@@ -124,7 +124,8 @@ def render_delivery(
     Staff-review notifications retain their Discord instructions and do not receive
     a site link, even when `site_url` is configured.
     """
-    message = delivery.message
+    with localization_scope(localization_for(locale)):
+        message = delivery.message
     rendered = discord_text(
         resolve_text(notification_details(message), localization_for(locale)), escape=discord.utils.escape_markdown
     )

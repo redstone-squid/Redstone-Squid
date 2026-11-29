@@ -17,7 +17,7 @@ from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus, CreditRole
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build
-from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
 from squid.core.events.models import DomainEvent, DomainEventDeliveryRecord
 from squid.core.notifications.domain import (
     ALL_INBOX_ITEMS,
@@ -103,6 +103,7 @@ class _RecordGain:
     build_kind: str
     version_scope: str
     door_size: str | None = None
+    title_parts: list[StoredTitleTerm] | None = None
 
 
 class PostgresNotificationRepository:
@@ -300,7 +301,9 @@ class PostgresNotificationRepository:
         if not subscription_ids:
             return {}
         latest = (
-            select(RecordDefinition.record_id, RecordDefinition.inline_name.label("title"))
+            select(
+                RecordDefinition.record_id, RecordDefinition.inline_name.label("title"), RecordDefinition.title_parts
+            )
             .distinct(RecordDefinition.record_id)
             .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
             .subquery()
@@ -316,7 +319,7 @@ class PostgresNotificationRepository:
         )
         label = func.coalesce(latest.c.title, aliases.c.name)
         rows = await self._session().execute(
-            select(NotificationSubscription.id, label)
+            select(NotificationSubscription.id, label, latest.c.title_parts)
             .outerjoin(
                 latest,
                 latest.c.record_id == NotificationSubscription.record_id,
@@ -327,7 +330,10 @@ class PostgresNotificationRepository:
             )
             .where(NotificationSubscription.id.in_(subscription_ids), label.is_not(None))
         )
-        return {subscription_id: name for subscription_id, name in rows}
+        return {
+            subscription_id: FormattedTitle.from_parts(parts).render().inline if parts else name
+            for subscription_id, name, parts in rows
+        }
 
     async def tag_names(self, tag_ids: set[int]) -> Mapping[int, str]:
         if not tag_ids:
@@ -575,7 +581,7 @@ class PostgresNotificationRepository:
         payload = {
             **await self._submission_link(session, build.id),
             "build_id": build.id,
-            "build_snapshot": asdict(NotifiedBuild.from_build(build)),
+            **NotifiedBuild.snapshot(build),
             "category": (
                 None
                 if build.category is None  # pyright: ignore[reportUnnecessaryComparison]
@@ -618,8 +624,8 @@ class PostgresNotificationRepository:
         )
         if build.submitter_account_id is not None:
             maintainers.add(build.submitter_account_id)
-        snapshot = asdict(NotifiedBuild.from_build(build))
-        payload = {"build_id": build.id, "build_snapshot": snapshot, **await self._submission_link(session, build.id)}
+        snapshot = NotifiedBuild.snapshot(build)
+        payload = {"build_id": build.id, **snapshot, **await self._submission_link(session, build.id)}
         candidates = [
             NotificationCandidate(
                 account_id=account_id,
@@ -726,7 +732,7 @@ class PostgresNotificationRepository:
         candidates: list[NotificationCandidate] = []
         holders = await BuildRepository(self._session).get_many(sorted(recipients_by_build))
         snapshots = {
-            build.id: asdict(NotifiedBuild.from_build(build))
+            build.id: NotifiedBuild.snapshot(build)
             for build in holders
             if build.submission_status == BuildStatus.APPROVED
         }
@@ -736,7 +742,7 @@ class PostgresNotificationRepository:
                 "records": [_record_entry(gain) for gain in build_gains],
             }
             if build_id in snapshots:
-                payload["build_snapshot"] = snapshots[build_id]
+                payload.update(snapshots[build_id])
             candidates.extend(
                 NotificationCandidate(
                     account_id=account_id,
@@ -775,11 +781,12 @@ class PostgresNotificationRepository:
             record.id: _RecordGain(
                 record.id,
                 0,
-                definition.catalogue_name,
+                definition.source_name,
                 record.criterion,
                 record.build_kind,
                 record.version_scope,
                 door_size,
+                definition.title_parts,
             )
             for record, definition, door_size in rows
         }
@@ -1107,6 +1114,7 @@ def _record_entry(record: _RecordGain) -> dict[str, object]:
     return {
         "title_id": record.record_id,
         "catalogue_name": asdict(record.catalogue_name),
+        "title_parts": record.title_parts,
         "base_title": record.criterion,
         "build_kind": record.build_kind,
         "version_scope": record.version_scope,

@@ -8,6 +8,8 @@ import pytest
 from squid.bot import notifications_cog as notification_module
 from squid.bot.notification_text import notification_details
 from squid.bot.notifications_cog import NotificationCog, render_delivery
+from squid.core.builds.domain.models import BuildStatus
+from squid.core.builds.models import DoorBuild
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import localization_for
 from squid.core.notifications import PendingNotificationDelivery, RecordSubscriptionFilter, TagPredicate
@@ -20,7 +22,7 @@ from squid.core.notifications.domain import (
     SubscriptionKind,
     SubscriptionTarget,
 )
-from squid_i18n import discord_text, resolve_text
+from squid_i18n import discord_text, localization_scope, resolve_text
 from squid_ui.content.text import Localization
 from tests.support.catalogue import catalogue_name
 
@@ -200,6 +202,17 @@ def test_delivery_keeps_the_event_build_label() -> None:
         NotificationKind.STAFF_BUILD_SUBMITTED, {"build_id": 42, "build_snapshot": snapshot}
     )
     assert "Pending: Observerless 2x2 Door 🤖" in notification_details(message).resolve()
+
+
+def test_snapshot_keeps_its_original_size_and_renders_in_the_recipients_language() -> None:
+    door = DoorBuild(door_width=3, door_height=3, orientation="Door", submission_status=BuildStatus.APPROVED)
+    door.id = 42
+    payload = {"build_id": door.id, **NotifiedBuild.snapshot(door)}
+    door.door_width = 4
+    with localization_scope(localization_for("zh-CN")):
+        message = NotificationMessage.from_payload(NotificationKind.BUILD_CONFIRMED, payload)
+        assert message.build is not None
+        assert message.build.catalogue_name == catalogue_name("3x3门")
 
 
 def test_record_messages_require_their_records() -> None:

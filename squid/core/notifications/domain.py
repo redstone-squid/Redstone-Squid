@@ -14,7 +14,7 @@ result without overwriting a newer claim.
 
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from typing import cast, override
 from uuid import UUID
@@ -24,8 +24,9 @@ from pydantic import ValidationError as SchemaValidationError
 from whenever import Instant
 
 from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import Build
-from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
 from squid.core.records.domain.models import DOOR_SIZE_PATTERN
@@ -131,6 +132,18 @@ class NotifiedBuild:
             bool(build.ai_generated),
         )
 
+    @classmethod
+    def snapshot(cls, build: Build) -> dict[str, object]:
+        title = format_build_category(build)
+        name = cls(
+            build.id,
+            title.catalogue_name,
+            build.display_name,
+            PublicBuildStatus.from_status(build.submission_status),
+            bool(build.ai_generated),
+        )
+        return {"build_snapshot": asdict(name), "build_title_parts": title.parts()}
+
 
 @dataclass(frozen=True, slots=True)
 class NotifiedDraft:
@@ -150,6 +163,7 @@ class NotifiedRecord:
 
 
 class _StoredRecord(BaseModel):
+    title_parts: list[StoredTitleTerm] | None = None
     model_config = ConfigDict(extra="ignore")
     title_id: int
     catalogue_name: CatalogueName | None = None
@@ -161,6 +175,7 @@ class _StoredPayload(BaseModel):
     model_config = ConfigDict(extra="ignore", strict=False)
     build_id: PositiveInt | None = Field(default=None, strict=True)
     build_snapshot: NotifiedBuild | None = None
+    build_title_parts: list[StoredTitleTerm] | None = None
     records: list[_StoredRecord] = Field(default_factory=list)
     account_ids: list[UUID] = Field(default_factory=list)
     draft_id: UUID | None = None
@@ -207,6 +222,8 @@ class NotificationMessage:
             msg = "A stored notification payload does not match its kind."
             raise DataIntegrityError(msg, context={"kind": kind.value})
         build = stored.build_snapshot
+        if build is not None and stored.build_title_parts:
+            build = replace(build, catalogue_name=FormattedTitle.from_parts(stored.build_title_parts).render())
         if stored.build_id is not None:
             if builds is not None:
                 build = builds.get(stored.build_id)
@@ -218,7 +235,11 @@ class NotificationMessage:
             draft=None if stored.draft_id is None else NotifiedDraft(stored.draft_id, stored.draft_title),
             records=tuple(
                 NotifiedRecord(
-                    record.title_id, record.catalogue_name, record.title if record.catalogue_name is None else None
+                    record.title_id,
+                    FormattedTitle.from_parts(record.title_parts).render()
+                    if record.title_parts
+                    else record.catalogue_name,
+                    record.title if record.catalogue_name is None else None,
                 )
                 for record in stored.records
             ),
