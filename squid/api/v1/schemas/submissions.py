@@ -23,7 +23,6 @@ from pydantic import (
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.errors import JSONValue
 from squid.core.errors import ValidationError as DomainValidationError
-from squid.core.messages.domain.models import MessageSnapshot
 from squid.core.submissions.application import (
     DraftPreparationSnapshot,
     FinalizationJobSnapshot,
@@ -369,14 +368,6 @@ class DraftSourceMessageResponse(StrictSchema):
     url: str | None
     """Jump link; null when the channel is unknown or the message was a DM."""
 
-    @classmethod
-    def from_domain(cls, message: MessageSnapshot) -> Self:
-        return cls(
-            content=message.content,
-            created_at=message.created_at.to_stdlib() if message.created_at else None,
-            url=message.link if message.guild_id is not None else None,
-        )
-
 
 class StoredDraftResponse(StrictSchema):
     """The compacted current state of one caller-owned draft."""
@@ -438,7 +429,15 @@ class StoredDraftResponse(StrictSchema):
             waiting_for_artifacts=draft.preparation_retry_at is not None,
             progress=DraftProgressResponse.from_domain(progress),
             inferred=draft.inferred,
-            source_messages=[DraftSourceMessageResponse.from_domain(message) for message in draft.source_messages],
+            # Only people who can open the draft see these, and inferred drafts come from the owner's own post.
+            source_messages=[
+                DraftSourceMessageResponse(
+                    content=message.content,
+                    created_at=message.created_at.to_stdlib() if message.created_at else None,
+                    url=message.link if message.guild_id is not None else None,
+                )
+                for message in draft.source_messages
+            ],
             unresolved_fields=list(draft.source_issues),
         )
 
