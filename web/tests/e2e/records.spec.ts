@@ -128,6 +128,25 @@ test("picks a range of door sizes by dragging across the size grid", async ({ pa
   await expect(page).toHaveURL("/records?min_width=5&max_width=9&min_height=5&max_height=9");
 });
 
+test("narrows records to a tag picked from the tag filter", async ({ page }) => {
+  await page.goto("/records");
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  await page.getByText(m.recordsTagsFilter("en")).click();
+  const panel = page.getByRole("form", { name: m.recordsTagsTitle("en") });
+  await panel.getByRole("combobox", { name: m.recordsTags("en") }).pressSequentially("Flu");
+  await page
+    .getByRole("option", { name: m.recordsTagChoice({ name: "Flush", count: 1 }, "en") })
+    .click();
+  // A multiple combobox stays open for more picks.
+  await page.keyboard.press("Escape");
+  await panel.getByRole("button", { name: m.recordsTagsApply("en") }).click();
+
+  await expect(page).toHaveURL("/records?tag=flush");
+  // The chosen tag shows by name, and removing it lists every category again.
+  await page.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }, "en") }).click();
+  await expect(page).toHaveURL("/records");
+});
+
 test("loads the holder preview on hover or focus and keeps the thumbnail link", async ({
   page,
   hasTouch,

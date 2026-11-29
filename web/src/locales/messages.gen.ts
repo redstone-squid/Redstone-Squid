@@ -2463,6 +2463,131 @@ export function recordsSortRecent(locale: Locale = getLocale()): string {
   }
 }
 
+/** Tags */
+export function recordsTags(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tags";
+    case "zh-CN":
+      return "标签";
+    case "en-XA":
+      return "[" + "Ţåĝš" + "··]";
+  }
+}
+
+/** Filter by tag */
+export function recordsTagsFilter(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Filter by tag";
+    case "zh-CN":
+      return "按标签筛选";
+    case "en-XA":
+      return "[" + "Ƒîļţéŕ ƀý ţåĝ" + "······]";
+  }
+}
+
+/** Categories with all of these tags */
+export function recordsTagsTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Categories with all of these tags";
+    case "zh-CN":
+      return "同时带有这些标签的类别";
+    case "en-XA":
+      return "[" + "Çåţéĝöŕîéš ŵîţĥ åļļ öƒ ţĥéšé ţåĝš" + "··············]";
+  }
+}
+
+/** { $name } · { NUMBER($count) } */
+export function recordsTagChoice(
+  args: { count: number; name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + " · " + formatNumber(locale, args.count);
+    case "zh-CN":
+      return formatValue(locale, args.name) + " · " + formatNumber(locale, args.count);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.name) + " · " + formatNumber(locale, args.count) + "··]"
+      );
+  }
+}
+
+/** Show tags */
+export function recordsTagsShow(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Show tags";
+    case "zh-CN":
+      return "显示标签";
+    case "en-XA":
+      return "[" + "Šĥöŵ ţåĝš" + "····]";
+  }
+}
+
+/** No tags match */
+export function recordsTagsNone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No tags match";
+    case "zh-CN":
+      return "没有匹配的标签";
+    case "en-XA":
+      return "[" + "Ñö ţåĝš ɱåţçĥ" + "······]";
+  }
+}
+
+/** Loading tags… */
+export function recordsTagsLoading(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Loading tags…";
+    case "zh-CN":
+      return "正在加载标签…";
+    case "en-XA":
+      return "[" + "Ļöåđîñĝ ţåĝš…" + "······]";
+  }
+}
+
+/** Tags could not be loaded. */
+export function recordsTagsError(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tags could not be loaded.";
+    case "zh-CN":
+      return "无法加载标签。";
+    case "en-XA":
+      return "[" + "Ţåĝš çöûļđ ñöţ ƀé ļöåđéđ." + "··········]";
+  }
+}
+
+/** Apply */
+export function recordsTagsApply(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Apply";
+    case "zh-CN":
+      return "应用";
+    case "en-XA":
+      return "[" + "Åþþļý" + "··]";
+  }
+}
+
+/** Reset */
+export function recordsTagsReset(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reset";
+    case "zh-CN":
+      return "重置";
+    case "en-XA":
+      return "[" + "Ŕéšéţ" + "··]";
+  }
+}
+
 /** Remove { $tag } */
 export function recordsRemoveTag(
   args: { tag: string | number },

@@ -188,7 +188,7 @@ describe("records page", () => {
         { width: 3, height: 3, depth: 1, categories: 2 },
         { width: 30, height: 5, depth: 1, categories: 1 },
       ],
-      tags: [],
+      tags: [{ slug: "flush", name: "Flush", categories: 2 }],
     },
   });
 
@@ -226,7 +226,7 @@ describe("records page", () => {
       `/records?${threeByThree}&tag=flush&scope=up_to_date`,
     );
     expect(
-      screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "flush" }) }),
+      screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }) }),
     ).toHaveAttribute("href", `/records?${threeByThree}`);
     const recent = screen.getByRole("list", { name: m.recordsRecentChanges() });
     expect(within(recent).getByRole("link", { name: "Fastest 3×3 door" })).toHaveAttribute(

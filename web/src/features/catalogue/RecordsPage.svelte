@@ -25,8 +25,8 @@
 
   /**
    * The records page: who holds each record, one row per category. Kind tabs, the version
-   * scope, door sizes and sort are links or GET forms, so every view has its own URL. The page
-   * passes the door size filter as `sizeFilter`, so it can hydrate on its own.
+   * scope, filters and sort are links or GET forms, so every view has its own URL. The page
+   * passes the size and tag filters as `filters`, so only they hydrate.
    */
   type Props = {
     url: URL;
@@ -36,9 +36,9 @@
     changes: RecordHolderChange[];
     prevHref: string | null;
     nextHref: string | null;
-    sizeFilter?: Snippet;
+    filters?: Snippet;
   };
-  let { url, state, listing, changes, prevHref, nextHref, sizeFilter }: Props = $props();
+  let { url, state, listing, changes, prevHref, nextHref, filters }: Props = $props();
 
   const nav = $derived(recordsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -72,6 +72,8 @@
       current: value === state.sort,
     })),
   });
+  // Chosen tags by name; a tag no listed category carries keeps its slug.
+  const tagNames = $derived(new Map(listing.choices.tags.map((tag) => [tag.slug, tag.name])));
   const filtered = $derived(!isAnyDoorSize(state.size) || state.tags.length > 0);
 </script>
 
@@ -82,13 +84,14 @@
       <Tabs label={m.recordBuildKind()} items={kinds} />
       <SegmentedControl label={m.recordVersionScope()} items={scopes} />
     </Layout>
-    {@render sizeFilter?.()}
+    {@render filters?.()}
     {#if state.tags.length > 0}
       <Layout pattern="cluster" gap="xs">
         {#each state.tags as tag (tag)}
           <Chip
-            removeLabel={m.recordsRemoveTag({ tag })}
-            removeHref={go({ tag: state.tags.filter((other) => other !== tag) })}>{tag}</Chip
+            removeLabel={m.recordsRemoveTag({ tag: tagNames.get(tag) ?? tag })}
+            removeHref={go({ tag: state.tags.filter((other) => other !== tag) })}
+            >{tagNames.get(tag) ?? tag}</Chip
           >
         {/each}
       </Layout>
