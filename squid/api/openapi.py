@@ -151,7 +151,10 @@ def _install_request_id_headers(document: dict[str, Any]) -> None:
             if method not in _HTTP_METHODS:
                 continue
             for response in operation["responses"].values():
-                response.setdefault("headers", {})["Request-Id"] = {"$ref": "#/components/headers/RequestId"}
+                # Litestar resolves declared headers as a frozenset.
+                headers = dict(sorted(response.get("headers", {}).items()))
+                headers["Request-Id"] = {"$ref": "#/components/headers/RequestId"}
+                response["headers"] = headers
 
 
 def _install_validation_errors(document: dict[str, Any]) -> None:

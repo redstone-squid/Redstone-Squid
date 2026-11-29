@@ -116,10 +116,7 @@ def test_openapi_export_is_cwd_independent_and_byte_deterministic(
 
     export_openapi.main()
 
-    expected = openapi_document(create_api_app())
-    expected_bytes = (json.dumps(expected, ensure_ascii=False, indent=2) + "\n").encode()
-    assert destination.read_bytes() == expected_bytes
-    assert json.loads(destination.read_text(encoding="utf-8")) == expected
+    assert destination.read_bytes() == OPENAPI_DOCUMENT.read_bytes()
 
 
 _CLASSIFICATIONS = frozenset({"command", "browser-only", "transport-only", "internal", "compatibility-alias"})

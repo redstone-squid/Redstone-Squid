@@ -7446,20 +7446,20 @@
                 "required": false,
                 "deprecated": false
               },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Entity tag",
+                "required": false,
+                "deprecated": false
+              },
               "last-modified": {
                 "schema": {
                   "type": "string",
                   "format": "date-time"
                 },
                 "description": "Last modified data-time in RFC 2822 format",
-                "required": false,
-                "deprecated": false
-              },
-              "etag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Entity tag",
                 "required": false,
                 "deprecated": false
               },
@@ -30707,20 +30707,20 @@
                 "required": false,
                 "deprecated": false
               },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Entity tag",
+                "required": false,
+                "deprecated": false
+              },
               "last-modified": {
                 "schema": {
                   "type": "string",
                   "format": "date-time"
                 },
                 "description": "Last modified data-time in RFC 2822 format",
-                "required": false,
-                "deprecated": false
-              },
-              "etag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Entity tag",
                 "required": false,
                 "deprecated": false
               },
