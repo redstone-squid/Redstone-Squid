@@ -1,12 +1,13 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
+import BuildDetailPage from "@/features/catalogue/BuildDetail.svelte";
 import BuildRow from "@/features/catalogue/BuildRow.svelte";
 import BuildTable from "@/features/catalogue/BuildTable.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import { recordPath } from "@/features/catalogue/presentation";
 import * as m from "@/locales/messages.gen";
-import { buildFixtures, recordFixtures } from "@/workbench/fixtures";
+import { buildDetailScenarios, buildFixtures, recordFixtures } from "@/workbench/fixtures";
 
 describe("catalogue", () => {
   it.each([
@@ -164,5 +165,41 @@ describe("catalogue", () => {
       ),
     ).toHaveLength(2);
     expect(screen.queryByRole("region", { name: m.recordContenders() })).toBeNull();
+  });
+});
+
+describe("build detail links", () => {
+  it("keeps only secure downloads and videos, using the host when a file has no name", () => {
+    const { door } = buildDetailScenarios();
+    render(BuildDetailPage, {
+      build: {
+        ...door,
+        original_message_url: "https://discord.example/message",
+        links: {
+          world_downloads: [
+            "invalid",
+            "http://downloads.example/insecure.zip",
+            "https://downloads.example/",
+          ],
+          schematics: [],
+        },
+        media: [{ kind: "video", url: "https://videos.example/movie" }],
+        restrictions: { component_restrictions: ["No slime"] },
+      },
+    });
+    expect(screen.getByRole("link", { name: "downloads.example" })).toHaveAttribute(
+      "href",
+      "https://downloads.example/",
+    );
+    expect(screen.getByRole("link", { name: m.buildVideo() })).toHaveAttribute(
+      "href",
+      "https://videos.example/movie",
+    );
+    expect(screen.queryByText("insecure.zip")).toBeNull();
+    expect(screen.getByRole("link", { name: m.buildOriginalMessage() })).toHaveAttribute(
+      "href",
+      "https://discord.example/message",
+    );
+    expect(screen.getByText("No slime")).toBeInTheDocument();
   });
 });

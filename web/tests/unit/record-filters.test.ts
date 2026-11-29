@@ -1,12 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
-import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
+import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
+import TagFilter from "@/features/catalogue/TagFilter.svelte";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import * as m from "@/locales/messages.gen";
 
 const choices = {
-  kinds: {},
-  criteria: {},
   door_sizes: [
     { width: 1, height: 1, depth: 1, categories: 3 },
     { width: 24, height: 2, depth: 1, categories: 1 },
@@ -14,35 +13,26 @@ const choices = {
   tags: [{ slug: "flush", name: "Flush", categories: 5 }],
 };
 
-it("keeps selected tags and offers size filters only when doors have openings", async () => {
-  const url = new URL("https://catalogue.test/records?tag=flush");
-  const { rerender } = render(RecordFilters, {
-    url,
-    state: readRecordsState(url.searchParams),
-    choices,
+it("removes a selected tag while keeping other form filters", async () => {
+  const url = new URL("https://catalogue.test/records?tag=flush&scope=all_time");
+  const { container } = render(TagFilter, { url, tags: ["flush"], counts: choices.tags });
+  const remove = screen.getByRole("button", {
+    name: m.recordsRemoveTag({ tag: m.recordsTagChoice({ name: "Flush", count: 5 }) }),
   });
-  await fireEvent.click(screen.getByText(m.recordsTagsFilter()));
-  expect(
-    screen.getByRole("button", {
-      name: m.recordsRemoveTag({ tag: m.recordsTagChoice({ name: "Flush", count: 5 }) }),
-    }),
-  ).toBeInTheDocument();
-  expect(screen.getByText(m.doorSizeMore())).toBeInTheDocument();
-  await rerender({
-    url,
-    state: readRecordsState(new URLSearchParams("kind=extender")),
-    choices: { ...choices, tags: [] },
-  });
-  expect(screen.queryByText(m.recordsTagsFilter())).toBeNull();
-  expect(screen.queryByText(m.doorSizeMore())).toBeNull();
+  await fireEvent.click(remove);
+  const form = container.querySelector("form");
+  if (!form) throw new Error("Missing tag filter form");
+  const fields = new FormData(form);
+  expect(fields.has("tag")).toBe(false);
+  expect(fields.get("scope")).toBe("all_time");
 });
 
 it("drags across the opening grid, clamps to its edge and submits open-ended bounds once", async () => {
   const url = new URL("https://catalogue.test/records?min_height=1");
-  const { container } = render(RecordFilters, {
+  const { container } = render(DoorSizeFilter, {
     url,
-    state: readRecordsState(url.searchParams),
-    choices,
+    size: readRecordsState(url.searchParams).size,
+    counts: choices.door_sizes,
   });
   const grid = container.querySelector<HTMLElement>("[data-heat]");
   const start = grid?.querySelector<HTMLElement>('[data-x="1"][data-y="2"]');
