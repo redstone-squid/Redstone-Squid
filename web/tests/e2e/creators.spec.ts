@@ -117,6 +117,19 @@ test("narrows a creator's builds to one name they are credited as", async ({ pag
 });
 
 test.describe("credited names", () => {
+  test("opens a credited name with an encoded comma from a build", async ({ page, request }) => {
+    await page.goto("/builds/1");
+    const link = page.getByRole("link", { name: "miki._,0826", exact: true });
+    await expect(link).toHaveAttribute("href", "/creators/miki._%2C0826");
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1, name: "miki._,0826" })).toBeVisible();
+
+    const localized = await request.get("/zh-cn/creators/miki._%2C0826/", { maxRedirects: 0 });
+    expect(localized.status()).toBe(200);
+    const literalEscape = await request.get("/zh-cn/creators/miki._%252C0826");
+    expect(literalEscape.status()).toBe(404);
+  });
+
   test("hands a name over to the creator who owns all its credits", async ({ request }) => {
     const response = await request.get("/zh-cn/creators/Space%20Builder", { maxRedirects: 0 });
     expect(response.status()).toBe(302);

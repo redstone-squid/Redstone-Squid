@@ -59,7 +59,9 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
   const inherited = context.locals as Partial<App.Locals>;
   const locale = prefixed ?? inherited.locale ?? DEFAULT_LOCALE;
   context.locals.locale = locale;
-  context.locals.requestedPath = inherited.requestedPath ?? `${pathname}${search}`;
+  const originalUrl = new URL(context.request.url);
+  context.locals.requestedPath =
+    inherited.requestedPath ?? `${originalUrl.pathname}${originalUrl.search}`;
   // The service worker precaches /offline once, so it follows the device rather than
   // keeping whatever was pinned at install time.
   const followDevice = unprefixedPath(pathname) === "/offline";

@@ -44,6 +44,7 @@ const builds = [
     creators: [
       { name: "CircuitSage", account_id: null },
       { name: "红石猫", account_id: null },
+      { name: "miki._,0826", account_id: null },
     ],
     tags: [
       { key: "official_seamless", name: "Seamless", value: null, unit: null },
@@ -509,6 +510,22 @@ async function routeRequest(request: Request): Promise<Response> {
         ],
         viewer,
       });
+    if (name === "miki._,0826")
+      return json({
+        id: 13,
+        name,
+        stats,
+        account_id: null,
+        owners: [],
+        unlinked_credits: [
+          {
+            credit_id: "00000000-0000-4000-8000-000000000019",
+            role: "creator",
+            build: { id: builds[0].id, catalogue_name: builds[0].catalogue_name },
+          },
+        ],
+        viewer,
+      });
     if (name === "circuitsage")
       return json({
         id: 7,
@@ -594,6 +611,8 @@ async function routeRequest(request: Request): Promise<Response> {
     creatorFollows.delete(user);
     return new Response(null, { status: 204 });
   }
+  if (url.pathname === "/v1/builds" && url.searchParams.get("creator_name_id") === "13")
+    return json({ items: [builds[0]], total: 1, prev: null, next: null });
   // The fixture account has no builds credited as SB.
   if (url.pathname === "/v1/builds" && url.searchParams.get("creator_name_id") === "12")
     return json({ items: [], total: 0, prev: null, next: null });
