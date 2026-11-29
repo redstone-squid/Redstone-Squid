@@ -34950,7 +34950,7 @@
           "creators"
         ],
         "summary": "ClaimCredits",
-        "description": "Request attribution for selected published credits under this name.",
+        "description": "Request attribution for every published credit under this name that the caller doesn't own.\n\nA moderator reviews the request and may approve only some of its credits.",
         "operationId": "creator_credit_claim",
         "parameters": [
           {
@@ -34984,16 +34984,6 @@
             "deprecated": false
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreditClaimRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "201": {
             "description": "Document created, URL follows",
@@ -39472,23 +39462,6 @@
         ],
         "title": "CreditClaimDetail"
       },
-      "CreditClaimRequest": {
-        "properties": {
-          "credit_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "minItems": 1
-          }
-        },
-        "type": "object",
-        "required": [
-          "credit_ids"
-        ],
-        "title": "CreditClaimRequest"
-      },
       "CreditClaimReview": {
         "properties": {
           "id": {
@@ -39577,6 +39550,38 @@
         ],
         "title": "CreditedAlias"
       },
+      "CreditedNameOwnerDetail": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "build_count": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "avatar_url",
+          "build_count",
+          "name"
+        ],
+        "title": "CreditedNameOwnerDetail"
+      },
       "CreditedNameSummary": {
         "properties": {
           "id": {
@@ -39598,6 +39603,12 @@
                 "type": "null"
               }
             ]
+          },
+          "owners": {
+            "items": {
+              "$ref": "#/components/schemas/CreditedNameOwnerDetail"
+            },
+            "type": "array"
           },
           "unlinked_credits": {
             "items": {
@@ -39621,6 +39632,7 @@
           "account_id",
           "id",
           "name",
+          "owners",
           "stats",
           "unlinked_credits",
           "viewer"

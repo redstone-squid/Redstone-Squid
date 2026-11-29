@@ -18,6 +18,7 @@ from squid.core.accounts.domain import (
     CreatorProfile,
     CreatorProfileRecord,
     CreditedAlias,
+    CreditedNameOwner,
     CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
@@ -26,6 +27,7 @@ from squid.core.accounts.domain import (
     LinkReservation,
     PrivacyNoticeReceipt,
     ProfileUpdate,
+    PublicCreatorProfile,
     UnlinkedCredit,
     fold_creator_name,
 )
@@ -565,11 +567,21 @@ class AccountRepository:
             .order_by(BuildCredit.build_id.desc(), BuildCredit.position)
         )
         visible_owners: set[uuid.UUID | None] = set()
+        builds_by_owner: dict[uuid.UUID, set[int]] = {}
         unlinked: list[UnlinkedCredit] = []
         for credit_id, build_id, role, owner, public_id in rows:
             visible_owners.add(public_id)
+            if public_id is not None:
+                builds_by_owner.setdefault(public_id, set()).add(build_id)
             if owner is None:
                 unlinked.append(UnlinkedCredit(credit_id, build_id, role))
+        named: list[CreditedNameOwner] = []
+        # A name rarely has more than one or two owners, so loading each profile is cheap.
+        for public_id, builds in sorted(builds_by_owner.items(), key=lambda item: (-len(item[1]), str(item[0]))):
+            record = await self.get_creator_profile_record(public_id)
+            profile = None if record is None else PublicCreatorProfile.from_record(record)
+            if profile is not None and profile.name is not None:
+                named.append(CreditedNameOwner(public_id, profile.name, profile.avatar_url, len(builds)))
         pending: frozenset[uuid.UUID] = frozenset()
         if viewer_account_id is not None:
             claims = await session.scalars(
@@ -582,7 +594,7 @@ class AccountRepository:
             pending = frozenset(uuid.UUID(key) for selected in claims for key in selected)
         # One owner shared by every credit; a None among them means some credit has no visible owner.
         account = next(iter(visible_owners)) if len(visible_owners) == 1 else None
-        return CreditedNameOwnership(account, tuple(unlinked), pending)
+        return CreditedNameOwnership(account, tuple(named), tuple(unlinked), pending)
 
     async def account_id_for_public_id(self, public_id: uuid.UUID) -> int | None:
         """Return the account a public ID names, following merge redirects."""
@@ -681,10 +693,12 @@ class AccountRepository:
         )
         return {position: public_id for position, public_id in rows}
 
-    async def request_claim(
-        self, *, name: str, account_id: int, credit_ids: Collection[uuid.UUID] | None = None
-    ) -> AliasClaim:
-        """Snapshot the published credits being claimed. Later builds never join a request."""
+    async def request_claim(self, *, name: str, account_id: int) -> AliasClaim:
+        """Snapshot the published credits under a name that the account doesn't own yet.
+
+        Credits other accounts own are included; the reviewer decides which to approve. Later
+        builds never join a request.
+        """
         session = self._session()
         alias = await session.scalar(
             select(CreatorAlias).where(CreatorAlias.normalized_name == fold_creator_name(name)).with_for_update()
@@ -698,16 +712,18 @@ class AccountRepository:
             .outerjoin(
                 owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position)
             )
-            .where(BuildCredit.alias_id == alias.id, Build.submission_status == BuildStatus.APPROVED)
+            .where(
+                BuildCredit.alias_id == alias.id,
+                Build.submission_status == BuildStatus.APPROVED,
+                owners.c.account_id.is_distinct_from(account_id),
+            )
         )
-        if credit_ids is not None:
-            query = query.where(BuildCredit.id.in_(credit_ids))
         selected = {
             str(row.id): ClaimedCredit(build_id=row.build_id, account_id=row.account_id)
             for row in await session.execute(query)
         }
-        if not selected or (credit_ids is not None and set(map(str, credit_ids)) != selected.keys()):
-            msg = "Select published credits under this name."
+        if not selected:
+            msg = "No published credits under this name are left to claim."
             raise ValidationError(msg)
         existing = await session.scalar(
             select(AliasClaim).where(

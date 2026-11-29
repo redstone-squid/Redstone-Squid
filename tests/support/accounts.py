@@ -353,7 +353,7 @@ class FakeAccountRepository:
             and claim.status is ClaimStatus.PENDING
             for key in claim.selected_credits
         )
-        return CreditedNameOwnership(None, (), pending)
+        return CreditedNameOwnership(None, (), (), pending)
 
     async def get_alias_by_name(self, name: str) -> CreatorAlias | None:
         return next(
@@ -371,9 +371,7 @@ class FakeAccountRepository:
         held = (alias.name for alias in self.aliases.values() if alias.account_id == account_id)
         return tuple(sorted(held, key=fold_creator_name))
 
-    async def request_claim(
-        self, *, name: str, account_id: int, credit_ids: Collection[UUID] | None = None
-    ) -> AliasClaim:
+    async def request_claim(self, *, name: str, account_id: int) -> AliasClaim:
         alias = await self.get_alias_by_name(name)
         assert alias is not None
         claim = AliasClaim(

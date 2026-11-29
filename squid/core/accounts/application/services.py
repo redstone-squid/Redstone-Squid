@@ -704,10 +704,8 @@ class AccountService:
                 await uow.commit()
                 return result
 
-    async def request_alias_claim(
-        self, name: str, *, context: ActingContext, credit_ids: Collection[UUID] | None = None
-    ) -> AliasClaim:
-        """Open a staff-reviewed request to be credited under a creator name."""
+    async def request_alias_claim(self, name: str, *, context: ActingContext) -> AliasClaim:
+        """Open a staff-reviewed request for the published credits under a name that the caller doesn't own."""
         account_id = context.effective.require_account_id()
         with context.scope():
             async with (
@@ -718,7 +716,7 @@ class AccountService:
                 if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
                     raise AccountNotFoundError(account_id)
                 try:
-                    result = await uow.accounts.request_claim(name=name, account_id=account.id, credit_ids=credit_ids)
+                    result = await uow.accounts.request_claim(name=name, account_id=account.id)
                 except AliasAlreadyClaimedError as conflict:
                     raise await self._name_the_holder(uow, conflict) from None
                 await uow.commit()

@@ -37,7 +37,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, DoorBuild, ExtenderBuild, OtherBuild
-from squid.core.errors import InvalidStateError
+from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.settings.models import ServerSetting
@@ -460,11 +460,9 @@ async def test_approval_and_claims_attribute_only_selected_credits(
     approved = await transact(factory, lambda uow: uow.builds.get_by_id(first.id))
     assert approved is not None
     assert approved.credits[0].account_id == public_id
-    key = approved.credits[0].credit_id
-    assert key is not None
     claim = await transact(
         factory,
-        lambda uow: uow.accounts.request_claim(name="Shared", account_id=account_id, credit_ids=[key]),
+        lambda uow: uow.accounts.request_claim(name="Shared", account_id=account_id),
         commit=True,
     )
     second = _make_build(BuildCategory.UTILITY, account_id)
@@ -541,7 +539,10 @@ async def test_creator_stats_rank_collaborators_by_shared_builds(
 async def test_credit_ownership_names_the_sole_owner_once_every_credit_is_claimed(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """A name with an unowned credit has no owner to redirect to until a claim covers it."""
+    """A name with an unowned credit has no owner to redirect to until a claim covers it.
+
+    A claim covers only credits the claimant does not already own.
+    """
     account_id = await _seed_catalogue(migrated_session_factory)
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
     async with migrated_session_factory.begin() as session:
@@ -567,11 +568,12 @@ async def test_credit_ownership_names_the_sole_owner_once_every_credit_is_claime
         assert alias is not None
         ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=creator_id)
         assert ownership.account_id is None
+        assert [(owner.account_id, owner.build_count) for owner in ownership.owners] == [(public_id, 1)]
         assert [credit.credit_id for credit in ownership.unlinked] == [credit_id]
         assert ownership.pending_credit_ids == frozenset()
     claim = await transact(
         factory,
-        lambda uow: uow.accounts.request_claim(name="Solo", account_id=creator_id, credit_ids=[credit_id]),
+        lambda uow: uow.accounts.request_claim(name="Solo", account_id=creator_id),
         commit=True,
     )
     async with factory() as uow:
@@ -588,7 +590,10 @@ async def test_credit_ownership_names_the_sole_owner_once_every_credit_is_claime
     async with factory() as uow:
         claimed = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
     assert claimed.account_id == public_id
+    assert [(owner.account_id, owner.name, owner.build_count) for owner in claimed.owners] == [(public_id, "Solo", 2)]
     assert claimed.unlinked == ()
+    with pytest.raises(ValidationError):
+        await transact(factory, lambda uow: uow.accounts.request_claim(name="Solo", account_id=creator_id))
 
 
 async def test_alias_resolves_to_canonical_display_name(

@@ -206,11 +206,23 @@ class UnlinkedCredit:
 
 
 @dataclass(frozen=True, slots=True)
+class CreditedNameOwner:
+    """A visible creator owning some of the credits under a name."""
+
+    account_id: UUID
+    name: str
+    avatar_url: str | None
+    build_count: int
+
+
+@dataclass(frozen=True, slots=True)
 class CreditedNameOwnership:
     """Who the published credits under one creator name belong to."""
 
     account_id: UUID | None
     """The public account owning every credit, or None when any credit has no visible owner."""
+    owners: tuple[CreditedNameOwner, ...]
+    """Visible owners, most builds first. Hidden profiles are left out."""
     unlinked: tuple[UnlinkedCredit, ...]
     """Credits without any owner, newest build first."""
     pending_credit_ids: frozenset[UUID]

@@ -25,10 +25,6 @@ class CreatorAliasDetail(BaseModel):
         return cls(id=alias.id, name=alias.name)
 
 
-class CreditClaimRequest(BaseModel):
-    credit_ids: list[UUID] = Field(min_length=1)
-
-
 class CreditClaimApproval(BaseModel):
     credit_ids: list[UUID] = Field(min_length=1)
     reassign: bool = False

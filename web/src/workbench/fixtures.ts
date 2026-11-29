@@ -385,6 +385,7 @@ export function creatorFixtures() {
     name: "CircuitSage",
     stats,
     account_id: null,
+    owners: [],
     unlinked_credits: builds.map((build) => ({
       credit_id: build.credits[0]?.credit_id ?? "",
       role: "creator",

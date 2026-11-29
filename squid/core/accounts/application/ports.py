@@ -180,9 +180,7 @@ class AccountRepository(Protocol):
 
     async def credit_owners(self, build_id: int) -> dict[int, UUID]: ...
 
-    async def request_claim(
-        self, *, name: str, account_id: int, credit_ids: Collection[UUID] | None = None
-    ) -> AliasClaim: ...
+    async def request_claim(self, *, name: str, account_id: int) -> AliasClaim: ...
 
     async def claim_page(
         self, *, account_id: int | None, selector: PageSelector, page_size: int

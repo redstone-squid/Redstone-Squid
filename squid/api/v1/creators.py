@@ -18,7 +18,6 @@ from squid.api.v1.schemas.creators import (
     CreatorAliasDetail,
     CreditClaimApproval,
     CreditClaimDetail,
-    CreditClaimRequest,
     CreditClaimReview,
 )
 from squid.core.accounts.errors import CreatorAliasNotFoundError
@@ -83,6 +82,16 @@ class UnlinkedCreditDetail:
 
 
 @dataclass(frozen=True, slots=True)
+class CreditedNameOwnerDetail:
+    """A creator owning some credits under the name, with how many builds those cover."""
+
+    account_id: UUID
+    name: str
+    avatar_url: str | None
+    build_count: int
+
+
+@dataclass(frozen=True, slots=True)
 class CreditedNameViewer:
     pending_credit_ids: tuple[UUID, ...]
     """Credits under this name that the viewer's pending claims cover."""
@@ -95,6 +104,8 @@ class CreditedNameSummary:
     stats: CreatorStats
     account_id: UUID | None
     """The visible account owning every credit under the name; its profile replaces this page."""
+    owners: tuple[CreditedNameOwnerDetail, ...]
+    """Visible creators owning some credits under the name, most builds first."""
     unlinked_credits: tuple[UnlinkedCreditDetail, ...]
     """Credits without an owner, newest build first."""
     viewer: CreditedNameViewer | None
@@ -132,6 +143,10 @@ async def creator_name_summary(
         stats,
         ownership.account_id,
         tuple(
+            CreditedNameOwnerDetail(owner.account_id, owner.name, owner.avatar_url, owner.build_count)
+            for owner in ownership.owners
+        ),
+        tuple(
             UnlinkedCreditDetail(credit.credit_id, credit.role, builds[credit.build_id])
             for credit in ownership.unlinked
             if credit.build_id in builds
@@ -152,17 +167,19 @@ async def creator_name_summary(
 )
 async def claim_credits(
     alias_id: FromPath[int],
-    data: JSONBody[CreditClaimRequest],
     accounts: Accounts,
     caller: CurrentCaller,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> CreditClaimDetail:
-    """Request attribution for selected published credits under this name."""
+    """Request attribution for every published credit under this name that the caller doesn't own.
+
+    A moderator reviews the request and may approve only some of its credits.
+    """
     name = await accounts.get_creator_alias(alias_id, context=caller.context())
     if name is None:
         raise CreatorAliasNotFoundError(alias_id)
-    claim = await accounts.request_alias_claim(name.name, context=caller.context(), credit_ids=data.credit_ids)
+    claim = await accounts.request_alias_claim(name.name, context=caller.context())
     return CreditClaimDetail.from_claim(claim)
 
 

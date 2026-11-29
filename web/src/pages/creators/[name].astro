@@ -51,7 +51,6 @@ if (Astro.request.method === "POST") {
         client,
         headers,
         path: { alias_id: summary.id },
-        body: { credit_ids: credits },
       }),
     );
     return Astro.redirect(localizePath(path), 303);

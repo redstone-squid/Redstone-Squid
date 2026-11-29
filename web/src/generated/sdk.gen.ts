@@ -3996,7 +3996,9 @@ export const creatorNameSummary = <ThrowOnError extends boolean = false>(options
 /**
  * ClaimCredits
  *
- * Request attribution for selected published credits under this name.
+ * Request attribution for every published credit under this name that the caller doesn't own.
+ *
+ * A moderator reviews the request and may approve only some of its credits.
  */
 export const creatorCreditClaim = <ThrowOnError extends boolean = false>(options: Options<CreatorCreditClaimData, ThrowOnError>): RequestResult<CreatorCreditClaimResponses, CreatorCreditClaimErrors, ThrowOnError> => (options.client ?? client).post<CreatorCreditClaimResponses, CreatorCreditClaimErrors, ThrowOnError>({
     security: [
@@ -4013,11 +4015,7 @@ export const creatorCreditClaim = <ThrowOnError extends boolean = false>(options
         }
     ],
     url: '/v1/creator-aliases/{alias_id}/claims',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
+    ...options
 });
 
 /**

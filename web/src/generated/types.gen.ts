@@ -814,13 +814,6 @@ export type CreditClaimDetail = {
 };
 
 /**
- * CreditClaimRequest
- */
-export type CreditClaimRequest = {
-    credit_ids: Array<string>;
-};
-
-/**
  * CreditClaimReview
  */
 export type CreditClaimReview = {
@@ -862,6 +855,16 @@ export type CreditedAlias = {
 };
 
 /**
+ * CreditedNameOwnerDetail
+ */
+export type CreditedNameOwnerDetail = {
+    account_id: string;
+    name: string;
+    avatar_url: string | null;
+    build_count: number;
+};
+
+/**
  * CreditedNameSummary
  */
 export type CreditedNameSummary = {
@@ -869,6 +872,7 @@ export type CreditedNameSummary = {
     name: string;
     stats: CreatorStats;
     account_id: string | null;
+    owners: Array<CreditedNameOwnerDetail>;
     unlinked_credits: Array<UnlinkedCreditDetail>;
     viewer: CreditedNameViewer | null;
 };
@@ -15311,7 +15315,7 @@ export type CreatorNameSummaryResponses = {
 export type CreatorNameSummaryResponse = CreatorNameSummaryResponses[keyof CreatorNameSummaryResponses];
 
 export type CreatorCreditClaimData = {
-    body: CreditClaimRequest;
+    body?: never;
     headers?: {
         /**
          * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
