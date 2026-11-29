@@ -1,6 +1,6 @@
 <script lang="ts">
   import type {
-    PublicRecordSummary,
+    CategoryRecord,
     RecordCategorySummary,
     RecordCriterion,
   } from "@/generated/types.gen";
@@ -12,7 +12,7 @@
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
   import BuildMention from "./BuildMention.svelte";
-  import { holderBuild, recordHref, recordMeasurements, tableLabels } from "./presentation";
+  import { recordHref, recordMeasurements, tableLabels } from "./presentation";
   import { CRITERION_COLUMNS } from "./records-route";
 
   /**
@@ -29,7 +29,7 @@
 
   const recordFor = (category: RecordCategorySummary, criterion: string) =>
     category.records.find((record) => record.criterion === criterion);
-  const value = (record: PublicRecordSummary | undefined) =>
+  const value = (record: CategoryRecord | undefined) =>
     record === undefined ? null : (recordMeasurements(record)[0]?.value ?? null);
 
   const columns = $derived<DataTableColumn<RecordCategorySummary>[]>([
@@ -72,7 +72,7 @@
             >{value(record) ?? recordCriterionLabel(record.criterion)}</Link
           >
           {#each record.holders as holder (holder.build_id)}
-            <BuildMention build={holderBuild(holder)} />
+            <BuildMention build={{ ...holder, id: holder.build_id }} />
           {:else}
             <Text as="span" size="sm" tone="muted">{m.recordNoneYet()}</Text>
           {/each}

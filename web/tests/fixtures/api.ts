@@ -267,6 +267,14 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
   const kind = url.searchParams.get("build_kind");
   const size = url.searchParams.get("door_size");
   const [door, extender] = records;
+  const cell = (record: typeof door) => ({
+    ...record,
+    metrics: record.metrics ?? {},
+    holders: record.holders.map((holder) => ({
+      ...holder,
+      author_name: holder.author_name ?? null,
+    })),
+  });
   const category =
     kind === "extender"
       ? {
@@ -274,14 +282,14 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
           category_key: extender.category_key,
           catalogue_name: fixtureName("Piston extender"),
           changed_at: frozenDate,
-          records: [extender],
+          records: [cell(extender)],
         }
       : {
           build_kind: door.build_kind,
           category_key: door.category_key,
           catalogue_name: fixtureName("5×5 seamless door", "Observerless Directional"),
           changed_at: frozenDate,
-          records: [door],
+          records: [cell(door)],
         };
   const items = kind === "door" && size !== null && size !== "5x5" ? [] : [category];
   return {

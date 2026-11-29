@@ -115,6 +115,21 @@ class PublicBuildCredit:
 
 
 @dataclass(frozen=True, slots=True)
+class PublicBuildMention:
+    """The linked label and preview for a public build."""
+
+    build_id: int
+    catalogue_name: CatalogueName
+    author_name: str | None
+    preview: PublicBuildPreview | None
+    ai_generated: bool = False
+
+    @classmethod
+    def from_summary(cls, build: PublicBuildSummary) -> PublicBuildMention:
+        return cls(build.id, build.catalogue_name, build.author_name, build.preview, build.ai_generated)
+
+
+@dataclass(frozen=True, slots=True)
 class PublicBuildSummary:
     """Build fields exposed by public catalogue queries.
 
@@ -225,6 +240,8 @@ class BuildQueryRepository(Protocol):
     async def get_by_id(self, build_id: int) -> Build | None: ...
 
     async def get_many(self, build_ids: Sequence[int]) -> list[Build]: ...
+
+    async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]: ...
 
     async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]: ...
 
@@ -364,6 +381,13 @@ class BuildQueryService:
             async with self._uow_factory() as uow:
                 rows = await uow.builds.get_many(build_ids)
             return list(await visible_builds(rows, context, self._permissions))
+
+    async def get_public_mentions(
+        self, build_ids: Sequence[int], *, context: ActingContext
+    ) -> Sequence[PublicBuildMention]:
+        with context.scope():
+            async with self._uow_factory() as uow:
+                return await uow.builds.get_public_mentions(build_ids)
 
     async def get_public_summaries(
         self, build_ids: Sequence[int], *, context: ActingContext

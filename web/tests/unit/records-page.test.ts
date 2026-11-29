@@ -29,7 +29,7 @@ describe("records page", () => {
       category_key: "door:door|3x3|t[]|Door:r[]:p[]",
       catalogue_name: { formal: { first_line: "3×3 door", second_line: null }, inline: "3×3 door" },
       changed_at: record.computed_at,
-      records: [{ ...record, criterion: "fastest" }],
+      records: [{ ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] }],
     };
     render(RecordCategoryTable, {
       categories: [category],

@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Protocol
 
 from squid.core.actors import ActingContext
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery
@@ -109,6 +109,12 @@ class PublicBuildSummaryReader(Protocol):
     async def get_public_summaries(
         self, build_ids: Sequence[int], *, context: ActingContext
     ) -> Sequence[PublicBuildSummary]: ...
+
+
+class RecordBuildReader(PublicBuildSummaryReader, Protocol):
+    async def get_public_mentions(
+        self, build_ids: Sequence[int], *, context: ActingContext
+    ) -> Sequence[PublicBuildMention]: ...
 
 
 class RecordRunRepository(Protocol):

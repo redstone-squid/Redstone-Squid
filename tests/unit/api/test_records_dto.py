@@ -93,7 +93,7 @@ _RECORD_JSON = {
 
 
 async def test_record_categories_serialize_names_records_and_choices() -> None:
-    category = RecordCategorySummary.of((PublicRecordSummary.with_builds(_RECORD, {42: _holder()}),))
+    category = RecordCategorySummary.of((_RECORD,), {})
     choices = RecordCategoryChoices(
         kinds={BuildKind.DOOR: 3}, criteria=(RecordCriterion.FASTEST,), door_sizes=(DoorSizeCount("2x3", 1),)
     )

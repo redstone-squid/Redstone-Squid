@@ -6568,19 +6568,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -6928,19 +6928,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
-                "deprecated": false
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -37126,6 +37126,40 @@
         ],
         "title": "CategoryFormResponse"
       },
+      "CategoryRecord": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordMetric"
+            },
+            "type": "object"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildMention"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "criterion",
+          "holders",
+          "metrics",
+          "record_id"
+        ],
+        "title": "CategoryRecord"
+      },
       "ChallengeApprovalRequest": {
         "properties": {
           "user_code": {
@@ -44602,6 +44636,48 @@
         ],
         "title": "PublicBuildDimensions"
       },
+      "PublicBuildMention": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "author_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicBuildPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_generated": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "author_name",
+          "build_id",
+          "catalogue_name",
+          "preview"
+        ],
+        "title": "PublicBuildMention"
+      },
       "PublicBuildPreview": {
         "properties": {
           "kind": {
@@ -46319,7 +46395,7 @@
           },
           "records": {
             "items": {
-              "$ref": "#/components/schemas/PublicRecordSummary"
+              "$ref": "#/components/schemas/CategoryRecord"
             },
             "type": "array"
           },

@@ -53,9 +53,9 @@ from squid.core.records.application.models import (
     ScopedCategory,
 )
 from squid.core.records.application.ports import (
-    PublicBuildSummaryReader,
     PublicRecordUnitOfWork,
     RecomputeLease,
+    RecordBuildReader,
     RecordUnitOfWork,
     StoredRecord,
 )
@@ -683,9 +683,7 @@ class RecordService:
 class PublicRecordQueryService:
     """Combine records with their holders' public build summaries."""
 
-    def __init__(
-        self, builds: PublicBuildSummaryReader, *, uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork]
-    ) -> None:
+    def __init__(self, builds: RecordBuildReader, *, uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork]) -> None:
         self._uow_factory = uow_factory
         self._builds = builds
 
@@ -736,10 +734,12 @@ class PublicRecordQueryService:
                 build_id for records in page.items for record in records for build_id in record.holder_build_ids
             )
         )
-        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
+        mentions = {
+            mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids, context=context)
+        }
         items = tuple(
             replace(
-                RecordCategorySummary.of(tuple(PublicRecordSummary.with_builds(record, builds) for record in records)),
+                RecordCategorySummary.of(records, mentions),
                 range_query_id=_covering_range(ranges, records[0]),
             )
             for records in page.items

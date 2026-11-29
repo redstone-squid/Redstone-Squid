@@ -7,7 +7,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Self
 
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -333,6 +333,15 @@ class PublicRecordSummary(PublishedRecordResult):
 
 
 @dataclass(frozen=True, slots=True)
+class CategoryRecord:
+    record_id: int
+    catalogue_name: CatalogueName
+    criterion: RecordCriterion
+    metrics: Mapping[str, RecordMetric]
+    holders: tuple[PublicBuildMention, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RecordCategorySummary:
     """A category's current records in one version scope, one per criterion.
 
@@ -345,18 +354,27 @@ class RecordCategorySummary:
     category_key: str
     catalogue_name: CatalogueName
     changed_at: datetime
-    records: tuple[PublicRecordSummary, ...]
+    records: tuple[CategoryRecord, ...]
     range_query_id: int | None = None
 
     @classmethod
-    def of(cls, records: tuple[PublicRecordSummary, ...]) -> Self:
+    def of(cls, records: tuple[PublishedRecordResult, ...], mentions: Mapping[int, PublicBuildMention]) -> Self:
         first = records[0]
         return cls(
             build_kind=first.build_kind,
             category_key=first.category_key,
             catalogue_name=first.catalogue_name.without_criterion(first.criterion),
             changed_at=max(record.computed_at for record in records),
-            records=records,
+            records=tuple(
+                CategoryRecord(
+                    record.record_id,
+                    record.catalogue_name,
+                    record.criterion,
+                    record.metrics,
+                    tuple(mentions[id] for id in record.holder_build_ids if id in mentions),
+                )
+                for record in records
+            ),
         )
 
 

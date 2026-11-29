@@ -503,6 +503,19 @@ export type CategoryFormResponse = {
 };
 
 /**
+ * CategoryRecord
+ */
+export type CategoryRecord = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    criterion: RecordCriterion;
+    metrics: {
+        [key: string]: RecordMetric;
+    };
+    holders: Array<PublicBuildMention>;
+};
+
+/**
  * ChallengeApprovalRequest
  */
 export type ChallengeApprovalRequest = {
@@ -2666,6 +2679,17 @@ export type PublicBuildDimensions = {
 };
 
 /**
+ * PublicBuildMention
+ */
+export type PublicBuildMention = {
+    build_id: number;
+    catalogue_name: CatalogueName;
+    author_name: string | null;
+    preview: PublicBuildPreview | null;
+    ai_generated?: boolean;
+};
+
+/**
  * PublicBuildPreview
  */
 export type PublicBuildPreview = {
@@ -3060,7 +3084,7 @@ export type RecordCategorySummary = {
     category_key: string;
     catalogue_name: CatalogueName;
     changed_at: string;
-    records: Array<PublicRecordSummary>;
+    records: Array<CategoryRecord>;
     range_query_id?: number | null;
 };
 

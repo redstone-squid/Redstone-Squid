@@ -10,7 +10,12 @@ import anyio
 import pytest
 
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
-from squid.core.builds.application.queries import PublicBuildDimensions, PublicBuildStatus, PublicBuildSummary
+from squid.core.builds.application.queries import (
+    PublicBuildDimensions,
+    PublicBuildMention,
+    PublicBuildStatus,
+    PublicBuildSummary,
+)
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter, ExpansionTiming
 from squid.core.builds.domain.expansion_evaluation import PointStatus
@@ -295,6 +300,14 @@ class FakePublicBuilds:
     def __init__(self, summaries: Sequence[PublicBuildSummary]) -> None:
         self.summaries = {summary.id: summary for summary in summaries}
         self.requests: list[tuple[int, ...]] = []
+
+    async def get_public_mentions(
+        self, build_ids: Sequence[int], *, context: ActingContext
+    ) -> Sequence[PublicBuildMention]:
+        return tuple(
+            PublicBuildMention.from_summary(build)
+            for build in await self.get_public_summaries(build_ids, context=context)
+        )
 
     async def get_public_summaries(
         self, build_ids: Sequence[int], *, context: ActingContext
@@ -723,7 +736,7 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
     (category,) = page.items
     assert category.catalogue_name.inline == "2x3 door"
     assert category.range_query_id == 4
-    assert [record.result_id for record in category.records] == [7, 8]
+    assert [record.record_id for record in category.records] == [2222, 2223]
     assert category.changed_at == datetime(2026, 9, 1, tzinfo=UTC)
     assert [holder.build_id for holder in category.records[0].holders] == [41]
 

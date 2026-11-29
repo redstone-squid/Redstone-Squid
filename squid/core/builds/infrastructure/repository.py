@@ -35,6 +35,7 @@ from squid.core.builds.application.queries import (
     CreatorRecord,
     CreatorStats,
     CreatorYear,
+    PublicBuildMention,
     PublicBuildPreview,
     PublicBuildSummary,
     PublicBuildTag,
@@ -236,8 +237,20 @@ class BuildRepository:
         submitter identities, source messages, moderation notes, embeddings, or attachment
         evidence, so those aggregate-only facts never cross this read boundary.
         """
+        by_id = await self._public_display_summaries(build_ids)
+        for build_id, holdings in (await self._loader.records(self._session(), tuple(by_id))).items():
+            by_id[build_id] = replace(
+                by_id[build_id], record_summary=BuildRecordSummary(len(holdings.held), len(holdings.former))
+            )
+        return tuple(by_id[build_id] for build_id in build_ids if build_id in by_id)
+
+    async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
+        by_id = await self._public_display_summaries(build_ids)
+        return tuple(PublicBuildMention.from_summary(by_id[id]) for id in build_ids if id in by_id)
+
+    async def _public_display_summaries(self, build_ids: Sequence[int]) -> dict[int, PublicBuildSummary]:
         if not build_ids:
-            return ()
+            return {}
         # Core tables keep the joins explicit: subtype ORM columns resolve to their own table, so an ORM
         # projection would still have to name each table to outer-join it rather than cross-join it.
         builds = Build.__table__
@@ -284,7 +297,7 @@ class BuildRepository:
         )
         public_ids = tuple(row["id"] for row in rows)
         if not public_ids:
-            return ()
+            return {}
 
         credits: dict[int, list[Credit]] = defaultdict(list)
         for credit, _, public_account_id in await session.execute(BuildLoader.credit_rows(public_ids)):
@@ -360,7 +373,7 @@ class BuildRepository:
                 title_tags[assignment.build_id][tag_row.restriction_type].append(tag_row.display_name)
 
         previews = await self._loader.retained_previews(session, public_ids)
-        by_id = {
+        return {
             row["id"]: _public_summary_from_selected_row(
                 cast(Mapping[str, Any], row),
                 retained_preview=previews.get(row["id"]),
@@ -372,11 +385,6 @@ class BuildRepository:
             )
             for row in rows
         }
-        for build_id, holdings in (await self._loader.records(session, public_ids)).items():
-            by_id[build_id] = replace(
-                by_id[build_id], record_summary=BuildRecordSummary(len(holdings.held), len(holdings.former))
-            )
-        return tuple(by_id[build_id] for build_id in build_ids if build_id in by_id)
 
     async def get_by_source_submission_draft_id(self, draft_id: uuid.UUID) -> Build | None:
         """Load the build already created from a synchronized submission draft."""
