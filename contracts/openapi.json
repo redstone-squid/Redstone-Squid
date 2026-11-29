@@ -40228,6 +40228,26 @@
         ],
         "title": "DoorExpansionSource"
       },
+      "DoorOpeningSize": {
+        "properties": {
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "depth": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "depth",
+          "height",
+          "width"
+        ],
+        "title": "DoorOpeningSize"
+      },
       "DoorPatch": {
         "properties": {
           "expansion": {
@@ -47956,6 +47976,16 @@
               "$ref": "#/components/schemas/CategoryRecord"
             },
             "type": "array"
+          },
+          "door_opening": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorOpeningSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "range_query_id": {
             "oneOf": [

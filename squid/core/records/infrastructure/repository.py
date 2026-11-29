@@ -52,6 +52,7 @@ from squid.core.records.application.models import (
     CategoryCandidates,
     ComputationBatch,
     ComputedRecordResult,
+    DoorOpeningSize,
     DoorSizeCount,
     GroupedRecordResult,
     PriorPublication,
@@ -922,11 +923,16 @@ class PostgresRecordRepository:
             else categories.selected_columns.changed_at.desc()
         )
         offset = selector.offset or 0
-        keys = list(
-            await session.scalars(
-                categories.order_by(order, PublishedCategory.category_key).offset(offset).limit(page_size)
-            )
+        page_rows = await session.execute(
+            categories.order_by(order, PublishedCategory.category_key).offset(offset).limit(page_size)
         )
+        openings = {
+            key: DoorOpeningSize(width, height, depth)
+            if width is not None and height is not None and depth is not None
+            else None
+            for key, _, width, height, depth, *_ in page_rows
+        }
+        keys = list(openings)
         listing = self._published_statement(include_evidence=False).where(Record.category_key.in_(keys))
         rows = (
             await session.execute(await self._filtered(listing, replace(filters, door_opening=ANY_DOOR_OPENING)))
@@ -935,7 +941,9 @@ class PostgresRecordRepository:
         records = await self._published(rows, include_evidence=False)
         for record, (_, definition, _) in zip(records, rows, strict=True):
             category_name = definition.name_for_category(record.category_key, record.criterion, omit_criterion=True)
-            by_key[record.category_key].append(GroupedRecordResult.of(record, category_name))
+            by_key[record.category_key].append(
+                GroupedRecordResult.of(record, category_name, door_opening=openings[record.category_key])
+            )
         criteria = list(RecordCriterion)
         items = tuple(
             tuple(sorted(by_key[key], key=lambda record: criteria.index(record.criterion)))

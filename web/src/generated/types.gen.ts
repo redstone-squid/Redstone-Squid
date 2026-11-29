@@ -1013,6 +1013,15 @@ export type DoorExpansionSource = {
 };
 
 /**
+ * DoorOpeningSize
+ */
+export type DoorOpeningSize = {
+    width: number;
+    height: number;
+    depth: number;
+};
+
+/**
  * DoorPatch
  */
 export type DoorPatch = {
@@ -3099,6 +3108,7 @@ export type RecordCategorySummary = {
     catalogue_name: CatalogueName;
     changed_at: string;
     records: Array<CategoryRecord>;
+    door_opening?: DoorOpeningSize | null;
     range_query_id?: number | null;
 };
 

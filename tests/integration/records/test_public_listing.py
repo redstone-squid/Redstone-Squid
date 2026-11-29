@@ -16,7 +16,9 @@ from squid.core.i18n import localization_for
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
+    DoorOpeningSize,
     DoorSizeCount,
+    GroupedRecordResult,
     RecordHolderChangeKind,
     RecordListFilters,
     RecordListSort,
@@ -139,6 +141,8 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         three = replace(all_time, door_opening=DoorOpeningFilter(min_width=3, max_width=3, max_height=3))
         (sized,) = (await records.list_record_categories(filters=three, page_size=5)).items
         assert sized[0].category_key.startswith("door:door|3x3|")
+        assert isinstance(sized[0], GroupedRecordResult)
+        assert sized[0].door_opening == DoorOpeningSize(3, 3, 1)
         choices = await records.record_category_choices(filters=three)
         assert choices.kinds == {BuildKind.DOOR: 2}
         assert choices.door_sizes == (DoorSizeCount(2, 2, 1, 1), DoorSizeCount(3, 3, 1, 1))

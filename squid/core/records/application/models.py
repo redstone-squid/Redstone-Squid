@@ -240,6 +240,15 @@ class TagCount:
 
 
 @dataclass(frozen=True, slots=True)
+class DoorOpeningSize:
+    """A door opening in blocks; a flat opening is 1 deep."""
+
+    width: int
+    height: int
+    depth: int
+
+
+@dataclass(frozen=True, slots=True)
 class DoorSizeCount:
     """How many listed categories have one door opening."""
 
@@ -294,10 +303,13 @@ class PublishedRecordResult:
 @dataclass(frozen=True, slots=True)
 class GroupedRecordResult(PublishedRecordResult):
     category_name: CatalogueName = field(kw_only=True)
+    door_opening: DoorOpeningSize | None = field(kw_only=True, default=None)
 
     @classmethod
-    def of(cls, result: PublishedRecordResult, category_name: CatalogueName) -> Self:
-        return cls(**_init_fields(result), category_name=category_name)
+    def of(
+        cls, result: PublishedRecordResult, category_name: CatalogueName, *, door_opening: DoorOpeningSize | None
+    ) -> Self:
+        return cls(**_init_fields(result), category_name=category_name, door_opening=door_opening)
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,8 +341,8 @@ class RecordCategorySummary:
     """A category's current records in one version scope, one per criterion.
 
     `catalogue_name` is the records' name without its criterion term, and `changed_at` is
-    the latest `computed_at` among them. `range_query_id` names a registered door range
-    query whose widths include the category's opening.
+    the latest `computed_at` among them. `door_opening` is null for other build kinds.
+    `range_query_id` names a registered door range query whose widths include it.
     """
 
     build_kind: BuildKind
@@ -338,6 +350,7 @@ class RecordCategorySummary:
     catalogue_name: CatalogueName
     changed_at: datetime
     records: tuple[CategoryRecord, ...]
+    door_opening: DoorOpeningSize | None = None
     range_query_id: int | None = None
 
     @classmethod
@@ -350,6 +363,7 @@ class RecordCategorySummary:
             if isinstance(first, GroupedRecordResult)
             else first.catalogue_name.without_criterion(first.criterion),
             changed_at=max(record.computed_at for record in records),
+            door_opening=first.door_opening if isinstance(first, GroupedRecordResult) else None,
             records=tuple(
                 CategoryRecord(
                     record.record_id,
