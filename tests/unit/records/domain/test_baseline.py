@@ -2,9 +2,13 @@ from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import DoorBuild, UtilityBuild
 from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction, display_baseline
-from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, RulesTitleFormatter
+from squid.core.i18n import localization_for
 from squid.core.records.application.models import CategoryIdentity
 from squid.core.records.domain import BuildKind
+from squid.core.records.domain.models import MaterializationSource
+from squid.core.records.models import RecordDefinition
+from squid_i18n import localization_scope
 
 SLIMELESS = BaselineRestriction(21, "No Slime Blocks", "Slimeful", ("Slimeless",), ("Door",))
 
@@ -33,3 +37,34 @@ def test_record_baseline_uses_the_category_and_preserves_the_criterion() -> None
     with display_baseline.set(SLIMELESS):
         assert open_category.display_name(general, "fastest").inline == "Fastest Slimeful 3x3 Door"
         assert slimeless_category.display_name(restricted, "fastest") == general
+
+
+def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
+    door = DoorBuild(door_width=3, door_height=3, orientation="Door", submission_status=BuildStatus.APPROVED)
+    door.component_restrictions = ["No Slime Blocks", "No Observers"]
+    door.miscellaneous_restrictions = ["Workshop A"]
+    title = RulesTitleFormatter().format_record("smallest", format_build_category(door))
+    english = title.catalogue_name
+    definition = RecordDefinition(
+        record_id=1,
+        rules_revision_id=1,
+        materialization_source=MaterializationSource.EAGER,
+        first_line=english.formal.first_line,
+        inline_name=english.inline,
+        second_line=english.formal.second_line,
+        title_parts=title.parts(),
+    )
+    with localization_scope(localization_for("zh-CN")):
+        assert door.catalogue_name.formal.first_line == "3x3门"
+        assert definition.catalogue_name.inline.startswith("最小")
+        subtitle = definition.catalogue_name.formal.second_line
+        assert subtitle is not None
+        assert subtitle.endswith("Workshop A")
+        assert definition.source_name == english
+        with display_baseline.set(SLIMELESS):
+            key = CategoryIdentity(BuildKind.DOOR, "3x3", (21,)).key
+            assert definition.name_for_category(key, "smallest", omit_criterion=True) == door.catalogue_name
+            assert door.catalogue_name.inline == "无侦测器3x3门（Workshop A）"  # noqa: RUF001
+            door.component_restrictions = []
+            assert door.catalogue_name.inline == "使用黏液块3x3门（Workshop A）"  # noqa: RUF001
+    assert definition.catalogue_name == english

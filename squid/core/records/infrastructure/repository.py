@@ -54,6 +54,7 @@ from squid.core.records.application.models import (
     ComputationBatch,
     ComputedRecordResult,
     DoorSizeCount,
+    GroupedRecordResult,
     PriorPublication,
     PublishedRecordResult,
     RebuildSummary,
@@ -161,6 +162,7 @@ class _DefinitionWrite:
             "first_line": name.formal.first_line,
             "second_line": name.formal.second_line,
             "inline_name": name.inline,
+            "title_parts": self.title.parts(),
             "title_diagnostics": [diagnostic.as_dict() for diagnostic in self.title.diagnostics],
             "materialization_source": self.source,
         }
@@ -930,8 +932,10 @@ class PostgresRecordRepository:
             await session.execute(await self._filtered(listing, replace(filters, door_opening=ANY_DOOR_OPENING)))
         ).all()
         by_key: dict[str, list[PublishedRecordResult]] = defaultdict(list)
-        for record in await self._published(rows, include_evidence=False):
-            by_key[record.category_key].append(record)
+        records = await self._published(rows, include_evidence=False)
+        for record, (_, definition, _) in zip(records, rows, strict=True):
+            category_name = definition.name_for_category(record.category_key, record.criterion, omit_criterion=True)
+            by_key[record.category_key].append(GroupedRecordResult.of(record, category_name))
         criteria = list(RecordCriterion)
         items = tuple(
             tuple(sorted(by_key[key], key=lambda record: criteria.index(record.criterion)))
@@ -1512,6 +1516,7 @@ class PostgresRecordRepository:
             set_={
                 "title": statement.excluded.title,
                 "inline_name": statement.excluded.inline_name,
+                "title_parts": statement.excluded.title_parts,
                 "subtitle": statement.excluded.subtitle,
                 "title_diagnostics": statement.excluded.title_diagnostics,
                 "materialization_source": case(
@@ -1865,21 +1870,21 @@ async def _holders_of(session: AsyncSession, result_ids: Sequence[int]) -> dict[
     return {result_id: tuple(build_ids) for result_id, build_ids in holders.items()}
 
 
-def _ledger_states(record_id: int) -> Select[RecordLedgerEntry, str, BuildKind]:
+def _ledger_states(record_id: int) -> Select[RecordLedgerEntry, RecordDefinition, BuildKind]:
     return (
-        select(RecordLedgerEntry, RecordDefinition.inline_name, Record.build_kind)
+        select(RecordLedgerEntry, RecordDefinition, Record.build_kind)
         .join(RecordDefinition, RecordDefinition.id == RecordLedgerEntry.definition_id)
         .join(Record, Record.id == RecordLedgerEntry.record_id)
         .where(RecordLedgerEntry.record_id == record_id)
     )
 
 
-def _ledger_state(entry: RecordLedgerEntry, inline_name: str, kind: BuildKind) -> RecordLedgerState:
+def _ledger_state(entry: RecordLedgerEntry, definition: RecordDefinition, kind: BuildKind) -> RecordLedgerState:
     return RecordLedgerState(
         published_at=entry.published_at.to_stdlib(),
         retired=entry.retired,
         build_ids=tuple(cast(int, holder["build_id"]) for holder in entry.holders),
-        inline_name=inline_name,
+        inline_name=definition.catalogue_name.inline,
         metrics=holder_metrics(kind, cast(dict[str, object], entry.holders[0]["metric_snapshot"]))
         if entry.holders
         else {},

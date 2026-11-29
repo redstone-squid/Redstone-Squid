@@ -336,6 +336,15 @@ class PublishedRecordResult:
 
 
 @dataclass(frozen=True, slots=True)
+class GroupedRecordResult(PublishedRecordResult):
+    category_name: CatalogueName = field(kw_only=True)
+
+    @classmethod
+    def of(cls, result: PublishedRecordResult, category_name: CatalogueName) -> Self:
+        return cls(**_init_fields(result), category_name=category_name)
+
+
+@dataclass(frozen=True, slots=True)
 class PublicRecordSummary(PublishedRecordResult):
     """A current result in a public list, with summaries of its visible holders."""
 
@@ -381,7 +390,9 @@ class RecordCategorySummary:
         return cls(
             build_kind=first.build_kind,
             category_key=first.category_key,
-            catalogue_name=first.catalogue_name.without_criterion(first.criterion),
+            catalogue_name=first.category_name
+            if isinstance(first, GroupedRecordResult)
+            else first.catalogue_name.without_criterion(first.criterion),
             changed_at=max(record.computed_at for record in records),
             records=tuple(
                 CategoryRecord(

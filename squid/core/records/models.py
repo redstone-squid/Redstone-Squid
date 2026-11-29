@@ -45,7 +45,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relatio
 from whenever import Instant
 
 from squid.core.catalogue.domain.baseline import display_baseline
-from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, StoredTitleTerm
 from squid.core.persistence.base import Base
 from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
@@ -126,6 +126,7 @@ class RecordDefinition(Base, kw_only=True):
     first_line: Mapped[str] = mapped_column("title", Text, nullable=False)
     second_line: Mapped[str | None] = mapped_column("subtitle", Text, default=None)
     inline_name: Mapped[str] = mapped_column(Text, nullable=False)
+    title_parts: Mapped[list[StoredTitleTerm] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     title_diagnostics: Mapped[list[dict[str, str | list[str]]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb"), default_factory=list
     )
@@ -150,13 +151,32 @@ class RecordDefinition(Base, kw_only=True):
 
     @property
     def catalogue_name(self) -> CatalogueName:
+        if self.title_parts:
+            return FormattedTitle.from_parts(self.title_parts).render()
+        return self.source_name
+
+    @property
+    def source_name(self) -> CatalogueName:
         return CatalogueName(FormalHeading(self.first_line, self.second_line), self.inline_name)
 
     @property
     def display_name(self) -> CatalogueName:
-        if display_baseline.get() is not None and (identity := CategoryIdentity.from_key(self.category_key)):
-            return identity.display_name(self.catalogue_name, self.criterion)
-        return self.catalogue_name
+        if display_baseline.get() is None:
+            return self.catalogue_name
+        return self.name_for_category(self.category_key, self.criterion)
+
+    def name_for_category(self, key: str, criterion: str, *, omit_criterion: bool = False) -> CatalogueName:
+        baseline = display_baseline.get()
+        identity = CategoryIdentity.from_key(key) if baseline else None
+        if self.title_parts:
+            title = FormattedTitle.from_parts(self.title_parts)
+            if identity and baseline and baseline.applies(identity.kind):
+                return baseline.render(
+                    title, present=baseline.id in identity.restriction_ids, omit_criterion=omit_criterion
+                )
+            return title.render(omit_criterion=omit_criterion)
+        name = identity.display_name(self.source_name, criterion) if identity else self.source_name
+        return name.without_criterion(criterion) if omit_criterion else name
 
     @property
     def criterion(self) -> RecordCriterion:

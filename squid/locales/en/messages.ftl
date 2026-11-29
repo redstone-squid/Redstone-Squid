@@ -2179,7 +2179,7 @@ catalogue-command-private = Only show the results to you, using your title prefe
 # squid/bot/submission/cog.py:166, squid/bot/submission/cog.py:87
 catalogue-command-private-name = private
 
-# squid/core/catalogue/domain/titles.py:261
+# squid/core/catalogue/domain/titles.py:269
 catalogue-piston-extender-length = Piston extender length must be positive.
 
 # squid/bot/catalogue/browse.py:818, squid/bot/catalogue/search/help.py:224
@@ -2259,6 +2259,9 @@ catalogue-term-door-unspecified = Door*
 
 # squid/core/catalogue/domain/title_terms.py:29
 catalogue-term-downward = Downward
+
+# squid/core/catalogue/domain/title_terms.py:140
+catalogue-term-dual = Dual
 
 # squid/core/catalogue/domain/title_terms.py:30
 catalogue-term-dual-cave-corner = Dual Cave Corner
@@ -2352,6 +2355,9 @@ catalogue-term-horizontal = Horizontal
 
 # squid/core/catalogue/domain/title_terms.py:60
 catalogue-term-infinitely-expandable = Infinitely Expandable
+
+# squid/core/catalogue/domain/title_terms.py:139
+catalogue-term-inverted = Inverted
 
 # squid/core/catalogue/domain/title_terms.py:61
 catalogue-term-inverted-funnel = Inverted Funnel
@@ -2449,6 +2455,9 @@ catalogue-term-redstone-block-only = Redstone Block Only
 # squid/core/catalogue/domain/title_terms.py:92
 catalogue-term-regular = Regular
 
+# squid/core/catalogue/domain/title_terms.py:138
+catalogue-term-reversed = Reversed
+
 # squid/core/catalogue/domain/title_terms.py:93
 catalogue-term-reversed-pitch = Reversed Pitch
 
@@ -2499,6 +2508,9 @@ catalogue-term-sissy-bar = Sissy Bar
 
 # squid/core/catalogue/domain/title_terms.py:109
 catalogue-term-skydoor = Skydoor
+
+# squid/core/catalogue/domain/title_terms.py:141
+catalogue-term-slab-shifted = Slab Shifted
 
 # squid/core/catalogue/domain/title_terms.py:110
 catalogue-term-slimeful = Slimeful
@@ -2551,6 +2563,9 @@ catalogue-term-variable = Variable
 # squid/core/catalogue/domain/title_terms.py:126
 catalogue-term-vault = Vault
 
+# squid/core/catalogue/domain/title_terms.py:136
+catalogue-term-vertical = Vertical
+
 # squid/core/catalogue/domain/title_terms.py:127
 catalogue-term-vertical-bar = Vertical Bar
 
@@ -2572,25 +2587,28 @@ catalogue-term-weatherproof = Weatherproof
 # squid/core/catalogue/domain/title_terms.py:133
 catalogue-term-windows = Windows
 
+# squid/core/catalogue/domain/title_terms.py:137
+catalogue-term-yaw = Yaw
+
 # squid/core/catalogue/domain/title_terms.py:134
 catalogue-term-zomba = Zomba
 
 # squid/core/catalogue/domain/title_terms.py:135
 catalogue-term-zombi = Zombi
 
-# squid/core/catalogue/domain/titles.py:195
+# squid/core/catalogue/domain/titles.py:194
 catalogue-title-formal = { $wiring } { $animated } { $size } { $orientation_prefix } { $length } { $pattern } { $noun }
 
 # squid/core/catalogue/domain/titles.py:92
 catalogue-title-high = { $number } high
 
-# squid/core/catalogue/domain/titles.py:205
+# squid/core/catalogue/domain/titles.py:204
 catalogue-title-inline = { $criterion } { $opposite } { $components } { $category } { $notes }
 
-# squid/core/catalogue/domain/titles.py:182
+# squid/core/catalogue/domain/titles.py:181
 catalogue-title-join = { $left } { $right }
 
-# squid/core/catalogue/domain/titles.py:201
+# squid/core/catalogue/domain/titles.py:200
 catalogue-title-notes = ({ $misc })
 
 # squid/core/catalogue/domain/titles.py:208
@@ -4979,10 +4997,10 @@ notifications-denied-summary = { $build } was rejected.
 # squid/bot/notifications_view.py:195
 notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are suspended until you re-enable them.
 
-# squid/core/notifications/domain.py:418
+# squid/core/notifications/domain.py:439
 notifications-domain-invalid-tag-predicate = invalid tag predicate
 
-# squid/core/notifications/domain.py:359, squid/core/notifications/domain.py:553
+# squid/core/notifications/domain.py:380, squid/core/notifications/domain.py:574
 notifications-domain-unsupported = unsupported { $name }: { $value }
 
 # squid/bot/notification_text.py:31
@@ -4991,10 +5009,10 @@ notifications-draft-shared = You were invited to edit a build draft.
 # squid/bot/notification_text.py:28
 notifications-draft-shared-titled = You were invited to edit the build draft **{ $title }**.
 
-# squid/core/notifications/domain.py:301
+# squid/core/notifications/domain.py:322
 notifications-exact-predicate-value-required = exact predicates require a value
 
-# squid/core/notifications/domain.py:505
+# squid/core/notifications/domain.py:526
 notifications-filter-build-kind =
     { $kind ->
         [door] Doors
@@ -5003,7 +5021,7 @@ notifications-filter-build-kind =
        *[utility] Utilities
     }
 
-# squid/core/notifications/domain.py:516
+# squid/core/notifications/domain.py:537
 notifications-filter-criterion =
     { $criterion ->
         [first] First
@@ -5013,16 +5031,16 @@ notifications-filter-criterion =
        *[smallest_fastest] Smallest fastest
     }
 
-# squid/core/notifications/domain.py:323
+# squid/core/notifications/domain.py:344
 notifications-filter-tag-value = { $name }: { $value }
 
-# squid/core/notifications/domain.py:322
+# squid/core/notifications/domain.py:343
 notifications-filter-tagged = Tagged { $name }
 
-# squid/core/notifications/domain.py:320
+# squid/core/notifications/domain.py:341
 notifications-filter-unknown-tag = Tag #{ $tag_id }
 
-# squid/core/notifications/domain.py:528
+# squid/core/notifications/domain.py:549
 notifications-filter-version-scope =
     { $scope ->
         [all_time] All time
@@ -5053,13 +5071,13 @@ notifications-inbox-heading = Recent notifications
 # squid/bot/notifications_view.py:503
 notifications-inbox-help = Select a notification to see details and open its build, or select several to change their read state.
 
-# squid/core/notifications/domain.py:420
+# squid/core/notifications/domain.py:441
 notifications-invalid-exact-tag-value = invalid exact tag value
 
-# squid/core/notifications/domain.py:539, squid/core/notifications/domain.py:544
+# squid/core/notifications/domain.py:560, squid/core/notifications/domain.py:565
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
-# squid/bot/notifications_cog.py:153
+# squid/bot/notifications_cog.py:154
 notifications-manage-hint = View your inbox and manage updates with `/notifications`.
 
 # squid/bot/notification_text.py:59
@@ -5068,40 +5086,40 @@ notifications-more-records = …and { $remaining } more records.
 # squid/bot/notifications_cog.py:89, squid/bot/notifications_view.py:583
 notifications-open-build = Open build
 
-# squid/bot/notifications_cog.py:148
+# squid/bot/notifications_cog.py:149
 notifications-open-draft = Open it with `/build drafts`.
 
 # squid/bot/notifications_view.py:578
 notifications-open-draft-button = Open draft
 
-# squid/bot/notifications_cog.py:139
+# squid/bot/notifications_cog.py:140
 notifications-open-in-discord = Open it in Discord with `/build browse id:{ $build_id }`.
 
 # squid/core/notifications/application.py:266
 notifications-page-size = page_size must be between 1 and 100
 
-# squid/core/notifications/domain.py:440
+# squid/core/notifications/domain.py:461
 notifications-persisted-record-filter = persisted record filter violates the notification contract
 
-# squid/core/notifications/domain.py:425
+# squid/core/notifications/domain.py:446
 notifications-persisted-tag-predicate = persisted tag predicate violates the notification contract
 
-# squid/core/notifications/domain.py:296
+# squid/core/notifications/domain.py:317
 notifications-presence-predicates-include = presence predicates cannot include a value
 
 # squid/bot/notification_text.py:57
 notifications-record-detail = • { $title }
 
-# squid/core/notifications/domain.py:362
+# squid/core/notifications/domain.py:383
 notifications-record-filter-door-sizes = door sizes can only be combined with doors
 
-# squid/core/notifications/domain.py:352
+# squid/core/notifications/domain.py:373
 notifications-record-filter-predicate-limit = a record filter must contain at least one predicate
 
 # squid/bot/notifications_view.py:374
 notifications-record-filter-required = Choose at least one record filter.
 
-# squid/core/notifications/domain.py:366
+# squid/core/notifications/domain.py:387
 notifications-record-filter-single-predicate = record filters may contain only one predicate per tag
 
 # squid/bot/notification_text.py:35
@@ -5133,16 +5151,16 @@ notifications-tab-delivery = Delivery
 # squid/bot/notifications_view.py:80
 notifications-tab-inbox = Inbox
 
-# squid/core/notifications/domain.py:286
+# squid/core/notifications/domain.py:307
 notifications-tag-id-positive = tag_id must be positive
 
-# squid/core/notifications/domain.py:291
+# squid/core/notifications/domain.py:312
 notifications-tag-predicate-operator = tag predicate operator must be 'present' or 'exact'
 
-# squid/core/notifications/domain.py:412
+# squid/core/notifications/domain.py:433
 notifications-tag-predicates-objects = tag predicates must be objects
 
-# squid/core/notifications/domain.py:407
+# squid/core/notifications/domain.py:428
 notifications-tags-list = tags must be a list
 
 # squid/bot/diagnostics/permissions.py:88

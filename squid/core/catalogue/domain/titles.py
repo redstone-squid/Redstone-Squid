@@ -90,6 +90,8 @@ class TitleToken:
             if match[2] == "wide":
                 return tr(t"catalogue-title-wide = {number} wide").resolve()
             return tr(t"catalogue-title-high = {number} high").resolve()
+        if key not in _SECTION_TERMS.get(self.section, ()):
+            return self.value
         label = TITLE_TERMS.get(key)
         return self.value if label is None else label.resolve()
 
@@ -168,11 +170,8 @@ class FormattedTitle:
 
     def render(self, *, opposite: str = "", omit_criterion: bool = False) -> CatalogueName:
         """Render the classified terms for the current reader."""
-        if current_localization().locale in (None, "en") and not opposite:
-            if omit_criterion:
-                category = tuple(t for t in self.title_tokens if t.section is not TitleSection.CRITERION)
-                return FormattedTitle(category, self.subtitle_tokens).catalogue_name
-            return self.catalogue_name
+        if current_localization().locale in (None, "en"):
+            return self._english_name(opposite=opposite, omit_criterion=omit_criterion)
         sections: dict[TitleSection, str] = {}
         for token in (*self.title_tokens, *self.subtitle_tokens):
             if omit_criterion and token.section is TitleSection.CRITERION:
@@ -203,9 +202,13 @@ class FormattedTitle:
 
         def line(components: str, notes: str) -> str:
             value = tr(t"catalogue-title-inline = {criterion} {opposite} {components} {category} {notes}").resolve()
-            return re.sub(" +", " ", value).strip()
+            return value.strip()
 
-        second = tr(t"catalogue-title-subtitle = {components} {misc}").resolve().strip()
+        second = (
+            tr(t"catalogue-title-subtitle = {components} {misc}").resolve()
+            if components and misc
+            else components or misc
+        )
         return CatalogueName(FormalHeading(line("", ""), second or None), line(components, notes))
 
     def without_restriction(self, labels: set[str]) -> FormattedTitle:
@@ -220,14 +223,19 @@ class FormattedTitle:
 
     @property
     def catalogue_name(self) -> CatalogueName:
+        """English wording stored in record definitions and search projections."""
+        return self._english_name()
+
+    def _english_name(self, *, opposite: str = "", omit_criterion: bool = False) -> CatalogueName:
         components = [term.value for term in self.subtitle_tokens if term.section is TitleSection.COMPONENT]
         miscellaneous = [term.value for term in self.subtitle_tokens if term.section is TitleSection.MISCELLANEOUS]
         criterion = [term.value for term in self.title_tokens if term.section is TitleSection.CRITERION]
         category = [term.value for term in self.title_tokens if term.section is not TitleSection.CRITERION]
-        words = [*criterion, *components, *category]
+        prefix = ([] if omit_criterion else criterion) + ([opposite] if opposite else [])
+        words = [*prefix, *components, *category]
         if miscellaneous:
             words.append(f"({' '.join(miscellaneous)})")
-        formal = FormalHeading(_render(self.title_tokens), _render(self.subtitle_tokens) or None)
+        formal = FormalHeading(" ".join([*prefix, *category]), _render(self.subtitle_tokens) or None)
         return CatalogueName(formal, " ".join(words))
 
 
@@ -386,6 +394,33 @@ _MISCELLANEOUS_ORDER: Final = (
     "directional with fixes",
     "up-to-date",
 )
+
+
+# Some seeded tag labels differ from the names used to order the rules heading.
+_SECTION_TERMS = {
+    TitleSection.TYPE: {*_DOOR_TYPE_ORDER, "vertical", "yaw", "reversed", "inverted", "dual", "slab shifted"},
+    TitleSection.SIZE: {"variable"},
+    TitleSection.ORIENTATION: {
+        *_ORIENTATION_ORDER,
+        "floor trapdoor",
+        "ceiling trapdoor",
+        "wall trapdoor",
+        "door*",
+        "unknown direction",
+    },
+    TitleSection.WIRING: {*_WIRING_ORDER, "flush layout", "slimeful"},
+    TitleSection.ANIMATED: set(_ANIMATED_ORDER),
+    TitleSection.COMPONENT: {
+        *_COMPONENT_ORDER,
+        "no slime blocks",
+        "no honey blocks",
+        "contained slime blocks",
+        "contained honey blocks",
+        "only wiring slime blocks",
+        "only wiring honey blocks",
+    },
+    TitleSection.MISCELLANEOUS: {*_MISCELLANEOUS_ORDER, "not directional", "locational", "up to date"},
+}
 
 
 class RulesTitleFormatter:

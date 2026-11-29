@@ -24,7 +24,6 @@ from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
-from squid.core.records.application.models import CategoryIdentity
 from squid.core.records.domain.build_records import BuildRecord, BuildRecords
 from squid.core.records.models import (
     Record,
@@ -159,9 +158,7 @@ class BuildLoader:
             target[identifier].append(
                 BuildRecord(
                     definition.record_id,
-                    identity.display_name(definition.catalogue_name, criterion)
-                    if (identity := CategoryIdentity.from_key(category_key))
-                    else definition.catalogue_name,
+                    definition.name_for_category(category_key, criterion),
                     criterion,
                     scope,
                     start.to_stdlib() if start else None,

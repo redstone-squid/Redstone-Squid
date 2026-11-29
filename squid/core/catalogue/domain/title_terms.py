@@ -133,4 +133,10 @@ TITLE_TERMS = {
     "windows": tr(t"catalogue-term-windows = Windows"),
     "zomba": tr(t"catalogue-term-zomba = Zomba"),
     "zombi": tr(t"catalogue-term-zombi = Zombi"),
+    "vertical": tr(t"catalogue-term-vertical = Vertical"),
+    "yaw": tr(t"catalogue-term-yaw = Yaw"),
+    "reversed": tr(t"catalogue-term-reversed = Reversed"),
+    "inverted": tr(t"catalogue-term-inverted = Inverted"),
+    "dual": tr(t"catalogue-term-dual = Dual"),
+    "slab shifted": tr(t"catalogue-term-slab-shifted = Slab Shifted"),
 }

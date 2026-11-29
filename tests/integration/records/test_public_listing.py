@@ -12,6 +12,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, OpeningShape
 from squid.core.builds.models import DoorBuild
+from squid.core.i18n import localization_for
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
@@ -27,6 +28,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.models import RecordResult
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
+from squid_i18n import localization_scope
 from tests.support.build_edits import build_edit_session
 
 
@@ -92,6 +94,10 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         ).items
         assert first.catalogue_name.inline.lower() < second.catalogue_name.inline.lower()
         two = next(record for record in (first, second) if record.holder_build_ids == (small_id,))
+        with localization_scope(localization_for("zh-CN")):
+            translated = await records.list_published_records(filters=smallest, page_size=5)
+            assert {r.record_id for r in translated.items} == {first.record_id, second.record_id}
+            assert all("最小" in r.catalogue_name.inline and "门" in r.catalogue_name.inline for r in translated.items)
         assert two.category_key.startswith("door:door|2x2|")
         assert two.holder_since == datetime(2020, 1, 1, tzinfo=UTC)
         assert two.metrics["volume"] == RecordMetric(32, MetricUnit.BLOCKS, "32 blocks")

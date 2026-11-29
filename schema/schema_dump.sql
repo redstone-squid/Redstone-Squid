@@ -6517,6 +6517,7 @@ CREATE TABLE public.title_definitions (
     title_diagnostics jsonb DEFAULT '[]'::jsonb NOT NULL,
     title_id bigint NOT NULL,
     inline_name text NOT NULL,
+    title_parts jsonb,
     CONSTRAINT title_definitions_materialization_source_check CHECK ((materialization_source = ANY (ARRAY['eager'::text, 'seeded'::text, 'public_lookup'::text])))
 );
 
