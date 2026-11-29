@@ -18941,7 +18941,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/categories.py:50"
+      "squid/core/records/domain/categories.py:103"
     ]
   },
   "records-metric-blocks": {
