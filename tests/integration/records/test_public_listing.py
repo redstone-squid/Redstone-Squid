@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -21,6 +22,7 @@ from squid.core.records.application.models import (
 )
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.models import RecordResult
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
 from tests.support.build_edits import build_edit_session
@@ -168,3 +170,13 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
     assert (fastest.previous_holder_build_ids, fastest.holder_build_ids) == ((small_id,), (faster_id,))
     assert (fastest.previous_metrics["opening_time"].value, fastest.metrics["opening_time"].value) == (10, 5)
     assert all(change.holder_build_ids != change.previous_holder_build_ids for change in changes)
+
+    # A record without a result or retirement has no page, so its sibling tab would lead to a 404.
+    async with factory() as uow:
+        (first,) = [s for s in await uow.records.list_siblings(two.record_id) if s.criterion is RecordCriterion.FIRST]
+    async with sessions() as session, session.begin():
+        await session.execute(delete(RecordResult).where(RecordResult.record_id == first.record_id))
+    async with factory() as uow:
+        assert await uow.records.get_latest_record(first.record_id) is None
+        siblings = await uow.records.list_siblings(two.record_id)
+    assert first.record_id not in {sibling.record_id for sibling in siblings}
