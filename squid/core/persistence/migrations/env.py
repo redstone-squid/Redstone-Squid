@@ -4,13 +4,13 @@ import logging
 from collections.abc import MutableMapping
 from typing import Literal
 
-from alembic import context
 from alembic_utils.replaceable_entity import register_entities
 from sqlalchemy import Connection, create_engine, make_url, pool
 from sqlalchemy.engine import URL
 from sqlalchemy.schema import SchemaItem
 
 import squid.core.persistence.model_registry  # noqa: F401
+from alembic import context
 from squid.config import load_database_config
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.base import Base
@@ -87,6 +87,8 @@ def configure_context(connection: Connection | None = None) -> None:
         include_object=include_object,
         include_name=include_name,
         include_schemas=False,
+        # Audited build backfills each require their own transaction-scoped edit context.
+        transaction_per_migration=True,
         compare_type=True,
         compare_server_default=True,
         version_table_schema="public",
@@ -108,12 +110,11 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         configure_context(connection)
-        with context.begin_transaction():
-            # Older databases may not have the history table yet. Create it before verifying
-            # recorded script hashes, in the same transaction as the migrations.
+        with connection.begin():
+            # Older databases may not have the history table yet.
             create_history_table(connection)
             verify_script_digests(connection, context.script)
-            context.run_migrations()
+        context.run_migrations()
 
 
 if context.is_offline_mode():
