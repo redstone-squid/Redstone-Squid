@@ -57,7 +57,7 @@
   );
   const sizes = $derived([
     { label: m.recordsAnySize(), href: go({ size: null }), current: state.size === null },
-    ...listing.choices.door_sizes.map(({ size }) => ({
+    ...listing.choices.door_sizes.map((size) => ({
       label: size.replaceAll("x", "×"),
       href: go({ size }),
       current: size === state.size,

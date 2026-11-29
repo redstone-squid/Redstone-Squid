@@ -57,7 +57,7 @@ describe("records page", () => {
     total: items.length,
     next: null,
     prev: null,
-    choices: { kinds: { door: 2 }, criteria: [], door_sizes: [{ size: "3x3", categories: 2 }] },
+    choices: { kinds: { door: 2 }, criteria: [], door_sizes: ["3x3"] },
   });
 
   it("keeps the chosen filters in every link and starts again from the first page", () => {

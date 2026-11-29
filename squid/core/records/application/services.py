@@ -543,11 +543,19 @@ class RecordComputationService:
         )
         identity = _category_identity(first.kind, _base_key(first), restrictions)
         tags = tuple(sorted((*first.types, *restrictions), key=lambda tag: (tag.kind, tag.id)))
+        dimensions: tuple[int, ...] = ()
+        if isinstance(category, DoorCategory):
+            axes = category.size.split("x")
+            if len(axes) in (2, 3) and all(axis.isdecimal() for axis in axes):
+                dimensions = tuple(map(int, axes))
+        elif category.length is not None:
+            dimensions = (category.length,)
         return CategoryCandidates(
             identity=identity,
             tags=tags,
             category_text=category_text,
             candidates=tuple(item[0].candidate for item in items),
+            dimensions=dimensions,
             source=MaterializationSource.PUBLIC_LOOKUP if source == "public_lookup" else MaterializationSource.EAGER,
         )
 

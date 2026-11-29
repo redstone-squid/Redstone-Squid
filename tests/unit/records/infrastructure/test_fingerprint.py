@@ -26,6 +26,7 @@ def record() -> ComputedRecordResult:
         (),
         formatted_title("2x2 Door"),
         (Candidate(1, fixed_volume=10), Candidate(2, fixed_volume=20)),
+        dimensions=(2, 2),
     )
     return ComputedRecordResult(
         RecordCriterion.SMALLEST,

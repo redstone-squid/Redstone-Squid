@@ -37,7 +37,6 @@ from squid.core.records.application.expansion_regions import (
 from squid.core.records.application.live import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
-    DoorSizeCount,
     PublicRecordDetail,
     PublicRecordSummary,
     PublishedRecordResult,
@@ -94,9 +93,7 @@ _RECORD_JSON = {
 
 async def test_record_categories_serialize_names_records_and_choices() -> None:
     category = RecordCategorySummary.of((_RECORD,), {})
-    choices = RecordCategoryChoices(
-        kinds={BuildKind.DOOR: 3}, criteria=(RecordCriterion.FASTEST,), door_sizes=(DoorSizeCount("2x3", 1),)
-    )
+    choices = RecordCategoryChoices(kinds={BuildKind.DOOR: 3}, criteria=(RecordCriterion.FASTEST,), door_sizes=("2x3",))
     records = create_autospec(PublicRecordQueryService, instance=True)
     records.list_categories.return_value = (
         Page(items=(category,), total=3, next=PageAnchor(offset=1), prev=None),
@@ -124,7 +121,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     assert body["choices"] == {
         "kinds": {"door": 3},
         "criteria": ["fastest"],
-        "door_sizes": [{"size": "2x3", "categories": 1}],
+        "door_sizes": ["2x3"],
     }
     kwargs = records.list_categories.call_args.kwargs
     assert kwargs["version_scope"] is VersionScope.ALL_TIME

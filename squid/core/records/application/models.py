@@ -135,6 +135,8 @@ class CategoryCandidates:
     tags: tuple[CandidateTag, ...]
     category_text: FormattedTitle
     candidates: tuple[Candidate, ...]
+    dimensions: tuple[int, ...]
+    """Door opening axes or an extender's length, empty for a variable size."""
     source: MaterializationSource = MaterializationSource.EAGER
 
 
@@ -256,23 +258,17 @@ class RecordCategorySort(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class DoorSizeCount:
-    size: str
-    categories: int
-
-
-@dataclass(frozen=True, slots=True)
 class RecordCategoryChoices:
     """What a category listing could be narrowed to.
 
-    `kinds` counts categories per build kind and `door_sizes` counts door categories per
-    opening size, each ignoring its own filter so a listing can offer the alternatives.
+    `kinds` counts categories per build kind and `door_sizes` lists available door openings.
+    Each ignores its own filter so a listing can offer the alternatives.
     `criteria` lists the criteria the matching categories have, in `RecordCriterion` order.
     """
 
     kinds: Mapping[BuildKind, int]
     criteria: tuple[RecordCriterion, ...]
-    door_sizes: tuple[DoorSizeCount, ...]
+    door_sizes: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)

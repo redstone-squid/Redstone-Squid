@@ -18,7 +18,8 @@ def record_fingerprint(record: ComputedRecordResult) -> str:
     evidence are left out, so recomputing an unchanged record, or renaming it
     with identical wording, matches its stored fingerprint.
     """
-    document = _RECORD.dump_python(record, mode="json")
+    # The identity already includes the dimensions used by the catalogue index.
+    document = _RECORD.dump_python(record, mode="json", exclude={"category": {"dimensions"}})
     document["catalogue_name"] = asdict(record.title.catalogue_name)
     resolution = record.resolution
     published_ids = {*resolution.holder_ids, *resolution.tied_ids, *(gap.build_id for gap in resolution.gaps)}

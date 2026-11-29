@@ -124,8 +124,13 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert sized[0].category_key.startswith("door:door|3x3|")
         choices = await records.record_category_choices(filters=three)
         assert choices.kinds == {BuildKind.DOOR: 2}
-        assert [(size.size, size.categories) for size in choices.door_sizes] == [("2x2", 1), ("3x3", 1)]
+        assert choices.door_sizes == ("2x2", "3x3")
         assert RecordCriterion.SMALLEST in choices.criteria
+
+        tagged = replace(smallest, tag_slugs=(pattern.slug,))
+        (tagged_category,) = (await records.list_record_categories(filters=tagged, page_size=1)).items
+        assert [record.record_id for record in tagged_category] == [two.record_id]
+        assert (await records.record_category_choices(filters=tagged)).door_sizes == ("2x2",)
 
         (period,) = await records.get_record_history(two.record_id)
         assert period.build_ids == (small_id,)

@@ -39,7 +39,7 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relationship
 from whenever import Instant
 
@@ -229,6 +229,23 @@ class Record(Base, kw_only=True):
     retired_at: Mapped[Instant | None] = mapped_column(
         InstantUTC(), default=None, comment="When the record last lost its competitors; null while it has a result."
     )
+
+
+class PublishedCategory(Base, kw_only=True):
+    """One live category in a catalogue version scope."""
+
+    __tablename__ = "published_record_categories"
+    __table_args__ = (
+        Index("published_categories_catalogue_idx", "version_scope", "build_kind", "catalogue_order", "category_key"),
+    )
+
+    version_scope: Mapped[VersionScope] = mapped_column(StrEnumText(VersionScope), primary_key=True)
+    category_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind))
+    door_size: Mapped[str | None] = mapped_column(Text)
+    catalogue_order: Mapped[list[int | None]] = mapped_column(ARRAY(BigInteger))
+    criteria: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    changed_at: Mapped[Instant] = mapped_column(InstantUTC())
 
 
 class RecordDefinitionTag(Base, kw_only=True):

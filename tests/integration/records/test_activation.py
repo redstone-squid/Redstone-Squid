@@ -68,6 +68,7 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
         tags=(),
         category_text=formatted_title("2x3 Door"),
         candidates=candidates,
+        dimensions=(2, 3),
     )
     computed = ComputedRecordResult(
         criterion=RecordCriterion.SMALLEST,
@@ -205,6 +206,7 @@ async def test_retirement_keeps_history_and_revival_keeps_the_record(
     )
     assert retired.retired == 1
     async with records() as uow:
+        assert (await uow.records.list_record_categories(page_size=10)).total == 0
         assert await uow.records.count_published_records() == 0
         shown = await uow.records.get_latest_record(live.record_id)
         history = await uow.records.get_record_history(live.record_id)
@@ -219,6 +221,7 @@ async def test_retirement_keeps_history_and_revival_keeps_the_record(
 
     await transact(records, lambda uow: uow.records.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
+        assert (await uow.records.record_category_choices()).door_sizes == ("2x3",)
         revived = await uow.records.get_latest_record(live.record_id)
         prior = await uow.records.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None

@@ -45,10 +45,10 @@ from squid.core.records.application.models import (
     ALL_RECORDS,
     CandidateBuild,
     CandidateTag,
+    CategoryCandidates,
     CategoryIdentity,
     ComputationBatch,
     ComputedRecordResult,
-    DoorSizeCount,
     PriorPublication,
     PublishedRecordResult,
     RebuildSummary,
@@ -83,13 +83,14 @@ from squid.core.records.domain import (
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.models import RecomputeTarget
-from squid.core.records.infrastructure.catalogue_order import category_order_key, door_opening
+from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from squid.core.records.models import (
     ComputationRun,
     DoorTimingVariant,
     ExtenderTimingVariant,
     MaterializationSource,
+    PublishedCategory,
     Record,
     RecordDefinition,
     RecordDefinitionTag,
@@ -388,6 +389,7 @@ class PostgresRecordRepository:
         changes: list[RecordChange] = []
         drift: list[RecordDriftRow] = []
         ledger: list[RecordLedgerEntry] = []
+        updated_categories: dict[str, CategoryCandidates | None] = {}
         changed = retired = 0
         member_writes: list[dict[str, object]] = []
         member_deletes: list[tuple[int, int]] = []
@@ -421,6 +423,7 @@ class PostgresRecordRepository:
                     .values(held_until=now)
                 )
                 record.retired_at = now
+                updated_categories.setdefault(record.category_key, None)
                 retired += 1
                 changes.append(RecordChange(record_id, RecordChangeKind.RETIRED, previous, ()))
                 ledger.append(
@@ -496,6 +499,7 @@ class PostgresRecordRepository:
             result.computed_at = now
             result.last_checked_at = now
             record.retired_at = None
+            updated_categories[record.category_key] = computed_record.category
             changed += 1
             await session.flush()
             published = self._write_holders(session, result, computed_record)
@@ -524,6 +528,7 @@ class PostgresRecordRepository:
         session.add_all(drift)
         session.add_all(ledger)
         await session.flush()
+        await self._publish_categories(session, batch.kind, updated_categories)
         if changes:
             await publish_domain_event(
                 session, RecordRunPublished(run.id, batch.kind.value, tuple(changes), baseline=baseline)
@@ -536,6 +541,62 @@ class PostgresRecordRepository:
             with_gaps=sum(bool(record.resolution.gaps) for record in batch.records),
             drift=len(drift),
         )
+
+    @staticmethod
+    async def _publish_categories(
+        session: AsyncSession,
+        kind: BuildKind,
+        updated: Mapping[str, CategoryCandidates | None],
+    ) -> None:
+        # The publisher holds the kind lock. Read the surviving results after generation
+        # checks and retirements, including records outside this batch's version.
+        for chunk in batched(sorted(updated), _CATEGORY_FILTER_LIMIT, strict=False):
+            previous = await session.execute(
+                delete(PublishedCategory)
+                .where(PublishedCategory.category_key.in_(chunk))
+                .returning(
+                    PublishedCategory.category_key, PublishedCategory.door_size, PublishedCategory.catalogue_order
+                )
+            )
+            # A retirement can leave a different scope live without computing any new result.
+            fields = {key: (size, order) for key, size, order in previous}
+            rows = await session.execute(
+                select(
+                    Record.version_scope,
+                    Record.category_key,
+                    func.array_agg(Record.criterion.distinct()),
+                    func.max(RecordResult.computed_at),
+                )
+                .join(RecordResult, RecordResult.record_id == Record.id)
+                .where(Record.build_kind == kind, Record.category_key.in_(chunk))
+                .group_by(Record.version_scope, Record.category_key)
+            )
+            categories = []
+            for scope, key, criteria, changed_at in rows:
+                computed = updated[key]
+                if computed is None:
+                    size, order = fields[key]
+                else:
+                    axes = computed.dimensions
+                    size = "x".join(map(str, axes)) if kind is BuildKind.DOOR and axes else None
+                    order = [
+                        len(computed.identity.restriction_ids),
+                        axes[0] if axes else None,
+                        axes[1] if len(axes) >= 2 else None,
+                        axes[2] if len(axes) == 3 else 1,
+                    ]
+                categories.append(
+                    PublishedCategory(
+                        version_scope=scope,
+                        category_key=key,
+                        build_kind=kind,
+                        door_size=size,
+                        catalogue_order=order,
+                        criteria=[criterion.value for criterion in criteria],
+                        changed_at=changed_at,
+                    )
+                )
+            session.add_all(categories)
 
     async def _results_in(
         self, session: AsyncSession, kind: BuildKind, categories: frozenset[ScopedCategory]
@@ -824,75 +885,86 @@ class PostgresRecordRepository:
         Results group by category key alone, so callers filter to one version scope.
         """
         session = self._session()
-        grouped = await self._filtered(
-            select(Record.category_key)
-            .select_from(RecordResult)
-            .join(Record, Record.id == RecordResult.record_id)
-            .group_by(Record.category_key),
-            filters,
+        categories = await self._category_rows(filters)
+        total = await session.scalar(select(func.count()).select_from(categories.subquery())) or 0
+        order = (
+            PublishedCategory.catalogue_order
+            if sort is RecordCategorySort.CATALOGUE
+            else categories.selected_columns.changed_at.desc()
         )
-        total = await session.scalar(select(func.count()).select_from(grouped.subquery())) or 0
-        match sort:
-            case RecordCategorySort.CATALOGUE:
-                order = (category_order_key(Record.category_key.expression), Record.category_key)
-            case RecordCategorySort.RECENTLY_CHANGED:
-                order = (func.max(RecordResult.computed_at).desc(), Record.category_key)
         offset = selector.offset or 0
-        keys = list(await session.scalars(grouped.order_by(*order).offset(offset).limit(page_size)))
+        keys = list(
+            await session.scalars(
+                categories.order_by(order, PublishedCategory.category_key).offset(offset).limit(page_size)
+            )
+        )
         listing = self._published_statement(include_evidence=False).where(Record.category_key.in_(keys))
-        rows = (await session.execute(await self._filtered(listing, filters))).all()
+        rows = (await session.execute(await self._filtered(listing, replace(filters, door_sizes=())))).all()
         by_key: dict[str, list[PublishedRecordResult]] = defaultdict(list)
         for record in await self._published(rows, include_evidence=False):
             by_key[record.category_key].append(record)
         criteria = list(RecordCriterion)
-        categories = tuple(
-            tuple(sorted(by_key[key], key=lambda record: criteria.index(record.criterion))) for key in keys
+        items = tuple(
+            tuple(sorted(by_key[key], key=lambda record: criteria.index(record.criterion)))
+            for key in keys
+            if by_key[key]
         )
-        return offset_page(categories, offset=offset, page_size=page_size, total=total)
+        return offset_page(items, offset=offset, page_size=page_size, total=total)
+
+    async def _category_rows(
+        self, filters: RecordListFilters
+    ) -> Select[str, BuildKind, str | None, list[str], Instant]:
+        category = PublishedCategory
+        statement = select(
+            category.category_key, category.build_kind, category.door_size, category.criteria, category.changed_at
+        )
+        for kind in filters.build_kinds:
+            statement = statement.where(category.build_kind == kind)
+        for scope in filters.version_scopes:
+            statement = statement.where(category.version_scope == scope)
+        if filters.door_sizes:
+            statement = statement.where(category.door_size.in_(filters.door_sizes))
+        if filters.criteria or filters.statuses or filters.tag_ids or filters.tag_slugs:
+            # Apply record filters before computing the matching criteria and latest change.
+            matching = (
+                await self._filtered(
+                    select(
+                        Record.category_key,
+                        Record.version_scope,
+                        func.array_agg(Record.criterion.distinct()).label("criteria"),
+                        func.max(RecordResult.computed_at).label("changed_at"),
+                    )
+                    .join(RecordResult, RecordResult.record_id == Record.id)
+                    .group_by(Record.category_key, Record.version_scope),
+                    replace(filters, door_sizes=()),
+                )
+            ).subquery()
+            statement = statement.with_only_columns(
+                category.category_key,
+                category.build_kind,
+                category.door_size,
+                matching.c.criteria,
+                matching.c.changed_at,
+            ).join(
+                matching,
+                and_(
+                    matching.c.category_key == category.category_key, matching.c.version_scope == category.version_scope
+                ),
+            )
+        return statement
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
-        """Summarize what a category listing with these filters could be narrowed to."""
         session = self._session()
-        categories = func.count(Record.category_key.distinct())
-        any_kind = replace(filters, build_kinds=(), door_sizes=())
-        kinds = await session.execute(
-            await self._filtered(
-                select(Record.build_kind, categories)
-                .select_from(RecordResult)
-                .join(Record, Record.id == RecordResult.record_id)
-                .group_by(Record.build_kind),
-                any_kind,
-            )
-        )
-        criteria = set(
-            await session.scalars(
-                await self._filtered(
-                    select(Record.criterion)
-                    .select_from(RecordResult)
-                    .join(Record, Record.id == RecordResult.record_id)
-                    .distinct(),
-                    filters,
-                )
-            )
-        )
-        opening = door_opening(Record.category_key.expression)
-        sizes = await session.execute(
-            await self._filtered(
-                select(opening, categories)
-                .select_from(RecordResult)
-                .join(Record, Record.id == RecordResult.record_id)
-                .where(opening.is_not(None))
-                .group_by(opening),
-                replace(filters, door_sizes=()),
-            )
-        )
+        kinds = (await self._category_rows(replace(filters, build_kinds=(), door_sizes=()))).subquery()
+        counts = await session.execute(select(kinds.c.build_kind, func.count()).group_by(kinds.c.build_kind))
+        matching = (await self._category_rows(filters)).subquery()
+        criteria = set(await session.scalars(select(func.unnest(matching.c.criteria)).distinct()))
+        sizes = (await self._category_rows(replace(filters, door_sizes=()))).subquery()
+        openings = await session.scalars(select(sizes.c.door_size).where(sizes.c.door_size.is_not(None)).distinct())
         return RecordCategoryChoices(
-            kinds={kind: count for kind, count in kinds},
+            kinds={kind: count for kind, count in counts},
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
-            door_sizes=tuple(
-                DoorSizeCount(size, count)
-                for size, count in sorted(sizes, key=lambda row: [int(part) for part in row[0].split("x")])
-            ),
+            door_sizes=tuple(sorted(openings, key=lambda size: tuple(map(int, size.split("x"))))),
         )
 
     async def list_holder_changes(
@@ -970,7 +1042,15 @@ class PostgresRecordRepository:
         for version_scope in filters.version_scopes:
             statement = statement.where(Record.version_scope == version_scope)
         if filters.door_sizes:
-            statement = statement.where(door_opening(Record.category_key.expression).in_(filters.door_sizes))
+            statement = statement.where(
+                select(PublishedCategory.category_key)
+                .where(
+                    PublishedCategory.version_scope == Record.version_scope,
+                    PublishedCategory.category_key == Record.category_key,
+                    PublishedCategory.door_size.in_(filters.door_sizes),
+                )
+                .exists()
+            )
         for status in filters.statuses:
             has_gaps = func.coalesce(func.jsonb_array_length(RecordResult.gap_reasons["missing"]), 0) > 0
             statement = statement.where(has_gaps if status is RecordStatus.UNRESOLVED else not_(has_gaps))

@@ -1085,14 +1085,6 @@ export type DoorRegionConfiguration = {
 };
 
 /**
- * DoorSizeCount
- */
-export type DoorSizeCount = {
-    size: string;
-    categories: number;
-};
-
-/**
  * DraftChangeRequest
  */
 export type DraftChangeRequest = {
@@ -3051,7 +3043,7 @@ export type RecordCategoryChoices = {
         [key: string]: number;
     };
     criteria: Array<RecordCriterion>;
-    door_sizes: Array<DoorSizeCount>;
+    door_sizes: Array<string>;
 };
 
 /**

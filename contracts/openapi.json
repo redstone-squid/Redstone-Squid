@@ -6568,19 +6568,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
-                "deprecated": false
-              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
+                "deprecated": false
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -6928,19 +6928,19 @@
           "200": {
             "description": "Request fulfilled, document follows",
             "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                },
-                "required": false,
-                "deprecated": false
-              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
                 "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
                 "required": true,
+                "deprecated": false
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
                 "deprecated": false
               },
               "Request-Id": {
@@ -38947,22 +38947,6 @@
         ],
         "title": "DoorRegionConfiguration"
       },
-      "DoorSizeCount": {
-        "properties": {
-          "size": {
-            "type": "string"
-          },
-          "categories": {
-            "type": "integer"
-          }
-        },
-        "type": "object",
-        "required": [
-          "categories",
-          "size"
-        ],
-        "title": "DoorSizeCount"
-      },
       "DraftChangeRequest": {
         "properties": {
           "base_revision": {
@@ -46310,7 +46294,7 @@
           },
           "door_sizes": {
             "items": {
-              "$ref": "#/components/schemas/DoorSizeCount"
+              "type": "string"
             },
             "type": "array"
           }

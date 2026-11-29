@@ -267,7 +267,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
   const kind = url.searchParams.get("build_kind");
   const size = url.searchParams.get("door_size");
   const [door, extender] = records;
-  const cell = (record: typeof door) => ({
+  const cell = (record: PublicRecordSummary) => ({
     ...record,
     metrics: record.metrics ?? {},
     holders: record.holders.map((holder) => ({
@@ -300,13 +300,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
     choices: {
       kinds: { door: 1, extender: 1 },
       criteria: items.flatMap((item) => item.records.map((record) => record.criterion)),
-      door_sizes:
-        kind === "door"
-          ? [
-              { size: "5x5", categories: 1 },
-              { size: "9x9", categories: 0 },
-            ]
-          : [],
+      door_sizes: kind === "door" ? ["5x5", "9x9"] : [],
     },
   };
 }
