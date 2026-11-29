@@ -3,7 +3,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { BuildDetail, CreditRole } from "@/generated/types.gen";
+  import type { BuildDetail, CreditRole, VersionCompatibility } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import { localizePath } from "@/locales/locale";
@@ -13,6 +13,7 @@
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
@@ -73,6 +74,7 @@
       ? []
       : [{ label: m.catalogueVolume(), value: m.buildBlocks({ count: volume }) }]),
   ]);
+  const compatibility = $derived(build.compatibility_evidence ?? []);
   const specifications = $derived([
     ...("door_dimensions" in details
       ? [{ term: m.buildDoorSize(), value: buildSize(details.door_dimensions), numeric: true }]
@@ -89,7 +91,7 @@
     ...("patterns" in details && details.patterns.length > 0
       ? [{ term: m.buildPatterns(), value: formatList(details.patterns) }]
       : []),
-    ...(build.version_spec !== null || build.versions.length > 0
+    ...(build.version_spec !== null || (compatibility.length === 0 && build.versions.length > 0)
       ? [{ term: m.recordVersionScope(), value: build.version_spec ?? formatList(build.versions) }]
       : []),
     // Plain creators are already named under the title; other roles are listed here.
@@ -114,6 +116,43 @@
       values !== undefined && values.length > 0 ? [{ term, value: formatList(values) }] : [],
     ),
   ]);
+  function compatibilityNote(item: VersionCompatibility): string {
+    let explanation: string;
+    switch (item.origin) {
+      case "assumed": {
+        explanation = m.buildCompatibilityAssumed({ version: item.basis_version ?? item.version });
+        break;
+      }
+      case "attested": {
+        explanation = m.buildCompatibilityAttested();
+        break;
+      }
+      case "incompatible": {
+        explanation = m.buildCompatibilityIncompatible();
+        break;
+      }
+      case "submission_date": {
+        explanation = m.buildCompatibilitySubmissionDate();
+        break;
+      }
+      default: {
+        explanation = m.buildCompatibilityPreviouslyListed();
+      }
+    }
+    return formatList([
+      explanation,
+      ...(item.server_key != null
+        ? [
+            item.server_only
+              ? m.buildCompatibilityServerOnly({ server: item.server_key })
+              : m.buildCompatibilityServer({ server: item.server_key }),
+          ]
+        : []),
+      ...(item.reported_by != null ? [m.buildCompatibilityBy({ name: item.reported_by })] : []),
+      ...(item.reported_at != null ? [m.catalogueDate({ date: item.reported_at })] : []),
+    ]);
+  }
+
   const records = $derived([
     ...(build.records_held ?? []).map((record) => ({ record, former: false })),
     ...(build.records_former ?? []).map((record) => ({ record, former: true })),
@@ -216,9 +255,24 @@
       </List>
     </Section>
   {/if}
-  {#if specifications.length > 0}
+  {#if specifications.length > 0 || compatibility.length > 0}
     <Section title={m.buildSpecifications()}>
-      <DescriptionList layout="grid" items={specifications} />
+      {#if specifications.length > 0}
+        <DescriptionList layout="grid" items={specifications} />
+      {/if}
+      {#if compatibility.length > 0}
+        <Disclosure summary={m.buildCompatibilityEvidence()}>
+          <List>
+            {#each compatibility as item (`${item.version}:${item.origin}:${item.server_key ?? ""}`)}
+              <ListItem
+                title={item.version}
+                description={compatibilityNote(item)}
+                density="compact"
+              />
+            {/each}
+          </List>
+        </Disclosure>
+      {/if}
     </Section>
   {/if}
   {#if downloads.length > 0 || videos.length > 0}

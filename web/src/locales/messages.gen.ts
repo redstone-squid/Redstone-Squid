@@ -6891,6 +6891,126 @@ export function buildSpecifications(locale: Locale = getLocale()): string {
   }
 }
 
+/** Version compatibility */
+export function buildCompatibilityEvidence(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Version compatibility";
+    case "zh-CN":
+      return "版本兼容性";
+    case "en-XA":
+      return "[" + "Ṽéŕšîöñ çöɱþåţîƀîļîţý" + "·········]";
+  }
+}
+
+/** Assumed from { $version } */
+export function buildCompatibilityAssumed(
+  args: { version: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Assumed from " + formatValue(locale, args.version);
+    case "zh-CN":
+      return "根据 " + formatValue(locale, args.version) + " 推定兼容";
+    case "en-XA":
+      return "[" + "Åššûɱéđ ƒŕöɱ " + formatValue(locale, args.version) + "······]";
+  }
+}
+
+/** Confirmed compatible */
+export function buildCompatibilityAttested(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Confirmed compatible";
+    case "zh-CN":
+      return "已确认兼容";
+    case "en-XA":
+      return "[" + "Çöñƒîŕɱéđ çöɱþåţîƀļé" + "········]";
+  }
+}
+
+/** Reported incompatible */
+export function buildCompatibilityIncompatible(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reported incompatible";
+    case "zh-CN":
+      return "据报告不兼容";
+    case "en-XA":
+      return "[" + "Ŕéþöŕţéđ îñçöɱþåţîƀļé" + "·········]";
+  }
+}
+
+/** Inferred from the submission date */
+export function buildCompatibilitySubmissionDate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Inferred from the submission date";
+    case "zh-CN":
+      return "根据提交日期推定";
+    case "en-XA":
+      return "[" + "Îñƒéŕŕéđ ƒŕöɱ ţĥé šûƀɱîššîöñ đåţé" + "··············]";
+  }
+}
+
+/** Previously listed as compatible */
+export function buildCompatibilityPreviouslyListed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Previously listed as compatible";
+    case "zh-CN":
+      return "先前列为兼容";
+    case "en-XA":
+      return "[" + "Þŕéṽîöûšļý ļîšţéđ åš çöɱþåţîƀļé" + "·············]";
+  }
+}
+
+/** Reported on { $server } */
+export function buildCompatibilityServer(
+  args: { server: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Reported on " + formatValue(locale, args.server);
+    case "zh-CN":
+      return "在 " + formatValue(locale, args.server) + " 上报告";
+    case "en-XA":
+      return "[" + "Ŕéþöŕţéđ öñ " + formatValue(locale, args.server) + "·····]";
+  }
+}
+
+/** Only on { $server } */
+export function buildCompatibilityServerOnly(
+  args: { server: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Only on " + formatValue(locale, args.server);
+    case "zh-CN":
+      return "仅适用于 " + formatValue(locale, args.server);
+    case "en-XA":
+      return "[" + "Öñļý öñ " + formatValue(locale, args.server) + "····]";
+  }
+}
+
+/** By { $name } */
+export function buildCompatibilityBy(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "By " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "报告人：" + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Ɓý " + formatValue(locale, args.name) + "··]";
+  }
+}
+
 /** Tags */
 export function buildTags(locale: Locale = getLocale()): string {
   switch (locale) {

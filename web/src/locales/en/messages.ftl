@@ -1282,6 +1282,15 @@ build-record-count = { $count ->
    *[other] { $count } records
 }
 build-specifications = Specifications
+build-compatibility-evidence = Version compatibility
+build-compatibility-assumed = Assumed from { $version }
+build-compatibility-attested = Confirmed compatible
+build-compatibility-incompatible = Reported incompatible
+build-compatibility-submission-date = Inferred from the submission date
+build-compatibility-previously-listed = Previously listed as compatible
+build-compatibility-server = Reported on { $server }
+build-compatibility-server-only = Only on { $server }
+build-compatibility-by = By { $name }
 build-tags = Tags
 build-tag-value = { $name }: { $value }
 build-downloads = Downloads
