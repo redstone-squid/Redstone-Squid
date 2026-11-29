@@ -274,6 +274,8 @@ class BuildImageMirror(Base, kw_only=True):
     thumbnail_retry_at: Mapped[Instant | None] = mapped_column(InstantUTC())
     thumbnail_url: Mapped[str | None] = mapped_column(Text)
     thumbnail_content: Mapped[bytes | None]
+    medium_url: Mapped[str | None] = mapped_column(Text)
+    medium_content: Mapped[bytes | None]
 
 
 class ImageMirrorHostCooldown(Base, kw_only=True):

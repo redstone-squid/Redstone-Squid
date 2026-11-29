@@ -61,7 +61,7 @@ class ImageMirrorDeferred(Exception):
 class ImageMirrorRepository(Protocol):
     async def claim_thumbnail(self) -> tuple[MirrorClaim, bytes | None] | None: ...
 
-    async def store_thumbnail(self, claim: MirrorClaim, content: bytes, public_url: str) -> None: ...
+    async def store_previews(self, claim: MirrorClaim, square: bytes, medium: bytes, base_url: str) -> None: ...
 
     async def claim(self, *, read_embeds: bool) -> MirrorClaim | None: ...
 
@@ -85,19 +85,19 @@ class BuildImageMirrorWorker:
         *,
         read_embeds: bool = False,
         fetch: Callable[[MirrorClaim, Path], Awaitable[None]],
-        thumbnail: Callable[[Path, Path], Awaitable[None]],
+        previews: Callable[[Path, Path, Path], Awaitable[None]],
         uow_factory: UnitOfWorkFactory[ImageMirrorUnitOfWork],
     ) -> None:
         self.read_embeds = read_embeds
         self.fetch = fetch
-        self.thumbnail = thumbnail
+        self.previews = previews
         self.public_base_url = public_base_url.rstrip("/")
         self.processing = processing
         self._uow_factory = uow_factory
 
     async def process(self, *, context: ActingContext) -> None:
         await self._mirror_image(context=context)
-        await self._generate_thumbnail()
+        await self._generate_previews()
 
     async def _mirror_image(self, *, context: ActingContext) -> None:
         async with self._uow_factory() as uow:
@@ -148,7 +148,7 @@ class BuildImageMirrorWorker:
             )
             await uow.commit()
 
-    async def _generate_thumbnail(self) -> None:
+    async def _generate_previews(self) -> None:
         async with self._uow_factory() as uow:
             pending = await uow.image_mirrors.claim_thumbnail()
             await uow.commit()
@@ -158,13 +158,15 @@ class BuildImageMirrorWorker:
         try:
             with tempfile.TemporaryDirectory() as directory:
                 source = Path(directory) / "source"
-                output = Path(directory) / "preview.webp"
+                square = Path(directory) / "square.webp"
+                medium = Path(directory) / "medium.webp"
                 if mirrored is None:
                     await self.fetch(claim, source)
                 else:
                     await anyio.Path(source).write_bytes(mirrored)
-                await self.thumbnail(source, output)
-                content = await anyio.Path(output).read_bytes()
+                await self.previews(source, square, medium)
+                square_content = await anyio.Path(square).read_bytes()
+                medium_content = await anyio.Path(medium).read_bytes()
         except (
             ValueError,
             aiohttp.ClientError,
@@ -177,7 +179,10 @@ class BuildImageMirrorWorker:
             # The claim's ten-minute retry window doubles as the back-off.
             return
         async with self._uow_factory() as uow:
-            await uow.image_mirrors.store_thumbnail(
-                claim, content, f"{self.public_base_url}/v1/builds/{claim.build_id}/images/{claim.id}/thumbnail"
+            await uow.image_mirrors.store_previews(
+                claim,
+                square_content,
+                medium_content,
+                f"{self.public_base_url}/v1/builds/{claim.build_id}/images/{claim.id}/thumbnail",
             )
             await uow.commit()

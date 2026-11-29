@@ -10,7 +10,9 @@ CREATE TABLE public.build_image_mirrors (
     thumbnail_attempts integer DEFAULT 0 NOT NULL,
     thumbnail_retry_at timestamp with time zone,
     thumbnail_url text,
-    thumbnail_content bytea
+    thumbnail_content bytea,
+    medium_url text,
+    medium_content bytea
 );
 
 COMMENT ON TABLE public.build_image_mirrors IS 'A bounded copy of an image retained for the lifetime of its source link.';

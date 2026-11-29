@@ -242,6 +242,7 @@ async def test_public_summaries_select_only_allowlisted_fields_and_preserve_requ
                 build_id=confirmed.id,
                 url="https://cdn.example.test/render.png",
                 thumbnail_url="https://cdn.example.test/square.webp",
+                medium_url="https://cdn.example.test/medium.webp",
             )
         )
         summaries = await PublicSummaryOnlyBuildRepository(lambda: session).get_public_summaries(
@@ -254,6 +255,7 @@ async def test_public_summaries_select_only_allowlisted_fields_and_preserve_requ
     assert summaries[0].preview is not None
     assert summaries[0].preview.url == "https://cdn.example.test/render.png"
     assert summaries[0].preview.thumbnail_url == "https://cdn.example.test/square.webp"
+    assert summaries[0].preview.medium_url == "https://cdn.example.test/medium.webp"
 
 
 async def _claim_submission(

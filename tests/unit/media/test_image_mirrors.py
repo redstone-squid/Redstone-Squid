@@ -38,7 +38,7 @@ class Mirrors:
     def __init__(self, claim: MirrorClaim | None) -> None:
         self.pending = claim
         self.pending_thumbnail = (claim, b"existing mirror") if claim else None
-        self.thumbnails: list[tuple[MirrorClaim, bytes, str]] = []
+        self.thumbnails: list[tuple[MirrorClaim, bytes, bytes, str]] = []
         self.stored: list[tuple[MirrorClaim, bytes, str, str]] = []
 
     async def claim(self, *, read_embeds: bool) -> MirrorClaim | None:
@@ -58,8 +58,8 @@ class Mirrors:
         pending, self.pending_thumbnail = self.pending_thumbnail, None
         return pending
 
-    async def store_thumbnail(self, claim: MirrorClaim, content: bytes, public_url: str) -> None:
-        self.thumbnails.append((claim, content, public_url))
+    async def store_previews(self, claim: MirrorClaim, square: bytes, medium: bytes, base_url: str) -> None:
+        self.thumbnails.append((claim, square, medium, base_url))
 
 
 class MirrorScope(FakeUnitOfWork[Mirrors]):
@@ -83,11 +83,12 @@ async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -
     processing = create_autospec(MediaProcessingService, instance=True)
     processing.process.side_effect = process
 
-    async def thumbnail(source: Path, output: Path) -> None:
+    async def previews(source: Path, output: Path, medium: Path) -> None:
         output.write_bytes(source.read_bytes() + b" thumbnail")
+        medium.write_bytes(source.read_bytes() + b" medium")
 
     worker = BuildImageMirrorWorker(
-        processing, "https://cdn.test/", fetch=fetch, thumbnail=thumbnail, uow_factory=lambda: MirrorScope(state)
+        processing, "https://cdn.test/", fetch=fetch, previews=previews, uow_factory=lambda: MirrorScope(state)
     )
     context = ActingContext.worker("image-mirrors")
 
@@ -98,7 +99,12 @@ async def test_mirror_worker_copies_a_claimed_image_through_its_unit_of_work() -
         (claim, b"https://example.org/a.png!", "image/webp", f"https://cdn.test/v1/builds/7/images/{claim.id}")
     ]
     assert mirrors.thumbnails == [
-        (claim, b"existing mirror thumbnail", f"https://cdn.test/v1/builds/7/images/{claim.id}/thumbnail")
+        (
+            claim,
+            b"existing mirror thumbnail",
+            b"existing mirror medium",
+            f"https://cdn.test/v1/builds/7/images/{claim.id}/thumbnail",
+        )
     ]
 
 

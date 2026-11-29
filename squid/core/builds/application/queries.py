@@ -229,7 +229,12 @@ def _public_preview(build: Build) -> PublicBuildPreview | None:
             candidate = (link.mirrored_url if approved and kind == "image" else None) or link.url
             parsed = urlsplit(candidate)
             if parsed.scheme == "https" and parsed.netloc:
-                return PublicBuildPreview(kind, candidate, thumbnail_url=link.thumbnail_url if approved else None)
+                return PublicBuildPreview(
+                    kind,
+                    candidate,
+                    thumbnail_url=link.thumbnail_url if approved else None,
+                    medium_url=link.medium_url if approved else None,
+                )
     return None
 
 

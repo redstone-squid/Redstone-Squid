@@ -322,10 +322,19 @@ async def get_mirrored_image(build_id: FromPath[int], mirror_id: FromPath[UUID],
     opt=contract(cli=transport_only()),
     media_type="image/webp",
 )
-async def get_thumbnail(build_id: FromPath[int], mirror_id: FromPath[UUID], services: Services) -> Response[bytes]:
-    """Serve the small preview of a public build link."""
+async def get_thumbnail(
+    build_id: FromPath[int],
+    mirror_id: FromPath[UUID],
+    services: Services,
+    size: FromQuery[Literal["square", "medium"]] = "square",
+) -> Response[bytes]:
+    """Serve a WebP preview of a public build link."""
     media = services.published_build_media
-    content = await media.thumbnail_content(build_id, mirror_id, context=ActingContext.current()) if media else None
+    content = (
+        await media.thumbnail_content(build_id, mirror_id, medium=size == "medium", context=ActingContext.current())
+        if media
+        else None
+    )
     if content is None:
         raise BuildNotFoundError(build_id)
     return Response(

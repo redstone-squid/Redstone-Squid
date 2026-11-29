@@ -7655,7 +7655,7 @@
           "builds"
         ],
         "summary": "GetThumbnail",
-        "description": "Serve the small preview of a public build link.",
+        "description": "Serve a WebP preview of a public build link.",
         "operationId": "build_thumbnail_get",
         "parameters": [
           {
@@ -7676,6 +7676,22 @@
             },
             "required": true,
             "deprecated": false
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "square",
+                "medium"
+              ],
+              "default": "square"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -37189,6 +37205,16 @@
               }
             ]
           },
+          "medium_url": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "width": {
             "oneOf": [
               {
@@ -45522,6 +45548,16 @@
             ]
           },
           "thumbnail_url": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medium_url": {
             "oneOf": [
               {
                 "type": "string"

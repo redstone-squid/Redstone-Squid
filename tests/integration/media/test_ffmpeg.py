@@ -520,7 +520,10 @@ async def test_square_preview_encodes_one_small_webp_frame(tmp_path: Path) -> No
     preview = tmp_path / "preview.webp"
     processor = FfmpegMediaProcessor()
 
-    await processor.generate_square_thumbnail(source, preview)
+    medium = tmp_path / "medium.webp"
+    await processor.generate_previews(source, preview, medium)
+    medium_probe = await processor.probe(medium)
+    assert (medium_probe.width, medium_probe.height) == (1, 1)
 
     probe = await processor.probe(preview)
     assert (probe.width, probe.height) == (80, 80)

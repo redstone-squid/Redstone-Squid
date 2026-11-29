@@ -812,7 +812,7 @@ export const buildMirroredImageGet = <ThrowOnError extends boolean = false>(opti
 /**
  * GetThumbnail
  *
- * Serve the small preview of a public build link.
+ * Serve a WebP preview of a public build link.
  */
 export const buildThumbnailGet = <ThrowOnError extends boolean = false>(options: Options<BuildThumbnailGetData, ThrowOnError>): RequestResult<BuildThumbnailGetResponses, BuildThumbnailGetErrors, ThrowOnError> => (options.client ?? client).get<BuildThumbnailGetResponses, BuildThumbnailGetErrors, ThrowOnError>({ url: '/v1/builds/{build_id}/images/{mirror_id}/thumbnail', ...options });
 

@@ -669,6 +669,16 @@ class BuildLink(Base):
         compare=False,
     )
 
+    medium_url: Mapped[str | None] = column_property(
+        select(BuildImageMirror.medium_url)
+        .where(BuildImageMirror.build_id == build_id, BuildImageMirror.url == url)
+        .correlate_except(BuildImageMirror)
+        .scalar_subquery(),
+        init=False,
+        repr=False,
+        compare=False,
+    )
+
     build: Mapped[Build] = relationship(back_populates="links", lazy="raise_on_sql", init=False, repr=False)
 
 

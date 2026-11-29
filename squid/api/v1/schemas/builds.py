@@ -75,6 +75,7 @@ class BuildMedia(BaseModel):
     kind: Literal["image", "video", "render"]
     url: str
     thumbnail_url: str | None = None
+    medium_url: str | None = None
     width: int | None = None
     height: int | None = None
     alt: str | None = None

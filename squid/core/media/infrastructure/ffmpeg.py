@@ -305,18 +305,28 @@ class FfmpegMediaProcessor:
             ),
         )
 
-    async def generate_square_thumbnail(self, source: Path, output: Path) -> None:
-        """Encode the first frame as an 80-pixel square WebP."""
+    async def generate_previews(self, source: Path, square: Path, medium: Path) -> None:
+        """Encode a square thumbnail and an uncropped preview from the first frame."""
         await self._run_ffmpeg(
             self._input(source)
             .video_stream(0)
             .crop(out_w="min(iw,ih)", out_h="min(iw,ih)", exact=True)
             .scale(w=80, h=80)
             .setsar(sar="1")
-            .output(filename=output, vframes=1, vcodec="libwebp", map_metadata=-1),
+            .output(filename=square, vframes=1, vcodec="libwebp", map_metadata=-1),
             operation="generate_square_thumbnail",
             timeout_seconds=self._process_limits.poster_timeout_seconds,
             max_file_bytes=64 * 1024,
+        )
+        await self._run_ffmpeg(
+            self._input(source)
+            .video_stream(0)
+            .scale(w="min(640,iw)", h="min(640,ih)", force_original_aspect_ratio="decrease")
+            .setsar(sar="1")
+            .output(filename=medium, vframes=1, vcodec="libwebp", map_metadata=-1),
+            operation="generate_medium_preview",
+            timeout_seconds=self._process_limits.poster_timeout_seconds,
+            max_file_bytes=1024 * 1024,
         )
 
     async def _generate_poster(

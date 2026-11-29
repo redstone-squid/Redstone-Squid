@@ -346,6 +346,7 @@ export type BuildMedia = {
     kind: 'image' | 'video' | 'render';
     url: string;
     thumbnail_url?: string | null;
+    medium_url?: string | null;
     width?: number | null;
     height?: number | null;
     alt?: string | null;
@@ -2708,6 +2709,7 @@ export type PublicBuildPreview = {
     width?: number | null;
     height?: number | null;
     thumbnail_url?: string | null;
+    medium_url?: string | null;
 };
 
 /**
@@ -7168,7 +7170,9 @@ export type BuildThumbnailGetData = {
         build_id: number;
         mirror_id: string;
     };
-    query?: never;
+    query?: {
+        size?: 'square' | 'medium';
+    };
     url: '/v1/builds/{build_id}/images/{mirror_id}/thumbnail';
 };
 

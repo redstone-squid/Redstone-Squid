@@ -286,6 +286,7 @@ def test_public_build_links_and_serves_retained_media(
         "width": 640,
         "height": 320,
         "thumbnail_url": None,
+        "medium_url": None,
     }
     assert [item["url"] for item in detail.json()["media"] if item["kind"] == "image"] == [
         f"https://example.com{resource}"

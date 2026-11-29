@@ -834,7 +834,7 @@ def create_worker_services(
                 str(config.media.public_base_url or config.schematics.render_public_base_url),
                 read_embeds=graph.discord_rest_client is not None,
                 fetch=BuildImageSourceFetcher(db.async_session, graph.discord_rest_client).fetch_source,
-                thumbnail=graph.media_processor.generate_square_thumbnail,
+                previews=graph.media_processor.generate_previews,
                 uow_factory=graph.uow_factory,
             ).process
             if graph.media_runner and graph.published_build_media
