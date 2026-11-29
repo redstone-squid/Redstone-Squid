@@ -1,12 +1,13 @@
 import Box from "@lucide/svelte/icons/box";
-import { render, screen, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import DistributionBar from "@/ui/chart/DistributionBar.svelte";
 import RangeChart from "@/ui/chart/RangeChart.svelte";
 import SeriesChart from "@/ui/chart/SeriesChart.svelte";
 import Gallery from "@/ui/data/Gallery.svelte";
+import Marquee from "@/ui/data/Marquee.svelte";
 import DataTable from "@/ui/table/DataTable.svelte";
 import type { DataTableColumn } from "@/ui/table/types";
 
@@ -371,5 +372,69 @@ describe("Gallery", () => {
     });
     expect(container.querySelector("video")).toHaveAttribute("poster", "/a-thumb.png");
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+});
+
+describe("Marquee", () => {
+  const frames: FrameRequestCallback[] = [];
+  const tick = (time: number) => {
+    for (const frame of frames.splice(0)) frame(time);
+  };
+
+  function renderMarquee() {
+    let reveal: IntersectionObserverCallback = () => undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          reveal = callback;
+        }
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    render(Marquee<number>, {
+      rows: [{ title: "Flush doors", items: [3, 5, 7] }],
+      key: (size: number) => size,
+      item: createRawSnippet<[number]>((size) => ({ render: () => `<p>${String(size())}×</p>` })),
+      labels: { pause: "Pause", play: "Play" },
+    });
+    const list = screen.getByRole("list", { name: "Flush doors" });
+    // jsdom has no layout: give the row 200px of overflow.
+    Object.defineProperties(list, { scrollWidth: { value: 400 }, clientWidth: { value: 200 } });
+    reveal([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+    tick(0);
+    return list;
+  }
+
+  afterEach(() => {
+    frames.length = 0;
+    vi.unstubAllGlobals();
+  });
+
+  it("drifts to the end of a row and back", () => {
+    const list = renderMarquee();
+    tick(1000);
+    expect(list.scrollLeft).toBe(24);
+    tick(10_000);
+    expect(list.scrollLeft).toBe(200);
+    tick(11_000);
+    expect(list.scrollLeft).toBe(176);
+  });
+
+  it("holds a hovered row and every row once paused", async () => {
+    const list = renderMarquee();
+    await fireEvent.pointerEnter(list);
+    tick(1000);
+    expect(list.scrollLeft).toBe(0);
+    await fireEvent.pointerLeave(list);
+    tick(2000);
+    expect(list.scrollLeft).toBe(24);
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    tick(3000);
+    expect(list.scrollLeft).toBe(24);
+    expect(screen.getByRole("button", { name: "Play" })).toBeVisible();
   });
 });

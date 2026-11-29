@@ -344,8 +344,43 @@ function allowsFiveByFive(query: URLSearchParams): boolean {
   );
 }
 
+/**
+ * The home page's rows ask for exact tags: doors list the smallest 5×5 door, shared by two
+ * builds, and trapdoors list nothing.
+ */
+function showcasePage(url: URL): RecordCategoryPage {
+  const [door] = records;
+  const holder = (build: (typeof builds)[number]) => ({
+    build_id: build.id,
+    catalogue_name: build.catalogue_name,
+    author_name: null,
+    creators: build.creators,
+    preview: build.preview,
+  });
+  const category = {
+    build_kind: door.build_kind,
+    category_key: door.category_key,
+    catalogue_name: fixtureName("5×5 seamless door"),
+    changed_at: frozenDate,
+    door_opening: { width: 5, height: 5, depth: 1 },
+    records: [
+      {
+        record_id: 33,
+        catalogue_name: fixtureName("Smallest 5×5 seamless door"),
+        criterion: "smallest" as const,
+        metrics: { volume: { value: 120, unit: "blocks" as const, display: "120 blocks" } },
+        holders: [holder(builds[0]), holder(builds[1])],
+      },
+    ],
+  };
+  const items = url.searchParams.get("door_orientation") === "Door" ? [category] : [];
+  const choices = { kinds: {}, criteria: {}, door_sizes: [], tags: [] };
+  return { items, total: items.length, next: null, prev: null, choices };
+}
+
 /** Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state. */
 function recordCategoryPage(url: URL): RecordCategoryPage {
+  if (url.searchParams.get("exact_tags") === "true") return showcasePage(url);
   const kind = url.searchParams.get("build_kind");
   const [door, extender] = records;
   const cell = (record: PublicRecordSummary) => ({

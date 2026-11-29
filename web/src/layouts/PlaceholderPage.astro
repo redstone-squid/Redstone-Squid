@@ -8,12 +8,10 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 /**
  * A page that is only a message. Error pages pass `status` for the matching copy; the route
  * itself sets the response status. Other pages default to the "being rebuilt" description.
- * Every placeholder links home, except home, which links to the records index.
  */
-type Props = { title: () => string; description?: () => string; home?: true } | { status: number };
+type Props = { title: () => string; description?: () => string } | { status: number };
 
 const props = Astro.props;
-const home = "home" in props && props.home === true;
 const errors: Partial<Record<number, { title?: () => string; description: () => string }>> = {
   401: { description: m.errorSignedOut },
   403: { description: m.errorForbidden },
@@ -29,20 +27,10 @@ const description =
     : (props.description ?? m.placeholderRebuilding)();
 ---
 
-<CatalogueLayout
-  {title}
-  description={home ? m.metaDefaultDescription() : description}
-  noindex={!home}
->
+<CatalogueLayout {title} {description} noindex>
   <PageHeader {title} {description}>
     <Fragment slot="actions">
-      {home ? (
-        <Button variant="primary" href={localizePath("/records")}>
-          {m.navRecords()}
-        </Button>
-      ) : (
-        <Button href={localizePath("/")}>{m.commonHome()}</Button>
-      )}
+      <Button href={localizePath("/")}>{m.commonHome()}</Button>
     </Fragment>
   </PageHeader>
 </CatalogueLayout>

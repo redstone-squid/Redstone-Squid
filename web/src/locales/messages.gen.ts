@@ -404,6 +404,109 @@ export function homeTitle(locale: Locale = getLocale()): string {
   }
 }
 
+/** Smallest piston doors */
+export function homeShowcaseTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Smallest piston doors";
+    case "zh-CN":
+      return "最小活塞门";
+    case "en-XA":
+      return "[" + "Šɱåļļéšţ þîšţöñ đööŕš" + "·········]";
+  }
+}
+
+/** Full seamless doors without slime */
+export function homeShowcaseDoorsNoSlime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Full seamless doors without slime";
+    case "zh-CN":
+      return "无黏液块的完全无缝门";
+    case "en-XA":
+      return "[" + "Ƒûļļ šéåɱļéšš đööŕš ŵîţĥöûţ šļîɱé" + "··············]";
+  }
+}
+
+/** Full seamless doors without slime or observers */
+export function homeShowcaseDoorsNoSlimeObservers(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Full seamless doors without slime or observers";
+    case "zh-CN":
+      return "无黏液块、无侦测器的完全无缝门";
+    case "en-XA":
+      return "[" + "Ƒûļļ šéåɱļéšš đööŕš ŵîţĥöûţ šļîɱé öŕ öƀšéŕṽéŕš" + "···················]";
+  }
+}
+
+/** Full seamless floor trapdoors without slime */
+export function homeShowcaseTrapdoorsNoSlime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Full seamless floor trapdoors without slime";
+    case "zh-CN":
+      return "无黏液块的完全无缝地板门";
+    case "en-XA":
+      return "[" + "Ƒûļļ šéåɱļéšš ƒļööŕ ţŕåþđööŕš ŵîţĥöûţ šļîɱé" + "··················]";
+  }
+}
+
+/** Full seamless floor trapdoors without slime or observers */
+export function homeShowcaseTrapdoorsNoSlimeObservers(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Full seamless floor trapdoors without slime or observers";
+    case "zh-CN":
+      return "无黏液块、无侦测器的完全无缝地板门";
+    case "en-XA":
+      return (
+        "[" +
+        "Ƒûļļ šéåɱļéšš ƒļööŕ ţŕåþđööŕš ŵîţĥöûţ šļîɱé öŕ öƀšéŕṽéŕš" +
+        "·······················]"
+      );
+  }
+}
+
+/** { $name } +{ NUMBER($others) } */
+export function homeShowcaseHolders(
+  args: { name: string | number; others: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + " +" + formatNumber(locale, args.others);
+    case "zh-CN":
+      return formatValue(locale, args.name) + " +" + formatNumber(locale, args.others);
+    case "en-XA":
+      return "[" + formatValue(locale, args.name) + " +" + formatNumber(locale, args.others) + "·]";
+  }
+}
+
+/** Pause */
+export function homeShowcasePause(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Pause";
+    case "zh-CN":
+      return "暂停";
+    case "en-XA":
+      return "[" + "Þåûšé" + "··]";
+  }
+}
+
+/** Play */
+export function homeShowcasePlay(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Play";
+    case "zh-CN":
+      return "播放";
+    case "en-XA":
+      return "[" + "Þļåý" + "··]";
+  }
+}
+
 /** Build catalogue */
 export function buildsTitle(locale: Locale = getLocale()): string {
   switch (locale) {

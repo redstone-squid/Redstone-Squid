@@ -105,7 +105,11 @@ export function commonDoorSizes(openings: DoorOpening[], limit = 6): DoorSize[] 
 }
 
 /** An exact opening as catalogue names write it: "3×3", or "3×3×2" when deeper than 1. */
-function doorOpeningName(width: number, height: number, depth: number | null = null): string {
+export function doorOpeningName(
+  width: number,
+  height: number,
+  depth: number | null = null,
+): string {
   return depth === null || depth === 1
     ? m.doorSizeExact({ width, height })
     : m.doorSizeExactDeep({ width, height, depth });

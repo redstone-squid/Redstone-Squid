@@ -5,7 +5,9 @@ import BuildRow from "@/features/catalogue/BuildRow.svelte";
 import BuildTable from "@/features/catalogue/BuildTable.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
+import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { recordPath } from "@/features/catalogue/presentation";
+import type { RecordCategorySummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { buildDetailScenarios, buildFixtures, recordFixtures } from "@/workbench/fixtures";
 
@@ -211,5 +213,56 @@ describe("build detail links", () => {
       "https://discord.example/message",
     );
     expect(screen.getByText("No slime")).toBeInTheDocument();
+  });
+});
+
+describe("record showcase", () => {
+  const name = (inline: string) => ({ formal: { first_line: inline, second_line: null }, inline });
+  const holder = (build_id: number, title: string) => ({
+    build_id,
+    catalogue_name: name(title),
+    author_name: null,
+    creators: [],
+    preview: null,
+  });
+  const category = (size: number, records: RecordCategorySummary["records"]) => ({
+    build_kind: "door" as const,
+    category_key: `door:door|${String(size)}x${String(size)}|t[1]|Door:r[]:p[]`,
+    catalogue_name: name(`${String(size)}×${String(size)} door`),
+    changed_at: "2026-01-01T00:00:00Z",
+    door_opening: { width: size, height: size, depth: 1 },
+    records,
+  });
+  const smallest = (record_id: number, holders: ReturnType<typeof holder>[]) => ({
+    record_id,
+    catalogue_name: name(`Smallest door ${String(record_id)}`),
+    criterion: "smallest" as const,
+    metrics: { volume: { value: 120, unit: "blocks" as const, display: "120 blocks" } },
+    holders,
+  });
+
+  it("shows the smallest record at each opening, counting co-holders", () => {
+    render(RecordShowcase, {
+      rows: [
+        {
+          title: "Seamless doors",
+          categories: [
+            category(3, [smallest(3, [holder(1, "Copper Bolt"), holder(2, "Iris")])]),
+            category(4, [{ ...smallest(4, [holder(1, "Copper Bolt")]), criterion: "fastest" }]),
+          ],
+        },
+        { title: "Trapdoors", categories: [] },
+      ],
+    });
+    const row = screen.getByRole("list", { name: "Seamless doors" });
+    expect(within(row).getByRole("link", { name: "3×3" })).toHaveAttribute(
+      "href",
+      "/records/3-smallest-door-3",
+    );
+    expect(
+      within(row).getByText(m.homeShowcaseHolders({ name: "Copper Bolt", others: 1 })),
+    ).toBeVisible();
+    expect(within(row).queryByRole("link", { name: "4×4" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Trapdoors" })).toBeNull();
   });
 });

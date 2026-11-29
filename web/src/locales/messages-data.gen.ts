@@ -128,6 +128,46 @@ export function storyGalleryDescription(locale: Locale = getLocale()): string {
   }
 }
 
+/** Rows that drift sideways. Hover, focus or touch a row to stop it, or pause them all. */
+export function storyMarqueeDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Rows that drift sideways. Hover, focus or touch a row to stop it, or pause them all.";
+    case "zh-CN":
+      return "横向缓缓移动的几行内容。悬停、聚焦或触摸某一行可让它停下，也可全部暂停。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŕöŵš ţĥåţ đŕîƒţ šîđéŵåýš. Ĥöṽéŕ, ƒöçûš öŕ ţöûçĥ å ŕöŵ ţö šţöþ îţ, öŕ þåûšé ţĥéɱ åļļ." +
+        "··································]"
+      );
+  }
+}
+
+/** Pause */
+export function storyPause(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Pause";
+    case "zh-CN":
+      return "暂停";
+    case "en-XA":
+      return "[" + "Þåûšé" + "··]";
+  }
+}
+
+/** Play */
+export function storyPlay(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Play";
+    case "zh-CN":
+      return "播放";
+    case "en-XA":
+      return "[" + "Þļåý" + "··]";
+  }
+}
+
 /** Initials when there is no picture. */
 export function storyAvatarDescription(locale: Locale = getLocale()): string {
   switch (locale) {

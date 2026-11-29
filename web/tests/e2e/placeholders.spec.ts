@@ -2,7 +2,6 @@ import * as m from "@/locales/messages.gen";
 import { expect, test } from "@tests/support/test";
 
 const routes = [
-  "/",
   "/about",
   "/me/builds",
   "/me/submissions",
@@ -32,11 +31,11 @@ for (const [prefix, locale] of [
       const path = new URL(route, "https://catalogue.invalid").pathname;
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         "href",
-        `https://squid.test${prefix}${path === "/" && prefix !== "" ? "" : path}`,
+        `https://squid.test${prefix}${path}`,
       );
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
         "content",
-        route === "/" ? "index,follow" : "noindex,follow",
+        "noindex,follow",
       );
     }
   });

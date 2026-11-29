@@ -1,0 +1,34 @@
+import * as m from "@/locales/messages.gen";
+import { expect, test } from "@tests/support/test";
+
+// The fixture API lists one smallest 5×5 door, shared by two builds, and no trapdoors.
+test("home shows the smallest door at each size, with a pause control", async ({ page }) => {
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index,follow");
+  const showcase = page.getByRole("region", { name: m.homeShowcaseTitle("en") });
+  await expect(showcase.getByRole("heading", { level: 3 })).toHaveText([
+    m.homeShowcaseDoorsNoSlime("en"),
+    m.homeShowcaseDoorsNoSlimeObservers("en"),
+  ]);
+  const row = showcase.getByRole("list", { name: m.homeShowcaseDoorsNoSlime("en"), exact: true });
+  await expect(row.getByRole("link", { name: "5×5", exact: true })).toHaveAttribute(
+    "href",
+    "/records/33-smallest-5-5-seamless-door",
+  );
+  await expect(row.getByText(/ \+1$/)).toBeVisible();
+  await showcase.getByRole("button", { name: m.homeShowcasePause("en") }).click();
+  await expect(showcase.getByRole("button", { name: m.homeShowcasePlay("en") })).toBeVisible();
+  await expect(page).toPassAxe();
+});
+
+test("home shows the showcase in the visitor's locale", async ({ page }) => {
+  await page.goto("/zh-cn");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://squid.test/zh-cn",
+  );
+  await expect(
+    page.getByRole("heading", { level: 3, name: m.homeShowcaseDoorsNoSlime("zh-CN") }),
+  ).toBeVisible();
+});

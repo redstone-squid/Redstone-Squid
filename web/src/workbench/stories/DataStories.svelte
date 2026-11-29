@@ -10,6 +10,7 @@
   import Gallery from "@/ui/data/Gallery.svelte";
   import Image from "@/ui/data/Image.svelte";
   import List from "@/ui/data/List.svelte";
+  import Marquee from "@/ui/data/Marquee.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import Timeline from "@/ui/data/Timeline.svelte";
@@ -141,6 +142,21 @@
       position: (current, total) => m.storyImagePosition({ current, total }),
     }}
   />
+</Story>
+
+<Story name="Marquee" source="data/Marquee" description={m.storyMarqueeDescription()}>
+  <Marquee
+    rows={[
+      { title: m.storyFlushPistonDoor(), items: [2, 3, 4, 5, 6, 7, 8, 9] },
+      { title: m.storyIrisDoor(), items: [3, 5, 7, 9, 11, 13] },
+    ]}
+    key={(size) => size}
+    labels={{ pause: m.storyPause(), play: m.storyPlay() }}
+  >
+    {#snippet item(size)}
+      <Card as="div" title="{size}×{size}" href="#marquee" headingLevel={4} padding="sm" />
+    {/snippet}
+  </Marquee>
 </Story>
 
 <Story name="Avatar" source="data/Avatar" description={m.storyAvatarDescription()}>

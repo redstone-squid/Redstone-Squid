@@ -1,6 +1,35 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
+import { SHOWCASE_ROWS } from "@/features/catalogue/showcase";
+import { recordsCategories } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import Button from "@/ui/actions/Button.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+const rows = await Promise.all(
+  SHOWCASE_ROWS.map(async ({ title, query }) => ({
+    title: title(),
+    categories: (await load(recordsCategories({ client: Astro.locals.api, query }))).items,
+  })),
+);
 ---
 
-<PlaceholderPage title={m.homeTitle} home />
+<CatalogueLayout title={m.homeTitle()} canonicalPath="/">
+  <Layout pattern="stack" gap="xl">
+    <PageHeader title={m.homeTitle()} size="display">
+      <Fragment slot="actions">
+        <Button variant="primary" href={localizePath("/records")}>
+          {m.navRecords()}
+        </Button>
+      </Fragment>
+    </PageHeader>
+    <Section title={m.homeShowcaseTitle()}>
+      <RecordShowcase client:visible {rows} />
+    </Section>
+  </Layout>
+</CatalogueLayout>
