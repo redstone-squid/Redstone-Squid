@@ -321,7 +321,9 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
     prev: null,
     choices: {
       kinds: { door: 1, extender: 1 },
-      criteria: items.flatMap((item) => item.records.map((record) => record.criterion)),
+      criteria: Object.fromEntries(
+        items.flatMap((item) => item.records.map((record) => [record.criterion, 1])),
+      ),
       door_sizes:
         kind === "door"
           ? [

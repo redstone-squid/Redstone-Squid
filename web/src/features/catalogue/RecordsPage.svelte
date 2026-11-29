@@ -21,7 +21,7 @@
   import RecentHolderChanges from "./RecentHolderChanges.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import { ANY_DOOR_SIZE, isAnyDoorSize } from "./door-size";
-  import { BUILD_KINDS, recordsRoute, type RecordsState } from "./records-route";
+  import { BUILD_KINDS, CRITERION_COLUMNS, recordsRoute, type RecordsState } from "./records-route";
 
   /**
    * The records page: who holds each record, one row per category. Kind tabs, the version
@@ -103,7 +103,7 @@
       <ResultsToolbar count={m.recordsCategoryCount({ count: listing.total })} {sort} />
       <RecordCategoryTable
         categories={listing.items}
-        criteria={listing.choices.criteria}
+        criteria={CRITERION_COLUMNS.filter((criterion) => criterion in listing.choices.criteria)}
         caption={m.recordsTitle()}
       />
       <Pagination

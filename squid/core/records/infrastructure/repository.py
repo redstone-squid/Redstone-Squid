@@ -976,8 +976,11 @@ class PostgresRecordRepository:
         session = self._session()
         kinds = (await self._category_rows(replace(filters, build_kinds=(), door_opening=ANY_DOOR_OPENING))).subquery()
         counts = await session.execute(select(kinds.c.build_kind, func.count()).group_by(kinds.c.build_kind))
+        any_criterion = (await self._category_rows(replace(filters, criteria=()))).subquery()
+        unnested = func.unnest(any_criterion.c.criteria).label("criterion")
+        per_criterion = await session.execute(select(unnested, func.count()).group_by(unnested))
+        criteria = {RecordCriterion(name): count for name, count in per_criterion}
         matching = (await self._category_rows(filters)).subquery()
-        criteria = set(await session.scalars(select(func.unnest(matching.c.criteria)).distinct()))
         sizes = (await self._category_rows(replace(filters, door_opening=ANY_DOOR_OPENING))).subquery()
         opening = (sizes.c.door_width, sizes.c.door_height, sizes.c.door_depth)
         openings = await session.execute(
@@ -985,7 +988,7 @@ class PostgresRecordRepository:
         )
         return RecordCategoryChoices(
             kinds={kind: count for kind, count in counts},
-            criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
+            criteria={criterion: criteria[criterion] for criterion in RecordCriterion if criterion in criteria},
             door_sizes=tuple(DoorSizeCount(*row) for row in openings),
             tags=await self._category_tag_counts(matching),
         )

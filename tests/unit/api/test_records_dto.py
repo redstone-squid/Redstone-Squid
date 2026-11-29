@@ -110,7 +110,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     category = RecordCategorySummary.of((_RECORD,), {})
     choices = RecordCategoryChoices(
         kinds={BuildKind.DOOR: 3},
-        criteria=(RecordCriterion.FASTEST,),
+        criteria={RecordCriterion.FASTEST: 3},
         door_sizes=(DoorSizeCount(2, 3, 1, 3),),
         tags=(TagCount("glass", "Glass", 2),),
     )
@@ -147,7 +147,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     assert body["next"] == {"offset": 1, "cursor": None}
     assert body["choices"] == {
         "kinds": {"door": 3},
-        "criteria": ["fastest"],
+        "criteria": {"fastest": 3},
         "door_sizes": [{"width": 2, "height": 3, "depth": 1, "categories": 3}],
         "tags": [{"slug": "glass", "name": "Glass", "categories": 2}],
     }

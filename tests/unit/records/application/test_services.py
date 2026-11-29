@@ -238,7 +238,7 @@ class FakeRuns:
         )
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
-        return RecordCategoryChoices(kinds={}, criteria=(), door_sizes=(), tags=())
+        return RecordCategoryChoices(kinds={}, criteria={}, door_sizes=(), tags=())
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int

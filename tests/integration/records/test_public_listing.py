@@ -129,7 +129,10 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         choices = await records.record_category_choices(filters=three)
         assert choices.kinds == {BuildKind.DOOR: 2}
         assert choices.door_sizes == (DoorSizeCount(2, 2, 1, 1), DoorSizeCount(3, 3, 1, 1))
-        assert RecordCriterion.SMALLEST in choices.criteria
+        assert choices.criteria[RecordCriterion.SMALLEST] == 1
+        # The criterion filter narrows what is listed but not the criteria on offer.
+        only_first = await records.record_category_choices(filters=replace(three, criteria=(RecordCriterion.FIRST,)))
+        assert only_first.criteria == choices.criteria
         square = replace(all_time, door_opening=DoorOpeningFilter(min_width=2, min_depth=1, shape=OpeningShape.SQUARE))
         assert (await records.list_record_categories(filters=square, page_size=5)).total == 2
         wide = replace(all_time, door_opening=DoorOpeningFilter(shape=OpeningShape.WIDE))

@@ -3063,7 +3063,9 @@ export type RecordCategoryChoices = {
     kinds: {
         [key: string]: number;
     };
-    criteria: Array<RecordCriterion>;
+    criteria: {
+        [key: string]: number;
+    };
     door_sizes: Array<DoorSizeCount>;
     tags: Array<TagCount>;
 };
@@ -10562,6 +10564,7 @@ export type RecordsChangesData = {
          */
         version_scope?: VersionScope;
         build_kind?: Array<BuildKind> | null;
+        criterion?: Array<RecordCriterion> | null;
         tag_slug?: Array<string> | null;
         /**
          * Maximum number of changes to return.

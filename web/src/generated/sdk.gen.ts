@@ -1888,8 +1888,8 @@ export const recordsList = <ThrowOnError extends boolean = false>(options?: Opti
  * List record categories with their current records in one version scope, one per criterion.
  *
  * Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
- * filters, and `choices.door_sizes` ignores the door opening filter, so a client can offer
- * the alternatives.
+ * filters, `choices.criteria` the criterion filter, and `choices.door_sizes` the door opening
+ * filter, so a client can offer the alternatives.
  */
 export const recordsCategories = <ThrowOnError extends boolean = false>(options?: Options<RecordsCategoriesData, ThrowOnError>): RequestResult<RecordsCategoriesResponses, RecordsCategoriesErrors, ThrowOnError> => (options?.client ?? client).get<RecordsCategoriesResponses, RecordsCategoriesErrors, ThrowOnError>({ url: '/v1/records/categories', ...options });
 

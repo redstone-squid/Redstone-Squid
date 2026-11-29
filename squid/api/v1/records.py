@@ -212,8 +212,8 @@ async def list_record_categories(
     """List record categories with their current records in one version scope, one per criterion.
 
     Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
-    filters, and `choices.door_sizes` ignores the door opening filter, so a client can offer
-    the alternatives.
+    filters, `choices.criteria` the criterion filter, and `choices.door_sizes` the door opening
+    filter, so a client can offer the alternatives.
     """
     filters = RecordListFilters(
         build_kinds=tuple(dict.fromkeys(build_kind or ())),
@@ -247,6 +247,7 @@ async def list_holder_changes(
     door_opening: DoorOpening,
     version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
     build_kind: FromQuery[list[BuildKind] | None] = None,
+    criterion: FromQuery[list[RecordCriterion] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     limit: Annotated[int, QueryParameter(ge=1, le=20, description="Maximum number of changes to return.")] = 5,
 ) -> list[RecordHolderChange]:
@@ -259,6 +260,7 @@ async def list_holder_changes(
     """
     filters = RecordListFilters(
         build_kinds=tuple(dict.fromkeys(build_kind or ())),
+        criteria=tuple(dict.fromkeys(criterion or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
         door_opening=door_opening,
     )

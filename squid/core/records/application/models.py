@@ -262,15 +262,14 @@ class RecordCategorySort(StrEnum):
 class RecordCategoryChoices:
     """What a category listing could be narrowed to.
 
-    `kinds` counts categories per build kind and `door_sizes` counts them per door opening,
-    smallest first. Each ignores its own filter so a listing can offer the alternatives.
-    `criteria` lists the criteria the matching categories have, in `RecordCriterion` order.
-    `tags` counts the matching categories that carry each published tag, most first. Tag
+    `kinds` counts categories per build kind, `criteria` per criterion in `RecordCriterion`
+    order, and `door_sizes` per door opening, smallest first. Each ignores its own filter so a
+    listing can offer the alternatives. `tags` counts the matching categories that carry each published tag, most first. Tag
     filters stack, so these counts keep them: each is what adding that tag would leave.
     """
 
     kinds: Mapping[BuildKind, int]
-    criteria: tuple[RecordCriterion, ...]
+    criteria: Mapping[RecordCriterion, int]
     door_sizes: tuple[DoorSizeCount, ...]
     tags: tuple[TagCount, ...]
 
