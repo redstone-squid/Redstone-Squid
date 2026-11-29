@@ -11,12 +11,13 @@
    * are shown disabled when there is no page in that direction; the control disappears when
    * there is only one page. `range` is the formatted position, such as "21–40 of 312".
    * `pages` adds numbered links for listings addressed by offset, hidden below 32rem wide;
-   * `name` is each link's full accessible name, such as "Page 3".
+   * `name` is each link's full accessible name, such as "Page 3", and `null` marks skipped
+   * pages with an ellipsis.
    */
   type Props = {
     prevHref?: string | null;
     nextHref?: string | null;
-    pages?: Page[];
+    pages?: (Page | null)[];
     range?: string;
     labels: { nav: string; previous: string; next: string };
     class?: string;
@@ -48,17 +49,21 @@
       >
       {#if pages.length > 1}
         <ol class="flex flex-wrap items-center gap-1 @max-lg:hidden">
-          {#each pages as page (page.href)}
-            <li>
-              <Button
-                size="sm"
-                variant={page.current === true ? "primary" : "quiet"}
-                href={page.href}
-                class="current:forced-highlight"
-                aria-label={page.name}
-                aria-current={page.current === true ? "page" : undefined}>{page.label}</Button
-              >
-            </li>
+          {#each pages as page, index (page?.href ?? index)}
+            {#if page === null}
+              <li class="px-1 text-sm text-fg-muted" aria-hidden="true">…</li>
+            {:else}
+              <li>
+                <Button
+                  size="sm"
+                  variant={page.current === true ? "primary" : "quiet"}
+                  href={page.href}
+                  class="current:forced-highlight"
+                  aria-label={page.name}
+                  aria-current={page.current === true ? "page" : undefined}>{page.label}</Button
+                >
+              </li>
+            {/if}
           {/each}
         </ol>
       {:else if range !== undefined}

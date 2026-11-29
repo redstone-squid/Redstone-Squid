@@ -8,7 +8,7 @@ import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
-import { pageHref, readPageAddress } from "@/server/pagination";
+import { pageLinks, readPageAddress } from "@/server/pagination";
 
 // The size form submits its blank fields; drop them so each view has one address.
 const filled = new URLSearchParams([...Astro.url.searchParams].filter(([, value]) => value !== ""));
@@ -43,8 +43,7 @@ const [listing, changes] = await Promise.all([
     {state}
     {listing}
     {changes}
-    prevHref={listing.prev ? pageHref(Astro.url, listing.prev) : null}
-    nextHref={listing.next ? pageHref(Astro.url, listing.next) : null}
+    pagination={pageLinks(Astro.url, address, listing)}
   >
     <RecordFilters slot="filters" client:idle url={Astro.url} {state} choices={listing.choices} />
   </RecordsPage>

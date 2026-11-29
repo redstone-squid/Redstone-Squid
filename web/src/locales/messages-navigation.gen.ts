@@ -194,18 +194,6 @@ export function storyNumbered(locale: Locale = getLocale()): string {
   }
 }
 
-/** 21–40 of 60 */
-export function story2140Of60(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "21–40 of 60";
-    case "zh-CN":
-      return "第 21–40 项，共 60 项";
-    case "en-XA":
-      return "[" + "21–40 öƒ 60" + "·····]";
-  }
-}
-
 /** Doors */
 export function storyDoors(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -347,6 +335,18 @@ export function storyPage3(locale: Locale = getLocale()): string {
       return "第 3 页";
     case "en-XA":
       return "[" + "Þåĝé 3" + "···]";
+  }
+}
+
+/** Page 16 */
+export function storyPage16(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Page 16";
+    case "zh-CN":
+      return "第 16 页";
+    case "en-XA":
+      return "[" + "Þåĝé 16" + "···]";
   }
 }
 

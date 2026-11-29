@@ -1,7 +1,7 @@
 <script lang="ts">
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import Trophy from "@lucide/svelte/icons/trophy";
-  import type { Snippet } from "svelte";
+  import type { ComponentProps, Snippet } from "svelte";
   import type {
     RecordCategoryPage,
     RecordCategorySort,
@@ -45,11 +45,10 @@
     listing: RecordCategoryPage;
     /** Recent holder changes in the same view; empty after the first page. */
     changes: RecordHolderChange[];
-    prevHref: string | null;
-    nextHref: string | null;
+    pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     filters?: Snippet;
   };
-  let { url, state, listing, changes, prevHref, nextHref, filters }: Props = $props();
+  let { url, state, listing, changes, pagination, filters }: Props = $props();
 
   const nav = $derived(recordsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -171,8 +170,7 @@
         caption={m.recordsTitle()}
       />
       <Pagination
-        {prevHref}
-        {nextHref}
+        {...pagination}
         labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
       />
     {:else}

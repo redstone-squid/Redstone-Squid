@@ -167,9 +167,14 @@ describe("navigation", () => {
       pages: [
         { label: "1", href: "/a", name: "Page 1" },
         { label: "2", href: "/b", name: "Page 2", current: true },
+        null,
+        { label: "9", href: "/i", name: "Page 9" },
       ],
     });
     expect(screen.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    // The ellipsis between 2 and 9 is decoration; the numbers already say pages were skipped.
+    const numbered = screen.getByRole("list");
+    expect(within(numbered).getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("marks the current tab, segment, and breadcrumb", () => {

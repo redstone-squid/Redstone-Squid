@@ -219,8 +219,7 @@ describe("records page", () => {
           previous_holders: [],
         },
       ],
-      prevHref: null,
-      nextHref: null,
+      pagination: {},
     });
 
     expect(screen.getByRole("link", { name: versionScopeLabel("up_to_date") })).toHaveAttribute(
@@ -307,8 +306,7 @@ describe("records page", () => {
       state: readRecordsState(url.searchParams),
       listing: { ...page, choices: { ...page.choices, criteria: { smallest: 3, fastest: 2 } } },
       changes: [],
-      prevHref: null,
-      nextHref: null,
+      pagination: {},
     });
 
     const toggle = screen.getByRole("button", {
@@ -346,8 +344,7 @@ describe("records page", () => {
       state: readRecordsState(url.searchParams),
       listing: { ...listing([]), choices: { kinds: {}, criteria: {}, door_sizes: [], tags: [] } },
       changes: [],
-      prevHref: null,
-      nextHref: null,
+      pagination: {},
     });
 
     expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();

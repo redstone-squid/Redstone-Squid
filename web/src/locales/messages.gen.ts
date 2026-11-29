@@ -1637,6 +1637,55 @@ export function navPagination(locale: Locale = getLocale()): string {
   }
 }
 
+/** Page { NUMBER($page) } */
+export function navPage(args: { page: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Page " + formatNumber(locale, args.page);
+    case "zh-CN":
+      return "第 " + formatNumber(locale, args.page) + " 页";
+    case "en-XA":
+      return "[" + "Þåĝé " + formatNumber(locale, args.page) + "··]";
+  }
+}
+
+/** { NUMBER($first) }–{ NUMBER($last) } of { NUMBER($total) } */
+export function navPageRange(
+  args: { first: number; last: number; total: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatNumber(locale, args.first) +
+        "–" +
+        formatNumber(locale, args.last) +
+        " of " +
+        formatNumber(locale, args.total)
+      );
+    case "zh-CN":
+      return (
+        "第 " +
+        formatNumber(locale, args.first) +
+        "–" +
+        formatNumber(locale, args.last) +
+        " 项，共 " +
+        formatNumber(locale, args.total) +
+        " 项"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatNumber(locale, args.first) +
+        "–" +
+        formatNumber(locale, args.last) +
+        " öƒ " +
+        formatNumber(locale, args.total) +
+        "··]"
+      );
+  }
+}
+
 /** Last checked { DATETIME($date, dateStyle: "medium") } */
 export function recordLastChecked(
   args: { date: Date | string },

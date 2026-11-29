@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pageHref, readPageAddress } from "@/server/pagination";
+import * as m from "@/locales/messages.gen";
+import { pageHref, pageLinks, readPageAddress } from "@/server/pagination";
 
 const params = (search: string) => new URLSearchParams(search);
 
@@ -13,6 +14,47 @@ describe("page addresses", () => {
   it("links to an anchor, replacing the current address and keeping other parameters", () => {
     const url = new URL("https://catalogue.test/records?tag=a&tag=b&cursor=old&offset=5");
     expect(pageHref(url, { offset: 20, cursor: null })).toBe("/records?tag=a&tag=b&page=2");
+  });
+
+  it("numbers the ends and the current page's neighbours, eliding the rest", () => {
+    const url = new URL("https://catalogue.test/records?kind=door&page=6");
+    const links = pageLinks(url, readPageAddress(url.searchParams), {
+      total: 7556,
+      prev: { offset: 80, cursor: null },
+      next: { offset: 120, cursor: null },
+    });
+    expect(links.pages.map((page) => page?.label ?? null)).toEqual([
+      "1",
+      null,
+      "5",
+      "6",
+      "7",
+      null,
+      "378",
+    ]);
+    expect(links.pages.find((page) => page?.current === true)?.name).toBe(m.navPage({ page: 6 }));
+    expect(links.pages.at(-1)?.href).toBe("/records?kind=door&page=378");
+    expect(links.range).toBe(m.navPageRange({ first: 101, last: 120, total: 7556 }));
+    expect(links.prevHref).toBe("/records?kind=door&page=5");
+  });
+
+  it("shows a single skipped page instead of a gap, and stops where offsets end", () => {
+    const third = pageLinks(
+      new URL("https://catalogue.test/records?page=3"),
+      readPageAddress(params("page=3")),
+      {
+        total: 100,
+        prev: null,
+        next: null,
+      },
+    );
+    expect(third.pages.map((page) => page?.label ?? null)).toEqual(["1", "2", "3", "4", "5"]);
+    const huge = pageLinks(new URL("https://catalogue.test/records"), readPageAddress(params("")), {
+      total: 1_000_000,
+      prev: null,
+      next: null,
+    });
+    expect(huge.pages.at(-1)?.label).toBe("501");
   });
 
   // Middleware rewrites /zh-cn/records to /records, so pages see the unprefixed URL.

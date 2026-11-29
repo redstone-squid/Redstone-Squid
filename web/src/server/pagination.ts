@@ -1,21 +1,77 @@
 import type { PageAnchor } from "@/generated/types.gen";
+import * as m from "@/locales/messages.gen";
 import { RouteNavigation } from "@/navigation/route";
 
 const pageSize = 20;
+/** The API's largest offset. */
+const maxOffset = 10_000;
+
+type PageAddress = { offset: number; page_size: number };
 
 /** Explicit offset zero selects numbered pagination on the first API request. */
-export function readPageAddress(params: URLSearchParams) {
+export function readPageAddress(params: URLSearchParams): PageAddress {
   const page = Number(params.get("page") ?? 1);
   const offset = (page - 1) * pageSize;
   return {
-    offset: Number.isSafeInteger(page) && offset >= 0 && offset <= 10_000 ? offset : 0,
+    offset: Number.isSafeInteger(page) && offset >= 0 && offset <= maxOffset ? offset : 0,
     page_size: pageSize,
   };
 }
 
 /** Keep filters and locale when following an offset-mode API anchor. */
 export function pageHref(url: URL, anchor: PageAnchor): string {
-  const page = (anchor.offset ?? 0) / pageSize + 1;
+  return numberHref(url, (anchor.offset ?? 0) / pageSize + 1);
+}
+
+function numberHref(url: URL, page: number): string {
   const nav = new RouteNavigation<{ page: number; cursor: string; offset: number }>(url);
   return nav.update({ page: page === 1 ? null : page, cursor: null, offset: null });
+}
+
+/**
+ * Pagination for a listing whose total is exact: previous and next, the position such as
+ * "21–40 of 312", and numbered links to the first and last pages and those beside the current
+ * one. `null` marks skipped pages; a gap of one page shows that page instead.
+ */
+export function pageLinks(
+  url: URL,
+  address: PageAddress,
+  listing: { total: number; prev: PageAnchor | null; next: PageAnchor | null },
+) {
+  const { offset, page_size } = address;
+  const current = offset / page_size + 1;
+  const last = Math.min(Math.ceil(listing.total / page_size), maxOffset / page_size + 1);
+  const numbers = [...new Set([1, current - 1, current, current + 1, last])]
+    .filter((page) => page >= 1 && page <= last)
+    .toSorted((a, b) => a - b);
+  const pages: ({ label: string; href: string; name: string; current: boolean } | null)[] = [];
+  let shown = 0;
+  for (const page of numbers) {
+    if (page - shown === 2) pages.push(link(shown + 1));
+    else if (page - shown > 2) pages.push(null);
+    pages.push(link(page));
+    shown = page;
+  }
+  return {
+    prevHref: listing.prev ? pageHref(url, listing.prev) : null,
+    nextHref: listing.next ? pageHref(url, listing.next) : null,
+    pages,
+    range:
+      listing.total > 0
+        ? m.navPageRange({
+            first: offset + 1,
+            last: Math.min(offset + page_size, listing.total),
+            total: listing.total,
+          })
+        : undefined,
+  };
+
+  function link(page: number) {
+    return {
+      label: String(page),
+      href: numberHref(url, page),
+      name: m.navPage({ page }),
+      current: page === current,
+    };
+  }
 }

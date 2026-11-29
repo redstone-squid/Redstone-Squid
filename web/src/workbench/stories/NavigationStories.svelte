@@ -149,12 +149,14 @@
     <Pagination
       prevHref="#pagination-1"
       nextHref="#pagination-3"
-      range={m.story2140Of60()}
+      range={m.story2140Of312()}
       labels={labels(m.storyNumberedPages())}
       pages={[
         { label: "1", href: "#pagination-1", name: m.storyPage1() },
         { label: "2", href: "#pagination-2", name: m.storyPage2(), current: true },
         { label: "3", href: "#pagination-3", name: m.storyPage3() },
+        null,
+        { label: "16", href: "#pagination-16", name: m.storyPage16() },
       ]}
     />
   </Variant>
