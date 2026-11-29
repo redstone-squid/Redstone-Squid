@@ -1,6 +1,10 @@
+import { globSync } from "node:fs";
+import { basename } from "node:path";
 import { render, screen } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import SignInPanel from "@/features/account/SignInPanel.svelte";
+import { SETTINGS_SECTIONS } from "@/features/settings/sections";
+import SettingsOverview from "@/features/settings/SettingsOverview.svelte";
 import * as m from "@/locales/messages.gen";
 
 const discord = { provider: { id: "discord" }, href: "/v1/auth/discord" };
@@ -30,5 +34,25 @@ describe("sign-in", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(m.signInErrorIdentityInUse());
     expect(screen.getByText(m.signInUnavailable())).toBeVisible();
     expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
+describe("settings sections", () => {
+  // The sidebar and overview link only registered pages, and the layout throws on a page
+  // missing from the registry, so the two lists must match.
+  it("has exactly one route file per registered section", () => {
+    const routes = globSync("src/pages/settings/*.astro")
+      .map((path) => basename(path, ".astro"))
+      .filter((name) => name !== "index");
+    expect(routes.toSorted()).toEqual(SETTINGS_SECTIONS.map((section) => section.id).toSorted());
+  });
+
+  it("links every section from the overview", () => {
+    render(SettingsOverview);
+    for (const section of SETTINGS_SECTIONS)
+      expect(screen.getByRole("link", { name: section.label() })).toHaveAttribute(
+        "href",
+        `/settings/${section.id}`,
+      );
   });
 });

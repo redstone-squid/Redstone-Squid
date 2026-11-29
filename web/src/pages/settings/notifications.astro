@@ -1,0 +1,13 @@
+---
+import Construction from "@lucide/svelte/icons/construction";
+import SettingsLayout from "@/layouts/SettingsLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { requireSession } from "@/server/session";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+
+requireSession(Astro);
+---
+
+<SettingsLayout>
+  <EmptyState icon={Construction} title={m.settingsUnbuilt()} />
+</SettingsLayout>

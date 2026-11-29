@@ -4,6 +4,7 @@ import Logo from "@/ui/favicon.svg";
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import type { ComponentProps } from "astro/types";
 import AccountMenu from "./AccountMenu.astro";
+import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
@@ -33,7 +34,16 @@ const palette = {
   searchHref: localizePath("/search"),
   commands: (
     [...nav, [m.navSearch, "/search"], [m.navSubmit, "/drafts"], [m.siteName, "/"]] as const
-  ).map(([label, href]) => ({ label: label(), href: localizePath(href) })),
+  )
+    .map(([label, href]) => ({ label: label(), href: localizePath(href) }))
+    .concat(
+      Astro.locals.session?.user
+        ? SETTINGS_SECTIONS.map((section) => ({
+            label: m.settingsCommand({ section: section.label() }),
+            href: settingsHref(section),
+          }))
+        : [],
+    ),
 };
 ---
 

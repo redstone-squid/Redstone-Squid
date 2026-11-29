@@ -4150,6 +4150,337 @@ export function settingsDiscord(locale: Locale = getLocale()): string {
   }
 }
 
+/** Settings location */
+export function settingsBreadcrumbs(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Settings location";
+    case "zh-CN":
+      return "设置位置";
+    case "en-XA":
+      return "[" + "Šéţţîñĝš ļöçåţîöñ" + "·······]";
+  }
+}
+
+/** Settings menu */
+export function settingsMenu(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Settings menu";
+    case "zh-CN":
+      return "设置菜单";
+    case "en-XA":
+      return "[" + "Šéţţîñĝš ɱéñû" + "······]";
+  }
+}
+
+/** Close settings menu */
+export function settingsMenuClose(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Close settings menu";
+    case "zh-CN":
+      return "关闭设置菜单";
+    case "en-XA":
+      return "[" + "Çļöšé šéţţîñĝš ɱéñû" + "········]";
+  }
+}
+
+/** Settings: { $section } */
+export function settingsCommand(
+  args: { section: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Settings: " + formatValue(locale, args.section);
+    case "zh-CN":
+      return "设置：" + formatValue(locale, args.section);
+    case "en-XA":
+      return "[" + "Šéţţîñĝš: " + formatValue(locale, args.section) + "····]";
+  }
+}
+
+/** This page isn’t built yet. */
+export function settingsUnbuilt(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This page isn’t built yet.";
+    case "zh-CN":
+      return "此页面尚未完成。";
+    case "en-XA":
+      return "[" + "Ţĥîš þåĝé îšñ’ţ ƀûîļţ ýéţ." + "···········]";
+  }
+}
+
+/** Public profile */
+export function settingsGroupPublic(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Public profile";
+    case "zh-CN":
+      return "公开资料";
+    case "en-XA":
+      return "[" + "Þûƀļîç þŕöƒîļé" + "······]";
+  }
+}
+
+/** Site */
+export function settingsGroupSite(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Site";
+    case "zh-CN":
+      return "网站";
+    case "en-XA":
+      return "[" + "Šîţé" + "··]";
+  }
+}
+
+/** Access */
+export function settingsGroupAccess(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Access";
+    case "zh-CN":
+      return "访问";
+    case "en-XA":
+      return "[" + "Åççéšš" + "···]";
+  }
+}
+
+/** Account */
+export function settingsGroupAccount(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Account";
+    case "zh-CN":
+      return "账号";
+    case "en-XA":
+      return "[" + "Åççöûñţ" + "···]";
+  }
+}
+
+/** Profile */
+export function settingsProfile(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Profile";
+    case "zh-CN":
+      return "个人资料";
+    case "en-XA":
+      return "[" + "Þŕöƒîļé" + "···]";
+  }
+}
+
+/** What your public creator page shows. */
+export function settingsProfileDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "What your public creator page shows.";
+    case "zh-CN":
+      return "你的公开创作者页面显示的内容。";
+    case "en-XA":
+      return "[" + "Ŵĥåţ ýöûŕ þûƀļîç çŕéåţöŕ þåĝé šĥöŵš." + "···············]";
+  }
+}
+
+/** Credits */
+export function settingsCredits(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Credits";
+    case "zh-CN":
+      return "署名";
+    case "en-XA":
+      return "[" + "Çŕéđîţš" + "···]";
+  }
+}
+
+/** Your claims to builds credited under your names. */
+export function settingsCreditsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your claims to builds credited under your names.";
+    case "zh-CN":
+      return "你对以你的名字署名的作品提出的申请。";
+    case "en-XA":
+      return "[" + "Ýöûŕ çļåîɱš ţö ƀûîļđš çŕéđîţéđ ûñđéŕ ýöûŕ ñåɱéš." + "····················]";
+  }
+}
+
+/** Preferences */
+export function settingsPreferences(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Preferences";
+    case "zh-CN":
+      return "偏好";
+    case "en-XA":
+      return "[" + "Þŕéƒéŕéñçéš" + "·····]";
+  }
+}
+
+/** How the catalogue names and shows builds for you. */
+export function settingsPreferencesDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "How the catalogue names and shows builds for you.";
+    case "zh-CN":
+      return "目录如何为你命名和显示作品。";
+    case "en-XA":
+      return "[" + "Ĥöŵ ţĥé çåţåļöĝûé ñåɱéš åñđ šĥöŵš ƀûîļđš ƒöŕ ýöû." + "····················]";
+  }
+}
+
+/** Notifications */
+export function settingsNotifications(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Notifications";
+    case "zh-CN":
+      return "通知";
+    case "en-XA":
+      return "[" + "Ñöţîƒîçåţîöñš" + "······]";
+  }
+}
+
+/** Where notifications reach you, and what you follow. */
+export function settingsNotificationsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Where notifications reach you, and what you follow.";
+    case "zh-CN":
+      return "通知发送到哪里，以及你关注的内容。";
+    case "en-XA":
+      return "[" + "Ŵĥéŕé ñöţîƒîçåţîöñš ŕéåçĥ ýöû, åñđ ŵĥåţ ýöû ƒöļļöŵ." + "·····················]";
+  }
+}
+
+/** Connections */
+export function settingsConnections(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Connections";
+    case "zh-CN":
+      return "关联账号";
+    case "en-XA":
+      return "[" + "Çöññéçţîöñš" + "·····]";
+  }
+}
+
+/** The Discord and Minecraft accounts that are you. */
+export function settingsConnectionsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The Discord and Minecraft accounts that are you.";
+    case "zh-CN":
+      return "属于你的 Discord 和 Minecraft 账号。";
+    case "en-XA":
+      return "[" + "Ţĥé Đîšçöŕđ åñđ Ṁîñéçŕåƒţ åççöûñţš ţĥåţ åŕé ýöû." + "····················]";
+  }
+}
+
+/** Sign-ins */
+export function settingsSecurity(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign-ins";
+    case "zh-CN":
+      return "登录";
+    case "en-XA":
+      return "[" + "Šîĝñ-îñš" + "····]";
+  }
+}
+
+/** The browsers where you’re signed in. */
+export function settingsSecurityDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The browsers where you’re signed in.";
+    case "zh-CN":
+      return "你已登录的浏览器。";
+    case "en-XA":
+      return "[" + "Ţĥé ƀŕöŵšéŕš ŵĥéŕé ýöû’ŕé šîĝñéđ îñ." + "···············]";
+  }
+}
+
+/** Apps and devices */
+export function settingsApps(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Apps and devices";
+    case "zh-CN":
+      return "应用和设备";
+    case "en-XA":
+      return "[" + "Åþþš åñđ đéṽîçéš" + "·······]";
+  }
+}
+
+/** The CLI and Minecraft clients that act for you. */
+export function settingsAppsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The CLI and Minecraft clients that act for you.";
+    case "zh-CN":
+      return "代表你操作的 CLI 和 Minecraft 客户端。";
+    case "en-XA":
+      return "[" + "Ţĥé ÇĻÎ åñđ Ṁîñéçŕåƒţ çļîéñţš ţĥåţ åçţ ƒöŕ ýöû." + "···················]";
+  }
+}
+
+/** Servers */
+export function settingsServers(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Servers";
+    case "zh-CN":
+      return "服务器";
+    case "en-XA":
+      return "[" + "Šéŕṽéŕš" + "···]";
+  }
+}
+
+/** Run the Redstone Squid plugin on your Paper server. */
+export function settingsServersDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Run the Redstone Squid plugin on your Paper server.";
+    case "zh-CN":
+      return "在你的 Paper 服务器上运行红石鱿鱼插件。";
+    case "en-XA":
+      return "[" + "Ŕûñ ţĥé Ŕéđšţöñé Šǫûîđ þļûĝîñ öñ ýöûŕ Þåþéŕ šéŕṽéŕ." + "·····················]";
+  }
+}
+
+/** Account */
+export function settingsAccount(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Account";
+    case "zh-CN":
+      return "账号";
+    case "en-XA":
+      return "[" + "Åççöûñţ" + "···]";
+  }
+}
+
+/** Download your data, merge accounts, or delete your account. */
+export function settingsAccountDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Download your data, merge accounts, or delete your account.";
+    case "zh-CN":
+      return "下载你的数据、合并账号或删除账号。";
+    case "en-XA":
+      return (
+        "[" +
+        "Đöŵñļöåđ ýöûŕ đåţå, ɱéŕĝé åççöûñţš, öŕ đéļéţé ýöûŕ åççöûñţ." +
+        "························]"
+      );
+  }
+}
+
 /** Sign out */
 export function navSignOut(locale: Locale = getLocale()): string {
   switch (locale) {

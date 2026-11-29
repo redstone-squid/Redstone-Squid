@@ -1,0 +1,45 @@
+---
+import { accountCreditClaims } from "@/generated/sdk.gen";
+import SettingsLayout from "@/layouts/SettingsLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { pageHref, readPageAddress } from "@/server/pagination";
+import { requireSession } from "@/server/session";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+const cookie = requireSession(Astro);
+const claims = await load(
+  accountCreditClaims({
+    client: Astro.locals.api,
+    query: readPageAddress(Astro.url.searchParams),
+    headers: { Cookie: cookie },
+  }),
+);
+---
+
+<SettingsLayout>
+  <Section id="claims" title={m.creatorClaims()}>
+    {claims.items.length === 0 ? (
+      <p>{m.creatorClaimsEmpty()}</p>
+    ) : (
+      <ul>
+        {claims.items.map((claim) => (
+          <li>
+            {claim.name} ·{" "}
+            {claim.status === "approved"
+              ? m.creatorClaimApproved()
+              : claim.status === "rejected"
+                ? m.creatorClaimRejected()
+                : m.creatorClaimPending()}
+          </li>
+        ))}
+      </ul>
+    )}
+    <Pagination
+      prevHref={claims.prev ? pageHref(Astro.url, claims.prev) : null}
+      nextHref={claims.next ? pageHref(Astro.url, claims.next) : null}
+      labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+    />
+  </Section>
+</SettingsLayout>

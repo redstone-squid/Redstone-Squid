@@ -41,7 +41,7 @@ test("settings distinguishes expired sessions from lookup failures", async ({ re
 });
 
 test("a settings POST without a CSRF token renders access denied", async ({ request }) => {
-  const response = await request.post("/settings", {
+  const response = await request.post("/settings/connections", {
     headers: { Cookie: "__Host-squid_session=member" },
     form: { indexing: "on" },
   });

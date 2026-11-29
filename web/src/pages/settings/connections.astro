@@ -1,0 +1,45 @@
+---
+import { accountBuildIndexingSet, accountGet } from "@/generated/sdk.gen";
+import SettingsLayout from "@/layouts/SettingsLayout.astro";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import { ApiError } from "@/api-client/api-error";
+import { load } from "@/server/api";
+import { requireSession, writeHeaders } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import CheckField from "@/ui/forms/CheckField.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+const cookie = requireSession(Astro);
+const client = Astro.locals.api;
+if (Astro.request.method === "POST") {
+  const headers = writeHeaders(Astro);
+  if (!headers) throw new ApiError(403);
+  const enabled = (await Astro.request.formData()).get("indexing") === "on";
+  await load(accountBuildIndexingSet({ client, headers, body: { enabled } }));
+  return Astro.redirect(`${localizePath("/settings/connections")}#discord`, 303);
+}
+const account = await load(accountGet({ client, headers: { Cookie: cookie } }));
+---
+
+<SettingsLayout>
+  <Section id="discord" title={m.settingsDiscord()} surface>
+    <form method="post">
+      <Layout pattern="stack" gap="md">
+        <CheckField
+          name="indexing"
+          label={m.indexingTitle()}
+          hint={m.indexingDescription()}
+          checked={account.discord_build_indexing_enabled}
+        />
+        <FormActions>
+          <Button slot="primary" type="submit" variant="primary">
+            {m.settingsSave()}
+          </Button>
+        </FormActions>
+      </Layout>
+    </form>
+  </Section>
+</SettingsLayout>

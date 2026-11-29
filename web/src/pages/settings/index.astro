@@ -1,0 +1,14 @@
+---
+import SettingsOverview from "@/features/settings/SettingsOverview.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { requireSession } from "@/server/session";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+requireSession(Astro);
+---
+
+<CatalogueLayout title={m.navSettings()} noindex>
+  <PageHeader title={m.navSettings()} />
+  <SettingsOverview />
+</CatalogueLayout>

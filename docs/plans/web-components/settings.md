@@ -82,20 +82,13 @@ Signed-in visitors also see one command palette entry per settings page.
 
 ### Registry
 
-```ts
-type SettingsSection = {
-  id: string; // also the route segment: /settings/<id>
-  group: "profile" | "site" | "access" | "account";
-  icon: LucideIcon;
-  label: () => string;
-  description: () => string;
-  visible?: (session: SessionSnapshot) => boolean;
-};
-```
+`SETTINGS_GROUPS` in `features/settings/sections.ts` lists the groups in order. Each section
+has an `id`, which is also its route segment, plus an icon, a label, and a description.
+`SettingsLayout` uses the route to find which section is current, so a page passes nothing.
+A unit test checks that the registry and the route files under `src/pages/settings/` match.
 
-`visible` hides pages a visitor cannot use, such as a future staff-only page. A unit test checks
-that every registry entry has a route file under `src/pages/settings/` and that every route file
-has an entry.
+When the first page appears that only some visitors can use, add a `visible(session)`
+predicate to its entry. Do not add one before then.
 
 ## Page anatomy and saving
 

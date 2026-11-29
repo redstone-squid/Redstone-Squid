@@ -1,0 +1,54 @@
+---
+import CatalogueLayout from "./CatalogueLayout.astro";
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import Layout from "@/ui/layout/Layout.svelte";
+import NavList from "@/ui/navigation/NavList.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
+
+/**
+ * The shell of a settings page: breadcrumbs back to the overview, the page title, and the
+ * grouped settings navigation beside the content. The page is found from the route,
+ * `/settings/<id>`, so a route file needs only a registry entry. Pages still call
+ * `requireSession` themselves, because their frontmatter loads data before this renders.
+ */
+const section = SETTINGS_SECTIONS.find((entry) => Astro.url.pathname === `/settings/${entry.id}`);
+if (section === undefined) throw new Error(`No settings section for ${Astro.url.pathname}`);
+const title = section.label();
+---
+
+<CatalogueLayout {title} noindex>
+  <PageHeader
+    {title}
+    breadcrumbs={{
+      label: m.settingsBreadcrumbs(),
+      items: [{ label: m.navSettings(), href: localizePath("/settings") }, { label: title }],
+    }}
+  />
+  <SplitLayout
+    sidebarLabel={m.settingsMenu()}
+    closeLabel={m.settingsMenuClose()}
+    collapse="sheet"
+    sticky
+  >
+    <NavList
+      slot="sidebar"
+      label={m.navSettings()}
+      groups={SETTINGS_GROUPS.map((group) => ({
+        // A heading over a lone page, such as Account, would only repeat its name.
+        heading: group.sections.length > 1 ? group.heading() : undefined,
+        items: group.sections.map((entry) => ({
+          label: entry.label(),
+          href: settingsHref(entry),
+          icon: entry.icon,
+          current: entry === section,
+        })),
+      }))}
+    />
+    <Layout pattern="stack" gap="xl">
+      <slot />
+    </Layout>
+  </SplitLayout>
+</CatalogueLayout>

@@ -74,9 +74,32 @@ test.describe("with JavaScript disabled", () => {
     );
   });
 
+  test("moves between settings pages from the overview and sidebar", async ({ page, context }) => {
+    await signInAs(context, "member");
+    // Phone width, where the sidebar is a sheet that must open without JavaScript.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/zh-cn/settings");
+    await page.getByRole("link", { name: m.settingsCredits("zh-CN") }).click();
+    await expect(page).toHaveURL("/zh-cn/settings/credits");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.settingsCredits("zh-CN"));
+    await page.getByRole("button", { name: m.settingsMenu("zh-CN") }).click();
+    const nav = page.getByRole("navigation", { name: m.navSettings("zh-CN") });
+    await expect(nav.getByRole("link", { name: m.settingsCredits("zh-CN") })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await nav.getByRole("link", { name: m.settingsPreferences("zh-CN") }).click();
+    await expect(page.getByRole("region", { name: m.titleBaseline("zh-CN") })).toBeVisible();
+    await page
+      .getByRole("navigation", { name: m.settingsBreadcrumbs("zh-CN") })
+      .getByRole("link", { name: m.navSettings("zh-CN") })
+      .click();
+    await expect(page).toHaveURL("/zh-cn/settings");
+  });
+
   test("can enable and disable indexing without JavaScript", async ({ page, context }) => {
     await signInAs(context, "member");
-    await page.goto("/settings");
+    await page.goto("/settings/connections");
     const discord = page.getByRole("region", { name: m.settingsDiscord("en") });
     const toggle = discord.getByRole("checkbox", { name: m.indexingTitle("en") });
     await toggle.check();
@@ -98,7 +121,7 @@ test.describe("with JavaScript disabled", () => {
       await signInAs(context, "member");
       // The fixture API keeps each session's choice, so start from the catalogue default.
       const choose = async (value: string) => {
-        await page.goto(`${prefix}/settings`);
+        await page.goto(`${prefix}/settings/preferences`);
         const titles = page.getByRole("region", { name: m.titleBaseline(locale) });
         await titles.getByRole("combobox").selectOption(value);
         await titles.getByRole("button", { name: m.settingsSave(locale) }).click();
@@ -123,6 +146,12 @@ test.describe("with JavaScript disabled", () => {
     await expect(page).toHaveURL("/zh-cn/builds");
     await expect(page.getByRole("link", { name: m.navSignIn("zh-CN") })).toBeVisible();
   });
+});
+
+test("a settings page with its sidebar passes axe", async ({ page, context }) => {
+  await signInAs(context, "member");
+  await page.goto("/settings/preferences");
+  await expect(page).toPassAxe();
 });
 
 test("sign-in, terms and the account menu pass axe", async ({ page, context }) => {
