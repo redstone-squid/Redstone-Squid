@@ -3,6 +3,7 @@
   import Hammer from "@lucide/svelte/icons/hammer";
   import Code from "@/ui/content/Code.svelte";
   import CodeBlock from "@/ui/content/CodeBlock.svelte";
+  import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import Icon from "@/ui/content/Icon.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -91,6 +92,14 @@
     <Icon icon={Hammer} />
     <Icon icon={Hammer} size="md" />
     <Icon icon={Hammer} size="lg" label={m.storyBuilder()} />
+  </div>
+</Story>
+
+<Story name="DiscordLogo" source="content/DiscordLogo">
+  <div class="flex items-center gap-4">
+    <Icon icon={DiscordLogo} />
+    <Icon icon={DiscordLogo} size="md" />
+    <Icon icon={DiscordLogo} size="lg" />
   </div>
 </Story>
 

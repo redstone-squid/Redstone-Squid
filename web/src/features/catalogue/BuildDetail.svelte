@@ -9,6 +9,7 @@
   import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
@@ -162,6 +163,11 @@
       {/if}
     {/snippet}
     {#snippet actions()}
+      {#if build.original_message_url}
+        <Button href={build.original_message_url} variant="discord" icon={DiscordLogo}>
+          {m.buildOriginalMessage()}
+        </Button>
+      {/if}
       {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
         <form method="post" action={localizePath("/drafts")}>
           <input type="hidden" name="source_build_id" value={build.id} />

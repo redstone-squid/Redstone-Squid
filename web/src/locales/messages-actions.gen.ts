@@ -125,7 +125,20 @@ export function storyButtonVariants(
   }
 }
 
+/** Brand */
+export function storyButtonBrand(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Brand";
+    case "zh-CN":
+      return "品牌";
+    case "en-XA":
+      return "[" + "Ɓŕåñđ" + "··]";
+  }
+}
+
 export {
+  buildOriginalMessage,
   storyCancel,
   storyCopied,
   storyCopyFailed,

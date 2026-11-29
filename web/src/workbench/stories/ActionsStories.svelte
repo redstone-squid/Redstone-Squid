@@ -7,6 +7,7 @@
   import Button from "@/ui/actions/Button.svelte";
   import CopyButton from "@/ui/actions/CopyButton.svelte";
   import Code from "@/ui/content/Code.svelte";
+  import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
@@ -34,6 +35,9 @@
       <Button href="#button" disabled>{m.storyNoNextPage()}</Button>
       <Button disabled>{m.workbenchUnavailable()}</Button>
     </div>
+  </Variant>
+  <Variant label={m.storyButtonBrand()}>
+    <Button href="#button" variant="discord" icon={DiscordLogo}>{m.buildOriginalMessage()}</Button>
   </Variant>
   <Variant label={m.storyPending()}>
     <div class="flex flex-wrap items-center gap-3">

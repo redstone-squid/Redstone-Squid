@@ -6750,6 +6750,18 @@ export function buildVideo(locale: Locale = getLocale()): string {
   }
 }
 
+/** View original on Discord */
+export function buildOriginalMessage(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "View original on Discord";
+    case "zh-CN":
+      return "在 Discord 查看原帖";
+    case "en-XA":
+      return "[" + "Ṽîéŵ öŕîĝîñåļ öñ Đîšçöŕđ" + "··········]";
+  }
+}
+
 /** Hosted on */
 export function buildSponsor(locale: Locale = getLocale()): string {
   switch (locale) {

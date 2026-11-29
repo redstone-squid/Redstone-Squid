@@ -28,6 +28,9 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
+  --color-discord: var(--discord);
+  --color-discord-hover: var(--discord-hover);
+  --color-on-discord: var(--on-discord);
   --color-highlight: var(--highlight);
   --color-focus: var(--focus);
   --color-overlay: var(--overlay);

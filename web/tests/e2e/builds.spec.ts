@@ -22,6 +22,14 @@ test("pages through a build's images in the lightbox instead of leaving for the 
   await expect(page).toHaveURL(/\/builds\/1$/);
 });
 
+test("links a build to the Discord message it was submitted from", async ({ page }) => {
+  await page.goto("/builds/1");
+  await expect(page.getByRole("link", { name: m.buildOriginalMessage("en") })).toHaveAttribute(
+    "href",
+    "https://discord.com/channels/4000/5000/6000",
+  );
+});
+
 test("lists builds with their filters as removable chips", async ({ page }) => {
   await page.goto(
     "/builds?kind=door&min_width=3&max_width=3&min_height=3&max_height=3&tag=zero-tick",
