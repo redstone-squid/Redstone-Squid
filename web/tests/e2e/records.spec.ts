@@ -208,6 +208,9 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
   await page.keyboard.press("Tab");
   await expect(thumbnail).toBeFocused();
   await expect(preview).toBeVisible();
+  // Focus opened it with the pointer elsewhere, so no pointerleave will come.
+  await page.mouse.move(10, 10);
+  await expect(preview).toHaveCount(0);
 
   await thumbnail.hover();
   await preview.hover();

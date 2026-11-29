@@ -18,16 +18,27 @@ class BuildPreviewHint extends HTMLElement {
 
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
-    let timer: number | undefined;
+    let showTimer: number | undefined;
+    let hideTimer: number | undefined;
     let active: AbortController | undefined;
+    const keep = () => {
+      window.clearTimeout(hideTimer);
+      hideTimer = undefined;
+    };
+    // The delay lets the pointer cross between the thumbnail and the preview.
+    const leave = () => {
+      hideTimer ??= window.setTimeout(close, 120);
+    };
     const close = () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(showTimer);
+      keep();
       active?.abort();
+      active = undefined;
       image.hidePopover();
     };
     const open = () => {
-      window.clearTimeout(timer);
-      active?.abort();
+      keep();
+      if (active !== undefined) return;
       active = new AbortController();
       const signal = active.signal;
       window.addEventListener("scroll", close, { signal, capture: true });
@@ -39,7 +50,18 @@ class BuildPreviewHint extends HTMLElement {
         },
         { signal },
       );
-      timer = window.setTimeout(() => {
+      // Focus can open the preview while the pointer is elsewhere, so pointerleave never
+      // fires; any movement away from the thumbnail and preview dismisses it.
+      document.addEventListener(
+        "pointermove",
+        (event) => {
+          const target = event.target as Node;
+          if (link.contains(target) || image.contains(target)) keep();
+          else leave();
+        },
+        { signal },
+      );
+      showTimer = window.setTimeout(() => {
         const src = this.dataset.src;
         if (src === undefined) return;
         if (image.getAttribute("src") !== src) image.src = src;
@@ -49,12 +71,6 @@ class BuildPreviewHint extends HTMLElement {
         image.style.left = `${Math.max(0, Math.min(anchor.left, document.documentElement.clientWidth - image.offsetWidth))}px`;
         image.style.top = `${anchor.bottom + image.offsetHeight <= window.innerHeight ? anchor.bottom : Math.max(0, anchor.top - image.offsetHeight)}px`;
       }, 350);
-    };
-    const leave = () => {
-      window.clearTimeout(timer);
-      // Either pointer entry cancels the close, giving the pointer time to cross
-      // between the thumbnail and the preview.
-      timer = window.setTimeout(close, 120);
     };
 
     link.addEventListener(
@@ -79,7 +95,7 @@ class BuildPreviewHint extends HTMLElement {
       },
       options,
     );
-    image.addEventListener("pointerenter", () => window.clearTimeout(timer), options);
+    image.addEventListener("pointerenter", keep, options);
     image.addEventListener("pointerleave", leave, options);
     image.addEventListener("error", close, options);
     this.cleanup = () => {
