@@ -105,13 +105,12 @@ async def list_proposals(
 ) -> Page[TagProposalDetail]:
     """Page showcase proposals in the selected moderation state."""
     caller.require_account_id()
-    rows = await services.tags.list_proposals(status, context=caller.context())
-    page = sort.page(
-        rows,
+    page = await services.tags.proposal_page(
+        status,
+        context=caller.context(),
+        sort=sort,
         selector=resolve_selector(cursor=cursor, offset=offset),
         page_size=page_size,
-        identifier=lambda row: row.definition.id,
-        created_at=lambda row: row.definition.created_at,
     )
     return Page[TagProposalDetail].from_domain(page, TagProposalDetail.from_domain)
 

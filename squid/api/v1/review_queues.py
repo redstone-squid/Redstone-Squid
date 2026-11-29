@@ -13,7 +13,7 @@ from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.errors import NotFoundError
 from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
-from squid.core.review_queues import REVIEW_QUEUES, ReviewItem, pending_items
+from squid.core.review_queues import REVIEW_QUEUES, ReviewItem
 
 
 class QueueLinks(BaseModel):
@@ -114,7 +114,7 @@ async def list_items(
     for queue in REVIEW_QUEUES:
         if queue.key == queue_key:
             await caller.require(services.permissions, queue.read)
-            return await pending_items(queue, services, offset, limit, context=caller.context())
+            return await queue.items(services, offset, limit, context=caller.context())
     raise NotFoundError
 
 

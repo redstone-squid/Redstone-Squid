@@ -1,7 +1,8 @@
 """Permission-gated review queues and catalogue accuracy reports."""
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Literal, Protocol, override
 
 from sqlalchemy import BigInteger, ForeignKey, Index, String, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
-from squid.core.pagination import PageSelector
+from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
@@ -36,20 +37,25 @@ from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, Revie
 
 
 @dataclass(frozen=True, slots=True)
-class ReviewQueue:
+class ReviewQueue(ABC):
+    """A grantable queue with a workflow-specific pending item query."""
+
     key: str
     pending_path: str
     read: PermissionNode
     submit: PermissionNode | None = None
     submit_path: str | None = None
 
+    async def items(
+        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
+    ) -> list[ReviewItem]:
+        await sources.permissions.require(context.effective, self.read)
+        return await self._pending(sources, offset, limit, context=context)
 
-REVIEW_QUEUES = (
-    ReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
-    ReviewQueue("corrections", "/v1/submissions/revisions?status=pending&sort=oldest", BUILD_SUBMISSION_EDIT),
-    ReviewQueue("tags", "/v1/tags/proposals?status=pending", TAG_PROPOSAL_LIST),
-    ReviewQueue("reports", "/v1/review-queues/reports", REPORT_LIST, REPORT_SUBMIT, "/v1/review-queues/reports"),
-)
+    @abstractmethod
+    async def _pending(
+        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
+    ) -> list[ReviewItem]: ...
 
 
 class CatalogueReport(Base, kw_only=True):
@@ -140,6 +146,8 @@ class ReviewItem:
 
 class QueueSources(Protocol):
     @property
+    def permissions(self) -> PermissionService: ...
+    @property
     def votes(self) -> VoteService: ...
     @property
     def submission_recalculations(self) -> RecalculationProposalService: ...
@@ -149,16 +157,15 @@ class QueueSources(Protocol):
     def catalogue_reports(self) -> CatalogueReports: ...
 
 
-async def pending_items(
-    queue: ReviewQueue, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
-) -> list[ReviewItem]:
-    """Read a window from the owning workflow, preserving its visibility and pending-state rules."""
-    selector = PageSelector(offset=offset)
-    if queue.key == "builds":
+class BuildReviewQueue(ReviewQueue):
+    @override
+    async def _pending(
+        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
+    ) -> list[ReviewItem]:
         votes = await sources.votes.list_reviews(
             ReviewFilters(statuses=(VoteStatus.OPEN,)),
             sort=ReviewSort.OLDEST,
-            selector=selector,
+            selector=PageSelector(offset=offset),
             page_size=limit,
             context=context,
         )
@@ -167,11 +174,17 @@ async def pending_items(
             for vote in votes.items
             if isinstance(vote.target, BuildVoteTarget | BuildEditVoteTarget)
         ]
-    if queue.key == "corrections":
+
+
+class RecalculationQueue(ReviewQueue):
+    @override
+    async def _pending(
+        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
+    ) -> list[ReviewItem]:
         proposals = await sources.submission_recalculations.list_page(
             RecalculationProposalFilters(statuses=(RecalculationProposalStatus.PENDING,)),
             sort=RecalculationProposalSort.OLDEST,
-            selector=selector,
+            selector=PageSelector(offset=offset),
             page_size=limit,
             context=context,
         )
@@ -181,14 +194,40 @@ async def pending_items(
             else ReviewItem(str(row.id), "message", str(row.source_message_id))
             for row in proposals.items
         ]
-    if queue.key == "tags":
-        tags = await sources.tags.list_proposals(TagModerationStatus.PENDING, context=context)
-        ordered = sorted(tags, key=lambda tag: (tag.definition.created_at, tag.definition.id))
+
+
+class TagProposalQueue(ReviewQueue):
+    @override
+    async def _pending(
+        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
+    ) -> list[ReviewItem]:
+        tags = await sources.tags.proposal_page(
+            TagModerationStatus.PENDING,
+            context=context,
+            sort=ChronologicalSort.OLDEST,
+            selector=PageSelector(offset=offset),
+            page_size=limit,
+        )
         return [
             ReviewItem(str(tag.definition.id), "tag", str(tag.definition.id), tag.definition.display_name)
-            for tag in ordered[offset : offset + limit]
+            for tag in tags.items
         ]
-    if queue.key == "reports":
+
+
+class CatalogueReportQueue(ReviewQueue):
+    @override
+    async def _pending(
+        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
+    ) -> list[ReviewItem]:
         reports = await sources.catalogue_reports.pending(0, limit, offset=offset, context=context)
         return [ReviewItem(str(report.id), report.target, str(report.target_id), report.reason) for report in reports]
-    raise NotFoundError
+
+
+REVIEW_QUEUES = (
+    BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
+    RecalculationQueue("corrections", "/v1/submissions/revisions?status=pending&sort=oldest", BUILD_SUBMISSION_EDIT),
+    TagProposalQueue("tags", "/v1/tags/proposals?status=pending", TAG_PROPOSAL_LIST),
+    CatalogueReportQueue(
+        "reports", "/v1/review-queues/reports", REPORT_LIST, REPORT_SUBMIT, "/v1/review-queues/reports"
+    ),
+)

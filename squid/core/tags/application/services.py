@@ -10,6 +10,7 @@ from squid.core.builds.application.ports import BuildEditingUnitOfWork
 from squid.core.builds.history import HistoryActor
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
+from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -79,6 +80,24 @@ class TagService:
         """List showcase proposals in one moderation state, oldest first."""
         async with self._uow_factory() as uow:
             return await uow.tags.proposals(status)
+
+    async def proposal_page(
+        self,
+        status: TagModerationStatus,
+        *,
+        context: ActingContext,
+        sort: ChronologicalSort,
+        selector: PageSelector,
+        page_size: int,
+    ) -> Page[TagProposal]:
+        rows = await self.list_proposals(status, context=context)
+        return sort.page(
+            rows,
+            selector=selector,
+            page_size=page_size,
+            identifier=lambda row: row.definition.id,
+            created_at=lambda row: row.definition.created_at,
+        )
 
     @application_operation
     async def public_definitions(
