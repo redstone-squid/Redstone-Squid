@@ -80,6 +80,8 @@ def record_filters(
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    exact_tags: FromQuery[bool] = False,
 ) -> RecordListFilters:
     return RecordListFilters(
         tuple(dict.fromkeys(build_kind or ())),
@@ -89,6 +91,8 @@ def record_filters(
         tag_ids=tuple(dict.fromkeys(tag_id or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
         door_opening=door_opening,
+        door_orientations=tuple(dict.fromkeys(door_orientation or ())),
+        exact_tags=exact_tags,
     )
 
 
@@ -110,13 +114,17 @@ async def export_records(
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    exact_tags: FromQuery[bool] = False,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     file_format: FormatParam = ExportFormat.JSON,
 ) -> Response[bytes]:
     """Download all matching records results in display order."""
     download = await services.catalogue_exports.records(
         file_format,
-        filters=record_filters(door_opening, build_kind, criterion, version_scope, status, tag_id, tag_slug),
+        filters=record_filters(
+            door_opening, build_kind, criterion, version_scope, status, tag_id, tag_slug, door_orientation, exact_tags
+        ),
         sort=sort,
         context=caller.context(),
     )
@@ -165,6 +173,8 @@ async def list_records(
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    exact_tags: FromQuery[bool] = False,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
@@ -172,15 +182,18 @@ async def list_records(
 ) -> Page[PublicRecordSummary]:
     """List current record results with their visible holders.
 
-    Every tag_id and tag_slug must be one of the record's types or restrictions. Door opening
-    bounds and shape keep only door records.
+    Every tag_id and tag_slug must be one of the record's types or restrictions; with exact_tags,
+    the record must also have no others. Door opening bounds, shape and orientation keep only
+    door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.
     """
     page = await records.list_page(
         selector=resolve_selector(offset=offset, cursor=cursor),
         sort=sort,
-        filters=record_filters(door_opening, build_kind, criterion, version_scope, status, tag_id, tag_slug),
+        filters=record_filters(
+            door_opening, build_kind, criterion, version_scope, status, tag_id, tag_slug, door_orientation, exact_tags
+        ),
         page_size=page_size,
         context=caller.context(),
     )
@@ -204,6 +217,8 @@ async def list_record_categories(
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    exact_tags: FromQuery[bool] = False,
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
@@ -219,6 +234,8 @@ async def list_record_categories(
         criteria=tuple(dict.fromkeys(criterion or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
         door_opening=door_opening,
+        door_orientations=tuple(dict.fromkeys(door_orientation or ())),
+        exact_tags=exact_tags,
     )
     page, choices = await records.list_categories(
         version_scope=version_scope,
@@ -248,6 +265,8 @@ async def list_holder_changes(
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    exact_tags: FromQuery[bool] = False,
     limit: Annotated[int, QueryParameter(ge=1, le=20, description="Maximum number of changes to return.")] = 5,
 ) -> list[RecordHolderChange]:
     """List the latest changes of live records' holders in one version scope, newest first.
@@ -262,6 +281,8 @@ async def list_holder_changes(
         criteria=tuple(dict.fromkeys(criterion or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
         door_opening=door_opening,
+        door_orientations=tuple(dict.fromkeys(door_orientation or ())),
+        exact_tags=exact_tags,
     )
     return list(
         await records.holder_changes(

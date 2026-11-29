@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import Any, Self
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
-from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
+from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
@@ -194,6 +194,10 @@ class RecordListFilters:
     """Current or former slugs."""
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
     """Setting any bound keeps only door records."""
+    door_orientations: tuple[DoorOrientationLiteral, ...] = ()
+    """Keeps only door records with one of these orientations."""
+    exact_tags: bool = False
+    """Also require every type and restriction of the record to be one of the given tags."""
 
 
 ALL_RECORDS = RecordListFilters()

@@ -19,6 +19,7 @@ backstop recompute found but no queued change explained.
 """
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy import (
     UUID,
@@ -33,6 +34,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    and_,
     cast,
     func,
     literal,
@@ -251,6 +253,15 @@ class Record(Base, kw_only=True):
         InstantUTC(), default=None, comment="When the record last lost its competitors; null while it has a result."
     )
 
+    @classmethod
+    def door_orientation_in(cls, orientations: Sequence[str]) -> ColumnElement[bool]:
+        """Whether the record is a door with one of `orientations`."""
+        # A door's base key ends with its orientation: door:door|5x5|t[3]|Door:r[...]:p[...].
+        return and_(
+            cls.category_key.startswith("door:"),
+            or_(*(cls.category_key.contains(f"|{orientation}:r[") for orientation in orientations)),
+        )
+
 
 class PublishedCategory(Base, kw_only=True):
     """One live category in a catalogue version scope."""
@@ -401,6 +412,19 @@ class RecordResult(Base, kw_only=True):
         identity = literal(str(tag_id)) if isinstance(tag_id, int) else cast(tag_id, Text)
         pattern = Record.category_key.regexp_match(literal(r"\|t\[([0-9]+,)*") + identity + r"(,[0-9]+)*\]")
         return or_(restriction, pattern)
+
+    @classmethod
+    def only_tags(cls, tag_ids: Sequence[int]) -> ColumnElement[bool]:
+        """Whether every type and restriction of the result is one of `tag_ids`."""
+        # Legacy extender types are names, not IDs, so they never match.
+        types = func.string_to_array(func.substring(Record.category_key, r"\|t\[([^]]*)\]"), ",", type_=ARRAY(Text))
+        other_restriction = (
+            select(RecordDefinitionTag.tag_id)
+            .where(RecordDefinitionTag.definition_id == cls.definition_id, RecordDefinitionTag.tag_id.not_in(tag_ids))
+            .correlate_except(RecordDefinitionTag)
+            .exists()
+        )
+        return and_(types.contained_by(literal([str(tag_id) for tag_id in tag_ids], ARRAY(Text))), ~other_restriction)
 
 
 class RecordMember(Base, kw_only=True):

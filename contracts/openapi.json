@@ -18414,6 +18414,44 @@
             "allowReserved": false
           },
           {
+            "name": "door_orientation",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Door",
+                      "Skydoor",
+                      "Trapdoor"
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "exact_tags",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "sort",
             "in": "query",
             "schema": {
@@ -18712,7 +18750,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nEvery tag_id and tag_slug must be one of the record's types or restrictions. Door opening\nbounds and shape keep only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
+        "description": "List current record results with their visible holders.\n\nEvery tag_id and tag_slug must be one of the record's types or restrictions; with exact_tags,\nthe record must also have no others. Door opening bounds, shape and orientation keep only\ndoor records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -18973,6 +19011,44 @@
                   "type": "null"
                 }
               ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "door_orientation",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Door",
+                      "Skydoor",
+                      "Trapdoor"
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "exact_tags",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             },
             "required": false,
             "deprecated": false,
@@ -19380,6 +19456,44 @@
             "allowReserved": false
           },
           {
+            "name": "door_orientation",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Door",
+                      "Skydoor",
+                      "Trapdoor"
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "exact_tags",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "sort",
             "in": "query",
             "schema": {
@@ -19753,6 +19867,44 @@
                   "type": "null"
                 }
               ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "door_orientation",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Door",
+                      "Skydoor",
+                      "Trapdoor"
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "exact_tags",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             },
             "required": false,
             "deprecated": false,

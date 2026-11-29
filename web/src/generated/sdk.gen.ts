@@ -1882,8 +1882,9 @@ export const recordsGet = <ThrowOnError extends boolean = false>(options: Option
  *
  * List current record results with their visible holders.
  *
- * Every tag_id and tag_slug must be one of the record's types or restrictions. Door opening
- * bounds and shape keep only door records.
+ * Every tag_id and tag_slug must be one of the record's types or restrictions; with exact_tags,
+ * the record must also have no others. Door opening bounds, shape and orientation keep only
+ * door records.
  * Retired records are not listed; search finds them with `record_state:retired`.
  * Door evidence is left out, so it is always null here; read it from the record.
  */

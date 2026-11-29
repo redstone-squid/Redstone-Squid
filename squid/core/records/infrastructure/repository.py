@@ -955,7 +955,14 @@ class PostgresRecordRepository:
         for scope in filters.version_scopes:
             statement = statement.where(category.version_scope == scope)
         statement = statement.where(*door_opening_conditions(filters.door_opening, *opening))
-        if filters.criteria or filters.statuses or filters.tag_ids or filters.tag_slugs:
+        if (
+            filters.criteria
+            or filters.statuses
+            or filters.tag_ids
+            or filters.tag_slugs
+            or filters.exact_tags
+            or filters.door_orientations
+        ):
             # Apply record filters before computing the matching criteria and latest change.
             matching = (
                 await self._filtered(
@@ -1138,6 +1145,10 @@ class PostgresRecordRepository:
             tag_ids.extend(by_slug.values())
         for tag_id in dict.fromkeys(tag_ids):
             statement = statement.where(RecordResult.matches_tag(tag_id))
+        if filters.exact_tags:
+            statement = statement.where(RecordResult.only_tags(tag_ids))
+        if filters.door_orientations:
+            statement = statement.where(Record.door_orientation_in(filters.door_orientations))
         return statement
 
     @staticmethod

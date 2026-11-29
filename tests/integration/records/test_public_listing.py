@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, OpeningShape
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral, OpeningShape
 from squid.core.builds.models import DoorBuild
 from squid.core.i18n import localization_for
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
@@ -209,3 +209,85 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         siblings = await uow.records.list_siblings(two.record_id)
     assert {sibling.record_id: sibling.published for sibling in siblings}[first.record_id] is False
     assert first.published
+
+
+async def test_exact_tags_and_orientation_select_one_category_per_size(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """A showcase row asks for one category; supersets and other orientations must stay out."""
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+
+        def tag(name: str, kind: TagSemanticKind) -> TagDefinition:
+            return TagDefinition(
+                stable_key=name.casefold().replace(" ", "_"),
+                display_name=name,
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=kind,
+                restriction_type="component" if kind is TagSemanticKind.RESTRICTION else None,
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
+
+        regular = tag("Regular", TagSemanticKind.PATTERN)
+        no_slime = tag("No Slime", TagSemanticKind.RESTRICTION)
+        no_observers = tag("No Observers", TagSemanticKind.RESTRICTION)
+        session.add_all([regular, no_slime, no_observers])
+        await session.flush()
+
+        def door(size: int, orientation: DoorOrientationLiteral, *tags: TagDefinition) -> DoorBuild:
+            build = DoorBuild(
+                submitter_account_id=account.id,
+                submission_status=BuildStatus.APPROVED,
+                orientation=orientation,
+                door_width=size,
+                door_height=size,
+                width=4,
+                height=4,
+                depth=size,
+                normal_opening_time=10,
+            )
+            build.tags.extend(TagAssignment(definition) for definition in tags)
+            return build
+
+        builds = {
+            "exact": door(2, "Door", regular, no_slime),
+            "superset": door(3, "Door", regular, no_slime, no_observers),
+            "trapdoor": door(4, "Trapdoor", regular, no_slime),
+        }
+        session.add_all(builds.values())
+        await session.flush()
+        ids = {name: build.id for name, build in builds.items()}
+
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    await RecordComputationService(uow_factory=factory).rebuild(
+        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
+    )
+
+    async def categories(filters: RecordListFilters) -> set[tuple[str, tuple[int, ...]]]:
+        """The inline category names, each with its smallest record's holders."""
+        async with factory() as uow:
+            page = await uow.records.list_record_categories(
+                filters=replace(filters, criteria=(RecordCriterion.SMALLEST,), version_scopes=(VersionScope.ALL_TIME,)),
+                page_size=20,
+            )
+        return {(record.catalogue_name.inline, record.holder_build_ids) for (record,) in page.items}
+
+    # The 3x3 door also holds the plain No Slime category, since it meets each subset of its restrictions.
+    exact = await categories(RecordListFilters(tag_slugs=(regular.slug, no_slime.slug), exact_tags=True))
+    assert {holders for _, holders in exact} == {(ids["exact"],), (ids["superset"],), (ids["trapdoor"],)}
+    assert not any("Observers" in name for name, _ in exact)
+    loose = await categories(RecordListFilters(tag_slugs=(regular.slug, no_slime.slug)))
+    assert exact < loose
+    doors = await categories(
+        RecordListFilters(door_orientations=("Door",), tag_slugs=(no_slime.slug,), exact_tags=True)
+    )
+    assert {holders for _, holders in doors} == set()
+    regular_doors = RecordListFilters(
+        door_orientations=("Door",), tag_slugs=(regular.slug, no_slime.slug), exact_tags=True
+    )
+    assert {holders for _, holders in await categories(regular_doors)} == {(ids["exact"],), (ids["superset"],)}
+    trapdoors = await categories(RecordListFilters(door_orientations=("Trapdoor",)))
+    assert {holders for _, holders in trapdoors} == {(ids["trapdoor"],)}

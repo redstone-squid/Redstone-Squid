@@ -10420,6 +10420,8 @@ export type RecordsExportData = {
         status?: Array<RecordStatus> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        exact_tags?: boolean;
         /**
          * A named display order for record listings.
          *
@@ -10543,6 +10545,8 @@ export type RecordsListData = {
         status?: Array<RecordStatus> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        exact_tags?: boolean;
         /**
          * A named display order for record listings.
          *
@@ -10618,6 +10622,8 @@ export type RecordsCategoriesData = {
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         tag_slug?: Array<string> | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        exact_tags?: boolean;
         /**
          * Display orders for record categories.
          *
@@ -10686,6 +10692,8 @@ export type RecordsChangesData = {
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         tag_slug?: Array<string> | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        exact_tags?: boolean;
         /**
          * Maximum number of changes to return.
          */
