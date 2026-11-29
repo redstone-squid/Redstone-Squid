@@ -33,7 +33,7 @@ describe("page addresses", () => {
       "378",
     ]);
     expect(links.pages.find((page) => page?.current === true)?.name).toBe(m.navPage({ page: 6 }));
-    expect(links.pages.at(-1)?.href).toBe("/records?kind=door&page=378");
+    expect(links.last).toEqual({ page: 378, href: "/records?kind=door&page=378" });
     expect(links.range).toBe(m.navPageRange({ first: 101, last: 120, total: 7556 }));
     expect(links.prevHref).toBe("/records?kind=door&page=5");
   });
@@ -54,7 +54,17 @@ describe("page addresses", () => {
       prev: null,
       next: null,
     });
-    expect(huge.pages.at(-1)?.label).toBe("501");
+    expect(huge.last?.page).toBe(501);
+    const empty = pageLinks(
+      new URL("https://catalogue.test/records"),
+      readPageAddress(params("")),
+      {
+        total: 0,
+        prev: null,
+        next: null,
+      },
+    );
+    expect(empty.last).toBeNull();
   });
 
   // Middleware rewrites /zh-cn/records to /records, so pages see the unprefixed URL.

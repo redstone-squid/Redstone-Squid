@@ -31,7 +31,8 @@ function numberHref(url: URL, page: number): string {
 /**
  * Pagination for a listing whose total is exact: previous and next, the position such as
  * "21–40 of 312", and numbered links to the first and last pages and those beside the current
- * one. `null` marks skipped pages; a gap of one page shows that page instead.
+ * one. `null` marks skipped pages; a gap of one page shows that page instead. `last` is the
+ * last page, or null for an empty listing, so a page past the end can link back to it.
  */
 export function pageLinks(
   url: URL,
@@ -53,6 +54,7 @@ export function pageLinks(
     shown = page;
   }
   return {
+    last: last > 0 ? { page: last, href: numberHref(url, last) } : null,
     prevHref: listing.prev ? pageHref(url, listing.prev) : null,
     nextHref: listing.next ? pageHref(url, listing.next) : null,
     pages,

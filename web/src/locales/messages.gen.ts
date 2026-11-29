@@ -2727,6 +2727,44 @@ export function recordsClearFilters(locale: Locale = getLocale()): string {
   }
 }
 
+/** This page is past the end */
+export function recordsPastEnd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This page is past the end";
+    case "zh-CN":
+      return "此页超出了范围";
+    case "en-XA":
+      return "[" + "Ţĥîš þåĝé îš þåšţ ţĥé éñđ" + "··········]";
+  }
+}
+
+/** These records end at page { NUMBER($last) }. */
+export function recordsPastEndDetail(args: { last: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "These records end at page " + formatNumber(locale, args.last) + ".";
+    case "zh-CN":
+      return "这些记录到第 " + formatNumber(locale, args.last) + " 页为止。";
+    case "en-XA":
+      return (
+        "[" + "Ţĥéšé ŕéçöŕđš éñđ åţ þåĝé " + formatNumber(locale, args.last) + "." + "···········]"
+      );
+  }
+}
+
+/** Go to page { NUMBER($last) } */
+export function recordsLastPage(args: { last: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Go to page " + formatNumber(locale, args.last);
+    case "zh-CN":
+      return "前往第 " + formatNumber(locale, args.last) + " 页";
+    case "en-XA":
+      return "[" + "Ĝö ţö þåĝé " + formatNumber(locale, args.last) + "·····]";
+  }
+}
+
 /** Recent record changes */
 export function recordsRecentChanges(locale: Locale = getLocale()): string {
   switch (locale) {

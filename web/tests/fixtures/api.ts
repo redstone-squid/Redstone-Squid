@@ -313,10 +313,11 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
           changed_at: frozenDate,
           records: [cell(door)],
         };
-  const items = kind === "door" && !allowsFiveByFive(url.searchParams) ? [] : [category];
+  const matching = kind === "door" && !allowsFiveByFive(url.searchParams) ? [] : [category];
+  const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
   return {
     items,
-    total: items.length,
+    total: matching.length,
     next: null,
     prev: null,
     choices: {

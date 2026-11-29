@@ -35,6 +35,10 @@ const [listing, changes] = await Promise.all([
     ? load(recordsChanges({ client: Astro.locals.api, query: filters }))
     : Promise.resolve([]),
 ]);
+const { last, ...pagination } = pageLinks(Astro.url, address, listing);
+// An old link, or a listing that shrank, can ask for a page past the end.
+const pastEnd = listing.items.length === 0 && last !== null;
+if (pastEnd) Astro.response.status = 404;
 ---
 
 <CatalogueLayout title={m.recordsTitle()} canonicalPath="/records" noindex={address.offset > 0}>
@@ -43,7 +47,8 @@ const [listing, changes] = await Promise.all([
     {state}
     {listing}
     {changes}
-    pagination={pageLinks(Astro.url, address, listing)}
+    {pagination}
+    lastPage={pastEnd ? last : null}
   >
     <RecordFilters slot="filters" client:idle url={Astro.url} {state} choices={listing.choices} />
   </RecordsPage>

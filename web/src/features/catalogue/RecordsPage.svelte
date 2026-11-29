@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BookX from "@lucide/svelte/icons/book-x";
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import Trophy from "@lucide/svelte/icons/trophy";
   import type { ComponentProps, Snippet } from "svelte";
@@ -46,9 +47,11 @@
     /** Recent holder changes in the same view; empty after the first page. */
     changes: RecordHolderChange[];
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
+    /** The listing's last page, given when the requested page is past it. */
+    lastPage?: { page: number; href: string } | null;
     filters?: Snippet;
   };
-  let { url, state, listing, changes, pagination, filters }: Props = $props();
+  let { url, state, listing, changes, pagination, lastPage = null, filters }: Props = $props();
 
   const nav = $derived(recordsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -173,6 +176,18 @@
         {...pagination}
         labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
       />
+    {:else if lastPage !== null}
+      <EmptyState
+        icon={BookX}
+        title={m.recordsPastEnd()}
+        description={m.recordsPastEndDetail({ last: lastPage.page })}
+      >
+        {#snippet actions()}
+          <Button variant="primary" href={lastPage.href}
+            >{m.recordsLastPage({ last: lastPage.page })}</Button
+          >
+        {/snippet}
+      </EmptyState>
     {:else}
       <EmptyState icon={Trophy} title={m.recordsNoMatch()}>
         {#snippet actions()}
