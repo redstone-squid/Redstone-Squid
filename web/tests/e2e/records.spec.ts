@@ -133,18 +133,25 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   await expect(page).toPassAxe();
 });
 
-test("picks a range of door sizes by dragging across the size grid", async ({ page }) => {
+test("picks door sizes from the grid with the device's pointer", async ({ page, isMobile }) => {
   await page.goto("/records");
   // The size filter hydrates when the browser is idle; until then a drag follows a link.
-  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
-  await page.getByText(m.doorSizeMore("en")).click();
+  const sizes = page.getByText(m.doorSizeMore("en"));
+  await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
+  await sizes.click();
   const cell = (size: number) =>
     page.getByRole("link", {
       name: m.doorSizeCell({ width: String(size), height: String(size), count: 1 }, "en"),
     });
+  if (isMobile) {
+    // The touch grid leaves dragging to page scrolling.
+    await cell(5).tap();
+    await expect(page).toHaveURL("/records?min_width=5&max_width=5&min_height=5&max_height=5");
+    return;
+  }
+  await cell(5).hover();
   // End past 9×9, the top-right corner: a drag that overshoots the grid stops at its edge.
   const end = await cell(9).boundingBox();
-  await cell(5).hover();
   await page.mouse.down();
   await page.mouse.move((end?.x ?? 0) + (end?.width ?? 0) + 40, (end?.y ?? 0) - 40, { steps: 5 });
   // While dragging, the readout counts the whole range rather than the hovered cell.
@@ -157,7 +164,6 @@ test("picks a range of door sizes by dragging across the size grid", async ({ pa
 
 test("narrows records to a tag picked from the tag filter", async ({ page }) => {
   await page.goto("/records");
-  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
   await page.getByText(m.recordsTagsFilter("en")).click();
   const panel = page.getByRole("form", { name: m.recordsTagsTitle("en") });
   await panel.getByRole("combobox", { name: m.recordsTags("en") }).pressSequentially("Flu");

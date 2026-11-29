@@ -93,7 +93,8 @@ test("palette lists matching builds and records as the visitor types", async ({ 
   const filter = palette.getByRole("searchbox");
   await filter.fill("door");
   const hits = palette.getByRole("list", { name: m.searchTitle("en") });
-  const build = hits.getByRole("link", { name: "Copper Bolt 5×5" });
+  const title = "Copper Bolt 5×5 · Copper Bolt";
+  const build = hits.getByRole("link", { name: title, exact: true });
   await expect(build).toBeVisible();
   await expect(
     hits.getByRole("link", {
@@ -104,7 +105,10 @@ test("palette lists matching builds and records as the visitor types", async ({ 
   await expect(palette.getByText("Seamless", { exact: true })).toHaveCount(0);
 
   await filter.press("ArrowDown");
+  await expect(hits.getByRole("link", { name: m.buildPreviewAlt({ title }, "en") })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(build).toBeFocused();
+  await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(filter).toBeFocused();
   // No page is called "door", so Enter opens the full results.
@@ -126,7 +130,7 @@ test.describe("search results", () => {
       .click();
     await expect(page).toHaveURL("/search?q=door&scope=builds");
     await expect(
-      results.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt" }),
+      results.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt", exact: true }),
     ).toBeVisible();
     await expect(record).toHaveCount(0);
     await expect(page.getByRole("main").getByRole("searchbox")).toHaveValue("door");

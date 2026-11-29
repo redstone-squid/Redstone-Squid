@@ -133,7 +133,9 @@ test.describe("with JavaScript disabled", () => {
       await expect(page.getByText("NOT restriction:", { exact: false })).toHaveCount(0);
       await choose("21");
       await page.goto(`${prefix}/search?q=door`);
-      await expect(page.getByRole("link", { name: /Slimeful Copper Bolt/ })).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Slimeful Copper Bolt 5×5 · Copper Bolt", exact: true }),
+      ).toBeVisible();
       await expect(
         page.getByText('NOT restriction:"No Slime Blocks"', { exact: true }),
       ).toBeVisible();
