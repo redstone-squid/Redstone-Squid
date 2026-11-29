@@ -149,16 +149,15 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Actions:* search with this tag (primary); follow new records with it (not for showcase tags, which define no record). Staff: add a restriction alias (item 23).
 - *Data:* items 11, 21, 22, 59.
 
-**P13. Creator `/accounts/[id]`**
-- *Goal:* see what a person has built and what records they hold.
+**P13. Creator `/accounts/[id]?view=&page=`**
+- *Goal:* see what a person has built and what records they hold, and follow them.
 - *Layout:*
-  1. Header: avatar, name, pronouns, then `RelatedLinks` for builds, records held, and past records. Follow or edit profile at the right.
-  2. Bio, links, public identities, and "also credited as …" links to P17. Beside the header on wide screens, below it on phones.
-  3. Current records as a compact list of links.
-  4. Builds as cards, newest first, with a table toggle.
-- *States:* a hidden profile shows its first credited name, the stat line and builds. A merged account redirects to the account it merged into.
-- *Actions:* follow (primary), edit profile (primary for the owner, links to A2). Staff: "Clear profile" (X5).
-- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59).
+  1. A band with the identity on the left and About on the right; on phones About follows. Identity: the avatar, name, pronouns and "Joined *month year*", actions at the right, then `RelatedLinks` for builds, records held and past records, which jump to the sections below. About: bio, links, linked Discord and Minecraft names, and "Also credited as" links to P17 for names that differ from the display name. A profile with none of these has no About.
+  2. Records held, as a compact list of links. A line under it counts records held in the past.
+  3. Builds, newest first, as cards with a table toggle (`view=table`) and numbered pages.
+- *States:* a hidden profile exposes only its ID, so the page says the profile is hidden and shows no counts or builds; credits keep the printed name. A merged account redirects to the account it merged into. Hidden profiles and later pages are `noindex`.
+- *Actions:* follow or unfollow (primary; anonymous visitors get a sign-in link), or "Edit profile" for the owner, linking to A2. Staff: "Clear profile" (X5). Each is a POST form to this page, so none needs JavaScript.
+- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), item 83 for past records.
 
 **P17. Credited name `/creators/[name]`**
 - *Goal:* see the builds credited under a name, and claim them if they are yours.
@@ -367,7 +366,7 @@ Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discor
 - Claimant, name, credit count and date. A row expands into the claimed credits (build, role, current owner) with checkboxes, and the claimant's linked identities as evidence. Approve the selected credits ("Replace current owner" sends `reassign`, after a confirm), or reject. Items 26, 80.
 
 **X5. Profile moderation (on P13)**
-- A staff "Clear profile" action with a confirm and `If-Match`. No lookup page: staff reach profiles from builds and claims.
+- A staff "Clear profile" action with `If-Match`. Its button opens `?confirm=clear`, where a danger notice lists what is cleared above the POST form. No lookup page: staff reach profiles from builds and claims.
 
 **X7. Record operations `/admin/records`** (later)
 - The recompute queue (pending and failed), drift, and "Recompute all" behind a confirm. Inspecting and recomputing one record happen on P8. Item 46.

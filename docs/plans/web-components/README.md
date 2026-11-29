@@ -57,7 +57,7 @@ container directly (`API_INTERNAL_URL`) and forwards each visitor's address in
 ## Status and resuming
 
 Phases 0 to 7 are done, along with scoped style blocks and motion (the workbench's
-`motion` page). Phase 8 (screens) has A1, the header's account entry, and P7 without its recently broken strip, follow action and search link. Every §2 component exists; the
+`motion` page). Phase 8 (screens) has A1, the header's account entry, P7 without its recently broken strip, follow action and search link, and P13 without its past records list (item 83). Every §2 component exists; the
 "Need → Use" table in `web/src/ui/README.md` lists them. `src/ui/lib`, `src/api-client` and
 `features/submissions/draft-sync.ts` wait for their screens.
 

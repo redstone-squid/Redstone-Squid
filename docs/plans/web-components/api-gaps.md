@@ -104,6 +104,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 28. **Account deletion (A2).** `GET /v1/accounts/me/export` downloads account records in JSON or zipped CSV. `DELETE /v1/accounts/me?credits=keep_name|remove` deletes the account and clears the session cookies. It returns 403 `RECENT_SIGN_IN_REQUIRED` when the browser sign-in is over ten minutes old, and 409 `ACCOUNT_DELETION_BLOCKED` with `pending_submissions` and `open_votes` counts while reviews are open. See [account deletion](../../account-deletion.md).
 29. **Merge codes (A3).** Preview and completion accept lowercase, whitespace and hyphens in a merge code.
 80. **Claim detail (X4).** The staff queue `GET /v1/claims` returns `CreditClaimReview`: the claim's name and date, the claimant as a public summary, all of the claimant's linked identities (provider, subject, display name, verification time) as evidence, and each claimed credit with its build's catalogue and author names and its current owner. Applicants' own claims keep the plain `CreditClaimDetail`.
+83. **Past records (P13).** `CreatorStats` lists the records an account held but no longer holds, each with its catalogue name and the date it was lost, newest first, so P13 can open them instead of only counting them.
 
 ### Notifications
 
