@@ -97,6 +97,11 @@ export function previewUrl(preview: { url: string } | null): string | null {
   return URL.canParse(url) && url.startsWith("https://") ? url : null;
 }
 
+export function buildShareImage(build: NamedBuild & Pick<BuildIdentity, "preview">) {
+  const src = previewUrl(build.preview);
+  return src === null ? undefined : { src, alt: m.buildPreviewAlt({ title: buildName(build) }) };
+}
+
 export function buildSize({ width, height, depth }: PublicBuildDimensions): string {
   const unknown = m.buildDimensionUnknown();
   return m.buildSize({

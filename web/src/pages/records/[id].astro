@@ -1,7 +1,7 @@
 ---
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
-import { recordPath } from "@/features/catalogue/presentation";
+import { buildShareImage, recordPath } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
@@ -29,6 +29,7 @@ const gallery = holder && (record.holder_media ?? []).length > 1 ? holder : unde
   title={record.catalogue_name.inline}
   description={record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line}
   canonicalPath={path}
+  image={holder && buildShareImage(holder)}
 >
   <RecordDetail {record}>
     {gallery && (

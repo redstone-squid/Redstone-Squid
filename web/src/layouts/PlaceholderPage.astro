@@ -29,7 +29,11 @@ const description =
     : (props.description ?? m.placeholderRebuilding)();
 ---
 
-<CatalogueLayout {title} {description} noindex={!home}>
+<CatalogueLayout
+  {title}
+  description={home ? m.metaDefaultDescription() : description}
+  noindex={!home}
+>
   <PageHeader {title} {description}>
     <Fragment slot="actions">
       {home ? (

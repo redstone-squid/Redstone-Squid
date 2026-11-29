@@ -1,7 +1,7 @@
 ---
 import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
-import { buildName } from "@/features/catalogue/presentation";
+import { buildName, buildShareImage } from "@/features/catalogue/presentation";
 import { buildsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { load } from "@/server/api";
@@ -20,7 +20,11 @@ const build = await load(
 );
 ---
 
-<CatalogueLayout title={buildName(build)} canonicalPath={`/builds/${id}`}>
+<CatalogueLayout
+  title={buildName(build)}
+  canonicalPath={`/builds/${id}`}
+  image={buildShareImage(build)}
+>
   <BuildDetail {build}>
     <BuildMedia
       slot="media"

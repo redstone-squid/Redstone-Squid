@@ -131,3 +131,24 @@ test("hovering a link prefetches its page", async ({ page, browserName, isMobile
   const delivery = z.object({ deliveryType: z.string() }).parse(entry).deliveryType;
   expect(delivery).toBe("navigational-prefetch");
 });
+
+test("shared links show the site card or the featured build", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+    "content",
+    m.metaDefaultDescription("en"),
+  );
+  const fallback = "https://catalogue.redstone-squid.org/share-card.png";
+  const preview = "https://media.fixture.invalid/build-1.png";
+  for (const [path, image] of [
+    ["/", fallback],
+    ["/builds/1", preview],
+    ["/zh-cn/records/11", preview],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", image);
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", image);
+  }
+  const card = await request.get("/share-card.png");
+  expect(card.headers()["content-type"]).toContain("image/png");
+});
