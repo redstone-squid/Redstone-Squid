@@ -1,33 +1,12 @@
 import { openHeader } from "@tests/support/header";
-import type { BrowserContext } from "@playwright/test";
 import * as m from "@/locales/messages.gen";
 import { API_PORT } from "@tests/support/servers";
+import { signInAs } from "@tests/support/session";
 import { expect, test } from "@tests/support/test";
 
 // These flows navigate several times in a row. Without reduced motion the pages cross-fade,
 // so axe can sample half-faded text and a quick click aborts the transition with a console error.
 test.use({ reducedMotion: "reduce" });
-
-/** Sign the browser in as one of the fixture API's named sessions. */
-async function signInAs(context: BrowserContext, session: "member" | "pending" | "stale") {
-  // Playwright's Linux WebKit never sends Secure cookies over HTTP, even to 127.0.0.1, so the
-  // session can't reach the test servers. Production is HTTPS.
-  test.skip(
-    context.browser()?.browserType().name() === "webkit",
-    "WebKit drops Secure cookies over HTTP",
-  );
-  await context.addCookies([
-    {
-      name: "__Host-squid_session",
-      value: `${session}:${test.info().testId}`,
-      domain: "127.0.0.1",
-      path: "/",
-      secure: true,
-      httpOnly: true,
-    },
-    { name: "squid_csrf", value: "fixture-csrf", domain: "127.0.0.1", path: "/", secure: true },
-  ]);
-}
 
 test.describe("with JavaScript disabled", () => {
   test.use({ javaScriptEnabled: false });
