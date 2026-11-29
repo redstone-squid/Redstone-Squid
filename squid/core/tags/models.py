@@ -199,6 +199,10 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     archived_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     withdrawn: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
+    translations: Mapped[list[TagTranslation]] = relationship(
+        lazy="selectin", cascade="all, delete-orphan", default_factory=list, repr=False
+    )
+
     aliases: Mapped[list[TagAlias]] = relationship(
         back_populates="definition", default_factory=list, lazy="raise_on_sql"
     )
@@ -217,6 +221,17 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         self.build_count = self.record_count = 0
         if not self.normalized_name:
             self.normalized_name = " ".join(self.display_name.casefold().split())
+
+
+class TagTranslation(Base, kw_only=True):
+    """A tag's display name in one application locale."""
+
+    __tablename__ = "tag_translations"
+    tag_id: Mapped[int] = mapped_column(
+        ForeignKey("tag_definitions.id", ondelete="CASCADE"), primary_key=True, init=False
+    )
+    locale: Mapped[str] = mapped_column(Text, primary_key=True)
+    label: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class TagAlias(CreatedAtMixin, Base, kw_only=True):

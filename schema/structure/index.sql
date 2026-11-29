@@ -38,6 +38,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/FUNCTIONS/publish_domain_event.sql
 \ir public/TRIGGER_FUNCTIONS/record_submission_decision.sql
 \ir public/TRIGGER_FUNCTIONS/record_work_activity.sql
+\ir public/TRIGGER_FUNCTIONS/refresh_tag_translation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_build_history_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_door_range_snapshot_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_submission_finalization_input_update.sql
@@ -216,6 +217,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/tag_record_thresholds.sql
 \ir public/TABLES/tag_relations.sql
 \ir public/TABLES/tag_slugs.sql
+\ir public/TABLES/tag_translations.sql
 \ir public/TABLES/tag_units.sql
 \ir public/TABLES/title_definition_tags.sql
 \ir public/TABLES/title_definitions.sql

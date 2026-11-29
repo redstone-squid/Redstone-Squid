@@ -1256,6 +1256,22 @@ $_$;
 
 
 --
+-- Name: refresh_tag_translation(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.refresh_tag_translation() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    -- Reuse the tag edit triggers that refresh builds, records, search and Discord.
+    UPDATE public.tag_definitions SET updated_at = now()
+    WHERE id IN (OLD.tag_id, NEW.tag_id);
+    RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: reject_build_history_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6464,6 +6480,24 @@ COMMENT ON TABLE public.tag_slugs IS 'Reserved tag URL spellings, retained after
 
 
 --
+-- Name: tag_translations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tag_translations (
+    tag_id bigint NOT NULL,
+    locale text NOT NULL,
+    label text NOT NULL
+);
+
+
+--
+-- Name: TABLE tag_translations; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.tag_translations IS 'A tag''s display name in one application locale.';
+
+
+--
 -- Name: tag_units; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8697,6 +8731,14 @@ ALTER TABLE ONLY public.tag_slugs
 
 ALTER TABLE ONLY public.tag_slugs
     ADD CONSTRAINT tag_slugs_pkey PRIMARY KEY (slug);
+
+
+--
+-- Name: tag_translations tag_translations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_translations
+    ADD CONSTRAINT tag_translations_pkey PRIMARY KEY (tag_id, locale);
 
 
 --
@@ -10967,6 +11009,13 @@ CREATE TRIGGER tag_definitions_reserve_slug BEFORE INSERT OR UPDATE OF slug ON p
 
 
 --
+-- Name: tag_translations tag_translations_refresh; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER tag_translations_refresh AFTER INSERT OR DELETE OR UPDATE ON public.tag_translations FOR EACH ROW EXECUTE FUNCTION public.refresh_tag_translation();
+
+
+--
 -- Name: tag_units tag_units_enqueue_records; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -12348,6 +12397,14 @@ ALTER TABLE ONLY public.tag_relations
 
 ALTER TABLE ONLY public.tag_slugs
     ADD CONSTRAINT tag_slugs_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tag_definitions(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: tag_translations tag_translations_tag_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_translations
+    ADD CONSTRAINT tag_translations_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tag_definitions(id) ON DELETE CASCADE;
 
 
 --
