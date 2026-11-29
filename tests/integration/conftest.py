@@ -3,6 +3,7 @@
 import sys
 import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Generator
+from contextlib import closing
 
 import psycopg2
 import pytest
@@ -44,44 +45,40 @@ def async_session_factory(async_engine: AsyncEngine) -> async_sessionmaker[Async
     return async_sessionmaker(async_engine, expire_on_commit=False)
 
 
-@pytest.fixture
-async def migrated_session_factory(
-    postgres_container: PostgresContainer,
-    monkeypatch: pytest.MonkeyPatch,
-) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    """Create an isolated database at Alembic head.
-
-    Repository tests need the real schema, including the triggers and constraints that
-    `alembic_utils` owns, so this runs the migration chain rather than `create_all`.
-    """
-    database_name = f"redstone_squid_{uuid.uuid4().hex}"
+@pytest.fixture(scope="session")
+def migrated_database_admin_url(postgres_container: PostgresContainer) -> str:
+    """Migrate an unused database once so every repository test can clone it."""
     admin_url = postgres_container.get_connection_url(driver="psycopg2")
-    admin_dsn = admin_url.replace("postgresql+psycopg2://", "postgresql://")
-    connection = psycopg2.connect(admin_dsn)
-    try:
+    with closing(psycopg2.connect(admin_url.replace("postgresql+psycopg2://", "postgresql://"))) as connection:
         connection.autocommit = True
         with connection.cursor() as cursor:
-            cursor.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database_name)))
-    finally:
-        connection.close()
+            cursor.execute("CREATE DATABASE squid_test_template")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SQUID_DATABASE_URL", admin_url.rsplit("/", 1)[0] + "/squid_test_template")
+        command.upgrade(Config(toml_file="pyproject.toml"), "head")
+    return admin_url
 
-    migration_url = admin_url.rsplit("/", maxsplit=1)[0] + f"/{database_name}"
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_url)
-    command.upgrade(Config(toml_file="pyproject.toml"), "head")
-    engine = create_async_engine(migration_url.replace("postgresql+psycopg2://", "postgresql+asyncpg://"))
-    try:
-        yield async_sessionmaker(engine, expire_on_commit=False)
-    finally:
-        await engine.dispose()
-        connection = psycopg2.connect(admin_dsn)
+
+@pytest.fixture
+async def migrated_session_factory(
+    migrated_database_admin_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Give each test its own database at Alembic head."""
+    database_name = f"redstone_squid_{uuid.uuid4().hex}"
+    database = sql.Identifier(database_name)
+    database_url = migrated_database_admin_url.rsplit("/", 1)[0] + f"/{database_name}"
+    monkeypatch.setenv("SQUID_DATABASE_URL", database_url)
+    with closing(
+        psycopg2.connect(migrated_database_admin_url.replace("postgresql+psycopg2://", "postgresql://"))
+    ) as connection:
+        connection.autocommit = True
+        with connection.cursor() as cursor:
+            cursor.execute(sql.SQL("CREATE DATABASE {} TEMPLATE squid_test_template").format(database))
+        engine = create_async_engine(database_url.replace("postgresql+psycopg2://", "postgresql+asyncpg://"))
         try:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = %s AND pid <> pg_backend_pid()",
-                    (database_name,),
-                )
-                cursor.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(database_name)))
+            yield async_sessionmaker(engine, expire_on_commit=False)
         finally:
-            connection.close()
+            await engine.dispose()
+            with connection.cursor() as cursor:
+                cursor.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(database))
