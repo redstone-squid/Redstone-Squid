@@ -1189,6 +1189,7 @@ submission-records-ties = Would tie
 submission-records-loses = Would lose
 submission-records-undecided = Undecided
 submission-records-current-holder = Current record:
+workbench-submissions-description = Draft attachments, submission reviews, and record outcomes.
 story-catalogue = Builds and records
 workbench-catalogue-description = Every way a build or record appears: mentions, rows, cards, tables, a featured build, and whole pages.
 story-buildpreview-description = Shows the build image or a placeholder if the image is unavailable.

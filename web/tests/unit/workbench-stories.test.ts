@@ -8,6 +8,7 @@ import { workbench } from "@/workbench/appearance";
 import DraftDialog from "@/workbench/DraftDialog.svelte";
 import Foundations from "@/workbench/Foundations.svelte";
 import { GROUPS, isGroup } from "@/workbench/groups";
+import SubmissionsStories from "@/workbench/stories/SubmissionsStories.svelte";
 import CatalogueStories from "@/workbench/stories/CatalogueStories.svelte";
 import ActionsStories from "@/workbench/stories/ActionsStories.svelte";
 import ContentStories from "@/workbench/stories/ContentStories.svelte";
@@ -62,6 +63,7 @@ describe("workbench", () => {
     ["chart", ChartStories],
     ["overlays", OverlaysStories],
     ["catalogue", CatalogueStories],
+    ["submissions", SubmissionsStories],
     ["motion", MotionStories],
   ])("renders the %s stories", (_group, Stories) => {
     const { container } = render(Stories);

@@ -62,7 +62,8 @@ const budgets: EntryBudget[] = [
   },
   {
     // The size and tag filters on /records.
-    entries: ["src/features/catalogue/RecordFilters.svelte"],
+    entries: ["src/features/catalogue/DoorSizeFilter.svelte"],
+    deferredEntries: ["src/features/catalogue/TagFilter.svelte"],
     label: "Record filters",
     ...interactiveBudget,
   },

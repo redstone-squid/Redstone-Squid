@@ -3886,6 +3886,18 @@ export function storyCopyFailed(locale: Locale = getLocale()): string {
   }
 }
 
+/** Submissions */
+export function storySubmissions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submissions";
+    case "zh-CN":
+      return "提交情况";
+    case "en-XA":
+      return "[" + "Šûƀɱîššîöñš" + "·····]";
+  }
+}
+
 /** Copper Bolt */
 export function storyCopperBolt(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6343,6 +6355,22 @@ export function submissionRecordsCurrentHolder(locale: Locale = getLocale()): st
       return "现有纪录：";
     case "en-XA":
       return "[" + "Çûŕŕéñţ ŕéçöŕđ:" + "······]";
+  }
+}
+
+/** Draft attachments, submission reviews, and record outcomes. */
+export function workbenchSubmissionsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Draft attachments, submission reviews, and record outcomes.";
+    case "zh-CN":
+      return "草稿附件、投稿审核和纪录结果。";
+    case "en-XA":
+      return (
+        "[" +
+        "Đŕåƒţ åţţåçĥɱéñţš, šûƀɱîššîöñ ŕéṽîéŵš, åñđ ŕéçöŕđ öûţçöɱéš." +
+        "························]"
+      );
   }
 }
 

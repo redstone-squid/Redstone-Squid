@@ -1151,6 +1151,7 @@ submission-records-ties = 预计并列
 submission-records-loses = 预计未能打破纪录
 submission-records-undecided = 尚未确定
 submission-records-current-holder = 现有纪录：
+workbench-submissions-description = 草稿附件、投稿审核和纪录结果。
 story-catalogue = 作品与纪录
 workbench-catalogue-description = 作品和纪录的各种呈现方式：提及、单行、卡片、表格、精选作品和完整页面。
 story-buildpreview-description = 显示作品图片；没有可用图片时显示占位图。

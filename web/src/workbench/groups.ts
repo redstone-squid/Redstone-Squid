@@ -32,6 +32,7 @@ export const GROUPS = {
     title: m.storyCatalogue,
     description: m.workbenchCatalogueDescription,
   },
+  submissions: { title: m.storySubmissions, description: m.workbenchSubmissionsDescription },
   motion: { title: m.storyMotion, description: m.workbenchMotionDescription },
 } as const;
 export type Group = keyof typeof GROUPS;

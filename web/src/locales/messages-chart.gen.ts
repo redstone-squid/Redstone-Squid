@@ -154,18 +154,6 @@ export function storyLineTwoSeries(locale: Locale = getLocale()): string {
   }
 }
 
-/** Submissions */
-export function storySubmissions(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Submissions";
-    case "zh-CN":
-      return "提交情况";
-    case "en-XA":
-      return "[" + "Šûƀɱîššîöñš" + "·····]";
-  }
-}
-
 /** Builds submitted and confirmed each month. */
 export function storyBuildsSubmittedAndConfirmedEachMonth(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -776,6 +764,7 @@ export {
   storyFlushPistonDoor,
   storyIrisDoor,
   storyOpeningTime,
+  storySubmissions,
   storyTicks,
   storyVolume,
   storyWidth,

@@ -1,6 +1,9 @@
 ---
 import { doorSizeQuery } from "@/features/catalogue/door-size";
-import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
+import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
+import TagFilter from "@/features/catalogue/TagFilter.svelte";
+import Disclosure from "@/ui/data/Disclosure.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import { recordsCategories, recordsChanges } from "@/generated/sdk.gen";
@@ -50,6 +53,25 @@ if (pastEnd) Astro.response.status = 404;
     {pagination}
     lastPage={pastEnd ? last : null}
   >
-    <RecordFilters slot="filters" client:idle url={Astro.url} {state} choices={listing.choices} />
+    <Layout slot="filters" pattern="stack" gap="sm">
+      {state.kind === "door" && listing.choices.door_sizes.length > 0 && (
+        <DoorSizeFilter
+          client:idle
+          url={Astro.url}
+          size={state.size}
+          counts={listing.choices.door_sizes}
+        />
+      )}
+      {(listing.choices.tags.length > 0 || state.tags.length > 0) && (
+        <Disclosure summary={m.recordsTagsFilter()}>
+          <TagFilter
+            client:visible
+            url={Astro.url}
+            tags={state.tags}
+            counts={listing.choices.tags}
+          />
+        </Disclosure>
+      )}
+    </Layout>
   </RecordsPage>
 </CatalogueLayout>

@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { TagCount } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import { recordsRoute } from "./records-route";
@@ -27,28 +26,26 @@
   );
 </script>
 
-<Disclosure summary={m.recordsTagsFilter()}>
-  <FilterPanel
-    action={form.action}
-    hidden={form.hidden}
-    resetHref={form.resetHref}
-    title={m.recordsTagsTitle()}
-    applyLabel={m.recordsTagsApply()}
-    resetLabel={m.recordsTagsReset()}
-  >
-    <Combobox
-      name="tag"
-      label={m.recordsTags()}
-      multiple
-      {options}
-      value={tags}
-      labels={{
-        toggle: m.recordsTagsShow(),
-        noResults: m.recordsTagsNone(),
-        loading: m.recordsTagsLoading(),
-        error: m.recordsTagsError(),
-        remove: (tag) => m.recordsRemoveTag({ tag }),
-      }}
-    />
-  </FilterPanel>
-</Disclosure>
+<FilterPanel
+  action={form.action}
+  hidden={form.hidden}
+  resetHref={form.resetHref}
+  title={m.recordsTagsTitle()}
+  applyLabel={m.recordsTagsApply()}
+  resetLabel={m.recordsTagsReset()}
+>
+  <Combobox
+    name="tag"
+    label={m.recordsTags()}
+    multiple
+    {options}
+    value={tags}
+    labels={{
+      toggle: m.recordsTagsShow(),
+      noResults: m.recordsTagsNone(),
+      loading: m.recordsTagsLoading(),
+      error: m.recordsTagsError(),
+      remove: (tag) => m.recordsRemoveTag({ tag }),
+    }}
+  />
+</FilterPanel>
