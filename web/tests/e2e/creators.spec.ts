@@ -26,6 +26,19 @@ test("introduces a creator, then their records and builds", async ({ page }) => 
   const records = main.getByRole("region", { name: m.creatorRecordsHeld("en") });
   await expect(records.getByRole("link").first()).toHaveAttribute("href", /^\/records\/11/);
   await expect(records.getByText(m.creatorRecordsPast({ count: 2 }, "en"))).toBeVisible();
+  // Six records show; the rest wait behind a disclosure so the list stays short.
+  await expect(
+    records.getByRole("link", { name: /Fastest Smallest/ }).filter({ visible: true }),
+  ).toHaveCount(6);
+  await records.getByText(m.creatorRecordsMore({ count: 2 }, "en")).click();
+  await expect(
+    records.getByRole("link", { name: /Fastest Smallest/ }).filter({ visible: true }),
+  ).toHaveCount(8);
+
+  const activity = main.getByRole("region", { name: m.creatorActivity("en") });
+  await expect(
+    activity.getByText(m.creatorBusiestYearValue({ year: "2024", count: 5 }, "en")),
+  ).toBeVisible();
 
   const builds = main.getByRole("region", { name: m.navBuilds("en") });
   await builds.getByRole("link", { name: m.creatorViewTable("en") }).click();

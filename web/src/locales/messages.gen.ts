@@ -7523,6 +7523,128 @@ export function creatorBuildsTable(
   }
 }
 
+/** About { $name } */
+export function creatorDetails(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "About " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "关于 " + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Åƀöûţ " + formatValue(locale, args.name) + "···]";
+  }
+}
+
+/** Activity */
+export function creatorActivity(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Activity";
+    case "zh-CN":
+      return "动态";
+    case "en-XA":
+      return "[" + "Åçţîṽîţý" + "····]";
+  }
+}
+
+/** First build */
+export function creatorFirstYear(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "First build";
+    case "zh-CN":
+      return "首个作品";
+    case "en-XA":
+      return "[" + "Ƒîŕšţ ƀûîļđ" + "·····]";
+  }
+}
+
+/** Busiest year */
+export function creatorBusiestYear(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Busiest year";
+    case "zh-CN":
+      return "最活跃年份";
+    case "en-XA":
+      return "[" + "Ɓûšîéšţ ýéåŕ" + "·····]";
+  }
+}
+
+/** { $count -> [one] { $year }, 1 build *[other] { $year }, { $count } builds } */
+export function creatorBusiestYearValue(
+  args: { count: number; year: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatValue(locale, args.year) + ", 1 build",
+          other:
+            formatValue(locale, args.year) + ", " + formatNumber(locale, args.count) + " builds",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return (
+        formatValue(locale, args.year) + " 年，" + formatNumber(locale, args.count) + " 个作品"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatValue(locale, args.year) + ", 1 ƀûîļđ",
+            other:
+              formatValue(locale, args.year) + ", " + formatNumber(locale, args.count) + " ƀûîļđš",
+          },
+          "other",
+        ) +
+        "····]"
+      );
+  }
+}
+
+/** { $count -> [one] Show 1 more record *[other] Show { $count } more records } */
+export function creatorRecordsMore(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "Show 1 more record",
+          other: "Show " + formatNumber(locale, args.count) + " more records",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "再显示 " + formatNumber(locale, args.count) + " 项纪录";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Šĥöŵ 1 ɱöŕé ŕéçöŕđ",
+            other: "Šĥöŵ " + formatNumber(locale, args.count) + " ɱöŕé ŕéçöŕđš",
+          },
+          "other",
+        ) +
+        "········]"
+      );
+  }
+}
+
 /** Builds view */
 export function creatorView(locale: Locale = getLocale()): string {
   switch (locale) {

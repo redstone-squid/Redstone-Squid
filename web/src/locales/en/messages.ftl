@@ -1333,6 +1333,18 @@ creator-records-past = { $count ->
 }
 creator-account-builds-empty = No published builds yet.
 creator-builds-table = Builds by { $name }
+creator-details = About { $name }
+creator-activity = Activity
+creator-first-year = First build
+creator-busiest-year = Busiest year
+creator-busiest-year-value = { $count ->
+    [one] { $year }, 1 build
+   *[other] { $year }, { $count } builds
+}
+creator-records-more = { $count ->
+    [one] Show 1 more record
+   *[other] Show { $count } more records
+}
 creator-view = Builds view
 creator-view-cards = Cards
 creator-view-table = Table

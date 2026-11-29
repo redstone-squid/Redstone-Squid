@@ -23,7 +23,10 @@
   import MetaList from "@/ui/content/MetaList.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";
-  import List from "@/ui/data/List.svelte";
+  import Card from "@/ui/data/Card.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
+  import DescriptionList from "@/ui/data/DescriptionList.svelte";
+  import SeriesChart from "@/ui/chart/SeriesChart.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -36,8 +39,7 @@
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
   import { creatorRoute, type CreatorView } from "./creator-route";
-  import RecordRow from "./RecordRow.svelte";
-  import { categoryLabel } from "./presentation";
+  import { categoryLabel, recordHref } from "./presentation";
 
   /**
    * A creator's page: who they are, the records they hold, and their builds. A hidden
@@ -77,6 +79,39 @@
   const pastRecords = $derived(
     stats === null ? 0 : Math.max(stats.records_ever - stats.records_held.length, 0),
   );
+  // Records beyond these sit in a disclosure, so a prolific holder's list stays short.
+  const RECORDS_SHOWN = 6;
+  // The chart summarizes every build, so later pages leave it out.
+  const firstPage = $derived(Number(url.searchParams.get("page") ?? "1") <= 1);
+  const years = $derived((stats?.builds_by_year ?? []).toSorted((a, b) => a.year - b.year));
+
+  // Every year from the first to the last, so a quiet year shows as a gap instead of vanishing.
+  const yearPoints = $derived.by(() => {
+    const counts = new Map(years.map(({ year, count }) => [year, count]));
+    const first = years.at(0)?.year ?? 0;
+    const span = (years.at(-1)?.year ?? first) - first + 1;
+    return Array.from({ length: years.length === 0 ? 0 : span }, (_, index) => ({
+      x: String(first + index),
+      y: counts.get(first + index) ?? 0,
+    }));
+  });
+
+  /** First and busiest years, and records ever held: what the counts above don't say. */
+  function activityFacts(stats: CreatorStats) {
+    const records = { term: m.creatorRecordsEver(), value: String(stats.records_ever) };
+    const [first] = years;
+    if (first === undefined) return [records];
+    // The earliest year wins a tie, as the first to reach that count.
+    const busiest = years.reduce((best, year) => (year.count > best.count ? year : best));
+    return [
+      { term: m.creatorFirstYear(), value: String(first.year) },
+      {
+        term: m.creatorBusiestYear(),
+        value: m.creatorBusiestYearValue({ year: String(busiest.year), count: busiest.count }),
+      },
+      records,
+    ];
+  }
   const providerLabels = {
     discord: m.creatorIdentityDiscord,
     java: m.creatorIdentityJava,
@@ -151,6 +186,38 @@
   {/if}
 {/snippet}
 
+{#snippet recordTiles(records: CreatorStats["records_held"])}
+  <Layout as="ul" pattern="grid" gap="sm">
+    {#each records as record (record.id)}
+      <Card
+        as="li"
+        padding="sm"
+        title={record.catalogue_name.formal.first_line}
+        href={recordHref({ record_id: record.id, catalogue_name: record.catalogue_name })}
+      >
+        {#if record.catalogue_name.formal.second_line}
+          <Text size="sm" tone="muted">{record.catalogue_name.formal.second_line}</Text>
+        {/if}
+      </Card>
+    {/each}
+  </Layout>
+{/snippet}
+
+{#snippet activity(stats: CreatorStats)}
+  <Section title={m.creatorActivity()} surface>
+    <DescriptionList size="sm" items={activityFacts(stats)} />
+  </Section>
+{/snippet}
+
+{#snippet sidebar()}
+  <Layout pattern="stack" gap="lg">
+    {#if hasAbout}{@render about()}{/if}
+    {#if stats !== null && (years.length > 0 || stats.records_ever > 0)}{@render activity(
+        stats,
+      )}{/if}
+  </Layout>
+{/snippet}
+
 {#snippet about()}
   <Section title={m.creatorAbout()} surface>
     <Layout pattern="stack" gap="md">
@@ -212,11 +279,14 @@
         {#if stats.records_held.length === 0}
           <EmptyState icon={Trophy} title={m.creatorRecordsNone()} />
         {:else}
-          <List>
-            {#each stats.records_held as record (record.id)}
-              <RecordRow record={{ record_id: record.id, catalogue_name: record.catalogue_name }} />
-            {/each}
-          </List>
+          {@render recordTiles(stats.records_held.slice(0, RECORDS_SHOWN))}
+          {#if stats.records_held.length > RECORDS_SHOWN}
+            <Disclosure
+              summary={m.creatorRecordsMore({ count: stats.records_held.length - RECORDS_SHOWN })}
+            >
+              {@render recordTiles(stats.records_held.slice(RECORDS_SHOWN))}
+            </Disclosure>
+          {/if}
         {/if}
         <!-- Past records are only counted until the API lists them (api-gaps item 83). -->
         <Layout id="records-past">
@@ -253,6 +323,29 @@
         <EmptyState icon={Blocks} title={m.creatorAccountBuildsEmpty()} />
       {:else}
         <Layout pattern="stack" gap="md">
+          {#if years.length > 1 && firstPage}
+            <SeriesChart
+              title={m.creatorBuildsPerYear()}
+              description={m.creatorBuildsPerYearDescription()}
+              kind="bar"
+              height="sm"
+              x={{ type: "band", label: m.creatorYear() }}
+              y={{
+                label: m.navBuilds(),
+                // Counts are whole; hide the axis's in-between ticks.
+                format: (count) => (Number.isInteger(count) ? String(count) : ""),
+              }}
+              series={[
+                {
+                  id: "builds",
+                  label: m.navBuilds(),
+                  tone: 1,
+                  points: yearPoints,
+                },
+              ]}
+              labels={{ showData: m.catalogueShowData() }}
+            />
+          {/if}
           {#if view === "table"}
             <BuildTable
               builds={builds.items}
@@ -312,12 +405,8 @@
         ]}
       />
     </Layout>
-    {#if hasAbout}
-      <SplitLayout side="end" sidebarLabel={m.creatorAbout()} sidebar={about}>
-        {@render listings(stats, builds)}
-      </SplitLayout>
-    {:else}
+    <SplitLayout side="end" sidebarLabel={m.creatorDetails({ name })} {sidebar}>
       {@render listings(stats, builds)}
-    {/if}
+    </SplitLayout>
   </Layout>
 {/if}

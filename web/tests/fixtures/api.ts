@@ -458,9 +458,18 @@ async function routeRequest(request: Request): Promise<Response> {
     return json({ id: mergedProfileId, hidden: false, canonical_id: profileId });
   if (url.pathname === `/v1/accounts/${profileId}/creator-stats`)
     return json({
-      ...stats,
-      records_held: [{ id: records[0].record_id, catalogue_name: records[0].catalogue_name }],
-      records_ever: 3,
+      build_count: 8,
+      builds_by_year: [
+        { year: 2023, count: 2 },
+        { year: 2024, count: 5 },
+        { year: 2026, count: 1 },
+      ],
+      // Eight records: more than the page shows before its "more" disclosure.
+      records_held: Array.from({ length: 8 }, (_, index) => ({
+        id: records[0].record_id + index,
+        catalogue_name: records[0].catalogue_name,
+      })),
+      records_ever: 10,
     });
   if (url.pathname === "/v1/accounts/me/notifications/subscriptions" && request.method === "POST") {
     const user = cookie(request, "__Host-squid_session");
