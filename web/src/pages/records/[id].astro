@@ -1,4 +1,5 @@
 ---
+import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import { recordPath } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
@@ -19,6 +20,9 @@ if (`/records/${Astro.params.id ?? ""}` !== path) {
     headers: { Location: localizePath(`${path}${Astro.url.search}`), "Cache-Control": "no-store" },
   });
 }
+const holder = record.holder_builds.length === 1 ? record.holder_builds[0] : undefined;
+// A single image stays a static preview, so only a real gallery ships JavaScript.
+const gallery = holder && (record.holder_media ?? []).length > 1 ? holder : undefined;
 ---
 
 <CatalogueLayout
@@ -26,5 +30,18 @@ if (`/records/${Astro.params.id ?? ""}` !== path) {
   description={record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line}
   canonicalPath={path}
 >
-  <RecordDetail {record} />
+  <RecordDetail {record}>
+    {gallery && (
+      <BuildMedia
+        slot="media"
+        client:visible
+        build={{
+          media: record.holder_media ?? [],
+          catalogue_name: gallery.catalogue_name,
+          author_name: gallery.author_name,
+          preview: gallery.preview,
+        }}
+      />
+    )}
+  </RecordDetail>
 </CatalogueLayout>

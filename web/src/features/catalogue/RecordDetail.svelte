@@ -1,5 +1,6 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
+  import type { Snippet } from "svelte";
   import type { RecordCriterion, RecordView } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -28,9 +29,10 @@
    * A record's page: the number that decides it and its holder, the builds tied with it,
    * the builds that could take it once their missing facts are known, and who held it
    * before. Shared records show the first missing tiebreaker. Retired records show their history.
-   * Other criteria for the same category appear as tabs under the title.
+   * Other criteria for the same category appear as tabs under the title. `media` replaces a
+   * sole holder's preview, such as with its hydrated gallery.
    */
-  let { record }: { record: RecordView } = $props();
+  let { record, media }: { record: RecordView; media?: Snippet } = $props();
   const kind = $derived(buildKindLabel(record.build_kind));
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
@@ -144,6 +146,7 @@
         build={record.holder_builds[0]}
         {measurements}
         since={record.holder_since ?? null}
+        {media}
       />
     {:else}
       <EmptyState title={m.recordNoHolders()} />

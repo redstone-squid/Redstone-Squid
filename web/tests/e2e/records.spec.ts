@@ -24,6 +24,19 @@ test("shows a record's classification and holders", async ({ page }) => {
   await expect(page).toHaveURL(/\/builds\/1$/);
 });
 
+// Record 11's sole holder is build 1, which has two displayable images.
+test("pages through the holder's images in the lightbox", async ({ page }) => {
+  await page.goto("/records/11");
+  await page.getByRole("link", { name: m.catalogueGalleryOpen("en") }).click();
+  const dialog = page.getByRole("dialog", {
+    name: m.catalogueGalleryPosition({ current: 1, total: 2 }, "en"),
+  });
+  await dialog.getByRole("button", { name: m.commonNext("en") }).click();
+  await expect(
+    page.getByRole("dialog", { name: m.catalogueGalleryPosition({ current: 2, total: 2 }, "en") }),
+  ).toBeVisible();
+});
+
 test("renders records in the visitor's locale", async ({ page }) => {
   await page.goto("/zh-cn/records/11");
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");

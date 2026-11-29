@@ -1,5 +1,6 @@
 <script lang="ts">
   import BuildLabel from "./BuildLabel.svelte";
+  import type { Snippet } from "svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
@@ -16,28 +17,32 @@
   /**
    * One build shown large: a record's only holder, or a build picked for the home page.
    * `featureLabel` says why it is featured, such as "Record holder". `measurements` are the
-   * numbers it is featured for, shown large; `since` is when it took the record. Without a
-   * preview the text stands alone rather than beside an empty frame.
+   * numbers it is featured for, shown large; `since` is when it took the record. `media`
+   * replaces the preview, such as with a hydrated gallery. Without either the text stands
+   * alone rather than beside an empty frame.
    */
   type Props = {
     build: PublicBuildSummary;
     featureLabel?: string;
     measurements?: Measurement[];
     since?: string | null;
+    media?: Snippet;
   };
-  let { build, featureLabel, measurements = [], since = null }: Props = $props();
+  let { build, featureLabel, measurements = [], since = null, media }: Props = $props();
   const unit = $derived(timeUnit([build.opening_time, build.closing_time]));
 </script>
 
 <article class="@container">
   <Layout
     pattern="grid"
-    class={build.preview === null ? undefined : "@2xl:grid-cols-2"}
+    class={build.preview === null && !media ? undefined : "@2xl:grid-cols-2"}
     min="card-wide"
     align="center"
     gap="lg"
   >
-    {#if build.preview !== null}
+    {#if media}
+      <div class="min-w-0">{@render media()}</div>
+    {:else if build.preview !== null}
       <BuildPreview {build} priority class="rounded-md border border-line" />
     {/if}
     <Layout pattern="stack" gap="md">
