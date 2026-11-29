@@ -21,7 +21,10 @@ from squid.core.records.models import (
     RecordResult,
     RulesRevision,
 )
+from squid.core.search.domain import SearchQuery, SearchRequest
+from squid.core.search.infrastructure.coverage import missing_current_records
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
+from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument, SearchProjectionQueueItem
 from tests.support.build_edits import build_edit_session
 
@@ -197,3 +200,20 @@ async def test_records_follow_changes_to_their_holders_documents(
     assert document is not None
     assert document.document_data["build_title"] == "Renamed Door"
     assert document.refreshed_at != refreshed
+
+
+async def test_short_record_page_tracks_projection_coverage(
+    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldRecords
+) -> None:
+    request = SearchRequest("", include_record_index_health=True)
+    query = SearchQuery(None, "")
+    async with migrated_session_factory.begin() as session:
+        backend = PostgresSearchBackend(lambda: session)
+        assert not (await backend.search(request, query)).records_indexing
+        await session.execute(update(RecordHolder).where(RecordHolder.result_id == held.results[0]).values(rank=2))
+        assert (await backend.search(request, query)).records_indexing
+        await session.execute(delete(SearchDocument).where(SearchDocument.source_key == f"record:{held.records[0]}"))
+        assert list(await session.scalars(missing_current_records)) == [held.results[0]]
+    await _refresh(migrated_session_factory)
+    async with migrated_session_factory() as session:
+        assert not (await PostgresSearchBackend(lambda: session).search(request, query)).records_indexing

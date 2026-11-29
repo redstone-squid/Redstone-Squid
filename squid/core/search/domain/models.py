@@ -98,6 +98,7 @@ class SearchRequest:
     parsed_query: BuildQuery | RecordQuery | None = None
     anchor: SearchResultAnchor | None = None
     ranges: tuple[SearchRange, ...] = ()
+    include_record_index_health: bool = False
 
     def __post_init__(self) -> None:
         if self.parsed_query is not None and self.parsed_query.scope is not self.scope:

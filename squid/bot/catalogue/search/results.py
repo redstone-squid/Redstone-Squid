@@ -405,7 +405,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             fetch_size=request.page_size,
             show_fetch_size=True,
             title=title,
-            empty=tr(t"build-search-no-results = No results match this query."),
+            empty=(),
             copy=sp.LoadingCopy(
                 loading=tr(t"build-search-loading = Loading search results…"),
                 failed=tr(t"build-search-load-failed = Could not load search results."),
@@ -528,13 +528,17 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | tuple[()]:
         page = self._source.page_for(loaded)
         notes: list[sl.TextLike] = []
-        if self.request.group_by_build:
-            total = page.total
+        if self.request.group_by_build or page.total_is_bounded:
+            total = f"{page.total}+" if page.total_is_bounded else str(page.total)
             notes.append(
                 tr(t"search-grouped-build-count = {total} builds")
-                if self.request.scope in {SearchScope.BUILDS, SearchScope.RECORDS}
+                if self.request.group_by_build and self.request.scope in {SearchScope.BUILDS, SearchScope.RECORDS}
                 else tr(t"search-grouped-result-count = {total} results")
             )
+        if page.records_indexing:
+            notes.append(tr(t"search-records-indexing = Records are still being indexed."))
+        elif not page.hits:
+            notes.append(tr(t"build-search-no-results = No results match this query."))
         if self.request.scope is not SearchScope.METADATA and (hint := baseline_search_hint()):
             notes.append(hint)
         notes.extend(f"⚠ {item}" for item in page.warnings)

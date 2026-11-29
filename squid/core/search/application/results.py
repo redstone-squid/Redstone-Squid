@@ -97,3 +97,5 @@ class SearchPage:
     clauses: tuple[QueryClause, ...] = ()
     """The clauses of `SearchRequest.query`; empty when the request supplied a parsed query."""
     query: SearchQuery = SearchQuery(None, "")
+    total_is_bounded: bool = False
+    records_indexing: bool = False

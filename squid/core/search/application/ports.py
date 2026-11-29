@@ -19,6 +19,8 @@ class SearchSlice:
     total: int
     warnings: tuple[str, ...] = ()
     offset: int | None = None
+    total_is_bounded: bool = False
+    records_indexing: bool = False
 
 
 class SearchBackend(Protocol):

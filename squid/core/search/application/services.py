@@ -139,6 +139,8 @@ class SearchService:
         return SearchPage(
             hits=await self._with_holders(result.hits, context=context),
             total=result.total,
+            total_is_bounded=result.total_is_bounded,
+            records_indexing=result.records_indexing,
             next=PageAnchor(offset=following) if following <= MAX_PAGE_OFFSET and following < result.total else None,
             prev=PageAnchor(offset=max(offset - request.page_size, 0)) if offset else None,
             warnings=result.warnings,

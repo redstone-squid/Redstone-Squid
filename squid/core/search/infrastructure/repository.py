@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import override
 
 from sqlalchemy import Integer, Text, cast, func, literal, or_, select, true
@@ -33,6 +34,7 @@ from squid.core.search.domain import (
 from squid.core.search.domain.query import expression_applies_to
 from squid.core.search.domain.text import TermExpansion, close_distance, terms
 from squid.core.search.infrastructure.compiler import compile_holder_query, compile_query, rank_query
+from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
 from squid.core.search.infrastructure.results import ResultOrder, ResultPager
 from squid.core.search.models import SearchDocument, SearchTerm, SearchValue
 
@@ -76,9 +78,22 @@ class PostgresSearchBackend(SearchBackend):
         predicate = self.compile_predicate(request, query, expansion)
         order: ResultOrder = sort_field
         warnings: tuple[str, ...] = ()
+        bounded = False
         if sort_field is None and not is_filter_only(query):
-            order, warnings = await self._ranked(session, request, query, predicate, expansion, query_embedding)
-        return await ResultPager(session, request, query, expansion).page(predicate, order, warnings=warnings)
+            order, warnings, bounded = await self._ranked(
+                session, request, query, predicate, expansion, query_embedding
+            )
+        page = await ResultPager(session, request, query, expansion).page(predicate, order, warnings=warnings)
+        indexing = False
+        if (
+            request.include_record_index_health
+            and request.scope is SearchScope.RECORDS
+            and len(page.hits) < request.page_size
+        ):
+            indexing = bool(
+                await session.scalar(select(pending_record_requests.exists() | missing_current_records.exists()))
+            )
+        return replace(page, total_is_bounded=bounded, records_indexing=indexing)
 
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
@@ -183,7 +198,7 @@ class PostgresSearchBackend(SearchBackend):
         predicate: ColumnElement[bool],
         expansion: TermExpansion,
         query_embedding: QueryEmbedding | None,
-    ) -> tuple[dict[int, RankedCandidate], tuple[str, ...]]:
+    ) -> tuple[dict[int, RankedCandidate], tuple[str, ...], bool]:
         """Fuse the ranking branches into scored candidates by document ID, with any warnings.
 
         Each branch contributes at most `_CANDIDATE_LIMIT` documents. Only these
@@ -241,7 +256,8 @@ class PostgresSearchBackend(SearchBackend):
                 except Exception:
                     logger.exception("Semantic search candidate lookup failed")
                     warnings = (_SEMANTIC_WARNING,)
-        return {candidate.document_id: candidate for candidate in reciprocal_rank_fusion(branches)}, warnings
+        candidates = {candidate.document_id: candidate for candidate in reciprocal_rank_fusion(branches)}
+        return candidates, warnings, any(len(branch) == _CANDIDATE_LIMIT for branch in branches.values())
 
     async def _candidate_rows(
         self,

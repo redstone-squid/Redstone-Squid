@@ -18,6 +18,7 @@ from squid.core.records.infrastructure.range_publications import RANGE_RECOMPUTE
 from squid.core.records.infrastructure.repository import RECORD_RECOMPUTE_QUEUE_SPEC
 from squid.core.schematics.infrastructure.jobs import SCHEMATIC_JOB_SPEC
 from squid.core.schematics.infrastructure.render_jobs import SCHEMATIC_RENDER_QUEUE_SPEC
+from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
 from squid.core.search.infrastructure.embeddings import SEARCH_EMBEDDING_QUEUE_SPEC
 from squid.core.search.infrastructure.projection import SEARCH_PROJECTION_QUEUE_SPEC
 from squid.core.sync.infrastructure.repository import DISCORD_SYNC_QUEUE_SPEC
@@ -99,7 +100,7 @@ class QueueHealthSnapshot:
 
 
 class PostgresQueueHealthMonitor:
-    """Sample registered queues in one read-only database round trip."""
+    """Sample queue activity and record search coverage."""
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
@@ -108,6 +109,17 @@ class PostgresQueueHealthMonitor:
         with worker_scope(context):
             async with self._session_factory() as session:
                 rows = (await session.execute(QUEUE_HEALTH_STATEMENT)).mappings().all()
+                pending = pending_record_requests.subquery()
+                missing, age = (
+                    await session.execute(
+                        select(
+                            select(func.count()).select_from(missing_current_records.subquery()).scalar_subquery(),
+                            extract("epoch", func.now() - func.min(pending.c.enqueued_at)),
+                        )
+                    )
+                ).one()
+            record_gauge("squid.search.missing_current_records", missing)
+            record_gauge("squid.search.oldest_pending_record_age", float(age or 0))
             for row in rows:
                 emit_queue_health(
                     QueueHealthSnapshot(

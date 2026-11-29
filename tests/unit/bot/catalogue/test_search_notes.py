@@ -35,3 +35,20 @@ async def test_record_notes_respect_the_effective_query(query: str, expected: st
     async with stage(screen, owner=object()) as ui:
         notes = [line for text in ui.texts() for line in text.splitlines() if "↳" in line]
         assert notes == ([f"\u200b\u3000↳ {expected}"] if expected else [])
+
+
+async def test_empty_record_page_explains_index_lag() -> None:
+    page = SearchPage((), 0, None, None, records_indexing=True)
+    screen = SearchScreen(RecordingSearch(), SearchRequest("glass"), page)
+    async with stage(screen, owner=object()) as ui:
+        message = "\n".join(ui.texts())
+        assert "Records are still being indexed." in message
+        assert "No results match" not in message
+
+
+async def test_capped_record_page_shows_browsable_pool_as_lower_bound() -> None:
+    record = grouped_build().records[0]
+    page = SearchPage((record,), 1, None, None, total_is_bounded=True)
+    screen = SearchScreen(RecordingSearch(), SearchRequest("door"), page)
+    async with stage(screen, owner=object()) as ui:
+        assert "1+ results" in "\n".join(ui.texts())

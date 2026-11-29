@@ -236,6 +236,7 @@ async def test_grouped_rank_limit_does_not_truncate_record_details(
     monkeypatch.setattr(search_repository, "_CANDIDATE_LIMIT", 1)
     backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
     page = await search(backend, SearchRequest("door", scope=SearchScope.ALL, group_by_build=True))
+    assert page.total_is_bounded
     assert page.total == 1
     hit = page.hits[0]
     assert isinstance(hit, BuildSearchHit)
@@ -243,6 +244,7 @@ async def test_grouped_rank_limit_does_not_truncate_record_details(
     assert {record.source_id for record in hit.records} == {"record:101", "record:102"}
     assert len(hit.matches) == 3
     empty = await search(backend, SearchRequest("xyzzyq", group_by_build=True))
+    assert not empty.total_is_bounded
     assert empty.total == 0
     assert empty.hits == ()
 

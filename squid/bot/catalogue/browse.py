@@ -1000,6 +1000,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             page_size=CATALOGUE_PAGE_SIZE,
             visible_statuses=frozenset(status.name.lower() for status in self._statuses),
             group_by_build=self._search_scope is SearchScope.BUILDS,
+            include_record_index_health=self._search_scope is SearchScope.RECORDS,
             parsed_query=query.effective_query(self._search_parser),
             anchor=focus.anchor if focus is not None else None,
         )
