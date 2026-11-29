@@ -9,6 +9,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Commit any earlier audited backfill before opening this transaction's edit scope.
+    with op.get_context().autocommit_block():
+        pass
     op.execute("""
         SELECT public.begin_build_edit(jsonb_build_object(
             'operation', 'recalculation', 'source', 'default_completion_dates',

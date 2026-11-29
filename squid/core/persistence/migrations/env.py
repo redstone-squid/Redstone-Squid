@@ -87,8 +87,6 @@ def configure_context(connection: Connection | None = None) -> None:
         include_object=include_object,
         include_name=include_name,
         include_schemas=False,
-        # Audited build backfills each require their own transaction-scoped edit context.
-        transaction_per_migration=True,
         compare_type=True,
         compare_server_default=True,
         version_table_schema="public",
@@ -110,11 +108,12 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         configure_context(connection)
-        with connection.begin():
-            # Older databases may not have the history table yet.
+        with context.begin_transaction():
+            # Older databases may not have the history table yet. Create it before verifying
+            # recorded script hashes, in the same transaction as the migrations.
             create_history_table(connection)
             verify_script_digests(connection, context.script)
-        context.run_migrations()
+            context.run_migrations()
 
 
 if context.is_offline_mode():
