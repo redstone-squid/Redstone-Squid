@@ -12,15 +12,17 @@ import anyio
 import bs4
 import discord
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 from yarl import URL
 
 from squid.core.media.application.image_mirrors import (
     DISCORD_IMAGE_PROXIES,
     ImageHostRateLimited,
     ImageMirrorDeferred,
+    ImageMirrorUnitOfWork,
     MirrorClaim,
 )
+from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.discord_rest import RestOnlyClient
 
 IMGUR_PAGES = {"imgur.com", "www.imgur.com"}
@@ -111,10 +113,10 @@ async def fetch_image(source: str, path: Path) -> None:
 class BuildImageSourceFetcher:
     def __init__(
         self,
-        sessions: async_sessionmaker[AsyncSession],
+        uow_factory: UnitOfWorkFactory[ImageMirrorUnitOfWork],
         discord_client: RestOnlyClient | None = None,
     ) -> None:
-        self.sessions = sessions
+        self._uow_factory = uow_factory
         self.discord_client = discord_client
 
     async def fetch_source(self, claim: MirrorClaim, path: Path) -> None:
@@ -148,22 +150,16 @@ class BuildImageSourceFetcher:
     async def source_post_image(self, build_id: int, url: URL, attachment_id: str | None = None) -> str | None:
         if self.discord_client is None:
             return None
-        async with self.sessions() as session:
-            messages = (
-                await session.execute(
-                    text("""
-                SELECT m.channel_id, m.id FROM messages m JOIN build_source_messages s ON s.message_id=m.id
-                WHERE s.build_id=:build AND m.channel_id IS NOT NULL AND m.deleted_at IS NULL
-                ORDER BY s.position
-            """),
-                    {"build": build_id},
-                )
-            ).all()
+        async with self._uow_factory() as uow:
+            messages = await uow.image_mirrors.source_messages(build_id)
         for channel_id, message_id in messages:
             try:
                 message = await self.discord_client.http.get_message(channel_id, message_id)
             except discord.NotFound, discord.Forbidden:
                 continue
+            except (discord.HTTPException, discord.RateLimited) as exc:
+                msg = "Discord source message could not be fetched"
+                raise ValueError(msg) from exc
             for item in message["attachments"]:
                 if str(item["id"]) == attachment_id:
                     return item["url"]
@@ -198,6 +194,17 @@ class BuildImageSourceFetcher:
 class PostgresImageMirrorRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
+
+    async def source_messages(self, build_id: int) -> list[tuple[int, int]]:
+        rows = await self._session().execute(
+            text("""
+                SELECT m.channel_id, m.id FROM messages m JOIN build_source_messages s ON s.message_id=m.id
+                WHERE s.build_id=:build AND m.channel_id IS NOT NULL AND m.deleted_at IS NULL
+                ORDER BY s.position
+            """),
+            {"build": build_id},
+        )
+        return [(row.channel_id, row.id) for row in rows]
 
     async def claim(self, *, read_embeds: bool) -> MirrorClaim | None:
         """Claim the newest image link without a copy, retrying failures up to three times."""

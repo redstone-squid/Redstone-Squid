@@ -12,7 +12,6 @@ from uuid import UUID
 
 import aiohttp
 import anyio
-import discord
 from yarl import URL
 
 from squid.core.actors import ActingContext
@@ -69,6 +68,8 @@ class ImageMirrorDeferred(Exception):
 
 
 class ImageMirrorRepository(Protocol):
+    async def source_messages(self, build_id: int) -> list[tuple[int, int]]: ...
+
     async def claim_thumbnail(self) -> tuple[MirrorClaim, bytes | None] | None: ...
 
     async def store_previews(self, claim: MirrorClaim, square: bytes, medium: bytes, base_url: str) -> None: ...
@@ -151,8 +152,6 @@ class BuildMediaWorker:
         except (
             ValueError,
             aiohttp.ClientError,
-            discord.HTTPException,
-            discord.RateLimited,
             TimeoutError,
             InvalidMediaError,
             MediaLimitExceededError,
@@ -187,8 +186,6 @@ class BuildMediaWorker:
         except (
             ValueError,
             aiohttp.ClientError,
-            discord.HTTPException,
-            discord.RateLimited,
             TimeoutError,
             ImageHostRateLimited,
             MediaProcessingError,

@@ -684,7 +684,7 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
     views = ViewerQueries(graph.uow_factory, graph.permissions)
     return ApiServices(
         catalogue_reports=CatalogueReports(
-            db.async_session, graph.permissions, graph.build_queries, graph.public_records
+            graph.uow_factory, graph.permissions, graph.build_queries, graph.public_records
         ),
         catalogue_exports=CatalogueExports(
             partial(export_snapshot, db.async_session), graph.embedding_service, graph.permissions
@@ -822,7 +822,7 @@ def create_worker_services(
             str(config.media.public_base_url or config.schematics.render_public_base_url),
             artifacts=graph.artifacts,
             read_embeds=graph.discord_rest_client is not None,
-            fetch=BuildImageSourceFetcher(db.async_session, graph.discord_rest_client).fetch_source,
+            fetch=BuildImageSourceFetcher(graph.uow_factory, graph.discord_rest_client).fetch_source,
             previews=graph.media_processor.generate_previews,
             uow_factory=graph.uow_factory,
         )

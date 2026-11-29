@@ -1,6 +1,5 @@
 """Import every SQLAlchemy model for migration metadata registration."""
 
-from squid.core import review_queues
 from squid.core.accounts import models as account_models
 from squid.core.auth.models import entities as auth_models
 from squid.core.auth.models import sessions as auth_session_models
@@ -16,6 +15,7 @@ from squid.core.messages import models as message_models
 from squid.core.minecraft_auth import models as minecraft_auth_models
 from squid.core.notifications import models as notification_models
 from squid.core.permissions import models as permission_models
+from squid.core.persistence import catalogue_reports
 from squid.core.persistence import provenance as provenance_models
 from squid.core.posts import models as post_models
 from squid.core.records import models as record_models
@@ -40,6 +40,7 @@ __all__ = [
     "auth_session_models",
     "build_history_models",
     "build_models",
+    "catalogue_reports",
     "cli_auth_models",
     "diagnostic_models",
     "edit_models",
@@ -53,7 +54,6 @@ __all__ = [
     "post_models",
     "provenance_models",
     "record_models",
-    "review_queues",
     "schematic_models",
     "search_models",
     "setting_models",

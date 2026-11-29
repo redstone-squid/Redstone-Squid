@@ -42,6 +42,7 @@ from squid.core.permissions.infrastructure.repository import (
     PostgresPermissionAdminRepository,
     PostgresPermissionRepository,
 )
+from squid.core.persistence.catalogue_reports import CatalogueReportRepository
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.posts.infrastructure.repository import PostRepository
 from squid.core.records.infrastructure.preview import PostgresPreviewReader
@@ -114,6 +115,7 @@ class SqlAlchemyUnitOfWork:
         self._attachment_intake = PostgresAttachmentIntake(self._active_session)
         self._draft_schematics = PostgresDraftSchematics(self._active_session)
         self._inference_runs = PostgresInferenceRunRepository(self._active_session)
+        self._catalogue_reports = CatalogueReportRepository(self._active_session)
         self._image_mirrors = PostgresImageMirrorRepository(self._active_session)
         self._record_previews = PostgresPreviewReader(self._active_session)
         self._media_jobs = PostgresMediaJobRepository(self._active_session)
@@ -328,6 +330,11 @@ class SqlAlchemyUnitOfWork:
     def inference_runs(self) -> PostgresInferenceRunRepository:
         self._active_session()
         return self._inference_runs
+
+    @property
+    def catalogue_reports(self) -> CatalogueReportRepository:
+        self._active_session()
+        return self._catalogue_reports
 
     @property
     def image_mirrors(self) -> PostgresImageMirrorRepository:

@@ -45,6 +45,9 @@ class Mirrors:
         self.retained_previews: list[tuple[RetainedPreviewClaim, bytes, bytes]] = []
         self.stored: list[tuple[MirrorClaim, bytes, str, str]] = []
 
+    async def source_messages(self, build_id: int) -> list[tuple[int, int]]:
+        raise AssertionError("Unexpected source message lookup")
+
     async def claim_retained_preview(self) -> RetainedPreviewClaim | None:
         claim, self.retained = self.retained, None
         return claim
@@ -149,11 +152,9 @@ def test_imgur_requires_an_image_on_its_media_host(target: str) -> None:
 
 @pytest.mark.parametrize("imgur", [True, False], ids=["imgur-cover", "pasted-attachment"])
 async def test_mirror_uses_only_the_matching_image_in_the_source_post(imgur: bool) -> None:
-    sessions = MagicMock()
-    session = sessions.return_value.__aenter__.return_value
-    session.execute = AsyncMock()
-    session.execute.return_value = MagicMock()
-    session.execute.return_value.all.return_value = [(9, 10)]
+    uow_factory = MagicMock()
+    mirrors = uow_factory.return_value.__aenter__.return_value.image_mirrors
+    mirrors.source_messages = AsyncMock(return_value=[(9, 10)])
     discord = MagicMock()
     source = URL("https://imgur.com/a/album" if imgur else "https://cdn.discordapp.com/attachments/1/2/picture.png")
     thumbnail = "https://i.imgur.com/cover.jpg" if imgur else str(source)
@@ -177,7 +178,8 @@ async def test_mirror_uses_only_the_matching_image_in_the_source_post(imgur: boo
             ],
         }
     )
-    fetcher = BuildImageSourceFetcher(sessions, discord)
+    fetcher = BuildImageSourceFetcher(uow_factory, discord)
     result = await fetcher.source_post_image(42, source, None if imgur else "2")
+    mirrors.source_messages.assert_awaited_once_with(42)
     assert result == proxy
     discord.http.get_message.assert_awaited_once_with(9, 10)
