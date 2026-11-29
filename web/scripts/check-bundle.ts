@@ -61,17 +61,16 @@ const budgets: EntryBudget[] = [
     renderer: false,
   },
   {
-    entries: ["src/features/submissions/DraftAttachments.svelte"],
-    label: "Draft attachments",
+    // The size and tag filters on /records.
+    entries: ["src/features/catalogue/RecordFilters.svelte"],
+    label: "Record filters",
     ...interactiveBudget,
   },
   {
-    // Follows finalization progress on a submitted draft's status page.
-    entries: ["src/pages/submit/[id]/status.astro?astro&type=script&index=0&lang.ts"],
-    label: "Finalization status",
-    initialKiB: 2,
-    completeKiB: 2,
-    renderer: false,
+    // The build page's gallery. PhotoSwipe loads when a visitor opens the lightbox.
+    entries: ["src/features/catalogue/BuildMedia.svelte"],
+    label: "Build gallery",
+    ...interactiveBudget,
   },
   {
     entries: ["src/workbench/DraftTrial.svelte"],
