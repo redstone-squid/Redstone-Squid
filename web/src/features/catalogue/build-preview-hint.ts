@@ -12,23 +12,32 @@ class BuildPreviewHint extends HTMLElement {
     image.popover = "hint";
     if (image.popover !== "hint") image.popover = "auto";
     image.referrerPolicy = "no-referrer";
-    // The preview covers neighbouring rows. It ignores the pointer so it closes as soon as the
-    // pointer leaves the thumbnail, and the rows beneath stay hoverable.
     image.className =
-      "pointer-events-none fixed inset-auto m-0 h-52 max-h-dvh w-80 max-w-full rounded-sm border border-line bg-surface object-contain shadow-overlay";
+      "fixed inset-auto m-0 h-52 max-h-dvh w-80 max-w-full rounded-sm border border-line bg-surface object-contain shadow-overlay";
     document.body.append(image);
 
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
     let showTimer: number | undefined;
+    let hideTimer: number | undefined;
     let active: AbortController | undefined;
+    const keep = () => {
+      window.clearTimeout(hideTimer);
+      hideTimer = undefined;
+    };
+    // The delay lets the pointer cross between the thumbnail and the preview.
+    const leave = () => {
+      hideTimer ??= window.setTimeout(close, 120);
+    };
     const close = () => {
       window.clearTimeout(showTimer);
+      keep();
       active?.abort();
       active = undefined;
       image.hidePopover();
     };
     const open = () => {
+      keep();
       if (active !== undefined) return;
       active = new AbortController();
       const signal = active.signal;
@@ -42,11 +51,13 @@ class BuildPreviewHint extends HTMLElement {
         { signal },
       );
       // Focus can open the preview while the pointer is elsewhere, so pointerleave never
-      // fires; any movement off the thumbnail dismisses it.
+      // fires; any movement away from the thumbnail and preview dismisses it.
       document.addEventListener(
         "pointermove",
         (event) => {
-          if (!link.contains(event.target as Node)) close();
+          const target = event.target as Node;
+          if (link.contains(target) || image.contains(target)) keep();
+          else leave();
         },
         { signal },
       );
@@ -69,7 +80,7 @@ class BuildPreviewHint extends HTMLElement {
       },
       options,
     );
-    link.addEventListener("pointerleave", close, options);
+    link.addEventListener("pointerleave", leave, options);
     link.addEventListener(
       "focus",
       () => {
@@ -80,10 +91,12 @@ class BuildPreviewHint extends HTMLElement {
     link.addEventListener(
       "blur",
       () => {
-        if (!link.matches(":hover")) close();
+        if (!image.matches(":hover") && !link.matches(":hover")) leave();
       },
       options,
     );
+    image.addEventListener("pointerenter", keep, options);
+    image.addEventListener("pointerleave", leave, options);
     image.addEventListener("error", close, options);
     // The browser light-dismisses popovers too; reset so the next hover opens it again.
     image.addEventListener(

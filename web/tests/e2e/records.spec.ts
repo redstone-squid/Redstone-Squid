@@ -234,10 +234,11 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
   await page.mouse.move(10, 10);
   await expect(preview).toBeHidden();
 
-  // The preview sits against the thumbnail; moving onto it is moving away.
+  // The preview stays while the pointer moves onto it, and closes once it leaves both.
   await thumbnail.hover();
-  const box = await preview.boundingBox();
-  await page.mouse.move((box?.x ?? 0) + 160, (box?.y ?? 0) + 104, { steps: 10 });
+  await preview.hover();
+  await expect(preview).toBeVisible();
+  await page.mouse.move(0, 0);
   await expect(preview).toBeHidden();
   await expect(thumbnail).toBeFocused();
 
