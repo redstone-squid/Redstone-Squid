@@ -25,6 +25,9 @@
 - [ ] Add algebraic and minimal expandable-size title forms after expandable-volume records are modeled.
 - [x] Add an animated restriction tag kind.
 - [ ] Decide which general eligibility rules remain moderation responsibilities and which need structured evidence.
+- [ ] Offer a non-rectangular opening shape in the door size filter.
+  - Patterns such as "Circle" change the hallway but carry no metadata saying so, so the filter cannot tell them apart yet.
+  - Once a pattern records its opening shape, add the value to `OpeningShape` and `door_opening_conditions`.
 
 ## Search
 
