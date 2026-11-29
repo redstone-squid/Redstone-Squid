@@ -34,7 +34,7 @@ for (const [prefix, locale] of [
       const path = new URL(route, "https://catalogue.invalid").pathname;
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         "href",
-        `https://catalogue.redstone-squid.org${prefix}${path === "/" && prefix !== "" ? "" : path}`,
+        `https://squid.test${prefix}${path === "/" && prefix !== "" ? "" : path}`,
       );
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
         "content",

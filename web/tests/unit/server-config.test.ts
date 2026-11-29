@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { getRuntimeConfig } from "@/server/config";
 
 const productionEnvironment = {
-  API_BASE_URL: "https://api.redstone-squid.org/",
-  SITE_URL: "https://catalogue.redstone-squid.org/",
+  API_BASE_URL: "https://api.squid.test/",
+  SITE_URL: "https://squid.test/",
   DISCORD_COMMUNITY_URL: "https://discord.gg/redstone",
   BOT_INVITE_URL: "https://discord.com/oauth2/authorize?client_id=123",
 };
@@ -24,9 +24,9 @@ describe("runtime configuration", () => {
     expect(
       getRuntimeConfig({ ...productionEnvironment, API_INTERNAL_URL: "http://api:8000/" }, true),
     ).toEqual({
-      apiBaseUrl: "https://api.redstone-squid.org",
+      apiBaseUrl: "https://api.squid.test",
       apiInternalUrl: "http://api:8000",
-      siteUrl: "https://catalogue.redstone-squid.org",
+      siteUrl: "https://squid.test",
       discordCommunityUrl: "https://discord.gg/redstone",
       botInviteUrl: "https://discord.com/oauth2/authorize?client_id=123",
     });

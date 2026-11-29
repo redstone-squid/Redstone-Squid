@@ -225,7 +225,7 @@ function json(body: unknown, status = 200, contentType = "application/json"): Re
 function problem(request: Request, status: number, code: string): Response {
   const chinese = request.headers.get("Accept-Language")?.toLowerCase().startsWith("zh");
   const body: ProblemDetail = {
-    type: `https://api.redstone-squid.org/problems/${code}`,
+    type: `https://api.squid.test/problems/${code}`,
     title: chinese ? "目录请求无效" : "Catalogue request invalid",
     status,
     detail: chinese ? "请检查搜索语法后重试。" : "Check the search syntax and try again.",

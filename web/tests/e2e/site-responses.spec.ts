@@ -54,8 +54,8 @@ test("the sitemap lists the indexable home pages during the rebuild", async ({ r
   expect(response.ok()).toBe(true);
   const xml = await response.text();
   expect(xml.match(/<loc>[^<]*<\/loc>/g)).toEqual([
-    "<loc>https://catalogue.redstone-squid.org/</loc>",
-    "<loc>https://catalogue.redstone-squid.org/zh-cn</loc>",
+    "<loc>https://squid.test/</loc>",
+    "<loc>https://squid.test/zh-cn</loc>",
   ]);
 });
 
@@ -77,9 +77,9 @@ test("policy violation reports are accepted and other bodies refused", async ({ 
   const report = {
     type: "csp-violation",
     age: 0,
-    url: "https://catalogue.redstone-squid.org/builds?secret=1",
+    url: "https://squid.test/builds?secret=1",
     body: {
-      documentURL: "https://catalogue.redstone-squid.org/builds?secret=1",
+      documentURL: "https://squid.test/builds?secret=1",
       blockedURL: "inline",
       effectiveDirective: "script-src-elem",
       disposition: "enforce",
@@ -138,7 +138,7 @@ test("shared links show the site card or the featured build", async ({ page, req
     "content",
     m.metaDefaultDescription("en"),
   );
-  const fallback = "https://catalogue.redstone-squid.org/share-card.png";
+  const fallback = "https://squid.test/share-card.png";
   const preview = "https://media.fixture.invalid/build-1.png";
   for (const [path, image] of [
     ["/", fallback],

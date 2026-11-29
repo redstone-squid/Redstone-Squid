@@ -16,7 +16,7 @@ export const appEnvironment = {
   // Production config rejects 127.0.0.1, and WebKit rejects the wildcard address, so use
   // another loopback address. The fixture API listens on all interfaces.
   API_BASE_URL: `http://127.0.0.2:${API_PORT}`,
-  SITE_URL: "https://catalogue.redstone-squid.org",
+  SITE_URL: "https://squid.test",
   DISCORD_COMMUNITY_URL: "https://discord.gg/redstone",
   BOT_INVITE_URL: "https://discord.com/oauth2/authorize?client_id=fixture",
 };
