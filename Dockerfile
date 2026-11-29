@@ -90,6 +90,9 @@ RUN adduser \
 COPY --from=builder --chown=root:root /app/.venv /app/.venv
 COPY --chown=root:root . .
 
+# typed-ffmpeg creates its package-local cache directory on first import.
+RUN python -c "import ffmpeg_core.common.cache"
+
 # Validate shipped Fluent resources and generated binding manifests.
 RUN squid-i18n check
 
