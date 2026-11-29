@@ -200,7 +200,7 @@ def test_request_rejects_orphan_or_duplicate_thresholds(values: tuple[tuple[int,
 
 def test_point_evidence_versions_preserve_old_publications() -> None:
     evidence = DoorRecordEvidence(evaluation=lookup(fixed()), sources=())
-    assert evidence.calculator_version == "door-point-2"
+    assert evidence.calculator_version == "door-point-3"
     previous = evidence.model_dump(mode="json")
     previous["calculator_version"] = "door-point-1"
     assert DoorRecordEvidence.model_validate(previous).calculator_version == "door-point-1"

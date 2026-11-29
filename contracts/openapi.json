@@ -39704,9 +39704,10 @@
             "type": "string",
             "enum": [
               "door-point-1",
-              "door-point-2"
+              "door-point-2",
+              "door-point-3"
             ],
-            "default": "door-point-2"
+            "default": "door-point-3"
           },
           "evaluation": {
             "$ref": "#/components/schemas/LiveDoorRecord"
@@ -42509,6 +42510,16 @@
             },
             "type": "array",
             "default": []
+          },
+          "minimum_volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -1,10 +1,11 @@
 from unittest.mock import AsyncMock, Mock
 
+import pytest
 from sqlalchemy import CheckConstraint
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.builds.models import ExtenderBuild
+from squid.core.builds.models import DoorBuild, ExtenderBuild
 from squid.core.pagination import PageSelector
 from squid.core.records.application.measurements import fixed_metric_snapshot
 from squid.core.records.application.models import CategoryIdentity, RecordListFilters, RecordStatus
@@ -20,6 +21,7 @@ from squid.core.records.infrastructure.repository import (
     FORMATTER_VERSION,
     PostgresRecordRepository,
     _gap_from_row,
+    door_candidate,
     extender_candidate,
 )
 from squid.core.records.models import (
@@ -101,7 +103,7 @@ def test_title_definitions_allow_every_base_title() -> None:
 
 def test_rules_versions_are_pinned() -> None:
     assert FORMATTER_VERSION == "3"
-    assert CALCULATOR_VERSION == "8"
+    assert CALCULATOR_VERSION == "9"
 
 
 async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
@@ -136,3 +138,21 @@ def test_an_extender_without_measured_variants_competes_on_its_own_timings() -> 
     assert measured is not None
     assert candidate.candidate.timing_variants == (TimingVariant((6, 4, None, None)),)
     assert measured.candidate.timing_variants == (TimingVariant((1, 2, None, None)),)
+
+
+@pytest.mark.parametrize(
+    ("width", "depth", "volume", "minimum"), [(1, None, None, 7), (None, 1, None, None), (1, 2, 14, None)]
+)
+def test_physical_depth_is_independent_of_opening_depth(
+    width: int | None, depth: int | None, volume: int | None, minimum: int | None
+) -> None:
+    door = DoorBuild(id=1, orientation="Door", door_width=3, door_height=3, width=width, height=7, depth=depth)
+    extender = ExtenderBuild(id=2, orientation="Upward", extension_length=3, width=width, height=7, depth=depth)
+    source = door_candidate(door, ())
+    extension = extender_candidate(extender, ())
+
+    assert source.door_opening == (3, 3, 1)
+    assert extension is not None
+    for candidate in (source.candidate, extension.candidate):
+        assert candidate.fixed_volume == volume
+        assert candidate.minimum_volume == minimum

@@ -1070,7 +1070,7 @@ export type DoorRangeResult = {
  */
 export type DoorRecordEvidence = {
     schema_version?: 1;
-    calculator_version?: 'door-point-1' | 'door-point-2';
+    calculator_version?: 'door-point-1' | 'door-point-2' | 'door-point-3';
     evaluation: LiveDoorRecord;
     sources: Array<DoorExpansionSource>;
 };
@@ -1874,6 +1874,7 @@ export type LiveDoorConfiguration = {
     timing_variants?: Array<Array<number | null>>;
     completion_at?: string | null;
     diagnostics?: Array<ExpansionDiagnostic>;
+    minimum_volume?: number | null;
 };
 
 /**

@@ -106,6 +106,7 @@ def evaluate_door_record(
                     None,
                     PointStatus.SUPPORTED,
                     volume=build.fixed_volume,
+                    minimum_volume=build.minimum_volume,
                     timing_variants=tuple(variant.values for variant in build.timing_variants),
                     completion_at=build.completion_at,
                 )
@@ -165,6 +166,7 @@ def resolve_door_configurations(
             configuration.id,
             completion_at=configuration.completion_at,
             fixed_volume=configuration.volume,
+            minimum_volume=configuration.minimum_volume,
             timing_variants=tuple(TimingVariant(values) for values in configuration.timing_variants),
         )
         for configuration in configurations

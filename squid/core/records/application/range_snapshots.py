@@ -14,7 +14,7 @@ from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.models import BuildKind, Candidate
 
-RANGE_CALCULATOR_VERSION = "door-ranges-1"
+RANGE_CALCULATOR_VERSION = "door-ranges-2"
 RANGE_ARITHMETIC_VERSION = "rational-polynomial-1"
 
 
@@ -26,6 +26,7 @@ class RangeSource(BaseModel):
     build_id: int
     completion_at: datetime | None
     volume: int | None
+    minimum_volume: int | None = None
     opening: tuple[int, int, int] | None
     expansion: DoorExpansion | None
 
@@ -35,6 +36,7 @@ class RangeSource(BaseModel):
             build_id=source.candidate.build_id,
             completion_at=source.candidate.completion_at,
             volume=source.candidate.fixed_volume,
+            minimum_volume=source.candidate.minimum_volume,
             opening=source.door_opening,
             expansion=source.expansion,
         )
@@ -42,7 +44,7 @@ class RangeSource(BaseModel):
     def to_candidate(self) -> CandidateBuild:
         return CandidateBuild(
             BuildKind.DOOR,
-            Candidate(self.build_id, self.completion_at, self.volume),
+            Candidate(self.build_id, self.completion_at, self.volume, minimum_volume=self.minimum_volume),
             frozenset(),
             (),
             (),

@@ -113,7 +113,7 @@ from squid.core.tags.infrastructure.loading import assignment_units
 from squid.core.tags.models import TagAssignment, TagDefinition, TagSlug, display_conversion_scale
 
 RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
-CALCULATOR_VERSION = "8"
+CALCULATOR_VERSION = "9"
 FORMATTER_VERSION = "3"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
@@ -1570,20 +1570,19 @@ def door_candidate(door: DoorBuild, timing: tuple[TimingVariant, ...], *, size: 
             None,
         )
     )
-    depth = door.depth or 1
     restrictions = _restriction_tags(door.tags)
     patterns = _pattern_tags(door.tags)
     is_expandable = any(tag.stable_key == "expandable" for tag in restrictions)
+    candidate = Candidate(
+        build_id=door.id,
+        completion_at=_as_datetime(door.completion_at) if door.expansion is None else None,
+        timing_variants=(timing or (fallback_timing,)) if door.expansion is None else (),
+    )
+    if not is_expandable and door.expansion is None:
+        candidate = candidate.with_dimensions(door.width, door.height, door.depth)
     return CandidateBuild(
         kind=BuildKind.DOOR,
-        candidate=Candidate(
-            build_id=door.id,
-            completion_at=_as_datetime(door.completion_at) if door.expansion is None else None,
-            fixed_volume=door.width * door.height * depth
-            if door.width is not None and door.height is not None and not is_expandable and door.expansion is None
-            else None,
-            timing_variants=(timing or (fallback_timing,)) if door.expansion is None else (),
-        ),
+        candidate=candidate,
         expansion=door.expansion,
         door_opening=(door.door_width, door.door_height, door.door_depth or 1)
         if door.expansion is None and door.door_width is not None and door.door_height is not None
@@ -1609,23 +1608,22 @@ def extender_candidate(
         return None
     # As for doors, measured variants take precedence over the submitted timing.
     fallback_timing = TimingVariant((extender.retraction_time, extender.extension_time, None, None))
-    depth = extender.depth or 1
     restrictions = _restriction_tags(extender.tags)
     patterns = _pattern_tags(extender.tags)
     is_expandable = any(tag.stable_key == "expandable" for tag in restrictions)
     type_names = tuple(pattern.category_name for pattern in patterns)
     if not type_names and extender.extender_type is not None:
         type_names = (extender.extender_type,)
+    candidate = Candidate(
+        build_id=extender.id,
+        completion_at=_as_datetime(extender.completion_at),
+        timing_variants=timing or (fallback_timing,),
+    )
+    if not is_expandable:
+        candidate = candidate.with_dimensions(extender.width, extender.height, extender.depth)
     return CandidateBuild(
         kind=BuildKind.EXTENDER,
-        candidate=Candidate(
-            build_id=extender.id,
-            completion_at=_as_datetime(extender.completion_at),
-            fixed_volume=extender.width * extender.height * depth
-            if extender.width is not None and extender.height is not None and not is_expandable
-            else None,
-            timing_variants=timing or (fallback_timing,),
-        ),
+        candidate=candidate,
         version_ids=frozenset(version.version_id for version in extender.build_versions),
         restrictions=restrictions,
         types=patterns,

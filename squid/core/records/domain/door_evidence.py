@@ -30,6 +30,7 @@ class LiveDoorConfiguration:
     timing_variants: tuple[tuple[int | None, ...], ...] = ()
     completion_at: datetime | None = None
     diagnostics: tuple[ExpansionDiagnostic, ...] = ()
+    minimum_volume: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +64,6 @@ class DoorRecordEvidence(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: Literal[1] = 1
-    calculator_version: Literal["door-point-1", "door-point-2"] = "door-point-2"
+    calculator_version: Literal["door-point-1", "door-point-2", "door-point-3"] = "door-point-3"
     evaluation: LiveDoorRecord
     sources: tuple[DoorExpansionSource, ...]

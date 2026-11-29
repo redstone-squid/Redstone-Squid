@@ -7,6 +7,7 @@ from squid.core.records.domain.models import (
     EXTENDER_TIMING_METHODS,
     Candidate,
     CandidateGap,
+    RecordCriterion,
     RecordFact,
     TimingVariant,
 )
@@ -15,6 +16,7 @@ from squid.core.records.domain.resolution import (
     resolve_fastest,
     resolve_fastest_smallest,
     resolve_first,
+    resolve_record,
     resolve_smallest,
     resolve_smallest_fastest,
 )
@@ -264,3 +266,41 @@ def test_reduce_timing_variants_reports_missing_tied_secondary_method() -> None:
 def test_record_candidate_rejects_non_positive_volume() -> None:
     with pytest.raises(ValueError, match="positive"):
         Candidate(build_id=1, fixed_volume=0)
+
+
+@pytest.mark.parametrize(
+    ("criterion", "expected"),
+    [
+        (RecordCriterion.SMALLEST, {2, 4, 6, 7}),
+        (RecordCriterion.SMALLEST_FASTEST, {4, 5, 7}),
+        (RecordCriterion.FASTEST_SMALLEST, {2, 4, 5, 7}),
+    ],
+)
+def test_missing_depth_can_only_challenge_a_title_it_could_hold(criterion: RecordCriterion, expected: set[int]) -> None:
+    def build(id: int, volume: int, time: int | None, date: datetime, *, measured: bool = False) -> Candidate:
+        return Candidate(id, completion_at=date, timing_variants=(TimingVariant((time,)),)).with_dimensions(
+            1, volume, 1 if measured else None
+        )
+
+    candidates = [
+        build(1, 8, 5, EARLY, measured=True),
+        build(2, 7, 6, LATE),  # Smaller, slower.
+        build(3, 9, 5, EARLY),  # Too large at the same speed.
+        build(4, 8, 5, EARLY),  # Could share either tiebreak.
+        build(5, 8, 4, LATE),  # Faster, but loses on date for Smallest.
+        build(6, 7, None, EARLY),  # Compound titles require a primary timing.
+        build(7, 6, 5, LATE),
+        build(8, 8, 5, LATE),  # Matching metrics after the holder's date only earns a tie.
+    ]
+    result = resolve_record(criterion, candidates, ("opening",))
+
+    assert result.holder_ids == (1,)
+    assert result.tied_ids == ()
+    assert set(result.gaps) == {CandidateGap(id, RecordFact.FIXED_VOLUME) for id in expected}
+
+
+def test_depth_contender_with_unknown_completion_can_still_win_a_volume_tie() -> None:
+    contender = Candidate(2, minimum_volume=7)
+    result = resolve_smallest([Candidate(1, EARLY, 7), contender])
+    assert result.gaps == (CandidateGap(2, RecordFact.COMPLETION_AT), CandidateGap(2, RecordFact.FIXED_VOLUME))
+    assert not resolve_smallest([contender])

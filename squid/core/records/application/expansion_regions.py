@@ -241,6 +241,7 @@ def _translate_sources(
                     if build.fixed_volume is not None
                     else None,
                     build.completion_at,
+                    minimum_volume=build.minimum_volume,
                 )
             )
             continue

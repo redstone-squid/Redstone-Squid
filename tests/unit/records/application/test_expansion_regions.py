@@ -13,7 +13,8 @@ from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, E
 from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
 from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.models import CandidateBuild
-from squid.core.records.domain import BuildKind, Candidate
+from squid.core.records.application.range_snapshots import RangeSource
+from squid.core.records.domain import BuildKind, Candidate, CandidateGap, RecordFact
 from squid.core.records.domain.regions import RegionAnalysisStatus, RegionLimits
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -244,3 +245,13 @@ def test_width_request_validates_dimensions_bounds_and_tags(data: dict[str, obje
 def test_current_range_cannot_also_pin_a_fixed_version() -> None:
     with pytest.raises(ValueError, match="fixed version or follow current"):
         DoorRangeQuery(height=3, version_id=1, follow_current_version=True)
+
+
+def test_missing_depth_survives_range_capture_and_matches_live_contenders() -> None:
+    door = replace(fixed(3), candidate=Candidate(10, NOW).with_dimensions(1, 7, None))
+    sources = [family(), RangeSource.from_candidate(door).to_candidate()]
+    result = analyze_door_widths(sources, height=3)
+    assert_points(sources, result, widths=[2, 3, 4])
+    at_three = next(region for region in result.analysis.regions if region.domain.contains(3))
+    assert at_three.resolution.holder_ids == (1,)
+    assert at_three.resolution.gaps == (CandidateGap(10, RecordFact.FIXED_VOLUME),)

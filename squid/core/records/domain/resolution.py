@@ -69,12 +69,13 @@ class _Contest:
 
     active: list[Candidate]
     gaps: list[CandidateGap] = field(default_factory=list)
+    report_shared_gaps: bool = True
 
     def keep_best[T: (int, datetime)](self, name: RecordFact, value: Callable[[Candidate], T | None]) -> None:
         """Keep the candidates with the lowest known value; unknown values lose but leave gaps."""
         known = [(candidate, metric) for candidate in self.active if (metric := value(candidate)) is not None]
         if not known:
-            if len(self.active) > 1:
+            if self.report_shared_gaps and len(self.active) > 1:
                 self.gaps.extend(CandidateGap(candidate.build_id, name) for candidate in self.active)
             return
         self.gaps.extend(CandidateGap(c.build_id, name) for c in self.active if value(c) is None)
@@ -98,7 +99,7 @@ class _Contest:
 
 def resolve_smallest(candidates: Iterable[Candidate]) -> RecordResolution:
     """Resolve the fixed-volume record."""
-    return _smallest(_Contest(list(candidates))).finish()
+    return _resolve_volume(candidates, RecordCriterion.SMALLEST, ())
 
 
 def resolve_fastest(candidates: Iterable[Candidate], methods: Sequence[str]) -> RecordResolution:
@@ -118,21 +119,49 @@ def resolve_first(candidates: Iterable[Candidate]) -> RecordResolution:
 
 def resolve_fastest_smallest(candidates: Iterable[Candidate], methods: Sequence[str]) -> RecordResolution:
     """Resolve the fastest build in the minimum-volume pool."""
-    return _fastest(_smallest(_Contest(list(candidates))), methods).finish()
+    return _resolve_volume(candidates, RecordCriterion.FASTEST_SMALLEST, methods)
 
 
 def resolve_smallest_fastest(candidates: Iterable[Candidate], methods: Sequence[str]) -> RecordResolution:
     """Resolve the smallest build in the fastest-timing pool."""
-    contest = _fastest(_Contest(list(candidates)), methods)
-    contest.keep_best(RecordFact.FIXED_VOLUME, lambda candidate: candidate.fixed_volume)
-    return contest.finish()
+    return _resolve_volume(candidates, RecordCriterion.SMALLEST_FASTEST, methods)
 
 
-def _smallest(contest: _Contest) -> _Contest:
-    # Volume is the primary metric, so builds without one do not compete at all.
-    contest.active = [candidate for candidate in contest.active if candidate.fixed_volume is not None]
-    contest.keep_best(RecordFact.FIXED_VOLUME, lambda candidate: candidate.fixed_volume)
-    return contest
+def _resolve_volume(
+    candidates: Iterable[Candidate], criterion: RecordCriterion, methods: Sequence[str]
+) -> RecordResolution:
+    confirmed: list[Candidate] = []
+    bounded: list[Candidate] = []
+    for candidate in candidates:
+        if candidate.minimum_volume is None:
+            confirmed.append(candidate)
+        else:
+            bounded.append(candidate)
+
+    def rank(contest: _Contest) -> RecordResolution:
+        if criterion is RecordCriterion.SMALLEST_FASTEST:
+            _fastest(contest, methods)
+        else:
+            contest.active = [c for c in contest.active if c.fixed_volume is not None]
+        contest.keep_best(RecordFact.FIXED_VOLUME, lambda c: c.fixed_volume)
+        if criterion is RecordCriterion.FASTEST_SMALLEST:
+            _fastest(contest, methods)
+        return contest.finish()
+
+    result = rank(_Contest(confirmed))
+    if not result or not bounded:
+        return result
+    gaps = list(result.gaps)
+    for candidate in bounded:
+        # Each unknown depth can independently be one block, while the other
+        # unmeasured builds can be deeper. Use the title's normal tiebreaks.
+        trial = replace(candidate, fixed_volume=candidate.minimum_volume, minimum_volume=None)
+        possible = rank(_Contest([*confirmed, trial], report_shared_gaps=False))
+        missing = [gap for gap in possible.gaps if gap.build_id == trial.build_id]
+        if trial.build_id in possible.holder_ids or missing:
+            gaps.append(CandidateGap(trial.build_id, RecordFact.FIXED_VOLUME))
+            gaps.extend(missing)
+    return replace(result, gaps=tuple(sorted(set(gaps), key=lambda gap: (gap.build_id, gap.field))))
 
 
 def _fastest(contest: _Contest, methods: Sequence[str]) -> _Contest:

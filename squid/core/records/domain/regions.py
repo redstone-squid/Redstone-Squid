@@ -67,6 +67,7 @@ class SmallestRegionCandidate:
     volume: Formula | None
     completion_at: datetime | None = None
     membership_known: bool = True
+    minimum_volume: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,9 +233,15 @@ def _resolve_region(
     witness = domain.minimum
     candidates: list[Candidate] = []
     for source, formula in zip(sources, formulas, strict=True):
-        if formula is None or not any(domain.contains(witness) for domain in source.domain):
+        if not any(domain.contains(witness) for domain in source.domain):
             continue
         budget.spend()
+        if formula is None:
+            if source.minimum_volume is not None:
+                candidates.append(
+                    Candidate(source.configuration_id, source.completion_at, minimum_volume=source.minimum_volume)
+                )
+            continue
         value = formula.evaluate((k,))
         assert source.volume is not None
         budget.spend()

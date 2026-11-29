@@ -1,7 +1,7 @@
 """Value objects used by record calculators."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Self
@@ -128,9 +128,19 @@ class Candidate:
     completion_at: datetime | None = None
     fixed_volume: int | None = None
     timing_variants: tuple[TimingVariant, ...] = ()
+    minimum_volume: int | None = None
+    """Width times height for a fixed build whose physical depth is unknown."""
+
+    def with_dimensions(self, width: int | None, height: int | None, depth: int | None) -> Candidate:
+        if width is None or height is None:
+            return replace(self, fixed_volume=None, minimum_volume=None)
+        area = width * height
+        if depth is None:
+            return replace(self, fixed_volume=None, minimum_volume=area)
+        return replace(self, fixed_volume=area * depth, minimum_volume=None)
 
     def __post_init__(self) -> None:
-        if self.fixed_volume is not None and self.fixed_volume <= 0:
+        if any(volume is not None and volume <= 0 for volume in (self.fixed_volume, self.minimum_volume)):
             msg = tr(t"records-fixed-volume-positive = Fixed volume must be positive.")
             raise ValidationError(msg)
 

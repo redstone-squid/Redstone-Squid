@@ -21,8 +21,19 @@ def reconstruct_history(
     omitted. These intervals are reconstructed evidence, not an audit log of
     previously published results.
     """
+    # A depth contender cannot start a holder period. Replaying its hypothetical
+    # result at every completion date would only reconstruct discarded gaps.
+    needs_volume = criterion in (
+        RecordCriterion.SMALLEST,
+        RecordCriterion.SMALLEST_FASTEST,
+        RecordCriterion.FASTEST_SMALLEST,
+    )
     dated = sorted(
-        (candidate for candidate in candidates if candidate.completion_at is not None),
+        (
+            candidate
+            for candidate in candidates
+            if candidate.completion_at is not None and (not needs_volume or candidate.minimum_volume is None)
+        ),
         key=_known_completion,
     )
     active: list[Candidate] = []
