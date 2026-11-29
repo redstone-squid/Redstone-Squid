@@ -103,11 +103,8 @@ generation metadata on their next check.
 
 ## Version selection and ranges
 
-`record_settings` stores the shared pin and its revision. Migration seeds it once
-using the previous newest-active-version rule. Later fixed-version publications
-cannot change configuration. The staff Current version ID control changes the pin
-explicitly and queues both kinds and registered ranges. Reapplying the same pin
-neither advances the revision nor invalidates claims.
+The worker and staff rebuilds select the highest Java release in the version catalogue.
+When that changes, they update `record_settings` and queue both kinds and registered ranges.
 
 Range requests retain `version_id` for a fixed version. `follow_current_version`
 selects the shared pin instead; specifying both is invalid. Existing fixed and

@@ -66,7 +66,7 @@ class RecordRecorder(RecordService):
 
 class ComputationRecorder(RecordAdministrationService):
     def __init__(self) -> None:
-        self.rebuild_calls: list[tuple[int | None, tuple[BuildKind, ...]]] = []
+        self.rebuild_calls: list[tuple[BuildKind, ...]] = []
         self.contexts: list[ActingContext] = []
 
     @override
@@ -74,11 +74,10 @@ class ComputationRecorder(RecordAdministrationService):
         self,
         *,
         context: ActingContext,
-        current_version_id: int | None = None,
         kinds: Sequence[BuildKind] = (BuildKind.DOOR, BuildKind.EXTENDER),
     ) -> RebuildSummary:
         self.contexts.append(context)
-        self.rebuild_calls.append((current_version_id, tuple(kinds)))
+        self.rebuild_calls.append(tuple(kinds))
         return RebuildSummary((), records=4, changed=3, retired=1, with_gaps=1)
 
 
@@ -160,10 +159,10 @@ async def test_rebuild_uses_the_existing_default_kinds() -> None:
 
     context = ActingContext.direct(UserActor(discord_user_id=10))
     with context.scope():
-        await submit(screen._tabs, "rebuild", {"kind": None, "version_id": None})
+        await submit(screen._tabs, "rebuild", {"kind": None})
     assert harness.computation.contexts == [context]
 
-    assert harness.computation.rebuild_calls == [(None, (BuildKind.DOOR, BuildKind.EXTENDER))]
+    assert harness.computation.rebuild_calls == [(BuildKind.DOOR, BuildKind.EXTENDER)]
 
 
 async def test_revoked_rebuild_permission_prevents_the_write() -> None:
@@ -172,7 +171,7 @@ async def test_revoked_rebuild_permission_prevents_the_write() -> None:
     await screen.on_load()
     responder = RecordingResponder()
 
-    await screen._rebuild(submit_event({"kind": None, "version_id": None}, responder=responder))
+    await screen._rebuild(submit_event({"kind": None}, responder=responder))
 
     assert harness.computation.rebuild_calls == []
     assert len(responder.notices) == 1
@@ -191,18 +190,6 @@ async def test_failed_diagnostic_refresh_rolls_back_the_visible_browsers() -> No
         await refresh_then_fail()
 
     assert (screen._gaps, screen._titles, screen._tabs) == original
-
-
-async def test_rebuild_explicitly_sets_the_shared_current_version() -> None:
-    harness = make_screen()
-    await harness.screen.on_load()
-    assert harness.screen._tabs is not None
-    await press(harness.screen._tabs, "records-tabs.maintenance")
-
-    with ActingContext.direct(UserActor(discord_user_id=10)).scope():
-        await submit(harness.screen._tabs, "rebuild", {"kind": None, "version_id": 3})
-
-    assert harness.computation.rebuild_calls == [(3, (BuildKind.DOOR, BuildKind.EXTENDER))]
 
 
 async def test_diagnostic_recompute_rechecks_permission() -> None:

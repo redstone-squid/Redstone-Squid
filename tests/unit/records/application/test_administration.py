@@ -21,7 +21,7 @@ async def test_rebuild_denial_precedes_pin_and_computation() -> None:
     context = ActingContext(UserActor(account_id=1), UserActor(account_id=2))
 
     with pytest.raises(AuthorizationError):
-        await service.rebuild(context=context, current_version_id=3, kinds=(BuildKind.DOOR,))
+        await service.rebuild(context=context, kinds=(BuildKind.DOOR,))
 
     permissions.require.assert_awaited_once_with(context.effective, RECORD_ENTRY_REBUILD)
     factory.assert_not_called()

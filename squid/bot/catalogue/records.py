@@ -49,7 +49,6 @@ class RecordAdministration(Protocol):
         self,
         *,
         context: ActingContext,
-        current_version_id: int | None,
         kinds: Sequence[BuildKind],
     ) -> RebuildSummary: ...
 
@@ -77,7 +76,6 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         session=sd.SessionSpec("records", scope=sd.ScopeKind.USER_GUILD),
     )
 
-    _version: Suggestion | None = sl.state(None)
     _restrictions: tuple[Suggestion, ...] = sl.state(())
     _gaps: sp.Browser[RecordGap, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
         None, opaque=True
@@ -236,12 +234,11 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _maintenance_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
         if not (RECORD_ENTRY_INSPECT in self.grants or RECORD_ENTRY_REBUILD in self.grants):
             return (sl.note(tr(t"records-no-maintenance-actions = No maintenance actions are available.")),)
-        version = self._version.label if self._version else tr(t"records-active-version = the active version")
         return (
             sl.note(
                 tr(
                     t"records-maintenance-purpose = Recalculate records after fixing builds or record rules. "
-                    t"These actions use the rules of {version}."
+                    t"Current-version records follow the latest catalogued Java release."
                 )
             ),
             sl.action_controls(
@@ -254,18 +251,9 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 RECORD_ENTRY_REBUILD in self.grants
                 and sl.form(
                     tr(t"bot-submission-records-rebuild-records = Rebuild all records"),
-                    self._rebuild_form(),
+                    _RebuildForm().spec(),
                     key="rebuild",
                     on_submit=self._rebuild,
-                ),
-                sl.action_control(
-                    tr(t"records-choose-version = Use another version"), self._choose_version, key="version"
-                ),
-                self._version is not None
-                and sl.action_control(
-                    tr(t"records-reset-version = Use active version"),
-                    self._reset_version,
-                    key="active-version",
                 ),
                 key="maintenance-forms",
                 display=sl.semantic.ControlDisplay.INDIVIDUAL,
@@ -328,27 +316,6 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 item for item in form.items if not isinstance(item, sl.forms.FormField) or item.key != "restrictions"
             ),
         )
-
-    @classmethod
-    def _rebuild_form(cls) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
-        form = _RebuildForm().spec()
-        return replace(
-            form,
-            items=tuple(
-                item for item in form.items if not isinstance(item, sl.forms.FormField) or item.key != "version_id"
-            ),
-        )
-
-    async def _choose_version(self, event: sd.PressEvent[RedstoneSquid]) -> None:
-        await pick(event, "version_ids", tr(t"records-choose-version = Use another version"), self._version_picked)
-
-    async def _version_picked(self, _event: sd.ActionEvent, item: Suggestion) -> None:
-        self._version = item
-        self._build_tabs()
-
-    async def _reset_version(self, _event: sd.PressEvent[RedstoneSquid]) -> None:
-        self._version = None
-        self._build_tabs()
 
     async def _choose_restriction(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         await pick(
@@ -417,13 +384,8 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _rebuild[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
         form = _RebuildForm.from_submission(event)
         kind = form.kind
-        version_id = (
-            form.version_id if form.version_id is not None else (int(self._version.value) if self._version else None)
-        )
         kinds = (kind,) if kind is not None else (BuildKind.DOOR, BuildKind.EXTENDER)
-        summary = await self._administration.rebuild(
-            context=ActingContext.current(), current_version_id=version_id, kinds=kinds
-        )
+        summary = await self._administration.rebuild(context=ActingContext.current(), kinds=kinds)
         if RECORD_ENTRY_INSPECT in self.grants:
             await self._refresh_diagnostics()
             self._build_tabs()
@@ -476,6 +438,3 @@ class _RebuildForm(sl.forms.Form[sd.Request[Any, Any]]):
     title = tr(t"bot-submission-records-rebuild-records = Rebuild all records")
 
     kind = RecordsScreen._kind_field(required=False)
-    version_id = sl.forms.IntField(
-        label=tr(t"bot-submission-records-current-version-id = Current version ID"), required=False, minimum=1
-    )

@@ -1,4 +1,4 @@
-"""The current version is configuration, not an inference from publication order."""
+"""Current records follow the latest Java release in the catalogue."""
 
 from collections.abc import Sequence
 from functools import partial
@@ -28,14 +28,14 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
     async with sessions.begin() as session:
         current = Version(edition="Java", major_version=1, minor_version=21, patch_number=0)
         other = Version(edition="Java", major_version=1, minor_version=20, patch_number=0)
-        session.add_all((current, other))
+        session.add_all((current, other, Version(edition="Bedrock", major_version=30, minor_version=0, patch_number=0)))
         await session.flush()
         current_id, other_id = current.id, other.id
 
     async with factory() as uow:
         revision = await uow.records.active_rules_revision_id()
         query_id = await uow.record_ranges.register(DoorRangeQuery(height=3))
-        await uow.records.set_current_version(current_id)
+        leases = [await uow.records.claim_recompute(limit=10)]
         await uow.commit()
     async with sessions() as session:
         settings = await session.get(RecordSettings, 1)
@@ -46,14 +46,12 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
         assert kinds == {BuildKind.DOOR, BuildKind.EXTENDER}
         assert await session.get(DoorRangeRecomputeQueueItem, query_id) is not None
 
-    leases = []
-    for _ in range(2):
-        async with factory() as uow:
-            leases.append(await uow.records.claim_recompute(limit=10))
-            await uow.commit()
+    async with factory() as uow:
+        leases.append(await uow.records.claim_recompute(limit=10))
+        await uow.commit()
     assert {lease.kind for lease in leases} == {BuildKind.DOOR, BuildKind.EXTENDER}
     async with factory() as uow:
-        await uow.records.set_current_version(current_id)
+        await uow.records.refresh_current_version()
         await uow.records.publish(ComputationBatch(revision, BuildKind.DOOR, 0, frozenset({(other_id, "door")}), ()))
         await uow.commit()
     async with factory() as uow:
@@ -76,11 +74,11 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
     async with sessions.begin() as session:
         first = Version(edition="Java", major_version=1, minor_version=21, patch_number=0)
         second = Version(edition="Java", major_version=1, minor_version=22, patch_number=0)
-        session.add_all((first, second))
+        session.add(first)
         await session.flush()
-        first_id, second_id = first.id, second.id
+        first_id = first.id
     async with factory() as uow:
-        await uow.records.set_current_version(first_id)
+        await uow.records.refresh_current_version()
         await uow.commit()
 
     class PinChangingAnalyzer:
@@ -88,17 +86,22 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
 
         async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorRangeAnalysis:
             if query.follow_current_version and not self.changed:
+                async with sessions.begin() as session:
+                    session.add(second)
+                    await session.flush()
+                    self.second_id = second.id
                 async with factory() as uow:
-                    await uow.records.set_current_version(second_id)
+                    await uow.records.refresh_current_version()
                     await uow.commit()
                 self.changed = True
             return analyze_door_widths(sources, height=query.height)
 
+    analyzer = PinChangingAnalyzer()
     publisher = RangePublicationService(
         RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
-        analyzer=PinChangingAnalyzer(),
+        analyzer=analyzer,
         builds=NoPublicBuilds(),
     )
     fixed = await publisher.publish(
@@ -120,7 +123,7 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
     fixed = await publisher.get(fixed.query_id, context=ActingContext.direct(AnonymousActor()))
     assert current is not None
     assert current.active is not None
-    assert current.active.resolved_version_id == second_id
+    assert current.active.resolved_version_id == analyzer.second_id
     assert fixed is not None
     assert fixed.active is not None
     assert fixed.active.resolved_version_id == first_id

@@ -147,8 +147,8 @@ class FakeRuns:
     async def active_current_version_id(self) -> int | None:
         return self.current_version_id
 
-    async def set_current_version(self, version_id: int | None) -> None:
-        self.current_version_id = version_id
+    async def refresh_current_version(self) -> None:
+        pass
 
     async def input_generation(self, kind: BuildKind) -> int:
         return 1

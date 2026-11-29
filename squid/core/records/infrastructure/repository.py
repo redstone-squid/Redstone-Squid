@@ -116,6 +116,7 @@ from squid.core.records.models import RecordDrift as RecordDriftRow
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.infrastructure.loading import assignment_units
 from squid.core.tags.models import TagAssignment, TagDefinition, TagSlug, display_conversion_scale
+from squid.core.versions.models import Version
 
 RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
 CALCULATOR_VERSION = "9"
@@ -281,9 +282,16 @@ class PostgresRecordRepository:
         """Read the shared pin."""
         return await self._session().scalar(select(RecordSettings.current_version_id).where(RecordSettings.id == 1))
 
-    async def set_current_version(self, version_id: int | None) -> None:
-        """Change the shared pin and queue full recomputes of both kinds in the caller's transaction."""
+    async def refresh_current_version(self) -> None:
+        """Follow the newest catalogued Java release and queue both kinds when it changes."""
         session = self._session()
+        version_id = (
+            select(Version.id)
+            .where(Version.edition == "Java")
+            .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
         changed = await session.scalar(
             update(RecordSettings)
             .where(RecordSettings.id == 1, RecordSettings.current_version_id.is_distinct_from(version_id))
@@ -1299,6 +1307,7 @@ class PostgresRecordRepository:
         session = self._session()
         # Serialize claimers so two cannot both find a kind idle and claim it.
         await _advisory_lock(session, "record-recompute-claim")
+        await self.refresh_current_version()
         queue = RecordRecomputeQueueItem
         busy = select(queue.build_kind).where(queue.claimed_at.is_not(None), not_(self._recompute_queue.reclaimable()))
         kind = await session.scalar(

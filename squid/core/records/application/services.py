@@ -103,16 +103,14 @@ class RecordAdministrationService:
         self,
         *,
         context: ActingContext,
-        current_version_id: int | None,
         kinds: Sequence[BuildKind],
     ) -> RebuildSummary:
-        """Optionally move the version pin, then recompute every record of `kinds` now."""
+        """Refresh the current release and recompute every record of `kinds`."""
         with context.scope():
             await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
-            if current_version_id is not None:
-                async with self._uow_factory() as uow:
-                    await uow.records.set_current_version(current_version_id)
-                    await uow.commit()
+            async with self._uow_factory() as uow:
+                await uow.records.refresh_current_version()
+                await uow.commit()
             return await self._computation.rebuild(kinds=kinds, context=context)
 
     async def request_backstop(self, *, kinds: Sequence[BuildKind], context: ActingContext) -> None:
