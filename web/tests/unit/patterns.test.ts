@@ -33,10 +33,10 @@ describe("NavBar", () => {
     });
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     const list = within(nav).getByRole("list", { hidden: true });
-    expect(within(nav).getByRole("button", { name: "Menu" })).toHaveAttribute(
-      "popovertarget",
-      list.id,
-    );
+    const menu = within(nav).getByRole("button", { name: "Menu" });
+    const panel = document.getElementById(menu.getAttribute("popovertarget") ?? "");
+    expect(panel).toHaveAttribute("popover", "auto");
+    expect(panel).toContainElement(list);
     expect(within(list).getByRole("link", { name: "Builds", hidden: true })).toHaveAttribute(
       "aria-current",
       "page",
