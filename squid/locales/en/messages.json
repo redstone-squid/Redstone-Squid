@@ -17452,7 +17452,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/models.py:134"
+      "squid/core/records/domain/models.py:144"
     ]
   },
   "records-gap-needs": {
@@ -17804,7 +17804,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/models.py:166"
+      "squid/core/records/domain/models.py:176"
     ]
   },
   "records-titles-purpose": {
