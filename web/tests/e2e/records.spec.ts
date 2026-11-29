@@ -115,7 +115,7 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
     await hydration.promise;
     await route.continue();
   });
-  await page.goto("/records?tag=flush");
+  await page.goto("/records?tag=flush", { waitUntil: "commit" });
   const sizes = page.getByText(m.doorSizeMore("en"));
   await sizes.click();
   hydration.resolve(undefined);

@@ -19,7 +19,7 @@ async function signInAs(context: BrowserContext, session: "member" | "pending" |
   await context.addCookies([
     {
       name: "__Host-squid_session",
-      value: session,
+      value: `${session}:${test.info().testId}`,
       domain: "127.0.0.1",
       path: "/",
       secure: true,

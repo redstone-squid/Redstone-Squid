@@ -386,7 +386,8 @@ const indexing = new Map<string, boolean>();
 const titleBaselines = new Map<string, number | null>();
 
 function session(request: Request): SessionSnapshot {
-  const name = cookie(request, "__Host-squid_session") ?? "";
+  // Tests may use distinct sessions for the same role so their saved preferences stay isolated.
+  const name = cookie(request, "__Host-squid_session")?.split(":")[0] ?? "";
   const display = Object.hasOwn(sessionUsers, name)
     ? sessionUsers[name as keyof typeof sessionUsers]
     : null;

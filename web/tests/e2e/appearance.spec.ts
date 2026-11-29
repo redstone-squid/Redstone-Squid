@@ -7,9 +7,9 @@ const option = (page: Page, group: string, name: string) =>
   page.getByRole("group", { name: group }).getByRole("button", { name });
 const themeButton = (page: Page, name: string) => option(page, m.footerTheme("zh-CN"), name);
 const contrastButton = (page: Page, name: string) => option(page, m.footerContrast("zh-CN"), name);
-// Dividers change color with contrast, so the footer's top border shows which tokens apply.
+// Forced colors can override the painted border in Firefox. The token still reflects the setting.
 const dividerColor = (page: Page) =>
-  page.locator("footer").evaluate((footer) => getComputedStyle(footer).borderTopColor);
+  page.locator("footer").evaluate((footer) => getComputedStyle(footer).getPropertyValue("--line"));
 
 test.describe("with JavaScript disabled", () => {
   test.use({ javaScriptEnabled: false });
