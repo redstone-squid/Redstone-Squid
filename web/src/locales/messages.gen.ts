@@ -2567,42 +2567,6 @@ export function recordContendersDescription(locale: Locale = getLocale()): strin
   }
 }
 
-/** { $count -> [one] One build is missing facts that could let it take this record. *[other] { $count } builds are missing facts that could let them take this record. } */
-export function recordChangeable(args: { count: number }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "One build is missing facts that could let it take this record.",
-          other:
-            formatNumber(locale, args.count) +
-            " builds are missing facts that could let them take this record.",
-        },
-        "other",
-      );
-    case "zh-CN":
-      return formatNumber(locale, args.count) + " 个作品缺少数据，补充后可能夺得此纪录。";
-    case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Öñé ƀûîļđ îš ɱîššîñĝ ƒåçţš ţĥåţ çöûļđ ļéţ îţ ţåķé ţĥîš ŕéçöŕđ.",
-            other:
-              formatNumber(locale, args.count) +
-              " ƀûîļđš åŕé ɱîššîñĝ ƒåçţš ţĥåţ çöûļđ ļéţ ţĥéɱ ţåķé ţĥîš ŕéçöŕđ.",
-          },
-          "other",
-        ) +
-        "··························]"
-      );
-  }
-}
-
 /** Tied record */
 export function recordTied(locale: Locale = getLocale()): string {
   switch (locale) {

@@ -208,10 +208,6 @@ record-co-holders-undated = These builds share the record until their completion
 record-no-holders = No build holds this record yet.
 record-contenders = Could take this record
 record-contenders-description = Each of these builds is missing a fact needed to compare it with the record. If you know it, add it to the build.
-record-changeable = { $count ->
-    [one] One build is missing facts that could let it take this record.
-   *[other] { $count } builds are missing facts that could let them take this record.
-    }
 record-tied = Tied record
 record-tied-description = Matched the record on every measure, but was completed later.
 build-missing-facts = Missing: { $facts }

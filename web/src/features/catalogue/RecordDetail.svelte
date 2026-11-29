@@ -14,7 +14,6 @@
   import List from "@/ui/data/List.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
-  import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
@@ -112,15 +111,6 @@
       </Text>
       {#if record.refresh_pending === true}
         <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
-      {/if}
-    {/snippet}
-    {#snippet notice()}
-      {#if retiredAt === null && contenders.length > 0}
-        <Notice
-          variant="banner"
-          tone="warning"
-          title={m.recordChangeable({ count: contenders.length })}
-        />
       {/if}
     {/snippet}
   </PageHeader>

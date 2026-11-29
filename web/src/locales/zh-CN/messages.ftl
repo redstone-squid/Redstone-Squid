@@ -197,7 +197,6 @@ record-co-holders-description = 这些作品在同一时刻完成，因此共同
 record-co-holders-undated = 在确认完成日期之前，这些作品共同保持此纪录。
 record-contenders = 可能夺得此纪录
 record-contenders-description = 这些作品缺少与现有纪录比较所需的数据。如果你知道，请补充到作品中。
-record-changeable = { $count } 个作品缺少数据，补充后可能夺得此纪录。
 record-tied = 并列纪录
 record-tied-description = 各项指标均与现有纪录相同，但完成时间较晚。
 build-missing-facts = 缺少：{ $facts }

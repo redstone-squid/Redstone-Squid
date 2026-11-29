@@ -124,7 +124,6 @@ describe("catalogue", () => {
       name: `${holder.catalogue_name.inline} · Vault`,
     });
     expect(within(featured).getByRole("link")).toHaveAttribute("href", `/builds/${holder.id}`);
-    expect(screen.getByText(m.recordChangeable({ count: 1 }))).toBeVisible();
     const contenders = screen.getByRole("region", { name: m.recordContenders() });
     expect(
       within(contenders).getByText(m.buildMissingFacts({ facts: "Visible opening time" })),
