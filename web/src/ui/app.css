@@ -266,6 +266,10 @@
 }
 
 @layer base {
+  /* Preflight gives images and other media a display even when their popover is closed. */
+  [popover]:not(:popover-open) {
+    display: none;
+  }
   html {
     background: var(--color-canvas);
     color: var(--color-fg);
