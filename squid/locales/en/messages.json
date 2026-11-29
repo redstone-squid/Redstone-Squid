@@ -7010,7 +7010,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:233"
+      "squid/core/builds/domain/models.py:234"
     ]
   },
   "builds-build-data-invalid": {
@@ -7151,7 +7151,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:257"
+      "squid/core/builds/domain/models.py:258"
     ]
   },
   "builds-restriction-does-not-exist": {
