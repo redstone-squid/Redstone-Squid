@@ -4,6 +4,8 @@ import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import { buildName, buildShareImage } from "@/features/catalogue/presentation";
 import { buildsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { formatList } from "@/locales/format";
+import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { apiSessionCookie } from "@/server/cookies";
 import { ApiError } from "@/api-client/api-error";
@@ -18,6 +20,7 @@ const build = await load(
     headers: cookie ? { Cookie: cookie } : {},
   }),
 );
+const creators = formatList(build.creators.map((creator) => creator.name));
 const api = Astro.locals.config.apiBaseUrl;
 const primary = build.schematics?.primary;
 const schematic = primary
@@ -30,6 +33,7 @@ const schematic = primary
 
 <CatalogueLayout
   title={buildName(build)}
+  description={creators ? m.buildShareAttribution({ creators }) : undefined}
   canonicalPath={`/builds/${id}`}
   image={buildShareImage(build)}
 >

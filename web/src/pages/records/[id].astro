@@ -4,7 +4,9 @@ import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import { buildShareImage, galleryItem, recordPath } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { formatList } from "@/locales/format";
 import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { ApiError } from "@/api-client/api-error";
 
@@ -21,6 +23,14 @@ if (`/records/${Astro.params.id ?? ""}` !== path) {
   });
 }
 const holder = record.holder_builds.length === 1 ? record.holder_builds[0] : undefined;
+const creditedHolder = record.holder_builds.find((build) => build.creators.length > 0);
+const details = record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line;
+const attribution = creditedHolder
+  ? m.recordShareAttribution({
+      creators: formatList(creditedHolder.creators.map((creator) => creator.name)),
+      count: record.holder_builds.length - 1,
+    })
+  : undefined;
 const media = (record.holder_media ?? []).filter((item) => galleryItem(item) !== null);
 const mediaBuild =
   holder && media.length > 0
@@ -35,7 +45,7 @@ const mediaBuild =
 
 <CatalogueLayout
   title={record.catalogue_name.inline}
-  description={record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line}
+  description={attribution ? `${attribution} · ${details}` : details}
   canonicalPath={path}
   image={holder && buildShareImage(holder)}
 >

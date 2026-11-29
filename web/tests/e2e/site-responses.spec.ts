@@ -132,22 +132,30 @@ test("hovering a link prefetches its page", async ({ page, browserName, isMobile
   expect(delivery).toBe("navigational-prefetch");
 });
 
-test("shared links show the site card or the featured build", async ({ page, request }) => {
-  await page.goto("/");
-  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
-    "content",
-    m.metaDefaultDescription("en"),
-  );
+test("shared links show the featured build and credit its creators", async ({ page, request }) => {
   const fallback = "https://squid.test/share-card.png";
   const preview = "https://media.fixture.invalid/build-1.png";
-  for (const [path, image] of [
-    ["/", fallback],
-    ["/builds/1", preview],
-    ["/zh-cn/records/11", preview],
+  for (const [path, image, description] of [
+    ["/", fallback, m.metaDefaultDescription("en")],
+    ["/builds/1", preview, "Created by CircuitSage, 红石猫, and miki._,0826"],
+    ["/builds/2", "https://media.fixture.invalid/broken.png", "Created by Space Builder"],
+    [
+      "/zh-cn/records/11",
+      preview,
+      "由CircuitSage、红石猫和miki._,0826保持 · Observerless Directional",
+    ],
   ] as const) {
     await page.goto(path);
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", image);
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", image);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+      "content",
+      description,
+    );
+    await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute(
+      "content",
+      description,
+    );
   }
   const card = await request.get("/share-card.png");
   expect(card.headers()["content-type"]).toContain("image/png");

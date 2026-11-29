@@ -124,6 +124,12 @@ error-not-found-body = The link may be old, or the item may no longer be public.
 error-forbidden = You do not have permission to access this page.
 error-service-title = The catalogue service is unavailable
 meta-default-description = Explore Minecraft redstone builds and records from the Redstone Squid community.
+build-share-attribution = Created by { $creators }
+record-share-attribution =
+    { $count ->
+        [0] Held by { $creators }
+       *[other] Held by { $creators } (+{ $count })
+    }
 workbench-default-contrast = Default
 workbench-dark-theme = Dark theme
 workbench-light-theme = Light theme
