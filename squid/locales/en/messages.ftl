@@ -2122,7 +2122,7 @@ builds-attribute-immutable = Attribute `{ $name }` is immutable!
 # squid/core/builds/errors.py:12
 builds-build-data-invalid = The build data is invalid.
 
-# squid/core/builds/models.py:238
+# squid/core/builds/models.py:250
 builds-build-instantiated-directly = Build cannot be instantiated directly; construct a category subclass or a BuildInput.
 
 # squid/core/builds/errors.py:35
