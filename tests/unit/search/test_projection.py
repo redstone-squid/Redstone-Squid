@@ -12,6 +12,7 @@ from whenever import Instant
 
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild, OtherBuild
+from squid.core.catalogue.domain.titles import StoredTitleTerm
 from squid.core.search.domain import FieldValue
 from squid.core.search.infrastructure.documents import SearchProjection
 from squid.core.search.infrastructure.projection import (
@@ -80,6 +81,19 @@ def test_record_documents_keep_category_text_apart_from_holder_text() -> None:
     assert held.document_data["holder_build_ids"] == (42, 57)
     assert held.document_data["build_title"] == "2x2 Seamless Door"
     assert held.document_data["holder_metrics"] == {"42": {"opening": 4}, "57": {"opening": 4}}
+
+
+def test_search_indexes_the_chinese_title_and_its_individual_terms() -> None:
+    parts: list[StoredTitleTerm] = [
+        {"section": "criterion", "value": "Fastest"},
+        {"section": "size", "value": "2x2"},
+        {"section": "orientation", "value": "Door"},
+    ]
+    projection = build_record_projection(_record_source(title_parts=parts))
+    assert projection.title == "Fastest 2x2 Door"
+    assert FieldValue("title", "最快2x2门") in projection.values
+    assert FieldValue("title", "最快") in projection.values
+    assert projection.document_data["title_parts"] == parts
 
 
 def test_a_retired_record_keeps_its_key_and_lists_former_holders() -> None:

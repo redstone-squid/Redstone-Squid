@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
+from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.search.application import (
     RankedCandidate,
@@ -158,12 +159,13 @@ class PostgresSearchBackend(SearchBackend):
         session = self._session()
         similarity = func.similarity(SearchDocument.normalized_title, text)
         statement = (
-            select(SearchDocument.title)
+            select(SearchDocument.title, SearchDocument.document_data["title_parts"].label("parts"))
             .where(_visible_builds(_PUBLIC_BUILD_STATUSES), similarity > 0.1)
             .order_by(similarity.desc(), SearchDocument.normalized_title)
             .limit(limit)
         )
-        return tuple((await session.scalars(statement)).all())
+        rows = await session.execute(statement)
+        return tuple(FormattedTitle.from_parts(row.parts).render().inline if row.parts else row.title for row in rows)
 
     async def _expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
         """Find indexed close spellings of the query's unquoted words in one lookup."""

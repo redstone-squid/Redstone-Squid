@@ -51,8 +51,9 @@ async def test_locale_middleware_binds_and_restores_the_request_localization() -
     original = current_localization()
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
-        del scope, receive, send
+        del scope, receive
         seen.append(current_localization().locale)
+        await send({"type": "http.response.start", "status": 200, "headers": [(b"vary", b"Origin")]})
 
     middleware = LocaleContextMiddleware(app)
     scope = {"type": "http", "headers": [(b"accept-language", b"zh-CN")]}
@@ -61,7 +62,9 @@ async def test_locale_middleware_binds_and_restores_the_request_localization() -
         return {"type": "http.disconnect"}
 
     async def send(message: Message) -> None:
-        del message
+        assert message["type"] == "http.response.start"
+        assert (b"vary", b"Origin") in message["headers"]
+        assert (b"vary", b"Accept-Language") in message["headers"]
 
     await middleware(scope, receive, send)  # type: ignore[arg-type]
 

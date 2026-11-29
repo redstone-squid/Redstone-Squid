@@ -39,9 +39,10 @@ from squid.core.builds.models import (
     DoorBuild,
     ExtenderBuild,
 )
-from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
 from squid.core.diagnostics.log_capture import work_lost
 from squid.core.errors import DataIntegrityError
+from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.door_categories import door_category_lookup
@@ -71,6 +72,7 @@ from squid.core.tags.models import TagAlias, TagDefinition
 from squid.core.tags.models import TagAssignment as TagAssignment
 from squid.core.versions.models import Version
 from squid.core.worker_context import worker_execution, worker_scope
+from squid_i18n import localization_scope
 
 logger = logging.getLogger(__name__)
 PROJECTION_MAX_ATTEMPTS = 5
@@ -116,6 +118,7 @@ class RecordProjectionSource:
     version_scope: str
     category_key: str
     catalogue_name: CatalogueName
+    title_parts: list[StoredTitleTerm] | None = None
     category_values: tuple[FieldValue, ...] = ()
     former_holder_ids: tuple[int, ...] = ()
     tied_build_ids: tuple[int, ...] = ()
@@ -393,6 +396,7 @@ class SearchProjectionLoader:
                 )
             ).all()
         )
+        title_parts = None
         canonical_title: str | None = None
         canonical_subtitle: str | None = None
         title_diagnostics: list[dict[str, str | list[str]]] = []
@@ -402,6 +406,7 @@ class SearchProjectionLoader:
             formatted = format_build_category(domain_build)
             # The one-line title adds the restrictions the display title leaves out, so they
             # can match and be highlighted, and results read like catalogue rows.
+            title_parts = formatted.parts()
             name = formatted.catalogue_name
             title = name.inline
             canonical_title = name.formal.first_line
@@ -450,6 +455,7 @@ class SearchProjectionLoader:
         # The inline name already contains both lines of the formal heading.
         values = [
             FieldValue("title", title),
+            *_translated_title_values(title_parts),
             *((FieldValue("name", build.display_name),) if build.display_name else ()),
             *((FieldValue("description", description),) if description else ()),
             *build_tag_name_values(approved_assignments),
@@ -503,6 +509,7 @@ class SearchProjectionLoader:
                 "build_id": build.id,
                 "author_name": build.display_name,
                 "ai_generated": bool(build.ai_generated),
+                "title_parts": title_parts,
                 "canonical_title": canonical_title,
                 "canonical_subtitle": canonical_subtitle,
                 "title_diagnostics": title_diagnostics,
@@ -598,7 +605,8 @@ class SearchProjectionLoader:
                 build_kind=definition.build_kind,
                 version_scope=definition.version_scope,
                 category_key=definition.category_key,
-                catalogue_name=definition.catalogue_name,
+                catalogue_name=definition.source_name,
+                title_parts=definition.title_parts,
                 category_values=await self._record_category_values(definition.category_key),
                 former_holder_ids=former,
                 tied_build_ids=tied,
@@ -807,6 +815,23 @@ def parse_projection_key(resource_kind: str, source_key: str) -> tuple[str, int]
     return None
 
 
+def _translated_title_values(parts: list[StoredTitleTerm] | None) -> tuple[FieldValue, ...]:
+    if not parts:
+        return ()
+    title = FormattedTitle.from_parts(parts)
+    values: dict[str, None] = {}
+    for locale in sorted(SUPPORTED_LOCALES - {DEFAULT_LOCALE}):
+        with localization_scope(localization_for(locale)):
+            name = title.render()
+            values[name.inline] = values[name.formal.first_line] = None
+            # A Chinese title has no spaces between terms. Index each translated
+            # term as well so searching for the door type alone finds it.
+            for token in (*title.title_tokens, *title.subtitle_tokens):
+                if (label := token.label()) != token.value:
+                    values[label] = None
+    return tuple(FieldValue("title", value) for value in values)
+
+
 def build_record_projection(
     source: RecordProjectionSource,
     holders: Sequence[RecordHolderProjectionSource] = (),
@@ -825,6 +850,7 @@ def build_record_projection(
             "record_id": source.record_id,
             "result_id": source.result_id,
             "definition_id": source.definition_id,
+            "title_parts": source.title_parts,
             "inline_name": source.catalogue_name.inline,
             "base_title": source.criterion,
             "build_kind": source.build_kind,
@@ -841,6 +867,7 @@ def build_record_projection(
         },
         values=(
             FieldValue("title", source.catalogue_name.formal.first_line),
+            *_translated_title_values(source.title_parts),
             *(
                 (FieldValue("title", source.catalogue_name.inline),)
                 if source.catalogue_name.inline != source.catalogue_name.formal.first_line

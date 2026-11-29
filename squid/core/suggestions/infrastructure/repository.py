@@ -17,6 +17,7 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, CreatorAlias
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
+from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.domain import VersionScope
 from squid.core.records.models import Record, RecordDefinition
 from squid.core.search.models import SearchDocument, SearchValue
@@ -98,6 +99,7 @@ class PostgresSuggestionRepository:
         statement = select(
             SearchDocument.source_key,
             label.label("title"),
+            SearchDocument.document_data["title_parts"].label("parts"),
             SearchDocument.document_data["author_name"].as_string().label("subtitle"),
             SearchDocument.status,
         ).where(SearchDocument.resource_kind == resource_kind)
@@ -109,8 +111,17 @@ class PostgresSuggestionRepository:
             # from an embed is how people reach a specific build and trigram similarity scores a
             # short numeric string against a long title badly.
             exact = SearchDocument.source_key == terms
+            title_prefix = (
+                select(SearchValue.id)
+                .where(
+                    SearchValue.document_id == SearchDocument.id,
+                    SearchValue.field_name == "title",
+                    func.lower(SearchValue.text_value).startswith(terms.casefold(), autoescape=True),
+                )
+                .exists()
+            )
             similarity = func.similarity(label, terms)
-            statement = statement.where(or_(exact, similarity > TRIGRAM_FLOOR)).order_by(
+            statement = statement.where(or_(exact, title_prefix, similarity > TRIGRAM_FLOOR)).order_by(
                 exact.desc(), similarity.desc(), SearchDocument.normalized_title
             )
         else:
@@ -120,7 +131,12 @@ class PostgresSuggestionRepository:
         session = self._session()
         rows = (await session.execute(statement.limit(limit))).all()
         return [
-            DocumentEntry(source_key=row.source_key, title=row.title, subtitle=row.subtitle, status=row.status)
+            DocumentEntry(
+                source_key=row.source_key,
+                title=FormattedTitle.from_parts(row.parts).render().inline if row.parts else row.title,
+                subtitle=row.subtitle,
+                status=row.status,
+            )
             for row in rows
         ]
 
@@ -131,7 +147,7 @@ class PostgresSuggestionRepository:
         `/records lookup` materializes the all-time definition regardless of which id it gets.
         """
         statement = (
-            select(RecordDefinition.id, RecordDefinition.inline_name.label("title"), Record.build_kind)
+            select(RecordDefinition, Record.build_kind)
             .join(Record, Record.id == RecordDefinition.record_id)
             .where(Record.version_scope == VersionScope.ALL_TIME)
         )
@@ -143,7 +159,10 @@ class PostgresSuggestionRepository:
             statement = statement.where(condition)
         statement = statement.order_by(RecordDefinition.inline_name, RecordDefinition.id).limit(limit)
         session = self._session()
-        return [(row.id, row.title, row.build_kind) for row in (await session.execute(statement)).all()]
+        return [
+            (definition.id, definition.catalogue_name.inline, kind)
+            for definition, kind in await session.execute(statement)
+        ]
 
     async def version_ids(self) -> Sequence[tuple[int, str]]:
         """Return version IDs and names, ordered by edition and then newest release first."""
@@ -284,20 +303,15 @@ class PostgresSuggestionRepository:
         The highest definition ID supplies the inline name. Record titles
         without a definition are omitted.
         """
-        latest = (
-            select(RecordDefinition.record_id, RecordDefinition.inline_name.label("title"))
-            .distinct(RecordDefinition.record_id)
-            .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
-            .subquery()
+        statement = (
+            select(RecordDefinition).join(Record).where(RecordDefinition.id == RecordDefinition.latest_id(Record.id))
         )
-        statement = select(Record.id, latest.c.title).join(latest, latest.c.record_id == Record.id)
         terms = query.strip()
         if terms:
-            statement = statement.where(latest.c.title.ilike(f"%{terms}%"))
-        statement = statement.order_by(latest.c.title, Record.id).limit(limit)
-        session = self._session()
-        rows = (await session.execute(statement)).all()
-        return [(str(row.id), row.title) for row in rows]
+            statement = statement.where(RecordDefinition.inline_name.ilike(f"%{terms}%"))
+        statement = statement.order_by(RecordDefinition.inline_name, Record.id).limit(limit)
+        definitions = await self._session().scalars(statement)
+        return [(str(definition.record_id), definition.catalogue_name.inline) for definition in definitions]
 
     async def creators(self, query: str, *, limit: int) -> Sequence[str]:
         """Return names used on approved builds."""

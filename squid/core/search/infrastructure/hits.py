@@ -3,7 +3,7 @@
 from typing import Literal, cast
 
 from squid.core.catalogue.domain.baseline import display_baseline
-from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, StoredTitleTerm
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.models import CategoryIdentity
 from squid.core.records.domain import RecordCriterion, VersionScope
@@ -26,6 +26,8 @@ def public_identity(document: SearchDocument) -> tuple[Literal["build", "record"
 
 def document_hit(document: SearchDocument, score: float | None, *, holder_id: int | None = None) -> SearchHit:
     data = document.document_data
+    parts = data.get("title_parts")
+    formatted = FormattedTitle.from_parts(cast(list[StoredTitleTerm], parts)) if parts else None
     if document.resource_kind == "record":
         # `metric` and `build_title` describe the first ranked holder. A record without a holder
         # has no build to open, which 0 represents.
@@ -46,15 +48,20 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             FormalHeading(document.title, document.subtitle), _string(data, "inline_name", document.title)
         )
         criterion = RecordCriterion(_string(data, "base_title", ""))
-        if display_baseline.get() is not None and (
+        if formatted:
+            name = formatted.render()
+        if (baseline := display_baseline.get()) is not None and (
             identity := CategoryIdentity.from_key(_string(data, "category_key", ""))
         ):
-            name = identity.display_name(name, criterion)
+            if formatted and baseline.applies(identity.kind):
+                name = baseline.render(formatted, present=baseline.id in identity.restriction_ids)
+            else:
+                name = identity.display_name(name, criterion)
         return RecordSearchHit(
             source_id=document.source_key,
             catalogue_name=name,
             build_id=build_id,
-            build_title=build_title,
+            build_title=build_title if build_id else name.formal.first_line,
             criterion=criterion,
             version_scope=VersionScope(_string(data, "version_scope", "")),
             holder_build_ids=tuple(holder_ids) if isinstance(holder_ids, list | tuple) else (),
@@ -68,13 +75,15 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         name = CatalogueName(
             FormalHeading(_string(data, "canonical_title", document.title), document.subtitle), document.title
         )
+        if formatted:
+            name = formatted.render()
         baseline = display_baseline.get()
         if baseline is not None and baseline.applies(_string(data, "category", "")):
             ids = data.get("restriction_ids")
             present = (
                 baseline.id in ids if isinstance(ids, list) else baseline.name in _strings(data.get("restrictions"))
             )
-            name = baseline.display(name, present=present)
+            name = baseline.render(formatted, present=present) if formatted else baseline.display(name, present=present)
         return BuildSearchHit(
             source_id=document.source_key,
             catalogue_name=name,

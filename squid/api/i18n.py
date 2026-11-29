@@ -1,8 +1,8 @@
 """REST API locale negotiation and ambient request binding."""
 
 from litestar import Request
-from litestar.datastructures import Headers
-from litestar.types import ASGIApp, Receive, Scope, Send
+from litestar.datastructures import Headers, MutableScopeHeaders
+from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
 from squid.core.i18n import DEFAULT_LOCALE, localization_for, negotiate_locale_candidates
 from squid_i18n import localization_scope
@@ -58,5 +58,14 @@ class LocaleContextMiddleware:
         header = Headers.from_scope(scope).get("accept-language")
         preferred = [] if not header else _parse_accept_language(header)
         locale = negotiate_locale_candidates(preferred) if preferred else DEFAULT_LOCALE
+
+        async def localized_response(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableScopeHeaders.from_message(message)
+                varies = {key.strip().lower() for value in headers.getall("vary", []) for key in value.split(",")}
+                if not varies.intersection({"*", "accept-language"}):
+                    headers.add("vary", "Accept-Language")
+            await send(message)
+
         with localization_scope(localization_for(locale)):
-            await self._app(scope, receive, send)
+            await self._app(scope, receive, localized_response)
