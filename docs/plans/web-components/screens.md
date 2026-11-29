@@ -91,7 +91,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. Pagination.
 - *Needs:*
-  - A cell shows the holder, the deciding number and the year held since, and links to P8. Co-holders appear as "+1". Unresolved records get a quiet marker with an explanation; status filtering belongs to X7.
+  - A cell shows the deciding number, linking to P8, and the holder's creators beside a thumbnail linking to the build. Build titles don't fit and mostly repeat the category. Co-holders appear as "+1". Unresolved records get a quiet marker with an explanation; status filtering belongs to X7.
   - Door rows link to P9 ("All widths") when a range query exists.
   - Sorts: catalogue order, which follows the rules, and recently changed.
 - Retired records stay in P2.

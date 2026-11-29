@@ -1204,6 +1204,7 @@ creator-claim-description = 如果这些作品是你以此署名建造的，请�
 record-since = 纪录始于 { DATETIME($date, dateStyle: "medium") }
 record-former = 曾持有此纪录
 record-none-yet = 暂无
+record-other-holders = 另有 { $count } 位持有者
 record-history-since = 自 { DATETIME($from, dateStyle: "medium") } 起
 record-held-range = 保持时间：{ DATETIME($from, dateStyle: "medium") } 至 { DATETIME($until, dateStyle: "medium") }
 record-history-range = { DATETIME($from, dateStyle: "medium") } 至 { DATETIME($until, dateStyle: "medium") }

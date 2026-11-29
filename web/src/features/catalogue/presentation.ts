@@ -8,7 +8,6 @@ import type {
   PublicBuildStatus,
   RecordCriterion,
   RecordFact,
-  RecordHolderSummary,
   RecordMetric,
 } from "@/generated/types.gen";
 import { localizePath } from "@/locales/locale";
@@ -29,7 +28,9 @@ export type BuildIdentity = {
   creators?: PublicBuildCreator[];
 };
 
-export const holderBuild = (holder: RecordHolderSummary): BuildIdentity => ({
+export const holderBuild = (
+  holder: Omit<BuildIdentity, "id"> & { build_id: number },
+): BuildIdentity => ({
   ...holder,
   id: holder.build_id,
 });

@@ -7,13 +7,13 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import BuildMention from "./BuildMention.svelte";
   import { holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import RecordHolder from "./RecordHolder.svelte";
 
   /**
-   * Records that recently gained holders: the record, its new holders, the holders they tied
-   * with or replaced, and the deciding value on each side as published. Holders that are no
-   * longer public are left out.
+   * Records that recently gained holders: the record, who took it, whom they tied with or
+   * replaced, and the deciding value on each side as published. Holders that are no longer
+   * public are left out.
    */
   type Props = { changes: RecordHolderChange[] };
   let { changes }: Props = $props();
@@ -59,13 +59,9 @@
         {/snippet}
         <Layout pattern="cluster" gap="xs" align="center">
           {@const sides = holderSides(change)}
-          {#each sides.added as holder (holder.build_id)}
-            <BuildMention build={holderBuild(holder)} />
-          {/each}
+          <RecordHolder holders={sides.added.map(holderBuild)} />
           <Text as="span" size="sm" tone="muted">{relation[change.kind]()}</Text>
-          {#each sides.others as holder (holder.build_id)}
-            <BuildMention build={holderBuild(holder)} />
-          {/each}
+          <RecordHolder holders={sides.others.map(holderBuild)} linked={false} />
         </Layout>
       </ListItem>
     {/each}

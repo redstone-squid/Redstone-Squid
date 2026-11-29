@@ -12,6 +12,7 @@ import {
 } from "@/features/catalogue/door-size";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import type { RecordCategoryPage, RecordCategorySummary } from "@/generated/types.gen";
+import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import {
   openingShapeLabel,
@@ -133,6 +134,47 @@ describe("records page", () => {
       "href",
       expect.stringMatching(/^\/records\/\d+-/),
     );
+  });
+
+  it("names one holder by its creators and counts the co-holders", () => {
+    const [record] = recordFixtures();
+    const holder = record?.holders[0];
+    if (!record || !holder) throw new Error("The workbench needs a held record fixture.");
+    const mention = { ...holder, author_name: holder.author_name ?? null };
+    render(RecordCategoryTable, {
+      categories: [
+        {
+          build_kind: "door",
+          category_key: "door:door|3x3|t[]|Door:r[]:p[]",
+          catalogue_name: {
+            formal: { first_line: "3×3 door", second_line: null },
+            inline: "3×3 door",
+          },
+          changed_at: record.computed_at,
+          records: [
+            {
+              ...record,
+              criterion: "fastest",
+              metrics: record.metrics ?? {},
+              holders: [mention, { ...mention, build_id: mention.build_id + 1 }],
+            },
+          ],
+        },
+      ],
+      criteria: ["fastest"],
+      caption: "Records",
+    });
+
+    const [cell] = screen.getAllByRole("cell");
+    if (!cell) throw new Error("The category row needs a criterion cell.");
+    const builds = within(cell)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("href")?.startsWith("/builds/"));
+    expect(builds.map((link) => link.getAttribute("href"))).toEqual([
+      `/builds/${String(mention.build_id)}`,
+    ]);
+    expect(within(cell).getByText(formatList(holder.creators.map((c) => c.name)))).toBeVisible();
+    expect(within(cell).getByText(m.recordOtherHolders({ count: 1 }))).toBeInTheDocument();
   });
 
   const listing = (items: RecordCategorySummary[]): RecordCategoryPage => ({

@@ -6377,6 +6377,38 @@ export function recordNoneYet(locale: Locale = getLocale()): string {
   }
 }
 
+/** { $count -> [one] and { $count } other holder *[other] and { $count } other holders } */
+export function recordOtherHolders(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "and " + formatNumber(locale, args.count) + " other holder",
+          other: "and " + formatNumber(locale, args.count) + " other holders",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "另有 " + formatNumber(locale, args.count) + " 位持有者";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "åñđ " + formatNumber(locale, args.count) + " öţĥéŕ ĥöļđéŕ",
+            other: "åñđ " + formatNumber(locale, args.count) + " öţĥéŕ ĥöļđéŕš",
+          },
+          "other",
+        ) +
+        "········]"
+      );
+  }
+}
+
 /** Since { DATETIME($from, dateStyle: "medium") } */
 export function recordHistorySince(
   args: { from: Date | string },

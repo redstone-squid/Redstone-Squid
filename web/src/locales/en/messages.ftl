@@ -1232,6 +1232,11 @@ creator-claim-description = If you built these under this name, choose the credi
 record-since = Record since { DATETIME($date, dateStyle: "medium") }
 record-former = Former holder
 record-none-yet = None yet
+record-other-holders =
+    { $count ->
+        [one] and { $count } other holder
+       *[other] and { $count } other holders
+    }
 record-history-since = Since { DATETIME($from, dateStyle: "medium") }
 record-held-range = Held from { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }
 record-history-range = { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }

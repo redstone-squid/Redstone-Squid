@@ -11,13 +11,13 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
-  import BuildMention from "./BuildMention.svelte";
-  import { recordHref, recordMeasurements, tableLabels } from "./presentation";
+  import { holderBuild, recordHref, recordMeasurements, tableLabels } from "./presentation";
+  import RecordHolder from "./RecordHolder.svelte";
   import { CRITERION_COLUMNS } from "./records-route";
 
   /**
    * Record categories as a grid: one row per category and one column per criterion, each
-   * cell showing that record's deciding value and holders. `criteria` names the columns, so
+   * cell showing that record's deciding value and holder. `criteria` names the columns, so
    * they stay put while paging; a category without a criterion leaves its cell empty.
    */
   type Props = {
@@ -71,11 +71,11 @@
           <Link href={recordHref(record)} variant="standalone"
             >{value(record) ?? recordCriterionLabel(record.criterion)}</Link
           >
-          {#each record.holders as holder (holder.build_id)}
-            <BuildMention build={{ ...holder, id: holder.build_id }} />
+          {#if record.holders.length > 0}
+            <RecordHolder holders={record.holders.map(holderBuild)} />
           {:else}
             <Text as="span" size="sm" tone="muted">{m.recordNoneYet()}</Text>
-          {/each}
+          {/if}
         </Layout>
       {/if}
     {/if}
