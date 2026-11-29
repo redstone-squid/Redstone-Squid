@@ -27,7 +27,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 **P2. Search `/search?q=&scope=&sort=&view=&offset=`**
 - *Goal:* answer a precise question, such as "flush 3x3 doors under 10 ticks", across builds and records.
-- *Layout:* title with a help link; the query box across the full width; filter chips; tabs (All, Builds, Records) with counts. Builds is P4: the tab links to `/builds` with the query carried over, so each view has one address. In the records scope a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
+- *Layout:* title with a help link; the query box across the full width; filter chips; tabs (All, Builds, Records) with counts. P4 is the plain browse; the Builds tab is for queries. In the builds and records scopes a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
 - *Needs:*
   - Autocomplete while typing (JS). A rejected query shows its message under the box, marked at `context.position`, with each suggestion as a link that applies it.
   - Chips come from `filters`; each links to its `without` query.
@@ -47,13 +47,16 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - Field reference by `group`: label, aliases, type and unit, scopes, sortable, and examples as links. Tag-backed fields link to P12 instead of repeating the definition.
 - *Data:* item 18.
 
-**P4. Builds `/builds?q=&sort=&view=&offset=`**
-- *Goal:* browse every build with filters, or search builds only.
-- P2's layout and query box with the Builds tab selected, opening on a blank query sorted newest. `/search?scope=builds` redirects here. The header's Builds link goes here. Only the unfiltered first page is indexed.
+**P4. Builds `/builds?kind=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&sort=&page=`**
+- *Goal:* browse a family of builds, such as 3x3 doors, newest first or fastest first. Text questions belong to P2.
+- *Layout:* P7's frame, so the two read as siblings: kind tabs with build counts; the same filter row (opening size for doors, tags) and tag chips; `ResultsToolbar` with the count and sort; `BuildCard`s (three columns wide, one on phones); numbered `Pagination`. The header's Builds link goes here.
 - *Needs:*
-  - Filter panel: kind, door opening size, opening time and build width as ranges with histograms (`*_min`/`*_max`), restrictions and types, version, creator.
-  - Cards, or a table with fixed columns.
-- *Data:* `/v1/search?scope=builds`; a blank query matches everything.
+  - Sorts: newest (default), fastest opening, smallest volume, recently updated.
+  - A card names its record when the build holds one; most builds don't.
+  - Only the unfiltered first page is indexed.
+- *States:* a page past the end links to the last page, as P7 does. No results offer clearing the filters.
+- *Actions:* "Search these", which opens P2's Builds tab with the filters as query clauses.
+- *Data:* `GET /v1/builds` with the door opening bounds and tag filters; item 82.
 
 **P5. Build detail `/builds/[id]`**
 - *Goal:* decide whether this build is worth using, then get it.
@@ -83,7 +86,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *States:* the first revision reads "Published" with no diff. Hidden actors show as "a member", and system edits name the system.
 - *Data:* `builds/{id}/history` (item 8).
 
-**P7. Records `/records?kind=&scope=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&sort=&offset=`**
+**P7. Records `/records?kind=&scope=&criterion=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&sort=&page=`**
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
   1. Build-kind tabs with category counts.
