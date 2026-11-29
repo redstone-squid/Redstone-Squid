@@ -105,3 +105,50 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   );
   await expect(page).toPassAxe();
 });
+
+test("loads the holder preview on hover or focus and keeps the thumbnail link", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(hasTouch, "Touchscreens navigate directly.");
+  const medium = "https://media.fixture.invalid/medium.webp";
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await page.goto("/records");
+  const thumbnail = page
+    .getByRole("table")
+    .locator('a[href="/builds/1"]')
+    .filter({
+      has: page.locator('img[src$="/square.webp"]'),
+    })
+    .first();
+  await expect(thumbnail).toBeVisible();
+  expect(requests).not.toContain(medium);
+  await thumbnail.hover();
+  const preview = page.locator(`img[src="${medium}"]:popover-open`);
+  await expect(preview).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await thumbnail.focus();
+  await thumbnail.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(thumbnail).toBeFocused();
+  await expect(preview).toBeVisible();
+  await thumbnail.press("Enter");
+  await expect(page).toHaveURL(/\/builds\/1$/);
+});
+
+test("opens a build with one tap on its holder thumbnail", async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, "Uses touch input.");
+  await page.goto("/records");
+  const thumbnail = page
+    .getByRole("table")
+    .locator('a[href="/builds/1"]')
+    .filter({
+      has: page.locator('img[src$="/square.webp"]'),
+    })
+    .first();
+  await thumbnail.tap();
+  await expect(page).toHaveURL(/\/builds\/1$/);
+});

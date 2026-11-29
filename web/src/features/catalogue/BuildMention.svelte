@@ -21,6 +21,7 @@
 <Layout pattern="cluster" gap="xs" align="center" wrap={false}>
   {#if showThumbnail}
     <BuildPreview
+      href={buildHref(build.id)}
       {build}
       thumbnail="square"
       class={cn("shrink-0 rounded-xs", layout === "inline" ? "size-6" : "size-10")}

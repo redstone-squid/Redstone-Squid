@@ -17,8 +17,8 @@ const catalogueWorkbenchBudget = { initialKiB: 256, completeKiB: 300 };
 // inventory in sync with page composition; locale routes share the same code.
 const budgets: EntryBudget[] = [
   {
-    // Loads on every page, so it must stay tiny: the document head, the command palette shortcut
-    // and the footer appearance switch.
+    // Loads on every page, so it must stay tiny: the document head, the command palette shortcut,
+    // thumbnail previews and the footer appearance switch.
     entries: [
       "src/layouts/DocumentHead.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=1&lang.ts",
@@ -26,6 +26,7 @@ const budgets: EntryBudget[] = [
       "src/layouts/DocumentHead.astro?astro&type=script&index=3&lang.ts",
       "src/layouts/AppearanceSwitch.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=0&lang.ts",
+      "src/layouts/CatalogueLayout.astro?astro&type=script&index=1&lang.ts",
     ],
     label: "Shared page scripts",
     // Most of this is the command palette shortcut and Vite's helper for loading the palette on demand.

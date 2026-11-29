@@ -9,6 +9,7 @@
     "src/ui/overlays/dropdown-position.ts",
     "src/layouts/appearance-switch.ts",
     "src/layouts/command-palette.ts",
+    "src/features/catalogue/build-preview-hint.ts",
   ],
   "ignore": ["src/generated/**", "**/*.gen.ts"],
   // Approved libraries installed before their first use, so agents reach for them instead of

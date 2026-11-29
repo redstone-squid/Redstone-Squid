@@ -202,7 +202,7 @@
           }}
         />
       {:else}
-        <BuildPreview {build} priority class="rounded-md border border-line" />
+        <BuildPreview {build} fullSize priority class="rounded-md border border-line" />
       {/if}
     </div>
     <Layout pattern="stack" gap="lg">

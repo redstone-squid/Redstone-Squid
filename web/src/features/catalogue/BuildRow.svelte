@@ -34,6 +34,7 @@
   {#snippet title()}<BuildLabel {build} />{/snippet}
   {#snippet leading()}
     <BuildPreview
+      href={buildHref(build.id)}
       {build}
       thumbnail={density === "compact" ? "square" : "wide"}
       class={density === "compact" ? "size-10 rounded-xs" : "w-24 rounded-xs"}

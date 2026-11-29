@@ -48,7 +48,12 @@ const builds = [
       { key: "official_seamless", name: "Seamless", value: null, unit: null },
       { key: "closing_delay", name: "Closing delay", value: "4", unit: "gt" },
     ],
-    preview: { kind: "render", url: "https://media.fixture.invalid/build-1.png" },
+    preview: {
+      kind: "render",
+      url: "https://media.fixture.invalid/build-1.png",
+      thumbnail_url: "https://media.fixture.invalid/square.webp",
+      medium_url: "https://media.fixture.invalid/medium.webp",
+    },
     version_spec: "Java 1.21+",
     versions: ["Java 1.21", "Java 1.21.1"],
     opening_time: 8,
