@@ -38,6 +38,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Labelled values and headline numbers                      | `data/DescriptionList`, `data/StatGroup`                                         |
 | Images and people                                         | `data/Image` (fixed frame with fallback), `data/Avatar`                          |
 | Media with thumbnails and a lightbox                      | `data/Gallery`                                                                   |
+| Rows of items drifting sideways to show off a collection  | `data/Marquee`                                                                   |
 | Tabular data, sorted by the server, with grouped rows     | `table/DataTable`; sort, `hide=` and `open=` are links                           |
 | Values over time or categories                            | `chart/SeriesChart` (line, step, bar, stacked bar)                               |
 | Values over runs of widths                                | `chart/RangeChart`                                                               |
