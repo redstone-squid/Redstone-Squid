@@ -837,50 +837,50 @@ $$;
 CREATE FUNCTION public.enqueue_record_search_projection() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE
-    record_ids uuid[];
-BEGIN
-    IF TG_TABLE_NAME IN ('title_results', 'title_holder_history') THEN
-        IF TG_OP = 'INSERT' THEN
-            record_ids := ARRAY(SELECT title_id FROM new_rows);
-        ELSIF TG_OP = 'DELETE' THEN
-            record_ids := ARRAY(SELECT title_id FROM old_rows);
-        ELSE
-            record_ids := ARRAY(SELECT title_id FROM new_rows UNION SELECT title_id FROM old_rows);
-        END IF;
-    ELSIF TG_TABLE_NAME IN ('title_holders', 'title_tied_builds') THEN
-        -- Rows deleted with their result find no result here; the result's own trigger queues the record.
-        IF TG_OP = 'INSERT' THEN
-            record_ids := ARRAY(
-                SELECT r.title_id FROM new_rows c JOIN public.title_results r ON r.id = c.result_id
+        DECLARE
+            record_ids bigint[];
+        BEGIN
+            IF TG_TABLE_NAME IN ('title_results', 'title_holder_history') THEN
+                IF TG_OP = 'INSERT' THEN
+                    record_ids := ARRAY(SELECT title_id FROM new_rows);
+                ELSIF TG_OP = 'DELETE' THEN
+                    record_ids := ARRAY(SELECT title_id FROM old_rows);
+                ELSE
+                    record_ids := ARRAY(SELECT title_id FROM new_rows UNION SELECT title_id FROM old_rows);
+                END IF;
+            ELSIF TG_TABLE_NAME IN ('title_holders', 'title_tied_builds') THEN
+                -- Rows deleted with their result find no result here; the result's own trigger queues the record.
+                IF TG_OP = 'INSERT' THEN
+                    record_ids := ARRAY(
+                        SELECT r.title_id FROM new_rows c JOIN public.title_results r ON r.id = c.result_id
+                    );
+                ELSIF TG_OP = 'DELETE' THEN
+                    record_ids := ARRAY(
+                        SELECT r.title_id FROM old_rows c JOIN public.title_results r ON r.id = c.result_id
+                    );
+                ELSE
+                    record_ids := ARRAY(
+                        SELECT r.title_id
+                        FROM (SELECT result_id FROM new_rows UNION SELECT result_id FROM old_rows) c
+                        JOIN public.title_results r ON r.id = c.result_id
+                    );
+                END IF;
+            ELSIF TG_OP = 'DELETE' THEN
+                record_ids := ARRAY(SELECT id FROM old_rows);
+            ELSE
+                -- Records are updated by every recompute; only retirement and revival change their documents.
+                record_ids := ARRAY(
+                    SELECT n.id
+                    FROM new_rows n JOIN old_rows o ON o.id = n.id
+                    WHERE n.retired_at IS DISTINCT FROM o.retired_at
+                );
+            END IF;
+            PERFORM public.upsert_search_projection_requests(
+                'record', ARRAY(SELECT 'record:' || id::text FROM unnest(record_ids) AS ids(id)), 'upsert'
             );
-        ELSIF TG_OP = 'DELETE' THEN
-            record_ids := ARRAY(
-                SELECT r.title_id FROM old_rows c JOIN public.title_results r ON r.id = c.result_id
-            );
-        ELSE
-            record_ids := ARRAY(
-                SELECT r.title_id
-                FROM (SELECT result_id FROM new_rows UNION SELECT result_id FROM old_rows) c
-                JOIN public.title_results r ON r.id = c.result_id
-            );
-        END IF;
-    ELSIF TG_OP = 'DELETE' THEN
-        record_ids := ARRAY(SELECT public_id FROM old_rows);
-    ELSE
-        -- Records are updated by every recompute; only retirement and revival change their documents.
-        record_ids := ARRAY(
-            SELECT n.public_id
-            FROM new_rows n JOIN old_rows o ON o.public_id = n.public_id
-            WHERE n.retired_at IS DISTINCT FROM o.retired_at
-        );
-    END IF;
-    PERFORM public.upsert_search_projection_requests(
-        'record', ARRAY(SELECT 'record:' || id::text FROM unnest(record_ids) AS ids(id)), 'upsert'
-    );
-    RETURN NULL;
-END;
-$$;
+            RETURN NULL;
+        END;
+        $$;
 
 
 --
@@ -1299,6 +1299,19 @@ $$;
 
 
 --
+-- Name: reject_title_ledger_mutation(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.reject_title_ledger_mutation() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'the title ledger is append-only' USING ERRCODE = '55000';
+END;
+$$;
+
+
+--
 -- Name: reserve_tag_slug(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1541,6 +1554,8 @@ CREATE TABLE public.account_merge_tickets (
     code_digest text NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    offered_to_account_id integer,
+    CONSTRAINT account_merge_tickets_code_or_offer CHECK ((((offered_to_account_id IS NULL) = (code_digest <> ''::text)) AND (offered_to_account_id IS DISTINCT FROM account_id))),
     CONSTRAINT account_merge_tickets_expiry_after_creation CHECK ((expires_at > created_at))
 );
 
@@ -1556,7 +1571,7 @@ COMMENT ON TABLE public.account_merge_tickets IS 'A single-use proof that an acc
 -- Name: COLUMN account_merge_tickets.code_digest; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.account_merge_tickets.code_digest IS 'Digest of the code shown once when the ticket is minted.';
+COMMENT ON COLUMN public.account_merge_tickets.code_digest IS 'Digest of the code shown once when the ticket is minted; empty for an offer.';
 
 
 --
@@ -1564,6 +1579,13 @@ COMMENT ON COLUMN public.account_merge_tickets.code_digest IS 'Digest of the cod
 --
 
 COMMENT ON COLUMN public.account_merge_tickets.expires_at IS 'End of the authentication proof window in which the ticket can be redeemed.';
+
+
+--
+-- Name: COLUMN account_merge_tickets.offered_to_account_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.account_merge_tickets.offered_to_account_id IS 'The only account that may redeem this ticket, or None for a code anyone may redeem.';
 
 
 --
@@ -2094,6 +2116,267 @@ COMMENT ON TABLE public.build_links IS 'A URL associated with a build, such as a
 
 
 --
+-- Name: builds; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.builds (
+    id bigint NOT NULL,
+    submission_status smallint NOT NULL,
+    edited_time timestamp with time zone DEFAULT now() NOT NULL,
+    extra_info jsonb DEFAULT '{}'::jsonb NOT NULL,
+    width integer,
+    height integer,
+    depth integer,
+    completion_time text,
+    submission_time timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    category text NOT NULL,
+    ai_generated boolean NOT NULL,
+    version_spec text,
+    embedding public.vector(1536),
+    locked_at timestamp with time zone,
+    completion_at timestamp with time zone,
+    completion_evidence text,
+    description text,
+    submitter_account_id integer NOT NULL,
+    lock_token uuid,
+    lock_expires_at timestamp with time zone,
+    revision bigint DEFAULT 1 NOT NULL,
+    display_name text,
+    source_submission_draft_id uuid,
+    sponsor_installation_id uuid,
+    sponsor_display_name text,
+    sponsor_address text,
+    sponsor_description text,
+    sponsor_website_url text,
+    server_address text,
+    server_coordinates text,
+    server_command text,
+    CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['Door'::text, 'Extender'::text, 'Utility'::text, 'Entrance'::text, 'Other'::text]))),
+    CONSTRAINT builds_display_name_valid CHECK (((display_name IS NULL) OR ((display_name = btrim(display_name)) AND (display_name <> ''::text) AND (char_length(display_name) <= 120)))),
+    CONSTRAINT builds_lock_lease_complete CHECK ((((locked_at IS NULL) AND (lock_token IS NULL) AND (lock_expires_at IS NULL)) OR ((locked_at IS NOT NULL) AND (lock_token IS NOT NULL) AND (lock_expires_at IS NOT NULL)))),
+    CONSTRAINT builds_revision_positive CHECK ((revision > 0)),
+    CONSTRAINT builds_sponsor_address_length CHECK (((sponsor_address IS NULL) OR ((char_length(sponsor_address) >= 1) AND (char_length(sponsor_address) <= 255)))),
+    CONSTRAINT builds_sponsor_description_length CHECK (((sponsor_description IS NULL) OR ((char_length(sponsor_description) >= 1) AND (char_length(sponsor_description) <= 500)))),
+    CONSTRAINT builds_sponsor_display_name_length CHECK (((sponsor_display_name IS NULL) OR ((char_length(sponsor_display_name) >= 1) AND (char_length(sponsor_display_name) <= 80)))),
+    CONSTRAINT builds_sponsor_projection_complete CHECK (((sponsor_installation_id IS NOT NULL) OR ((sponsor_display_name IS NULL) AND (sponsor_address IS NULL) AND (sponsor_description IS NULL) AND (sponsor_website_url IS NULL)))),
+    CONSTRAINT builds_sponsor_website_valid CHECK (((sponsor_website_url IS NULL) OR (((char_length(sponsor_website_url) >= 1) AND (char_length(sponsor_website_url) <= 2048)) AND (sponsor_website_url ~ '^https?://'::text)))),
+    CONSTRAINT check_status CHECK ((submission_status = ANY (ARRAY[0, 1, 2]))),
+    CONSTRAINT submissions_build_depth_check CHECK ((depth > 0)),
+    CONSTRAINT submissions_build_height_check CHECK ((height > 0)),
+    CONSTRAINT submissions_build_width_check CHECK ((width > 0))
+);
+
+
+--
+-- Name: TABLE builds; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.builds IS 'A build submitted by a user.';
+
+
+--
+-- Name: COLUMN builds.width; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.builds.width IS 'Declared width in blocks; None means unknown.';
+
+
+--
+-- Name: COLUMN builds.completion_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.builds.completion_time IS 'Completion date as supplied by the submitter, including partial dates.';
+
+
+--
+-- Name: COLUMN builds.embedding; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.builds.embedding IS 'Application-owned semantic vector stored in the authoritative build row.';
+
+
+--
+-- Name: COLUMN builds.revision; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.builds.revision IS 'Optimistic version checked by explicit repository writes.';
+
+
+--
+-- Name: COLUMN builds.source_submission_draft_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.builds.source_submission_draft_id IS 'Stable finalization key retained even if the short-lived source draft is later pruned.';
+
+
+--
+-- Name: COLUMN builds.sponsor_installation_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.builds.sponsor_installation_id IS 'Opaque Paper installation ID snapshotted without a mutable foreign key.';
+
+
+--
+-- Name: COLUMN builds.server_address; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.builds.server_address IS 'Minecraft server where players can visit the build.';
+
+
+--
+-- Name: COLUMN builds.server_command; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.builds.server_command IS 'Command that takes a player to the build on that server.';
+
+
+--
+-- Name: media_artifact_objects; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.media_artifact_objects (
+    object_key text NOT NULL,
+    sha256 text NOT NULL,
+    byte_size bigint NOT NULL,
+    first_upload_id uuid NOT NULL,
+    last_upload_id uuid NOT NULL,
+    available_at timestamp with time zone DEFAULT now() NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    last_error text,
+    deleted_at timestamp with time zone,
+    cleanup_claimed_at timestamp with time zone,
+    cleanup_claim_token uuid,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT media_artifact_objects_attempts_nonnegative CHECK ((attempts >= 0)),
+    CONSTRAINT media_artifact_objects_cleanup_claim_shape CHECK (((cleanup_claimed_at IS NULL) = (cleanup_claim_token IS NULL))),
+    CONSTRAINT media_artifact_objects_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT media_artifact_objects_size_positive CHECK ((byte_size > 0))
+);
+
+
+--
+-- Name: TABLE media_artifact_objects; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.media_artifact_objects IS 'Durable lifecycle and cleanup audit state for one content-addressed object.';
+
+
+--
+-- Name: media_artifacts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.media_artifacts (
+    id bigint NOT NULL,
+    upload_id uuid NOT NULL,
+    role text NOT NULL,
+    object_key text NOT NULL,
+    content_type text NOT NULL,
+    byte_size bigint NOT NULL,
+    sha256 text NOT NULL,
+    width integer,
+    height integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT media_artifacts_dimensions_by_role CHECK ((((role = 'report'::text) AND (width IS NULL) AND (height IS NULL)) OR ((role <> 'report'::text) AND (width > 0) AND (height > 0)))),
+    CONSTRAINT media_artifacts_role_check CHECK ((role = ANY (ARRAY['output'::text, 'video_thumbnail'::text, 'report'::text]))),
+    CONSTRAINT media_artifacts_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT media_artifacts_size_positive CHECK ((byte_size > 0))
+);
+
+
+--
+-- Name: TABLE media_artifacts; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.media_artifacts IS 'Content-addressed normalized output, video thumbnail, or report metadata.';
+
+
+--
+-- Name: media_uploads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.media_uploads (
+    id uuid NOT NULL,
+    draft_id uuid NOT NULL,
+    kind text NOT NULL,
+    source_content_type text NOT NULL,
+    source_byte_size bigint NOT NULL,
+    source_sha256 text NOT NULL,
+    source_object_key text NOT NULL,
+    raw_deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT media_uploads_content_type_length CHECK (((char_length(source_content_type) >= 1) AND (char_length(source_content_type) <= 255))),
+    CONSTRAINT media_uploads_kind_check CHECK ((kind = ANY (ARRAY['image'::text, 'video'::text]))),
+    CONSTRAINT media_uploads_source_sha256_check CHECK ((source_sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT media_uploads_source_size_positive CHECK ((source_byte_size > 0))
+);
+
+
+--
+-- Name: TABLE media_uploads; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.media_uploads IS 'Immutable raw-upload metadata used to verify worker input.';
+
+
+--
+-- Name: submission_finalization_results; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.submission_finalization_results (
+    job_id uuid NOT NULL,
+    build_id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    submission_id uuid,
+    CONSTRAINT submission_finalization_results_build_id_positive CHECK ((build_id > 0))
+);
+
+
+--
+-- Name: TABLE submission_finalization_results; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.submission_finalization_results IS 'Immutable build identity retained after successful finalization.';
+
+
+--
+-- Name: submission_receipt_media; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.submission_receipt_media (
+    job_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE submission_receipt_media; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.submission_receipt_media IS 'Normalized uploads retained by a committed submission receipt.';
+
+
+--
+-- Name: build_retained_image_previews; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.build_retained_image_previews AS
+ SELECT DISTINCT ON (b.id) b.id AS build_id,
+    a.upload_id,
+    a.width,
+    a.height
+   FROM (((((public.builds b
+     JOIN public.submission_finalization_results f ON ((f.build_id = b.id)))
+     JOIN public.submission_receipt_media r ON ((r.job_id = f.job_id)))
+     JOIN public.media_uploads u ON (((u.id = r.upload_id) AND (u.draft_id = b.source_submission_draft_id))))
+     JOIN public.media_artifacts a ON ((a.upload_id = u.id)))
+     JOIN public.media_artifact_objects o ON ((o.object_key = a.object_key)))
+  WHERE ((b.submission_status = 1) AND (a.role = 'output'::text) AND (o.deleted_at IS NULL) AND (a.content_type = ANY (ARRAY['image/png'::text, 'image/apng'::text, 'image/jpeg'::text, 'image/gif'::text, 'image/webp'::text])))
+  ORDER BY b.id, a.id;
+
+
+--
 -- Name: build_schematics; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2472,121 +2755,6 @@ CREATE TABLE public.build_vote_sessions (
 --
 
 COMMENT ON TABLE public.build_vote_sessions IS 'Link a build review to its target and recorded changes.';
-
-
---
--- Name: builds; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.builds (
-    id bigint NOT NULL,
-    submission_status smallint NOT NULL,
-    edited_time timestamp with time zone DEFAULT now() NOT NULL,
-    extra_info jsonb DEFAULT '{}'::jsonb NOT NULL,
-    width integer,
-    height integer,
-    depth integer,
-    completion_time text,
-    submission_time timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    category text NOT NULL,
-    ai_generated boolean NOT NULL,
-    version_spec text,
-    embedding public.vector(1536),
-    locked_at timestamp with time zone,
-    completion_at timestamp with time zone,
-    completion_evidence text,
-    description text,
-    submitter_account_id integer NOT NULL,
-    lock_token uuid,
-    lock_expires_at timestamp with time zone,
-    revision bigint DEFAULT 1 NOT NULL,
-    display_name text,
-    source_submission_draft_id uuid,
-    sponsor_installation_id uuid,
-    sponsor_display_name text,
-    sponsor_address text,
-    sponsor_description text,
-    sponsor_website_url text,
-    server_address text,
-    server_coordinates text,
-    server_command text,
-    CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['Door'::text, 'Extender'::text, 'Utility'::text, 'Entrance'::text, 'Other'::text]))),
-    CONSTRAINT builds_display_name_valid CHECK (((display_name IS NULL) OR ((display_name = btrim(display_name)) AND (display_name <> ''::text) AND (char_length(display_name) <= 120)))),
-    CONSTRAINT builds_lock_lease_complete CHECK ((((locked_at IS NULL) AND (lock_token IS NULL) AND (lock_expires_at IS NULL)) OR ((locked_at IS NOT NULL) AND (lock_token IS NOT NULL) AND (lock_expires_at IS NOT NULL)))),
-    CONSTRAINT builds_revision_positive CHECK ((revision > 0)),
-    CONSTRAINT builds_sponsor_address_length CHECK (((sponsor_address IS NULL) OR ((char_length(sponsor_address) >= 1) AND (char_length(sponsor_address) <= 255)))),
-    CONSTRAINT builds_sponsor_description_length CHECK (((sponsor_description IS NULL) OR ((char_length(sponsor_description) >= 1) AND (char_length(sponsor_description) <= 500)))),
-    CONSTRAINT builds_sponsor_display_name_length CHECK (((sponsor_display_name IS NULL) OR ((char_length(sponsor_display_name) >= 1) AND (char_length(sponsor_display_name) <= 80)))),
-    CONSTRAINT builds_sponsor_projection_complete CHECK (((sponsor_installation_id IS NOT NULL) OR ((sponsor_display_name IS NULL) AND (sponsor_address IS NULL) AND (sponsor_description IS NULL) AND (sponsor_website_url IS NULL)))),
-    CONSTRAINT builds_sponsor_website_valid CHECK (((sponsor_website_url IS NULL) OR (((char_length(sponsor_website_url) >= 1) AND (char_length(sponsor_website_url) <= 2048)) AND (sponsor_website_url ~ '^https?://'::text)))),
-    CONSTRAINT check_status CHECK ((submission_status = ANY (ARRAY[0, 1, 2]))),
-    CONSTRAINT submissions_build_depth_check CHECK ((depth > 0)),
-    CONSTRAINT submissions_build_height_check CHECK ((height > 0)),
-    CONSTRAINT submissions_build_width_check CHECK ((width > 0))
-);
-
-
---
--- Name: TABLE builds; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.builds IS 'A build submitted by a user.';
-
-
---
--- Name: COLUMN builds.width; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.builds.width IS 'Declared width in blocks; None means unknown.';
-
-
---
--- Name: COLUMN builds.completion_time; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.builds.completion_time IS 'Completion date as supplied by the submitter, including partial dates.';
-
-
---
--- Name: COLUMN builds.embedding; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.builds.embedding IS 'Application-owned semantic vector stored in the authoritative build row.';
-
-
---
--- Name: COLUMN builds.revision; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.builds.revision IS 'Optimistic version checked by explicit repository writes.';
-
-
---
--- Name: COLUMN builds.source_submission_draft_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.builds.source_submission_draft_id IS 'Stable finalization key retained even if the short-lived source draft is later pruned.';
-
-
---
--- Name: COLUMN builds.sponsor_installation_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.builds.sponsor_installation_id IS 'Opaque Paper installation ID snapshotted without a mutable foreign key.';
-
-
---
--- Name: COLUMN builds.server_address; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.builds.server_address IS 'Minecraft server where players can visit the build.';
-
-
---
--- Name: COLUMN builds.server_command; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.builds.server_command IS 'Command that takes a player to the build on that server.';
 
 
 --
@@ -3629,6 +3797,16 @@ COMMENT ON COLUMN public.idempotency_requests.caller IS 'The server-derived call
 
 
 --
+-- Name: image_mirror_host_cooldowns; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.image_mirror_host_cooldowns (
+    host text NOT NULL,
+    retry_at timestamp with time zone NOT NULL
+);
+
+
+--
 -- Name: impersonated_edits; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3691,38 +3869,6 @@ COMMENT ON TABLE public.impersonation_uses IS 'An authorized impersonated operat
 
 
 --
--- Name: media_artifact_objects; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.media_artifact_objects (
-    object_key text NOT NULL,
-    sha256 text NOT NULL,
-    byte_size bigint NOT NULL,
-    first_upload_id uuid NOT NULL,
-    last_upload_id uuid NOT NULL,
-    available_at timestamp with time zone DEFAULT now() NOT NULL,
-    attempts integer DEFAULT 0 NOT NULL,
-    last_error text,
-    deleted_at timestamp with time zone,
-    cleanup_claimed_at timestamp with time zone,
-    cleanup_claim_token uuid,
-    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
-    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT media_artifact_objects_attempts_nonnegative CHECK ((attempts >= 0)),
-    CONSTRAINT media_artifact_objects_cleanup_claim_shape CHECK (((cleanup_claimed_at IS NULL) = (cleanup_claim_token IS NULL))),
-    CONSTRAINT media_artifact_objects_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT media_artifact_objects_size_positive CHECK ((byte_size > 0))
-);
-
-
---
--- Name: TABLE media_artifact_objects; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.media_artifact_objects IS 'Durable lifecycle and cleanup audit state for one content-addressed object.';
-
-
---
 -- Name: media_artifact_publications; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3742,35 +3888,6 @@ CREATE TABLE public.media_artifact_publications (
 --
 
 COMMENT ON TABLE public.media_artifact_publications IS 'A crash-recoverable lease protecting one claim''s in-flight object publication.';
-
-
---
--- Name: media_artifacts; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.media_artifacts (
-    id bigint NOT NULL,
-    upload_id uuid NOT NULL,
-    role text NOT NULL,
-    object_key text NOT NULL,
-    content_type text NOT NULL,
-    byte_size bigint NOT NULL,
-    sha256 text NOT NULL,
-    width integer,
-    height integer,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT media_artifacts_dimensions_by_role CHECK ((((role = 'report'::text) AND (width IS NULL) AND (height IS NULL)) OR ((role <> 'report'::text) AND (width > 0) AND (height > 0)))),
-    CONSTRAINT media_artifacts_role_check CHECK ((role = ANY (ARRAY['output'::text, 'video_thumbnail'::text, 'report'::text]))),
-    CONSTRAINT media_artifacts_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT media_artifacts_size_positive CHECK ((byte_size > 0))
-);
-
-
---
--- Name: TABLE media_artifacts; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.media_artifacts IS 'Content-addressed normalized output, video thumbnail, or report metadata.';
 
 
 --
@@ -3832,34 +3949,6 @@ CREATE TABLE public.media_normalization_jobs (
 --
 
 COMMENT ON TABLE public.media_normalization_jobs IS 'A processing request retained after completion, failure, or discard for cleanup and retries.';
-
-
---
--- Name: media_uploads; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.media_uploads (
-    id uuid NOT NULL,
-    draft_id uuid NOT NULL,
-    kind text NOT NULL,
-    source_content_type text NOT NULL,
-    source_byte_size bigint NOT NULL,
-    source_sha256 text NOT NULL,
-    source_object_key text NOT NULL,
-    raw_deleted_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT media_uploads_content_type_length CHECK (((char_length(source_content_type) >= 1) AND (char_length(source_content_type) <= 255))),
-    CONSTRAINT media_uploads_kind_check CHECK ((kind = ANY (ARRAY['image'::text, 'video'::text]))),
-    CONSTRAINT media_uploads_source_sha256_check CHECK ((source_sha256 ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT media_uploads_source_size_positive CHECK ((source_byte_size > 0))
-);
-
-
---
--- Name: TABLE media_uploads; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.media_uploads IS 'Immutable raw-upload metadata used to verify worker input.';
 
 
 --
@@ -4120,13 +4209,15 @@ CREATE TABLE public.notification_subscriptions (
     id bigint NOT NULL,
     account_id integer NOT NULL,
     kind text NOT NULL,
-    subject_id uuid,
+    creator_id uuid,
     filter jsonb,
     enabled boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    record_id bigint,
+    CONSTRAINT notification_subscriptions_creator_complete CHECK (((kind = 'creator'::text) = (creator_id IS NOT NULL))),
     CONSTRAINT notification_subscriptions_filter_complete CHECK (((kind = 'record_filter'::text) = (filter IS NOT NULL))),
     CONSTRAINT notification_subscriptions_kind_check CHECK ((kind = ANY (ARRAY['creator'::text, 'record'::text, 'record_filter'::text]))),
-    CONSTRAINT notification_subscriptions_subject_complete CHECK (((kind = ANY (ARRAY['creator'::text, 'record'::text])) = (subject_id IS NOT NULL)))
+    CONSTRAINT notification_subscriptions_record_complete CHECK (((kind = 'record'::text) = (record_id IS NOT NULL)))
 );
 
 
@@ -4625,6 +4716,21 @@ COMMENT ON TABLE public.public_account_redirects IS 'Permanent redirect from a m
 
 
 --
+-- Name: published_record_categories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.published_record_categories (
+    version_scope text NOT NULL,
+    category_key text NOT NULL,
+    build_kind text NOT NULL,
+    door_size text,
+    catalogue_order bigint[] NOT NULL,
+    criteria text[] NOT NULL,
+    changed_at timestamp with time zone NOT NULL
+);
+
+
+--
 -- Name: record_computation_runs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4668,7 +4774,7 @@ ALTER TABLE public.record_computation_runs ALTER COLUMN id ADD GENERATED BY DEFA
 CREATE TABLE public.record_drift (
     id bigint NOT NULL,
     run_id bigint NOT NULL,
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     detected_at timestamp with time zone DEFAULT now() NOT NULL,
     published jsonb NOT NULL,
     computed jsonb NOT NULL
@@ -4734,7 +4840,7 @@ COMMENT ON TABLE public.record_input_generations IS 'A permanent per-kind counte
 --
 
 CREATE TABLE public.record_members (
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     build_id bigint NOT NULL
 );
 
@@ -4766,7 +4872,7 @@ CREATE TABLE public.record_recompute_queue (
     available_at timestamp with time zone DEFAULT now() NOT NULL,
     claim_token uuid,
     target text DEFAULT 'kind'::text NOT NULL,
-    title_id uuid,
+    title_id bigint,
     CONSTRAINT record_recompute_queue_attempts_nonnegative CHECK ((attempts >= 0)),
     CONSTRAINT record_recompute_queue_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'entrance'::text, 'extender'::text, 'utility'::text]))),
     CONSTRAINT record_recompute_queue_claim_complete CHECK (((claimed_at IS NULL) = (claim_token IS NULL))),
@@ -4840,7 +4946,6 @@ COMMENT ON TABLE public.record_settings IS 'The shared current Minecraft version
 --
 
 CREATE TABLE public.record_titles (
-    public_id uuid DEFAULT gen_random_uuid() NOT NULL,
     base_title text NOT NULL,
     build_kind text NOT NULL,
     version_scope text NOT NULL,
@@ -4849,6 +4954,7 @@ CREATE TABLE public.record_titles (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     input_generation bigint,
     retired_at timestamp with time zone,
+    id bigint NOT NULL,
     CONSTRAINT record_titles_base_title_check CHECK ((base_title = ANY (ARRAY['first'::text, 'fastest'::text, 'smallest'::text, 'fastest_smallest'::text, 'smallest_fastest'::text]))),
     CONSTRAINT record_titles_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'entrance'::text, 'extender'::text, 'utility'::text]))),
     CONSTRAINT record_titles_version_scope_check CHECK ((version_scope = ANY (ARRAY['all_time'::text, 'up_to_date'::text])))
@@ -4874,6 +4980,20 @@ COMMENT ON COLUMN public.record_titles.input_generation IS 'The kind''s input ge
 --
 
 COMMENT ON COLUMN public.record_titles.retired_at IS 'When the record last lost its competitors; null while it has a result.';
+
+
+--
+-- Name: record_titles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.record_titles ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.record_titles_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
 
 
 --
@@ -5946,26 +6066,6 @@ COMMENT ON TABLE public.submission_finalization_jobs IS 'A finalization attempt 
 
 
 --
--- Name: submission_finalization_results; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.submission_finalization_results (
-    job_id uuid NOT NULL,
-    build_id bigint NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    submission_id uuid,
-    CONSTRAINT submission_finalization_results_build_id_positive CHECK ((build_id > 0))
-);
-
-
---
--- Name: TABLE submission_finalization_results; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.submission_finalization_results IS 'Immutable build identity retained after successful finalization.';
-
-
---
 -- Name: submission_inference_runs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5987,24 +6087,6 @@ CREATE TABLE public.submission_inference_runs (
 --
 
 COMMENT ON TABLE public.submission_inference_runs IS 'Private inference inputs, candidate results, and the current expiring worker claim.';
-
-
---
--- Name: submission_receipt_media; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.submission_receipt_media (
-    job_id uuid NOT NULL,
-    upload_id uuid NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: TABLE submission_receipt_media; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.submission_receipt_media IS 'Normalized uploads retained by a committed submission receipt.';
 
 
 --
@@ -6335,7 +6417,7 @@ CREATE TABLE public.title_definitions (
     title text NOT NULL,
     subtitle text,
     title_diagnostics jsonb DEFAULT '[]'::jsonb NOT NULL,
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     inline_name text NOT NULL,
     CONSTRAINT title_definitions_materialization_source_check CHECK ((materialization_source = ANY (ARRAY['eager'::text, 'seeded'::text, 'public_lookup'::text])))
 );
@@ -6374,7 +6456,7 @@ CREATE TABLE public.title_holder_history (
     held_from timestamp with time zone NOT NULL,
     held_until timestamp with time zone,
     metric_snapshot jsonb NOT NULL,
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     CONSTRAINT title_holder_history_interval_check CHECK (((held_until IS NULL) OR (held_until >= held_from)))
 );
 
@@ -6427,6 +6509,64 @@ COMMENT ON TABLE public.title_holders IS 'A co-holder of a resolved computed rec
 
 
 --
+-- Name: title_ledger; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.title_ledger (
+    id bigint NOT NULL,
+    title_id bigint NOT NULL,
+    run_id bigint NOT NULL,
+    definition_id bigint NOT NULL,
+    published_at timestamp with time zone NOT NULL,
+    retired boolean NOT NULL,
+    holders jsonb NOT NULL,
+    CONSTRAINT title_ledger_retired_holders_check CHECK (((NOT retired) OR (holders = '[]'::jsonb)))
+);
+
+
+--
+-- Name: TABLE title_ledger; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.title_ledger IS 'What Squid published for a record from `published_at` until the record''s next entry.
+
+Unlike RecordHolderHistory, entries are never rewritten: they keep the
+holders and measurements as published, even after later edits or rules
+changes would compute something else. A publication appends an entry when a
+record appears, retires, or revives, or when its holders or their
+measurements change. Records published before the ledger existed start with
+their result at that time; retired ones start at their next revival.';
+
+
+--
+-- Name: COLUMN title_ledger.definition_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.title_ledger.definition_id IS 'The rules revision the entry was published under; a retirement keeps the last one.';
+
+
+--
+-- Name: COLUMN title_ledger.holders; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.title_ledger.holders IS 'Holders as objects with build_id and metric_snapshot.';
+
+
+--
+-- Name: title_ledger_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.title_ledger ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.title_ledger_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: title_results; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6438,7 +6578,7 @@ CREATE TABLE public.title_results (
     history_complete boolean DEFAULT true NOT NULL,
     computed_at timestamp with time zone DEFAULT now() NOT NULL,
     door_evidence jsonb,
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     fingerprint text NOT NULL,
     last_checked_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT title_results_door_evidence_check CHECK (((door_evidence IS NULL) OR (((jsonb_typeof(door_evidence) = 'object'::text) AND ((door_evidence -> 'schema_version'::text) = '1'::jsonb)) IS TRUE)))
@@ -7598,6 +7738,14 @@ ALTER TABLE ONLY public.idempotency_requests
 
 
 --
+-- Name: image_mirror_host_cooldowns image_mirror_host_cooldowns_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.image_mirror_host_cooldowns
+    ADD CONSTRAINT image_mirror_host_cooldowns_pkey PRIMARY KEY (host);
+
+
+--
 -- Name: impersonated_edits impersonated_edits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7910,6 +8058,14 @@ ALTER TABLE ONLY public.public_account_redirects
 
 
 --
+-- Name: published_record_categories published_record_categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.published_record_categories
+    ADD CONSTRAINT published_record_categories_pkey PRIMARY KEY (version_scope, category_key);
+
+
+--
 -- Name: record_computation_runs record_computation_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7978,7 +8134,7 @@ ALTER TABLE ONLY public.record_titles
 --
 
 ALTER TABLE ONLY public.record_titles
-    ADD CONSTRAINT record_titles_pkey PRIMARY KEY (public_id);
+    ADD CONSTRAINT record_titles_pkey PRIMARY KEY (id);
 
 
 --
@@ -8475,6 +8631,14 @@ ALTER TABLE ONLY public.title_holder_history
 
 ALTER TABLE ONLY public.title_holders
     ADD CONSTRAINT title_holders_pkey PRIMARY KEY (result_id, build_id);
+
+
+--
+-- Name: title_ledger title_ledger_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.title_ledger
+    ADD CONSTRAINT title_ledger_pkey PRIMARY KEY (id);
 
 
 --
@@ -9218,10 +9382,17 @@ CREATE INDEX notification_subscriptions_account_idx ON public.notification_subsc
 
 
 --
--- Name: notification_subscriptions_exact_key; Type: INDEX; Schema: public; Owner: -
+-- Name: notification_subscriptions_creator_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX notification_subscriptions_exact_key ON public.notification_subscriptions USING btree (account_id, kind, subject_id) WHERE (enabled AND (subject_id IS NOT NULL));
+CREATE INDEX notification_subscriptions_creator_idx ON public.notification_subscriptions USING btree (creator_id);
+
+
+--
+-- Name: notification_subscriptions_creator_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notification_subscriptions_creator_key ON public.notification_subscriptions USING btree (account_id, creator_id) WHERE (enabled AND (creator_id IS NOT NULL));
 
 
 --
@@ -9232,10 +9403,17 @@ CREATE UNIQUE INDEX notification_subscriptions_filter_key ON public.notification
 
 
 --
--- Name: notification_subscriptions_subject_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: notification_subscriptions_record_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX notification_subscriptions_subject_idx ON public.notification_subscriptions USING btree (kind, subject_id);
+CREATE INDEX notification_subscriptions_record_idx ON public.notification_subscriptions USING btree (record_id);
+
+
+--
+-- Name: notification_subscriptions_record_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notification_subscriptions_record_key ON public.notification_subscriptions USING btree (account_id, record_id) WHERE (enabled AND (record_id IS NOT NULL));
 
 
 --
@@ -9390,6 +9568,13 @@ CREATE INDEX permission_roles_created_by_idx ON public.permission_roles USING bt
 --
 
 CREATE INDEX public_account_redirects_target_idx ON public.public_account_redirects USING btree (target_account_id);
+
+
+--
+-- Name: published_categories_catalogue_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX published_categories_catalogue_idx ON public.published_record_categories USING btree (version_scope, build_kind, catalogue_order, category_key);
 
 
 --
@@ -9873,6 +10058,27 @@ CREATE INDEX title_holder_history_definition_idx ON public.title_holder_history 
 --
 
 CREATE INDEX title_holders_build_idx ON public.title_holders USING btree (build_id);
+
+
+--
+-- Name: title_ledger_definition_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX title_ledger_definition_idx ON public.title_ledger USING btree (definition_id);
+
+
+--
+-- Name: title_ledger_run_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX title_ledger_run_idx ON public.title_ledger USING btree (run_id);
+
+
+--
+-- Name: title_ledger_title_published_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX title_ledger_title_published_idx ON public.title_ledger USING btree (title_id, published_at);
 
 
 --
@@ -10681,6 +10887,13 @@ CREATE TRIGGER title_holders_enqueue_search_update AFTER UPDATE ON public.title_
 
 
 --
+-- Name: title_ledger title_ledger_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER title_ledger_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.title_ledger FOR EACH STATEMENT EXECUTE FUNCTION public.reject_title_ledger_mutation();
+
+
+--
 -- Name: title_results title_results_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -10806,6 +11019,14 @@ ALTER TABLE ONLY public.account_identities
 
 ALTER TABLE ONLY public.account_merge_tickets
     ADD CONSTRAINT account_merge_tickets_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: account_merge_tickets account_merge_tickets_offered_to_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.account_merge_tickets
+    ADD CONSTRAINT account_merge_tickets_offered_to_account_id_fkey FOREIGN KEY (offered_to_account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
 
 
 --
@@ -11393,6 +11614,14 @@ ALTER TABLE ONLY public.notification_subscriptions
 
 
 --
+-- Name: notification_subscriptions notification_subscriptions_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_subscriptions
+    ADD CONSTRAINT notification_subscriptions_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
+
+
+--
 -- Name: notifications notifications_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11549,7 +11778,7 @@ ALTER TABLE ONLY public.record_drift
 --
 
 ALTER TABLE ONLY public.record_drift
-    ADD CONSTRAINT record_drift_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_drift_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 
 
 --
@@ -11557,7 +11786,7 @@ ALTER TABLE ONLY public.record_drift
 --
 
 ALTER TABLE ONLY public.record_members
-    ADD CONSTRAINT record_members_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_members_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 
 
 --
@@ -11565,7 +11794,7 @@ ALTER TABLE ONLY public.record_members
 --
 
 ALTER TABLE ONLY public.record_recompute_queue
-    ADD CONSTRAINT record_recompute_queue_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_recompute_queue_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 
 
 --
@@ -11997,7 +12226,7 @@ ALTER TABLE ONLY public.title_definitions
 --
 
 ALTER TABLE ONLY public.title_definitions
-    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE RESTRICT;
+    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE RESTRICT;
 
 
 --
@@ -12029,7 +12258,7 @@ ALTER TABLE ONLY public.title_holder_history
 --
 
 ALTER TABLE ONLY public.title_holder_history
-    ADD CONSTRAINT title_holder_history_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT title_holder_history_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 
 
 --
@@ -12046,6 +12275,30 @@ ALTER TABLE ONLY public.title_holders
 
 ALTER TABLE ONLY public.title_holders
     ADD CONSTRAINT title_holders_result_id_fkey FOREIGN KEY (result_id) REFERENCES public.title_results(id) ON DELETE CASCADE;
+
+
+--
+-- Name: title_ledger title_ledger_definition_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.title_ledger
+    ADD CONSTRAINT title_ledger_definition_id_fkey FOREIGN KEY (definition_id) REFERENCES public.title_definitions(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: title_ledger title_ledger_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.title_ledger
+    ADD CONSTRAINT title_ledger_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.record_computation_runs(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: title_ledger title_ledger_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.title_ledger
+    ADD CONSTRAINT title_ledger_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE RESTRICT;
 
 
 --
@@ -12069,7 +12322,7 @@ ALTER TABLE ONLY public.title_results
 --
 
 ALTER TABLE ONLY public.title_results
-    ADD CONSTRAINT title_results_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT title_results_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 
 
 --

@@ -1,7 +1,7 @@
 CREATE TABLE public.record_drift (
     id bigint NOT NULL,
     run_id bigint NOT NULL,
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     detected_at timestamp with time zone DEFAULT now() NOT NULL,
     published jsonb NOT NULL,
     computed jsonb NOT NULL
@@ -24,5 +24,5 @@ ALTER TABLE ONLY public.record_drift
     ADD CONSTRAINT record_drift_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.record_computation_runs(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.record_drift
-    ADD CONSTRAINT record_drift_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_drift_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 

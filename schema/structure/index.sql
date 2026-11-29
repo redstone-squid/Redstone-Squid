@@ -41,6 +41,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/reject_build_history_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_door_range_snapshot_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_submission_finalization_input_update.sql
+\ir public/TRIGGER_FUNCTIONS/reject_title_ledger_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reserve_tag_slug.sql
 \ir public/TABLES/work_activity.sql
 \ir public/FUNCTIONS/trace_work_activity.sql
@@ -65,6 +66,13 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/build_history_states_id_seq.sql
 \ir public/TABLES/build_image_mirrors.sql
 \ir public/TABLES/build_links.sql
+\ir public/TABLES/builds.sql
+\ir public/TABLES/media_artifact_objects.sql
+\ir public/TABLES/media_artifacts.sql
+\ir public/TABLES/media_uploads.sql
+\ir public/TABLES/submission_finalization_results.sql
+\ir public/TABLES/submission_receipt_media.sql
+\ir public/VIEWS/build_retained_image_previews.sql
 \ir public/TABLES/build_schematics.sql
 \ir public/SEQUENCES/build_schematics_id_seq.sql
 \ir public/TABLES/build_source_messages.sql
@@ -72,7 +80,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/build_tag_assignments.sql
 \ir public/TABLES/build_versions.sql
 \ir public/TABLES/build_vote_sessions.sql
-\ir public/TABLES/builds.sql
 \ir public/TABLES/catalogue_preferences.sql
 \ir public/TABLES/cli_device_enrollments.sql
 \ir public/TABLES/cli_devices.sql
@@ -87,6 +94,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/discord_sync_generation_seq.sql
 \ir public/TABLES/discord_sync_queue.sql
 \ir public/SEQUENCES/discord_sync_queue_id_seq.sql
+\ir public/TABLES/discord_title_preferences.sql
 \ir public/TABLES/domain_event_consumers.sql
 \ir public/TABLES/domain_event_deliveries.sql
 \ir public/TABLES/domain_events.sql
@@ -110,16 +118,14 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/guild_vote_emojis.sql
 \ir public/TABLES/guild_vote_role_weights.sql
 \ir public/TABLES/idempotency_requests.sql
+\ir public/TABLES/image_mirror_host_cooldowns.sql
 \ir public/TABLES/impersonated_edits.sql
 \ir public/TABLES/impersonation_sessions.sql
 \ir public/TABLES/impersonation_uses.sql
-\ir public/TABLES/media_artifact_objects.sql
 \ir public/TABLES/media_artifact_publications.sql
-\ir public/TABLES/media_artifacts.sql
 \ir public/SEQUENCES/media_artifacts_id_seq.sql
 \ir public/TABLES/media_draft_references.sql
 \ir public/TABLES/media_normalization_jobs.sql
-\ir public/TABLES/media_uploads.sql
 \ir public/TABLES/messages.sql
 \ir public/TABLES/minecraft_paper_installations.sql
 \ir public/TABLES/minecraft_player_challenges.sql
@@ -146,6 +152,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/permission_roles_id_seq.sql
 \ir public/TABLES/profile_clear_audit.sql
 \ir public/TABLES/public_account_redirects.sql
+\ir public/TABLES/published_record_categories.sql
 \ir public/TABLES/record_computation_runs.sql
 \ir public/SEQUENCES/record_computation_runs_id_seq.sql
 \ir public/TABLES/record_drift.sql
@@ -156,6 +163,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/record_recompute_queue_id_seq.sql
 \ir public/TABLES/record_settings.sql
 \ir public/TABLES/record_titles.sql
+\ir public/SEQUENCES/record_titles_id_seq.sql
 \ir public/TABLES/rules_revisions.sql
 \ir public/SEQUENCES/rules_revisions_id_seq.sql
 \ir public/TABLES/runtime_setting_changes.sql
@@ -192,9 +200,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/submission_drafts.sql
 \ir public/TABLES/submission_finalization_inputs.sql
 \ir public/TABLES/submission_finalization_jobs.sql
-\ir public/TABLES/submission_finalization_results.sql
 \ir public/TABLES/submission_inference_runs.sql
-\ir public/TABLES/submission_receipt_media.sql
 \ir public/TABLES/submission_revision_proposals.sql
 \ir public/TABLES/submission_schematic_sources.sql
 \ir public/TABLES/submission_supplied_attachments.sql
@@ -213,6 +219,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/title_holder_history.sql
 \ir public/SEQUENCES/title_holder_history_id_seq.sql
 \ir public/TABLES/title_holders.sql
+\ir public/TABLES/title_ledger.sql
+\ir public/SEQUENCES/title_ledger_id_seq.sql
 \ir public/TABLES/title_results.sql
 \ir public/SEQUENCES/title_results_id_seq.sql
 \ir public/TABLES/title_tied_builds.sql

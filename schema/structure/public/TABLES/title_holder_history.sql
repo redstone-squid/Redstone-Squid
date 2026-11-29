@@ -6,7 +6,7 @@ CREATE TABLE public.title_holder_history (
     held_from timestamp with time zone NOT NULL,
     held_until timestamp with time zone,
     metric_snapshot jsonb NOT NULL,
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     CONSTRAINT title_holder_history_interval_check CHECK (((held_until IS NULL) OR (held_until >= held_from)))
 );
 
@@ -41,5 +41,5 @@ ALTER TABLE ONLY public.title_holder_history
     ADD CONSTRAINT title_holder_history_predecessor_id_fkey FOREIGN KEY (predecessor_id) REFERENCES public.title_holder_history(id) ON DELETE SET NULL;
 
 ALTER TABLE ONLY public.title_holder_history
-    ADD CONSTRAINT title_holder_history_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT title_holder_history_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 

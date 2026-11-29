@@ -6,7 +6,7 @@ CREATE TABLE public.title_results (
     history_complete boolean DEFAULT true NOT NULL,
     computed_at timestamp with time zone DEFAULT now() NOT NULL,
     door_evidence jsonb,
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     fingerprint text NOT NULL,
     last_checked_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT title_results_door_evidence_check CHECK (((door_evidence IS NULL) OR (((jsonb_typeof(door_evidence) = 'object'::text) AND ((door_evidence -> 'schema_version'::text) = '1'::jsonb)) IS TRUE)))
@@ -41,5 +41,5 @@ ALTER TABLE ONLY public.title_results
     ADD CONSTRAINT title_results_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.record_computation_runs(id) ON DELETE RESTRICT;
 
 ALTER TABLE ONLY public.title_results
-    ADD CONSTRAINT title_results_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT title_results_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 

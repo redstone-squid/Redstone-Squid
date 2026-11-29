@@ -1,5 +1,5 @@
 CREATE TABLE public.record_members (
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     build_id bigint NOT NULL
 );
 
@@ -14,5 +14,5 @@ ALTER TABLE ONLY public.record_members
 CREATE INDEX record_members_build_idx ON public.record_members USING btree (build_id);
 
 ALTER TABLE ONLY public.record_members
-    ADD CONSTRAINT record_members_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_members_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
 

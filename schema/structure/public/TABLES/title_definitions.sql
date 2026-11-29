@@ -6,7 +6,7 @@ CREATE TABLE public.title_definitions (
     title text NOT NULL,
     subtitle text,
     title_diagnostics jsonb DEFAULT '[]'::jsonb NOT NULL,
-    title_id uuid NOT NULL,
+    title_id bigint NOT NULL,
     inline_name text NOT NULL,
     CONSTRAINT title_definitions_materialization_source_check CHECK ((materialization_source = ANY (ARRAY['eager'::text, 'seeded'::text, 'public_lookup'::text])))
 );
@@ -25,5 +25,5 @@ ALTER TABLE ONLY public.title_definitions
     ADD CONSTRAINT title_definitions_rules_revision_id_fkey FOREIGN KEY (rules_revision_id) REFERENCES public.rules_revisions(id) ON DELETE RESTRICT;
 
 ALTER TABLE ONLY public.title_definitions
-    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(public_id) ON DELETE RESTRICT;
+    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE RESTRICT;
 
