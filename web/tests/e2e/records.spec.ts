@@ -110,7 +110,7 @@ test("narrows records by kind, door size and version scope through links", async
 });
 
 test("narrows doors to a custom size range through the size panel", async ({ page }) => {
-  const hydration = Promise.withResolvers<void>();
+  const hydration = Promise.withResolvers<undefined>();
   await page.route("**/DoorSizeFilter.*.js", async (route) => {
     await hydration.promise;
     await route.continue();
@@ -118,7 +118,7 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   await page.goto("/records?tag=flush");
   const sizes = page.getByText(m.doorSizeMore("en"));
   await sizes.click();
-  hydration.resolve();
+  hydration.resolve(undefined);
   await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
   const panel = page.getByRole("form", { name: m.doorSizeAll("en") });
   await panel.getByRole("textbox", { name: m.doorSizeMinWidth("en") }).fill("6");
@@ -141,7 +141,20 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   await expect(page).toPassAxe();
 });
 
-test("picks door sizes from the grid with the device's pointer", async ({ page, isMobile }) => {
+test("picks a door size by tapping the grid", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Touch grids select one cell and leave dragging to page scrolling.");
+  await page.goto("/records");
+  await page.getByText(m.doorSizeMore("en")).click();
+  await page
+    .getByRole("link", {
+      name: m.doorSizeCell({ width: "5", height: "5", count: 1 }, "en"),
+    })
+    .tap();
+  await expect(page).toHaveURL("/records?min_width=5&max_width=5&min_height=5&max_height=5");
+});
+
+test("picks a range of door sizes by dragging across the grid", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Touch dragging scrolls the page.");
   await page.goto("/records");
   // The size filter hydrates when the browser is idle; until then a drag follows a link.
   const sizes = page.getByText(m.doorSizeMore("en"));
@@ -151,12 +164,6 @@ test("picks door sizes from the grid with the device's pointer", async ({ page, 
     page.getByRole("link", {
       name: m.doorSizeCell({ width: String(size), height: String(size), count: 1 }, "en"),
     });
-  if (isMobile) {
-    // The touch grid leaves dragging to page scrolling.
-    await cell(5).tap();
-    await expect(page).toHaveURL("/records?min_width=5&max_width=5&min_height=5&max_height=5");
-    return;
-  }
   await cell(5).hover();
   // End past 9×9, the top-right corner: a drag that overshoots the grid stops at its edge.
   const end = await cell(9).boundingBox();
