@@ -14,7 +14,7 @@ const pages = [
   { name: "chinese-home", route: "/zh-cn", profile: "desktop", budgets: [] },
   {
     name: "mobile-record",
-    route: "/zh-cn/records/11111111-1111-1111-1111-111111111111",
+    route: "/zh-cn/records/11-fastest-smallest-observerless-5-5-seamless-door-directional",
     profile: "mobile",
     budgets: [
       ["lcpMs", 1_500],
