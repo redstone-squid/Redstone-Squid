@@ -355,6 +355,7 @@ function session(request: Request): SessionSnapshot {
         : { id: "00000000-0000-4000-8000-000000000007", display_name: display, avatar_url: null },
     permissions: [],
     counts: { unread_notifications: 0, drafts: 0, drafts_needing_attention: 0, review_queue: null },
+    signed_in_at: display === null ? null : new Date().toISOString(),
   };
 }
 

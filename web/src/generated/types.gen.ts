@@ -229,6 +229,19 @@ export type BrowserProvider = {
 };
 
 /**
+ * BrowserSession
+ */
+export type BrowserSession = {
+    id: string;
+    current: boolean;
+    signed_in_at: string;
+    last_seen_at: string;
+    expires_at: string;
+    browser: string | null;
+    platform: string | null;
+};
+
+/**
  * BuildCategory
  *
  * The categories of the builds.
@@ -517,6 +530,19 @@ export type ChallengeCreateResponse = {
     verification_uri_complete: string;
     expires_at: string;
     polling_interval_seconds: number;
+};
+
+/**
+ * ChallengePreviewResponse
+ */
+export type ChallengePreviewResponse = {
+    java_uuid: string;
+    player_name: string | null;
+    owned: boolean;
+    origin: MinecraftClientOrigin;
+    server_label: string | null;
+    expires_at: string;
+    approved_at: string | null;
 };
 
 /**
@@ -1671,6 +1697,7 @@ export type IdentityDetail = {
     display_name: string | null;
     verified_at: string | null;
     is_public: boolean;
+    can_unlink: boolean;
 };
 
 /**
@@ -1816,18 +1843,6 @@ export type LinkAuthorization = {
 };
 
 /**
- * LinkedIdentityDetail
- */
-export type LinkedIdentityDetail = {
-    id: number;
-    display_name?: string | null;
-    is_public?: boolean;
-    provider: IdentityProvider;
-    subject: string;
-    verified_at: string | null;
-};
-
-/**
  * LiveDoorConfiguration
  */
 export type LiveDoorConfiguration = {
@@ -1951,6 +1966,32 @@ export type MinecraftIdentityRefresh = {
     retained_creator_names: Array<string>;
     contested_creator_name: string | null;
     pending_claim_id: number | null;
+};
+
+/**
+ * MinecraftLinkCodeRequest
+ */
+export type MinecraftLinkCodeRequest = {
+    code: string;
+};
+
+/**
+ * MinecraftLinkPreview
+ */
+export type MinecraftLinkPreview = {
+    minecraft_uuid: string;
+    ign: string;
+    reservation_token: string;
+    expires_at: string;
+};
+
+/**
+ * MinecraftLinkRequest
+ */
+export type MinecraftLinkRequest = {
+    code: string;
+    reservation_token: string;
+    privacy_notice_version: string;
 };
 
 /**
@@ -2271,6 +2312,16 @@ export type PageSquidApiV1SubmissionRecalculationsRecalculationProposalResponse 
  */
 export type PageSquidApiV1TagProposalsTagProposalDetail = {
     items: Array<TagProposalDetail>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
+ * Page[BrowserSession]
+ */
+export type PageSquidCoreAuthDomainSessionsBrowserSession = {
+    items: Array<BrowserSession>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -3862,6 +3913,7 @@ export type SessionSnapshot = {
     user: SessionUser | null;
     permissions: Array<string>;
     counts: SessionCounts;
+    signed_in_at: string | null;
 };
 
 /**
@@ -5461,7 +5513,7 @@ export type AccountIdentityVisibilitySetResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: LinkedIdentityDetail;
+    200: IdentityDetail;
 };
 
 export type AccountIdentityVisibilitySetResponse = AccountIdentityVisibilitySetResponses[keyof AccountIdentityVisibilitySetResponses];
@@ -5527,6 +5579,124 @@ export type AccountIdentityUnlinkResponses = {
 };
 
 export type AccountIdentityUnlinkResponse = AccountIdentityUnlinkResponses[keyof AccountIdentityUnlinkResponses];
+
+export type AccountMinecraftLinkPreviewData = {
+    body: MinecraftLinkCodeRequest;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/accounts/me/minecraft-link/preview';
+};
+
+export type AccountMinecraftLinkPreviewErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountMinecraftLinkPreviewError = AccountMinecraftLinkPreviewErrors[keyof AccountMinecraftLinkPreviewErrors];
+
+export type AccountMinecraftLinkPreviewResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: MinecraftLinkPreview;
+};
+
+export type AccountMinecraftLinkPreviewResponse = AccountMinecraftLinkPreviewResponses[keyof AccountMinecraftLinkPreviewResponses];
+
+export type AccountMinecraftLinkData = {
+    body: MinecraftLinkRequest;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/accounts/me/minecraft-link';
+};
+
+export type AccountMinecraftLinkErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountMinecraftLinkError = AccountMinecraftLinkErrors[keyof AccountMinecraftLinkErrors];
+
+export type AccountMinecraftLinkResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: MinecraftIdentityRefresh;
+};
+
+export type AccountMinecraftLinkResponse = AccountMinecraftLinkResponses[keyof AccountMinecraftLinkResponses];
 
 export type AccountMergeCodeCreateData = {
     body?: never;
@@ -5688,6 +5858,106 @@ export type AccountMergeCompleteResponses = {
 };
 
 export type AccountMergeCompleteResponse = AccountMergeCompleteResponses[keyof AccountMergeCompleteResponses];
+
+export type AccountMergeOfferPreviewData = {
+    body?: never;
+    path: {
+        absorbed_account_id: string;
+    };
+    query?: never;
+    url: '/v1/accounts/me/merge-offers/{absorbed_account_id}';
+};
+
+export type AccountMergeOfferPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountMergeOfferPreviewError = AccountMergeOfferPreviewErrors[keyof AccountMergeOfferPreviewErrors];
+
+export type AccountMergeOfferPreviewResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: MergePreviewDetail;
+};
+
+export type AccountMergeOfferPreviewResponse = AccountMergeOfferPreviewResponses[keyof AccountMergeOfferPreviewResponses];
+
+export type AccountMergeOfferCompleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        absorbed_account_id: string;
+    };
+    query?: never;
+    url: '/v1/accounts/me/merge-offers/{absorbed_account_id}';
+};
+
+export type AccountMergeOfferCompleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountMergeOfferCompleteError = AccountMergeOfferCompleteErrors[keyof AccountMergeOfferCompleteErrors];
+
+export type AccountMergeOfferCompleteResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: AccountMergeDetail;
+};
+
+export type AccountMergeOfferCompleteResponse = AccountMergeOfferCompleteResponses[keyof AccountMergeOfferCompleteResponses];
 
 export type AccountPublicGetData = {
     body?: never;
@@ -6239,6 +6509,173 @@ export type BrowserSessionRevokeResponses = {
 };
 
 export type BrowserSessionRevokeResponse = BrowserSessionRevokeResponses[keyof BrowserSessionRevokeResponses];
+
+export type BrowserSessionsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        sort?: ChronologicalSort;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+    };
+    url: '/v1/auth/sessions';
+};
+
+export type BrowserSessionsListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BrowserSessionsListError = BrowserSessionsListErrors[keyof BrowserSessionsListErrors];
+
+export type BrowserSessionsListResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidCoreAuthDomainSessionsBrowserSession;
+};
+
+export type BrowserSessionsListResponse = BrowserSessionsListResponses[keyof BrowserSessionsListResponses];
+
+export type BrowserSessionSignOutData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        session_id: string;
+    };
+    query?: never;
+    url: '/v1/auth/sessions/{session_id}';
+};
+
+export type BrowserSessionSignOutErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BrowserSessionSignOutError = BrowserSessionSignOutErrors[keyof BrowserSessionSignOutErrors];
+
+export type BrowserSessionSignOutResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: null;
+};
+
+export type BrowserSessionSignOutResponse = BrowserSessionSignOutResponses[keyof BrowserSessionSignOutResponses];
+
+export type BrowserSessionsSignOutOthersData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/auth/sessions/others';
+};
+
+export type BrowserSessionsSignOutOthersErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BrowserSessionsSignOutOthersError = BrowserSessionsSignOutOthersErrors[keyof BrowserSessionsSignOutOthersErrors];
+
+export type BrowserSessionsSignOutOthersResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type BrowserSessionsSignOutOthersResponse = BrowserSessionsSignOutOthersResponses[keyof BrowserSessionsSignOutOthersResponses];
 
 export type BrowserAuthorizationStartData = {
     body?: never;
@@ -8000,6 +8437,57 @@ export type FabricChallengeExchangeResponses = {
 };
 
 export type FabricChallengeExchangeResponse = FabricChallengeExchangeResponses[keyof FabricChallengeExchangeResponses];
+
+export type MinecraftChallengePreviewData = {
+    body?: never;
+    path?: never;
+    query: {
+        user_code: string;
+    };
+    url: '/v1/minecraft/auth/challenges/approval';
+};
+
+export type MinecraftChallengePreviewErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type MinecraftChallengePreviewError = MinecraftChallengePreviewErrors[keyof MinecraftChallengePreviewErrors];
+
+export type MinecraftChallengePreviewResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: ChallengePreviewResponse;
+};
+
+export type MinecraftChallengePreviewResponse = MinecraftChallengePreviewResponses[keyof MinecraftChallengePreviewResponses];
 
 export type MinecraftChallengeApproveData = {
     body: ChallengeApprovalRequest;
