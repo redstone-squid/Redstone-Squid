@@ -44,8 +44,17 @@ export default defineConfig({
           },
         ],
       },
-      // The offline page needs its styles and the logo in the header.
-      buildSW: { swSrc: "src/sw.ts", globPatterns: ["_astro/*.css", "_astro/favicon.*.svg"] },
+      // The offline page uses the shared catalogue shell.
+      buildSW: {
+        swSrc: "src/sw.ts",
+        globPatterns: [
+          "_astro/*.css",
+          "_astro/favicon.*.svg",
+          "_astro/CatalogueLayout.*.js",
+          "_astro/preload-helper.*.js",
+          "pagination-transition.js",
+        ],
+      },
     }),
   ],
   output: "server",

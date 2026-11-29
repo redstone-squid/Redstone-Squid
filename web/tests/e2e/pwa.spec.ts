@@ -23,7 +23,7 @@ test.describe("with a service worker", () => {
     context,
     page,
   }) => {
-    await page.goto("/zh-cn/records");
+    await page.goto("/zh-cn/about");
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });
