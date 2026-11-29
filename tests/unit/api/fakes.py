@@ -87,6 +87,7 @@ from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.application.range_snapshots import RangePublication
 from squid.core.records.domain import BuildKind
+from squid.core.review_queues import CatalogueReports
 from squid.core.schematics.application import SchematicService
 from squid.core.schematics.application.attachments import AttachmentListSort, PublicSchematicDownload, StoredSchematic
 from squid.core.schematics.application.commands import RenderRequest
@@ -886,6 +887,7 @@ def build_services(
     rejects unknown sources. Other services use the transport fakes above.
     """
     return ApiServices(
+        catalogue_reports=create_autospec(CatalogueReports, instance=True),
         catalogue_exports=create_autospec(CatalogueExports, instance=True),
         account_exports=create_autospec(AccountExports, instance=True),
         impersonation=create_autospec(ImpersonationService, instance=True),

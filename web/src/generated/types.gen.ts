@@ -2461,6 +2461,16 @@ export type PatternMatch = {
 };
 
 /**
+ * PendingReport
+ */
+export type PendingReport = {
+    id: number;
+    target: string;
+    target_id: number;
+    reason: string;
+};
+
+/**
  * PermissionDomainDetail
  */
 export type PermissionDomainDetail = {
@@ -2865,6 +2875,15 @@ export type PublishedDoorPoint = {
  * PublishedPointStatus
  */
 export type PublishedPointStatus = 'published' | 'not_published' | 'outside_query';
+
+/**
+ * QueueLinks
+ */
+export type QueueLinks = {
+    key: string;
+    pending_path: string | null;
+    submit_path: string | null;
+};
 
 /**
  * RangeAttempt
@@ -3354,6 +3373,15 @@ export type RendererCapabilities = {
 };
 
 /**
+ * ReportInput
+ */
+export type ReportInput = {
+    target: 'build' | 'record';
+    target_id: number;
+    reason: string;
+};
+
+/**
  * RequiredValue
  */
 export type RequiredValue = {
@@ -3373,6 +3401,16 @@ export type RequiredValue = {
  */
 export type RequiredValueParams = {
     expected: JsonValue2;
+};
+
+/**
+ * ReviewItem
+ */
+export type ReviewItem = {
+    id: string;
+    subject: string;
+    subject_id: string;
+    description?: string | null;
 };
 
 /**
@@ -11207,6 +11245,169 @@ export type RecordsDriftResponses = {
 };
 
 export type RecordsDriftResponse = RecordsDriftResponses[keyof RecordsDriftResponses];
+
+export type ReviewQueueItemsData = {
+    body?: never;
+    path: {
+        queue_key: string;
+    };
+    query?: {
+        offset?: number;
+        limit?: number;
+    };
+    url: '/v1/review-queues/{queue_key}/items';
+};
+
+export type ReviewQueueItemsErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type ReviewQueueItemsError = ReviewQueueItemsErrors[keyof ReviewQueueItemsErrors];
+
+export type ReviewQueueItemsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<ReviewItem>;
+};
+
+export type ReviewQueueItemsResponse = ReviewQueueItemsResponses[keyof ReviewQueueItemsResponses];
+
+export type ReviewQueueListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/review-queues';
+};
+
+export type ReviewQueueListErrors = {
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type ReviewQueueListError = ReviewQueueListErrors[keyof ReviewQueueListErrors];
+
+export type ReviewQueueListResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<QueueLinks>;
+};
+
+export type ReviewQueueListResponse = ReviewQueueListResponses[keyof ReviewQueueListResponses];
+
+export type CatalogueReportListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        after?: number;
+        limit?: number;
+    };
+    url: '/v1/review-queues/reports';
+};
+
+export type CatalogueReportListErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReportListError = CatalogueReportListErrors[keyof CatalogueReportListErrors];
+
+export type CatalogueReportListResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<PendingReport>;
+};
+
+export type CatalogueReportListResponse = CatalogueReportListResponses[keyof CatalogueReportListResponses];
+
+export type CatalogueReportSubmitData = {
+    body: ReportInput;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/review-queues/reports';
+};
+
+export type CatalogueReportSubmitErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReportSubmitError = CatalogueReportSubmitErrors[keyof CatalogueReportSubmitErrors];
+
+export type CatalogueReportSubmitResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: number;
+};
+
+export type CatalogueReportSubmitResponse = CatalogueReportSubmitResponses[keyof CatalogueReportSubmitResponses];
+
+export type CatalogueReportResolveData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        report_id: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/reports/{report_id}/resolve';
+};
+
+export type CatalogueReportResolveErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReportResolveError = CatalogueReportResolveErrors[keyof CatalogueReportResolveErrors];
+
+export type CatalogueReportResolveResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CatalogueReportResolveResponse = CatalogueReportResolveResponses[keyof CatalogueReportResolveResponses];
 
 export type BuildSchematicsListData = {
     body?: never;

@@ -17,6 +17,7 @@ from squid.api.v1.notifications import router as notifications_router
 from squid.api.v1.permissions import router as permissions_router
 from squid.api.v1.privacy import router as privacy_router
 from squid.api.v1.records import router as records_router
+from squid.api.v1.review_queues import router as review_queues_router
 from squid.api.v1.schematics import router as schematics_router
 from squid.api.v1.search import router as search_router
 from squid.api.v1.session import (
@@ -56,6 +57,7 @@ router = Router(
         notifications_router,
         permissions_router,
         records_router,
+        review_queues_router,
         schematics_router,
         search_router,
         settings_router,

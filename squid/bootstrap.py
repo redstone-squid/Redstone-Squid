@@ -127,6 +127,7 @@ from squid.core.records.application import (
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
+from squid.core.review_queues import CatalogueReports
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.schematics.bootstrap import create_schematic_service
 from squid.core.search.application import SearchEmbeddingService, SearchService
@@ -682,6 +683,9 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
         raise RuntimeError(msg)
     views = ViewerQueries(graph.uow_factory, graph.permissions)
     return ApiServices(
+        catalogue_reports=CatalogueReports(
+            db.async_session, graph.permissions, graph.build_queries, graph.public_records
+        ),
         catalogue_exports=CatalogueExports(
             partial(export_snapshot, db.async_session), graph.embedding_service, graph.permissions
         ),
