@@ -18,6 +18,14 @@ const build = await load(
     headers: cookie ? { Cookie: cookie } : {},
   }),
 );
+const api = Astro.locals.config.apiBaseUrl;
+const primary = build.schematics?.primary;
+const schematic = primary
+  ? {
+      url: new URL(primary.download_url, api).href,
+      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
+    }
+  : undefined;
 ---
 
 <CatalogueLayout
@@ -29,6 +37,7 @@ const build = await load(
     <BuildMedia
       slot="media"
       client:visible
+      {schematic}
       build={{
         media: build.media,
         catalogue_name: build.catalogue_name,

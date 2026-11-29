@@ -24,29 +24,24 @@
   import BuildMedia from "./BuildMedia.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
   import RecordRow from "./RecordRow.svelte";
-  import SchematicViewer from "./SchematicViewer.svelte";
   import {
     buildSize,
     buildVolume,
     categoryLabel,
     creditRoleLabel,
-    previewUrl,
+    galleryItem,
     timing,
   } from "./presentation";
 
   /**
    * A build's page: its media, headline timings and size, the records it holds and held,
-   * its specifications, credits, downloads, and the server that sponsors it. With
-   * `schematic`, the preview opens in the 3D viewer. Otherwise the page passes `media`, a
-   * hydrated `BuildMedia`, so only the gallery ships JavaScript. The edit form posts to `/drafts`.
+   * its specifications, credits, downloads, and the server that sponsors it. The page passes
+   * `media`, a hydrated `BuildMedia`, so only the gallery ships JavaScript. The edit form posts
+   * to `/drafts`.
    */
-  type Props = {
-    build: BuildDetail;
-    schematic?: { url: string; resourcePackUrl: string };
-    media?: Snippet;
-  };
-  let { build, schematic, media }: Props = $props();
-  const { first_line: title, second_line: subtitle } = $derived(build.catalogue_name.formal);
+  type Props = { build: BuildDetail; media?: Snippet };
+  let { build, media }: Props = $props();
+  const subtitle = $derived(build.catalogue_name.formal.second_line);
   const details = $derived(build.details);
   const timings = $derived.by(() => {
     const items = [
@@ -129,8 +124,11 @@
   const downloads = $derived(
     [...build.links.world_downloads, ...build.links.schematics].flatMap(external),
   );
+  // Videos the gallery cannot play stay links.
   const videos = $derived(
-    build.media.filter((media) => media.kind === "video").flatMap((media) => external(media.url)),
+    build.media
+      .filter((media) => media.kind === "video" && galleryItem(media) === null)
+      .flatMap((media) => external(media.url)),
   );
   const fileName = (url: URL) => {
     const name = url.pathname.split("/").at(-1) ?? "";
@@ -182,14 +180,7 @@
   {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
   <Layout pattern="grid" min="card-wide" gap="xl" class="@container">
     <div class="min-w-0">
-      {#if schematic}
-        <SchematicViewer
-          {title}
-          schematicUrl={schematic.url}
-          previewUrl={previewUrl(build.preview)}
-          resourcePackUrl={schematic.resourcePackUrl}
-        />
-      {:else if media}
+      {#if media}
         {@render media()}
       {:else}
         <BuildMedia {build} />

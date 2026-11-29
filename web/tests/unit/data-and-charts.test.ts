@@ -1,5 +1,7 @@
+import Box from "@lucide/svelte/icons/box";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
+import { createRawSnippet } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import DistributionBar from "@/ui/chart/DistributionBar.svelte";
 import RangeChart from "@/ui/chart/RangeChart.svelte";
@@ -314,11 +316,13 @@ describe("Gallery", () => {
     position: (current: number, total: number) => `${current} of ${total}`,
   };
 
+  // jsdom ignores the CSS that hides a loaded thumbnail's fallback label, which repeats its
+  // alt text, so thumbnail names are matched by prefix.
   // Paging the lightbox needs real layout, so tests/e2e/builds.spec.ts covers it.
   it("switches the viewer from a thumbnail link and points the full-size link at it", async () => {
     const user = userEvent.setup();
     render(Gallery, { items, labels });
-    const second = screen.getAllByRole("link", { name: "Image b" })[0];
+    const second = screen.getAllByRole("link", { name: /^Image b/ })[0];
     expect(second).toHaveAttribute("href", "/b.png");
     if (second !== undefined) await user.click(second);
     expect(second).toHaveAttribute("aria-current", "true");
@@ -333,15 +337,29 @@ describe("Gallery", () => {
       ),
       labels,
     });
-    await user.click(screen.getByRole("link", { name: "Image b" }));
+    await user.click(screen.getByRole("link", { name: /^Image b/ }));
     expect(screen.getByTitle("Image b")).toHaveAttribute("src", "/b.png");
     expect(screen.queryByRole("link", { name: labels.openItem })).toBeNull();
-    await user.click(screen.getByRole("link", { name: "Image c" }));
+    await user.click(screen.getByRole("link", { name: /^Image c/ }));
     await user.click(screen.getByRole("link", { name: labels.openItem }));
     const viewer = await screen.findByRole("dialog", { name: "2 of 2" });
     expect(within(viewer).getByText("2 of 2")).toBeVisible();
     expect(within(viewer).getByLabelText(labels.download)).toHaveAttribute("href", "/c.png");
     await user.click(within(viewer).getByRole("button", { name: labels.close }));
+  });
+
+  it("shows a custom item's own content, such as the schematic viewer", async () => {
+    const user = userEvent.setup();
+    const content = createRawSnippet(() => ({ render: () => "<p>3D view</p>" }));
+    render(Gallery, {
+      items: items.map((item, i) =>
+        i === 0 ? { ...item, kind: "custom" as const, content, icon: Box } : item,
+      ),
+      labels,
+    });
+    expect(screen.getByText("3D view")).toBeVisible();
+    await user.click(screen.getByRole("link", { name: /^Image b/ }));
+    expect(screen.queryByText("3D view")).toBeNull();
   });
 
   it("plays videos in native controls", () => {

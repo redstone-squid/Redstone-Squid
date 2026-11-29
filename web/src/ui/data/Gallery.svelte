@@ -1,31 +1,39 @@
 <script lang="ts">
+  import type { LucideIcon } from "@lucide/svelte";
   import Download from "@lucide/svelte/icons/download";
   import Maximize from "@lucide/svelte/icons/maximize-2";
+  import Play from "@lucide/svelte/icons/play";
   import "photoswipe/style.css";
   import type PhotoSwipe from "photoswipe";
-  import { mount } from "svelte";
+  import { mount, type Snippet } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
   import Image from "./Image.svelte";
 
   type Item = {
-    kind: "image" | "video" | "embed";
     src: string;
-    thumb: string;
+    thumb: string | null;
     width: number;
     height: number;
     alt: string;
     caption?: string;
-  };
+  } & (
+    | { kind: "image" }
+    | { kind: "video" }
+    | { kind: "embed" }
+    | { kind: "custom"; content: Snippet; icon: LucideIcon }
+  );
 
   /**
    * A main viewer over a strip of thumbnails. Images open in a full-screen lightbox that
    * zooms, pans, swipes, pages with arrow keys, and downloads the current image. Videos play in
-   * native controls and embeds, such as a schematic viewer, load in a frame titled by `alt`;
-   * the lightbox skips both.
+   * native controls, embeds such as a video player load in a frame titled by `alt`, and custom
+   * items render their `content`; the lightbox skips all three. Thumbnails of videos and embeds
+   * show a play mark, and custom ones their `icon`. Leaving an item unmounts it, which stops
+   * playback.
    *
    * Without JavaScript the first item shows and each thumbnail and the full-size button link to
-   * the file. Item sizes may be estimates: the lightbox corrects an image's shape once it loads.
+   * `src`. Item sizes may be estimates: the lightbox corrects an image's shape once it loads.
    */
   type Props = {
     items: Item[];
@@ -45,7 +53,7 @@
 
   let index = $state(0);
   const current = $derived(items[index] ?? items[0]);
-  const images = $derived(items.filter((item) => item.kind === "image"));
+  const images: Item[] = $derived(items.filter((item) => item.kind === "image"));
 
   // PhotoSwipe loads on first open, so pages that never open the lightbox don't download it.
   async function openLightbox(item: Item) {
@@ -53,7 +61,7 @@
     const pswp = new Lightbox({
       dataSource: images.map(({ src, thumb, width, height, alt }) => ({
         src,
-        msrc: thumb,
+        msrc: thumb ?? undefined,
         width,
         height,
         alt,
@@ -153,14 +161,18 @@
       aria-label={item.alt}
       class="aspect-video w-full rounded-md bg-surface-muted object-contain"
     ></video>
-  {:else}
+  {:else if item.kind === "embed"}
+    <!-- Players such as YouTube's refuse to load without the embedding page's origin. -->
     <iframe
       src={item.src}
       title={item.alt}
       loading="lazy"
-      referrerpolicy="no-referrer"
+      referrerpolicy="strict-origin-when-cross-origin"
+      allow="fullscreen; picture-in-picture; encrypted-media"
       class="aspect-video w-full rounded-md border border-line bg-surface-muted"
     ></iframe>
+  {:else}
+    {@render item.content()}
   {/if}
 {/snippet}
 
@@ -199,13 +211,14 @@
     </figure>
     {#if items.length > 1}
       <ul class="flex gap-2 overflow-x-auto pb-1">
-        {#each items as item, itemIndex (item.src)}
+        {#each items as item, itemIndex (itemIndex)}
+          {@const Mark = item.kind === "custom" ? item.icon : item.kind === "image" ? null : Play}
           <li class="shrink-0">
             <a
               href={item.src}
               aria-current={itemIndex === index ? "true" : undefined}
               class={cn(
-                "block w-24 overflow-hidden rounded-sm border-2 no-underline",
+                "relative block w-24 overflow-hidden rounded-sm border-2 no-underline",
                 itemIndex === index
                   ? "border-accent"
                   : "border-transparent hover:border-line-strong",
@@ -222,8 +235,16 @@
                 width={item.width}
                 height={item.height}
                 aspect="video"
-                fallbackLabel=""
+                fallbackLabel={item.alt}
+                fallback="icon"
               />
+              {#if Mark}
+                <span
+                  class="absolute right-1 bottom-1 grid size-6 place-items-center rounded-full bg-surface/90 text-fg"
+                >
+                  <Mark class="size-3.5" aria-hidden="true" />
+                </span>
+              {/if}
             </a>
           </li>
         {/each}

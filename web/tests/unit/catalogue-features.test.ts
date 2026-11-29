@@ -169,7 +169,7 @@ describe("catalogue", () => {
 });
 
 describe("build detail links", () => {
-  it("keeps only secure downloads and videos, using the host when a file has no name", () => {
+  it("keeps secure downloads and videos the gallery cannot play, naming files by host", () => {
     const { door } = buildDetailScenarios();
     render(BuildDetailPage, {
       build: {
@@ -183,7 +183,16 @@ describe("build detail links", () => {
           ],
           schematics: [],
         },
-        media: [{ kind: "video", url: "https://videos.example/movie" }],
+        media: [
+          { kind: "video", url: "https://videos.example/movie" },
+          { kind: "video", url: "https://media.example/raw.mkv", content_type: "video/x-matroska" },
+          { kind: "video", url: "https://media.example/clip.mp4", content_type: "video/mp4" },
+          {
+            kind: "video",
+            url: "https://youtu.be/8j1c4iGM3yI",
+            embed_url: "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI",
+          },
+        ],
         restrictions: { component_restrictions: ["No slime"] },
       },
     });
@@ -191,10 +200,11 @@ describe("build detail links", () => {
       "href",
       "https://downloads.example/",
     );
-    expect(screen.getByRole("link", { name: m.buildVideo() })).toHaveAttribute(
-      "href",
-      "https://videos.example/movie",
-    );
+    expect(
+      within(screen.getByRole("region", { name: m.buildDownloads() }))
+        .getAllByRole("link", { name: m.buildVideo() })
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["https://videos.example/movie", "https://media.example/raw.mkv"]);
     expect(screen.queryByText("insecure.zip")).toBeNull();
     expect(screen.getByRole("link", { name: m.buildOriginalMessage() })).toHaveAttribute(
       "href",

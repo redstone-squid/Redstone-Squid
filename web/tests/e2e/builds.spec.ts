@@ -24,6 +24,31 @@ test("pages through a build's images in the lightbox instead of leaving for the 
   await expect(page).toHaveURL(/\/builds\/1$/);
 });
 
+// Build 2 in tests/fixtures/api.ts has a schematic, its render, and a YouTube link.
+test("leads a build's gallery with its schematic and plays YouTube links in place", async ({
+  page,
+}) => {
+  await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ body: "" }));
+  await page.goto("/builds/2");
+  const open3d = page.getByRole("button", { name: m.schematicViewerOpen("en") });
+  await open3d.scrollIntoViewIfNeeded();
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  await expect(open3d).toBeVisible();
+
+  // The render is the viewer's own preview, so the strip holds only the viewer and the video.
+  const strip = page
+    .getByRole("list")
+    .filter({ has: page.getByRole("link", { name: m.buildVideo("en") }) });
+  await expect(strip.getByRole("listitem")).toHaveCount(2);
+  await strip.getByRole("link", { name: m.buildVideo("en") }).click();
+  await expect(page.getByTitle(m.buildVideo("en"))).toHaveAttribute(
+    "src",
+    "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI",
+  );
+  const downloads = page.getByRole("region", { name: m.buildDownloads("en") });
+  await expect(downloads.getByRole("link", { name: m.buildVideo("en") })).toHaveCount(0);
+});
+
 test("links a build to the Discord message it was submitted from", async ({ page }) => {
   await page.goto("/builds/1");
   await expect(page.getByRole("link", { name: m.buildOriginalMessage("en") })).toHaveAttribute(

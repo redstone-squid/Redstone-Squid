@@ -10,6 +10,7 @@ import type {
   BuildsListResponse,
   RecordsListResponse,
   BuildSchematicsListResponse,
+  SchematicSummary,
   ProblemDetail,
   RecordView,
   PublicRecordSummary,
@@ -138,6 +139,42 @@ const detail: BuildDetail = {
     world_downloads: ["https://downloads.example.org/copper-bolt.zip"],
     schematics: ["https://downloads.example.org/copper-bolt.litematic"],
   },
+};
+
+const schematic = {
+  id: 8,
+  primary: true,
+  format: "litematic",
+  byte_size: 12544,
+  dimensions: { width: 9, height: 7, depth: 4 },
+  allocated_dimensions: { width: 9, height: 7, depth: 4 },
+  block_count: 184,
+  bounding_volume: 252,
+  entity_count: 0,
+  palette_size: 12,
+  source_data_version: 3955,
+  analyzer_version: "nucleation-0.11.0",
+  analysis_schema_version: 1,
+  license: "cc_by_4_0",
+  license_url: "https://creativecommons.org/licenses/by/4.0/",
+  download_url: "/v1/builds/1/schematics/8/content",
+  attached_at: "2026-08-01T00:00:00Z",
+  blocks: null,
+} satisfies SchematicSummary;
+
+// Build 2 opens on its schematic; its render is the preview the viewer already shows.
+const schematicDetail: BuildDetail = {
+  ...detail,
+  ...builds[1],
+  schematics: { count: 1, primary: schematic },
+  media: [
+    { kind: "render", url: "https://media.fixture.invalid/broken.png" },
+    {
+      kind: "video",
+      url: "https://youtu.be/8j1c4iGM3yI",
+      embed_url: "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI",
+    },
+  ],
 };
 
 const records = [
@@ -768,30 +805,10 @@ async function routeRequest(request: Request): Promise<Response> {
     } satisfies BuildSchematicsListResponse);
   }
   if (url.pathname === "/v1/builds/1") return json(detail satisfies BuildDetail);
+  if (url.pathname === "/v1/builds/2") return json(schematicDetail);
   if (url.pathname === "/v1/builds/1/schematics") {
     return json({
-      items: [
-        {
-          id: 8,
-          primary: true,
-          format: "litematic",
-          byte_size: 12544,
-          dimensions: { width: 9, height: 7, depth: 4 },
-          allocated_dimensions: { width: 9, height: 7, depth: 4 },
-          block_count: 184,
-          bounding_volume: 252,
-          entity_count: 0,
-          palette_size: 12,
-          source_data_version: 3955,
-          analyzer_version: "nucleation-0.11.0",
-          analysis_schema_version: 1,
-          license: "cc_by_4_0",
-          license_url: "https://creativecommons.org/licenses/by/4.0/",
-          download_url: "/v1/builds/1/schematics/8/content",
-          attached_at: "2026-08-01T00:00:00Z",
-          blocks: null,
-        },
-      ],
+      items: [schematic],
       total: 1,
       next: null,
       prev: null,
