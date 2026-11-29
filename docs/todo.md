@@ -49,6 +49,9 @@
 - [ ] Add moderation tooling for missing completion dates, timing evidence, volume evidence, and version support.
 - [x] Add a friendly category selector for `/records lookup` instead of requiring a canonical base key and numeric IDs.
   - Autocomplete completes the base key, and restrictions are picked by name while still submitting IDs.
+- [ ] Let record follows filter door sizes by range and shape, as listings do.
+  - Follows still store exact `door_sizes` such as `3x3`; migrate them to `DoorOpeningFilter` bounds.
+  - Decide how a range follow reads in its Discord filter summary.
 - [ ] Add integration tests for record recomputation triggers, queue retries, advisory locking, and atomic activation.
 
 ## Observability
