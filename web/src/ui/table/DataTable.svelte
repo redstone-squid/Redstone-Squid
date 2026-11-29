@@ -203,12 +203,13 @@
       </div>
     {/if}
     <!-- Keyboard users scroll the region, so it takes focus. -->
+    <!-- Anchor absolutely positioned content (such as sr-only labels) inside the scroll area. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       role="region"
       aria-labelledby={`${id}-caption`}
       tabindex="0"
-      class="@container min-w-0 overflow-x-auto rounded-md border border-line bg-surface"
+      class="@container relative min-w-0 overflow-x-auto rounded-md border border-line bg-surface"
     >
       <table
         class="w-full border-separate border-spacing-0 text-sm"

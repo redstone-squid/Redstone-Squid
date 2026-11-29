@@ -236,6 +236,15 @@ const recordDetail: RecordView = {
   holder_builds: [builds[0]],
   holder_media: detail.media,
 };
+const fastestDoorRecord: RecordView = {
+  ...recordDetail,
+  result_id: 14,
+  definition_id: 6,
+  record_id: 44,
+  catalogue_name: fixtureName("Fastest 5×5 seamless door"),
+  criterion: "fastest",
+  metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
+};
 const expandableRecord: RecordView = {
   ...records[0],
   result_id: 13,
@@ -361,7 +370,22 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
           category_key: door.category_key,
           catalogue_name: fixtureName("5×5 seamless door", "Observerless Directional"),
           changed_at: frozenDate,
-          records: [cell(door)],
+          records: [
+            cell(fastestDoorRecord),
+            cell({
+              ...door,
+              holder_build_ids: [...door.holder_build_ids, builds[1].id],
+              holders: [
+                ...door.holders,
+                {
+                  build_id: builds[1].id,
+                  catalogue_name: builds[1].catalogue_name,
+                  creators: builds[1].creators,
+                  preview: null,
+                },
+              ],
+            }),
+          ],
         };
   const matching = kind === "door" && !allowsFiveByFive(url.searchParams) ? [] : [category];
   const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
@@ -842,6 +866,7 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
     return json(recordDetail satisfies RecordView);
   if (url.pathname === `/v1/records/${expandableRecord.record_id}`) return json(expandableRecord);
+  if (url.pathname === `/v1/records/${fastestDoorRecord.record_id}`) return json(fastestDoorRecord);
   if (/^\/v1\/records\/\d+$/.test(url.pathname)) return problem(request, 404, "not_found");
 
   if (url.pathname === "/v1/search/suggest") {

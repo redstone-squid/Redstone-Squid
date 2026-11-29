@@ -87,6 +87,25 @@ test("lists record categories with a cell per criterion", async ({ page }) => {
   await expect(page).toHaveURL(/\/records\/11-fastest-smallest/);
 });
 
+test("keeps tied-holder labels within the scrolling table on narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/records");
+  const region = page.getByRole("region", { name: m.recordsTitle("en") });
+  await expect(
+    region.getByText(m.recordOtherHolders({ count: 1 }, "en"), { exact: true }),
+  ).toBeAttached();
+  expect(
+    await region.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
+});
+
 // Fetched rather than visited: browsers log a 404 document as a console error.
 test("answers 404 past the last page and links back to it", async ({ request }) => {
   const response = await request.get("/records?kind=extender&page=3");
