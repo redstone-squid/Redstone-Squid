@@ -8,7 +8,7 @@ from typing import override
 
 import anyio
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
@@ -28,6 +28,7 @@ from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build, BuildLink, DoorBuild, ExtenderBuild
 from squid.core.errors import DataIntegrityError
 from squid.core.events.models import DomainEvent
+from squid.core.media.models import BuildImageMirror
 from squid.core.minecraft_auth.domain.models import MinecraftClientOrigin
 from squid.core.minecraft_auth.models import PaperInstallation, PlayerAuthorizationChallenge, PlayerGrant
 from squid.core.notifications.domain import NotificationKind
@@ -236,6 +237,13 @@ async def test_public_summaries_select_only_allowlisted_fields_and_preserve_requ
     assert pending.id is not None
 
     async with migrated_session_factory() as session:
+        await session.execute(
+            insert(BuildImageMirror).values(
+                build_id=confirmed.id,
+                url="https://cdn.example.test/render.png",
+                thumbnail_url="https://cdn.example.test/square.webp",
+            )
+        )
         summaries = await PublicSummaryOnlyBuildRepository(lambda: session).get_public_summaries(
             [confirmed.id, pending.id, confirmed.id, 999_999]
         )
@@ -245,6 +253,7 @@ async def test_public_summaries_select_only_allowlisted_fields_and_preserve_requ
     assert summaries[0].author_name == "Public prototype"
     assert summaries[0].preview is not None
     assert summaries[0].preview.url == "https://cdn.example.test/render.png"
+    assert summaries[0].preview.thumbnail_url == "https://cdn.example.test/square.webp"
 
 
 async def _claim_submission(
