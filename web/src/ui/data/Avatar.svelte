@@ -1,3 +1,8 @@
+<script module lang="ts">
+  // eslint-disable-next-line no-restricted-globals -- Segment user names into graphemes for display.
+  const graphemes = new Intl.Segmenter();
+</script>
+
 <script lang="ts">
   import { cn } from "@/ui/cn";
   import { hideWhenBroken } from "./hide-when-broken";
@@ -17,15 +22,12 @@
   let { src = null, name, alt = "", size = "md", class: className }: Props = $props();
   const sizes = { sm: "size-6 text-xs", md: "size-10 text-sm", lg: "size-20 text-2xl" };
   const pixels = { sm: 24, md: 40, lg: 80 };
-  // Latin names give two initials; a CJK name's first character already identifies it.
   const initials = $derived(
     name
       .trim()
       .split(/\s+/)
       .slice(0, 2)
-      .map((word) => Array.from(word)[0] ?? "")
-      .join("")
-      .toUpperCase(),
+      .map((word) => graphemes.segment(word).containing(0)?.segment.toUpperCase() ?? ""),
   );
 </script>
 
@@ -38,7 +40,15 @@
   role={alt === "" ? undefined : "img"}
   aria-label={alt === "" ? undefined : alt}
 >
-  <span aria-hidden="true">{initials}</span>
+  <!-- Center each flex line independently and show only the first line. -->
+  <span
+    aria-hidden="true"
+    class="absolute inset-x-0 flex h-lh flex-wrap content-start justify-center overflow-hidden"
+  >
+    {#each initials as initial, index (index)}
+      <span class="shrink-0 whitespace-nowrap">{initial}</span>
+    {/each}
+  </span>
   {#if src !== null}
     <img
       {src}

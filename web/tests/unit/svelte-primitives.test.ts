@@ -123,9 +123,9 @@ describe("images", () => {
   });
 
   it("falls back to initials and is decorative unless given alt text", async () => {
-    render(Avatar, { name: "Space Builder", src: "/broken.png" });
+    render(Avatar, { name: "Space 👩🏽‍💻", src: "/broken.png" });
     render(Avatar, { name: "红石猫", alt: "红石猫" });
-    expect(screen.getByText("SB")).toBeInTheDocument();
+    expect(screen.getByText("👩🏽‍💻").parentElement).toHaveTextContent("S👩🏽‍💻");
     expect(screen.getByRole("img", { name: "红石猫" })).toHaveTextContent("红");
     const picture = document.querySelector("img[data-fallback]");
     if (!(picture instanceof HTMLImageElement)) throw new TypeError("Avatar rendered no image");
