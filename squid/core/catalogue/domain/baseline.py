@@ -4,7 +4,7 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, criterion_term
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, criterion_term
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +17,12 @@ class BaselineRestriction:
 
     def applies(self, kind: str) -> bool:
         return any(item.casefold() == kind.casefold() for item in self.kinds)
+
+    def render(self, title: FormattedTitle, *, present: bool, omit_criterion: bool = False) -> CatalogueName:
+        if present:
+            labels = {label.casefold() for label in (self.name, *self.aliases)}
+            return title.without_restriction(labels).render(omit_criterion=omit_criterion)
+        return title.render(opposite=self.opposite, omit_criterion=omit_criterion)
 
     def display(self, name: CatalogueName, *, present: bool, criterion: str = "") -> CatalogueName:
         """Adapt a stored heading whose restriction terms precede the miscellaneous terms."""

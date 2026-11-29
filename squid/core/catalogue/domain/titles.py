@@ -10,10 +10,12 @@ class, such as Fastest, before the category title.
 import re
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Final
+from typing import Final, TypedDict
 
+from squid.core.catalogue.domain.title_terms import TITLE_TERMS
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
+from squid_i18n import current_localization
 
 
 class TitleSection(StrEnum):
@@ -68,6 +70,29 @@ class TitleToken:
         if not self.source_value:
             object.__setattr__(self, "source_value", self.value)
 
+    def label(self) -> str:
+        if current_localization().locale in (None, "en"):
+            return self.value
+        # The record vocabulary imports the catalogue grammar during package initialization.
+        from squid.core.vocabulary import RECORD_CRITERIA, SEARCH_BUILD_KINDS
+
+        key = _key(self.value)
+        if self.section is TitleSection.CRITERION:
+            for criterion, label in RECORD_CRITERIA.items():
+                if criterion.value.replace("_", " ") == key:
+                    return label.resolve()
+        if self.section in {TitleSection.FIXED_NOUN, TitleSection.ORIENTATION}:
+            kind = "extender" if key == "piston extender" else key
+            if kind in SEARCH_BUILD_KINDS:
+                return SEARCH_BUILD_KINDS[kind].resolve()
+        if self.section is TitleSection.WIRING and (match := re.fullmatch(r"(\d+) (wide|high)", key)):
+            number = match[1]
+            if match[2] == "wide":
+                return tr(t"catalogue-title-wide = {number} wide").resolve()
+            return tr(t"catalogue-title-high = {number} high").resolve()
+        label = TITLE_TERMS.get(key)
+        return self.value if label is None else label.resolve()
+
 
 @dataclass(frozen=True, slots=True)
 class TitleDiagnostic:
@@ -115,6 +140,11 @@ def criterion_term(criterion: str) -> str:
     return criterion.replace("_", " ").title()
 
 
+class StoredTitleTerm(TypedDict):
+    section: str
+    value: str
+
+
 @dataclass(frozen=True, slots=True)
 class FormattedTitle:
     """The classified terms, formal wording and diagnostics of a formatted category."""
@@ -122,6 +152,61 @@ class FormattedTitle:
     title_tokens: tuple[TitleToken, ...]
     subtitle_tokens: tuple[TitleToken, ...]
     diagnostics: tuple[TitleDiagnostic, ...] = ()
+
+    def parts(self) -> list[StoredTitleTerm]:
+        return [{"section": t.section.value, "value": t.value} for t in (*self.title_tokens, *self.subtitle_tokens)]
+
+    @classmethod
+    def from_parts(cls, parts: list[StoredTitleTerm]) -> FormattedTitle:
+        heading = []
+        subtitle = []
+        for part in parts:
+            section = TitleSection(part["section"])
+            tokens = subtitle if section in {TitleSection.COMPONENT, TitleSection.MISCELLANEOUS} else heading
+            tokens.append(TitleToken(part["value"], section))
+        return cls(tuple(heading), tuple(subtitle))
+
+    def render(self, *, opposite: str = "", omit_criterion: bool = False) -> CatalogueName:
+        """Render the classified terms for the current reader."""
+        if current_localization().locale in (None, "en") and not opposite:
+            if omit_criterion:
+                category = tuple(t for t in self.title_tokens if t.section is not TitleSection.CRITERION)
+                return FormattedTitle(category, self.subtitle_tokens).catalogue_name
+            return self.catalogue_name
+        sections: dict[TitleSection, str] = {}
+        for token in (*self.title_tokens, *self.subtitle_tokens):
+            if omit_criterion and token.section is TitleSection.CRITERION:
+                continue
+            right = token.label()
+            left = sections.get(token.section)
+            sections[token.section] = tr(t"catalogue-title-join = {left} {right}").resolve() if left else right
+
+        criterion = sections.get(TitleSection.CRITERION, "")
+        wiring = sections.get(TitleSection.WIRING, "")
+        animated = sections.get(TitleSection.ANIMATED, "")
+        size = sections.get(TitleSection.SIZE, "")
+        length = sections.get(TitleSection.LENGTH, "")
+        pattern = sections.get(TitleSection.TYPE, "")
+        orientation = sections.get(TitleSection.ORIENTATION, "")
+        noun = sections.get(TitleSection.FIXED_NOUN, "")
+        orientation_prefix = orientation if noun else ""
+        noun = noun or orientation
+        category = (
+            tr(t"catalogue-title-formal = {wiring} {animated} {size} {orientation_prefix} {length} {pattern} {noun}")
+            .resolve()
+            .strip()
+        )
+        components = sections.get(TitleSection.COMPONENT, "")
+        misc = sections.get(TitleSection.MISCELLANEOUS, "")
+        notes = tr(t"catalogue-title-notes = ({misc})").resolve() if misc else ""
+        opposite = TitleToken(opposite, TitleSection.WIRING).label() if opposite else ""
+
+        def line(components: str, notes: str) -> str:
+            value = tr(t"catalogue-title-inline = {criterion} {opposite} {components} {category} {notes}").resolve()
+            return re.sub(" +", " ", value).strip()
+
+        second = tr(t"catalogue-title-subtitle = {components} {misc}").resolve().strip()
+        return CatalogueName(FormalHeading(line("", ""), second or None), line(components, notes))
 
     def without_restriction(self, labels: set[str]) -> FormattedTitle:
         sections = {TitleSection.WIRING, TitleSection.ANIMATED, TitleSection.COMPONENT, TitleSection.MISCELLANEOUS}

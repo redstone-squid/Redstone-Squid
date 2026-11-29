@@ -269,15 +269,13 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
         formatted = format_build_category(self)
         baseline = display_baseline.get()
         if baseline is None or not baseline.applies(self.category.value):
-            return formatted.catalogue_name
+            return formatted.render()
         assigned = any(tag.definition.id == baseline.id for tag in self.tags)
         labels = {label.casefold() for label in (baseline.name, *baseline.aliases)}
         present = assigned or any(
             label.casefold() in labels for values in self.restrictions.values() for label in (values or ())
         )
-        if present:
-            return formatted.without_restriction(labels).catalogue_name
-        return baseline.display(formatted.catalogue_name, present=False)
+        return baseline.render(formatted, present=present)
 
     def edit_values(self) -> dict[str, Any]:
         """Return comparable fields, replacing related objects with their display data."""

@@ -7204,7 +7204,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:176"
+      "squid/core/catalogue/domain/titles.py:261"
     ]
   },
   "catalogue-search-help": {
@@ -7226,13 +7226,1348 @@
       "squid/bot/catalogue/browse.py:641"
     ]
   },
+  "catalogue-term-always-on-lamp": {
+    "fingerprint": "38b0d5bac41b50c4adc18f8880277f5b3dbf76280341188c40af56813dee96a1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:6"
+    ]
+  },
+  "catalogue-term-asdjke": {
+    "fingerprint": "0b65b23163ac5a57891195ca1cd90a76f138f99ff35b55b59055cdc2cde2a3e6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:7"
+    ]
+  },
+  "catalogue-term-banana": {
+    "fingerprint": "477388d9738922850de89e7cf1934f2cefaa5e4e36870800919b295f8ce6477f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:8"
+    ]
+  },
+  "catalogue-term-bar": {
+    "fingerprint": "268c864409f7b5cd565d9f23db7ff614ff8ef31a5fd2745a1f09d8fe6506b6ab",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:9"
+    ]
+  },
+  "catalogue-term-carpet": {
+    "fingerprint": "1beb260ff641cc184e0ad769b4a27616e776d4fa553587208045e5389d760fea",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:10"
+    ]
+  },
+  "catalogue-term-cave": {
+    "fingerprint": "d6ebbcf6dadd0321e983f0a9bd81efd7b8cf68277d13b1ebfc3187c2c3ec87eb",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:11"
+    ]
+  },
+  "catalogue-term-ceiling-trapdoor": {
+    "fingerprint": "0fb5cf74bb3fb5e4a35b9bd4a3b63a044fbe65d8327c9ac65cb21031694f8e83",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:12"
+    ]
+  },
+  "catalogue-term-center-glass": {
+    "fingerprint": "7d3a9f8ce6a74eb0a8703245cd1568775bb9d13a0e4bab78b60402076f72a985",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:13"
+    ]
+  },
+  "catalogue-term-checkerboard": {
+    "fingerprint": "3a3542d6106a5b2732635be1e4a92fd7902832b7be65c9cee9c046d3faf6064d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:14"
+    ]
+  },
+  "catalogue-term-circle": {
+    "fingerprint": "3552785d49044425a69d77be2ca4ed673d93e49935922d23b97d60f3f098aa71",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:15"
+    ]
+  },
+  "catalogue-term-clean": {
+    "fingerprint": "0387087a521312cadd0e3c4850438756eb5a6b6dc18806b0a43e86ba10f29d2c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:16"
+    ]
+  },
+  "catalogue-term-contained": {
+    "fingerprint": "83b6f629a71dbd61c85f3f3df150120cd7cdba8f25b88f6226dd870de7f4ee01",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:17"
+    ]
+  },
+  "catalogue-term-contained-honey": {
+    "fingerprint": "608ed349b430d52f47352518ac996acc06874424f82df305de817d166c126e27",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:18"
+    ]
+  },
+  "catalogue-term-contained-honey-blocks": {
+    "fingerprint": "d1c79761f2b8a9074d493a9dedc28bdedad6252876687f86a245099c230bd76d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:19"
+    ]
+  },
+  "catalogue-term-contained-slime": {
+    "fingerprint": "5ac67cf6aac6280ab317d7e8d68c5eb1ce41909877681cbc7360060f90bf3787",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:20"
+    ]
+  },
+  "catalogue-term-contained-slime-blocks": {
+    "fingerprint": "e166bda9b7f428bed79564c211b8363b0f7619521eacb5afcdce819024ce43a7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:21"
+    ]
+  },
+  "catalogue-term-corner": {
+    "fingerprint": "c28fd6c3814a4e66de8f3b159d36677f396562287ae1d60f8f15c37ae051802e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:22"
+    ]
+  },
+  "catalogue-term-deluxe": {
+    "fingerprint": "d926d743ffa05f0891c87d966273810518fe58e24bba04b75aebbbeca231e544",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:23"
+    ]
+  },
+  "catalogue-term-dentless": {
+    "fingerprint": "f666018cfef9e6b8e75d4ab8f43134bd57db38f0ebbecb0ee20f4bc1ff7fd4fb",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:24"
+    ]
+  },
+  "catalogue-term-diamond": {
+    "fingerprint": "9dade234e8ae056d0aafa8ee09c4b17b975a9ff9d1844d7fd7102d0638b72fee",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:25"
+    ]
+  },
+  "catalogue-term-directional": {
+    "fingerprint": "85431b9fd9d91d892494b9414a4e148efc452fee3c5ba3eee5d3cdbbeb1535f5",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:26"
+    ]
+  },
+  "catalogue-term-directional-with-fixes": {
+    "fingerprint": "28071fd22f9e12cb4f30c7c60ede91345b6b4ea4c8b3a15a292457f634d32ff8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:27"
+    ]
+  },
+  "catalogue-term-door-unspecified": {
+    "fingerprint": "16b2cbbe5d45746e3e9d851e6573cba0e5656571095895504e6cac943d4fd442",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:28"
+    ]
+  },
+  "catalogue-term-downward": {
+    "fingerprint": "aa757e237303e6cff3512829e268c570fb89a919b626370f31e0816b38bb1801",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:29"
+    ]
+  },
+  "catalogue-term-dual-cave-corner": {
+    "fingerprint": "761c3303eb977d5ca1c67c4f5178dcfab5b663e694544dbf7c3075d1a0311571",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:30"
+    ]
+  },
+  "catalogue-term-dual-funnel": {
+    "fingerprint": "586cda528990854e94358c2a9741f837c453c6cfc2c27a93e87e5b25dddd60a0",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:31"
+    ]
+  },
+  "catalogue-term-dual-rail": {
+    "fingerprint": "d8a6b5a421af75e37778d94dcd11ace99ccc01f760f8b6aa68ff9a76b46fb4dd",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:32"
+    ]
+  },
+  "catalogue-term-expandable": {
+    "fingerprint": "da46c2bd4c92c3f0f4ca02a98e95031bedae127360aa2cdd36c43a10cc0bd267",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:33"
+    ]
+  },
+  "catalogue-term-finitely-expandable": {
+    "fingerprint": "25664a8a527227d89fd6fca79efd1b69909962dba4b0880fc69971e76b72b4f8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:34"
+    ]
+  },
+  "catalogue-term-floor-trapdoor": {
+    "fingerprint": "a84b56fa416f5b0c8768a21d15c86772f5e42c14858d5b1640236f947874a1f1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:35"
+    ]
+  },
+  "catalogue-term-flush": {
+    "fingerprint": "5971c8cb57bfcb0a71cd6eb2edb603804403f2cc46afa0da75bd5c95aec8a647",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:36"
+    ]
+  },
+  "catalogue-term-flush-layout": {
+    "fingerprint": "dfc91eac0cc0540af5da733cc2171b4a3e084c980150137cccb10a400c932208",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:37"
+    ]
+  },
+  "catalogue-term-full-ceiling-hipster": {
+    "fingerprint": "17a020394f7c7158ddd12d7bebe173fd0af512da82ec7352ae1b5985d73f7151",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:38"
+    ]
+  },
+  "catalogue-term-full-checkerboard": {
+    "fingerprint": "724ab4a37a68629ed0865a0baf912d16b35bccd75bd856711522574d22ab790a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:39"
+    ]
+  },
+  "catalogue-term-full-deluxe": {
+    "fingerprint": "06d0d9516497139bac10f83a7dad9278468ec846af839f12a906c63f51652a44",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:40"
+    ]
+  },
+  "catalogue-term-full-floor-hipster": {
+    "fingerprint": "162243fb4f0b898afed1f94157ee6051ec421fa5313c8fac129349298090a4ac",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:41"
+    ]
+  },
+  "catalogue-term-full-flush": {
+    "fingerprint": "dc4038547c96791f5ad6b4ab3c480cd032ae4dba3e30d7b59a8fc8ba27440eb2",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:42"
+    ]
+  },
+  "catalogue-term-full-lamp": {
+    "fingerprint": "e9973cb1aa2c4bf4be5364845564f7ca226f093a0eea6dae22285bd9419bf72e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:43"
+    ]
+  },
+  "catalogue-term-full-seamless": {
+    "fingerprint": "a5a87bc0ffa2a916ba6351f46a8f1ba27925ade08fb478ba55b0921805f0564c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:44"
+    ]
+  },
+  "catalogue-term-full-stargate": {
+    "fingerprint": "3a4a4848331f14006cf10e43192e1df666f50e89795f035551eb12ccb2f68c03",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:45"
+    ]
+  },
+  "catalogue-term-full-symmetrical": {
+    "fingerprint": "1855eed669910502a1c5fd38e56558ea14fd6305ed766188166f38b0da5e7576",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:46"
+    ]
+  },
+  "catalogue-term-full-sync": {
+    "fingerprint": "853289f1ba46c153222d82c69f67596e1250f23e12cf0ad3407da13202eaaa32",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:47"
+    ]
+  },
+  "catalogue-term-full-tileable": {
+    "fingerprint": "480d62da4d27873b9d3fdf658f8c9e4df2d0d9cd4a5a0a5095f8ad4c6e456656",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:48"
+    ]
+  },
+  "catalogue-term-full-tnt": {
+    "fingerprint": "15f5054cd7e8f2f0da1e2f8d210a24b1c9f15322b0488cf28f6d53bc49bfbd0e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:49"
+    ]
+  },
+  "catalogue-term-full-trapdoor": {
+    "fingerprint": "2351f86e9431b69257017dc33a0638678ecf32d8d48d7389d6f144402479e717",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:50"
+    ]
+  },
+  "catalogue-term-full-wall-hipster": {
+    "fingerprint": "98a25b15b9682c0ae2f02034a2771a11e7a12ee30ad42af86e633639ad0caf1f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:51"
+    ]
+  },
+  "catalogue-term-funnel": {
+    "fingerprint": "8569c4a9049040a9cd6c63c239a84f85e9663d744a53e1f6ebb0d141d0370fe4",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:52"
+    ]
+  },
+  "catalogue-term-glass": {
+    "fingerprint": "4a0f5ff1a9df020842ed24eb2783be9d7c2e429720cbe9775382ca8d730de465",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:53"
+    ]
+  },
+  "catalogue-term-glass-stripe": {
+    "fingerprint": "8774a08ca2b209c1d4f1e50d7934966a2ec972bfceed1d8ec845b8851dafec44",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:54"
+    ]
+  },
+  "catalogue-term-gold-play-button": {
+    "fingerprint": "42df3ef1f66d0f83534e4a7d636b10209c3202fc84f4d41070d1e73d14669fcf",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:55"
+    ]
+  },
+  "catalogue-term-hidden-lamp": {
+    "fingerprint": "c207cfd69293eb423361d6b61ed9fd39b7340df0d8738eca4c76b4afb507b765",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:56"
+    ]
+  },
+  "catalogue-term-hidden-sand": {
+    "fingerprint": "667fa0fd033ba47d44d72fbf0e6a5e46b14bab26d3f4d2208dc6641e3f8d3871",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:57"
+    ]
+  },
+  "catalogue-term-hipster": {
+    "fingerprint": "9d822d76f90592abb1e09886a50fa0eec619448955adae915145b6c58cc7cb79",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:58"
+    ]
+  },
+  "catalogue-term-horizontal": {
+    "fingerprint": "bebb7d87a1e148a0ccbeb3a233254c3e172aed8f1d8bacd59fdc575920c7dd25",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:59"
+    ]
+  },
+  "catalogue-term-infinitely-expandable": {
+    "fingerprint": "74a23262ec52a54bab374a57e3b26c19bcd37364d0a1e8f1dd1bb0cb6a907fda",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:60"
+    ]
+  },
+  "catalogue-term-inverted-funnel": {
+    "fingerprint": "653a691feb3b0bf407b9de395c6fdf19543c17c8f12106241bec1e2908526e36",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:61"
+    ]
+  },
+  "catalogue-term-iris": {
+    "fingerprint": "ae817fcaf7624a128a149bbe3f63ee1bbf3c1cb2fc653b66221b02fc0c18090c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:62"
+    ]
+  },
+  "catalogue-term-lamp": {
+    "fingerprint": "0538004dee970253756742743f8e550b87fadd158f991d2dee867732a6331ca1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:63"
+    ]
+  },
+  "catalogue-term-locational": {
+    "fingerprint": "5d661b07158e176ab0baf252c9c734d6b82b92a099327f7491b61d2b91e6884f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:64"
+    ]
+  },
+  "catalogue-term-locational-with-fixes": {
+    "fingerprint": "fae890e79ab0a3f36cad9cb4113765e1d88bf4b37eeaea78728a37ba3352898b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:65"
+    ]
+  },
+  "catalogue-term-minor-dents-only": {
+    "fingerprint": "4408adad129ad9e4762d0185355a6a54f3074036633827e4d70bccb6a4e57461",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:66"
+    ]
+  },
+  "catalogue-term-no-clocks": {
+    "fingerprint": "fb38d06fd05ee3ae6bf41c390fab4c4d57c062494b0ef020311cd9ac5019d578",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:67"
+    ]
+  },
+  "catalogue-term-no-entities": {
+    "fingerprint": "3a2cf5126802b72e85a52416cc77f21721b96b3a6a39c8f05a6a335184c27736",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:68"
+    ]
+  },
+  "catalogue-term-no-flying-machines": {
+    "fingerprint": "35f92b01194f93d4d913cec3a64c1f47885a4dda625cf1928bea6e54a2cac5e5",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:69"
+    ]
+  },
+  "catalogue-term-no-gravity-blocks": {
+    "fingerprint": "c4e6afb5ccaee865c99b6c9d63e4d46536fdb6c98e106be39b714b41e867144e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:70"
+    ]
+  },
+  "catalogue-term-no-honey": {
+    "fingerprint": "cee867f5bbe796bce8f776081c85a0aeab4dbc2012af35f49ae2c9b2edfd2a32",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:71"
+    ]
+  },
+  "catalogue-term-no-honey-blocks": {
+    "fingerprint": "47178468a317b3eb284e1b9148888cf65d8c70b640517e5e96e2229fa3b8f3d8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:72"
+    ]
+  },
+  "catalogue-term-no-note-blocks": {
+    "fingerprint": "4b6295437c293120c0542721e5f9632bd8130c96222d8d162c8c757d4f5e3bba",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:73"
+    ]
+  },
+  "catalogue-term-no-observers": {
+    "fingerprint": "aff8c3e59509cc69c00b503f7a81b5a06b2c348a2435373598a592c6d28e9a55",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:74"
+    ]
+  },
+  "catalogue-term-no-slime": {
+    "fingerprint": "c9c81ddad2dde8c82d3fdca6399314a9b1f9b5ef0acef9a42c59bc3447c2b3c1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:75"
+    ]
+  },
+  "catalogue-term-no-slime-blocks": {
+    "fingerprint": "08ddc784eb71584315adb00b5c77ef75e055b31dbdc4711d4e4281fbd7ce4f4c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:76"
+    ]
+  },
+  "catalogue-term-no-sticky-pistons": {
+    "fingerprint": "b87078a015a8f653e5d1e262b512c1e2ec34b4301352b7070baf2d7cd236e8f6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:77"
+    ]
+  },
+  "catalogue-term-not-directional": {
+    "fingerprint": "d7506cc52c63e8fa2c4c58ebdae28ba41a7fef696eb9c2af78fcd65db3fbffdb",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:78"
+    ]
+  },
+  "catalogue-term-not-locational": {
+    "fingerprint": "49da9f5a542567f8642bb072dd69edd029c1d22c88583f0b1277e6ab744ebe2b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:79"
+    ]
+  },
+  "catalogue-term-observerless": {
+    "fingerprint": "90ba24b35433dab1464b31c2617c3ac61b709631c538c6174b0a3f3f9ee0fa50",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:80"
+    ]
+  },
+  "catalogue-term-onion": {
+    "fingerprint": "b655bf98dcd63b972dcdb9e134c8c734232e29b976aff1c1cdf4367664a133b3",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:81"
+    ]
+  },
+  "catalogue-term-only-wiring-gravity-blocks": {
+    "fingerprint": "793af334c2f9af1d993b1dddbbbac23a1264ed100e585f391db39e97d62d4fae",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:82"
+    ]
+  },
+  "catalogue-term-only-wiring-honey": {
+    "fingerprint": "cfb65a93e91d382da481b9b1d97d21e9d30582ab20f4a3c9c0e64b69de0c6072",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:83"
+    ]
+  },
+  "catalogue-term-only-wiring-honey-blocks": {
+    "fingerprint": "182788e3cac95dbfd8bafe7301e0dce2488f4f336f98a50ad390f63ac7ad3d83",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:84"
+    ]
+  },
+  "catalogue-term-only-wiring-slime": {
+    "fingerprint": "c935508c89d775b9223d6fff0fdd8b410e28f81187aaa398aa7b46684fdbbe03",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:85"
+    ]
+  },
+  "catalogue-term-only-wiring-slime-blocks": {
+    "fingerprint": "6d5abe8adeb5036465e0d86dad3188d64896e2ec15274b6823d41a97c85345eb",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:86"
+    ]
+  },
+  "catalogue-term-pitch": {
+    "fingerprint": "7e9ac79fc0245f83f7f94b3f5d8ed70f14badd2739741f774a327c4dcbeb2fba",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:87"
+    ]
+  },
+  "catalogue-term-quart-seamless": {
+    "fingerprint": "f76ef63a9bb00ea145539058ccf874bedacb38705c3db87c1b8f14330b06e72a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:88"
+    ]
+  },
+  "catalogue-term-rail": {
+    "fingerprint": "a7483c25db702d9a9c88d4a926336a476660212996bd637e9a44a13934fd8fa5",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:89"
+    ]
+  },
+  "catalogue-term-redstone-block-center": {
+    "fingerprint": "6a78612b25ba20258ebb01f2fbd549ed180fd3e0cf58fa01ecfcbe13755e8cea",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:90"
+    ]
+  },
+  "catalogue-term-redstone-block-only": {
+    "fingerprint": "e97006ecb8741e9596466bf7a4f34dde94dba5f67b40861958ffacdd84450910",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:91"
+    ]
+  },
+  "catalogue-term-regular": {
+    "fingerprint": "8ae227a639b29add47bf767b18ad3c693bf11fb5f60bf2f633379a80b0beb39c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:92"
+    ]
+  },
+  "catalogue-term-reversed-pitch": {
+    "fingerprint": "b5ff43a89645730c827f869cc21020c642868d5eb4e23944cd0d6390a23c00cf",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:93"
+    ]
+  },
+  "catalogue-term-right-triangle": {
+    "fingerprint": "a02ce209c1c9c5f5a48b9dce346cd1cb5b95902592bbc5de1846ee19e90bb210",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:94"
+    ]
+  },
+  "catalogue-term-sand": {
+    "fingerprint": "3e9c47dc06ac79c390166008853b78c23ca91bbc9f8023b56744fe40794374b5",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:95"
+    ]
+  },
+  "catalogue-term-scissor": {
+    "fingerprint": "601ca23f677f922fd76aac295c11ff0e3ba62199088b02bc83d39097406f9845",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:96"
+    ]
+  },
+  "catalogue-term-seamless": {
+    "fingerprint": "b3aed1cee0dddb6b259f01ad062d1f640bb7406261f1473b6e684fcc3f8428c0",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:97"
+    ]
+  },
+  "catalogue-term-semi-ceiling-hipster": {
+    "fingerprint": "28c94bc4a04e8b54bf2ae952906bb429b052fac0c10aab6d94d47e65e170e3f7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:98"
+    ]
+  },
+  "catalogue-term-semi-deluxe": {
+    "fingerprint": "0cd8ecae4966807b8a03214a16ddc507a370c5bbe4dc1c5bbd74dd65f0ddd305",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:99"
+    ]
+  },
+  "catalogue-term-semi-floor-hipster": {
+    "fingerprint": "dfc0d327be9eece76022102fec79b14a7ca07b0743f000e9d5e112812e758740",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:100"
+    ]
+  },
+  "catalogue-term-semi-flush": {
+    "fingerprint": "b16fdbc73a4caebc7facbaa58dca18e61a08d451d4366ca28f8d841d1bdb1c0d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:101"
+    ]
+  },
+  "catalogue-term-semi-seamless": {
+    "fingerprint": "5febd3a0b215d07c1dc390c1463fee465c32d30bf18e75c07eb8e38c813994c4",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:102"
+    ]
+  },
+  "catalogue-term-semi-sync": {
+    "fingerprint": "66e088455a2f0e5a562dd975e9e9dacf8a86b0217e942cfe92e57af363ba67dc",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:103"
+    ]
+  },
+  "catalogue-term-semi-tileable": {
+    "fingerprint": "eb8a778ee44abadf929c9725d37082a599060cc12580446059e6ad74648e95b6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:104"
+    ]
+  },
+  "catalogue-term-semi-tnt": {
+    "fingerprint": "a1f95f3b1356f1cd7eaa6fbaff4593cad5474d08ad81a06b3e18d57f2c4b565c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:105"
+    ]
+  },
+  "catalogue-term-semi-wall-hipster": {
+    "fingerprint": "9cc89b3e7bd7aad20830f412b5d31352b3f790083ab093f49c706aa91ff3a8b7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:106"
+    ]
+  },
+  "catalogue-term-shutter": {
+    "fingerprint": "8fd9d935d59e356a7ae1bac2d372442503c4198f09c1b850c05e178d992a1494",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:107"
+    ]
+  },
+  "catalogue-term-sissy-bar": {
+    "fingerprint": "9638dee37e9b2b874df6d9d037f738aebb330c4cb2c4efe56f84f37c3cc47daf",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:108"
+    ]
+  },
+  "catalogue-term-skydoor": {
+    "fingerprint": "636c3fe337b4c1f42676d541d97850eb1c4e201d5d7b0140019ce8c3598adf25",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:109"
+    ]
+  },
+  "catalogue-term-slimeful": {
+    "fingerprint": "4fa0498775bd30b8e5609226667829a081f39a777f20636f7fc7de387f748a59",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:110"
+    ]
+  },
+  "catalogue-term-slimeless": {
+    "fingerprint": "52928940b98e4bdf75aa9a867f522a1072accc537c6f393628310028680e107a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:111"
+    ]
+  },
+  "catalogue-term-spiral": {
+    "fingerprint": "bf603782bd425f64dd4c3aa6e1e13fef17ab0165966441f8150e9cae3212e7d1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:112"
+    ]
+  },
+  "catalogue-term-staircase": {
+    "fingerprint": "e0c93a077a28556a2ecc6d6879f332ad07e3941735a687ecb80150f12299ef84",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:113"
+    ]
+  },
+  "catalogue-term-stargate": {
+    "fingerprint": "8bac0d791c50eb399b83fa5e249be1d04ef1a5a0c727905bb7df69270bbd278e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:114"
+    ]
+  },
+  "catalogue-term-super-seamless": {
+    "fingerprint": "3953f797415d77f7f70f5e588b3a1fe22de2e7f72dea250a37dcc4f1c63beeae",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:115"
+    ]
+  },
+  "catalogue-term-super-sync": {
+    "fingerprint": "cf7cd334cff0070693f527a1905bbb8da6bd10d0d9a7720e33adf018e67e474f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:116"
+    ]
+  },
+  "catalogue-term-symmetrical": {
+    "fingerprint": "bdf88575d86edb3832b117e1512bcef6a098ea7bf231796a7427a7b06f94014c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:117"
+    ]
+  },
+  "catalogue-term-tileable": {
+    "fingerprint": "052e37dc0634980bae11ad2b61bfa5d16325f7afd30a331d55fd36d3ad8feaab",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:118"
+    ]
+  },
+  "catalogue-term-torch-and-dust-only": {
+    "fingerprint": "228701711a7765272b9d2403a9dc9bf47497cd4acfe4c480a31ff75705c23ba3",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:119"
+    ]
+  },
+  "catalogue-term-trapdoor": {
+    "fingerprint": "4b77bbb0081c00a318657d4671a41e1acafff5419f9bd6105c0891a480a51941",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:120"
+    ]
+  },
+  "catalogue-term-triangle": {
+    "fingerprint": "43a68625043e2fee067b4cbedfa3acece31b2dff186c9ddcac0ae189b3a6c766",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:121"
+    ]
+  },
+  "catalogue-term-unknown-direction": {
+    "fingerprint": "38b41c53c8f7e5fde603d8c3eb9c98869ce2ddc47e81c4fa89b71ae2d30e1433",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:122"
+    ]
+  },
+  "catalogue-term-up-to-date": {
+    "fingerprint": "c3d3c7850607dde31caf2fbce3247c20c7a8eab6ef8b8ffef87ca07f0fc17914",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:123"
+    ]
+  },
+  "catalogue-term-upward": {
+    "fingerprint": "0f0f6f99d05f14e33399ad76702cad71b02f1654a0cc3154b4f66b78a4781c42",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:124"
+    ]
+  },
+  "catalogue-term-variable": {
+    "fingerprint": "7df87ed907ff5d4aab4d0406a6551ecf1c852e94f5f3ff5b179f190b0217e118",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:125"
+    ]
+  },
+  "catalogue-term-vault": {
+    "fingerprint": "fc3c3f2ff0949c34bb7709384691279cafae39707db48074586d7e03c152fa8b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:126"
+    ]
+  },
+  "catalogue-term-vertical-bar": {
+    "fingerprint": "77816772462bea740fddc04074e11efb01991db88903de562f0cd0c94b40088e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:127"
+    ]
+  },
+  "catalogue-term-vertical-glass-stripe": {
+    "fingerprint": "882d4274316dfdb1f6eafe1eeb4465a7d0d4cd57c635cc3be4ac1960cbc7767c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:128"
+    ]
+  },
+  "catalogue-term-vertical-pitch": {
+    "fingerprint": "dfc8447d8d8a47f0310c139f0de3d4f5f6403671f8f3e97db0a0ae1938c00238",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:129"
+    ]
+  },
+  "catalogue-term-vortex": {
+    "fingerprint": "010a4cade08ba0b3c412eb8d04718aef10028f7914a38a04b7458d424241f4f6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:130"
+    ]
+  },
+  "catalogue-term-wall-trapdoor": {
+    "fingerprint": "fb3ea012341cd36904b7705f2728bbd6b13fe6e89e5cababce8690aa96db9953",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:131"
+    ]
+  },
+  "catalogue-term-weatherproof": {
+    "fingerprint": "89b800b53c22494f9c99e3f8dfc1dd69f67f183e03e6fa1a0b3bc8f559b8e89b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:132"
+    ]
+  },
+  "catalogue-term-windows": {
+    "fingerprint": "170fe8e18714312c4b3082e4db4cbb9270a2a03cf7b374836ab9d9dbbf4fc2c1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:133"
+    ]
+  },
+  "catalogue-term-zomba": {
+    "fingerprint": "965e31244b7a25c576152b71456d5ecc518f38eb52a09f69e4b4960f97cbd1da",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:134"
+    ]
+  },
+  "catalogue-term-zombi": {
+    "fingerprint": "479ff83f05c31020c3752874f2c714b07719ecc8ff2acf2dbb140c0291db6189",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/catalogue/domain/title_terms.py:135"
+    ]
+  },
+  "catalogue-title-formal": {
+    "fingerprint": "2a0565fc9841dda251ed2988beaac2c1d141e50b562537cf008cbf9bec511b48",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "wiring",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "animated",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "size",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "orientation_prefix",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "length",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "pattern",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "noun",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/catalogue/domain/titles.py:195"
+    ]
+  },
+  "catalogue-title-high": {
+    "fingerprint": "677f2170c4467b9026c1839aeba18f0c493ff1dd1a089d908b753f07a3f34e36",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "number",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/catalogue/domain/titles.py:92"
+    ]
+  },
+  "catalogue-title-inline": {
+    "fingerprint": "27434cc41d1762165a42a95d50c540bd86af2ad58c2ebb2f6bd4ae0fb93e28ee",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "criterion",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "opposite",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "components",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "category",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "notes",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/catalogue/domain/titles.py:205"
+    ]
+  },
+  "catalogue-title-join": {
+    "fingerprint": "c96e26ceebe77db0fc0edefaa27f7da7e91c75bb9c335af986b5d33f742a844e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "left",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "right",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/catalogue/domain/titles.py:182"
+    ]
+  },
+  "catalogue-title-notes": {
+    "fingerprint": "09cde9aa9bb0ab6e99fdac3b4b82b38204af24d15d95e1b7f10b62c77d257743",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "misc",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/catalogue/domain/titles.py:201"
+    ]
+  },
+  "catalogue-title-subtitle": {
+    "fingerprint": "bc7728e428eb299ca1fd24fee71ef867690c79ab1e1589f6c2abc16fe7e352ba",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "components",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "misc",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/catalogue/domain/titles.py:208"
+    ]
+  },
   "catalogue-title-token-blank": {
     "fingerprint": "dc2b9056aaa06b335e8095d842d4f245ed8b75c83529bab668122e451459cb55",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:66"
+      "squid/core/catalogue/domain/titles.py:68"
+    ]
+  },
+  "catalogue-title-wide": {
+    "fingerprint": "ca4dc9931c85d3ae0e5302e3f3ab049b103870a70bdc02209315e03d266addd6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "number",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/catalogue/domain/titles.py:91"
     ]
   },
   "claims-closed-uncredited": {
