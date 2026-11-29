@@ -74,8 +74,9 @@ const record = await load(
 Load in frontmatter before the response streams. Middleware renders API failures with their
 HTTP status and sends expired sessions to sign-in. Protected pages call `requireSession(Astro)`.
 Listings read their page with `readPageAddress` from `src/server/pagination.ts`, turn the
-API's `next` and `prev` anchors into links with `pageHref`, and pass those to the feature,
-which renders `Pagination`; mark pages after the first `noindex`.
+API's `next` and `prev` anchors into links with `pageHref`, or into numbered pages with
+`pageLinks` when the total is exact, and pass those to the feature, which renders
+`Pagination`; mark pages after the first `noindex`.
 
 For query-driven navigation, declare a `Route<State>` alongside the feature that owns its
 fields and bind it to the current URL with `route.at(url)`. Use `link` for a fresh
