@@ -7645,6 +7645,44 @@ export function creatorRecordsMore(args: { count: number }, locale: Locale = get
   }
 }
 
+/** Frequent collaborators */
+export function creatorCollaborators(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Frequent collaborators";
+    case "zh-CN":
+      return "常合作的创作者";
+    case "en-XA":
+      return "[" + "Ƒŕéǫûéñţ çöļļåƀöŕåţöŕš" + "·········]";
+  }
+}
+
+/** { $count -> [one] 1 shared build *[other] { $count } shared builds } */
+export function creatorSharedBuilds(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "1 shared build", other: formatNumber(locale, args.count) + " shared builds" },
+        "other",
+      );
+    case "zh-CN":
+      return "共同完成 " + formatNumber(locale, args.count) + " 个作品";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "1 šĥåŕéđ ƀûîļđ", other: formatNumber(locale, args.count) + " šĥåŕéđ ƀûîļđš" },
+          "other",
+        ) +
+        "······]"
+      );
+  }
+}
+
 /** Builds view */
 export function creatorView(locale: Locale = getLocale()): string {
   switch (locale) {

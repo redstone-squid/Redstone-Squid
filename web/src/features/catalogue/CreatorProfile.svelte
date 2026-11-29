@@ -39,7 +39,7 @@
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
   import { creatorRoute, type CreatorView } from "./creator-route";
-  import { categoryLabel, recordHref } from "./presentation";
+  import { categoryLabel, creatorHref, recordHref } from "./presentation";
 
   /**
    * A creator's page: who they are, the records they hold, and their builds. A hidden
@@ -215,7 +215,28 @@
     {#if stats !== null && (years.length > 0 || stats.records_ever > 0)}{@render activity(
         stats,
       )}{/if}
+    {#if stats !== null && stats.collaborators.length > 0}{@render collaborators(
+        stats.collaborators,
+      )}{/if}
   </Layout>
+{/snippet}
+
+{#snippet collaborators(people: CreatorStats["collaborators"])}
+  <Section title={m.creatorCollaborators()} surface>
+    <Layout as="ul" pattern="stack" gap="sm">
+      {#each people as person (person.account_id ?? person.name)}
+        <Layout as="li" pattern="cluster" gap="xs" wrap={false}>
+          <Avatar name={person.name} size="sm" />
+          <Layout pattern="stack" gap="none">
+            <Link href={creatorHref(person)} variant="standalone">{person.name}</Link>
+            <Text size="sm" tone="muted"
+              >{m.creatorSharedBuilds({ count: person.shared_builds })}</Text
+            >
+          </Layout>
+        </Layout>
+      {/each}
+    </Layout>
+  </Section>
 {/snippet}
 
 {#snippet about()}

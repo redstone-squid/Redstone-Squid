@@ -35,6 +35,18 @@ test("introduces a creator, then their records and builds", async ({ page }) => 
     records.getByRole("link", { name: /Fastest Smallest/ }).filter({ visible: true }),
   ).toHaveCount(8);
 
+  // Unlinked names open their credited-name page; linked people open their account.
+  const collaborators = main.getByRole("region", { name: m.creatorCollaborators("en") });
+  await expect(collaborators.getByRole("link", { name: "CircuitSage" })).toHaveAttribute(
+    "href",
+    "/creators/CircuitSage",
+  );
+  await expect(collaborators.getByRole("link", { name: "Copper Fan" })).toHaveAttribute(
+    "href",
+    "/accounts/00000000-0000-4000-8000-000000000010",
+  );
+  await expect(collaborators.getByText(m.creatorSharedBuilds({ count: 3 }, "en"))).toBeVisible();
+
   const activity = main.getByRole("region", { name: m.creatorActivity("en") });
   await expect(
     activity.getByText(m.creatorBusiestYearValue({ year: "2024", count: 5 }, "en")),

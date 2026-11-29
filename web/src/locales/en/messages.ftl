@@ -1345,6 +1345,11 @@ creator-records-more = { $count ->
     [one] Show 1 more record
    *[other] Show { $count } more records
 }
+creator-collaborators = Frequent collaborators
+creator-shared-builds = { $count ->
+    [one] 1 shared build
+   *[other] { $count } shared builds
+}
 creator-view = Builds view
 creator-view-cards = Cards
 creator-view-table = Table
