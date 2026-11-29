@@ -197,6 +197,19 @@ describe("navigation", () => {
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("link", { name: "Builds" })).toHaveAttribute("href", "/builds");
   });
+
+  it("renders a disabled tab as a link with nowhere to go", () => {
+    render(Tabs, {
+      label: "Records",
+      items: [
+        { label: "Smallest", href: "/records/1", current: true },
+        { label: "First", href: "/records/2", disabled: true },
+      ],
+    });
+    const disabled = screen.getByRole("link", { name: "First" });
+    expect(disabled).not.toHaveAttribute("href");
+    expect(disabled).toHaveAttribute("aria-disabled", "true");
+  });
 });
 
 describe("content and data", () => {

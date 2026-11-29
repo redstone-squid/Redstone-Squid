@@ -39,6 +39,7 @@
         { label: m.storyAll(), href: "#tabs", current: true, count: "312" },
         { label: m.navBuilds(), href: "#tabs-builds", count: "280" },
         { label: m.navRecords(), href: "#tabs-records", count: "32" },
+        { label: m.storyDoors(), href: "#tabs-doors", disabled: true },
       ]}
     />
   </Variant>

@@ -3,7 +3,13 @@
   import type { Snippet } from "svelte";
   import { cn } from "@/ui/cn";
 
-  type LinkTab = { label: string; href: string; current?: boolean; count?: string };
+  type LinkTab = {
+    label: string;
+    href: string;
+    current?: boolean;
+    count?: string;
+    disabled?: boolean;
+  };
   type PanelTab = { id: string; label: string; count?: string; disabled?: boolean };
 
   /**
@@ -11,6 +17,7 @@
    *
    * In `link` mode (the default) each tab is a link, for listings whose view lives in the URL,
    * such as search scopes; it works without JavaScript and Back returns to the previous view.
+   * A disabled link tab renders without an href, for a view that does not exist.
    *
    * `panel` mode switches in-page content that needs no URL, rendering `panel(tab)` for the
    * selected tab. Arrow keys move between tabs and select them. Without JavaScript only the
@@ -28,10 +35,10 @@
   }: Props & { value?: string } = $props();
 
   const tabClass = cn(
-    "flex min-h-control shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm font-semibold whitespace-nowrap text-fg-muted no-underline hover:text-fg",
+    "flex min-h-control shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm font-semibold whitespace-nowrap text-fg-muted no-underline hover:not-aria-disabled:text-fg",
     "current:border-accent current:forced-highlight current:text-fg",
     "aria-selected:border-accent aria-selected:forced-highlight aria-selected:text-fg",
-    "disabled:cursor-not-allowed disabled:opacity-60",
+    "disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
   );
 </script>
 
@@ -67,7 +74,9 @@
       {#each props.items as tab (tab.href)}
         <li class="shrink-0">
           <a
-            href={tab.href}
+            href={tab.disabled === true ? undefined : tab.href}
+            role={tab.disabled === true ? "link" : undefined}
+            aria-disabled={tab.disabled === true ? "true" : undefined}
             aria-current={tab.current === true ? "page" : undefined}
             class={tabClass}>{@render tabLabel(tab)}</a
           >
