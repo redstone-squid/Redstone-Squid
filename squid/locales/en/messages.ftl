@@ -2179,7 +2179,7 @@ catalogue-command-private = Only show the results to you, using your title prefe
 # squid/bot/submission/cog.py:166, squid/bot/submission/cog.py:87
 catalogue-command-private-name = private
 
-# squid/core/catalogue/domain/titles.py:269
+# squid/core/catalogue/domain/titles.py:319
 catalogue-piston-extender-length = Piston extender length must be positive.
 
 # squid/bot/catalogue/browse.py:818, squid/bot/catalogue/search/help.py:224
@@ -2596,28 +2596,28 @@ catalogue-term-zomba = Zomba
 # squid/core/catalogue/domain/title_terms.py:135
 catalogue-term-zombi = Zombi
 
-# squid/core/catalogue/domain/titles.py:194
+# squid/core/catalogue/domain/titles.py:240
 catalogue-title-formal = { $wiring } { $animated } { $size } { $orientation_prefix } { $length } { $pattern } { $noun }
 
-# squid/core/catalogue/domain/titles.py:92
+# squid/core/catalogue/domain/titles.py:96
 catalogue-title-high = { $number } high
 
-# squid/core/catalogue/domain/titles.py:204
+# squid/core/catalogue/domain/titles.py:250
 catalogue-title-inline = { $criterion } { $opposite } { $components } { $category } { $notes }
 
-# squid/core/catalogue/domain/titles.py:181
+# squid/core/catalogue/domain/titles.py:227
 catalogue-title-join = { $left } { $right }
 
-# squid/core/catalogue/domain/titles.py:200
+# squid/core/catalogue/domain/titles.py:246
 catalogue-title-notes = ({ $misc })
 
-# squid/core/catalogue/domain/titles.py:208
+# squid/core/catalogue/domain/titles.py:254
 catalogue-title-subtitle = { $components } { $misc }
 
-# squid/core/catalogue/domain/titles.py:68
+# squid/core/catalogue/domain/titles.py:70
 catalogue-title-token-blank = A title token cannot be blank.
 
-# squid/core/catalogue/domain/titles.py:91
+# squid/core/catalogue/domain/titles.py:95
 catalogue-title-wide = { $number } wide
 
 # squid/bot/accounts/claims.py:219
@@ -5727,7 +5727,7 @@ record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest
 # squid/bot/submission/cog.py:193
 record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:smallest.
 
-# squid/core/records/application/services.py:947, squid/core/records/application/services.py:978
+# squid/core/records/application/services.py:957, squid/core/records/application/services.py:988
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.
 
 # squid/bot/catalogue/records.py:418
@@ -5760,7 +5760,7 @@ records-exact-heading = Category without a record
 # squid/bot/catalogue/records.py:265
 records-exact-purpose = Create and compute a record category by its exact key, optionally narrowed by restrictions.
 
-# squid/core/records/application/services.py:991
+# squid/core/records/application/services.py:1001
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
 # squid/core/records/domain/models.py:158
@@ -5811,7 +5811,7 @@ records-no-titles-need-review = Every active record title uses known terms.
 # squid/core/records/application/published_points.py:75
 records-opening-width-invalid = Opening width must be a positive 32-bit integer.
 
-# squid/core/records/application/services.py:908
+# squid/core/records/application/services.py:918
 records-parameterized-record-restriction = Parameterized record restriction is missing a category value.
 
 # squid/bot/catalogue/records.py:394
@@ -5829,7 +5829,7 @@ records-record-category-not-found = Record category not found.
 # squid/core/records/errors.py:11
 records-record-not-found-title = Record not found
 
-# squid/core/records/application/services.py:1009
+# squid/core/records/application/services.py:1019
 records-records-not-supported = Records are not supported for { $kind_name }.
 
 # squid/bot/catalogue/records.py:422
