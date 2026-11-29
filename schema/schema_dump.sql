@@ -2819,6 +2819,47 @@ COMMENT ON TABLE public.catalogue_preferences IS 'Saved catalogue filters and so
 
 
 --
+-- Name: catalogue_reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.catalogue_reports (
+    id bigint NOT NULL,
+    target character varying(10) NOT NULL,
+    target_id bigint NOT NULL,
+    reason character varying(2000) NOT NULL,
+    reporter_id bigint,
+    reviewer_id bigint,
+    resolved boolean NOT NULL
+);
+
+
+--
+-- Name: TABLE catalogue_reports; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.catalogue_reports IS 'A reported catalogue inaccuracy, retained after review.';
+
+
+--
+-- Name: catalogue_reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.catalogue_reports_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: catalogue_reports_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.catalogue_reports_id_seq OWNED BY public.catalogue_reports.id;
+
+
+--
 -- Name: cli_device_enrollments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -7186,6 +7227,13 @@ ALTER TABLE ONLY public.builds ALTER COLUMN id SET DEFAULT nextval('public.submi
 
 
 --
+-- Name: catalogue_reports id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalogue_reports ALTER COLUMN id SET DEFAULT nextval('public.catalogue_reports_id_seq'::regclass);
+
+
+--
 -- Name: creator_alias_claims id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -7464,6 +7512,14 @@ ALTER TABLE ONLY public.builds
 
 ALTER TABLE ONLY public.catalogue_preferences
     ADD CONSTRAINT catalogue_preferences_pkey PRIMARY KEY (account_id, scope);
+
+
+--
+-- Name: catalogue_reports catalogue_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalogue_reports
+    ADD CONSTRAINT catalogue_reports_pkey PRIMARY KEY (id);
 
 
 --
@@ -9073,6 +9129,13 @@ CREATE INDEX builds_embedding_hnsw_idx ON public.builds USING hnsw (embedding pu
 --
 
 CREATE INDEX builds_submitter_idx ON public.builds USING btree (submitter_account_id);
+
+
+--
+-- Name: catalogue_reports_pending_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX catalogue_reports_pending_idx ON public.catalogue_reports USING btree (resolved, id);
 
 
 --
@@ -11332,6 +11395,22 @@ ALTER TABLE ONLY public.builds
 
 ALTER TABLE ONLY public.catalogue_preferences
     ADD CONSTRAINT catalogue_preferences_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: catalogue_reports catalogue_reports_reporter_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalogue_reports
+    ADD CONSTRAINT catalogue_reports_reporter_id_fkey FOREIGN KEY (reporter_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: catalogue_reports catalogue_reports_reviewer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalogue_reports
+    ADD CONSTRAINT catalogue_reports_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
 
 
 --
