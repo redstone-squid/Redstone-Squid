@@ -17283,8 +17283,8 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:941",
-      "squid/core/records/application/services.py:972"
+      "squid/core/records/application/services.py:949",
+      "squid/core/records/application/services.py:980"
     ]
   },
   "records-category-id": {
@@ -17408,7 +17408,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:985"
+      "squid/core/records/application/services.py:993"
     ]
   },
   "records-fixed-volume-positive": {
@@ -17632,7 +17632,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/application/services.py:902"
+      "squid/core/records/application/services.py:910"
     ]
   },
   "records-rebuild-summary": {
@@ -17715,7 +17715,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:1003"
+      "squid/core/records/application/services.py:1011"
     ]
   },
   "records-remove-restriction": {
