@@ -491,6 +491,7 @@ class _ServiceGraph:
                 self.minecraft_installations if self.config.minecraft_auth.sponsor_attribution_enabled else None
             ),
             inferred_capacity=self.config.submissions.inferred_draft_capacity,
+            compatibility_servers=self.config.submissions.compatibility_servers,
             max_schematic_bytes=self.config.schematics.max_upload_bytes,
         )
 

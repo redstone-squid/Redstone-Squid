@@ -224,7 +224,9 @@ async def test_general_patterns_survive_prefill_durable_payload_and_build(catego
         origin=SubmissionOrigin.DISCORD,
     )
     assert projected.unresolved == ()
-    answers = manifest.apply_defaults(category.value, projected.answers, origin=SubmissionOrigin.DISCORD)
+    answers = manifest.apply_defaults(
+        category.value, projected.answers | {"version_compatibility": "Java 26.1.2"}, origin=SubmissionOrigin.DISCORD
+    )
     snapshot = DraftSnapshot(DRAFT_ID, 1, manifest.schema_id, manifest.revision, category.value, answers=answers)
     normalized = normalize_submission(
         snapshot,

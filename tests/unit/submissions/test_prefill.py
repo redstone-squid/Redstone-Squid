@@ -55,7 +55,7 @@ def test_discord_drafts_do_not_keep_an_exported_version() -> None:
         origin=SubmissionOrigin.DISCORD,
     )
     assert "source_version" not in result.answers
-    assert result.answers["version_compatibility"] == "Java 1.21.0"
+    assert "version_compatibility" not in result.answers
 
 
 def test_compatibility_range_is_not_an_exact_source_version() -> None:
@@ -76,7 +76,7 @@ def test_compatibility_range_is_not_an_exact_source_version() -> None:
     assert "source_version" not in result.answers
     assert "opening_height" not in result.answers
     assert "door_orientation" not in result.answers
-    assert result.answers["version_compatibility"] == "1.20+"
+    assert "version_compatibility" not in result.answers
 
 
 def test_invalid_inferred_values_are_flagged_for_correction() -> None:

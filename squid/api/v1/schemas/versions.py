@@ -77,7 +77,7 @@ class VersionCorrectionRequest(BaseModel):
             patch=self.patch if "patch" in present and self.patch is not None else UNSET,
             data_version=self.data_version if "data_version" in present else UNSET,
             released_at=(
-                (Instant.from_stdlib(self.released_at) if self.released_at is not None else None)
+                (Instant(self.released_at) if self.released_at is not None else None)
                 if "released_at" in present
                 else UNSET
             ),

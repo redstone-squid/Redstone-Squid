@@ -5,12 +5,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from sqlalchemy import and_, case, false, func, null, select, text, true
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
-from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildCategory, BuildStatus, Credit
+from squid.core.builds.domain.compatibility import VersionCompatibility
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.models import PublicBuildPreview
 from squid.core.builds.models import (
@@ -20,6 +23,7 @@ from squid.core.builds.models import (
     BuildCredit,
     BuildSourceMessage,
     BuildVersion,
+    BuildVersionReport,
 )
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -47,7 +51,7 @@ class _CrossContextValues:
     credited_creator_accounts: Mapping[int, set[int]]
     submitter_discord_ids: Mapping[int, int]
     versions: Mapping[int, list[str]]
-    effective_versions: Mapping[int, list[str]]
+    compatibility: Mapping[int, list[VersionCompatibility]]
     source_messages: Mapping[int, list[MessageRef]]
     source_message_contents: Mapping[int, str | None]
 
@@ -248,14 +252,66 @@ class BuildLoader:
         ):
             versions[build_id].append(version.name)
 
-        effective_versions: dict[int, list[str]] = {build_id: [] for build_id in build_ids}
-        for build_id, version in await session.execute(
-            select(BuildCompatibleVersion.build_id, Version)
+        compatibility: dict[int, list[VersionCompatibility]] = defaultdict(list)
+        basis = aliased(Version)
+        for build_id, version, origin, source, at, name, server in await session.execute(
+            select(
+                BuildCompatibleVersion.build_id,
+                Version,
+                BuildCompatibleVersion.origin,
+                basis,
+                BuildVersionReport.reported_at,
+                AccountProfile.display_name,
+                BuildVersionReport.server_key,
+            )
             .join(Version, BuildCompatibleVersion.version_id == Version.id)
+            .join(basis, BuildCompatibleVersion.basis_version_id == basis.id)
+            .outerjoin(BuildVersionReport, BuildCompatibleVersion.report_id == BuildVersionReport.id)
+            .outerjoin(
+                AccountProfile,
+                (AccountProfile.account_id == BuildVersionReport.account_id) & AccountProfile.hidden.is_not(True),
+            )
             .where(BuildCompatibleVersion.build_id.in_(build_ids))
             .order_by(Version.edition, Version.major_version, Version.minor_version, Version.patch_number)
         ):
-            effective_versions[build_id].append(version.name)
+            compatibility[build_id].append(
+                VersionCompatibility(
+                    version.name, origin, source.name, at.to_stdlib() if at is not None else None, name, server
+                )
+            )
+
+        # Compatibility failures and server-only reports have no positive projection.
+        scope = case((BuildVersionReport.server_only, BuildVersionReport.server_key), else_=None)
+        latest = (
+            select(BuildVersionReport.id)
+            .ext(distinct_on(BuildVersionReport.build_id, BuildVersionReport.version_id, scope))
+            .where(BuildVersionReport.build_id.in_(build_ids))
+            .order_by(BuildVersionReport.build_id, BuildVersionReport.version_id, scope, BuildVersionReport.id.desc())
+        )
+        for report, version, name in await session.execute(
+            select(BuildVersionReport, Version, AccountProfile.display_name)
+            .join(Version, BuildVersionReport.version_id == Version.id)
+            .outerjoin(
+                AccountProfile,
+                (AccountProfile.account_id == BuildVersionReport.account_id) & AccountProfile.hidden.is_not(True),
+            )
+            .where(
+                BuildVersionReport.id.in_(latest),
+                (BuildVersionReport.outcome == "incompatible") | BuildVersionReport.server_only,
+            )
+            .order_by(Version.edition, Version.major_version, Version.minor_version, Version.patch_number)
+        ):
+            compatibility[report.build_id].append(
+                VersionCompatibility(
+                    version.name,
+                    report.outcome,
+                    None,
+                    report.reported_at.to_stdlib(),
+                    name,
+                    report.server_key,
+                    report.server_only,
+                )
+            )
 
         # Join source links to messages so the whole page needs one origin query.
         source_messages: dict[int, list[MessageRef]] = {build_id: [] for build_id in build_ids}
@@ -282,7 +338,7 @@ class BuildLoader:
             creator_accounts,
             submitter_discord_ids,
             versions,
-            effective_versions,
+            compatibility,
             source_messages,
             source_message_contents,
         )
@@ -314,7 +370,12 @@ class BuildLoader:
             if assignment.definition.semantic_kind is TagSemanticKind.PATTERN
         ]
         sql_build.versions = list(values.versions.get(sql_build.id, ()))
-        sql_build.effective_version_names = list(values.effective_versions.get(sql_build.id, ()))
+        sql_build.compatibility_evidence = tuple(values.compatibility.get(sql_build.id, ()))
+        sql_build.effective_version_names = [
+            item.version
+            for item in sql_build.compatibility_evidence
+            if item.origin != "incompatible" and not item.server_only
+        ]
         sql_build.patterns = patterns
         sql_build.wiring_placement_restrictions = [
             r.display_name for r in restrictions if r.restriction_type == "wiring-placement"

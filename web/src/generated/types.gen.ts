@@ -290,6 +290,7 @@ export type BuildDetail = {
     schematics?: BuildSchematicOverview | null;
     viewer?: BuildViewer | null;
     sponsor?: BuildSponsor | null;
+    compatibility_evidence?: Array<VersionCompatibility>;
 };
 
 /**
@@ -702,6 +703,14 @@ export type CliSessionExchangeRequest = {
  * Allowlisted field comparison operators.
  */
 export type ComparisonOperator = 'eq' | 'lt' | 'lte' | 'gt' | 'gte';
+
+/**
+ * CompatibilityReportRequest
+ */
+export type CompatibilityReportRequest = {
+    version: string;
+    compatible: boolean;
+};
 
 /**
  * ControlKind
@@ -4668,6 +4677,19 @@ export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_li
 export type ValueType = 'string' | 'integer';
 
 /**
+ * VersionCompatibility
+ */
+export type VersionCompatibility = {
+    version: string;
+    origin: string;
+    basis_version?: string | null;
+    reported_at?: string | null;
+    reported_by?: string | null;
+    server_key?: string | null;
+    server_only?: boolean;
+};
+
+/**
  * VersionCorrectionRequest
  */
 export type VersionCorrectionRequest = {
@@ -4676,6 +4698,8 @@ export type VersionCorrectionRequest = {
     minor?: number | null;
     patch?: number | null;
     data_version?: number | null;
+    released_at?: string | null;
+    breaks_compatibility?: boolean | null;
 };
 
 /**
@@ -4684,6 +4708,8 @@ export type VersionCorrectionRequest = {
 export type VersionCreateRequest = {
     version: string;
     edition?: 'Java' | 'Bedrock' | null;
+    released_at?: string | null;
+    breaks_compatibility?: boolean;
 };
 
 /**
@@ -4697,6 +4723,8 @@ export type VersionDetail = {
     patch: number;
     display_name: string;
     data_version: number | null;
+    released_at?: string | null;
+    breaks_compatibility?: boolean;
 };
 
 /**
@@ -7428,6 +7456,67 @@ export type BuildsListResponses = {
 };
 
 export type BuildsListResponse = BuildsListResponses[keyof BuildsListResponses];
+
+export type BuildsReportCompatibilityData = {
+    body: CompatibilityReportRequest;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/compatibility-reports';
+};
+
+export type BuildsReportCompatibilityErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsReportCompatibilityError = BuildsReportCompatibilityErrors[keyof BuildsReportCompatibilityErrors];
+
+export type BuildsReportCompatibilityResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type BuildsReportCompatibilityResponse = BuildsReportCompatibilityResponses[keyof BuildsReportCompatibilityResponses];
 
 export type CapabilitiesGetData = {
     body?: never;

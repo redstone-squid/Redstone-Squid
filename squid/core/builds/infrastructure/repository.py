@@ -53,7 +53,7 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.builds.domain.events import BuildEdited
-from squid.core.builds.errors import BuildRevisionMismatchError, InvalidBuildError
+from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError, InvalidBuildError
 from squid.core.builds.history import BuildEditActor, BuildEditContext, HistoryOperation
 from squid.core.builds.infrastructure.edit_scope import build_edit_scope
 from squid.core.builds.infrastructure.listing import filter_build_listing
@@ -218,6 +218,9 @@ class BuildRepository:
     async def get_for_update(self, build_id: int) -> Build | None:
         """Load a build and hold its row lock until the caller's transaction ends."""
         session = self._session()
+        await session.execute(
+            select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
+        )
         row = await session.scalar(
             select(Build).where(Build.id == build_id).options(*_mapper_load_options()).with_for_update(of=Build.id)
         )
@@ -631,6 +634,26 @@ class BuildRepository:
             await publish_domain_event(session, BuildEdited(build.id, build.revision))
         await session.execute(select(func.refresh_build_compatibility(build.id)))
 
+    async def report_compatibility(self, build_id: int, version: str, *, compatible: bool, account_id: int) -> None:
+        session = self._session()
+        await session.execute(
+            select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
+        )
+        present = await session.scalar(select(Build.id).where(Build.id == build_id).with_for_update())
+        if present is None:
+            raise BuildNotFoundError(build_id)
+        (release,) = await self._get_versions(session, [version])
+        session.add(
+            BuildVersionReport(
+                build_id=build_id,
+                version_id=release.id,
+                outcome="attested" if compatible else "incompatible",
+                account_id=account_id,
+            )
+        )
+        await session.flush()
+        await session.execute(select(func.refresh_build_compatibility(build_id)))
+
     async def change_category(self, current: Build, target: Build) -> int:
         """Replace a locked subtype in the active attributed build-edit transaction."""
         assert current.id == target.id and current.category is not target.category
@@ -718,16 +741,16 @@ class BuildRepository:
             await self._setup_relationships(build, session, sql_build)
         await session.flush()
         await self._sync_source_messages(build, session, store_snapshots=False)
-        if build.attested_version is not None:
-            (version,) = await self._get_versions(session, [build.attested_version])
+        if (attestation := build.compatibility_attestation) is not None:
+            (version,) = await self._get_versions(session, [attestation.version])
             session.add(
                 BuildVersionReport(
                     build_id=build.id,
                     version_id=version.id,
                     outcome="attested",
                     account_id=build.submitter_account_id,
-                    server_key=build.compatibility_server,
-                    server_only=build.compatibility_server_only,
+                    server_key=attestation.server_key,
+                    server_only=attestation.server_only,
                 )
             )
             await session.flush()

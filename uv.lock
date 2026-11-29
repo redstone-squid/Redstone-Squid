@@ -200,6 +200,15 @@ wheels = [
 ]
 
 [[package]]
+name = "asyncio-dgram"
+version = "3.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/57/92/531067e931af346b13cab79ab9be2619b043e54d611f413809e71119e093/asyncio_dgram-3.0.0.tar.gz", hash = "sha256:bd0937807a44451d799573b32400702187fd0bba6136f7cf306e9327c0c20f3e", size = 26500, upload-time = "2026-01-21T19:40:18.547Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/af/a1/ad5d53a50d07b4da934c5ff7db8fc3cfd091660b0f78174499644c72523f/asyncio_dgram-3.0.0-py3-none-any.whl", hash = "sha256:a4113061e6a7fbeee928d49c56cb61b68ca4a2fbee37f7e97280bbc72323ba8e", size = 7092, upload-time = "2026-01-21T19:40:17.309Z" },
+]
+
+[[package]]
 name = "asyncpg"
 version = "0.32.0"
 source = { registry = "https://pypi.org/simple" }
@@ -641,6 +650,15 @@ speed = [
     { name = "aiodns", marker = "sys_platform != 'win32'" },
     { name = "brotli" },
     { name = "orjson" },
+]
+
+[[package]]
+name = "dnspython"
+version = "2.9.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/49/900383b471c645a3c397f47b3211d1fcecb3a540c98f683494cdf86b33de/dnspython-2.9.2.tar.gz", hash = "sha256:8d4d39a513e649d634004ce4d39ade2352efcea472a0247535a5c2d18a9d7ba9", size = 455484, upload-time = "2026-11-03T23:56:53.601Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1e/0c/5346358b3a20275d256978c35203ddc2c8617f78c1b23795b79ba22ced6d/dnspython-2.9.2-py3-none-any.whl", hash = "sha256:af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8", size = 360455, upload-time = "2026-11-03T23:56:52.088Z" },
 ]
 
 [[package]]
@@ -1219,6 +1237,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/81/99/157e10966b033b363aeda5263e82596ee232a0b1d082fdbf90aa417ff083/markupsafe-3.0.4-cp315-cp315t-win32.whl", hash = "sha256:e49fb0d1ce92cfa0cb198cc5b1b11cdf9d0638658e2a2db2687e39db7c87fc78", size = 14300, upload-time = "2026-10-02T23:06:53.241Z" },
     { url = "https://files.pythonhosted.org/packages/33/05/55884815414c9706a23deca150b72c25a62109e65b0b6ce232077802c719/markupsafe-3.0.4-cp315-cp315t-win_amd64.whl", hash = "sha256:4f6e0852a0283b1b1fd776eeb7b766a5f440b3e2bd31ab51af3b400585f3965c", size = 14522, upload-time = "2026-10-02T23:06:54.729Z" },
     { url = "https://files.pythonhosted.org/packages/92/f9/ecbde7149e95b8a0f18e16d5d747f7dc06049d5da2e4f77f6f5e4a1f46a8/markupsafe-3.0.4-cp315-cp315t-win_arm64.whl", hash = "sha256:39dbacefc411633db5b4378b066a9aca70a3d7e2922c9e578d825f844026eeba", size = 14417, upload-time = "2026-10-02T23:06:56.246Z" },
+]
+
+[[package]]
+name = "mcstatus"
+version = "15.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "asyncio-dgram" },
+    { name = "dnspython" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/35/5c/88222f893412c862a71bd8c3cd56f1c2fbded6974e1044926ba1a923340c/mcstatus-15.0.0.tar.gz", hash = "sha256:e9e862781f8291f3b715c339c396bc7e6b236f1da948680a90cf237f3d0f1170", size = 176316, upload-time = "2026-11-17T20:41:15.22Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8a/51/5ccbdd9eba516a538ffce69e208b0da20e617bb912d168ee4eb26cb18ebf/mcstatus-15.0.0-py3-none-any.whl", hash = "sha256:04187ca016f50c94232b1ce45f20dcdf2bf64cd6768413bb28c975ae1c1103c2", size = 66903, upload-time = "2026-11-17T20:41:13.813Z" },
 ]
 
 [[package]]
@@ -2329,6 +2360,7 @@ dependencies = [
     { name = "httpx" },
     { name = "jishaku" },
     { name = "litestar" },
+    { name = "mcstatus" },
     { name = "multidict" },
     { name = "openai" },
     { name = "pgvector" },
@@ -2409,6 +2441,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "jishaku", specifier = ">=2.6.0" },
     { name = "litestar", specifier = ">=2.24,<3" },
+    { name = "mcstatus", specifier = ">=15,<16" },
     { name = "multidict", specifier = "<7" },
     { name = "nucleation", marker = "extra == 'schematics'", specifier = "==0.12.2" },
     { name = "openai", specifier = ">=1.58.1" },

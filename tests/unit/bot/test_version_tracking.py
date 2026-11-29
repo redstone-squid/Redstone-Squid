@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import discord
 import pytest
+from whenever import Instant
 
 from squid.bot.version_tracking_cog import VersionTracker
 from squid.core.actors import ActingContext, UserActor
@@ -23,7 +24,15 @@ class VersionRecorder(VersionService):
         self.failure: Exception | None = None
 
     @override
-    async def add(self, version_string: str, *, edition: Edition | None = None, context: ActingContext) -> VersionEntry:
+    async def add(
+        self,
+        version_string: str,
+        *,
+        edition: Edition | None = None,
+        released_at: Instant | None = None,
+        breaks_compatibility: bool = False,
+        context: ActingContext,
+    ) -> VersionEntry:
         self.calls.append(version_string)
         if self.failure is not None:
             raise self.failure

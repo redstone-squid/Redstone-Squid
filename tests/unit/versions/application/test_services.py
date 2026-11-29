@@ -3,6 +3,7 @@
 from functools import partial
 
 import pytest
+from whenever import Instant
 
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.errors import AuthorizationError
@@ -17,9 +18,13 @@ class FakeVersionRepository:
     def __init__(self) -> None:
         self.versions: list[MinecraftVersion] = []
 
-    async def add(self, version: MinecraftVersion) -> VersionEntry:
+    async def add(
+        self, version: MinecraftVersion, *, released_at: Instant | None = None, breaks_compatibility: bool = False
+    ) -> VersionEntry:
         self.versions.append(version)
-        return VersionEntry(len(self.versions), version)
+        return VersionEntry(
+            len(self.versions), version, released_at=released_at, breaks_compatibility=breaks_compatibility
+        )
 
     async def get(self, version_id: int) -> VersionEntry | None:
         return VersionEntry(version_id, self.versions[version_id - 1]) if 0 < version_id <= len(self.versions) else None

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from functools import cached_property
 
+from squid.config import CompatibilityServerPreset
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.application import BuildInferenceService, BuildService
 from squid.core.media.application.jobs import MediaProcessingJobService
@@ -58,6 +59,7 @@ class SubmissionServices:
     minecraft_installations: InstallationCredentialService | None
     inferred_capacity: int
     max_schematic_bytes: int
+    compatibility_servers: tuple[CompatibilityServerPreset, ...] = ()
 
     @cached_property
     def manifests(self) -> CheckedInFormManifestRegistry:
@@ -65,7 +67,9 @@ class SubmissionServices:
 
     @cached_property
     def forms(self) -> SubmissionFormService:
-        return SubmissionFormService(SuggestionFormOptionCatalog(self.suggestions), self.manifests)
+        return SubmissionFormService(
+            SuggestionFormOptionCatalog(self.suggestions, self.compatibility_servers), self.manifests
+        )
 
     @cached_property
     def drafts(self) -> SubmissionDraftService:
@@ -129,7 +133,7 @@ class SubmissionServices:
         )
         return SubmissionFinalizationService(
             self.drafts,
-            SubmissionPreparation(readiness, sponsors),
+            SubmissionPreparation(readiness, sponsors, forms=self.forms),
             editor=BuildDraftEditor(self.drafts, self.builds, self.forms, self.permissions, self.uow_factory),
             uow_factory=self.uow_factory,
         )

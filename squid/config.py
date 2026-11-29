@@ -902,10 +902,37 @@ class BuildConfig(_FrozenModel):
         return self
 
 
+class CompatibilityServerPreset(_FrozenModel):
+    """A community server and the exact release users can attest to."""
+
+    key: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,39}$")
+    name: str = Field(min_length=1, max_length=55)
+    address: str | None = Field(default=None, min_length=1, max_length=253)
+    version: str | None = Field(default=None, pattern=r"^(Java|Bedrock) [0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$")
+    server_only: bool = False
+
+    @model_validator(mode="after")
+    def _require_release_or_address(self) -> Self:
+        if self.version is None and self.address is None:
+            msg = "A compatibility preset requires a version or a Java server address."
+            raise ValueError(msg)
+        return self
+
+
 class SubmissionConfig(_FrozenModel):
     """Capacity for durable inferred submission intake."""
 
     inferred_draft_capacity: int = Field(default=1_000, ge=1)
+    compatibility_servers: tuple[CompatibilityServerPreset, ...] = (
+        CompatibilityServerPreset(key="synergy", name="Synergy", address="synergyserver.net"),
+    )
+
+    @model_validator(mode="after")
+    def _unique_server_keys(self) -> Self:
+        if len({server.key for server in self.compatibility_servers}) != len(self.compatibility_servers):
+            msg = "Compatibility server keys must be unique."
+            raise ValueError(msg)
+        return self
 
 
 class NotificationConfig(_FrozenModel):

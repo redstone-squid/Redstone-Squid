@@ -3,12 +3,13 @@
 import asyncio
 import logging
 from enum import StrEnum
-from typing import TYPE_CHECKING, Self, override
+from typing import TYPE_CHECKING, Literal, Self, override
 
 import discord
 from discord.ext import commands
 from discord.ext.commands import Context, when_mentioned
 
+import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.search.contextual import SEARCH_COMMAND_NAME, SEARCH_SCOPE_NAME, search_autocomplete
@@ -307,7 +308,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             "versions": sd.Option(
                 name=tr(t"command-build-submit-versions-name = versions"),
                 description=md_tr(
-                    t"submit-supported-versions-prompt = Minecraft versions it works in, e.g. `1.17-1.18.1, 1.20+`.",
+                    t"submit-confirmed-version-prompt = A Minecraft release the build works in, e.g. Java 1.21.4.",
                 ),
                 autocomplete=suggests("approved_source_versions"),
             ),
@@ -414,6 +415,41 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         if build is None:
             raise BuildNotFoundError(build_id)
         return BuildCategoryEditor(build, client.services.edits, actor, refresh)
+
+    @build_group.command(
+        name=tr(t"command-build-report-compatibility-name = report-compatibility"),
+        description=tr(
+            t"command-build-report-compatibility-help = Record whether a build works on a Minecraft release."
+        ),
+        defer="private",
+        options={
+            "build_id": sd.Option(
+                name=tr(t"command-build-browse-build-id-name = id"),
+                description=tr(t"command-build-report-compatibility-build = Build to report on."),
+                autocomplete=suggests("builds"),
+            ),
+            "version": sd.Option(
+                name=tr(t"command-build-report-compatibility-version-name = version"),
+                description=tr(t"command-build-report-compatibility-version = Exact Minecraft release."),
+                autocomplete=suggests("approved_source_versions"),
+            ),
+            "result": sd.Option(
+                description=tr(t"command-build-report-compatibility-result = Whether the build works on that release."),
+                choices=[
+                    sd.Choice("works", tr(t"build-compatibility-works = Works")),
+                    sd.Choice("fails", tr(t"build-compatibility-fails = Does not work")),
+                ],
+            ),
+        },
+    )
+    async def report_compatibility(
+        self, request: sd.Request[Self, BotT], build_id: int, version: str, result: Literal["works", "fails"]
+    ) -> None:
+        actor = await request.client.actors.resolve(request, refresh=True)
+        await request.client.services.builds.report_compatibility(
+            build_id, version, compatible=result == "works", context=ActingContext.for_actor(actor)
+        )
+        await request.respond(sl.status(tr(t"build-compatibility-report-saved = Compatibility report saved.")))
 
     @build_group.command(
         name=tr(t"command-build-drafts-name = drafts"),

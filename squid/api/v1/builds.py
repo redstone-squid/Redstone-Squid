@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
-from litestar import Request, Response, Router, get, patch
+from litestar import Request, Response, Router, get, patch, post
 from litestar.datastructures import ResponseHeader
 from litestar.di import NamedDependency, Provide
 from litestar.openapi.datastructures import ResponseSpec
@@ -25,7 +25,7 @@ from squid.api.dependencies import (
 from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.i18n import locale_for_request
-from squid.api.idempotency import edit_operation_id, reserve_edit_before_request
+from squid.api.idempotency import edit_operation_id, reserve_edit_before_request, reserve_idempotent_before_request
 from squid.api.media_files import media_file
 from squid.api.pagination import (
     CursorParam,
@@ -38,7 +38,14 @@ from squid.api.pagination import (
 from squid.api.revisions import EDIT_ETAG, InvalidRevisionError
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
-from squid.api.v1.schemas.builds import BuildDetail, BuildPatch, BuildStatusFilter, DoorOpening, door_opening_filter
+from squid.api.v1.schemas.builds import (
+    BuildDetail,
+    BuildPatch,
+    BuildStatusFilter,
+    CompatibilityReportRequest,
+    DoorOpening,
+    door_opening_filter,
+)
 from squid.api.v1.schemas.submissions import FormManifestResponse, SavedBuildFormResponse
 from squid.core.actors import ActingContext
 from squid.core.builds.application import (
@@ -498,6 +505,25 @@ def _expected_revision(build_id: int, if_match: str | None) -> int:
     return int(match.group("revision"))
 
 
+@post(
+    "/{build_id:int}/compatibility-reports",
+    status_code=204,
+    responses=responses(400, 401, 403, 404, 409, 422, 503),
+    operation_id="builds_report_compatibility",
+    before_request=reserve_idempotent_before_request,
+    guards=[requires(BUILD_SUBMISSION_CREATE)],
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only(), scopes=("build.submission.create",)),
+)
+async def report_compatibility(
+    build_id: FromPath[int], data: JSONBody[CompatibilityReportRequest], services: Services, caller: CurrentCaller
+) -> None:
+    """Attest that a build works or fails on a specific release."""
+    await services.builds.report_compatibility(
+        build_id, data.version, compatible=data.compatible, context=caller.context()
+    )
+
+
 router = Router(
     dependencies={
         "build_queries": Provide(get_build_queries, sync_to_thread=False),
@@ -517,5 +543,6 @@ router = Router(
         get_thumbnail,
         get_retained_thumbnail,
         list_builds,
+        report_compatibility,
     ],
 )

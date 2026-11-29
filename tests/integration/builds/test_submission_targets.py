@@ -21,7 +21,8 @@ from squid.core.builds.application import BuildService
 from squid.core.builds.application.locks import BuildLockService
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus
+from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import BuildRepository
@@ -82,6 +83,7 @@ from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.submissions.payload_integrity import submission_payload_digest
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.application import VersionService
+from squid.core.versions.domain import MinecraftVersion
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.expansion import expansion_document
@@ -1410,3 +1412,58 @@ async def test_draft_invitations_reach_editors_who_still_hold_them(
     assert [tuple(row) for row in rows] == [
         (kept_id, NotificationKind.DRAFT_SHARED, {"draft_id": str(draft_id), "draft_title": "Compact door"})
     ]
+
+
+async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account = await seed_account_and_version(migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    starting_version = "Java 1.21.0"
+    build = submission_build(BuildCategory.DOOR, account)
+    build.versions = [starting_version]
+    build.version_spec = starting_version
+    build.compatibility_attestation = CompatibilityChoice(starting_version, "synergy")
+    await transact(repository, lambda uow: uow.builds.save(build.copy_for_edit()), commit=True)
+
+    async with repository() as uow:
+        (saved,) = await uow.builds.get_pending()
+        compatible = await uow.versions.add(MinecraftVersion("Java", 1, 21, 1))
+        await uow.versions.add(MinecraftVersion("Java", 1, 21, 2), breaks_compatibility=True)
+        await uow.versions.add(MinecraftVersion("Java", 1, 21, 3))
+        await uow.commit()
+
+    async with repository() as uow:
+        loaded = await uow.builds.get_by_id(saved.id)
+        assert loaded is not None
+        assert loaded.versions == [starting_version]
+        assert loaded.effective_version_names == [starting_version, "Java 1.21.1"]
+        attested, assumed = loaded.compatibility_evidence
+        assert attested.origin == "attested"
+        assert attested.server_key == "synergy"
+        assert assumed.origin == "assumed"
+        assert assumed.basis_version == starting_version
+        page = await uow.builds.list_page(
+            page_size=10,
+            statuses=frozenset({BuildStatus.PENDING}),
+            filters=BuildListFilters(version_ids=(compatible.id,)),
+        )
+        assert [item.id for item in page.items] == [saved.id]
+
+        await uow.builds.report_compatibility(saved.id, "Java 1.21.1", compatible=False, account_id=account)
+        await uow.builds.report_compatibility(saved.id, "Java 1.21.3", compatible=True, account_id=account)
+        await uow.commit()
+
+    async with repository() as uow:
+        await uow.versions.add(MinecraftVersion("Java", 1, 21, 4))
+        await uow.commit()
+
+    async with repository() as uow:
+        loaded = await uow.builds.get_by_id(saved.id)
+        assert loaded is not None
+        assert loaded.effective_version_names == [starting_version, "Java 1.21.3", "Java 1.21.4"]
+        evidence = {item.version: item for item in loaded.compatibility_evidence}
+        assert evidence["Java 1.21.1"].origin == "incompatible"
+        assert "Java 1.21.2" not in evidence
+        assert evidence["Java 1.21.3"].origin == "attested"
+        assert evidence["Java 1.21.4"].basis_version == "Java 1.21.3"

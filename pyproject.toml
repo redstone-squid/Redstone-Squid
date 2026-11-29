@@ -46,6 +46,7 @@ dependencies = [
     # Litestar 2.25 Headers subclasses CIMultiDictProxy, whose constructor changed in multidict 7.
     "multidict<7",
     "typed-ffmpeg>=4.6.2",
+    "mcstatus>=15,<16",
 ]
 
 [project.optional-dependencies]

@@ -44,6 +44,7 @@ from squid.core.builds.domain import (
     Info,
     MediaTypeLiteral,
 )
+from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, StagedCredits
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
@@ -224,9 +225,8 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
 
     versions: list[str] = field(default_factory=list)
     effective_version_names: list[str] | None = field(default=None, repr=False, compare=False)
-    attested_version: str | None = field(default=None, repr=False, compare=False)
-    compatibility_server: str | None = field(default=None, repr=False, compare=False)
-    compatibility_server_only: bool = field(default=False, repr=False, compare=False)
+    compatibility_evidence: tuple[VersionCompatibility, ...] = field(default=(), repr=False, compare=False)
+    compatibility_attestation: CompatibilityChoice | None = field(default=None, repr=False, compare=False)
     patterns: list[str] = field(default_factory=list)
     wiring_placement_restrictions: list[str] = field(default_factory=list)
     animated_restrictions: list[str] = field(default_factory=list)
@@ -351,6 +351,7 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
             values["source_message_content"] = self.source_message_content
         copied = type(self)(**values)
         copied.credited_creator_account_ids = self.credited_creator_account_ids
+        copied.compatibility_attestation = self.compatibility_attestation
         return copied
 
     def diff[T: Any](self, other: Build, *, allow_different_id: bool = False) -> list[tuple[str, T, T]]:

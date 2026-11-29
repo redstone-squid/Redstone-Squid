@@ -15,10 +15,12 @@ from squid.core.builds.domain import (
     UnresolvedTags,
     read_showcase_tags,
 )
+from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, DoorBuild, ExtenderBuild
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
+from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.submissions.domain.finalization import (
     BuildSubmissionRejected,
     DoorSubmissionDetails,
@@ -123,7 +125,21 @@ class SubmissionBuildPreparation:
         if isinstance(resolved, BuildSubmissionRejected):
             return resolved
         build = _to_build(submission, *resolved)
-        if submission.version_compatibility:
+        if submission.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
+            choice = submission.version_compatibility
+            if choice is None:
+                return BuildSubmissionRejected(
+                    (SubmissionAttentionIssue("version_compatibility", SubmissionAttentionReason.REQUIRED),)
+                )
+            selected = CompatibilityChoice.parse(choice)
+            if selected.version not in {str(entry) for entry in await self._versions.list_all(context=context)}:
+                return BuildSubmissionRejected(
+                    (SubmissionAttentionIssue("version_compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),)
+                )
+            build.version_spec = selected.version
+            build.compatibility_attestation = selected
+            build.versions = [] if selected.server_only else [selected.version]
+        elif submission.version_compatibility:
             # Keep an unparseable claim as editable text without guessing
             # compatible releases or refusing an otherwise usable build.
             with suppress(ValueError, InvalidVersionError):

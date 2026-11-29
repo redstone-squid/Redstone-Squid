@@ -97,8 +97,6 @@ async def open_submission_form(
         draft.details.door_orientation = door_type
     if patterns is not None:
         draft.patterns = split_values(patterns)
-    if versions is not None:
-        draft.version_spec = optional_text(versions)
     if creators is not None:
         draft.credits = parse_credit_lines("\n".join(split_values(creators)))
     if restrictions is not None:
@@ -134,16 +132,22 @@ async def open_submission_form(
     if stored.snapshot.revision == 0:
         prefill = await prefill_submission(draft, services.submission_forms, origin=SubmissionOrigin.DISCORD)
         unresolved = prefill.unresolved
+        answers = dict(prefill.answers)
+        if versions is not None and (version := optional_text(versions)) is not None:
+            options = await services.submission_forms.options(
+                "build_compatibility_versions", category_code, locale=None, context=ActingContext.for_actor(actor)
+            )
+            if any(option.value == version for option in options.options):
+                answers["version_compatibility"] = version
+            else:
+                unresolved = (*unresolved, "version_compatibility")
         await services.submission_drafts.apply_change(
             draft_id,
             DraftChange(
                 0,
                 "discord-intake",
                 DraftChangeKey(f"initial:{draft_id}"),
-                tuple(
-                    FieldOperation(uuid4(), key, FieldOperationKind.SET, value)
-                    for key, value in prefill.answers.items()
-                ),
+                tuple(FieldOperation(uuid4(), key, FieldOperationKind.SET, value) for key, value in answers.items()),
             ),
             locale=None,
             context=ActingContext.for_actor(actor),

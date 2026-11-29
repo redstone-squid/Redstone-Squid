@@ -56,7 +56,7 @@ async def create_version(
         data.version,
         edition=data.edition,
         context=caller.context(),
-        released_at=Instant.from_stdlib(data.released_at) if data.released_at is not None else None,
+        released_at=Instant(data.released_at) if data.released_at is not None else None,
         breaks_compatibility=data.breaks_compatibility,
     )
     return VersionDetail.from_domain(entry)

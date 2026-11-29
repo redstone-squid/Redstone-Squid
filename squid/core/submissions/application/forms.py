@@ -44,8 +44,9 @@ DOOR_GEOMETRY_SECTION_ID: Final = "door_geometry"
 CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
 # Older revisions remain immutable for pinned drafts and queued submissions.
-CURRENT_SUBMISSION_SCHEMA_REVISION = 10
-_CHECKED_IN_REVISIONS = frozenset({2, 3, 4, 5, 6, 7, 8, 9, 10})
+COMPATIBILITY_ATTESTATION_REVISION = 11
+CURRENT_SUBMISSION_SCHEMA_REVISION = COMPATIBILITY_ATTESTATION_REVISION
+_CHECKED_IN_REVISIONS = frozenset({2, 3, 4, 5, 6, 7, 8, 9, 10, COMPATIBILITY_ATTESTATION_REVISION})
 
 
 class FormManifestRegistry(Protocol):
@@ -170,7 +171,7 @@ def build_submission_manifest(
         msg = tr(t"submissions-unsupported-checked-submission = unsupported checked-in submission form revision")
         raise InvalidStateError(msg)
     with localization_scope(localization_for(locale)):
-        return _build_form_manifest(revision).for_purpose(FormPurpose.SUBMIT)
+        return _build_form_manifest(revision, purpose=FormPurpose.SUBMIT).for_purpose(FormPurpose.SUBMIT)
 
 
 def build_edit_manifest(
@@ -179,7 +180,8 @@ def build_edit_manifest(
     """Build the current form for editing saved builds, localized for one client."""
     with localization_scope(localization_for(locale)):
         return replace(
-            _build_form_manifest(revision).for_purpose(FormPurpose.EDIT), schema_id=f"{CURRENT_SUBMISSION_SCHEMA}.edit"
+            _build_form_manifest(revision, purpose=FormPurpose.EDIT).for_purpose(FormPurpose.EDIT),
+            schema_id=f"{CURRENT_SUBMISSION_SCHEMA}.edit",
         )
 
 
@@ -187,7 +189,7 @@ _SUBMIT_ONLY = frozenset({FormPurpose.SUBMIT})
 _EDIT_ONLY = frozenset({FormPurpose.EDIT})
 
 
-def _build_form_manifest(revision: int) -> FormManifest:
+def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest:
     # The manifest is JSON for web clients, so its text is resolved in the requested locale here.
     localize = Text.resolve
     context_section_id = "submission_context"
@@ -311,6 +313,21 @@ def _build_form_manifest(revision: int) -> FormManifest:
                     purposes=_EDIT_ONLY,
                 ),
                 FormField(
+                    id="version_compatibility",
+                    label=localize(tr(t"submissions-compatibility-attestation = Confirm the build works in")),
+                    help_text=localize(
+                        tr(
+                            t"submissions-compatibility-attestation-help = Choose a release or a server you know the build works on."
+                        )
+                    ),
+                    control=ControlKind.CHOICE,
+                    value_kind=ValueKind.STRING,
+                    required=True,
+                    option_source="build_compatibility_versions",
+                    constraints=FieldConstraints(min_length=1, max_length=100),
+                )
+                if revision >= COMPATIBILITY_ATTESTATION_REVISION and purpose is FormPurpose.SUBMIT
+                else FormField(
                     id="version_compatibility",
                     label=localize(tr(t"submissions-declared-version-compatibility = Works in versions")),
                     control=ControlKind.TEXT,

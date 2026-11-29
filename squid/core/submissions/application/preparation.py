@@ -14,6 +14,7 @@ from squid.core.submissions.application.drafts import (
     StoredDraft,
     ValidatedDraft,
 )
+from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION, SubmissionFormService
 from squid.core.submissions.domain import SubmissionOrigin
 from squid.core.submissions.domain.finalization import (
     NormalizedSubmission,
@@ -84,9 +85,12 @@ class SubmissionPreparation:
         self,
         artifacts: DraftArtifactReadiness,
         sponsors: SubmissionSponsorResolver | None = None,
+        *,
+        forms: SubmissionFormService | None = None,
     ) -> None:
         self._artifacts = artifacts
         self._sponsors = sponsors
+        self._forms = forms
 
     @application_operation
     async def prepare(self, validated: ValidatedDraft, *, context: ActingContext) -> PreparationResult:
@@ -100,11 +104,21 @@ class SubmissionPreparation:
         answers = validated.normalized_answers
         sponsor, sponsor_issues = await self._resolve_sponsor(draft, answers, context=context)
         assessment = await self._artifacts.assess(draft.snapshot.id, context=context)
+        compatibility_issues = ()
+        if draft.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION and self._forms is not None:
+            versions = await self._forms.options(
+                "build_compatibility_versions", draft.snapshot.category, locale=None, context=context
+            )
+            if not any(answers.get("version_compatibility") == option.value for option in versions.options):
+                compatibility_issues = (
+                    SubmissionAttentionIssue("version_compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),
+                )
         issues = _unique_issues(
             (
                 *_artifact_issues(draft.origin, assessment),
                 *_tags_issues(answers, draft.snapshot.category),
                 *sponsor_issues,
+                *compatibility_issues,
             )
         )
         if issues:

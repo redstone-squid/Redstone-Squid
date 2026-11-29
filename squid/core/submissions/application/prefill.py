@@ -18,7 +18,7 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.errors import JSONValue
-from squid.core.submissions.application.forms import SubmissionFormService
+from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION, SubmissionFormService
 from squid.core.submissions.domain import ChoiceOption, FormManifest, SubmissionOrigin, match_choice
 from squid.core.submissions.domain.finalization import RESTRICTION_PROPOSAL_FIELDS
 from squid.core.submissions.domain.links import LINK_FIELDS
@@ -79,7 +79,9 @@ def project_submission(
         "capture_width": source.width,
         "capture_height": source.height,
         "capture_depth": source.depth,
-        "version_compatibility": source.version_spec,
+        "version_compatibility": source.version_spec
+        if manifest.revision < COMPATIBILITY_ATTESTATION_REVISION
+        else None,
         "completion": source.completion_time,
     }
     if manifest.revision >= 6:

@@ -5,20 +5,34 @@ both form choices and autocomplete results from the same catalog. Queried source
 cannot supply a complete choice list and are rejected here.
 """
 
+import re
 from typing import override
 
+from anyio import fail_after
+from mcstatus import JavaServer
+
+from squid.config import CompatibilityServerPreset
 from squid.core.actors import ActingContext
+from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.submissions.application import FormOptionCatalog, FormOptionSet
 from squid.core.submissions.domain import ChoiceOption
+from squid.core.submissions.infrastructure.options import _content_revision
 from squid.core.suggestions.application import SuggestionService, UnknownSuggestionSourceError
 from squid.core.suggestions.domain import SourceKind
+from squid.core.suggestions.infrastructure.cache import TtlCache
+from squid.core.versions.domain import MinecraftVersion, parse_version_string
+from squid.core.versions.errors import InvalidVersionError
 
 
 class SuggestionFormOptionCatalog(FormOptionCatalog):
     """Project registered enumerable sources into choices any client can draw."""
 
-    def __init__(self, suggestions: SuggestionService) -> None:
+    def __init__(
+        self, suggestions: SuggestionService, compatibility_servers: tuple[CompatibilityServerPreset, ...] = ()
+    ) -> None:
         self._suggestions = suggestions
+        self._compatibility_servers = compatibility_servers
+        self._server_releases = TtlCache(self._advertised_release, ttl_seconds=300.0)
 
     @override
     async def options(
@@ -34,6 +48,33 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
         Raise ValueError for unknown or non-enumerable sources. Forms need a full
         choice list, which a source that only supports queries cannot provide.
         """
+        if source == "build_compatibility_versions":
+            versions = (
+                await self.options("approved_source_versions", category, locale=locale, context=context)
+            ).options
+            names = {version.value for version in versions}
+            servers = []
+            for server in self._compatibility_servers:
+                version = server.version
+                if version is None and server.address is not None:
+                    version = await self._server_releases.get(server.address)
+                if version is not None and version in names:
+                    servers.append(
+                        ChoiceOption(
+                            CompatibilityChoice(version, server.key, server.server_only).option_value,
+                            f"Works on {server.name} · {version}",
+                        )
+                    )
+            latest: dict[str, ChoiceOption] = {}
+            older: list[ChoiceOption] = []
+            for version in versions:
+                edition = version.value.split(" ", 1)[0]
+                if edition not in latest:
+                    latest[edition] = ChoiceOption(version.value, f"{version.label} (latest {edition})")
+                else:
+                    older.append(version)
+            choices = (*latest.values(), *servers, *older)
+            return FormOptionSet(source, category, _content_revision(choices), choices)
         try:
             definition = self._suggestions.registry.resolve(source)
         except UnknownSuggestionSourceError as error:
@@ -49,3 +90,18 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
         choices = tuple(ChoiceOption(item.value, item.label, item.value_type) for item in result.items)
         # Reuse the suggestion source's revision so both clients can cache the same choices.
         return FormOptionSet(source, category, result.revision or 1, choices)
+
+    @staticmethod
+    async def _advertised_release(address: str) -> str | None:
+        # A proxy can advertise a range or a custom label. Only accept an exact release.
+        try:
+            with fail_after(2):
+                server = await JavaServer.async_lookup(address, timeout=2)
+                status = await server.async_status(tries=1)
+            name = status.version.name.strip()
+            if re.fullmatch(r"(?:Java )?\d{1,5}\.\d{1,5}(?:\.\d{1,5})?", name) is None:
+                return None
+            release = MinecraftVersion(*parse_version_string(name))
+        except OSError, EOFError, ValueError, InvalidVersionError:
+            return None
+        return str(release) if release.edition == "Java" else None

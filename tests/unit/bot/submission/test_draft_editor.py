@@ -152,6 +152,8 @@ class Forms(SubmissionFormService):
         # Thirty versions force a second picker page; tag catalogues stay small.
         if source == "approved_source_versions":
             choices = tuple(ChoiceOption(f"Java 1.{minor}", f"Java 1.{minor}") for minor in range(30, 0, -1))
+        elif source == "build_compatibility_versions":
+            choices = (ChoiceOption("Java 1.21.0", "Java 1.21.0 (latest Java)"),)
         else:
             choices = (ChoiceOption("full_lamp", "Full Lamp"), ChoiceOption("funnel", "Funnel"))
         return FormOptionSet(source, category, 1, choices)
@@ -201,10 +203,10 @@ class Finalization(SubmissionFinalizationService):
         return self.result
 
 
-def setup(category: str = "other") -> tuple[BotServices, Drafts]:
+def setup(category: str = "other", *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION) -> tuple[BotServices, Drafts]:
     now = Instant.now()
     draft = StoredDraft(
-        snapshot=DraftSnapshot(uuid4(), 7, CURRENT_SUBMISSION_SCHEMA, CURRENT_SUBMISSION_SCHEMA_REVISION, category),
+        snapshot=DraftSnapshot(uuid4(), 7, CURRENT_SUBMISSION_SCHEMA, revision, category),
         origin=SubmissionOrigin.DISCORD,
         created_at=now,
         updated_at=now,
@@ -380,8 +382,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
     services, drafts = setup("door")
     editor = await open_editor(services, drafts)
     text = rendered_text(editor)
-    # Creators, schematic access, door size, and door type; the build size is optional.
-    assert "4 required fields are empty" in text
+    assert "5 required fields are empty" in text
     assert "Opening size: ⚠️ *Required*" in text
     assert "Build dimensions" not in text
     assert not find(editor.render(), sl.semantic.ActionControl, key="submit").available
@@ -391,6 +392,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
             tx,
             {
                 "credits": [{"name": "Alice"}],
+                "version_compatibility": "Java 1.21.0",
                 "schematic_visibility": "reviewer_only",
                 "opening_width": 2,
                 "opening_height": 2,
@@ -402,7 +404,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
 
 
 async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
-    services, drafts = setup()
+    services, drafts = setup(revision=10)
     editor = await open_editor(services, drafts)
     async with stage(editor, owner=object()) as ui:
         first = await ui.press_for_form("edit_dimensions_versions")
@@ -420,6 +422,24 @@ async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
     answers = drafts.current.snapshot.answers
     assert (answers["capture_width"], answers["capture_height"], answers["capture_depth"]) == (3, 4, 5)
     assert len(drafts.changes) == 1
+
+
+async def test_compatibility_prompt_saves_an_exact_release() -> None:
+    services, drafts = setup()
+    editor = await open_editor(services, drafts)
+    async with stage(editor, owner=object()) as ui:
+        await ui.press("edit_dimensions_versions")
+        (root,) = ui.root._lifetime.roots()
+        section = root.component
+        assert isinstance(section, SectionEditorScreen)
+        assert "Confirm the build works in" in rendered_text(section)
+        with transaction() as tx:
+            await section._select_value(
+                "version_compatibility",
+                Mock(spec=sd.SelectionEvent, transaction=tx, values=("Java 1.21.0",)),
+                visible=("Java 1.21.0",),
+            )
+    assert drafts.current.snapshot.answers["version_compatibility"] == "Java 1.21.0"
 
 
 async def test_a_choice_in_an_editor_message_redraws_the_panel() -> None:

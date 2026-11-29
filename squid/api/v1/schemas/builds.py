@@ -17,6 +17,7 @@ from squid.core.builds.application.edit_schema import DoorPatch as DoorPatch
 from squid.core.builds.application.edit_schema import ExtenderPatch as ExtenderPatch
 from squid.core.builds.application.queries import PublicBuildDimensions, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, OpeningShape
+from squid.core.builds.domain.compatibility import VersionCompatibility
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.history import BuildLastEdit, HistoryActor
@@ -191,6 +192,13 @@ class BuildViewer:
     ballot: ViewerBallot | None
 
 
+class CompatibilityReportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: str = Field(min_length=1, max_length=80)
+    compatible: bool
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BuildDetail(PublicBuildSummary):
     """A build summary with category-specific details, restrictions, and media links.
@@ -217,6 +225,7 @@ class BuildDetail(PublicBuildSummary):
     schematics: BuildSchematicOverview | None = None
     viewer: BuildViewer | None = None
     sponsor: BuildSponsor | None = None
+    compatibility_evidence: tuple[VersionCompatibility, ...] = ()
 
     @classmethod
     def from_domain(cls, build: Build, /) -> Self:
@@ -225,6 +234,7 @@ class BuildDetail(PublicBuildSummary):
         return cls(
             **{field.name: getattr(summary, field.name) for field in fields(summary)},
             details=_details(build),
+            compatibility_evidence=build.compatibility_evidence,
             submitted_at=summary.created_at,
             records_held=build.published_records.held,
             records_former=build.published_records.former,

@@ -6248,6 +6248,33 @@
       "squid/bot/submission/ui/category_change.py:218"
     ]
   },
+  "build-compatibility-fails": {
+    "fingerprint": "5c8598d54169a3b8a46baaba1a7f4f97592d03692da7a35b3fef4e7fd892c9b3",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:440"
+    ]
+  },
+  "build-compatibility-report-saved": {
+    "fingerprint": "32201d61610a5085e874034ff60e6cb425b30d831c2941667beb6984abcc095f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:452"
+    ]
+  },
+  "build-compatibility-works": {
+    "fingerprint": "c99b5640d5f5a33079d4c61018b5f8f295882c55c79fce880d85bb3be24dce7d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:439"
+    ]
+  },
   "build-creators-heading": {
     "fingerprint": "96b5d1ef3bb9d80a6714642dafc2f0ead6223321505e875dafd479f4d3bd5b2f",
     "attributes": [],
@@ -9179,6 +9206,60 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/cog.py:60"
+    ]
+  },
+  "command-build-report-compatibility-build": {
+    "fingerprint": "4015dc50e471e2b6559ccaf183c0118dde2ae8ad48f5504c9fa6b3b8e42c15d0",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:428"
+    ]
+  },
+  "command-build-report-compatibility-help": {
+    "fingerprint": "e130163e226bc891725a0a432cfe9f282a1df1fef17b683a4defebb0cfae9bc7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:421"
+    ]
+  },
+  "command-build-report-compatibility-name": {
+    "fingerprint": "a1bb04fbf80ffa38d28411fc0b0d6fdb0c8cdaea8dde5827043dbd73aade2a05",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:420"
+    ]
+  },
+  "command-build-report-compatibility-result": {
+    "fingerprint": "7ddf9b42b12853c591f46ddb4017fec9e3bec2dc9ce965e280dd242b6c4ea97a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:437"
+    ]
+  },
+  "command-build-report-compatibility-version": {
+    "fingerprint": "b836e4fa6df0176a18f8ca92006c443d4d557633bec3f62d8ea52ce13aebfe61",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:433"
+    ]
+  },
+  "command-build-report-compatibility-version-name": {
+    "fingerprint": "63c6ad221a41068c4c982dc6399b668a706b8d87105d6b0db789d268c58e2f23",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:432"
     ]
   },
   "command-build-submit-build-size-name": {
@@ -22070,6 +22151,24 @@
       "squid/core/submissions/domain/drafts.py:135"
     ]
   },
+  "submissions-compatibility-attestation": {
+    "fingerprint": "136239f9de2513c9458faf4867dc762c6790a68db3f9c2f30ad2513a962b677e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/submissions/application/forms.py:317"
+    ]
+  },
+  "submissions-compatibility-attestation-help": {
+    "fingerprint": "690fb950154b5426a8092eeb820ea538171da09a5c5dbdcd39d00c4443e0b260",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/submissions/application/forms.py:319"
+    ]
+  },
   "submissions-completion-date-context": {
     "fingerprint": "a3cd671a37f6703cff7417e5fbe123ffb9478aaf504a763cb08738cbb6824a67",
     "attributes": [],
@@ -23216,6 +23315,15 @@
       "squid/bot/submission/cog.py:323"
     ]
   },
+  "submit-confirmed-version-prompt": {
+    "fingerprint": "ac1664da587e5aeb8e12b07a87ab1275c66a1ada0746359d12486a96f52762e8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:310"
+    ]
+  },
   "submit-credit-reference-prompt": {
     "fingerprint": "5e9279bc0dac27ab137b5b4de16668e4cf96c44162d39fc70334be0793930099",
     "attributes": [],
@@ -23296,15 +23404,6 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/cog.py:330"
-    ]
-  },
-  "submit-supported-versions-prompt": {
-    "fingerprint": "80173525bb734d1311b56639542b47b1975ed03789ccddf5dc7613ff6f3a4fd5",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/cog.py:309"
     ]
   },
   "suggestions-duplicate-suggestion-source": {
@@ -24361,6 +24460,33 @@
     "arguments": [],
     "locations": [
       "squid/bot/version_tracking_cog.py:108"
+    ]
+  },
+  "versions-breaking-release": {
+    "fingerprint": "4ccfb4b1c9cef9da28c96ca2cfd0ad666f0e14aa2dfba182b5440a924c62eb11",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/version_tracking_cog.py:208"
+    ]
+  },
+  "versions-breaks-compatibility": {
+    "fingerprint": "4a0bfd5376a474156c0f5b28359f8e736c4bdcf88cfa0fdc16da5a73b6292950",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/version_tracking_cog.py:201"
+    ]
+  },
+  "versions-compatible-release": {
+    "fingerprint": "5b960572f12075af074d1d245486d013c0f0bc0a06c12b2d1db5beaffd9776df",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/version_tracking_cog.py:205"
     ]
   },
   "versions-entry-exists": {

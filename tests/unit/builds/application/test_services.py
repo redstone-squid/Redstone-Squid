@@ -50,6 +50,9 @@ class FakeBuildRepository(FakeBuildEditing):
         self.events.append("save")
         self.saved.append(build)
 
+    async def report_compatibility(self, build_id: int, version: str, *, compatible: bool, account_id: int) -> None:
+        raise NotImplementedError
+
     async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None:
         build.submission_status = status
 

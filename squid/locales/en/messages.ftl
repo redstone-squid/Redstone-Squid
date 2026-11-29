@@ -1894,6 +1894,15 @@ build-category-visible-closing-ticks = Visible closing (game ticks)
 # squid/bot/submission/ui/category_change.py:218
 build-category-visible-opening-ticks = Visible opening (game ticks)
 
+# squid/bot/submission/cog.py:440
+build-compatibility-fails = Does not work
+
+# squid/bot/submission/cog.py:452
+build-compatibility-report-saved = Compatibility report saved.
+
+# squid/bot/submission/cog.py:439
+build-compatibility-works = Works
+
 # squid/bot/catalogue/browse.py:1097
 build-creators-heading = Creators of { $title }
 
@@ -2784,6 +2793,24 @@ command-build-issues-name = issues
 
 # squid/bot/submission/cog.py:60
 command-build-name = build
+
+# squid/bot/submission/cog.py:428
+command-build-report-compatibility-build = Build to report on.
+
+# squid/bot/submission/cog.py:421
+command-build-report-compatibility-help = Record whether a build works on a Minecraft release.
+
+# squid/bot/submission/cog.py:420
+command-build-report-compatibility-name = report-compatibility
+
+# squid/bot/submission/cog.py:437
+command-build-report-compatibility-result = Whether the build works on that release.
+
+# squid/bot/submission/cog.py:433
+command-build-report-compatibility-version = Exact Minecraft release.
+
+# squid/bot/submission/cog.py:432
+command-build-report-compatibility-version-name = version
 
 # squid/bot/submission/cog.py:295
 command-build-submit-build-size-name = build_dimensions
@@ -6664,6 +6691,12 @@ submissions-clear-opening-width = Clear opening width
 # squid/core/submissions/domain/drafts.py:135
 submissions-client-instance-id = client_instance_id has an invalid format
 
+# squid/core/submissions/application/forms.py:317
+submissions-compatibility-attestation = Confirm the build works in
+
+# squid/core/submissions/application/forms.py:319
+submissions-compatibility-attestation-help = Choose a release or a server you know the build works on.
+
 # squid/core/submissions/application/forms.py:460
 submissions-completion-date-context = When it was finished
 
@@ -6994,6 +7027,9 @@ submit-category-help = The kind of build to submit.
 # squid/bot/submission/cog.py:323
 submit-comma-separated-examples-help = Restrictions, comma separated, e.g. `seamless, observerless`.
 
+# squid/bot/submission/cog.py:310
+submit-confirmed-version-prompt = A Minecraft release the build works in, e.g. Java 1.21.4.
+
 # squid/bot/submission/cog.py:302
 submit-credit-reference-prompt = Credits, comma separated: Name, discord:@user, java:IGN, bedrock:Name.
 
@@ -7020,9 +7056,6 @@ submit-pattern-type-examples-help = Patterns, comma separated, e.g. `full lamp, 
 
 # squid/bot/submission/cog.py:330
 submit-staff-notes-prompt = A short description of the build.
-
-# squid/bot/submission/cog.py:309
-submit-supported-versions-prompt = Minecraft versions it works in, e.g. `1.17-1.18.1, 1.20+`.
 
 # squid/core/suggestions/application/registry.py:82
 suggestions-duplicate-suggestion-source = duplicate suggestion source: { $source_id }
@@ -7281,6 +7314,15 @@ verify-creator-page-hidden = This creator has hidden their page.
 
 # squid/bot/version_tracking_cog.py:108
 versions-add-permission-denied = You are no longer allowed to add versions.
+
+# squid/bot/version_tracking_cog.py:208
+versions-breaking-release = Require new compatibility evidence
+
+# squid/bot/version_tracking_cog.py:201
+versions-breaks-compatibility = Contains breaking changes
+
+# squid/bot/version_tracking_cog.py:205
+versions-compatible-release = Carry build compatibility forward
 
 # squid/core/versions/errors.py:45
 versions-entry-exists = That Minecraft version is already in the catalogue.

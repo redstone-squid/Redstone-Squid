@@ -12,6 +12,7 @@ from whenever import Instant
 
 from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import UnresolvedTags
+from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildCompatibleVersion, DoorBuild, ExtenderBuild
@@ -23,6 +24,7 @@ from squid.core.records.models import Record
 from squid.core.submissions.application.build_answers import BuildAnswers, patch_from_answers
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
+from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.submissions.domain import ChoiceOption
 from squid.core.tags.domain import TagModerationStatus
@@ -73,9 +75,13 @@ class PostgresPreviewReader:
                         )
             if isinstance(build, DoorBuild):
                 build.expansion = subject.door_expansion
-            if build is not None and build.version_spec:
-                with suppress(ValueError, InvalidVersionError):
-                    build.versions = await resolve_versions(build.version_spec)
+            if build is not None:
+                if subject.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
+                    choice = CompatibilityChoice.parse(build.version_spec) if build.version_spec else None
+                    build.versions = [] if choice is None or choice.server_only else [choice.version]
+                elif build.version_spec:
+                    with suppress(ValueError, InvalidVersionError):
+                        build.versions = await resolve_versions(build.version_spec)
         else:
             history = await session.scalar(
                 select(BuildHistorySnapshot.snapshot)

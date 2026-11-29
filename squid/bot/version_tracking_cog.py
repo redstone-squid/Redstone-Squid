@@ -34,7 +34,12 @@ class VersionOperations(Protocol):
     ) -> Sequence[str]: ...
 
     async def add(
-        self, version_string: str, *, edition: Edition | None = None, context: ActingContext
+        self,
+        version_string: str,
+        *,
+        edition: Edition | None = None,
+        breaks_compatibility: bool = False,
+        context: ActingContext,
     ) -> VersionEntry: ...
 
 
@@ -111,7 +116,14 @@ class VersionScreen(sd.Screen):
         form = _AddVersionForm.from_submission(event)
         edition = form.edition
         version_text = form.version
-        version = str(await self._versions.add(version_text, edition=edition, context=ActingContext.current()))
+        version = str(
+            await self._versions.add(
+                version_text,
+                edition=edition,
+                breaks_compatibility=form.breaks_compatibility,
+                context=ActingContext.current(),
+            )
+        )
         await self._refresh()
         await event.notice(md_tr(t"bot-version-tracking-added = Added {version}."))
 
@@ -143,8 +155,12 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Vers
         if message.author == self.bot.user:
             return
         try:
+            headline = message.content.split("\n", 1)[0].rstrip()
+            suffix = " [breaking]"
             version = await self.version_service.add(
-                message.content.split("\n", 1)[0], context=ActingContext.worker("discord.version-announcement")
+                headline.removesuffix(suffix),
+                breaks_compatibility=headline.endswith(suffix),
+                context=ActingContext.worker("discord.version-announcement"),
             )
         except InvalidVersionError:
             return
@@ -181,3 +197,15 @@ class _AddVersionForm(sl.forms.Form[sd.Request[Any, Any]]):
         ),
     )
     version = sl.forms.TextField(label=tr(t"bot-version-tracking-version = Version"), maximum=100)
+    breaks_compatibility = sl.forms.ChoiceField[bool](
+        label=tr(t"versions-breaks-compatibility = Contains breaking changes"),
+        default=False,
+        options=(
+            sl.forms.ChoiceOption(
+                "no", tr(t"versions-compatible-release = Carry build compatibility forward"), value=False
+            ),
+            sl.forms.ChoiceOption(
+                "yes", tr(t"versions-breaking-release = Require new compatibility evidence"), value=True
+            ),
+        ),
+    )

@@ -48,6 +48,7 @@ def _valid_common_answers() -> dict[str, JSONValue]:
         "capture_height": 6,
         "capture_depth": 7,
         "source_version": "26.1.2",
+        "version_compatibility": "Java 26.1.2",
         "credits": [{"name": "Builder"}],
         "schematic_visibility": "reviewer_only",
     }
@@ -87,6 +88,15 @@ def test_manifest_validates_category_fields_and_server_defaults() -> None:
     assert manifest.apply_defaults("door", answers, origin=SubmissionOrigin.FABRIC) | {
         "ai_generated": False,
     } == manifest.apply_defaults("door", answers, origin=SubmissionOrigin.FABRIC)
+
+
+def test_new_submission_requires_an_explicit_compatibility_choice() -> None:
+    manifest = build_submission_manifest("en")
+    answers = _valid_common_answers()
+    del answers["version_compatibility"]
+    assert manifest.validate_answers("other", answers, origin=SubmissionOrigin.WEB) == {
+        "version_compatibility": "required",
+    }
 
 
 def test_public_download_requires_license_and_true_rights_attestation() -> None:
@@ -182,7 +192,7 @@ async def test_checked_in_registry_retains_v2_and_serves_v3_vocabulary() -> None
 
     assert revision_two is not None
     assert revision_three is not None
-    assert current.revision == 10
+    assert current.revision == 11
     old_context = next(section for section in revision_two.common_sections if section.id == "submission_context")
     new_context = next(section for section in revision_three.common_sections if section.id == "submission_context")
     assert (

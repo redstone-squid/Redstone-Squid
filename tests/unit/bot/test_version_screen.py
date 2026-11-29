@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, cast, override
 
 import pytest
+from whenever import Instant
 
 from squid.bot.utils.permissions import Grants
 from squid.bot.version_tracking_cog import VersionScreen
@@ -20,7 +21,7 @@ pytestmark = pytest.mark.usefixtures("discord_screen_context")
 class VersionRecorder(VersionService):
     def __init__(self) -> None:
         self.list_calls: list[tuple[Edition, int | None]] = []
-        self.add_calls: list[tuple[str, Edition | None]] = []
+        self.add_calls: list[tuple[str, Edition | None, bool]] = []
 
     @override
     async def list_display(self, edition: Edition, *, limit: int | None = None, context: ActingContext) -> list[str]:
@@ -28,8 +29,16 @@ class VersionRecorder(VersionService):
         return ["1.21", "1.20"] if edition == "Java" else ["1.21.90"]
 
     @override
-    async def add(self, version_string: str, *, edition: Edition | None = None, context: ActingContext) -> VersionEntry:
-        self.add_calls.append((version_string, edition))
+    async def add(
+        self,
+        version_string: str,
+        *,
+        edition: Edition | None = None,
+        released_at: Instant | None = None,
+        breaks_compatibility: bool = False,
+        context: ActingContext,
+    ) -> VersionEntry:
+        self.add_calls.append((version_string, edition, breaks_compatibility))
         return VersionEntry(1, MinecraftVersion("Java", 1, 22, 0))
 
 
@@ -76,9 +85,11 @@ async def test_creation_rechecks_permission_and_refreshes() -> None:
     await screen.on_load()
     responder = RecordingResponder()
 
-    await submit(screen, "add-version", {"edition": "Java", "version": "1.22"}, responder=responder)
+    await submit(
+        screen, "add-version", {"edition": "Java", "version": "1.22", "breaks_compatibility": True}, responder=responder
+    )
 
-    assert harness.versions.add_calls == [("1.22", "Java")]
+    assert harness.versions.add_calls == [("1.22", "Java", True)]
     assert harness.versions.list_calls == [("Java", None), ("Bedrock", None)] * 2
     assert harness.authorizer.calls == 1
     assert len(responder.notices) == 1

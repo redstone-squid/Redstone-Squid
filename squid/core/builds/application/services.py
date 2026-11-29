@@ -26,6 +26,7 @@ from squid.core.errors import AccountRequiredError, AuthorizationError, InvalidS
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
+    BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
 )
@@ -168,6 +169,25 @@ class BuildService:
         build.submission_status = BuildStatus.PENDING
         await self._prepare_for_persistence(build)
         return build
+
+    @application_operation
+    async def report_compatibility(
+        self, build_id: int, version: str, *, compatible: bool, context: ActingContext
+    ) -> None:
+        """Record a compatibility attestation or reported failure."""
+        actor = context.effective
+        account_id = actor.require_account_id()
+        if self._permissions is None:
+            raise AuthorizationError
+        async with self._uow_factory() as uow:
+            await self._permissions.require(actor, BUILD_SUBMISSION_CREATE, uow=uow)
+            build = await uow.builds.get_for_update(build_id)
+            if build is None:
+                raise BuildNotFoundError(build_id)
+            if not build.is_maintainer(account_id):
+                await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            await uow.builds.report_compatibility(build_id, version, compatible=compatible, account_id=account_id)
+            await uow.commit()
 
     @application_operation
     async def edit(
