@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any, Self
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
+from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -239,8 +240,8 @@ class RecordListFilters:
     tag_ids: tuple[int, ...] = ()
     tag_slugs: tuple[str, ...] = ()
     """Current or former slugs."""
-    door_sizes: tuple[str, ...] = ()
-    """Door opening sizes such as `3x3` or `3x3x2`; matching any one keeps a door record."""
+    door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
+    """Setting any bound keeps only door records."""
 
 
 ALL_RECORDS = RecordListFilters()
@@ -261,14 +262,24 @@ class RecordCategorySort(StrEnum):
 class RecordCategoryChoices:
     """What a category listing could be narrowed to.
 
-    `kinds` counts categories per build kind and `door_sizes` lists available door openings.
-    Each ignores its own filter so a listing can offer the alternatives.
+    `kinds` counts categories per build kind and `door_sizes` counts them per door opening,
+    smallest first. Each ignores its own filter so a listing can offer the alternatives.
     `criteria` lists the criteria the matching categories have, in `RecordCriterion` order.
     """
 
     kinds: Mapping[BuildKind, int]
     criteria: tuple[RecordCriterion, ...]
-    door_sizes: tuple[str, ...]
+    door_sizes: tuple[DoorSizeCount, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class DoorSizeCount:
+    """How many listed categories have one door opening."""
+
+    width: int
+    height: int
+    depth: int
+    categories: int
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,10 +1,12 @@
 import type {
   BuildKind,
+  OpeningShape,
   RecordCategorySort,
   RecordCriterion,
   VersionScope,
 } from "@/generated/types.gen";
 import { Route } from "@/navigation/route";
+import { ANY_DOOR_SIZE, readDoorSize, type DoorSize } from "./door-size";
 
 /** Build kinds in tab order. */
 export const BUILD_KINDS = [
@@ -29,8 +31,8 @@ const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly Reco
 export type RecordsState = {
   kind: BuildKind;
   scope: VersionScope;
-  /** A door opening such as `3x3`; ignored for other kinds. */
-  size: string | null;
+  /** Door openings to list; any size for other kinds. */
+  size: DoorSize;
   sort: RecordCategorySort;
   tags: string[];
 };
@@ -38,7 +40,13 @@ export type RecordsState = {
 export const recordsRoute = new Route<{
   kind: BuildKind;
   scope: VersionScope;
-  size: string;
+  min_width: number;
+  max_width: number;
+  min_height: number;
+  max_height: number;
+  min_depth: number;
+  max_depth: number;
+  shape: OpeningShape;
   sort: RecordCategorySort;
   tag: readonly string[];
   page: number;
@@ -53,11 +61,10 @@ const pick = <T extends string>(values: readonly T[], value: string | null, fall
  */
 export function readRecordsState(params: URLSearchParams): RecordsState {
   const kind = pick(BUILD_KINDS, params.get("kind"), "door");
-  const size = params.get("size");
   return {
     kind,
     scope: pick(VERSION_SCOPES, params.get("scope"), "all_time"),
-    size: kind === "door" && size !== null && /^\d+x\d+(?:x\d+)?$/.test(size) ? size : null,
+    size: kind === "door" ? readDoorSize(params) : ANY_DOOR_SIZE,
     sort: pick(SORTS, params.get("sort"), "catalogue"),
     tags: params.getAll("tag").filter((tag) => tag !== ""),
   };

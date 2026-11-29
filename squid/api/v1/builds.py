@@ -38,7 +38,7 @@ from squid.api.pagination import (
 from squid.api.revisions import EDIT_ETAG, InvalidRevisionError
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
-from squid.api.v1.schemas.builds import BuildDetail, BuildPatch, BuildStatusFilter
+from squid.api.v1.schemas.builds import BuildDetail, BuildPatch, BuildStatusFilter, DoorOpening, door_opening_filter
 from squid.api.v1.schemas.submissions import FormManifestResponse, SavedBuildFormResponse
 from squid.core.actors import ActingContext
 from squid.core.builds.application import (
@@ -47,7 +47,7 @@ from squid.core.builds.application import (
     PublicBuildSummary,
 )
 from squid.core.builds.application.edits import BUILD_EDIT, build_target, patch_values
-from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus
+from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter
 from squid.core.builds.errors import (
     BuildNotFoundError,
     BuildRevisionRequiredError,
@@ -122,6 +122,7 @@ async def edit_build(
 async def build_listing(
     permissions: Permissions,
     caller: CurrentCaller,
+    door_opening: DoorOpeningFilter,
     status: FromQuery[list[BuildStatusFilter] | None] = None,
     category: FromQuery[list[BuildCategory] | None] = None,
     version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
@@ -149,6 +150,7 @@ async def build_listing(
             tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
             public_account_ids=tuple(dict.fromkeys(account_id or ())),
             creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
+            door_opening=door_opening,
         ),
     )
 
@@ -165,6 +167,7 @@ async def export_builds(
     services: Services,
     caller: CurrentCaller,
     permissions: Permissions,
+    door_opening: DoorOpening,
     status: FromQuery[list[BuildStatusFilter] | None] = None,
     category: FromQuery[list[BuildCategory] | None] = None,
     version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
@@ -178,7 +181,17 @@ async def export_builds(
 ) -> Response[bytes]:
     """Download all matching builds results in display order."""
     statuses, submitter_id, filters = await build_listing(
-        permissions, caller, status, category, version_id, tag_id, tag_slug, account_id, creator_name_id, submitted_by
+        permissions,
+        caller,
+        door_opening,
+        status,
+        category,
+        version_id,
+        tag_id,
+        tag_slug,
+        account_id,
+        creator_name_id,
+        submitted_by,
     )
     download = await services.catalogue_exports.builds(
         file_format,
@@ -368,6 +381,7 @@ async def list_builds(
     build_queries: BuildQueries,
     permissions: Permissions,
     caller: CurrentCaller,
+    door_opening: DoorOpening,
     status: FromQuery[list[BuildStatusFilter] | None] = None,
     category: FromQuery[list[BuildCategory] | None] = None,
     version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
@@ -383,13 +397,23 @@ async def list_builds(
 ) -> Response[Page[PublicBuildSummary]]:
     """List builds in a named order, approved ones unless another status is selected.
 
-    Every tag_id and tag_slug must match. account_id and creator_name_id select builds with a
+    Every tag_id and tag_slug must match. Door opening bounds and shape keep only doors. account_id and creator_name_id select builds with a
     matching credit in any role. With submitted_by=me the caller sees their own builds in every status;
     other unpublished listings require build.submission.view_pending permission. Text search
     lives at /v1/search.
     """
     statuses, submitter_id, filters = await build_listing(
-        permissions, caller, status, category, version_id, tag_id, tag_slug, account_id, creator_name_id, submitted_by
+        permissions,
+        caller,
+        door_opening,
+        status,
+        category,
+        version_id,
+        tag_id,
+        tag_slug,
+        account_id,
+        creator_name_id,
+        submitted_by,
     )
     page = await build_queries.list_page(
         statuses=statuses,
@@ -439,6 +463,7 @@ router = Router(
     dependencies={
         "build_queries": Provide(get_build_queries, sync_to_thread=False),
         "permissions": Provide(get_permissions, sync_to_thread=False),
+        "door_opening": Provide(door_opening_filter, sync_to_thread=False),
     },
     path="/builds",
     tags=["builds"],

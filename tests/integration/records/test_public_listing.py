@@ -10,11 +10,12 @@ from whenever import Instant
 
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, OpeningShape
 from squid.core.builds.models import DoorBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
+    DoorSizeCount,
     RecordHolderChangeKind,
     RecordListFilters,
     RecordListSort,
@@ -121,18 +122,23 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert {record.category_key for record in first_category} == {two.category_key}
         criteria = [record.criterion for record in first_category]
         assert criteria == sorted(criteria, key=list(RecordCriterion).index)
-        three = replace(all_time, door_sizes=("3x3",))
+        three = replace(all_time, door_opening=DoorOpeningFilter(min_width=3, max_width=3, max_height=3))
         (sized,) = (await records.list_record_categories(filters=three, page_size=5)).items
         assert sized[0].category_key.startswith("door:door|3x3|")
         choices = await records.record_category_choices(filters=three)
         assert choices.kinds == {BuildKind.DOOR: 2}
-        assert choices.door_sizes == ("2x2", "3x3")
+        assert choices.door_sizes == (DoorSizeCount(2, 2, 1, 1), DoorSizeCount(3, 3, 1, 1))
         assert RecordCriterion.SMALLEST in choices.criteria
+        square = replace(all_time, door_opening=DoorOpeningFilter(min_width=2, min_depth=1, shape=OpeningShape.SQUARE))
+        assert (await records.list_record_categories(filters=square, page_size=5)).total == 2
+        wide = replace(all_time, door_opening=DoorOpeningFilter(shape=OpeningShape.WIDE))
+        assert (await records.list_record_categories(filters=wide, page_size=5)).total == 0
+        assert await records.count_published_records(filters=wide) == 0
 
         tagged = replace(smallest, tag_slugs=(pattern.slug,))
         (tagged_category,) = (await records.list_record_categories(filters=tagged, page_size=1)).items
         assert [record.record_id for record in tagged_category] == [two.record_id]
-        assert (await records.record_category_choices(filters=tagged)).door_sizes == ("2x2",)
+        assert (await records.record_category_choices(filters=tagged)).door_sizes == (DoorSizeCount(2, 2, 1, 1),)
 
         (period,) = await records.get_record_history(two.record_id)
         assert period.build_ids == (small_id,)

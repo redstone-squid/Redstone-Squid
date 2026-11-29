@@ -25,7 +25,14 @@ from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import apply_build_tags, replace_showcase_tags
-from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, ShowcaseTag
+from squid.core.builds.domain import (
+    BuildCategory,
+    BuildListFilters,
+    BuildStatus,
+    DoorOpeningFilter,
+    OpeningShape,
+    ShowcaseTag,
+)
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, DoorBuild, ExtenderBuild, OtherBuild
@@ -805,6 +812,43 @@ async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
     assert isinstance(loaded, DoorBuild)
     assert loaded.door_dimensions == (None, None, None)
     _assert_round_trip(build, loaded)
+
+
+async def test_listing_filters_doors_by_opening(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Bounds and shape keep doors whose opening matches; an unknown opening or another kind never matches."""
+    account_id = await _seed_catalogue(migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    builds: dict[str, Build] = {}
+    for name, (width, height, depth) in {
+        "square": (3, 3, None),
+        "deep": (3, 3, 2),
+        "wide": (4, 2, 1),
+        "unknown": (None, None, None),
+    }.items():
+        door = _make_build(BuildCategory.DOOR, account_id)
+        assert isinstance(door, DoorBuild)
+        door.door_width, door.door_height, door.door_depth = width, height, depth
+        builds[name] = door
+    builds["extender"] = _make_build(BuildCategory.EXTENDER, account_id)
+    for build in builds.values():
+        build.submission_status = BuildStatus.APPROVED
+        await _resolve_and_save(migrated_session_factory, repository, build)
+    names = {build.id: name for name, build in builds.items()}
+
+    async def listed(**bounds: Any) -> set[str]:
+        filters = BuildListFilters(door_opening=DoorOpeningFilter(**bounds))
+        async with repository() as uow:
+            page = await uow.builds.list_page(statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10)
+        return {names[build.id] for build in page.items}
+
+    assert await listed() == set(builds)
+    assert await listed(min_width=3, max_width=3, min_height=3, max_height=3) == {"square", "deep"}
+    assert await listed(max_depth=1) == {"square", "wide"}
+    assert await listed(min_depth=2) == {"deep"}
+    assert await listed(shape=OpeningShape.WIDE) == {"wide"}
+    assert await listed(min_width=4, shape=OpeningShape.SQUARE) == set()
 
 
 # --- Property-based round trip -----------------------------------------------

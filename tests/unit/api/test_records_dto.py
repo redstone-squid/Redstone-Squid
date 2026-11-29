@@ -20,9 +20,10 @@ from squid.api.v1.records import (
     list_records,
     lookup_door_ranges,
 )
+from squid.api.v1.schemas.builds import door_opening_filter
 from squid.core.builds.application import PublicBuildDimensions, PublicBuildPreview, PublicBuildSummary, PublicBuildTag
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildStatus
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain import BuildCategory, DoorOpeningFilter, OpeningShape
 from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
@@ -37,6 +38,7 @@ from squid.core.records.application.expansion_regions import (
 from squid.core.records.application.live import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
+    DoorSizeCount,
     PublicRecordDetail,
     PublicRecordSummary,
     PublishedRecordResult,
@@ -55,6 +57,11 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordResoluti
 from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
 from squid.core.records.domain.regions import RegionAnalysisStatus, SmallestRegionAnalysis
 from tests.support.catalogue import catalogue_name
+
+_DEPENDENCIES = {
+    "caller": Provide(lambda: ANONYMOUS, sync_to_thread=False),
+    "door_opening": Provide(door_opening_filter, sync_to_thread=False),
+}
 
 _RECORD = PublishedRecordResult(
     result_id=7,
@@ -93,7 +100,9 @@ _RECORD_JSON = {
 
 async def test_record_categories_serialize_names_records_and_choices() -> None:
     category = RecordCategorySummary.of((_RECORD,), {})
-    choices = RecordCategoryChoices(kinds={BuildKind.DOOR: 3}, criteria=(RecordCriterion.FASTEST,), door_sizes=("2x3",))
+    choices = RecordCategoryChoices(
+        kinds={BuildKind.DOOR: 3}, criteria=(RecordCriterion.FASTEST,), door_sizes=(DoorSizeCount(2, 3, 1, 3),)
+    )
     records = create_autospec(PublicRecordQueryService, instance=True)
     records.list_categories.return_value = (
         Page(items=(category,), total=3, next=PageAnchor(offset=1), prev=None),
@@ -102,15 +111,22 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     handler = get("/categories", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(
         list_record_categories.fn
     )
-    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+    app = Litestar([handler], dependencies=_DEPENDENCIES)
 
     # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
         response = await client.get(
-            "/categories", params={"door_size": ["2x3", "2x3"], "sort": "recently_changed", "offset": 1}
+            "/categories",
+            params={
+                "door_width_min": 2,
+                "door_height_max": 3,
+                "door_shape": "tall",
+                "sort": "recently_changed",
+                "offset": 1,
+            },
         )
-        rejected = await client.get("/categories", params={"door_size": "2by3"})
+        rejected = await client.get("/categories", params={"door_width_min": 0})
 
     assert response.status_code == 200
     body = response.json()
@@ -121,13 +137,15 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     assert body["choices"] == {
         "kinds": {"door": 3},
         "criteria": ["fastest"],
-        "door_sizes": ["2x3"],
+        "door_sizes": [{"width": 2, "height": 3, "depth": 1, "categories": 3}],
     }
     kwargs = records.list_categories.call_args.kwargs
     assert kwargs["version_scope"] is VersionScope.ALL_TIME
     assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
     assert kwargs["selector"] == PageSelector(offset=1)
-    assert kwargs["filters"] == RecordListFilters(door_sizes=("2x3",))
+    assert kwargs["filters"] == RecordListFilters(
+        door_opening=DoorOpeningFilter(min_width=2, max_height=3, shape=OpeningShape.TALL)
+    )
     assert rejected.status_code == 400
 
 
@@ -148,7 +166,7 @@ async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:
     handler = get("/changes", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(
         list_holder_changes.fn
     )
-    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+    app = Litestar([handler], dependencies=_DEPENDENCIES)
 
     # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
@@ -183,7 +201,7 @@ async def test_record_listing_serializes_holders_and_metrics_and_passes_filters(
         items=(record,), total=2, next=PageAnchor(cursor=PageCursor("title", "x", 7)), prev=None
     )
     handler = get("/records", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(list_records.fn)
-    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+    app = Litestar([handler], dependencies=_DEPENDENCIES)
 
     # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
@@ -309,7 +327,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
             "services": Provide(lambda: None, sync_to_thread=False),
         },
     )(get_record.fn)
-    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+    app = Litestar([handler], dependencies=_DEPENDENCIES)
 
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
@@ -383,7 +401,7 @@ async def test_range_lookup_serializes_live_analysis_and_validates_dimensions(st
         status_code=200,
         dependencies={"publications": Provide(lambda: publications, sync_to_thread=False)},
     )(lookup_door_ranges.fn)
-    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+    app = Litestar([handler], dependencies=_DEPENDENCIES)
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
         response = await client.post("/records/lookup/door/ranges", json={"height": 3})
@@ -439,7 +457,7 @@ async def test_registered_ranges_list_filters_and_names_their_tags() -> None:
         "/records/ranges/door",
         dependencies={"publications": Provide(lambda: publications, sync_to_thread=False)},
     )(list_door_ranges.fn)
-    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+    app = Litestar([handler], dependencies=_DEPENDENCIES)
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
         response = await client.get("/records/ranges/door", params={"orientation": "Door", "height": 3})
@@ -488,7 +506,7 @@ async def test_published_ranges_show_active_and_failed_latest_attempts() -> None
         "/records/ranges/door/{query_id:int}",
         dependencies={"publications": Provide(lambda: publications, sync_to_thread=False)},
     )(get_door_ranges.fn)
-    app = Litestar([handler], dependencies={"caller": Provide(lambda: ANONYMOUS, sync_to_thread=False)})
+    app = Litestar([handler], dependencies=_DEPENDENCIES)
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
         response = await client.get("/records/ranges/door/7")

@@ -83,11 +83,11 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *States:* the first revision reads "Published" with no diff. Hidden actors show as "a member", and system edits name the system.
 - *Data:* `builds/{id}/history` (item 8).
 
-**P7. Records `/records?kind=&scope=&size=&tag=&sort=&offset=`**
+**P7. Records `/records?kind=&scope=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&sort=&offset=`**
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
   1. Build-kind tabs with category counts.
-  2. A filter row of plain GET controls: version scope (all-time default, since too few builds list supported versions), opening size (doors, with counts), tags, and sort.
+  2. A filter row of plain GET controls: version scope (all-time default, since too few builds list supported versions), opening size (doors), tags, and sort. The size row links the six most common openings; a "More sizes" panel lists every opening with its count and takes width, height and depth ranges and a shape. P4 reuses it.
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. Pagination.
 - *Needs:*

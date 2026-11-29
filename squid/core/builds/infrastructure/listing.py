@@ -2,11 +2,11 @@
 
 from typing import Any
 
-from sqlalchemy import Select, select
+from sqlalchemy import ColumnElement, Select, SQLColumnExpression, func, select
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
-from squid.core.builds.domain import BuildListFilters, BuildStatus
-from squid.core.builds.models import Build, BuildCredit, BuildVersion
+from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningShape
+from squid.core.builds.models import Build, BuildCredit, BuildVersion, DoorBuild
 from squid.core.tags.models import TagAssignment, TagSlug
 
 
@@ -51,6 +51,11 @@ def filter_build_listing[S: Select[Any]](
             )
             .exists()
         )
+    door = DoorBuild.__table__.c
+    if conditions := door_opening_conditions(
+        filters.door_opening, door.door_width, door.door_height, func.coalesce(door.door_depth, 1)
+    ):
+        statement = statement.where(select(door.build_id).where(door.build_id == Build.id, *conditions).exists())
     predicates = [TagAssignment.tag_id == tag_id for tag_id in filters.tag_ids]
     predicates += [
         TagAssignment.tag_id.in_(select(TagSlug.tag_id).where(TagSlug.slug == slug)) for slug in filters.tag_slugs
@@ -60,3 +65,31 @@ def filter_build_listing[S: Select[Any]](
             select(TagAssignment.tag_id).where(TagAssignment.build_id == Build.id, predicate).exists()
         )
     return statement
+
+
+def door_opening_conditions(
+    opening: DoorOpeningFilter,
+    width: SQLColumnExpression[int | None],
+    height: SQLColumnExpression[int | None],
+    depth: SQLColumnExpression[int | None],
+) -> list[ColumnElement[bool]]:
+    """SQL conditions keeping the openings `opening` allows; none when it allows everything."""
+    columns = {"width": width, "height": height, "depth": depth}
+    conditions: list[ColumnElement[bool]] = []
+    for axis, low, high in opening.bounds():
+        if low is not None:
+            conditions.append(columns[axis] >= low)
+        if high is not None:
+            conditions.append(columns[axis] <= high)
+    match opening.shape:
+        case OpeningShape.SQUARE:
+            conditions.append(width == height)
+        case OpeningShape.WIDE:
+            conditions.append(width > height)
+        case OpeningShape.TALL:
+            conditions.append(width < height)
+        case None:
+            pass
+    if conditions:
+        conditions += [width.is_not(None), height.is_not(None)]
+    return conditions

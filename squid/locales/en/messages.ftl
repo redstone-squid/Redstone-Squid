@@ -2113,7 +2113,7 @@ builds-alias-restriction = That alias is already on this restriction.
 # squid/core/builds/errors.py:133
 builds-alias-used = That alias is already used by another restriction.
 
-# squid/core/builds/domain/models.py:190
+# squid/core/builds/domain/models.py:233
 builds-attribute-immutable = Attribute `{ $name }` is immutable!
 
 # squid/core/builds/errors.py:12
@@ -2158,7 +2158,7 @@ builds-errors-wait-for-the-other-edit-to-finish = Wait for the other edit to fin
 # squid/core/builds/errors.py:68
 builds-if-match-build = An If-Match build revision is required for this operation.
 
-# squid/core/builds/domain/models.py:214
+# squid/core/builds/domain/models.py:257
 builds-not-dataclass = { $class_name } is not a dataclass
 
 # squid/core/builds/errors.py:106
@@ -6946,13 +6946,13 @@ vocabulary-build-kind-extender = Piston extender
 # squid/core/vocabulary.py:27
 vocabulary-build-kind-utility = Utility
 
-# squid/core/vocabulary.py:52
+# squid/core/vocabulary.py:58
 vocabulary-build-status-approved = Approved
 
-# squid/core/vocabulary.py:51
+# squid/core/vocabulary.py:57
 vocabulary-build-status-pending = Pending
 
-# squid/core/vocabulary.py:53
+# squid/core/vocabulary.py:59
 vocabulary-build-status-rejected = Rejected
 
 # squid/core/vocabulary.py:17
@@ -6970,247 +6970,256 @@ vocabulary-criterion-smallest = Smallest
 # squid/core/vocabulary.py:20
 vocabulary-criterion-smallest-fastest = Smallest Fastest
 
-# squid/core/vocabulary.py:40
-vocabulary-record-fact-closing = Closing time
-
-# squid/core/vocabulary.py:43
-vocabulary-record-fact-closing-reset = Closing reset time
-
-# squid/core/vocabulary.py:41
-vocabulary-record-fact-closing-visible = Visible closing time
-
 # squid/core/vocabulary.py:36
-vocabulary-record-fact-completion = Completion date
-
-# squid/core/vocabulary.py:45
-vocabulary-record-fact-extension = Extension time
-
-# squid/core/vocabulary.py:47
-vocabulary-record-fact-extension-reset = Extension reset time
+vocabulary-opening-shape-square = Square
 
 # squid/core/vocabulary.py:38
-vocabulary-record-fact-opening = Opening time
-
-# squid/core/vocabulary.py:42
-vocabulary-record-fact-opening-reset = Opening reset time
-
-# squid/core/vocabulary.py:39
-vocabulary-record-fact-opening-visible = Visible opening time
-
-# squid/core/vocabulary.py:44
-vocabulary-record-fact-retraction = Retraction time
-
-# squid/core/vocabulary.py:46
-vocabulary-record-fact-retraction-reset = Retraction reset time
+vocabulary-opening-shape-tall = Tall
 
 # squid/core/vocabulary.py:37
+vocabulary-opening-shape-wide = Wide
+
+# squid/core/vocabulary.py:46
+vocabulary-record-fact-closing = Closing time
+
+# squid/core/vocabulary.py:49
+vocabulary-record-fact-closing-reset = Closing reset time
+
+# squid/core/vocabulary.py:47
+vocabulary-record-fact-closing-visible = Visible closing time
+
+# squid/core/vocabulary.py:42
+vocabulary-record-fact-completion = Completion date
+
+# squid/core/vocabulary.py:51
+vocabulary-record-fact-extension = Extension time
+
+# squid/core/vocabulary.py:53
+vocabulary-record-fact-extension-reset = Extension reset time
+
+# squid/core/vocabulary.py:44
+vocabulary-record-fact-opening = Opening time
+
+# squid/core/vocabulary.py:48
+vocabulary-record-fact-opening-reset = Opening reset time
+
+# squid/core/vocabulary.py:45
+vocabulary-record-fact-opening-visible = Visible opening time
+
+# squid/core/vocabulary.py:50
+vocabulary-record-fact-retraction = Retraction time
+
+# squid/core/vocabulary.py:52
+vocabulary-record-fact-retraction-reset = Retraction reset time
+
+# squid/core/vocabulary.py:43
 vocabulary-record-fact-volume = Volume
 
-# squid/core/vocabulary.py:63
+# squid/core/vocabulary.py:69
 vocabulary-record-state-current = Current
 
-# squid/core/vocabulary.py:64
+# squid/core/vocabulary.py:70
 vocabulary-record-state-retired = Retired
 
-# squid/core/vocabulary.py:58
+# squid/core/vocabulary.py:64
 vocabulary-search-build-kind-other = Other
 
-# squid/core/vocabulary.py:96
+# squid/core/vocabulary.py:102
 vocabulary-search-field-created-at = Submitted
 
-# squid/core/vocabulary.py:77
+# squid/core/vocabulary.py:83
 vocabulary-search-field-creator = Creator
 
-# squid/core/vocabulary.py:81
+# squid/core/vocabulary.py:87
 vocabulary-search-field-criterion = Record criterion
 
-# squid/core/vocabulary.py:89
+# squid/core/vocabulary.py:95
 vocabulary-search-field-depth = Depth
 
-# squid/core/vocabulary.py:72
+# squid/core/vocabulary.py:78
 vocabulary-search-field-description = Description
 
-# squid/core/vocabulary.py:167
+# squid/core/vocabulary.py:173
 vocabulary-search-field-description-closing-reset-time = Ticks after closing until the door accepts input again.
 
-# squid/core/vocabulary.py:158
+# squid/core/vocabulary.py:164
 vocabulary-search-field-description-closing-time = Ticks from input until the door is closed.
 
-# squid/core/vocabulary.py:151
+# squid/core/vocabulary.py:157
 vocabulary-search-field-description-completion-at = When the creators finished the build.
 
-# squid/core/vocabulary.py:152
+# squid/core/vocabulary.py:158
 vocabulary-search-field-description-created-at = When the build was submitted.
 
-# squid/core/vocabulary.py:121
+# squid/core/vocabulary.py:127
 vocabulary-search-field-description-creator = A credited creator's name or public creator ID.
 
-# squid/core/vocabulary.py:125
+# squid/core/vocabulary.py:131
 vocabulary-search-field-description-criterion = What the record measures, such as fastest or smallest.
 
-# squid/core/vocabulary.py:141
+# squid/core/vocabulary.py:147
 vocabulary-search-field-description-depth = The build's depth in blocks.
 
-# squid/core/vocabulary.py:114
+# squid/core/vocabulary.py:120
 vocabulary-search-field-description-description = Words in the build's description.
 
-# squid/core/vocabulary.py:144
+# squid/core/vocabulary.py:150
 vocabulary-search-field-description-door-depth = The depth of the doorway in blocks.
 
-# squid/core/vocabulary.py:143
+# squid/core/vocabulary.py:149
 vocabulary-search-field-description-door-height = The height of the doorway in blocks.
 
-# squid/core/vocabulary.py:142
+# squid/core/vocabulary.py:148
 vocabulary-search-field-description-door-width = The width of the doorway in blocks.
 
-# squid/core/vocabulary.py:148
+# squid/core/vocabulary.py:154
 vocabulary-search-field-description-extender-length = How many blocks the extender reaches.
 
-# squid/core/vocabulary.py:176
+# squid/core/vocabulary.py:182
 vocabulary-search-field-description-extension-reset-time = Ticks after extending until the extender accepts input again.
 
-# squid/core/vocabulary.py:170
+# squid/core/vocabulary.py:176
 vocabulary-search-field-description-extension-time = Ticks from input until the extender is extended.
 
-# squid/core/vocabulary.py:134
+# squid/core/vocabulary.py:140
 vocabulary-search-field-description-former-holder = The ID of a build that used to hold the record.
 
-# squid/core/vocabulary.py:140
+# squid/core/vocabulary.py:146
 vocabulary-search-field-description-height = The build's height in blocks.
 
-# squid/core/vocabulary.py:124
+# squid/core/vocabulary.py:130
 vocabulary-search-field-description-kind = What the build is: a door, entrance, extender or utility.
 
-# squid/core/vocabulary.py:112
+# squid/core/vocabulary.py:118
 vocabulary-search-field-description-name = Words in the build's own name.
 
-# squid/core/vocabulary.py:164
+# squid/core/vocabulary.py:170
 vocabulary-search-field-description-opening-reset-time = Ticks after opening until the door accepts input again.
 
-# squid/core/vocabulary.py:154
+# squid/core/vocabulary.py:160
 vocabulary-search-field-description-opening-time = Ticks from input until the door is open.
 
-# squid/core/vocabulary.py:145
+# squid/core/vocabulary.py:151
 vocabulary-search-field-description-orientation = How the door is placed, such as door, trapdoor or skydoor.
 
-# squid/core/vocabulary.py:120
+# squid/core/vocabulary.py:126
 vocabulary-search-field-description-pattern = The door's opening pattern.
 
-# squid/core/vocabulary.py:131
+# squid/core/vocabulary.py:137
 vocabulary-search-field-description-record-state = Whether a record is current or retired. Retired records only appear when asked for.
 
-# squid/core/vocabulary.py:116
+# squid/core/vocabulary.py:122
 vocabulary-search-field-description-restriction = A component or design restriction the build follows.
 
-# squid/core/vocabulary.py:179
+# squid/core/vocabulary.py:185
 vocabulary-search-field-description-retraction-reset-time = Ticks after retracting until the extender accepts input again.
 
-# squid/core/vocabulary.py:173
+# squid/core/vocabulary.py:179
 vocabulary-search-field-description-retraction-time = Ticks from input until the extender is retracted.
 
-# squid/core/vocabulary.py:123
+# squid/core/vocabulary.py:129
 vocabulary-search-field-description-status = The build's review status.
 
-# squid/core/vocabulary.py:113
+# squid/core/vocabulary.py:119
 vocabulary-search-field-description-subtitle = Words in the line shown under the title.
 
-# squid/core/vocabulary.py:115
+# squid/core/vocabulary.py:121
 vocabulary-search-field-description-tag = A showcase tag on the build.
 
-# squid/core/vocabulary.py:137
+# squid/core/vocabulary.py:143
 vocabulary-search-field-description-tied = The ID of a build that shares the record.
 
-# squid/core/vocabulary.py:111
+# squid/core/vocabulary.py:117
 vocabulary-search-field-description-title = Words in the build or record title.
 
-# squid/core/vocabulary.py:119
+# squid/core/vocabulary.py:125
 vocabulary-search-field-description-type = The build's type, such as flush or seamless.
 
-# squid/core/vocabulary.py:153
+# squid/core/vocabulary.py:159
 vocabulary-search-field-description-updated-at = When the build was last changed.
 
-# squid/core/vocabulary.py:122
+# squid/core/vocabulary.py:128
 vocabulary-search-field-description-version = A Minecraft version the build works in.
 
-# squid/core/vocabulary.py:128
+# squid/core/vocabulary.py:134
 vocabulary-search-field-description-version-scope = Whether the record compares builds from every version or only those that work today.
 
-# squid/core/vocabulary.py:161
+# squid/core/vocabulary.py:167
 vocabulary-search-field-description-visible-closing-time = Ticks from input until the door looks closed.
 
-# squid/core/vocabulary.py:155
+# squid/core/vocabulary.py:161
 vocabulary-search-field-description-visible-opening-time = Ticks from input until the door looks open.
 
-# squid/core/vocabulary.py:138
+# squid/core/vocabulary.py:144
 vocabulary-search-field-description-volume = The number of blocks in the build's bounding box.
 
-# squid/core/vocabulary.py:139
+# squid/core/vocabulary.py:145
 vocabulary-search-field-description-width = The build's width in blocks.
 
-# squid/core/vocabulary.py:92
+# squid/core/vocabulary.py:98
 vocabulary-search-field-door-depth = Door depth
 
-# squid/core/vocabulary.py:91
+# squid/core/vocabulary.py:97
 vocabulary-search-field-door-height = Door height
 
-# squid/core/vocabulary.py:90
+# squid/core/vocabulary.py:96
 vocabulary-search-field-door-width = Door width
 
-# squid/core/vocabulary.py:94
+# squid/core/vocabulary.py:100
 vocabulary-search-field-extender-length = Extender length
 
-# squid/core/vocabulary.py:84
+# squid/core/vocabulary.py:90
 vocabulary-search-field-former-holder = Former holder
 
-# squid/core/vocabulary.py:88
+# squid/core/vocabulary.py:94
 vocabulary-search-field-height = Height
 
-# squid/core/vocabulary.py:80
+# squid/core/vocabulary.py:86
 vocabulary-search-field-kind = Kind
 
-# squid/core/vocabulary.py:70
+# squid/core/vocabulary.py:76
 vocabulary-search-field-name = Name
 
-# squid/core/vocabulary.py:93
+# squid/core/vocabulary.py:99
 vocabulary-search-field-orientation = Orientation
 
-# squid/core/vocabulary.py:76
+# squid/core/vocabulary.py:82
 vocabulary-search-field-pattern = Pattern
 
-# squid/core/vocabulary.py:83
+# squid/core/vocabulary.py:89
 vocabulary-search-field-record-state = Record state
 
-# squid/core/vocabulary.py:74
+# squid/core/vocabulary.py:80
 vocabulary-search-field-restriction = Restriction
 
-# squid/core/vocabulary.py:79
+# squid/core/vocabulary.py:85
 vocabulary-search-field-status = Status
 
-# squid/core/vocabulary.py:71
+# squid/core/vocabulary.py:77
 vocabulary-search-field-subtitle = Subtitle
 
-# squid/core/vocabulary.py:73
+# squid/core/vocabulary.py:79
 vocabulary-search-field-tag = Tag
 
-# squid/core/vocabulary.py:85
+# squid/core/vocabulary.py:91
 vocabulary-search-field-tied = Tied build
 
-# squid/core/vocabulary.py:69
+# squid/core/vocabulary.py:75
 vocabulary-search-field-title = Title
 
-# squid/core/vocabulary.py:75
+# squid/core/vocabulary.py:81
 vocabulary-search-field-type = Type
 
-# squid/core/vocabulary.py:97
+# squid/core/vocabulary.py:103
 vocabulary-search-field-updated-at = Updated
 
-# squid/core/vocabulary.py:78
+# squid/core/vocabulary.py:84
 vocabulary-search-field-version = Version
 
-# squid/core/vocabulary.py:82
+# squid/core/vocabulary.py:88
 vocabulary-search-field-version-scope = Version scope
 
-# squid/core/vocabulary.py:87
+# squid/core/vocabulary.py:93
 vocabulary-search-field-width = Width
 
 # squid/core/vocabulary.py:31

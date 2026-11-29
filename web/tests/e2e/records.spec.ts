@@ -1,5 +1,10 @@
 import * as m from "@/locales/messages.gen";
-import { buildKindLabel, recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
+import {
+  buildKindLabel,
+  openingShapeLabel,
+  recordCriterionLabel,
+  versionScopeLabel,
+} from "@/locales/vocabulary.gen";
 import { expect, test } from "@tests/support/test";
 
 // Fixture records from tests/fixtures/api.ts.
@@ -64,7 +69,7 @@ test("lists record categories with a cell per criterion", async ({ page }) => {
 test("narrows records by kind, door size and version scope through links", async ({ page }) => {
   await page.goto("/zh-cn/records");
   await page.getByRole("link", { name: "9×9", exact: true }).click();
-  await expect(page).toHaveURL("/zh-cn/records?size=9x9");
+  await expect(page).toHaveURL("/zh-cn/records?min_width=9&max_width=9&min_height=9&max_height=9");
   await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
   await page.getByRole("link", { name: m.recordsClearFilters("zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records");
@@ -74,5 +79,29 @@ test("narrows records by kind, door size and version scope through links", async
   await expect(page.getByRole("link", { name: "9×9", exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: versionScopeLabel("up_to_date", "zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records?kind=extender&scope=up_to_date");
+  await expect(page).toPassAxe();
+});
+
+test("narrows doors to a custom size range through the size panel", async ({ page }) => {
+  await page.goto("/records?tag=flush");
+  await page.getByText(m.doorSizeMore("en")).click();
+  const panel = page.getByRole("form", { name: m.doorSizeCustom("en") });
+  await panel.getByRole("textbox", { name: m.doorSizeMinWidth("en") }).fill("6");
+  await panel.getByRole("radio", { name: openingShapeLabel("square", "en") }).check();
+  await panel.getByRole("button", { name: m.doorSizeApply("en") }).click();
+
+  await expect(page).toHaveURL(/[?&]min_width=6(&|$)/);
+  await expect(page).toHaveURL(/[?&]tag=flush(&|$)/);
+  await expect(page.getByText(m.recordsNoMatch("en"))).toBeVisible();
+  const picks = page.getByRole("navigation", { name: m.doorSizeLabel("en") });
+  await expect(picks.locator("[aria-current=true]")).toHaveText(
+    m.doorSizeWithShape(
+      {
+        size: m.doorSizeArea({ width: "6+", height: m.doorSizeAnyAxis("en") }, "en"),
+        shape: openingShapeLabel("square", "en"),
+      },
+      "en",
+    ),
+  );
   await expect(page).toPassAxe();
 });

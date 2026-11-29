@@ -2,23 +2,106 @@ import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
+import {
+  ANY_DOOR_SIZE,
+  commonDoorSizes,
+  doorSizeChoices,
+  doorSizeLabel,
+  doorSizeQuery,
+  readDoorSize,
+} from "@/features/catalogue/door-size";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import type { RecordCategoryPage, RecordCategorySummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
-import { recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
+import {
+  openingShapeLabel,
+  recordCriterionLabel,
+  versionScopeLabel,
+} from "@/locales/vocabulary.gen";
 import { recordFixtures } from "@/workbench/fixtures";
 
+const threeByThree = "min_width=3&max_width=3&min_height=3&max_height=3";
+
 describe("records page", () => {
-  it("falls back to all-time doors for missing or unknown query values", () => {
+  it("falls back to all-time doors of any size for missing or unknown query values", () => {
     expect(
-      readRecordsState(new URLSearchParams("kind=lamp&scope=soon&sort=x&size=3by3&tag=&tag=flush")),
-    ).toEqual({ kind: "door", scope: "all_time", size: null, sort: "catalogue", tags: ["flush"] });
+      readRecordsState(
+        new URLSearchParams(
+          "kind=lamp&scope=soon&sort=x&min_width=0&max_height=3.5&shape=round&tag=&tag=flush",
+        ),
+      ),
+    ).toEqual({
+      kind: "door",
+      scope: "all_time",
+      size: ANY_DOOR_SIZE,
+      sort: "catalogue",
+      tags: ["flush"],
+    });
   });
 
-  it("ignores a door size outside the door tab", () => {
-    const state = readRecordsState(new URLSearchParams("kind=extender&size=3x3"));
-    expect(state.size).toBeNull();
-    expect(readRecordsState(new URLSearchParams("size=3x3x2")).size).toBe("3x3x2");
+  it("ignores a door size outside the door tab and swaps an inverted range", () => {
+    expect(readRecordsState(new URLSearchParams("kind=extender&min_width=3")).size).toEqual(
+      ANY_DOOR_SIZE,
+    );
+    expect(
+      readRecordsState(new URLSearchParams("min_depth=4&max_depth=2&shape=tall")).size,
+    ).toEqual({
+      ...ANY_DOOR_SIZE,
+      min_depth: 2,
+      max_depth: 4,
+      shape: "tall",
+    });
+  });
+
+  it("names sizes the way catalogue names and ranges read", () => {
+    const size = readDoorSize(
+      new URLSearchParams("min_width=3&max_width=3&min_height=3&max_height=3"),
+    );
+    expect(doorSizeLabel(size)).toBe("3×3");
+    expect(doorSizeLabel({ ...size, min_depth: 2, max_depth: 2 })).toBe("3×3×2");
+    expect(doorSizeLabel({ ...ANY_DOOR_SIZE, min_width: 4, max_width: 8, shape: "square" })).toBe(
+      m.doorSizeWithShape({
+        size: m.doorSizeArea({ width: "4–8", height: m.doorSizeAnyAxis() }),
+        shape: openingShapeLabel("square"),
+      }),
+    );
+    expect(doorSizeLabel({ ...ANY_DOOR_SIZE, shape: "wide" })).toBe(openingShapeLabel("wide"));
+    expect(doorSizeLabel(ANY_DOOR_SIZE)).toBe(m.doorSizeAny());
+    expect(doorSizeLabel({ ...ANY_DOOR_SIZE, min_depth: 2 })).toBe(
+      m.doorSizeDepthOnly({ depth: "2+" }),
+    );
+    expect(doorSizeLabel({ ...ANY_DOOR_SIZE, max_height: 4, min_depth: 2, max_depth: 2 })).toBe(
+      m.doorSizeVolume({ width: m.doorSizeAnyAxis(), height: "≤4", depth: "2" }),
+    );
+  });
+
+  it("asks the API for the size's bounds and leaves open ones out", () => {
+    expect(doorSizeQuery({ ...ANY_DOOR_SIZE, min_width: 4, max_depth: 1, shape: "tall" })).toEqual({
+      door_width_min: 4,
+      door_width_max: undefined,
+      door_height_min: undefined,
+      door_height_max: undefined,
+      door_depth_min: undefined,
+      door_depth_max: 1,
+      door_shape: "tall",
+    });
+  });
+
+  it("offers every opening of any depth, deeper ones on their own, and the most common first", () => {
+    const counts = [
+      { width: 2, height: 2, depth: 1, categories: 5 },
+      { width: 3, height: 3, depth: 1, categories: 9 },
+      { width: 3, height: 3, depth: 3, categories: 2 },
+      { width: 30, height: 5, depth: 1, categories: 1 },
+    ];
+    const choices = doorSizeChoices(counts);
+    expect(choices.map((choice) => [choice.label, choice.categories])).toEqual([
+      ["2×2", 5],
+      ["3×3", 11],
+      ["3×3×3", 2],
+      ["30×5", 1],
+    ]);
+    expect(commonDoorSizes(choices, 2).map((choice) => choice.label)).toEqual(["2×2", "3×3"]);
   });
 
   it("puts each record under its criterion and leaves missing criteria empty", () => {
@@ -57,11 +140,18 @@ describe("records page", () => {
     total: items.length,
     next: null,
     prev: null,
-    choices: { kinds: { door: 2 }, criteria: [], door_sizes: ["3x3"] },
+    choices: {
+      kinds: { door: 2 },
+      criteria: [],
+      door_sizes: [
+        { width: 3, height: 3, depth: 1, categories: 2 },
+        { width: 30, height: 5, depth: 1, categories: 1 },
+      ],
+    },
   });
 
   it("keeps the chosen filters in every link and starts again from the first page", () => {
-    const url = new URL("https://catalogue.invalid/records?size=3x3&tag=flush&page=2");
+    const url = new URL(`https://catalogue.invalid/records?${threeByThree}&tag=flush&page=2`);
     render(RecordsPage, {
       url,
       state: readRecordsState(url.searchParams),
@@ -92,11 +182,11 @@ describe("records page", () => {
     expect(screen.getByRole("link", { name: "3×3" })).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("link", { name: versionScopeLabel("up_to_date") })).toHaveAttribute(
       "href",
-      "/records?size=3x3&tag=flush&scope=up_to_date",
+      `/records?${threeByThree}&tag=flush&scope=up_to_date`,
     );
     expect(
       screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "flush" }) }),
-    ).toHaveAttribute("href", "/records?size=3x3");
+    ).toHaveAttribute("href", `/records?${threeByThree}`);
     const recent = screen.getByRole("list", { name: m.recordsRecentChanges() });
     expect(within(recent).getByRole("link", { name: "Fastest 3×3 door" })).toHaveAttribute(
       "href",
@@ -113,6 +203,50 @@ describe("records page", () => {
     );
   });
 
+  it("shows a size outside the common picks as current and opens the panel on it", () => {
+    const url = new URL(
+      "https://catalogue.invalid/records?min_width=4&shape=square&tag=flush&page=3",
+    );
+    render(RecordsPage, {
+      url,
+      state: readRecordsState(url.searchParams),
+      listing: listing([]),
+      changes: [],
+      prevHref: null,
+      nextHref: null,
+    });
+
+    const picks = screen.getByRole("navigation", { name: m.doorSizeLabel() });
+    const label = doorSizeLabel({ ...ANY_DOOR_SIZE, min_width: 4, shape: "square" });
+    expect(within(picks).getByRole("link", { name: label })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(within(picks).getByRole("link", { name: "3×3" })).toHaveAttribute(
+      "href",
+      "/records?min_width=3&tag=flush&max_width=3&min_height=3&max_height=3",
+    );
+    const panel = screen.getByRole("form", { name: m.doorSizeCustom() });
+    expect(panel).toBeVisible();
+    expect(panel).toHaveFormValues({
+      min_width: "4",
+      max_width: "",
+      shape: "square",
+      tag: "flush",
+    });
+    expect(within(panel).getByRole("link", { name: m.doorSizeReset() })).toHaveAttribute(
+      "href",
+      "/records?tag=flush",
+    );
+    const all = screen.getByRole("navigation", { name: m.doorSizeAll() });
+    expect(
+      within(all).getByRole("link", { name: m.doorSizeChoice({ size: "30×5", count: 1 }) }),
+    ).toHaveAttribute(
+      "href",
+      "/records?min_width=30&tag=flush&max_width=30&min_height=5&max_height=5",
+    );
+  });
+
   it("offers neither door sizes nor clearing outside the filtered door tab", () => {
     const url = new URL("https://catalogue.invalid/records?kind=utility");
     render(RecordsPage, {
@@ -124,7 +258,7 @@ describe("records page", () => {
       nextHref: null,
     });
 
-    expect(screen.queryByRole("navigation", { name: m.recordsDoorSize() })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: m.doorSizeLabel() })).toBeNull();
     expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
   });
 });

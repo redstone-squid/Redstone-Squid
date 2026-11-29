@@ -22,7 +22,7 @@ from whenever import Instant
 from squid.core.builds.domain.credits import Credit, StagedCredits
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.errors import DataIntegrityError, InvalidStateError
+from squid.core.errors import DataIntegrityError, ErrorCode, InvalidStateError, ValidationError
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.models import TagAssignment
@@ -150,6 +150,48 @@ class BuildCategory(StrEnum):
     OTHER = "Other"
 
 
+class OpeningShape(StrEnum):
+    """How a door opening's width compares with its height."""
+
+    SQUARE = "square"
+    WIDE = "wide"
+    TALL = "tall"
+
+
+@dataclass(frozen=True, slots=True)
+class DoorOpeningFilter:
+    """Door openings to keep, as inclusive bounds in blocks. `None` leaves a bound open.
+
+    An opening with no recorded depth is 1 deep. A filter that sets nothing keeps everything;
+    setting any bound or a shape keeps only doors with a known opening.
+    """
+
+    min_width: int | None = None
+    max_width: int | None = None
+    min_height: int | None = None
+    max_height: int | None = None
+    min_depth: int | None = None
+    max_depth: int | None = None
+    shape: OpeningShape | None = None
+
+    def __post_init__(self) -> None:
+        for axis, low, high in self.bounds():
+            if low is not None and high is not None and low > high:
+                msg = f"min_{axis} exceeds max_{axis}"
+                raise ValidationError(msg, code=ErrorCode.INVALID_QUERY)
+
+    def bounds(self) -> tuple[tuple[Literal["width", "height", "depth"], int | None, int | None], ...]:
+        """Each axis with its minimum and maximum."""
+        return (
+            ("width", self.min_width, self.max_width),
+            ("height", self.min_height, self.max_height),
+            ("depth", self.min_depth, self.max_depth),
+        )
+
+
+ANY_DOOR_OPENING = DoorOpeningFilter()
+
+
 @dataclass(frozen=True, slots=True)
 class BuildListFilters:
     categories: tuple[BuildCategory, ...] = ()
@@ -160,6 +202,7 @@ class BuildListFilters:
     public_account_ids: tuple[uuid.UUID, ...] = ()
     """A publicly attributed account in any credit role."""
     creator_name_ids: tuple[int, ...] = ()
+    door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
 
 
 EMPTY_BUILD_FILTERS = BuildListFilters()

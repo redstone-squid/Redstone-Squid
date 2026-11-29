@@ -35,7 +35,8 @@ from squid.api.pagination import (
 )
 from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews
-from squid.core.builds.domain import DoorOrientationLiteral
+from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
+from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.exports import ExportFormat
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
@@ -58,10 +59,7 @@ from squid.core.records.application.published_points import PublishedDoorPoint
 from squid.core.records.application.range_ports import RangeListFilters
 from squid.core.records.application.range_snapshots import RangePublication, RangeRegistration
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
-from squid.core.records.domain.models import DOOR_SIZE_PATTERN
 from squid.core.records.errors import RecordNotFoundError
-
-DoorSize = Annotated[str, Meta(pattern=DOOR_SIZE_PATTERN, examples=["3x3", "3x3x2"])]
 
 
 @dataclass
@@ -76,6 +74,7 @@ class RecordCategoryPage:
 
 
 def record_filters(
+    door_opening: DoorOpeningFilter,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     version_scope: FromQuery[list[VersionScope] | None] = None,
@@ -90,6 +89,7 @@ def record_filters(
         tuple(dict.fromkeys(status or ())),
         tag_ids=tuple(dict.fromkeys(tag_id or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
+        door_opening=door_opening,
     )
 
 
@@ -104,6 +104,7 @@ def record_filters(
 async def export_records(
     services: Services,
     caller: CurrentCaller,
+    door_opening: DoorOpening,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     version_scope: FromQuery[list[VersionScope] | None] = None,
@@ -116,7 +117,7 @@ async def export_records(
     """Download all matching records results in display order."""
     download = await services.catalogue_exports.records(
         file_format,
-        filters=record_filters(build_kind, criterion, version_scope, status, tag_id, tag_slug),
+        filters=record_filters(door_opening, build_kind, criterion, version_scope, status, tag_id, tag_slug),
         sort=sort,
         context=caller.context(),
     )
@@ -158,6 +159,7 @@ async def get_record(
 async def list_records(
     records: PublicRecords,
     caller: CurrentCaller,
+    door_opening: DoorOpening,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     version_scope: FromQuery[list[VersionScope] | None] = None,
@@ -171,14 +173,15 @@ async def list_records(
 ) -> Page[PublicRecordSummary]:
     """List current record results with their visible holders.
 
-    Every tag_id and tag_slug must be one of the record's types or restrictions.
+    Every tag_id and tag_slug must be one of the record's types or restrictions. Door opening
+    bounds and shape keep only door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.
     """
     page = await records.list_page(
         selector=resolve_selector(offset=offset, cursor=cursor),
         sort=sort,
-        filters=record_filters(build_kind, criterion, version_scope, status, tag_id, tag_slug),
+        filters=record_filters(door_opening, build_kind, criterion, version_scope, status, tag_id, tag_slug),
         page_size=page_size,
         context=caller.context(),
     )
@@ -197,26 +200,26 @@ async def list_records(
 async def list_record_categories(
     records: PublicRecords,
     caller: CurrentCaller,
+    door_opening: DoorOpening,
     version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
-    door_size: FromQuery[list[DoorSize] | None] = None,
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
 ) -> RecordCategoryPage:
     """List record categories with their current records in one version scope, one per criterion.
 
-    Filters work as on the record list; `door_size` keeps doors with any of the given openings.
-    `choices.kinds` ignores the build kind and door size filters, and `choices.door_sizes`
-    ignores the door size filter, so a client can offer the alternatives.
+    Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
+    filters, and `choices.door_sizes` ignores the door opening filter, so a client can offer
+    the alternatives.
     """
     filters = RecordListFilters(
         build_kinds=tuple(dict.fromkeys(build_kind or ())),
         criteria=tuple(dict.fromkeys(criterion or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
-        door_sizes=tuple(dict.fromkeys(door_size or ())),
+        door_opening=door_opening,
     )
     page, choices = await records.list_categories(
         version_scope=version_scope,
@@ -241,10 +244,10 @@ async def list_record_categories(
 async def list_holder_changes(
     records: PublicRecords,
     caller: CurrentCaller,
+    door_opening: DoorOpening,
     version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
-    door_size: FromQuery[list[DoorSize] | None] = None,
     limit: Annotated[int, QueryParameter(ge=1, le=20, description="Maximum number of changes to return.")] = 5,
 ) -> list[RecordHolderChange]:
     """List the latest changes of live records' holders in one version scope, newest first.
@@ -257,7 +260,7 @@ async def list_holder_changes(
     filters = RecordListFilters(
         build_kinds=tuple(dict.fromkeys(build_kind or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
-        door_sizes=tuple(dict.fromkeys(door_size or ())),
+        door_opening=door_opening,
     )
     return list(
         await records.holder_changes(
@@ -512,7 +515,10 @@ async def list_drift(
 
 
 router = Router(
-    dependencies={"records": Provide(get_records, sync_to_thread=False)},
+    dependencies={
+        "records": Provide(get_records, sync_to_thread=False),
+        "door_opening": Provide(door_opening_filter, sync_to_thread=False),
+    },
     path="/records",
     tags=["records"],
     route_handlers=[

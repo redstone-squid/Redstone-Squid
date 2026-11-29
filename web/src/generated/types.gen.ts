@@ -1085,6 +1085,16 @@ export type DoorRegionConfiguration = {
 };
 
 /**
+ * DoorSizeCount
+ */
+export type DoorSizeCount = {
+    width: number;
+    height: number;
+    depth: number;
+    categories: number;
+};
+
+/**
  * DraftChangeRequest
  */
 export type DraftChangeRequest = {
@@ -2088,6 +2098,13 @@ export type ObservedBlock = {
 };
 
 /**
+ * OpeningShape
+ *
+ * How a door opening's width compares with its height.
+ */
+export type OpeningShape = 'square' | 'wide' | 'tall';
+
+/**
  * OwnVoteSelection
  */
 export type OwnVoteSelection = {
@@ -3043,7 +3060,7 @@ export type RecordCategoryChoices = {
         [key: string]: number;
     };
     criteria: Array<RecordCriterion>;
-    door_sizes: Array<string>;
+    door_sizes: Array<DoorSizeCount>;
 };
 
 /**
@@ -6777,6 +6794,13 @@ export type BuildsExportData = {
     body?: never;
     path?: never;
     query?: {
+        door_width_min?: number | null;
+        door_width_max?: number | null;
+        door_height_min?: number | null;
+        door_height_max?: number | null;
+        door_depth_min?: number | null;
+        door_depth_max?: number | null;
+        door_shape?: OpeningShape | null;
         status?: Array<BuildStatusFilter> | null;
         category?: Array<BuildCategory> | null;
         version_id?: Array<number> | null;
@@ -7180,6 +7204,13 @@ export type BuildsListData = {
     };
     path?: never;
     query?: {
+        door_width_min?: number | null;
+        door_width_max?: number | null;
+        door_height_min?: number | null;
+        door_height_max?: number | null;
+        door_depth_min?: number | null;
+        door_depth_max?: number | null;
+        door_shape?: OpeningShape | null;
         status?: Array<BuildStatusFilter> | null;
         category?: Array<BuildCategory> | null;
         version_id?: Array<number> | null;
@@ -10238,6 +10269,13 @@ export type RecordsExportData = {
     body?: never;
     path?: never;
     query?: {
+        door_width_min?: number | null;
+        door_width_max?: number | null;
+        door_height_min?: number | null;
+        door_height_max?: number | null;
+        door_depth_min?: number | null;
+        door_depth_max?: number | null;
+        door_shape?: OpeningShape | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         version_scope?: Array<VersionScope> | null;
@@ -10354,6 +10392,13 @@ export type RecordsListData = {
     };
     path?: never;
     query?: {
+        door_width_min?: number | null;
+        door_width_max?: number | null;
+        door_height_min?: number | null;
+        door_height_max?: number | null;
+        door_depth_min?: number | null;
+        door_depth_max?: number | null;
+        door_shape?: OpeningShape | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         version_scope?: Array<VersionScope> | null;
@@ -10421,6 +10466,13 @@ export type RecordsCategoriesData = {
     };
     path?: never;
     query?: {
+        door_width_min?: number | null;
+        door_width_max?: number | null;
+        door_height_min?: number | null;
+        door_height_max?: number | null;
+        door_depth_min?: number | null;
+        door_depth_max?: number | null;
+        door_shape?: OpeningShape | null;
         /**
          * The version population in which builds compete.
          */
@@ -10428,7 +10480,6 @@ export type RecordsCategoriesData = {
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         tag_slug?: Array<string> | null;
-        door_size?: Array<string> | null;
         /**
          * Display orders for record categories.
          *
@@ -10483,13 +10534,19 @@ export type RecordsChangesData = {
     body?: never;
     path?: never;
     query?: {
+        door_width_min?: number | null;
+        door_width_max?: number | null;
+        door_height_min?: number | null;
+        door_height_max?: number | null;
+        door_depth_min?: number | null;
+        door_depth_max?: number | null;
+        door_shape?: OpeningShape | null;
         /**
          * The version population in which builds compete.
          */
         version_scope?: VersionScope;
         build_kind?: Array<BuildKind> | null;
         tag_slug?: Array<string> | null;
-        door_size?: Array<string> | null;
         /**
          * Maximum number of changes to return.
          */

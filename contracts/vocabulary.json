@@ -17,6 +17,11 @@
       "all_time": "All time",
       "up_to_date": "Current version"
     },
+    "opening_shape": {
+      "square": "Square",
+      "wide": "Wide",
+      "tall": "Tall"
+    },
     "record_fact": {
       "completion_at": "Completion date",
       "fixed_volume": "Volume",
@@ -147,6 +152,11 @@
     "version_scope": {
       "all_time": "所有版本",
       "up_to_date": "当前版本"
+    },
+    "opening_shape": {
+      "square": "方形",
+      "wide": "宽型",
+      "tall": "高型"
     },
     "record_fact": {
       "completion_at": "完成日期",

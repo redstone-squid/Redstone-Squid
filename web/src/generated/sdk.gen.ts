@@ -821,7 +821,7 @@ export const buildThumbnailGet = <ThrowOnError extends boolean = false>(options:
  *
  * List builds in a named order, approved ones unless another status is selected.
  *
- * Every tag_id and tag_slug must match. account_id and creator_name_id select builds with a
+ * Every tag_id and tag_slug must match. Door opening bounds and shape keep only doors. account_id and creator_name_id select builds with a
  * matching credit in any role. With submitted_by=me the caller sees their own builds in every status;
  * other unpublished listings require build.submission.view_pending permission. Text search
  * lives at /v1/search.
@@ -1875,7 +1875,8 @@ export const recordsGet = <ThrowOnError extends boolean = false>(options: Option
  *
  * List current record results with their visible holders.
  *
- * Every tag_id and tag_slug must be one of the record's types or restrictions.
+ * Every tag_id and tag_slug must be one of the record's types or restrictions. Door opening
+ * bounds and shape keep only door records.
  * Retired records are not listed; search finds them with `record_state:retired`.
  * Door evidence is left out, so it is always null here; read it from the record.
  */
@@ -1886,9 +1887,9 @@ export const recordsList = <ThrowOnError extends boolean = false>(options?: Opti
  *
  * List record categories with their current records in one version scope, one per criterion.
  *
- * Filters work as on the record list; `door_size` keeps doors with any of the given openings.
- * `choices.kinds` ignores the build kind and door size filters, and `choices.door_sizes`
- * ignores the door size filter, so a client can offer the alternatives.
+ * Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
+ * filters, and `choices.door_sizes` ignores the door opening filter, so a client can offer
+ * the alternatives.
  */
 export const recordsCategories = <ThrowOnError extends boolean = false>(options?: Options<RecordsCategoriesData, ThrowOnError>): RequestResult<RecordsCategoriesResponses, RecordsCategoriesErrors, ThrowOnError> => (options?.client ?? client).get<RecordsCategoriesResponses, RecordsCategoriesErrors, ThrowOnError>({ url: '/v1/records/categories', ...options });
 

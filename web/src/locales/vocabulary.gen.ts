@@ -3,6 +3,7 @@
 import type {
   BuildKind,
   BuildStatusFilter,
+  OpeningShape,
   RecordCriterion,
   RecordFact,
   VersionScope,
@@ -57,6 +58,15 @@ const versionScopeLabels = {
 } as const satisfies Record<Locale, Record<VersionScope, string>>;
 export function versionScopeLabel(value: VersionScope, locale: Locale = getLocale()): string {
   return versionScopeLabels[locale][value];
+}
+
+const openingShapeLabels = {
+  en: { square: "Square", wide: "Wide", tall: "Tall" },
+  "zh-CN": { square: "方形", wide: "宽型", tall: "高型" },
+  "en-XA": { square: "[Šǫûåŕé···]", wide: "[Ŵîđé··]", tall: "[Ţåļļ··]" },
+} as const satisfies Record<Locale, Record<OpeningShape, string>>;
+export function openingShapeLabel(value: OpeningShape, locale: Locale = getLocale()): string {
+  return openingShapeLabels[locale][value];
 }
 
 const recordFactLabels = {

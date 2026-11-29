@@ -1,4 +1,5 @@
 ---
+import { doorSizeQuery } from "@/features/catalogue/door-size";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import { recordsCategories, recordsChanges } from "@/generated/sdk.gen";
@@ -12,7 +13,7 @@ const address = readPageAddress(Astro.url.searchParams);
 const filters = {
   version_scope: state.scope,
   build_kind: [state.kind],
-  door_size: state.size === null ? undefined : [state.size],
+  ...doorSizeQuery(state.size),
   tag_slug: state.tags.length > 0 ? state.tags : undefined,
 };
 const [listing, changes] = await Promise.all([

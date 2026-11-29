@@ -1859,7 +1859,7 @@ export function recordsCategoryCount(
 }
 
 /** Opening size */
-export function recordsDoorSize(locale: Locale = getLocale()): string {
+export function doorSizeLabel(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Opening size";
@@ -1871,7 +1871,7 @@ export function recordsDoorSize(locale: Locale = getLocale()): string {
 }
 
 /** Any size */
-export function recordsAnySize(locale: Locale = getLocale()): string {
+export function doorSizeAny(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Any size";
@@ -1879,6 +1879,448 @@ export function recordsAnySize(locale: Locale = getLocale()): string {
       return "任意尺寸";
     case "en-XA":
       return "[" + "Åñý šîžé" + "····]";
+  }
+}
+
+/** More sizes */
+export function doorSizeMore(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "More sizes";
+    case "zh-CN":
+      return "更多尺寸";
+    case "en-XA":
+      return "[" + "Ṁöŕé šîžéš" + "····]";
+  }
+}
+
+/** Custom size */
+export function doorSizeCustom(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Custom size";
+    case "zh-CN":
+      return "自定义尺寸";
+    case "en-XA":
+      return "[" + "Çûšţöɱ šîžé" + "·····]";
+  }
+}
+
+/** Width */
+export function doorSizeWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Width";
+    case "zh-CN":
+      return "宽度";
+    case "en-XA":
+      return "[" + "Ŵîđţĥ" + "··]";
+  }
+}
+
+/** Height */
+export function doorSizeHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Height";
+    case "zh-CN":
+      return "高度";
+    case "en-XA":
+      return "[" + "Ĥéîĝĥţ" + "···]";
+  }
+}
+
+/** Depth */
+export function doorSizeDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Depth";
+    case "zh-CN":
+      return "深度";
+    case "en-XA":
+      return "[" + "Đéþţĥ" + "··]";
+  }
+}
+
+/** Minimum width */
+export function doorSizeMinWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minimum width";
+    case "zh-CN":
+      return "最小宽度";
+    case "en-XA":
+      return "[" + "Ṁîñîɱûɱ ŵîđţĥ" + "······]";
+  }
+}
+
+/** Maximum width */
+export function doorSizeMaxWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Maximum width";
+    case "zh-CN":
+      return "最大宽度";
+    case "en-XA":
+      return "[" + "Ṁåẋîɱûɱ ŵîđţĥ" + "······]";
+  }
+}
+
+/** Minimum height */
+export function doorSizeMinHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minimum height";
+    case "zh-CN":
+      return "最小高度";
+    case "en-XA":
+      return "[" + "Ṁîñîɱûɱ ĥéîĝĥţ" + "······]";
+  }
+}
+
+/** Maximum height */
+export function doorSizeMaxHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Maximum height";
+    case "zh-CN":
+      return "最大高度";
+    case "en-XA":
+      return "[" + "Ṁåẋîɱûɱ ĥéîĝĥţ" + "······]";
+  }
+}
+
+/** Minimum depth */
+export function doorSizeMinDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minimum depth";
+    case "zh-CN":
+      return "最小深度";
+    case "en-XA":
+      return "[" + "Ṁîñîɱûɱ đéþţĥ" + "······]";
+  }
+}
+
+/** Maximum depth */
+export function doorSizeMaxDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Maximum depth";
+    case "zh-CN":
+      return "最大深度";
+    case "en-XA":
+      return "[" + "Ṁåẋîɱûɱ đéþţĥ" + "······]";
+  }
+}
+
+/** to */
+export function doorSizeTo(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "to";
+    case "zh-CN":
+      return "至";
+    case "en-XA":
+      return "[" + "ţö" + "·]";
+  }
+}
+
+/** blocks */
+export function doorSizeBlocks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "blocks";
+    case "zh-CN":
+      return "格";
+    case "en-XA":
+      return "[" + "ƀļöçķš" + "···]";
+  }
+}
+
+/** Leave either end empty for no limit. */
+export function doorSizeOpenEnded(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Leave either end empty for no limit.";
+    case "zh-CN":
+      return "任一端留空表示不限。";
+    case "en-XA":
+      return "[" + "Ļéåṽé éîţĥéŕ éñđ éɱþţý ƒöŕ ñö ļîɱîţ." + "···············]";
+  }
+}
+
+/** Shape */
+export function doorSizeShape(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shape";
+    case "zh-CN":
+      return "形状";
+    case "en-XA":
+      return "[" + "Šĥåþé" + "··]";
+  }
+}
+
+/** Any */
+export function doorSizeAnyShape(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Any";
+    case "zh-CN":
+      return "任意";
+    case "en-XA":
+      return "[" + "Åñý" + "··]";
+  }
+}
+
+/** Apply */
+export function doorSizeApply(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Apply";
+    case "zh-CN":
+      return "应用";
+    case "en-XA":
+      return "[" + "Åþþļý" + "··]";
+  }
+}
+
+/** Reset */
+export function doorSizeReset(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reset";
+    case "zh-CN":
+      return "重置";
+    case "en-XA":
+      return "[" + "Ŕéšéţ" + "··]";
+  }
+}
+
+/** All sizes */
+export function doorSizeAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All sizes";
+    case "zh-CN":
+      return "所有尺寸";
+    case "en-XA":
+      return "[" + "Åļļ šîžéš" + "····]";
+  }
+}
+
+/** { $size } · { NUMBER($count) } */
+export function doorSizeChoice(
+  args: { count: number; size: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.size) + " · " + formatNumber(locale, args.count);
+    case "zh-CN":
+      return formatValue(locale, args.size) + " · " + formatNumber(locale, args.count);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.size) + " · " + formatNumber(locale, args.count) + "··]"
+      );
+  }
+}
+
+/** { NUMBER($width) }×{ NUMBER($height) } */
+export function doorSizeExact(
+  args: { height: number; width: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.width) + "×" + formatNumber(locale, args.height);
+    case "zh-CN":
+      return formatNumber(locale, args.width) + "×" + formatNumber(locale, args.height);
+    case "en-XA":
+      return (
+        "[" + formatNumber(locale, args.width) + "×" + formatNumber(locale, args.height) + "·]"
+      );
+  }
+}
+
+/** { NUMBER($width) }×{ NUMBER($height) }×{ NUMBER($depth) } */
+export function doorSizeExactDeep(
+  args: { depth: number; height: number; width: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatNumber(locale, args.width) +
+        "×" +
+        formatNumber(locale, args.height) +
+        "×" +
+        formatNumber(locale, args.depth)
+      );
+    case "zh-CN":
+      return (
+        formatNumber(locale, args.width) +
+        "×" +
+        formatNumber(locale, args.height) +
+        "×" +
+        formatNumber(locale, args.depth)
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatNumber(locale, args.width) +
+        "×" +
+        formatNumber(locale, args.height) +
+        "×" +
+        formatNumber(locale, args.depth) +
+        "·]"
+      );
+  }
+}
+
+/** { NUMBER($value) } */
+export function doorSizeExactly(args: { value: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.value);
+    case "zh-CN":
+      return formatNumber(locale, args.value);
+    case "en-XA":
+      return "[" + formatNumber(locale, args.value) + "]";
+  }
+}
+
+/** { NUMBER($min) }–{ NUMBER($max) } */
+export function doorSizeBetween(
+  args: { max: number; min: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.min) + "–" + formatNumber(locale, args.max);
+    case "zh-CN":
+      return formatNumber(locale, args.min) + "–" + formatNumber(locale, args.max);
+    case "en-XA":
+      return "[" + formatNumber(locale, args.min) + "–" + formatNumber(locale, args.max) + "·]";
+  }
+}
+
+/** { NUMBER($min) }+ */
+export function doorSizeAtLeast(args: { min: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.min) + "+";
+    case "zh-CN":
+      return formatNumber(locale, args.min) + "+";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.min) + "+" + "·]";
+  }
+}
+
+/** ≤{ NUMBER($max) } */
+export function doorSizeAtMost(args: { max: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "≤" + formatNumber(locale, args.max);
+    case "zh-CN":
+      return "≤" + formatNumber(locale, args.max);
+    case "en-XA":
+      return "[" + "≤" + formatNumber(locale, args.max) + "·]";
+  }
+}
+
+/** any */
+export function doorSizeAnyAxis(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "any";
+    case "zh-CN":
+      return "任意";
+    case "en-XA":
+      return "[" + "åñý" + "··]";
+  }
+}
+
+/** { $width } × { $height } */
+export function doorSizeArea(
+  args: { height: string | number; width: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.width) + " × " + formatValue(locale, args.height);
+    case "zh-CN":
+      return formatValue(locale, args.width) + " × " + formatValue(locale, args.height);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.width) + " × " + formatValue(locale, args.height) + "··]"
+      );
+  }
+}
+
+/** { $width } × { $height } × { $depth } */
+export function doorSizeVolume(
+  args: { depth: string | number; height: string | number; width: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatValue(locale, args.width) +
+        " × " +
+        formatValue(locale, args.height) +
+        " × " +
+        formatValue(locale, args.depth)
+      );
+    case "zh-CN":
+      return (
+        formatValue(locale, args.width) +
+        " × " +
+        formatValue(locale, args.height) +
+        " × " +
+        formatValue(locale, args.depth)
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.width) +
+        " × " +
+        formatValue(locale, args.height) +
+        " × " +
+        formatValue(locale, args.depth) +
+        "···]"
+      );
+  }
+}
+
+/** { $depth } deep */
+export function doorSizeDepthOnly(
+  args: { depth: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.depth) + " deep";
+    case "zh-CN":
+      return "深 " + formatValue(locale, args.depth);
+    case "en-XA":
+      return "[" + formatValue(locale, args.depth) + " đééþ" + "··]";
+  }
+}
+
+/** { $size }, { $shape } */
+export function doorSizeWithShape(
+  args: { shape: string | number; size: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.size) + ", " + formatValue(locale, args.shape);
+    case "zh-CN":
+      return formatValue(locale, args.size) + "，" + formatValue(locale, args.shape);
+    case "en-XA":
+      return "[" + formatValue(locale, args.size) + ", " + formatValue(locale, args.shape) + "·]";
   }
 }
 

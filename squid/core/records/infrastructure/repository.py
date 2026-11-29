@@ -32,7 +32,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, defer, selectinload
 from whenever import Instant
 
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import ANY_DOOR_OPENING, BuildStatus
+from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.builds.models import DoorBuild, ExtenderBuild
 from squid.core.errors import ServiceUnavailableError
 from squid.core.events.infrastructure.repository import publish_domain_event
@@ -49,6 +50,7 @@ from squid.core.records.application.models import (
     CategoryIdentity,
     ComputationBatch,
     ComputedRecordResult,
+    DoorSizeCount,
     PriorPublication,
     PublishedRecordResult,
     RebuildSummary,
@@ -555,11 +557,15 @@ class PostgresRecordRepository:
                 delete(PublishedCategory)
                 .where(PublishedCategory.category_key.in_(chunk))
                 .returning(
-                    PublishedCategory.category_key, PublishedCategory.door_size, PublishedCategory.catalogue_order
+                    PublishedCategory.category_key,
+                    PublishedCategory.door_width,
+                    PublishedCategory.door_height,
+                    PublishedCategory.door_depth,
+                    PublishedCategory.catalogue_order,
                 )
             )
             # A retirement can leave a different scope live without computing any new result.
-            fields = {key: (size, order) for key, size, order in previous}
+            fields = {key: ((width, height, depth), order) for key, width, height, depth, order in previous}
             rows = await session.execute(
                 select(
                     Record.version_scope,
@@ -575,10 +581,14 @@ class PostgresRecordRepository:
             for scope, key, criteria, changed_at in rows:
                 computed = updated[key]
                 if computed is None:
-                    size, order = fields[key]
+                    opening, order = fields[key]
                 else:
                     axes = computed.dimensions
-                    size = "x".join(map(str, axes)) if kind is BuildKind.DOOR and axes else None
+                    opening = (
+                        (axes[0], axes[1], axes[2] if len(axes) == 3 else 1)
+                        if kind is BuildKind.DOOR and axes
+                        else (None, None, None)
+                    )
                     order = [
                         len(computed.identity.restriction_ids),
                         axes[0] if axes else None,
@@ -590,7 +600,9 @@ class PostgresRecordRepository:
                         version_scope=scope,
                         category_key=key,
                         build_kind=kind,
-                        door_size=size,
+                        door_width=opening[0],
+                        door_height=opening[1],
+                        door_depth=opening[2],
                         catalogue_order=order,
                         criteria=[criterion.value for criterion in criteria],
                         changed_at=changed_at,
@@ -901,7 +913,9 @@ class PostgresRecordRepository:
             )
         )
         listing = self._published_statement(include_evidence=False).where(Record.category_key.in_(keys))
-        rows = (await session.execute(await self._filtered(listing, replace(filters, door_sizes=())))).all()
+        rows = (
+            await session.execute(await self._filtered(listing, replace(filters, door_opening=ANY_DOOR_OPENING)))
+        ).all()
         by_key: dict[str, list[PublishedRecordResult]] = defaultdict(list)
         for record in await self._published(rows, include_evidence=False):
             by_key[record.category_key].append(record)
@@ -915,17 +929,15 @@ class PostgresRecordRepository:
 
     async def _category_rows(
         self, filters: RecordListFilters
-    ) -> Select[str, BuildKind, str | None, list[str], Instant]:
+    ) -> Select[str, BuildKind, int | None, int | None, int | None, list[str], Instant]:
         category = PublishedCategory
-        statement = select(
-            category.category_key, category.build_kind, category.door_size, category.criteria, category.changed_at
-        )
+        opening = (category.door_width, category.door_height, category.door_depth)
+        statement = select(category.category_key, category.build_kind, *opening, category.criteria, category.changed_at)
         for kind in filters.build_kinds:
             statement = statement.where(category.build_kind == kind)
         for scope in filters.version_scopes:
             statement = statement.where(category.version_scope == scope)
-        if filters.door_sizes:
-            statement = statement.where(category.door_size.in_(filters.door_sizes))
+        statement = statement.where(*door_opening_conditions(filters.door_opening, *opening))
         if filters.criteria or filters.statuses or filters.tag_ids or filters.tag_slugs:
             # Apply record filters before computing the matching criteria and latest change.
             matching = (
@@ -938,13 +950,13 @@ class PostgresRecordRepository:
                     )
                     .join(RecordResult, RecordResult.record_id == Record.id)
                     .group_by(Record.category_key, Record.version_scope),
-                    replace(filters, door_sizes=()),
+                    replace(filters, door_opening=ANY_DOOR_OPENING),
                 )
             ).subquery()
             statement = statement.with_only_columns(
                 category.category_key,
                 category.build_kind,
-                category.door_size,
+                *opening,
                 matching.c.criteria,
                 matching.c.changed_at,
             ).join(
@@ -957,16 +969,19 @@ class PostgresRecordRepository:
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         session = self._session()
-        kinds = (await self._category_rows(replace(filters, build_kinds=(), door_sizes=()))).subquery()
+        kinds = (await self._category_rows(replace(filters, build_kinds=(), door_opening=ANY_DOOR_OPENING))).subquery()
         counts = await session.execute(select(kinds.c.build_kind, func.count()).group_by(kinds.c.build_kind))
         matching = (await self._category_rows(filters)).subquery()
         criteria = set(await session.scalars(select(func.unnest(matching.c.criteria)).distinct()))
-        sizes = (await self._category_rows(replace(filters, door_sizes=()))).subquery()
-        openings = await session.scalars(select(sizes.c.door_size).where(sizes.c.door_size.is_not(None)).distinct())
+        sizes = (await self._category_rows(replace(filters, door_opening=ANY_DOOR_OPENING))).subquery()
+        opening = (sizes.c.door_width, sizes.c.door_height, sizes.c.door_depth)
+        openings = await session.execute(
+            select(*opening, func.count()).where(sizes.c.door_width.is_not(None)).group_by(*opening).order_by(*opening)
+        )
         return RecordCategoryChoices(
             kinds={kind: count for kind, count in counts},
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
-            door_sizes=tuple(sorted(openings, key=lambda size: tuple(map(int, size.split("x"))))),
+            door_sizes=tuple(DoorSizeCount(*row) for row in openings),
         )
 
     async def list_holder_changes(
@@ -1043,13 +1058,18 @@ class PostgresRecordRepository:
             statement = statement.where(Record.criterion == criterion)
         for version_scope in filters.version_scopes:
             statement = statement.where(Record.version_scope == version_scope)
-        if filters.door_sizes:
+        if conditions := door_opening_conditions(
+            filters.door_opening,
+            PublishedCategory.door_width,
+            PublishedCategory.door_height,
+            PublishedCategory.door_depth,
+        ):
             statement = statement.where(
                 select(PublishedCategory.category_key)
                 .where(
                     PublishedCategory.version_scope == Record.version_scope,
                     PublishedCategory.category_key == Record.category_key,
-                    PublishedCategory.door_size.in_(filters.door_sizes),
+                    *conditions,
                 )
                 .exists()
             )

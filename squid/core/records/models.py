@@ -29,6 +29,7 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    Integer,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -242,7 +243,9 @@ class PublishedCategory(Base, kw_only=True):
     version_scope: Mapped[VersionScope] = mapped_column(StrEnumText(VersionScope), primary_key=True)
     category_key: Mapped[str] = mapped_column(Text, primary_key=True)
     build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind))
-    door_size: Mapped[str | None] = mapped_column(Text)
+    door_width: Mapped[int | None] = mapped_column(Integer)
+    door_height: Mapped[int | None] = mapped_column(Integer)
+    door_depth: Mapped[int | None] = mapped_column(Integer, comment="1 for a flat opening; null for other kinds.")
     catalogue_order: Mapped[list[int | None]] = mapped_column(ARRAY(BigInteger))
     criteria: Mapped[list[str]] = mapped_column(ARRAY(Text))
     changed_at: Mapped[Instant] = mapped_column(InstantUTC())

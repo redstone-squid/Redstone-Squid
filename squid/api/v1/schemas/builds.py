@@ -6,6 +6,8 @@ from enum import StrEnum
 from typing import Annotated, Literal, Self, cast
 from uuid import UUID
 
+from litestar.di import NamedDependency
+from litestar.params import FromQuery, QueryParameter, SkipValidation
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 
 from squid.api.v1.schemas.schematics import SchematicSummary
@@ -14,7 +16,7 @@ from squid.core.builds.application.edit_schema import BuildPatch as BuildPatch
 from squid.core.builds.application.edit_schema import DoorPatch as DoorPatch
 from squid.core.builds.application.edit_schema import ExtenderPatch as ExtenderPatch
 from squid.core.builds.application.queries import PublicBuildDimensions, PublicBuildSummary
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, OpeningShape
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.history import BuildLastEdit, HistoryActor
@@ -31,6 +33,28 @@ class BuildStatusFilter(StrEnum):
 
     def to_domain(self) -> BuildStatus:
         return BuildStatus[self.name]
+
+
+OpeningBound = Annotated[int | None, QueryParameter(ge=1, le=2**31 - 1)]
+
+
+def door_opening_filter(
+    door_width_min: OpeningBound = None,
+    door_width_max: OpeningBound = None,
+    door_height_min: OpeningBound = None,
+    door_height_max: OpeningBound = None,
+    door_depth_min: OpeningBound = None,
+    door_depth_max: OpeningBound = None,
+    door_shape: FromQuery[OpeningShape | None] = None,
+) -> DoorOpeningFilter:
+    """Read door opening bounds in blocks. Any bound or shape keeps only doors."""
+    return DoorOpeningFilter(
+        door_width_min, door_width_max, door_height_min, door_height_max, door_depth_min, door_depth_max, door_shape
+    )
+
+
+DoorOpening = NamedDependency[SkipValidation[DoorOpeningFilter]]
+"""The door opening filter `door_opening_filter` reads from the query."""
 
 
 class BuildLinks(BaseModel):

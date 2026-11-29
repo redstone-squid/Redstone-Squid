@@ -18,12 +18,14 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecentHolderChanges from "./RecentHolderChanges.svelte";
+  import DoorSizeFilter from "./DoorSizeFilter.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
+  import { ANY_DOOR_SIZE, DOOR_SIZE_FIELDS, isAnyDoorSize } from "./door-size";
   import { BUILD_KINDS, recordsRoute, type RecordsState } from "./records-route";
 
   /**
    * The records page: who holds each record, one row per category. Kind tabs, the version
-   * scope, door sizes and sort are links, so every view has its own URL.
+   * scope, door sizes and sort are links or GET forms, so every view has its own URL.
    */
   type Props = {
     url: URL;
@@ -43,7 +45,7 @@
   const kinds = $derived(
     BUILD_KINDS.map((kind) => ({
       label: buildKindLabel(kind),
-      href: go({ kind: kind === "door" ? null : kind, size: null }),
+      href: go({ kind: kind === "door" ? null : kind, ...ANY_DOOR_SIZE }),
       current: kind === state.kind,
       count: m.recordsCount({ count: listing.choices.kinds[kind] ?? 0 }),
     })),
@@ -55,14 +57,7 @@
       current: scope === state.scope,
     })),
   );
-  const sizes = $derived([
-    { label: m.recordsAnySize(), href: go({ size: null }), current: state.size === null },
-    ...listing.choices.door_sizes.map((size) => ({
-      label: size.replaceAll("x", "×"),
-      href: go({ size }),
-      current: size === state.size,
-    })),
-  ]);
+  const sizeForm = $derived(nav.form(DOOR_SIZE_FIELDS, { page: null }));
   const sortLabels = {
     catalogue: m.recordsSortCatalogue,
     recently_changed: m.recordsSortRecent,
@@ -76,7 +71,7 @@
       current: value === state.sort,
     })),
   });
-  const filtered = $derived(state.size !== null || state.tags.length > 0);
+  const filtered = $derived(!isAnyDoorSize(state.size) || state.tags.length > 0);
 </script>
 
 <Layout pattern="stack" gap="lg">
@@ -87,7 +82,12 @@
       <SegmentedControl label={m.recordVersionScope()} items={scopes} />
     </Layout>
     {#if state.kind === "door" && listing.choices.door_sizes.length > 0}
-      <SegmentedControl label={m.recordsDoorSize()} items={sizes} />
+      <DoorSizeFilter
+        size={state.size}
+        counts={listing.choices.door_sizes}
+        href={(size) => go(size)}
+        form={sizeForm}
+      />
     {/if}
     {#if state.tags.length > 0}
       <Layout pattern="cluster" gap="xs">
@@ -118,7 +118,7 @@
       <EmptyState icon={Trophy} title={m.recordsNoMatch()}>
         {#snippet actions()}
           {#if filtered}
-            <Button href={go({ size: null, tag: null })}>{m.recordsClearFilters()}</Button>
+            <Button href={go({ ...ANY_DOOR_SIZE, tag: null })}>{m.recordsClearFilters()}</Button>
           {/if}
         {/snippet}
       </EmptyState>

@@ -23,6 +23,7 @@ from squid.core.records.application.models import (
     CategoryIdentity,
     ComputationBatch,
     ComputedRecordResult,
+    DoorSizeCount,
     HolderHistoryEntry,
     PriorPublication,
 )
@@ -221,7 +222,7 @@ async def test_retirement_keeps_history_and_revival_keeps_the_record(
 
     await transact(records, lambda uow: uow.records.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
-        assert (await uow.records.record_category_choices()).door_sizes == ("2x3",)
+        assert (await uow.records.record_category_choices()).door_sizes == (DoorSizeCount(2, 3, 1, 1),)
         revived = await uow.records.get_latest_record(live.record_id)
         prior = await uow.records.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None

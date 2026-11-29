@@ -9,6 +9,7 @@ from squid.core.builds.domain.credits import (
     name_credits,
 )
 from squid.core.builds.domain.models import (
+    ANY_DOOR_OPENING,
     BUILD_TYPES,
     DOOR_ORIENTATION_NAMES,
     EMPTY_BUILD_FILTERS,
@@ -20,12 +21,14 @@ from squid.core.builds.domain.models import (
     BuildListFilters,
     BuildStatus,
     DoorDraftDetails,
+    DoorOpeningFilter,
     DoorOrientationLiteral,
     EditAccess,
     ExtenderDraftDetails,
     GeneralDraftDetails,
     Info,
     MediaTypeLiteral,
+    OpeningShape,
     RecordCategoryLiteral,
     RestrictionTypeLiteral,
     parse_time_string,
@@ -40,6 +43,7 @@ from squid.core.builds.domain.tags import (
 )
 
 __all__ = [
+    "ANY_DOOR_OPENING",
     "BUILD_TYPES",
     "DOOR_ORIENTATION_NAMES",
     "EMPTY_BUILD_FILTERS",
@@ -56,12 +60,14 @@ __all__ = [
     "CreditKind",
     "CreditRole",
     "DoorDraftDetails",
+    "DoorOpeningFilter",
     "DoorOrientationLiteral",
     "EditAccess",
     "ExtenderDraftDetails",
     "GeneralDraftDetails",
     "Info",
     "MediaTypeLiteral",
+    "OpeningShape",
     "RecordCategoryLiteral",
     "RestrictionField",
     "RestrictionTypeLiteral",

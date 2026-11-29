@@ -11,6 +11,7 @@ const VALUE_TYPES: Record<string, string | null> = {
   record_criterion: "RecordCriterion",
   build_kind: "BuildKind",
   version_scope: "VersionScope",
+  opening_shape: "OpeningShape",
   build_status: "BuildStatusFilter",
   record_fact: "RecordFact",
   search_build_kind: null,

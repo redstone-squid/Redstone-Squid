@@ -262,10 +262,26 @@ function recordPage(url: URL): RecordsListResponse {
   return { items: [records[0]], total: 2, next: { offset: 20, cursor: null }, prev: null };
 }
 
-/** Doors list the 5×5 category; any other door size lists nothing, to show the empty state. */
+/** Whether the query's door opening bounds and shape allow a flat 5×5 opening. */
+function allowsFiveByFive(query: URLSearchParams): boolean {
+  const bound = (key: string, test: (value: number) => boolean) => {
+    const value = query.get(key);
+    return value === null || test(Number(value));
+  };
+  return (
+    ["width", "height"].every(
+      (axis) =>
+        bound(`door_${axis}_min`, (min) => min <= 5) &&
+        bound(`door_${axis}_max`, (max) => max >= 5),
+    ) &&
+    bound("door_depth_min", (min) => min <= 1) &&
+    [null, "square"].includes(query.get("door_shape"))
+  );
+}
+
+/** Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state. */
 function recordCategoryPage(url: URL): RecordCategoryPage {
   const kind = url.searchParams.get("build_kind");
-  const size = url.searchParams.get("door_size");
   const [door, extender] = records;
   const cell = (record: PublicRecordSummary) => ({
     ...record,
@@ -291,7 +307,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
           changed_at: frozenDate,
           records: [cell(door)],
         };
-  const items = kind === "door" && size !== null && size !== "5x5" ? [] : [category];
+  const items = kind === "door" && !allowsFiveByFive(url.searchParams) ? [] : [category];
   return {
     items,
     total: items.length,
@@ -300,7 +316,13 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
     choices: {
       kinds: { door: 1, extender: 1 },
       criteria: items.flatMap((item) => item.records.map((record) => record.criterion)),
-      door_sizes: kind === "door" ? ["5x5", "9x9"] : [],
+      door_sizes:
+        kind === "door"
+          ? [
+              { width: 5, height: 5, depth: 1, categories: 1 },
+              { width: 9, height: 9, depth: 1, categories: 1 },
+            ]
+          : [],
     },
   };
 }
