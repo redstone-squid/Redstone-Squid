@@ -25,6 +25,11 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 - Do NOT try to slap on everything that is added into docstrings. Having too much information makes it worse.
 - Do a task to its Coherent Extrapolated Volition
 
+## Product
+
+- Almost every record has exactly one holder. Design screens around that holder and summarise
+  co-holders (such as "+1") instead of listing them; the record page is where all holders appear.
+
 ## Concurrency
 
 - Use anyio task groups and cancellation scopes. Do not use bare `asyncio.create_task`.
