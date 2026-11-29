@@ -29,12 +29,14 @@ describe("records page", () => {
     expect(
       readRecordsState(
         new URLSearchParams(
-          "kind=lamp&scope=soon&sort=x&min_width=0&max_height=3.5&shape=round&tag=&tag=flush",
+          "kind=lamp&scope=soon&sort=x&min_width=0&max_height=3.5&shape=round&tag=&tag=flush" +
+            "&criterion=first&criterion=most&criterion=smallest",
         ),
       ),
     ).toEqual({
       kind: "door",
       scope: "all_time",
+      criteria: ["smallest", "first"],
       size: ANY_DOOR_SIZE,
       sort: "catalogue",
       tags: ["flush"],
@@ -282,6 +284,59 @@ describe("records page", () => {
       "href",
       "/records?min_width=21&tag=flush&min_height=5&max_height=5",
     );
+  });
+
+  it("toggles criteria from the toolbar and lists only the chosen ones", () => {
+    const [record] = recordFixtures();
+    if (!record) throw new Error("The workbench needs a record fixture.");
+    const url = new URL("https://catalogue.invalid/records?criterion=fastest&page=2");
+    const page = listing([
+      {
+        build_kind: "door",
+        category_key: "door:door|3x3|t[]|Door:r[]:p[]",
+        catalogue_name: {
+          formal: { first_line: "3×3 door", second_line: null },
+          inline: "3×3 door",
+        },
+        changed_at: record.computed_at,
+        records: [{ ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] }],
+      },
+    ]);
+    render(RecordsPage, {
+      url,
+      state: readRecordsState(url.searchParams),
+      listing: { ...page, choices: { ...page.choices, criteria: { smallest: 3, fastest: 2 } } },
+      changes: [],
+      prevHref: null,
+      nextHref: null,
+    });
+
+    const toggle = screen.getByRole("button", {
+      name: m.recordsCriteriaCurrent({ criteria: recordCriterionLabel("fastest") }),
+    });
+    const menu = document.getElementById(toggle.getAttribute("popovertarget") ?? "");
+    const links = within(menu ?? document.body).getAllByRole("link", { hidden: true });
+    expect(
+      links.map((link) => [
+        link.textContent.replaceAll(/\s+/g, " ").trim(),
+        link.getAttribute("href"),
+        link.getAttribute("aria-current"),
+      ]),
+    ).toEqual([
+      [m.recordsCriteriaAll(), "/records", null],
+      [
+        `${recordCriterionLabel("smallest")} ${m.recordsCategoryCount({ count: 3 })}`,
+        "/records?criterion=smallest&criterion=fastest",
+        null,
+      ],
+      [
+        `${recordCriterionLabel("fastest")} ${m.recordsCategoryCount({ count: 2 })}`,
+        "/records",
+        "true",
+      ],
+    ]);
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
+    expect(headers.slice(1)).toEqual([recordCriterionLabel("fastest")]);
   });
 
   it("offers no clearing outside the filtered door tab", () => {

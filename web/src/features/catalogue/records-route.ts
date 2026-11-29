@@ -31,6 +31,8 @@ const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly Reco
 export type RecordsState = {
   kind: BuildKind;
   scope: VersionScope;
+  /** Criteria to list, in column order; empty lists every criterion. */
+  criteria: RecordCriterion[];
   /** Door openings to list; any size for other kinds. */
   size: DoorSize;
   sort: RecordCategorySort;
@@ -40,6 +42,7 @@ export type RecordsState = {
 export const recordsRoute = new Route<{
   kind: BuildKind;
   scope: VersionScope;
+  criterion: readonly RecordCriterion[];
   min_width: number;
   max_width: number;
   min_height: number;
@@ -64,6 +67,9 @@ export function readRecordsState(params: URLSearchParams): RecordsState {
   return {
     kind,
     scope: pick(VERSION_SCOPES, params.get("scope"), "all_time"),
+    criteria: CRITERION_COLUMNS.filter((criterion) =>
+      params.getAll("criterion").includes(criterion),
+    ),
     size: kind === "door" ? readDoorSize(params) : ANY_DOOR_SIZE,
     sort: pick(SORTS, params.get("sort"), "catalogue"),
     tags: params.getAll("tag").filter((tag) => tag !== ""),

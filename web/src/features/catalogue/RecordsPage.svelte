@@ -1,14 +1,21 @@
 <script lang="ts">
+  import ListFilter from "@lucide/svelte/icons/list-filter";
   import Trophy from "@lucide/svelte/icons/trophy";
   import type { Snippet } from "svelte";
   import type {
     RecordCategoryPage,
     RecordCategorySort,
+    RecordCriterion,
     RecordHolderChange,
     VersionScope,
   } from "@/generated/types.gen";
+  import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import { buildKindLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
+  import {
+    buildKindLabel,
+    recordCriterionLabel,
+    versionScopeLabel,
+  } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Chip from "@/ui/feedback/Chip.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
@@ -16,6 +23,7 @@
   import Pagination from "@/ui/navigation/Pagination.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
+  import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecentHolderChanges from "./RecentHolderChanges.svelte";
@@ -25,8 +33,11 @@
 
   /**
    * The records page: who holds each record, one row per category. Kind tabs, the version
-   * scope, filters and sort are links or GET forms, so every view has its own URL. The page
-   * passes the size and tag filters as `filters`, so only they hydrate.
+   * scope, filters, criteria and sort are links or GET forms, so every view has its own URL.
+   * The page passes the size and tag filters as `filters`, so only they hydrate.
+   *
+   * Criteria narrow what is listed rather than hiding table columns, so any later view of the
+   * results honours them too.
    */
   type Props = {
     url: URL;
@@ -72,9 +83,51 @@
       current: value === state.sort,
     })),
   });
+  // Picking a criterion adds it to the chosen ones; picking a chosen one drops it.
+  const toggled = (criterion: RecordCriterion) =>
+    state.criteria.includes(criterion)
+      ? state.criteria.filter((other) => other !== criterion)
+      : CRITERION_COLUMNS.filter((other) => other === criterion || state.criteria.includes(other));
+  const offered = $derived(
+    CRITERION_COLUMNS.filter(
+      (criterion) => criterion in listing.choices.criteria || state.criteria.includes(criterion),
+    ),
+  );
+  const criteriaMenu = $derived({
+    label: m.recordsCriteria(),
+    current: m.recordsCriteriaCurrent({
+      criteria:
+        state.criteria.length === 0
+          ? m.recordsCriteriaAll()
+          : state.criteria.length > 2
+            ? m.recordsCriteriaSome({ count: state.criteria.length })
+            : formatList(state.criteria.map((criterion) => recordCriterionLabel(criterion))),
+    }),
+    items: [
+      {
+        label: m.recordsCriteriaAll(),
+        href: go({ criterion: null }),
+        current: state.criteria.length === 0,
+      },
+      { kind: "separator" as const },
+      ...offered.map((criterion) => ({
+        label: recordCriterionLabel(criterion),
+        description: m.recordsCategoryCount({ count: listing.choices.criteria[criterion] ?? 0 }),
+        href: go({ criterion: toggled(criterion) }),
+        current: state.criteria.includes(criterion),
+      })),
+    ],
+  });
+  const columns = $derived(
+    offered.filter(
+      (criterion) => state.criteria.length === 0 || state.criteria.includes(criterion),
+    ),
+  );
   // Chosen tags by name; a tag no listed category carries keeps its slug.
   const tagNames = $derived(new Map(listing.choices.tags.map((tag) => [tag.slug, tag.name])));
-  const filtered = $derived(!isAnyDoorSize(state.size) || state.tags.length > 0);
+  const filtered = $derived(
+    !isAnyDoorSize(state.size) || state.tags.length > 0 || state.criteria.length > 0,
+  );
 </script>
 
 <Layout pattern="stack" gap="lg">
@@ -100,10 +153,21 @@
       <RecentHolderChanges {changes} />
     {/if}
     {#if listing.items.length > 0}
-      <ResultsToolbar count={m.recordsCategoryCount({ count: listing.total })} {sort} />
+      <ResultsToolbar count={m.recordsCategoryCount({ count: listing.total })} {sort}>
+        {#snippet extra()}
+          {#if offered.length > 1}
+            <Menu
+              nojs
+              label={criteriaMenu.label}
+              trigger={{ label: criteriaMenu.current, icon: ListFilter, size: "sm" }}
+              items={criteriaMenu.items}
+            />
+          {/if}
+        {/snippet}
+      </ResultsToolbar>
       <RecordCategoryTable
         categories={listing.items}
-        criteria={CRITERION_COLUMNS.filter((criterion) => criterion in listing.choices.criteria)}
+        criteria={columns}
         caption={m.recordsTitle()}
       />
       <Pagination
@@ -115,7 +179,9 @@
       <EmptyState icon={Trophy} title={m.recordsNoMatch()}>
         {#snippet actions()}
           {#if filtered}
-            <Button href={go({ ...ANY_DOOR_SIZE, tag: null })}>{m.recordsClearFilters()}</Button>
+            <Button href={go({ ...ANY_DOOR_SIZE, tag: null, criterion: null })}
+              >{m.recordsClearFilters()}</Button
+            >
           {/if}
         {/snippet}
       </EmptyState>

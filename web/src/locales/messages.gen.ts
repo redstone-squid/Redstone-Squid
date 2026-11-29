@@ -2463,6 +2463,57 @@ export function recordsSortRecent(locale: Locale = getLocale()): string {
   }
 }
 
+/** Criteria */
+export function recordsCriteria(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Criteria";
+    case "zh-CN":
+      return "标准";
+    case "en-XA":
+      return "[" + "Çŕîţéŕîå" + "····]";
+  }
+}
+
+/** Criteria: { $criteria } */
+export function recordsCriteriaCurrent(
+  args: { criteria: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Criteria: " + formatValue(locale, args.criteria);
+    case "zh-CN":
+      return "标准：" + formatValue(locale, args.criteria);
+    case "en-XA":
+      return "[" + "Çŕîţéŕîå: " + formatValue(locale, args.criteria) + "····]";
+  }
+}
+
+/** All criteria */
+export function recordsCriteriaAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All criteria";
+    case "zh-CN":
+      return "全部标准";
+    case "en-XA":
+      return "[" + "Åļļ çŕîţéŕîå" + "·····]";
+  }
+}
+
+/** { NUMBER($count) } criteria */
+export function recordsCriteriaSome(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count) + " criteria";
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 种标准";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + " çŕîţéŕîå" + "····]";
+  }
+}
+
 /** Tags */
 export function recordsTags(locale: Locale = getLocale()): string {
   switch (locale) {

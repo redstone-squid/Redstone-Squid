@@ -20,6 +20,7 @@ const address = readPageAddress(Astro.url.searchParams);
 const filters = {
   version_scope: state.scope,
   build_kind: [state.kind],
+  criterion: state.criteria.length > 0 ? state.criteria : undefined,
   ...doorSizeQuery(state.size),
   tag_slug: state.tags.length > 0 ? state.tags : undefined,
 };
