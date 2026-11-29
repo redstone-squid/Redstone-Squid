@@ -1,6 +1,45 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import { buildsQuery, readBuildsState } from "@/features/catalogue/builds-route";
+import BuildsPage from "@/features/catalogue/BuildsPage.svelte";
+import { buildsList, tagsLookup } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { localizePath } from "@/locales/locale";
+import { load } from "@/server/api";
+import { pageLinks, readPageAddress } from "@/server/pagination";
+
+// The size form submits its blank fields; drop them so each view has one address.
+const filled = new URLSearchParams([...Astro.url.searchParams].filter(([, value]) => value !== ""));
+if (filled.size !== Astro.url.searchParams.size) {
+  return Astro.redirect(localizePath(filled.size > 0 ? `/builds?${filled}` : "/builds"), 301);
+}
+const state = readBuildsState(Astro.url.searchParams);
+const address = readPageAddress(Astro.url.searchParams);
+const [listing, ...tags] = await Promise.all([
+  load(buildsList({ client: Astro.locals.api, query: { ...buildsQuery(state), ...address } })),
+  // Chips and search clauses name the chosen tags. An unknown slug keeps its slug.
+  ...state.tags.map(async (slug) => {
+    const { data } = await tagsLookup({ client: Astro.locals.api, query: { slug } });
+    return [slug, data?.name ?? slug] as const;
+  }),
+]);
+const { last, ...pagination } = pageLinks(Astro.url, address, listing);
+// An old link, or a listing that shrank, can ask for a page past the end.
+const pastEnd = listing.items.length === 0 && last !== null;
+if (pastEnd) Astro.response.status = 404;
 ---
 
-<PlaceholderPage title={m.buildsTitle} />
+<CatalogueLayout
+  title={m.buildsTitle()}
+  canonicalPath="/builds"
+  noindex={address.offset > 0 || filled.size > 0}
+>
+  <BuildsPage
+    url={Astro.url}
+    {state}
+    {listing}
+    tagNames={Object.fromEntries(tags)}
+    {pagination}
+    lastPage={pastEnd ? last : null}
+  />
+</CatalogueLayout>

@@ -33,6 +33,7 @@
     missingFacts = [],
     compact = false,
   }: Props = $props();
+  const heldRecords = $derived(build.record_summary?.held_count ?? 0);
 </script>
 
 <Card {as} href={buildHref(build.id)} {headingLevel} padding={compact ? "sm" : "md"}>
@@ -47,6 +48,9 @@
     </Text>
   {:else}
     <BuildFacts {build} />
+  {/if}
+  {#if heldRecords > 0}
+    <Text size="sm">{m.buildHoldsRecords({ count: heldRecords })}</Text>
   {/if}
   {#if missingFacts.length > 0}
     <Text size="sm" tone="warning">{m.buildMissingFacts({ facts: formatList(missingFacts) })}</Text>

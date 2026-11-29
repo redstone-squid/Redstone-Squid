@@ -416,6 +416,447 @@ export function buildsTitle(locale: Locale = getLocale()): string {
   }
 }
 
+/** Build kind */
+export function buildsKind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build kind";
+    case "zh-CN":
+      return "作品类型";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ķîñđ" + "····]";
+  }
+}
+
+/** All */
+export function buildsKindAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All";
+    case "zh-CN":
+      return "全部";
+    case "en-XA":
+      return "[" + "Åļļ" + "··]";
+  }
+}
+
+/** { $count -> [one] { NUMBER($count) } build *[other] { NUMBER($count) } builds } */
+export function buildsCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " build",
+          other: formatNumber(locale, args.count) + " builds",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "共 " + formatNumber(locale, args.count) + " 个作品";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " ƀûîļđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš",
+          },
+          "other",
+        ) +
+        "···]"
+      );
+  }
+}
+
+/** Sort order */
+export function buildsSort(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sort order";
+    case "zh-CN":
+      return "排序方式";
+    case "en-XA":
+      return "[" + "Šöŕţ öŕđéŕ" + "····]";
+  }
+}
+
+/** Sort: { $order } */
+export function buildsSortCurrent(
+  args: { order: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Sort: " + formatValue(locale, args.order);
+    case "zh-CN":
+      return "排序：" + formatValue(locale, args.order);
+    case "en-XA":
+      return "[" + "Šöŕţ: " + formatValue(locale, args.order) + "···]";
+  }
+}
+
+/** Newest */
+export function buildsSortNewest(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Newest";
+    case "zh-CN":
+      return "最新";
+    case "en-XA":
+      return "[" + "Ñéŵéšţ" + "···]";
+  }
+}
+
+/** Fastest opening */
+export function buildsSortFastest(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Fastest opening";
+    case "zh-CN":
+      return "开启最快";
+    case "en-XA":
+      return "[" + "Ƒåšţéšţ öþéñîñĝ" + "······]";
+  }
+}
+
+/** Smallest */
+export function buildsSortSmallest(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Smallest";
+    case "zh-CN":
+      return "最小";
+    case "en-XA":
+      return "[" + "Šɱåļļéšţ" + "····]";
+  }
+}
+
+/** Recently updated */
+export function buildsSortUpdated(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Recently updated";
+    case "zh-CN":
+      return "最近更新";
+    case "en-XA":
+      return "[" + "Ŕéçéñţļý ûþđåţéđ" + "·······]";
+  }
+}
+
+/** Search these */
+export function buildsSearchThese(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search these";
+    case "zh-CN":
+      return "搜索这些作品";
+    case "en-XA":
+      return "[" + "Šéåŕçĥ ţĥéšé" + "·····]";
+  }
+}
+
+/** Active filters */
+export function buildsActiveFilters(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Active filters";
+    case "zh-CN":
+      return "当前筛选";
+    case "en-XA":
+      return "[" + "Åçţîṽé ƒîļţéŕš" + "······]";
+  }
+}
+
+/** Filters */
+export function buildsFilters(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Filters";
+    case "zh-CN":
+      return "筛选";
+    case "en-XA":
+      return "[" + "Ƒîļţéŕš" + "···]";
+  }
+}
+
+/** Close filters */
+export function buildsFiltersClose(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Close filters";
+    case "zh-CN":
+      return "关闭筛选";
+    case "en-XA":
+      return "[" + "Çļöšé ƒîļţéŕš" + "······]";
+  }
+}
+
+/** Clear filters */
+export function buildsClearFilters(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Clear filters";
+    case "zh-CN":
+      return "清除筛选";
+    case "en-XA":
+      return "[" + "Çļéåŕ ƒîļţéŕš" + "······]";
+  }
+}
+
+/** Remove { $filter } */
+export function buildsRemoveFilter(
+  args: { filter: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.filter);
+    case "zh-CN":
+      return "移除 " + formatValue(locale, args.filter);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.filter) + "···]";
+  }
+}
+
+/** No builds match these filters. */
+export function buildsNoMatch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No builds match these filters.";
+    case "zh-CN":
+      return "没有符合这些筛选条件的作品。";
+    case "en-XA":
+      return "[" + "Ñö ƀûîļđš ɱåţçĥ ţĥéšé ƒîļţéŕš." + "············]";
+  }
+}
+
+/** This page is past the end */
+export function buildsPastEnd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This page is past the end";
+    case "zh-CN":
+      return "此页超出了范围";
+    case "en-XA":
+      return "[" + "Ţĥîš þåĝé îš þåšţ ţĥé éñđ" + "··········]";
+  }
+}
+
+/** These builds end at page { NUMBER($last) }. */
+export function buildsPastEndDetail(args: { last: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "These builds end at page " + formatNumber(locale, args.last) + ".";
+    case "zh-CN":
+      return "这些作品到第 " + formatNumber(locale, args.last) + " 页为止。";
+    case "en-XA":
+      return (
+        "[" + "Ţĥéšé ƀûîļđš éñđ åţ þåĝé " + formatNumber(locale, args.last) + "." + "···········]"
+      );
+  }
+}
+
+/** Go to page { NUMBER($last) } */
+export function buildsLastPage(args: { last: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Go to page " + formatNumber(locale, args.last);
+    case "zh-CN":
+      return "前往第 " + formatNumber(locale, args.last) + " 页";
+    case "en-XA":
+      return "[" + "Ĝö ţö þåĝé " + formatNumber(locale, args.last) + "·····]";
+  }
+}
+
+/** Coming soon */
+export function buildsComingSoon(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Coming soon";
+    case "zh-CN":
+      return "即将推出";
+    case "en-XA":
+      return "[" + "Çöɱîñĝ šööñ" + "·····]";
+  }
+}
+
+/** Words */
+export function buildsWords(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Words";
+    case "zh-CN":
+      return "关键词";
+    case "en-XA":
+      return "[" + "Ŵöŕđš" + "··]";
+  }
+}
+
+/** Tags */
+export function buildsTags(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tags";
+    case "zh-CN":
+      return "标签";
+    case "en-XA":
+      return "[" + "Ţåĝš" + "··]";
+  }
+}
+
+/** Opening time */
+export function buildsOpeningTime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Opening time";
+    case "zh-CN":
+      return "开启时间";
+    case "en-XA":
+      return "[" + "Öþéñîñĝ ţîɱé" + "·····]";
+  }
+}
+
+/** Shortest opening time */
+export function buildsMinTime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shortest opening time";
+    case "zh-CN":
+      return "最短开启时间";
+    case "en-XA":
+      return "[" + "Šĥöŕţéšţ öþéñîñĝ ţîɱé" + "·········]";
+  }
+}
+
+/** Longest opening time */
+export function buildsMaxTime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Longest opening time";
+    case "zh-CN":
+      return "最长开启时间";
+    case "en-XA":
+      return "[" + "Ļöñĝéšţ öþéñîñĝ ţîɱé" + "········]";
+  }
+}
+
+/** gt */
+export function buildsTicks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "gt";
+    case "zh-CN":
+      return "游戏刻";
+    case "en-XA":
+      return "[" + "ĝţ" + "·]";
+  }
+}
+
+/** Build width */
+export function buildsWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build width";
+    case "zh-CN":
+      return "作品宽度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ŵîđţĥ" + "·····]";
+  }
+}
+
+/** Smallest build width */
+export function buildsMinWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Smallest build width";
+    case "zh-CN":
+      return "最小作品宽度";
+    case "en-XA":
+      return "[" + "Šɱåļļéšţ ƀûîļđ ŵîđţĥ" + "········]";
+  }
+}
+
+/** Largest build width */
+export function buildsMaxWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Largest build width";
+    case "zh-CN":
+      return "最大作品宽度";
+    case "en-XA":
+      return "[" + "Ļåŕĝéšţ ƀûîļđ ŵîđţĥ" + "········]";
+  }
+}
+
+/** Version */
+export function buildsVersion(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Version";
+    case "zh-CN":
+      return "版本";
+    case "en-XA":
+      return "[" + "Ṽéŕšîöñ" + "···]";
+  }
+}
+
+/** Any version */
+export function buildsVersionAny(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Any version";
+    case "zh-CN":
+      return "任意版本";
+    case "en-XA":
+      return "[" + "Åñý ṽéŕšîöñ" + "·····]";
+  }
+}
+
+/** Creator */
+export function buildsCreator(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Creator";
+    case "zh-CN":
+      return "作者";
+    case "en-XA":
+      return "[" + "Çŕéåţöŕ" + "···]";
+  }
+}
+
+/** { $count -> [one] Holds a record *[other] Holds { NUMBER($count) } records } */
+export function buildHoldsRecords(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "Holds a record", other: "Holds " + formatNumber(locale, args.count) + " records" },
+        "other",
+      );
+    case "zh-CN":
+      return "保持 " + formatNumber(locale, args.count) + " 项纪录";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Ĥöļđš å ŕéçöŕđ",
+            other: "Ĥöļđš " + formatNumber(locale, args.count) + " ŕéçöŕđš",
+          },
+          "other",
+        ) +
+        "······]"
+      );
+  }
+}
+
 /** Select the build credits you want to claim */
 export function creatorClaimSelect(locale: Locale = getLocale()): string {
   switch (locale) {

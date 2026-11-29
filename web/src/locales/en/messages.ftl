@@ -34,6 +34,45 @@ footer-contrast-more = High
 footer-contrast-standard = Standard
 home-title = Minecraft redstone builds
 builds-title = Build catalogue
+builds-kind = Build kind
+builds-kind-all = All
+builds-count = { $count ->
+    [one] { NUMBER($count) } build
+   *[other] { NUMBER($count) } builds
+}
+builds-sort = Sort order
+builds-sort-current = Sort: { $order }
+builds-sort-newest = Newest
+builds-sort-fastest = Fastest opening
+builds-sort-smallest = Smallest
+builds-sort-updated = Recently updated
+builds-search-these = Search these
+builds-active-filters = Active filters
+builds-filters = Filters
+builds-filters-close = Close filters
+builds-clear-filters = Clear filters
+builds-remove-filter = Remove { $filter }
+builds-no-match = No builds match these filters.
+builds-past-end = This page is past the end
+builds-past-end-detail = These builds end at page { NUMBER($last) }.
+builds-last-page = Go to page { NUMBER($last) }
+builds-coming-soon = Coming soon
+builds-words = Words
+builds-tags = Tags
+builds-opening-time = Opening time
+builds-min-time = Shortest opening time
+builds-max-time = Longest opening time
+builds-ticks = gt
+builds-width = Build width
+builds-min-width = Smallest build width
+builds-max-width = Largest build width
+builds-version = Version
+builds-version-any = Any version
+builds-creator = Creator
+build-holds-records = { $count ->
+    [one] Holds a record
+   *[other] Holds { NUMBER($count) } records
+}
 creator-claim-select = Select the build credits you want to claim
 creator-claim-submit = Request credit
 creator-claims = Your credit claims

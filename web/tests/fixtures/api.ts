@@ -60,6 +60,7 @@ const builds = [
     closing_time: 10,
     created_at: "2026-08-01T09:00:00Z",
     updated_at: frozenDate,
+    record_summary: { held_count: 2, former_count: 0 },
   },
   {
     id: 2,
@@ -238,6 +239,8 @@ function problem(request: Request, status: number, code: string): Response {
 function buildPage(url: URL): BuildsListResponse {
   if (url.searchParams.get("page_size") === "6")
     return { items: builds, total: builds.length, next: null, prev: null };
+  if (url.searchParams.get("offset") === "40")
+    return { items: [], total: 3, next: null, prev: { offset: 20, cursor: null } };
   if (url.searchParams.get("offset") === "20") {
     return {
       items: [builds[2]],

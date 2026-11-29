@@ -1,4 +1,5 @@
 import * as m from "@/locales/messages.gen";
+import { buildKindLabel } from "@/locales/vocabulary.gen";
 import { expect, test } from "@tests/support/test";
 
 // Build 1 in tests/fixtures/api.ts has two displayable images.
@@ -19,4 +20,40 @@ test("pages through a build's images in the lightbox instead of leaving for the 
     page.getByRole("dialog", { name: m.catalogueGalleryPosition({ current: 2, total: 2 }, "en") }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/builds\/1$/);
+});
+
+test("lists builds with their filters as removable chips", async ({ page }) => {
+  await page.goto(
+    "/builds?kind=door&min_width=3&max_width=3&min_height=3&max_height=3&tag=zero-tick",
+  );
+  const kinds = page.getByRole("navigation", { name: m.buildsKind("en") });
+  await expect(kinds.getByRole("link", { name: buildKindLabel("door", "en") })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByText(m.buildHoldsRecords({ count: 2 }, "en"))).toBeVisible();
+  const filters = page.getByRole("group", { name: m.buildsActiveFilters("en") });
+  await expect(page.getByRole("link", { name: m.buildsSearchThese("en") })).toHaveAttribute(
+    "href",
+    `/search?${new URLSearchParams({ q: 'kind:door door_width:3 door_height:3 tag:"Zero tick"', scope: "builds" })}`,
+  );
+  await filters
+    .getByRole("link", { name: m.buildsRemoveFilter({ filter: "Zero tick" }, "en") })
+    .click();
+  await expect(page).toHaveURL(
+    /\/builds\?kind=door&min_width=3&max_width=3&min_height=3&max_height=3$/,
+  );
+  await expect(page).toPassAxe();
+});
+
+test("drops blank filter fields from the address", async ({ page }) => {
+  await page.goto("/zh-cn/builds?kind=door&min_width=&shape=");
+  await expect(page).toHaveURL(/\/zh-cn\/builds\?kind=door$/);
+});
+
+// Fetched rather than visited: browsers log a 404 document as a console error.
+test("answers 404 past the last page and links back to it", async ({ request }) => {
+  const response = await request.get("/builds?page=3");
+  expect(response.status()).toBe(404);
+  expect(await response.text()).toContain(m.buildsLastPage({ last: 1 }, "en"));
 });

@@ -49,15 +49,15 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 **P4. Builds `/builds?q=&kind=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&min_time=&max_time=&min_build_width=&max_build_width=&version=&creator=&sort=&page=`**
 - *Goal:* find builds without learning the query language. P4 covers most of what P2's Builds tab can ask; P2's search bar is a quicker way to ask it.
-- *Layout:* P7's frame, so the two read as siblings: kind tabs with build counts; a words field; a filter row; chips for every active filter; `ResultsToolbar` with the count and sort; `BuildCard`s (three columns wide, one on phones); numbered `Pagination`. The header's Builds link goes here.
+- *Layout:* kind tabs as on P7, then the filters beside the results in a sidebar (a "Filters" sheet on phones): too many for P7's row. The results column holds a chip per active filter, `ResultsToolbar` with the count and sort, `BuildCard`s and numbered `Pagination`. The header's Builds link goes here.
 - *Needs:*
-  - Filters, each a disclosure in the row like P7's: opening size (doors, P7's picker), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
+  - Filters, each a disclosure: words, opening size (doors, P7's picker), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
   - Sorts: newest (default), fastest opening, smallest volume, recently updated, and relevance while words are entered.
   - A card names its record when the build holds one; most builds don't.
   - Only the unfiltered first page is indexed.
 - *States:* a page past the end links to the last page, as P7 does. No results offer removing the last filter or clearing them all.
 - *Actions:* "Search these", which opens P2 with the filters as query clauses.
-- *Data:* item 82.
+- *Data:* `GET /v1/builds` for kind, door size, tags and sort; the other filters render disabled until item 82.
 
 **P5. Build detail `/builds/[id]`**
 - *Goal:* decide whether this build is worth using, then get it.
