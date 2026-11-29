@@ -205,9 +205,13 @@ const expandableRecord: RecordView = {
   catalogue_name: fixtureName("Smallest 6×3 door"),
   criterion: "smallest",
   door_evidence: doorEvidence,
+  holder_media: [
+    { kind: "image", url: "https://media.fixture.invalid/build-1-alt.png", alt: "Door open" },
+  ],
   holder_builds: [
     {
       ...builds[0],
+      preview: null,
       catalogue_name: fixtureName("Expandable n×3 door"),
       dimensions: { width: 99, height: 3, depth: 1 },
       opening_time: 198,

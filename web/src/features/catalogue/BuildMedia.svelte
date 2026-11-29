@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { BuildDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import Image from "@/ui/data/Image.svelte";
   import Gallery from "@/ui/data/Gallery.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import { previewUrl } from "./presentation";
@@ -44,6 +45,16 @@
       fallback: m.buildImageUnavailable(),
       position: (current, total) => m.catalogueGalleryPosition({ current, total }),
     }}
+  />
+{:else if gallery[0]}
+  <Image
+    src={gallery[0].src}
+    alt={gallery[0].alt}
+    width={gallery[0].width}
+    height={gallery[0].height}
+    priority
+    fallbackLabel={m.buildImageUnavailable()}
+    class="rounded-md border border-line"
   />
 {:else}
   <BuildPreview {build} fullSize priority class="rounded-md border border-line" />

@@ -24,6 +24,11 @@ test("shows a record's classification and holders", async ({ page }) => {
   await expect(page).toHaveURL(/\/builds\/1$/);
 });
 
+test("shows the holder's only image when the build summary has no preview", async ({ page }) => {
+  await page.goto("/records/33");
+  await expect(page.getByRole("img", { name: "Door open" })).toBeVisible();
+});
+
 // Record 11's sole holder is build 1, which has two displayable images.
 test("pages through the holder's images in the lightbox", async ({ page }) => {
   await page.goto("/records/11");

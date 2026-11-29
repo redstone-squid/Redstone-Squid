@@ -1,7 +1,7 @@
 ---
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
-import { buildShareImage, recordPath } from "@/features/catalogue/presentation";
+import { buildShareImage, previewUrl, recordPath } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
@@ -21,8 +21,18 @@ if (`/records/${Astro.params.id ?? ""}` !== path) {
   });
 }
 const holder = record.holder_builds.length === 1 ? record.holder_builds[0] : undefined;
-// A single image stays a static preview, so only a real gallery ships JavaScript.
-const gallery = holder && (record.holder_media ?? []).length > 1 ? holder : undefined;
+const images = (record.holder_media ?? []).filter(
+  (item) => item.kind !== "video" && previewUrl(item) !== null,
+);
+const mediaBuild =
+  holder && images.length > 0
+    ? {
+        catalogue_name: holder.catalogue_name,
+        author_name: holder.author_name,
+        preview: holder.preview,
+        media: images,
+      }
+    : undefined;
 ---
 
 <CatalogueLayout
@@ -31,18 +41,17 @@ const gallery = holder && (record.holder_media ?? []).length > 1 ? holder : unde
   canonicalPath={path}
   image={holder && buildShareImage(holder)}
 >
-  <RecordDetail {record}>
-    {gallery && (
-      <BuildMedia
-        slot="media"
-        client:visible
-        build={{
-          media: record.holder_media ?? [],
-          catalogue_name: gallery.catalogue_name,
-          author_name: gallery.author_name,
-          preview: gallery.preview,
-        }}
-      />
-    )}
-  </RecordDetail>
+  {mediaBuild ? (
+    <RecordDetail {record}>
+      <Fragment slot="media">
+        {images.length > 1 ? (
+          <BuildMedia build={mediaBuild} client:visible />
+        ) : (
+          <BuildMedia build={mediaBuild} />
+        )}
+      </Fragment>
+    </RecordDetail>
+  ) : (
+    <RecordDetail {record} />
+  )}
 </CatalogueLayout>
