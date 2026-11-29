@@ -4803,85 +4803,85 @@ permission-view-channel = View Channel
 # squid/core/permissions/errors.py:37
 permissions-action-requirement = This action requires { $node }, but { $detail }.
 
-# squid/core/permissions/domain/catalogue.py:261
+# squid/core/permissions/domain/catalogue.py:280
 permissions-add-alias-restriction = Add an alias for a restriction.
 
-# squid/core/permissions/domain/catalogue.py:291
+# squid/core/permissions/domain/catalogue.py:310
 permissions-approve-creator-alias = Approve a creator alias claim.
 
 # squid/core/permissions/domain/catalogue.py:179
 permissions-approve-pending-build = Approve pending build submissions.
 
-# squid/core/permissions/domain/catalogue.py:242
+# squid/core/permissions/domain/catalogue.py:261
 permissions-approve-tag-proposal = Approve a tag proposal.
 
-# squid/core/permissions/domain/catalogue.py:462
+# squid/core/permissions/domain/catalogue.py:481
 permissions-archive-channel-messages = Archive a channel's messages.
 
-# squid/core/permissions/domain/catalogue.py:254
+# squid/core/permissions/domain/catalogue.py:273
 permissions-archive-tag = Archive a tag.
 
-# squid/core/permissions/domain/catalogue.py:526
+# squid/core/permissions/domain/catalogue.py:545
 permissions-browse-permission = Browse the permission catalogue and your own permissions.
 
 # squid/core/permissions/application/administration.py:94
 permissions-built-role = Built-in role
 
-# squid/core/permissions/domain/catalogue.py:410
+# squid/core/permissions/domain/catalogue.py:429
 permissions-change-server-bot = Change this server's bot settings.
 
-# squid/core/permissions/domain/catalogue.py:415
+# squid/core/permissions/domain/catalogue.py:434
 permissions-change-server-voting = Change this server's voting emojis and role weights.
 
-# squid/core/permissions/domain/catalogue.py:432
+# squid/core/permissions/domain/catalogue.py:451
 permissions-change-starboard-configuration = Change a starboard's configuration.
 
-# squid/core/permissions/domain/catalogue.py:456
+# squid/core/permissions/domain/catalogue.py:475
 permissions-change-starboard-per = Change a starboard's per-role vote weights.
 
-# squid/core/permissions/domain/catalogue.py:451
+# squid/core/permissions/domain/catalogue.py:470
 permissions-change-which-emojis = Change which emojis count towards a starboard.
 
-# squid/core/permissions/domain/catalogue.py:391
+# squid/core/permissions/domain/catalogue.py:410
 permissions-change-wide-settings = Change application-wide runtime settings.
 
-# squid/core/permissions/domain/catalogue.py:339
+# squid/core/permissions/domain/catalogue.py:358
 permissions-clear-user-public = Clear another user's public profile.
 
-# squid/core/permissions/domain/catalogue.py:505
+# squid/core/permissions/domain/catalogue.py:524
 permissions-close-network-poll = Close or review a network poll you did not create.
 
-# squid/core/permissions/domain/catalogue.py:500
+# squid/core/permissions/domain/catalogue.py:519
 permissions-close-server-poll = Close or review a server poll you did not create.
 
-# squid/core/permissions/domain/catalogue.py:273
+# squid/core/permissions/domain/catalogue.py:292
 permissions-correct-minecraft-version = Correct a registered Minecraft version.
 
-# squid/core/permissions/domain/catalogue.py:351
+# squid/core/permissions/domain/catalogue.py:370
 permissions-create-edit-global = Create and edit global permission roles.
 
-# squid/core/permissions/domain/catalogue.py:550
+# squid/core/permissions/domain/catalogue.py:569
 permissions-create-edit-server = Create and edit this server's permission roles.
 
-# squid/core/permissions/domain/catalogue.py:485
+# squid/core/permissions/domain/catalogue.py:504
 permissions-create-poll = Create a poll.
 
-# squid/core/permissions/domain/catalogue.py:490
+# squid/core/permissions/domain/catalogue.py:509
 permissions-create-poll-carded = Create a poll carded in every server's vote channel.
 
-# squid/core/permissions/domain/catalogue.py:427
+# squid/core/permissions/domain/catalogue.py:446
 permissions-create-starboard = Create a starboard.
 
 # squid/core/permissions/errors.py:81
 permissions-credential-scope = This action requires { $node }, but your credential does not include that permission.
 
-# squid/core/permissions/domain/catalogue.py:363
+# squid/core/permissions/domain/catalogue.py:382
 permissions-delete-every-stored = Delete every stored error report.
 
-# squid/core/permissions/domain/catalogue.py:279
+# squid/core/permissions/domain/catalogue.py:298
 permissions-delete-minecraft-version = Delete an unused Minecraft version.
 
-# squid/core/permissions/domain/catalogue.py:437
+# squid/core/permissions/domain/catalogue.py:456
 permissions-delete-starboard-recorded = Delete a starboard and its recorded stars.
 
 # squid/core/permissions/errors.py:15
@@ -4893,7 +4893,7 @@ permissions-discord-membership-information = Discord membership information is t
 # squid/core/permissions/domain/catalogue.py:202
 permissions-download-convert-schematics = Download or convert non-public schematics you did not upload.
 
-# squid/core/permissions/domain/catalogue.py:333
+# squid/core/permissions/domain/catalogue.py:352
 permissions-edit-profile-visibility = Edit your own profile, visibility, linked identities, and merges.
 
 # squid/core/permissions/domain/catalogue.py:168
@@ -4908,16 +4908,16 @@ permissions-forbid-reason = an explicit forbid rule blocks that permission
 # squid/core/permissions/errors.py:16
 permissions-grant-reason = your current permissions do not grant it
 
-# squid/core/permissions/domain/catalogue.py:346
+# squid/core/permissions/domain/catalogue.py:365
 permissions-grant-revoke-permissions = Grant or revoke permissions anywhere, including global ones.
 
-# squid/core/permissions/domain/catalogue.py:545
+# squid/core/permissions/domain/catalogue.py:564
 permissions-grant-revoke-server = Grant or revoke this server's permissions.
 
-# squid/core/permissions/domain/catalogue.py:327
+# squid/core/permissions/domain/catalogue.py:346
 permissions-impersonate-account = Act as another account during a debugging session.
 
-# squid/core/permissions/domain/catalogue.py:533
+# squid/core/permissions/domain/catalogue.py:552
 permissions-inspect-explain-user = Inspect and explain another user's permissions.
 
 # squid/core/permissions/domain/catalogue.py:207
@@ -4929,10 +4929,10 @@ permissions-inspect-record-gaps = Inspect record gaps, lookups and title issues.
 # squid/core/permissions/domain/models.py:98
 permissions-invalid-permission-pattern = Invalid permission pattern
 
-# squid/core/permissions/domain/catalogue.py:285
+# squid/core/permissions/domain/catalogue.py:304
 permissions-list-pending-creator = List pending creator alias claims.
 
-# squid/core/permissions/domain/catalogue.py:236
+# squid/core/permissions/domain/catalogue.py:255
 permissions-list-pending-tag = List pending tag proposals.
 
 # squid/core/permissions/domain/catalogue.py:216
@@ -4944,22 +4944,22 @@ permissions-not-valid-permission = That is not a valid permission pattern.
 # squid/core/permissions/application/administration.py:82
 permissions-outside-authority = Outside your authority
 
-# squid/core/permissions/domain/catalogue.py:468
+# squid/core/permissions/domain/catalogue.py:487
 permissions-post-manage-redstoner = Post and manage the Redstoner self-assign panel.
 
-# squid/core/permissions/domain/catalogue.py:315
+# squid/core/permissions/domain/catalogue.py:334
 permissions-re-read-linked = Re-read your linked Minecraft name after a rename.
 
-# squid/core/permissions/domain/catalogue.py:321
+# squid/core/permissions/domain/catalogue.py:340
 permissions-re-read-user = Re-read another user's linked Minecraft name.
 
-# squid/core/permissions/domain/catalogue.py:308
+# squid/core/permissions/domain/catalogue.py:327
 permissions-read-account-notifications = Read your own account and notifications.
 
-# squid/core/permissions/domain/catalogue.py:539
+# squid/core/permissions/domain/catalogue.py:558
 permissions-read-permission-audit = Read the permission audit log.
 
-# squid/core/permissions/domain/catalogue.py:357
+# squid/core/permissions/domain/catalogue.py:376
 permissions-read-stored-error = Read a stored error report by the reference its user was shown.
 
 # squid/core/permissions/domain/catalogue.py:229
@@ -4971,26 +4971,35 @@ permissions-reclassify-build = Change a saved build's category.
 # squid/core/permissions/domain/catalogue.py:197
 permissions-recompute-build-derived = Recompute a build's derived attributes.
 
-# squid/core/permissions/domain/catalogue.py:510
+# squid/core/permissions/domain/catalogue.py:529
 permissions-recount-network-poll = Inspect and retry an incomplete final count of a network poll.
 
-# squid/core/permissions/domain/catalogue.py:446
+# squid/core/permissions/domain/catalogue.py:465
 permissions-recount-starboard-reactions = Recount a starboard's reactions.
 
-# squid/core/permissions/domain/catalogue.py:268
+# squid/core/permissions/domain/catalogue.py:287
 permissions-register-minecraft-version = Register a new Minecraft version.
 
-# squid/core/permissions/domain/catalogue.py:297
+# squid/core/permissions/domain/catalogue.py:316
 permissions-reject-creator-alias = Reject a creator alias claim.
 
 # squid/core/permissions/domain/catalogue.py:185
 permissions-reject-pending-build = Reject pending build submissions.
 
-# squid/core/permissions/domain/catalogue.py:248
+# squid/core/permissions/domain/catalogue.py:267
 permissions-reject-tag-proposal = Reject a tag proposal.
 
-# squid/core/permissions/domain/catalogue.py:303
+# squid/core/permissions/domain/catalogue.py:322
 permissions-relay-account-verification = Relay account verification on another user's behalf.
+
+# squid/core/permissions/domain/catalogue.py:242
+permissions-report-list = Read catalogue accuracy reports.
+
+# squid/core/permissions/domain/catalogue.py:248
+permissions-report-resolve = Resolve catalogue accuracy reports.
+
+# squid/core/permissions/domain/catalogue.py:236
+permissions-report-submit = Report an inaccurate build or record.
 
 # squid/core/permissions/errors.py:43
 permissions-require-all = This action requires all of these permissions:
@@ -4998,16 +5007,16 @@ permissions-require-all = This action requires all of these permissions:
 # squid/core/permissions/errors.py:41
 permissions-require-any = This action requires at least one of these permissions:
 
-# squid/core/permissions/domain/catalogue.py:473
+# squid/core/permissions/domain/catalogue.py:492
 permissions-resynchronise-redstoner-role = Resynchronise Redstoner role membership.
 
-# squid/core/permissions/domain/catalogue.py:495
+# squid/core/permissions/domain/catalogue.py:514
 permissions-review-poll-recount = Inspect and retry an incomplete final poll count.
 
 # squid/core/permissions/application/administration.py:88
 permissions-role-not-yours = Role is not yours to manage
 
-# squid/core/permissions/domain/catalogue.py:378
+# squid/core/permissions/domain/catalogue.py:397
 permissions-run-raw-database = Run raw database and error-handling diagnostics against the live bot.
 
 # squid/core/permissions/errors.py:11
@@ -5016,31 +5025,31 @@ permissions-scope-reason = your credential excludes that permission
 # squid/core/permissions/domain/catalogue.py:162
 permissions-submit-build-review = Submit a build for review.
 
-# squid/core/permissions/domain/catalogue.py:373
+# squid/core/permissions/domain/catalogue.py:392
 permissions-synchronise-command-tree = Synchronise the application command tree with Discord.
 
 # squid/core/permissions/domain/catalogue.py:155
 permissions-view-published-builds = View published builds.
 
-# squid/core/permissions/domain/catalogue.py:404
+# squid/core/permissions/domain/catalogue.py:423
 permissions-view-server-bot = View this server's bot settings.
 
-# squid/core/permissions/domain/catalogue.py:421
+# squid/core/permissions/domain/catalogue.py:440
 permissions-view-server-starboards = View this server's starboards.
 
 # squid/core/permissions/domain/catalogue.py:191
 permissions-view-unreviewed-builds = View builds that have not been reviewed yet.
 
-# squid/core/permissions/domain/catalogue.py:385
+# squid/core/permissions/domain/catalogue.py:404
 permissions-view-wide-settings = View application-wide runtime settings.
 
-# squid/core/permissions/domain/catalogue.py:515
+# squid/core/permissions/domain/catalogue.py:534
 permissions-vote-build-log = Vote in build log deletion votes.
 
-# squid/core/permissions/domain/catalogue.py:479
+# squid/core/permissions/domain/catalogue.py:498
 permissions-vote-polls = Vote in polls.
 
-# squid/core/permissions/domain/catalogue.py:520
+# squid/core/permissions/domain/catalogue.py:539
 permissions-votes-counted-staff = Have your votes counted at the staff weight.
 
 # squid/bot/voting/cog.py:172

@@ -1,5 +1,6 @@
 """Import every SQLAlchemy model for migration metadata registration."""
 
+from squid.core import review_queues
 from squid.core.accounts import models as account_models
 from squid.core.auth.models import entities as auth_models
 from squid.core.auth.models import sessions as auth_session_models
@@ -52,6 +53,7 @@ __all__ = [
     "post_models",
     "provenance_models",
     "record_models",
+    "review_queues",
     "schematic_models",
     "search_models",
     "setting_models",

@@ -230,6 +230,25 @@ RECORD_ENTRY_REBUILD = _b.node(
     tags=(Tag.DESTRUCTIVE,),
 )
 
+REPORT_SUBMIT = _b.node(
+    "catalogue.report.submit",
+    NodeScope.GLOBAL,
+    tr(t"permissions-report-submit = Report an inaccurate build or record."),
+    default=Default.ALLOW,
+)
+REPORT_LIST = _b.node(
+    "catalogue.report.list",
+    NodeScope.GLOBAL,
+    tr(t"permissions-report-list = Read catalogue accuracy reports."),
+    tags=(Tag.READONLY, Tag.MODERATION),
+)
+REPORT_RESOLVE = _b.node(
+    "catalogue.report.resolve",
+    NodeScope.GLOBAL,
+    tr(t"permissions-report-resolve = Resolve catalogue accuracy reports."),
+    tags=(Tag.MODERATION,),
+)
+
 TAG_PROPOSAL_LIST = _b.node(
     "tag.proposal.list",
     NodeScope.GLOBAL,
@@ -604,6 +623,7 @@ GLOBAL_ADMIN = RoleDefinition(
     description="Application-wide moderation, short of destructive and permission-granting powers.",
     rank=800,
     includes=(
+        "catalogue.report.**",
         "build.**",
         "record.**",
         "tag.**",

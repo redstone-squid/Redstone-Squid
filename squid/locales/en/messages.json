@@ -15769,7 +15769,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:261"
+      "squid/core/permissions/domain/catalogue.py:280"
     ]
   },
   "permissions-approve-creator-alias": {
@@ -15778,7 +15778,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:291"
+      "squid/core/permissions/domain/catalogue.py:310"
     ]
   },
   "permissions-approve-pending-build": {
@@ -15796,7 +15796,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:242"
+      "squid/core/permissions/domain/catalogue.py:261"
     ]
   },
   "permissions-archive-channel-messages": {
@@ -15805,7 +15805,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:462"
+      "squid/core/permissions/domain/catalogue.py:481"
     ]
   },
   "permissions-archive-tag": {
@@ -15814,7 +15814,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:254"
+      "squid/core/permissions/domain/catalogue.py:273"
     ]
   },
   "permissions-browse-permission": {
@@ -15823,7 +15823,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:526"
+      "squid/core/permissions/domain/catalogue.py:545"
     ]
   },
   "permissions-built-role": {
@@ -15841,7 +15841,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:410"
+      "squid/core/permissions/domain/catalogue.py:429"
     ]
   },
   "permissions-change-server-voting": {
@@ -15850,7 +15850,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:415"
+      "squid/core/permissions/domain/catalogue.py:434"
     ]
   },
   "permissions-change-starboard-configuration": {
@@ -15859,7 +15859,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:432"
+      "squid/core/permissions/domain/catalogue.py:451"
     ]
   },
   "permissions-change-starboard-per": {
@@ -15868,7 +15868,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:456"
+      "squid/core/permissions/domain/catalogue.py:475"
     ]
   },
   "permissions-change-which-emojis": {
@@ -15877,7 +15877,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:451"
+      "squid/core/permissions/domain/catalogue.py:470"
     ]
   },
   "permissions-change-wide-settings": {
@@ -15886,7 +15886,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:391"
+      "squid/core/permissions/domain/catalogue.py:410"
     ]
   },
   "permissions-clear-user-public": {
@@ -15895,7 +15895,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:339"
+      "squid/core/permissions/domain/catalogue.py:358"
     ]
   },
   "permissions-close-network-poll": {
@@ -15904,7 +15904,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:505"
+      "squid/core/permissions/domain/catalogue.py:524"
     ]
   },
   "permissions-close-server-poll": {
@@ -15913,7 +15913,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:500"
+      "squid/core/permissions/domain/catalogue.py:519"
     ]
   },
   "permissions-correct-minecraft-version": {
@@ -15922,7 +15922,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:273"
+      "squid/core/permissions/domain/catalogue.py:292"
     ]
   },
   "permissions-create-edit-global": {
@@ -15931,7 +15931,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:351"
+      "squid/core/permissions/domain/catalogue.py:370"
     ]
   },
   "permissions-create-edit-server": {
@@ -15940,7 +15940,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:550"
+      "squid/core/permissions/domain/catalogue.py:569"
     ]
   },
   "permissions-create-poll": {
@@ -15949,7 +15949,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:485"
+      "squid/core/permissions/domain/catalogue.py:504"
     ]
   },
   "permissions-create-poll-carded": {
@@ -15958,7 +15958,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:490"
+      "squid/core/permissions/domain/catalogue.py:509"
     ]
   },
   "permissions-create-starboard": {
@@ -15967,7 +15967,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:427"
+      "squid/core/permissions/domain/catalogue.py:446"
     ]
   },
   "permissions-credential-scope": {
@@ -15991,7 +15991,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:363"
+      "squid/core/permissions/domain/catalogue.py:382"
     ]
   },
   "permissions-delete-minecraft-version": {
@@ -16000,7 +16000,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:279"
+      "squid/core/permissions/domain/catalogue.py:298"
     ]
   },
   "permissions-delete-starboard-recorded": {
@@ -16009,7 +16009,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:437"
+      "squid/core/permissions/domain/catalogue.py:456"
     ]
   },
   "permissions-deny-reason": {
@@ -16045,7 +16045,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:333"
+      "squid/core/permissions/domain/catalogue.py:352"
     ]
   },
   "permissions-edit-unsubmitted-builds": {
@@ -16090,7 +16090,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:346"
+      "squid/core/permissions/domain/catalogue.py:365"
     ]
   },
   "permissions-grant-revoke-server": {
@@ -16099,7 +16099,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:545"
+      "squid/core/permissions/domain/catalogue.py:564"
     ]
   },
   "permissions-impersonate-account": {
@@ -16108,7 +16108,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:327"
+      "squid/core/permissions/domain/catalogue.py:346"
     ]
   },
   "permissions-inspect-explain-user": {
@@ -16117,7 +16117,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:533"
+      "squid/core/permissions/domain/catalogue.py:552"
     ]
   },
   "permissions-inspect-nonpublic-schematics": {
@@ -16153,7 +16153,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:285"
+      "squid/core/permissions/domain/catalogue.py:304"
     ]
   },
   "permissions-list-pending-tag": {
@@ -16162,7 +16162,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:236"
+      "squid/core/permissions/domain/catalogue.py:255"
     ]
   },
   "permissions-measure-schematic-timing": {
@@ -16198,7 +16198,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:468"
+      "squid/core/permissions/domain/catalogue.py:487"
     ]
   },
   "permissions-re-read-linked": {
@@ -16207,7 +16207,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:315"
+      "squid/core/permissions/domain/catalogue.py:334"
     ]
   },
   "permissions-re-read-user": {
@@ -16216,7 +16216,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:321"
+      "squid/core/permissions/domain/catalogue.py:340"
     ]
   },
   "permissions-read-account-notifications": {
@@ -16225,7 +16225,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:308"
+      "squid/core/permissions/domain/catalogue.py:327"
     ]
   },
   "permissions-read-permission-audit": {
@@ -16234,7 +16234,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:539"
+      "squid/core/permissions/domain/catalogue.py:558"
     ]
   },
   "permissions-read-stored-error": {
@@ -16243,7 +16243,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:357"
+      "squid/core/permissions/domain/catalogue.py:376"
     ]
   },
   "permissions-rebuild-record-table": {
@@ -16279,7 +16279,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:510"
+      "squid/core/permissions/domain/catalogue.py:529"
     ]
   },
   "permissions-recount-starboard-reactions": {
@@ -16288,7 +16288,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:446"
+      "squid/core/permissions/domain/catalogue.py:465"
     ]
   },
   "permissions-register-minecraft-version": {
@@ -16297,7 +16297,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:268"
+      "squid/core/permissions/domain/catalogue.py:287"
     ]
   },
   "permissions-reject-creator-alias": {
@@ -16306,7 +16306,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:297"
+      "squid/core/permissions/domain/catalogue.py:316"
     ]
   },
   "permissions-reject-pending-build": {
@@ -16324,7 +16324,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:248"
+      "squid/core/permissions/domain/catalogue.py:267"
     ]
   },
   "permissions-relay-account-verification": {
@@ -16333,7 +16333,34 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:303"
+      "squid/core/permissions/domain/catalogue.py:322"
+    ]
+  },
+  "permissions-report-list": {
+    "fingerprint": "7115600a20aa58157d0d834041cd37283620c5c1619928098e274471423853e8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/permissions/domain/catalogue.py:242"
+    ]
+  },
+  "permissions-report-resolve": {
+    "fingerprint": "20b65d68734f8528fe25f67ad759bd204c8add4b730b698c65763366ccef933d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/permissions/domain/catalogue.py:248"
+    ]
+  },
+  "permissions-report-submit": {
+    "fingerprint": "c0c6ba32eddd1db731ccf67aef12c8be4a2b997d20c8aaf9b135ca86542d4aa1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/permissions/domain/catalogue.py:236"
     ]
   },
   "permissions-require-all": {
@@ -16360,7 +16387,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:473"
+      "squid/core/permissions/domain/catalogue.py:492"
     ]
   },
   "permissions-review-poll-recount": {
@@ -16369,7 +16396,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:495"
+      "squid/core/permissions/domain/catalogue.py:514"
     ]
   },
   "permissions-role-not-yours": {
@@ -16387,7 +16414,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:378"
+      "squid/core/permissions/domain/catalogue.py:397"
     ]
   },
   "permissions-scope-reason": {
@@ -16414,7 +16441,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:373"
+      "squid/core/permissions/domain/catalogue.py:392"
     ]
   },
   "permissions-view-published-builds": {
@@ -16432,7 +16459,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:404"
+      "squid/core/permissions/domain/catalogue.py:423"
     ]
   },
   "permissions-view-server-starboards": {
@@ -16441,7 +16468,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:421"
+      "squid/core/permissions/domain/catalogue.py:440"
     ]
   },
   "permissions-view-unreviewed-builds": {
@@ -16459,7 +16486,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:385"
+      "squid/core/permissions/domain/catalogue.py:404"
     ]
   },
   "permissions-vote-build-log": {
@@ -16468,7 +16495,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:515"
+      "squid/core/permissions/domain/catalogue.py:534"
     ]
   },
   "permissions-vote-polls": {
@@ -16477,7 +16504,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:479"
+      "squid/core/permissions/domain/catalogue.py:498"
     ]
   },
   "permissions-votes-counted-staff": {
@@ -16486,7 +16513,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/permissions/domain/catalogue.py:520"
+      "squid/core/permissions/domain/catalogue.py:539"
     ]
   },
   "poll-account-changed": {
