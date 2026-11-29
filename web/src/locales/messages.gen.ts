@@ -968,15 +968,15 @@ export function buildCreators(locale: Locale = getLocale()): string {
   }
 }
 
-/** Active records */
+/** Records */
 export function recordsTitle(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Active records";
+      return "Records";
     case "zh-CN":
-      return "当前纪录";
+      return "纪录";
     case "en-XA":
-      return "[" + "Åçţîṽé ŕéçöŕđš" + "······]";
+      return "[" + "Ŕéçöŕđš" + "···]";
   }
 }
 
