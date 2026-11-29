@@ -966,29 +966,15 @@ story-files-summary = { $ready } 个文件就绪，{ $failed } 个失败
 story-build-filters = 作品筛选
 story-relatedlinks-description = 页面标题下的相关纪录计数。
 story-related-count = { NUMBER($count) }
-story-related-with-actions = 位于页面标题下，带操作
-story-related-zero-counts = 零计数
-story-related-creator = 四位数计数
-story-related-to-build = 与此作品相关
-story-related-to-record = 与此纪录相关
+story-related-under-header = 位于创作者页面标题下
+story-related-zero-counts = 标签，含零计数和四位数计数
 story-related-to-creator = 与此创作者相关
+story-related-to-tag = 与此标签相关
 story-related-records-held = { $count ->
    *[other] 项保持的纪录
     }
-story-related-versions = { $count ->
-   *[other] 个版本
-    }
-story-related-edits = { $count ->
-   *[other] 次编辑
-    }
-story-related-holders = { $count ->
-   *[other] 个保持作品
-    }
-story-related-past-holders = { $count ->
-   *[other] 个曾经的保持作品
-    }
-story-related-sibling-records = { $count ->
-   *[other] 项相关纪录
+story-related-records = { $count ->
+   *[other] 项纪录
     }
 story-related-builds = { $count ->
    *[other] 个作品
@@ -997,9 +983,7 @@ story-related-past-records = { $count ->
    *[other] 项过往纪录
     }
 story-vote = 投票
-story-voting-closed = 投票已于 2 天前结束
-story-download-schematic = 下载原理图
-story-suggest-a-correction = 建议更正
+story-follow = 关注
 story-submitted-by-circuitsage = 由 CircuitSage 提交
 story-record-confirmed = 纪录已确认
 story-evidence-video-missing = 缺少证据视频。

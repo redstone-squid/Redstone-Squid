@@ -38,6 +38,18 @@ export function storyShow42Builds(locale: Locale = getLocale()): string {
   }
 }
 
+/** Pending review */
+export function storyPendingReview(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Pending review";
+    case "zh-CN":
+      return "待审核";
+    case "en-XA":
+      return "[" + "Þéñđîñĝ ŕéṽîéŵ" + "······]";
+  }
+}
+
 /** A modal task, such as a confirmation or short form. */
 export function storyDialogDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -214,6 +226,18 @@ export function storyActionsIconsDanger(locale: Locale = getLocale()): string {
   }
 }
 
+/** Build actions */
+export function storyBuildActions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build actions";
+    case "zh-CN":
+      return "作品操作";
+    case "en-XA":
+      return "[" + "Ɓûîļđ åçţîöñš" + "······]";
+  }
+}
+
 /** Row actions */
 export function storyRowActions(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -310,6 +334,18 @@ export function storyShowChangelog(locale: Locale = getLocale()): string {
   }
 }
 
+/** Copy link */
+export function storyCopyLink(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Copy link";
+    case "zh-CN":
+      return "复制链接";
+    case "en-XA":
+      return "[" + "Çöþý ļîñķ" + "····]";
+  }
+}
+
 /** Report */
 export function storyReport(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -319,6 +355,18 @@ export function storyReport(locale: Locale = getLocale()): string {
       return "举报";
     case "en-XA":
       return "[" + "Ŕéþöŕţ" + "···]";
+  }
+}
+
+/** More actions */
+export function storyMoreActions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "More actions";
+    case "zh-CN":
+      return "更多操作";
+    case "en-XA":
+      return "[" + "Ṁöŕé åçţîöñš" + "·····]";
   }
 }
 
@@ -425,20 +473,16 @@ export function storyShowOnlyBuildsThatMatch(locale: Locale = getLocale()): stri
 export {
   storyAModeratorChecksTheEvidenceBeforeTheRecord,
   storyActions,
-  storyBuildActions,
   storyClose,
   storyColumns,
   storyCopperBolt55,
-  storyCopyLink,
   storyCreator,
   storyDate,
   storyDone,
   storyEdit,
   storyFastest,
   storyFilters,
-  storyMoreActions,
   storyNewest,
-  storyPendingReview,
   storyRevoke,
   storyRevokeDevice,
   storyRevokeLaptopCli,

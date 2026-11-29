@@ -140,14 +140,15 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Goal:* understand one tag and jump to where it is used.
 - *Needs:*
   - Description, aliases, opposite names, unit for valued tags, and the door-rules link, which stands in for a missing description.
-  - Previews, side by side when wide: the six newest builds and up to ten records, each ending in "See all *n*" to P4 or P2 with `tag:"name"`. No paginated list of its own.
+  - `RelatedLinks` for builds and records (records only for restriction and type tags), opening P4 or P2 with `tag:"name"`.
+  - Previews, side by side when wide: the six newest builds and up to ten records. No paginated list of its own.
 - *Actions:* search with this tag (primary); follow new records with it (not for showcase tags, which define no record). Staff: add a restriction alias (item 23).
 - *Data:* items 11, 21, 22, 59.
 
 **P13. Creator `/accounts/[id]`**
 - *Goal:* see what a person has built and what records they hold.
 - *Layout:*
-  1. Header: avatar, name, pronouns, and a stat line ("14 builds · holds 6 records · 23 all-time"). Follow or edit profile at the right.
+  1. Header: avatar, name, pronouns, then `RelatedLinks` for builds, records held, and past records. Follow or edit profile at the right.
   2. Bio, links, public identities, and "also credited as …" links to P17. Beside the header on wide screens, below it on phones.
   3. Current records as a compact list of links.
   4. Builds as cards, newest first, with a table toggle.

@@ -982,35 +982,17 @@ story-files-summary = { $ready } files ready, { $failed } failed
 story-build-filters = Build filters
 story-relatedlinks-description = Counts of related records, under the page header.
 story-related-count = { NUMBER($count) }
-story-related-with-actions = under a page header, with actions
-story-related-zero-counts = zero count
-story-related-creator = four-digit count
-story-related-to-build = Related to this build
-story-related-to-record = Related to this record
+story-related-under-header = under a creator's page header
+story-related-zero-counts = tag, with zero and four-digit counts
 story-related-to-creator = Related to this creator
+story-related-to-tag = Related to this tag
 story-related-records-held = { $count ->
     [one] record held
    *[other] records held
     }
-story-related-versions = { $count ->
-    [one] version
-   *[other] versions
-    }
-story-related-edits = { $count ->
-    [one] edit
-   *[other] edits
-    }
-story-related-holders = { $count ->
-    [one] holder
-   *[other] holders
-    }
-story-related-past-holders = { $count ->
-    [one] past holder
-   *[other] past holders
-    }
-story-related-sibling-records = { $count ->
-    [one] related record
-   *[other] related records
+story-related-records = { $count ->
+    [one] record
+   *[other] records
     }
 story-related-builds = { $count ->
     [one] build
@@ -1021,9 +1003,7 @@ story-related-past-records = { $count ->
    *[other] past records
     }
 story-vote = Vote
-story-voting-closed = Voting closed 2 days ago
-story-download-schematic = Download schematic
-story-suggest-a-correction = Suggest a correction
+story-follow = Follow
 story-submitted-by-circuitsage = Submitted by CircuitSage
 story-record-confirmed = Record confirmed
 story-evidence-video-missing = Evidence video is missing.

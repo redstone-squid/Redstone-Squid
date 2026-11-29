@@ -578,6 +578,18 @@ export function storyImagePosition(
   }
 }
 
+/** Vote */
+export function storyVote(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Vote";
+    case "zh-CN":
+      return "投票";
+    case "en-XA":
+      return "[" + "Ṽöţé" + "··]";
+  }
+}
+
 /** linked, eyebrow, inner action */
 export function storyLinkedEyebrowInnerAction(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -720,6 +732,5 @@ export {
   storyVersion,
   storyVideo,
   storyVolume,
-  storyVote,
   storyWidth,
 } from "./messages.gen";
