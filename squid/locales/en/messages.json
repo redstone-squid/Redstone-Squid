@@ -17452,7 +17452,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/models.py:144"
+      "squid/core/records/domain/models.py:158"
     ]
   },
   "records-gap-needs": {
@@ -17795,7 +17795,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/models.py:104"
+      "squid/core/records/domain/models.py:118"
     ]
   },
   "records-title-holders-forbidden": {
@@ -17804,7 +17804,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/domain/models.py:176"
+      "squid/core/records/domain/models.py:190"
     ]
   },
   "records-titles-purpose": {

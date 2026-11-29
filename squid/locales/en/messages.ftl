@@ -5334,7 +5334,7 @@ records-exact-purpose = Create and compute a record category by its exact key, o
 # squid/core/records/application/services.py:993
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
-# squid/core/records/domain/models.py:144
+# squid/core/records/domain/models.py:158
 records-fixed-volume-positive = Fixed volume must be positive.
 
 # squid/bot/catalogue/records.py:153
@@ -5418,10 +5418,10 @@ records-restriction-ids-help = Restriction IDs, comma separated
 # squid/bot/catalogue/records.py:396
 records-restriction-ids-invalid = Restriction IDs must be whole numbers separated by commas.
 
-# squid/core/records/domain/models.py:104
+# squid/core/records/domain/models.py:118
 records-timing-variant-minimum-items = A timing variant must contain at least its primary timing method.
 
-# squid/core/records/domain/models.py:176
+# squid/core/records/domain/models.py:190
 records-title-holders-forbidden = Only a record with holders can have tied builds or gaps.
 
 # squid/bot/catalogue/records.py:206
