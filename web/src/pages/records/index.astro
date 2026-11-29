@@ -4,10 +4,16 @@ import { readRecordsState } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import { recordsCategories, recordsChanges } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { pageHref, readPageAddress } from "@/server/pagination";
 
+// The size form submits its blank fields; drop them so each view has one address.
+const filled = new URLSearchParams([...Astro.url.searchParams].filter(([, value]) => value !== ""));
+if (filled.size !== Astro.url.searchParams.size) {
+  return Astro.redirect(localizePath(filled.size > 0 ? `/records?${filled}` : "/records"), 301);
+}
 const state = readRecordsState(Astro.url.searchParams);
 const address = readPageAddress(Astro.url.searchParams);
 const filters = {

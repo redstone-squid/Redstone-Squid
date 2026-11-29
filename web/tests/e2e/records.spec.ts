@@ -90,8 +90,8 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   await panel.getByRole("radio", { name: openingShapeLabel("square", "en") }).check();
   await panel.getByRole("button", { name: m.doorSizeApply("en") }).click();
 
-  await expect(page).toHaveURL(/[?&]min_width=6(&|$)/);
-  await expect(page).toHaveURL(/[?&]tag=flush(&|$)/);
+  // The blank bounds are dropped from the submitted address.
+  await expect(page).toHaveURL("/records?tag=flush&min_width=6&shape=square");
   await expect(page.getByText(m.recordsNoMatch("en"))).toBeVisible();
   const picks = page.getByRole("navigation", { name: m.doorSizeLabel("en") });
   await expect(picks.locator("[aria-current=true]")).toHaveText(
