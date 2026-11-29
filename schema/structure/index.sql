@@ -71,11 +71,11 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/media_artifact_objects.sql
 \ir public/TABLES/media_artifacts.sql
 \ir public/TABLES/media_uploads.sql
-\ir public/TABLES/retained_image_previews.sql
+\ir public/TABLES/retained_media_previews.sql
 \ir public/TABLES/submission_finalization_results.sql
 \ir public/TABLES/submission_receipt_media.sql
 \ir public/VIEWS/build_retained_media.sql
-\ir public/VIEWS/build_retained_image_previews.sql
+\ir public/VIEWS/build_retained_previews.sql
 \ir public/TABLES/build_schematics.sql
 \ir public/SEQUENCES/build_schematics_id_seq.sql
 \ir public/TABLES/build_source_messages.sql

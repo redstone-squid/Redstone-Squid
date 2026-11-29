@@ -2338,10 +2338,10 @@ COMMENT ON TABLE public.media_uploads IS 'Immutable raw-upload metadata used to 
 
 
 --
--- Name: retained_image_previews; Type: TABLE; Schema: public; Owner: -
+-- Name: retained_media_previews; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.retained_image_previews (
+CREATE TABLE public.retained_media_previews (
     artifact_id bigint NOT NULL,
     attempts integer NOT NULL,
     retry_at timestamp with time zone NOT NULL,
@@ -2351,10 +2351,10 @@ CREATE TABLE public.retained_image_previews (
 
 
 --
--- Name: TABLE retained_image_previews; Type: COMMENT; Schema: public; Owner: -
+-- Name: TABLE retained_media_previews; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.retained_image_previews IS 'Bounded WebP previews and retry state for a retained image output.';
+COMMENT ON TABLE public.retained_media_previews IS 'Bounded WebP previews and retry state for a retained output.';
 
 
 --
@@ -2414,23 +2414,24 @@ CREATE VIEW public.build_retained_media AS
      JOIN public.media_uploads u ON (((u.id = r.upload_id) AND (u.draft_id = b.source_submission_draft_id))))
      JOIN public.media_artifacts a ON ((a.upload_id = u.id)))
      JOIN public.media_artifact_objects o ON ((o.object_key = a.object_key)))
-     LEFT JOIN public.retained_image_previews p ON ((p.artifact_id = a.id)))
+     LEFT JOIN public.retained_media_previews p ON ((p.artifact_id = a.id)))
   WHERE ((a.role = 'output'::text) AND (o.deleted_at IS NULL));
 
 
 --
--- Name: build_retained_image_previews; Type: VIEW; Schema: public; Owner: -
+-- Name: build_retained_previews; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE VIEW public.build_retained_image_previews AS
+CREATE VIEW public.build_retained_previews AS
  SELECT DISTINCT ON (build_id) build_id,
     upload_id,
+    content_type,
     width,
     height,
     preview_ready
    FROM public.build_retained_media
-  WHERE ((submission_status = 1) AND (content_type = ANY (ARRAY['image/png'::text, 'image/apng'::text, 'image/jpeg'::text, 'image/gif'::text, 'image/webp'::text])))
-  ORDER BY build_id, artifact_id;
+  WHERE ((submission_status = 1) AND ((content_type = ANY (ARRAY['image/png'::text, 'image/apng'::text, 'image/jpeg'::text, 'image/gif'::text, 'image/webp'::text])) OR ((content_type ~~ 'video/%'::text) AND preview_ready)))
+  ORDER BY build_id, (content_type ~~ 'video/%'::text), artifact_id;
 
 
 --
@@ -8286,11 +8287,11 @@ ALTER TABLE ONLY public.record_titles
 
 
 --
--- Name: retained_image_previews retained_image_previews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: retained_media_previews retained_media_previews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.retained_image_previews
-    ADD CONSTRAINT retained_image_previews_pkey PRIMARY KEY (artifact_id);
+ALTER TABLE ONLY public.retained_media_previews
+    ADD CONSTRAINT retained_media_previews_pkey PRIMARY KEY (artifact_id);
 
 
 --
@@ -12008,11 +12009,11 @@ ALTER TABLE ONLY public.record_titles
 
 
 --
--- Name: retained_image_previews retained_image_previews_artifact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: retained_media_previews retained_media_previews_artifact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.retained_image_previews
-    ADD CONSTRAINT retained_image_previews_artifact_id_fkey FOREIGN KEY (artifact_id) REFERENCES public.media_artifacts(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.retained_media_previews
+    ADD CONSTRAINT retained_media_previews_artifact_id_fkey FOREIGN KEY (artifact_id) REFERENCES public.media_artifacts(id) ON DELETE CASCADE;
 
 
 --

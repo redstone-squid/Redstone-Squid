@@ -13,5 +13,5 @@ CREATE OR REPLACE VIEW build_retained_media AS
      JOIN media_uploads u ON u.id = r.upload_id AND u.draft_id = b.source_submission_draft_id
      JOIN media_artifacts a ON a.upload_id = u.id
      JOIN media_artifact_objects o ON o.object_key = a.object_key
-     LEFT JOIN retained_image_previews p ON p.artifact_id = a.id
+     LEFT JOIN retained_media_previews p ON p.artifact_id = a.id
   WHERE a.role = 'output'::text AND o.deleted_at IS NULL;
