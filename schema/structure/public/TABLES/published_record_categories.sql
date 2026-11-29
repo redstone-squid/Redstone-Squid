@@ -2,11 +2,17 @@ CREATE TABLE public.published_record_categories (
     version_scope text NOT NULL,
     category_key text NOT NULL,
     build_kind text NOT NULL,
-    door_size text,
     catalogue_order bigint[] NOT NULL,
     criteria text[] NOT NULL,
-    changed_at timestamp with time zone NOT NULL
+    changed_at timestamp with time zone NOT NULL,
+    door_width integer,
+    door_height integer,
+    door_depth integer
 );
+
+COMMENT ON TABLE public.published_record_categories IS 'One live category in a catalogue version scope.';
+
+COMMENT ON COLUMN public.published_record_categories.door_depth IS '1 for a flat opening; null for other kinds.';
 
 ALTER TABLE ONLY public.published_record_categories
     ADD CONSTRAINT published_record_categories_pkey PRIMARY KEY (version_scope, category_key);

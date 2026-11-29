@@ -4723,11 +4723,27 @@ CREATE TABLE public.published_record_categories (
     version_scope text NOT NULL,
     category_key text NOT NULL,
     build_kind text NOT NULL,
-    door_size text,
     catalogue_order bigint[] NOT NULL,
     criteria text[] NOT NULL,
-    changed_at timestamp with time zone NOT NULL
+    changed_at timestamp with time zone NOT NULL,
+    door_width integer,
+    door_height integer,
+    door_depth integer
 );
+
+
+--
+-- Name: TABLE published_record_categories; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.published_record_categories IS 'One live category in a catalogue version scope.';
+
+
+--
+-- Name: COLUMN published_record_categories.door_depth; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.published_record_categories.door_depth IS '1 for a flat opening; null for other kinds.';
 
 
 --
