@@ -391,10 +391,11 @@ class TestIdentityVisibilityAndUnlink:
         repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
         async_session_factory: async_sessionmaker[AsyncSession],
     ) -> None:
+        # Two sign-in identities, so each unlink alone is allowed and only the race can break the rule.
         account = await transact(
             repository,
             lambda uow: uow.accounts.create(
-                consent=CONSENT, identities=(AccountIdentityValue.discord(1), AccountIdentityValue.java(MINECRAFT_UUID))
+                consent=CONSENT, identities=(AccountIdentityValue.discord(1), AccountIdentityValue.discord(2))
             ),
             commit=True,
         )
