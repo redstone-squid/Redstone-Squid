@@ -18,6 +18,8 @@ from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.exports import ExportFormat
+from squid.core.notifications.domain import SubscriptionKind
+from squid.core.notifications.models import NotificationSubscription
 from squid.core.persistence.unit_of_work import export_snapshot
 from squid.core.records.application.models import ALL_RECORDS, RecordListSort
 from squid.core.search.domain import SearchRequest, SearchScope
@@ -37,6 +39,11 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
     async with sessions.begin() as session:
         owner = await session.scalar(select(Build.submitter_account_id).where(Build.id == first.build_id))
         assert owner is not None
+        session.add(
+            NotificationSubscription(
+                account_id=owner, kind=SubscriptionKind.CREATOR, creator_id=creator.public_account_id
+            )
+        )
         submission = await session.scalar(select(BuildSubmission).where(BuildSubmission.build_id == first.build_id))
         assert submission is not None
         submission.content = {"description": "Submitted value", "private_installation": "sensitive"}
@@ -50,6 +57,9 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
     owner_json = json.loads((await accounts.download(ExportFormat.JSON, context=as_account(owner))).content)["data"]
     assert owner_json["submissions"][0]["content"] == {"description": "Submitted value"}
     assert owner_json["credits"] == []
+    (subscription,) = owner_json["notification_subscriptions"]
+    assert subscription["creator_id"] == str(creator.public_account_id)
+    assert subscription["record_id"] is None
     creator_json = json.loads((await accounts.download(ExportFormat.JSON, context=as_account(creator_id))).content)
     archive = await accounts.download(ExportFormat.CSV, context=as_account(creator_id))
     with ZipFile(BytesIO(archive.content)) as bundle:

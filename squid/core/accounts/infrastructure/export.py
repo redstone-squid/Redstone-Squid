@@ -171,8 +171,16 @@ SECTIONS = (
     ),
     Section(
         "notification_subscriptions",
-        {"id": "id", "kind": "string", "subject_id": "id?", "filter": "json?", "enabled": "boolean"},
-        "SELECT id, kind, subject_id, filter, enabled FROM notification_subscriptions WHERE account_id = :account ORDER BY id",
+        {
+            "id": "id",
+            "kind": "string",
+            "creator_id": "id?",
+            "record_id": "id?",
+            "filter": "json?",
+            "enabled": "boolean",
+        },
+        "SELECT id, kind, creator_id, record_id, filter, enabled FROM notification_subscriptions "
+        "WHERE account_id = :account ORDER BY id",
     ),
 )
 
