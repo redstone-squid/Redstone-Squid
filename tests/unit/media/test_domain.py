@@ -5,6 +5,7 @@ from squid.core.media.domain import (
     MediaBatchTotals,
     MediaLimitMeasure,
     MediaLimits,
+    VideoEmbed,
 )
 from squid.core.media.errors import MediaLimitExceededError
 
@@ -63,3 +64,35 @@ def test_limit_error_exposes_every_measure_and_limit_without_attacker_derived_ac
 def test_artifact_digest_must_be_canonical_sha256() -> None:
     with pytest.raises(ValueError, match="SHA-256"):
         MediaArtifact(content_type="image/png", byte_size=1, sha256="ABC", width=1, height=1)
+
+
+@pytest.mark.parametrize(
+    ("url", "player"),
+    [
+        ("https://youtu.be/8j1c4iGM3yI", "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI"),
+        (
+            "https://www.youtube.com/watch?v=8j1c4iGM3yI&t=1m30s",
+            "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI?start=90",
+        ),
+        ("https://m.youtube.com/shorts/8j1c4iGM3yI", "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI"),
+        ("https://youtu.be/8j1c4iGM3yI?t=75", "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI?start=75"),
+    ],
+)
+def test_youtube_links_become_privacy_enhanced_players(url: str, player: str) -> None:
+    embed = VideoEmbed.from_url(url)
+
+    assert embed == VideoEmbed(player, "https://i.ytimg.com/vi/8j1c4iGM3yI/hqdefault.jpg")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://youtube.com.evil.example/watch?v=8j1c4iGM3yI",
+        "https://www.youtube.com/watch?v=short",
+        "https://www.youtube.com/@channel",
+        "javascript://youtu.be/8j1c4iGM3yI",
+        "https://example.com/build.mp4",
+    ],
+)
+def test_other_links_have_no_player(url: str) -> None:
+    assert VideoEmbed.from_url(url) is None

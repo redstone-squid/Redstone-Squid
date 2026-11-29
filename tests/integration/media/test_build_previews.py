@@ -103,6 +103,7 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
 
     build = OtherBuild(submitter_account_id=owner_id, source_submission_draft_id=draft_id)
     build.add_link("image", "https://example.com/linked.png")
+    build.add_link("video", "https://youtu.be/8j1c4iGM3yI")
     async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
         await uow.builds.save(build)
         await uow.commit()
@@ -144,7 +145,10 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
     assert [item.thumbnail_url for item in gallery] == [
         f"{base_url}/v1/builds/{build.id}/media/{upload_id}/thumbnail",
         linked_url,
+        "https://i.ytimg.com/vi/8j1c4iGM3yI/hqdefault.jpg",
     ]
+    assert gallery[0].content_type == "image/png"
+    assert gallery[2].embed_url == "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI"
     assert PublicBuildSummary.from_build(loaded).preview == gallery[0].as_preview()
     assert await media.retained_preview_content(build.id, upload_id, medium=False, context=context) == b"square"
     assert await media.retained_preview_content(build.id, upload_id, medium=True, context=context) == b"medium"

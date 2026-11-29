@@ -1,7 +1,10 @@
 """Media metadata, processing reports, and submission resource limits."""
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import ClassVar
+from urllib.parse import parse_qs, urlsplit
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -213,3 +216,44 @@ class MediaProcessingReport:
                 t"media-video-format-unsupported = Processed videos must contain a supported video and JPEG thumbnail."
             )
             raise ValidationError(msg)
+
+
+@dataclass(frozen=True, slots=True)
+class VideoEmbed:
+    """A linked video that a page can play in a frame, with its host's poster image."""
+
+    player_url: str
+    thumbnail_url: str
+
+    _YOUTUBE_ID: ClassVar = re.compile(r"[A-Za-z0-9_-]{11}")
+    _YOUTUBE_HOSTS: ClassVar = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"})
+    _YOUTUBE_TIME: ClassVar = re.compile(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?")
+
+    @classmethod
+    def from_url(cls, url: str) -> VideoEmbed | None:
+        """Recognize a YouTube watch, short, live, or share link; return None for anything else.
+
+        A `t` or `start` timestamp, such as `90` or `1m30s`, carries over to the player.
+        """
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        query = parse_qs(parts.query)
+        segments = [segment for segment in parts.path.split("/") if segment]
+        if parts.scheme not in {"http", "https"}:
+            return None
+        if host == "youtu.be" and len(segments) == 1:
+            video_id = segments[0]
+        elif host in cls._YOUTUBE_HOSTS and segments == ["watch"]:
+            video_id = query.get("v", [""])[0]
+        elif host in cls._YOUTUBE_HOSTS and len(segments) == 2 and segments[0] in {"shorts", "live", "embed"}:
+            video_id = segments[1]
+        else:
+            return None
+        if not cls._YOUTUBE_ID.fullmatch(video_id):
+            return None
+        player = f"https://www.youtube-nocookie.com/embed/{video_id}"
+        timestamp = (query.get("t") or query.get("start") or [""])[0]
+        if (match := cls._YOUTUBE_TIME.fullmatch(timestamp)) and any(match.groups()):
+            hours, minutes, seconds = (int(group or 0) for group in match.groups())
+            player += f"?start={hours * 3600 + minutes * 60 + seconds}"
+        return cls(player, f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg")

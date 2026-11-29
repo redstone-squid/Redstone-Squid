@@ -80,6 +80,10 @@ class BuildMedia(BaseModel):
     width: int | None = None
     height: int | None = None
     alt: str | None = None
+    content_type: str | None = None
+    """The file's media type for uploads served by the API; null for linked media."""
+    embed_url: str | None = None
+    """A player URL for a linked video from a host pages may frame, currently YouTube."""
 
     @classmethod
     def from_item(cls, item: PublishedMediaItem) -> Self:
@@ -90,6 +94,8 @@ class BuildMedia(BaseModel):
             medium_url=item.medium_url,
             width=item.width,
             height=item.height,
+            content_type=item.content_type,
+            embed_url=item.embed_url,
         )
 
 

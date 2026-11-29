@@ -351,6 +351,8 @@ export type BuildMedia = {
     width?: number | null;
     height?: number | null;
     alt?: string | null;
+    content_type?: string | null;
+    embed_url?: string | null;
 };
 
 /**

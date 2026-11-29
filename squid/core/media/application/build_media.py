@@ -10,6 +10,7 @@ from squid.core.artifacts import ArtifactStore
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import PublicBuildPreview
 from squid.core.builds.models import Build
+from squid.core.media.domain import VideoEmbed
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES
 from squid.core.media.models import MediaArtifactRecord
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -38,6 +39,10 @@ class PublishedMediaItem:
     source_url: str | None = None
     thumbnail_url: str | None = None
     medium_url: str | None = None
+    content_type: str | None = None
+    """The file's media type, known only for retained uploads."""
+    embed_url: str | None = None
+    """A player for a linked video from a host the site can embed."""
 
     @classmethod
     def retained(
@@ -50,6 +55,7 @@ class PublishedMediaItem:
         width: int | None,
         height: int | None,
         preview_ready: bool,
+        content_type: str | None = None,
     ) -> PublishedMediaItem:
         url = f"{base_url}/v1/builds/{build_id}/media/{upload_id}"
         return cls(
@@ -59,12 +65,13 @@ class PublishedMediaItem:
             height,
             thumbnail_url=f"{url}/thumbnail" if preview_ready else None,
             medium_url=f"{url}/thumbnail?size=medium" if preview_ready else None,
+            content_type=content_type,
         )
 
     @classmethod
     def linked(cls, build: Build) -> list[PublishedMediaItem]:
         approved = build.submission_status is BuildStatus.APPROVED
-        return [
+        items: list[PublishedMediaItem] = [
             cls(
                 kind,
                 (link.mirrored_url if approved and kind == "image" else None) or link.url,
@@ -72,10 +79,23 @@ class PublishedMediaItem:
                 thumbnail_url=link.thumbnail_url if approved else None,
                 medium_url=link.medium_url if approved else None,
             )
-            for kind in ("render", "image", "video")
+            for kind in ("render", "image")
             for link in build.links
             if link.media_type == kind
         ]
+        for link in build.links:
+            if link.media_type == "video":
+                embed = VideoEmbed.from_url(link.url)
+                items.append(
+                    cls(
+                        "video",
+                        link.url,
+                        source_url=link.url,
+                        thumbnail_url=embed.thumbnail_url if embed else None,
+                        embed_url=embed.player_url if embed else None,
+                    )
+                )
+        return items
 
     def as_preview(self) -> PublicBuildPreview | None:
         if self.kind == "video":
@@ -143,6 +163,7 @@ class PublishedBuildMedia:
                     width=artifact.width,
                     height=artifact.height,
                     preview_ready=approved and bool(artifact.preview_ready),
+                    content_type=artifact.content_type,
                 )
             )
         return [*items, *PublishedMediaItem.linked(build)]

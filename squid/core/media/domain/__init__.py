@@ -10,6 +10,7 @@ from squid.core.media.domain.models import (
     MediaProcessingAction,
     MediaProcessingReport,
     MediaViolation,
+    VideoEmbed,
 )
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "MediaProcessingAction",
     "MediaProcessingReport",
     "MediaViolation",
+    "VideoEmbed",
 ]
