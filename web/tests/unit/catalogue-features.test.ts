@@ -139,7 +139,7 @@ describe("catalogue", () => {
     expect(screen.getByText(m.recordNoHolders())).toBeVisible();
   });
 
-  it("explains a record shared because completion dates are unknown", () => {
+  it("explains a shared record using the highest-priority missing holder fact", () => {
     const [record] = recordFixtures();
     const builds = buildFixtures().slice(0, 2);
     if (!record) throw new Error("The workbench needs a record fixture.");
@@ -147,13 +147,21 @@ describe("catalogue", () => {
       record: {
         ...record,
         holder_builds: builds,
-        gaps: builds.map((build) => ({ build_id: build.id, field: "completion_at" as const })),
+        gaps: [
+          { build_id: 99999, field: "opening" },
+          ...builds.map((build) => ({ build_id: build.id, field: "opening_visible" as const })),
+          ...builds.map((build) => ({ build_id: build.id, field: "completion_at" as const })),
+        ],
       },
     });
     const holders = screen.getByRole("region", { name: m.recordCoHolders() });
-    expect(within(holders).getByText(m.recordCoHoldersUndated())).toBeVisible();
     expect(
-      within(holders).getAllByText(m.buildMissingFacts({ facts: "Completion date" })),
+      within(holders).getByText(m.recordCoHoldersMissing({ field: "Visible opening time" })),
+    ).toBeVisible();
+    expect(
+      within(holders).getAllByText(
+        m.buildMissingFacts({ facts: "Visible opening time and Completion date" }),
+      ),
     ).toHaveLength(2);
     expect(screen.queryByRole("region", { name: m.recordContenders() })).toBeNull();
   });

@@ -27,8 +27,7 @@
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
    * the builds that could take it once their missing facts are known, and who held it
-   * before. A shared record is explained, either by identical completion dates or by dates
-   * nobody has supplied yet. A retired record has no competing builds and shows its history.
+   * before. Shared records show the first missing tiebreaker. Retired records show their history.
    * Other criteria for the same category appear as tabs under the title.
    */
   let { record }: { record: PublicRecordDetail } = $props();
@@ -38,8 +37,8 @@
     (gapsByBuild[buildId] ?? []).map((gap) => recordFactLabel(gap.field));
   const measurements = $derived(recordMeasurements(record));
   const shared = $derived(record.holder_builds.length > 1);
-  const sharedUndated = $derived(
-    shared && record.holder_builds.some((build) => missing(build.id).length > 0),
+  const firstHolderGap = $derived(
+    record.gaps?.find((gap) => record.holder_builds.some((holder) => holder.id === gap.build_id)),
   );
   const contenders = $derived(record.contender_builds ?? []);
   const tied = $derived(record.tied_builds ?? []);
@@ -121,7 +120,9 @@
     {#if shared}
       <Section
         title={m.recordCoHolders()}
-        description={sharedUndated ? m.recordCoHoldersUndated() : m.recordCoHoldersDescription()}
+        description={firstHolderGap
+          ? m.recordCoHoldersMissing({ field: recordFactLabel(firstHolderGap.field) })
+          : m.recordCoHoldersDescription()}
       >
         <Layout pattern="stack" gap="lg">
           <StatGroup layout="inline" size="lg" lead items={measurements} />

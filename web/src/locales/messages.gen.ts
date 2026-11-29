@@ -2511,18 +2511,31 @@ export function recordCoHoldersDescription(locale: Locale = getLocale()): string
   }
 }
 
-/** These builds share the record until their completion dates are known. */
-export function recordCoHoldersUndated(locale: Locale = getLocale()): string {
+/** These builds tie on the known facts. The first missing tiebreaker is “{ $field }”. */
+export function recordCoHoldersMissing(
+  args: { field: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return "These builds share the record until their completion dates are known.";
+      return (
+        "These builds tie on the known facts. The first missing tiebreaker is “" +
+        formatValue(locale, args.field) +
+        "”."
+      );
     case "zh-CN":
-      return "在确认完成日期之前，这些作品共同保持此纪录。";
+      return (
+        "根据已知信息，这些作品并列。要分出先后，首先需要补充“" +
+        formatValue(locale, args.field) +
+        "”。"
+      );
     case "en-XA":
       return (
         "[" +
-        "Ţĥéšé ƀûîļđš šĥåŕé ţĥé ŕéçöŕđ ûñţîļ ţĥéîŕ çöɱþļéţîöñ đåţéš åŕé ķñöŵñ." +
-        "····························]"
+        "Ţĥéšé ƀûîļđš ţîé öñ ţĥé ķñöŵñ ƒåçţš. Ţĥé ƒîŕšţ ɱîššîñĝ ţîéƀŕéåķéŕ îš “" +
+        formatValue(locale, args.field) +
+        "”." +
+        "·····························]"
       );
   }
 }
