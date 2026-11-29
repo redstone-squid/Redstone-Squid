@@ -3,12 +3,8 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from squid.core.records.application.models import (
-    CandidateBuild,
-    CategoryIdentity,
-    PriorPublication,
-    ScopedCategory,
-)
+from squid.core.records.application.models import CandidateBuild, PriorPublication, ScopedCategory
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import BuildKind
 
 

@@ -37,7 +37,8 @@ from squid.core.builds.domain.expansion_math import (
 )
 from squid.core.records.application.live import DoorRecordCategory, LookupDimension
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.application.models import CandidateBuild, CategoryIdentity
+from squid.core.records.application.models import CandidateBuild
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.domain.region_math import (
     ArithmeticBudget,

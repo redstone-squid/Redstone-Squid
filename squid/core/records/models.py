@@ -49,8 +49,8 @@ from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, For
 from squid.core.persistence.base import Base
 from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
-from squid.core.records.application.models import CategoryIdentity
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
 from squid.core.records.persistence_types import DoorRecordEvidenceJSON

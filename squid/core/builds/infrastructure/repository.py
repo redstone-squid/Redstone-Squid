@@ -77,7 +77,7 @@ from squid.core.search.models import SearchDocument
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.domain import TagSemanticKind, TagValueType
-from squid.core.tags.infrastructure.loading import assignment_units, definition_units
+from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
 from squid.core.tags.models import (
     TagAssignment,
     TagDefinition,
@@ -95,7 +95,7 @@ def _mapper_load_options() -> tuple[Any, ...]:
     accidental per-build queries through those relationships.
     """
     return (
-        selectinload(Build.tags).options(*assignment_units()),
+        selectinload(Build.tags).options(*assignment_display_options()),
         selectinload(Build.links),
         raiseload(Build.build_credits),
         raiseload(Build.build_versions),
@@ -105,7 +105,7 @@ def _mapper_load_options() -> tuple[Any, ...]:
 def _write_load_options() -> tuple[Any, ...]:
     """Load every relationship that _setup_relationships replaces during an update."""
     return (
-        selectinload(Build.tags).options(*assignment_units()),
+        selectinload(Build.tags).options(*assignment_display_options()),
         selectinload(Build.links),
         selectinload(Build.build_credits),
         selectinload(Build.build_versions),
@@ -356,7 +356,7 @@ class BuildRepository:
         )
         tag_rows = await session.execute(
             select(TagAssignment)
-            .options(*assignment_units())
+            .options(*assignment_display_options())
             .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
             .where(TagAssignment.build_id.in_(public_ids))
             .order_by(
@@ -839,7 +839,7 @@ class BuildRepository:
             for definition in (
                 await session.scalars(
                     select(TagDefinition)
-                    .options(*definition_units())
+                    .options(*definition_display_options())
                     .where(TagDefinition.id.in_({assignment.definition.id for assignment in assignments}))
                 )
             ).all()

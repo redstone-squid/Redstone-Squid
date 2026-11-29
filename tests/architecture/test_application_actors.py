@@ -70,6 +70,7 @@ CONTEXT_FREE_OPERATIONS = {
         "door_range_candidates",
         "format_record_titles",
         "predict",
+        "preview",  # Compares detached snapshots on a worker thread.
         "requested_category",
         "scope_categories",
     },

@@ -10,7 +10,6 @@ from typing import Any, Self
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.domain.expansion import DoorExpansion
-from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import (
@@ -25,6 +24,7 @@ from squid.core.records.domain import (
     RecordResolution,
     VersionScope,
 )
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
 
@@ -78,55 +78,6 @@ class CandidateBuild:
     extender: ExtenderCategory | None = None
     expansion: DoorExpansion | None = None
     door_opening: tuple[int, int, int] | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class CategoryIdentity:
-    """A stable category category shared by qualifying builds.
-
-    Callers provide sorted restriction IDs and values; `key` preserves their order.
-    """
-
-    kind: BuildKind
-    base_key: str
-    restriction_ids: tuple[int, ...]
-    restriction_values: tuple[tuple[int, str, str], ...] = ()
-
-    def display_name(self, name: CatalogueName, criterion: str) -> CatalogueName:
-        baseline = display_baseline.get()
-        if baseline is not None and baseline.applies(self.kind):
-            return baseline.display(name, present=baseline.id in self.restriction_ids, criterion=criterion)
-        return name
-
-    @property
-    def key(self) -> str:
-        restriction_key = ",".join(str(tag_id) for tag_id in self.restriction_ids)
-        value_key = ",".join(f"{tag_id}:{operator}:{value}" for tag_id, operator, value in self.restriction_values)
-        return f"{self.kind.value}:{self.base_key}:r[{restriction_key}]:p[{value_key}]"
-
-    @classmethod
-    def from_key(cls, key: str) -> Self | None:
-        """Parse a stored category key, returning `None` for unrecognized syntax.
-
-        This checks the serialized structure, not whether the referenced tags exist
-        or their operators and values form a valid category.
-        """
-        try:
-            kind_value, remainder = key.split(":", maxsplit=1)
-            base_key, restriction_part = remainder.rsplit(":r[", maxsplit=1)
-            raw_ids, separator, raw_values = restriction_part.partition("]:p[")
-            if not separator or not raw_values.endswith("]"):
-                return None
-            restriction_ids = tuple(int(value) for value in raw_ids.split(",") if value)
-            values = tuple(
-                (int(tag_id), operator, value)
-                for item in raw_values.removesuffix("]").split(",")
-                if item
-                for tag_id, operator, value in (item.split(":", maxsplit=2),)
-            )
-            return cls(BuildKind(kind_value), base_key, restriction_ids, values)
-        except ValueError:
-            return None
 
 
 @dataclass(frozen=True, slots=True)

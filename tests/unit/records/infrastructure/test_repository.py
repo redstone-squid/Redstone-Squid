@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from squid.core.builds.models import DoorBuild, ExtenderBuild
 from squid.core.pagination import PageSelector
 from squid.core.records.application.measurements import fixed_metric_snapshot
-from squid.core.records.application.models import CategoryIdentity, RecordListFilters, RecordStatus
+from squid.core.records.application.models import RecordListFilters, RecordStatus
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
@@ -16,6 +16,7 @@ from squid.core.records.domain import (
     TimingVariant,
     VersionScope,
 )
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.infrastructure.repository import (
     CALCULATOR_VERSION,
     FORMATTER_VERSION,

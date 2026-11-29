@@ -12,6 +12,7 @@ from squid.core.builds.domain.models import RestrictionTypeLiteral
 from squid.core.builds.errors import AliasAlreadyAddedError, AliasInUseError, RestrictionNotFoundError
 from squid.core.builds.infrastructure.restrictions import RestrictionRepository, get_restriction_id
 from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition
 
 
@@ -110,7 +111,9 @@ class PostgresBuildTags:
         session = self._session()
         return (
             await session.scalars(
-                select(TagDefinition).where(
+                select(TagDefinition)
+                .options(*definition_display_options())
+                .where(
                     TagDefinition.stable_key.in_(keys),
                     TagDefinition.semantic_kind == "showcase",
                     TagDefinition.moderation_status == "approved",
@@ -156,7 +159,7 @@ class PostgresBuildTags:
         )
         statement = (
             select(TagDefinition)
-            .options(selectinload(TagDefinition.aliases))
+            .options(selectinload(TagDefinition.aliases), *definition_display_options())
             .outerjoin(TagAlias, TagAlias.tag_id == TagDefinition.id)
             .where(
                 TagDefinition.moderation_status == "approved",

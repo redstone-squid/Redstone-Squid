@@ -2,12 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.application.models import (
-    CandidateBuild,
-    CategoryCandidates,
-    CategoryIdentity,
-    ComputedRecordResult,
-)
+from squid.core.records.application.models import CandidateBuild, CategoryCandidates, ComputedRecordResult
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
@@ -15,6 +10,7 @@ from squid.core.records.domain import (
     RecordResolution,
     VersionScope,
 )
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from tests.support.catalogue import formatted_title

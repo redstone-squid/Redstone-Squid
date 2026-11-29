@@ -20,7 +20,6 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.models import (
     CandidateTag,
     CategoryCandidates,
-    CategoryIdentity,
     ComputationBatch,
     ComputedRecordResult,
     DoorSizeCount,
@@ -34,6 +33,7 @@ from squid.core.records.domain import (
     RecordResolution,
     VersionScope,
 )
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.records.models import (
     MaterializationSource,

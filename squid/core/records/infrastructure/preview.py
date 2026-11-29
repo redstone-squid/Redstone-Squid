@@ -26,7 +26,7 @@ from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.submissions.domain import ChoiceOption
 from squid.core.tags.domain import TagModerationStatus
-from squid.core.tags.infrastructure.loading import definition_units
+from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition
 from squid.core.versions.errors import InvalidVersionError
 from squid.core.versions.models import Version
@@ -49,7 +49,9 @@ class PostgresPreviewReader:
         session = self._session()
         records = PostgresRecordRepository(self._session)
         await records.begin_computation()
-        definitions = {d.id: d for d in await session.scalars(select(TagDefinition).options(*definition_units()))}
+        definitions = {
+            d.id: d for d in await session.scalars(select(TagDefinition).options(*definition_display_options()))
+        }
         approved = {
             d.stable_key: d
             for d in definitions.values()

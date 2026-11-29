@@ -34,7 +34,6 @@ from squid.core.records.application.models import (
     ALL_RECORDS,
     CandidateBuild,
     CandidateTag,
-    CategoryIdentity,
     ComputationBatch,
     PriorPublication,
     PublishedRecordResult,
@@ -71,6 +70,7 @@ from squid.core.records.domain import (
     TimingVariant,
     VersionScope,
 )
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.records.domain.regions import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordDefinitionNotFoundError

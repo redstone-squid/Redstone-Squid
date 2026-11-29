@@ -50,7 +50,6 @@ from squid.core.records.application.models import (
     CandidateBuild,
     CandidateTag,
     CategoryCandidates,
-    CategoryIdentity,
     ComputationBatch,
     ComputedRecordResult,
     DoorSizeCount,
@@ -87,6 +86,7 @@ from squid.core.records.domain import (
     TimingVariant,
     VersionScope,
 )
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.models import RecomputeTarget
@@ -115,7 +115,7 @@ from squid.core.records.models import (
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
 from squid.core.tags.domain import TagModerationStatus
-from squid.core.tags.infrastructure.loading import assignment_units
+from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition, TagSlug, display_conversion_scale
 from squid.core.versions.models import Version
 
@@ -221,7 +221,7 @@ class PostgresRecordRepository:
                 or_(DoorBuild.expansion.is_not(None), fixed_domain),
             )
             .options(
-                selectinload(DoorBuild.tags).options(*assignment_units()),
+                selectinload(DoorBuild.tags).options(*assignment_display_options()),
                 selectinload(DoorBuild.build_versions),
             )
             .order_by(DoorBuild.id)
@@ -1411,7 +1411,7 @@ class PostgresRecordRepository:
                 DoorBuild.orientation.is_not(None),
             )
             .options(
-                selectinload(DoorBuild.tags).options(*assignment_units()),
+                selectinload(DoorBuild.tags).options(*assignment_display_options()),
                 selectinload(DoorBuild.build_versions),
             )
         )
@@ -1432,7 +1432,7 @@ class PostgresRecordRepository:
                 ExtenderBuild.extra_info["unknown_patterns"][0].is_(None),
             )
             .options(
-                selectinload(ExtenderBuild.tags).options(*assignment_units()),
+                selectinload(ExtenderBuild.tags).options(*assignment_display_options()),
                 selectinload(ExtenderBuild.build_versions),
             )
         )

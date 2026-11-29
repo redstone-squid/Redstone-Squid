@@ -13,7 +13,6 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery
 from squid.core.records.application.models import (
     CandidateBuild,
-    CategoryIdentity,
     ComputationBatch,
     PriorPublication,
     PublishedRecordResult,
@@ -34,6 +33,7 @@ from squid.core.records.application.models import (
     ScopedCategory,
 )
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.unit_of_work import UnitOfWork
 
 

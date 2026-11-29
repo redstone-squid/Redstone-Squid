@@ -17,13 +17,14 @@ from squid.core.builds.domain.expansion_evaluation import (
     NormalizedExpansion,
     PointStatus,
 )
-from squid.core.records.application.models import CandidateBuild, CategoryIdentity
+from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
     RecordCriterion,
     TimingVariant,
 )
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record

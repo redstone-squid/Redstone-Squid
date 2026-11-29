@@ -11,8 +11,9 @@ from squid.core.builds.domain.expansion_evaluation import (
     PointStatus,
 )
 from squid.core.records.application.live import DoorRecordLookup
-from squid.core.records.application.models import CandidateBuild, CategoryIdentity
+from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity
 
 
 def door_category_lookup(

@@ -29,7 +29,6 @@ from squid.core.records.application.models import (
     CandidateBuild,
     CandidateTag,
     CategoryCandidates,
-    CategoryIdentity,
     ComputationBatch,
     ComputedRecordResult,
     PublicRecordDetail,
@@ -73,6 +72,7 @@ from squid.core.records.domain import (
     TitleFormatter,
     VersionScope,
 )
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS, MaterializationSource
 from squid.core.records.domain.resolution import resolve_record

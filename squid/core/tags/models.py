@@ -200,7 +200,7 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     withdrawn: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     translations: Mapped[list[TagTranslation]] = relationship(
-        lazy="selectin", cascade="all, delete-orphan", default_factory=list, repr=False
+        lazy="raise", cascade="all, delete-orphan", default_factory=list, repr=False
     )
 
     aliases: Mapped[list[TagAlias]] = relationship(

@@ -47,8 +47,8 @@ from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.door_categories import door_category_lookup
 from squid.core.records.application.metrics import MetricUnit, snapshot_values
-from squid.core.records.application.models import CategoryIdentity
 from squid.core.records.domain import BuildKind
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.models import (
     Record,
     RecordDefinition,
@@ -67,7 +67,7 @@ from squid.core.search.models import (
     SearchValue,
 )
 from squid.core.tags.domain import TagSemanticKind
-from squid.core.tags.infrastructure.loading import assignment_units
+from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.tags.models import TagAlias, TagDefinition
 from squid.core.tags.models import TagAssignment as TagAssignment
 from squid.core.versions.models import Version
@@ -372,7 +372,7 @@ class SearchProjectionLoader:
             select(Build)
             .where(Build.id == build_id)
             .options(
-                selectinload(Build.tags).options(*assignment_units()),
+                selectinload(Build.tags).options(*assignment_display_options()),
                 selectinload(Build.tags).joinedload(TagAssignment.definition).selectinload(TagDefinition.aliases),
                 selectinload(Build.links),
             )

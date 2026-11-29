@@ -4,8 +4,8 @@ from squid.core.builds.models import DoorBuild, UtilityBuild
 from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction, display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, RulesTitleFormatter
 from squid.core.i18n import localization_for
-from squid.core.records.application.models import CategoryIdentity
 from squid.core.records.domain import BuildKind
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.models import RecordDefinition
 from squid_i18n import localization_scope
