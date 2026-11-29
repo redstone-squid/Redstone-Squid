@@ -112,9 +112,10 @@ const detail: BuildDetail = {
     visible_closing_time: null,
   },
   restrictions: {
-    wiring: ["No observers"],
-    component: ["No slime blocks"],
-    miscellaneous: [],
+    wiring_placement_restrictions: ["No observers"],
+    animated_restrictions: [],
+    component_restrictions: ["No slime blocks"],
+    miscellaneous_restrictions: [],
   },
   description:
     "A compact showcase door built for reliable survival use. The input line is exposed at the rear and the reset is fully automatic.",

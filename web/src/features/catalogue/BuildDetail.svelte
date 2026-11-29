@@ -117,12 +117,18 @@
         term: creditRoleLabel(role as CreditRole),
         value: formatList(credits.map((credit) => credit.name)),
       })),
-    ...Object.entries(build.restrictions)
-      .filter(([, values]) => values.length > 0)
-      .map(([group, values]) => ({
-        term: m.buildRestrictions({ group: group.replaceAll("_", " ") }),
-        value: formatList(values),
-      })),
+    ...[
+      {
+        term: m.buildWiringPlacementRestrictions(),
+        values: build.restrictions.wiring_placement_restrictions,
+      },
+      { term: m.buildAnimationRestrictions(), values: build.restrictions.animated_restrictions },
+      { term: m.buildComponentRestrictions(), values: build.restrictions.component_restrictions },
+      {
+        term: m.buildMiscellaneousRestrictions(),
+        values: build.restrictions.miscellaneous_restrictions,
+      },
+    ].flatMap(({ term, values }) => (values?.length ? [{ term, value: formatList(values) }] : [])),
   ]);
   const records = $derived([
     ...(build.records_held ?? []).map((record) => ({ record, former: false })),
