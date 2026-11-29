@@ -193,15 +193,16 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
   await expect(thumbnail).toBeVisible();
   expect(requests).not.toContain(medium);
   await thumbnail.hover();
-  const preview = page.locator(`img[src="${medium}"]:popover-open`);
+  // Assert visibility, not :popover-open: a closed popover can still be painted.
+  const preview = page.locator(`body > img[popover][src="${medium}"]`);
   await expect(preview).toBeVisible();
   await page.mouse.move(0, 0);
-  await expect(preview).toHaveCount(0);
+  await expect(preview).toBeHidden();
 
   await thumbnail.hover();
   await expect(preview).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(preview).toHaveCount(0);
+  await expect(preview).toBeHidden();
   await page.mouse.move(0, 0);
   await thumbnail.focus();
   await thumbnail.press("Shift+Tab");
@@ -210,13 +211,13 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
   await expect(preview).toBeVisible();
   // Focus opened it with the pointer elsewhere, so no pointerleave will come.
   await page.mouse.move(10, 10);
-  await expect(preview).toHaveCount(0);
+  await expect(preview).toBeHidden();
 
   // The preview sits against the thumbnail; moving onto it is moving away.
   await thumbnail.hover();
   const box = await preview.boundingBox();
   await page.mouse.move((box?.x ?? 0) + 160, (box?.y ?? 0) + 104, { steps: 10 });
-  await expect(preview).toHaveCount(0);
+  await expect(preview).toBeHidden();
   await expect(thumbnail).toBeFocused();
 
   await thumbnail.press("Enter");
