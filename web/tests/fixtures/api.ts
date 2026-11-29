@@ -371,7 +371,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
           catalogue_name: fixtureName("5×5 seamless door", "Observerless Directional"),
           changed_at: frozenDate,
           records: [
-            cell(fastestDoorRecord),
+            cell({ ...fastestDoorRecord, holders: door.holders }),
             cell({
               ...door,
               holder_build_ids: [...door.holder_build_ids, builds[1].id],
