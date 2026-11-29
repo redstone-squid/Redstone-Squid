@@ -44,12 +44,31 @@ class CreatorRecord:
     catalogue_name: CatalogueName
 
 
+COLLABORATORS_SHOWN = 6
+"""How many collaborators a creator summary lists."""
+
+
+@dataclass(frozen=True, slots=True)
+class CreatorCollaborator:
+    """Someone else credited on a creator's builds.
+
+    `account_id` is the public account the credits belong to, or None for an unlinked name
+    or a hidden profile, which appear only by their printed name.
+    """
+
+    name: str
+    account_id: UUID | None
+    shared_builds: int
+
+
 @dataclass(frozen=True, slots=True)
 class CreatorStats:
     build_count: int
     builds_by_year: tuple[CreatorYear, ...]
     records_held: tuple[CreatorRecord, ...]
     records_ever: int
+    collaborators: tuple[CreatorCollaborator, ...]
+    """The people sharing the most builds, most first, then by name."""
 
 
 class BuildListSort(StrEnum):

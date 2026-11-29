@@ -423,6 +423,7 @@ async function routeRequest(request: Request): Promise<Response> {
     builds_by_year: [{ year: 2026, count: 1 }],
     records_held: [],
     records_ever: 0,
+    collaborators: [],
   };
   if (
     url.pathname === "/v1/creator-aliases/summary" &&
@@ -470,6 +471,14 @@ async function routeRequest(request: Request): Promise<Response> {
         catalogue_name: records[0].catalogue_name,
       })),
       records_ever: 10,
+      collaborators: [
+        { name: "CircuitSage", account_id: null, shared_builds: 3 },
+        {
+          name: "Copper Fan",
+          account_id: "00000000-0000-4000-8000-000000000010",
+          shared_builds: 1,
+        },
+      ],
     });
   if (url.pathname === "/v1/accounts/me/notifications/subscriptions" && request.method === "POST") {
     const user = cookie(request, "__Host-squid_session");

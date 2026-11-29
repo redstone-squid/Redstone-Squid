@@ -39176,6 +39176,34 @@
         ],
         "title": "CreatorBuildNotification"
       },
+      "CreatorCollaborator": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "account_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared_builds": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "name",
+          "shared_builds"
+        ],
+        "title": "CreatorCollaborator"
+      },
       "CreatorRecord": {
         "properties": {
           "id": {
@@ -39211,12 +39239,19 @@
           },
           "records_ever": {
             "type": "integer"
+          },
+          "collaborators": {
+            "items": {
+              "$ref": "#/components/schemas/CreatorCollaborator"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
           "build_count",
           "builds_by_year",
+          "collaborators",
           "records_ever",
           "records_held"
         ],

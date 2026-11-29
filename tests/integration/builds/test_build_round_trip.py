@@ -23,6 +23,7 @@ from whenever import Instant
 from squid.core.accounts.domain import ClaimStatus, ProfileUpdate
 from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.builds.application.queries import CreatorCollaborator
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import (
@@ -503,6 +504,38 @@ async def test_approval_and_claims_attribute_only_selected_credits(
         hidden = await uow.builds.get_by_id(first.id)
         assert hidden is not None
         assert hidden.credits[0].account_id is None
+
+
+async def test_creator_stats_rank_collaborators_by_shared_builds(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Collaborators leave out the subject and count a person once per shared build."""
+    account_id = await _seed_catalogue(migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    async with migrated_session_factory.begin() as session:
+        creator = Account()
+        session.add(creator)
+        await session.flush()
+        public_id = creator.public_account_id
+    for names in (["Lead", "Partner"], ["Lead", "Partner", "Third"], ["Lead", "Partner", "partner"]):
+        build = _make_build(BuildCategory.UTILITY, account_id)
+        lead, *others = name_credits(names)
+        build.credits = [replace(lead, proposed_account_id=public_id), *others]
+        await _resolve_and_save(migrated_session_factory, factory, build)
+        await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
+
+    async with factory() as uow:
+        by_account = await uow.builds.creator_stats(BuildListFilters(public_account_ids=(public_id,)))
+        lead_alias = await uow.accounts.get_alias_by_name("Lead")
+        assert lead_alias is not None
+        by_name = await uow.builds.creator_stats(BuildListFilters(creator_name_ids=(lead_alias.id,)))
+    # "partner" folds into Partner's alias, so the third build counts once for them.
+    expected = (
+        CreatorCollaborator("Partner", None, 3),
+        CreatorCollaborator("Third", None, 1),
+    )
+    assert by_account.collaborators == expected
+    assert by_name.collaborators == expected
 
 
 async def test_alias_resolves_to_canonical_display_name(

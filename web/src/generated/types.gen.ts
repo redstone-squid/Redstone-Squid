@@ -726,6 +726,15 @@ export type CreatorBuildNotification = {
 };
 
 /**
+ * CreatorCollaborator
+ */
+export type CreatorCollaborator = {
+    name: string;
+    account_id: string | null;
+    shared_builds: number;
+};
+
+/**
  * CreatorRecord
  */
 export type CreatorRecord = {
@@ -741,6 +750,7 @@ export type CreatorStats = {
     builds_by_year: Array<CreatorYear>;
     records_held: Array<CreatorRecord>;
     records_ever: number;
+    collaborators: Array<CreatorCollaborator>;
 };
 
 /**

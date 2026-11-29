@@ -27,11 +27,13 @@ from sqlalchemy.orm.exc import StaleDataError
 from whenever import Instant
 
 from squid.core.accounts.domain import fold_creator_name
-from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import Account, AccountProfile, CreatorAlias
 from squid.core.builds.application.queries import (
+    COLLABORATORS_SHOWN,
     BuildListSort,
     BuildRecordSummary,
+    CreatorCollaborator,
     CreatorRecord,
     CreatorStats,
     CreatorYear,
@@ -483,6 +485,49 @@ class BuildRepository:
             tuple(CreatorYear(year, count) for year, count in sorted(years.items())),
             tuple(sorted(held.values(), key=lambda record: (record.catalogue_name.inline, record.id))),
             len(ever | held.keys()),
+            await self._collaborators(session, ids, filters),
+        )
+
+    @staticmethod
+    async def _collaborators(
+        session: AsyncSession, build_ids: Sequence[int], filters: BuildListFilters
+    ) -> tuple[CreatorCollaborator, ...]:
+        """Rank the other people credited on `build_ids` by how many of those builds they share.
+
+        A person is their public account, else their alias, else their lowercased name, so
+        one person credited under several names counts once. Credits matching the listing's
+        own account or name filter are the subject, not collaborators. Each person shows
+        the name printed on their newest shared build.
+        """
+        if not build_ids:
+            return ()
+        # A retired public ID still filters the listing, but credits carry the current one.
+        public_ids = public_account_ids()
+        subjects = set(
+            await session.scalars(
+                select(Account.public_account_id)
+                .join(public_ids, public_ids.c.account_id == Account.id)
+                .where(public_ids.c.public_id.in_(filters.public_account_ids))
+            )
+        )
+        shared: dict[object, set[int]] = defaultdict(set)
+        names: dict[object, tuple[str, uuid.UUID | None]] = {}
+        # Newest build first, so the first name seen for a person is their latest.
+        rows = await session.execute(
+            BuildLoader.credit_rows(build_ids)
+            .order_by(None)
+            .order_by(BuildCredit.build_id.desc(), BuildCredit.position)
+        )
+        for credit, _, public_id in rows:
+            if public_id in subjects or credit.alias_id in filters.creator_name_ids:
+                continue
+            person = public_id or credit.alias_id or credit.name.casefold()
+            shared[person].add(credit.build_id)
+            names.setdefault(person, (credit.name, public_id))
+        ranked = sorted(shared, key=lambda person: (-len(shared[person]), names[person][0].casefold()))
+        return tuple(
+            CreatorCollaborator(names[person][0], names[person][1], len(shared[person]))
+            for person in ranked[:COLLABORATORS_SHOWN]
         )
 
     async def count_creators(self) -> int:

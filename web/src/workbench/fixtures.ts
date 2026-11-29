@@ -377,12 +377,14 @@ export function creatorFixtures() {
       { id: 902, catalogue_name: fixtureName(m.storySmallestIris()) },
     ],
     records_ever: 4,
+    collaborators: [{ name: "CircuitSage", account_id: null, shared_builds: 2 }],
   };
   const newcomer: CreatorStats = {
     build_count: 0,
     builds_by_year: [],
     records_held: [],
     records_ever: 0,
+    collaborators: [],
   };
   return { builds, stats, newcomer, claimNameId: 7 };
 }
