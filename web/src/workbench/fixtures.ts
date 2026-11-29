@@ -316,6 +316,7 @@ export function recordDetailScenarios() {
           criterion: "smallest",
           version_scope: "all_time",
           retired: false,
+          published: true,
         },
         {
           record_id: 906,
@@ -323,6 +324,7 @@ export function recordDetailScenarios() {
           criterion: "fastest",
           version_scope: "up_to_date",
           retired: false,
+          published: false,
         },
       ],
     }),

@@ -47050,12 +47050,16 @@
           },
           "retired": {
             "type": "boolean"
+          },
+          "published": {
+            "type": "boolean"
           }
         },
         "type": "object",
         "required": [
           "catalogue_name",
           "criterion",
+          "published",
           "record_id",
           "retired",
           "version_scope"

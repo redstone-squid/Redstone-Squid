@@ -803,19 +803,15 @@ class PostgresRecordRepository:
         return _ledger_state(*row) if row is not None else None
 
     async def list_siblings(self, record_id: int) -> tuple[RecordSibling, ...]:
-        """Return the other records of the record's category, with their latest wording.
-
-        Only records `get_latest_record` can show are included: those with a current result or
-        retired. A record with neither has no page.
-        """
+        """Return the other records of the record's category, with their latest wording."""
         record = aliased(Record)
-        has_page = or_(Record.retired_at.is_not(None), exists().where(RecordResult.record_id == Record.id))
+        published = or_(Record.retired_at.is_not(None), exists().where(RecordResult.record_id == Record.id))
         rows = await self._session().execute(
-            select(RecordDefinition, Record.retired_at)
+            select(RecordDefinition, Record.retired_at, published)
             .join(Record, Record.id == RecordDefinition.record_id)
             .join(record, (record.build_kind == Record.build_kind) & (record.category_key == Record.category_key))
             .options(selectinload(RecordDefinition.record))
-            .where(record.id == record_id, Record.id != record_id, has_page)
+            .where(record.id == record_id, Record.id != record_id)
             .distinct(Record.criterion, Record.version_scope, Record.version_id, Record.id)
             .order_by(Record.criterion, Record.version_scope, Record.version_id, Record.id, RecordDefinition.id.desc())
         )
@@ -826,8 +822,9 @@ class PostgresRecordRepository:
                 criterion=definition.criterion,
                 version_scope=definition.version_scope,
                 retired=retired_at is not None,
+                published=published,
             )
-            for definition, retired_at in rows
+            for definition, retired_at, published in rows
         )
 
     async def stored_record(self, record_id: int) -> StoredRecord | None:

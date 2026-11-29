@@ -69,7 +69,7 @@
       : recordCriterionLabel(criterion);
   const siblings = $derived(
     [
-      { ...record, retired: retiredAt !== null, current: true },
+      { ...record, retired: retiredAt !== null, published: true, current: true },
       ...(record.siblings ?? []).map((sibling) => ({ ...sibling, current: false })),
     ]
       .toSorted((a, b) => {
@@ -83,6 +83,7 @@
         label: tabLabel(sibling.criterion, sibling.version_scope),
         href: recordHref(sibling),
         current: sibling.current,
+        disabled: !sibling.published,
       })),
   );
 </script>

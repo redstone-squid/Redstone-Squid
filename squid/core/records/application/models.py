@@ -469,6 +469,8 @@ class RecordSibling:
     criterion: RecordCriterion
     version_scope: VersionScope
     retired: bool
+    published: bool
+    """False when the record has neither a current result nor a retirement, so it has no detail."""
 
 
 @dataclass(frozen=True, slots=True)

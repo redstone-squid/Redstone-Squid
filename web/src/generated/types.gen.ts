@@ -3299,6 +3299,7 @@ export type RecordSibling = {
     criterion: RecordCriterion;
     version_scope: VersionScope;
     retired: boolean;
+    published: boolean;
 };
 
 /**
