@@ -86,6 +86,14 @@ already-declared file does not advance the draft revision; changing its membersh
 Architecture tests cover entity equality, explicit relationship loading, model dependencies, and transaction ownership.
 Repository integration tests check detached access, round trips, revision guards, preview isolation, and transaction behavior.
 
+Build version claims and reports are evidence. `build_compatible_versions` projects that evidence for search, filters,
+and records. Each assumed version points to the release it inherits from. A reported failure, an explicit exclusion, or a
+release marked as breaking stops inheritance until another release has positive evidence.
+
+Release dates use `versions.released_at`. The Java migration matches stable releases from Mojang's launcher catalog.
+After entering verified dates for an edition, run `SELECT public.backfill_build_compatibility('Bedrock');` with the
+appropriate edition. It only fills builds with a reliable submission time, a known edition, and no existing evidence.
+
 A `Record` combines a criterion, build kind, version scope, and record category. The criteria are First,
 Fastest, Smallest, Fastest Smallest, and Smallest Fastest. Its integer `record_id` survives recomputation and rules
 changes. All-time records include every qualifying version. Up-to-date records are scoped to a Minecraft version.

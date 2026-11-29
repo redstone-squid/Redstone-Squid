@@ -5,6 +5,8 @@ CREATE TABLE public.versions (
     minor_version smallint NOT NULL,
     patch_number smallint NOT NULL,
     data_version integer,
+    released_at timestamp with time zone,
+    breaks_compatibility boolean DEFAULT false NOT NULL,
     CONSTRAINT versions_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
     CONSTRAINT versions_number_check CHECK (((major_version >= 0) AND (minor_version >= 0) AND (patch_number >= 0)))
 );

@@ -76,6 +76,60 @@ COMMENT ON EXTENSION vector IS 'vector data type and ivfflat and hnsw access met
 
 
 --
+-- Name: backfill_build_compatibility(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.backfill_build_compatibility(target_edition text) RETURNS bigint
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    inserted bigint;
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('build compatibility', 0));
+
+    WITH releases AS (
+        SELECT id, released_at, lead(released_at) OVER release_order AS next_release,
+               lead(id) OVER release_order AS next_id
+        FROM public.versions
+        WHERE edition = target_edition
+        WINDOW release_order AS (ORDER BY major_version, minor_version, patch_number)
+    ), candidates AS (
+        SELECT b.id, b.submission_time
+        FROM public.builds b
+        WHERE (
+            lower(btrim(b.version_spec)) = lower(target_edition)
+            OR (
+                nullif(btrim(b.version_spec), '') IS NULL AND target_edition = 'Java'
+                AND b.extra_info -> 'source_submission' ->> 'origin' IN ('paper', 'fabric')
+            )
+        )
+          AND NOT EXISTS (SELECT 1 FROM public.build_versions WHERE build_id = b.id)
+          AND NOT EXISTS (SELECT 1 FROM public.build_version_reports WHERE build_id = b.id)
+          AND (
+              EXISTS (SELECT 1 FROM public.build_source_messages WHERE build_id = b.id AND position = 0)
+              OR EXISTS (SELECT 1 FROM public.build_submissions WHERE build_id = b.id AND finalization_job_id IS NOT NULL)
+          )
+    )
+    INSERT INTO public.build_version_reports (build_id, version_id, outcome, reported_at)
+    SELECT c.id, r.id, 'submission_date', c.submission_time
+    FROM candidates c
+    JOIN LATERAL (
+        SELECT id FROM releases
+        WHERE released_at <= c.submission_time
+          AND (next_id IS NULL OR c.submission_time < next_release)
+        ORDER BY released_at DESC LIMIT 1
+    ) r ON true;
+
+    GET DIAGNOSTICS inserted = ROW_COUNT;
+    IF inserted > 0 THEN
+        PERFORM public.refresh_build_compatibility(NULL);
+    END IF;
+    RETURN inserted;
+END;
+    $$;
+
+
+--
 -- Name: begin_build_edit(jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1101,6 +1155,35 @@ $$;
 
 
 --
+-- Name: minecraft_spec_excludes(text, text, integer[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.minecraft_spec_excludes(spec text, edition text, release integer[]) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $_$
+    SELECT CASE WHEN spec IS NULL OR edition <> CASE
+        WHEN strpos(spec, 'Bedrock') > 0 THEN 'Bedrock' ELSE 'Java' END THEN false ELSE EXISTS (
+        SELECT 1
+        FROM regexp_split_to_table(translate(replace(replace(spec, 'Java', ''), 'Bedrock', ''), (chr(8211) || chr(8212) || '~' || chr(65374)), '----'), ',') AS part
+        CROSS JOIN LATERAL regexp_match(
+            part, '^\s*!\s*(\d{1,5}\.\d{1,5}(?:\.\d{1,5})?)\s*(?:(\+)|-\s*(\d{1,5}\.\d{1,5}(?:\.\d{1,5})?))?\s*$'
+        ) AS matched
+        CROSS JOIN LATERAL (
+            SELECT string_to_array(matched[1], '.')::integer[] AS low,
+                   string_to_array(matched[3], '.')::integer[] AS high
+        ) AS bounds
+        WHERE CASE
+            WHEN matched[2] IS NOT NULL THEN release >= low
+            WHEN high IS NOT NULL THEN release >= low AND release <= CASE
+                WHEN cardinality(high) = 2 THEN high || 32767 ELSE high END
+            WHEN cardinality(low) = 2 THEN release[1:2] = low
+            ELSE release = low
+        END
+    ) END;
+    $_$;
+
+
+--
 -- Name: publish_domain_event(text, integer, text, bigint, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1253,6 +1336,101 @@ BEGIN
     RETURN NULL;
 END;
 $_$;
+
+
+--
+-- Name: refresh_build_compatibility(bigint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETURNS void
+    LANGUAGE sql
+    AS $$
+    WITH latest_reports AS (
+        SELECT DISTINCT ON (build_id, version_id)
+            build_id, version_id, id AS report_id, outcome
+        FROM public.build_version_reports
+        WHERE (target_build_id IS NULL OR build_id = target_build_id) AND NOT server_only
+        ORDER BY build_id, version_id, id DESC
+    ), claims AS (
+        SELECT build_id, version_id, report_id, outcome
+        FROM latest_reports
+        UNION ALL
+        SELECT declared.build_id, declared.version_id, NULL, 'declared'
+        FROM public.build_versions declared
+        WHERE (target_build_id IS NULL OR declared.build_id = target_build_id)
+          AND NOT EXISTS (
+              SELECT 1 FROM latest_reports r
+              WHERE r.build_id = declared.build_id AND r.version_id = declared.version_id
+          )
+    ), starts AS (
+        SELECT DISTINCT ON (c.build_id, v.edition) c.build_id, v.edition,
+            v.major_version, v.minor_version, v.patch_number
+        FROM claims c
+        JOIN public.versions v ON v.id = c.version_id
+        WHERE c.outcome <> 'incompatible'
+        ORDER BY c.build_id, v.edition, v.major_version, v.minor_version, v.patch_number
+    ), releases AS (
+        SELECT s.build_id, v.id AS version_id, v.edition, v.major_version, v.minor_version, v.patch_number,
+               c.report_id, c.outcome,
+               c.outcome IS NOT NULL OR v.breaks_compatibility OR
+                   public.minecraft_spec_excludes(
+                       b.version_spec, v.edition, ARRAY[v.major_version, v.minor_version, v.patch_number]::integer[]
+                   ) AS boundary
+        FROM starts s
+        JOIN public.builds b ON b.id = s.build_id
+        JOIN public.versions v ON v.edition = s.edition AND
+            (v.major_version, v.minor_version, v.patch_number) >= (s.major_version, s.minor_version, s.patch_number)
+        LEFT JOIN claims c ON c.build_id = s.build_id AND c.version_id = v.id
+    ), segments AS (
+        SELECT *, count(*) FILTER (WHERE boundary) OVER (
+            PARTITION BY build_id, edition ORDER BY major_version, minor_version, patch_number
+        ) AS segment
+        FROM releases
+    ), compatibility AS MATERIALIZED (
+        SELECT build_id, version_id,
+            first_value(version_id) OVER basis AS basis_version_id,
+            first_value(report_id) OVER basis AS report_id,
+            first_value(outcome) OVER basis AS basis_origin
+        FROM segments
+        WINDOW basis AS (PARTITION BY build_id, edition, segment ORDER BY major_version, minor_version, patch_number)
+    ), removed AS (
+        DELETE FROM public.build_compatible_versions old
+        WHERE (target_build_id IS NULL OR old.build_id = target_build_id)
+          AND NOT EXISTS (
+              SELECT 1 FROM compatibility c
+              WHERE c.build_id = old.build_id AND c.version_id = old.version_id AND c.basis_origin <> 'incompatible'
+          )
+    )
+    INSERT INTO public.build_compatible_versions (build_id, version_id, basis_version_id, report_id, origin)
+    SELECT build_id, version_id, basis_version_id, report_id,
+           CASE WHEN version_id = basis_version_id THEN basis_origin ELSE 'assumed' END
+    FROM compatibility
+    WHERE basis_origin <> 'incompatible'
+    ORDER BY build_id, version_id
+    ON CONFLICT (build_id, version_id) DO UPDATE SET
+        basis_version_id = excluded.basis_version_id, report_id = excluded.report_id, origin = excluded.origin
+    WHERE (build_compatible_versions.basis_version_id, build_compatible_versions.report_id, build_compatible_versions.origin)
+        IS DISTINCT FROM (excluded.basis_version_id, excluded.report_id, excluded.origin);
+    $$;
+
+
+--
+-- Name: refresh_compatibility_after_version_claim(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.refresh_compatibility_after_version_claim() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND OLD.build_id <> NEW.build_id) THEN
+        PERFORM public.refresh_build_compatibility(OLD.build_id);
+    END IF;
+    IF TG_OP <> 'DELETE' THEN
+        PERFORM public.refresh_build_compatibility(NEW.build_id);
+    END IF;
+    RETURN NULL;
+END;
+    $$;
 
 
 --
@@ -1942,6 +2120,19 @@ ALTER TABLE public.api_keys ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: build_compatible_versions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.build_compatible_versions (
+    build_id bigint NOT NULL,
+    version_id smallint NOT NULL,
+    basis_version_id smallint NOT NULL,
+    report_id bigint,
+    origin text NOT NULL
 );
 
 
@@ -2772,6 +2963,38 @@ COMMENT ON TABLE public.build_tag_assignments IS 'A typed tag value attached to 
 --
 
 COMMENT ON COLUMN public.build_tag_assignments.display_unit_key IS 'Unit used for presentation; the stored numeric value uses the definition''s canonical unit.';
+
+
+--
+-- Name: build_version_reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.build_version_reports (
+    id bigint NOT NULL,
+    build_id bigint NOT NULL,
+    version_id smallint NOT NULL,
+    outcome text NOT NULL,
+    reported_at timestamp with time zone DEFAULT now() NOT NULL,
+    account_id bigint,
+    server_key text,
+    server_only boolean DEFAULT false NOT NULL,
+    CONSTRAINT build_version_reports_outcome_check CHECK ((outcome = ANY (ARRAY['attested'::text, 'incompatible'::text, 'submission_date'::text]))),
+    CONSTRAINT build_version_reports_server_scope CHECK (((NOT server_only) OR (server_key IS NOT NULL)))
+);
+
+
+--
+-- Name: build_version_reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.build_version_reports ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.build_version_reports_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
 
 
 --
@@ -6878,6 +7101,8 @@ CREATE TABLE public.versions (
     minor_version smallint NOT NULL,
     patch_number smallint NOT NULL,
     data_version integer,
+    released_at timestamp with time zone,
+    breaks_compatibility boolean DEFAULT false NOT NULL,
     CONSTRAINT versions_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
     CONSTRAINT versions_number_check CHECK (((major_version >= 0) AND (minor_version >= 0) AND (patch_number >= 0)))
 );
@@ -7383,6 +7608,14 @@ ALTER TABLE ONLY public.api_keys
 
 
 --
+-- Name: build_compatible_versions build_compatible_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_compatible_versions
+    ADD CONSTRAINT build_compatible_versions_pkey PRIMARY KEY (build_id, version_id);
+
+
+--
 -- Name: build_credits build_credits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7516,6 +7749,14 @@ ALTER TABLE ONLY public.build_submissions
 
 ALTER TABLE ONLY public.build_tag_assignments
     ADD CONSTRAINT build_tag_assignments_pkey PRIMARY KEY (build_id, tag_id);
+
+
+--
+-- Name: build_version_reports build_version_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_version_reports
+    ADD CONSTRAINT build_version_reports_pkey PRIMARY KEY (id);
 
 
 --
@@ -9008,6 +9249,13 @@ CREATE INDEX api_keys_owner_idx ON public.api_keys USING btree (owner_account_id
 
 
 --
+-- Name: build_compatible_versions_version_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX build_compatible_versions_version_idx ON public.build_compatible_versions USING btree (version_id);
+
+
+--
 -- Name: build_credits_alias_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9145,6 +9393,13 @@ CREATE INDEX build_tag_assignments_tag_build_idx ON public.build_tag_assignments
 --
 
 CREATE INDEX build_tag_assignments_text_idx ON public.build_tag_assignments USING btree (tag_id, text_value, build_id) WHERE (text_value IS NOT NULL);
+
+
+--
+-- Name: build_version_reports_build_version_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX build_version_reports_build_version_idx ON public.build_version_reports USING btree (build_id, version_id, id DESC);
 
 
 --
@@ -10373,6 +10628,13 @@ CREATE TRIGGER account_identities_enqueue_credited_builds AFTER INSERT OR DELETE
 
 
 --
+-- Name: build_compatible_versions build_compatible_versions_enqueue_build_change; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER build_compatible_versions_enqueue_build_change AFTER INSERT OR DELETE OR UPDATE ON public.build_compatible_versions FOR EACH ROW EXECUTE FUNCTION public.enqueue_build_change();
+
+
+--
 -- Name: build_credits build_credits_capture_edit; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -10496,6 +10758,13 @@ CREATE TRIGGER build_tag_assignments_reject_truncate BEFORE TRUNCATE ON public.b
 --
 
 CREATE TRIGGER build_versions_capture_edit BEFORE INSERT OR DELETE OR UPDATE ON public.build_versions FOR EACH ROW EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
+-- Name: build_versions build_versions_compatibility_refresh; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER build_versions_compatibility_refresh AFTER INSERT OR DELETE OR UPDATE ON public.build_versions FOR EACH ROW EXECUTE FUNCTION public.refresh_compatibility_after_version_claim();
 
 
 --
@@ -11241,6 +11510,38 @@ ALTER TABLE ONLY public.api_keys
 
 
 --
+-- Name: build_compatible_versions build_compatible_versions_basis_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_compatible_versions
+    ADD CONSTRAINT build_compatible_versions_basis_version_id_fkey FOREIGN KEY (basis_version_id) REFERENCES public.versions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: build_compatible_versions build_compatible_versions_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_compatible_versions
+    ADD CONSTRAINT build_compatible_versions_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+
+--
+-- Name: build_compatible_versions build_compatible_versions_report_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_compatible_versions
+    ADD CONSTRAINT build_compatible_versions_report_id_fkey FOREIGN KEY (report_id) REFERENCES public.build_version_reports(id) ON DELETE CASCADE;
+
+
+--
+-- Name: build_compatible_versions build_compatible_versions_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_compatible_versions
+    ADD CONSTRAINT build_compatible_versions_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.versions(id) ON DELETE CASCADE;
+
+
+--
 -- Name: build_credits build_credits_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11398,6 +11699,30 @@ ALTER TABLE ONLY public.build_tag_assignments
 
 ALTER TABLE ONLY public.build_tag_assignments
     ADD CONSTRAINT build_tag_assignments_display_unit_fkey FOREIGN KEY (display_unit_key) REFERENCES public.tag_units(key) ON DELETE RESTRICT;
+
+
+--
+-- Name: build_version_reports build_version_reports_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_version_reports
+    ADD CONSTRAINT build_version_reports_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: build_version_reports build_version_reports_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_version_reports
+    ADD CONSTRAINT build_version_reports_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+
+--
+-- Name: build_version_reports build_version_reports_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_version_reports
+    ADD CONSTRAINT build_version_reports_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.versions(id) ON DELETE RESTRICT;
 
 
 --

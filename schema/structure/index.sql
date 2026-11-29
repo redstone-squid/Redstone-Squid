@@ -10,6 +10,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir EXTENSIONS/pg_trgm.sql
 \ir EXTENSIONS/unaccent.sql
 \ir EXTENSIONS/vector.sql
+\ir public/FUNCTIONS/backfill_build_compatibility.sql
 \ir public/FUNCTIONS/begin_build_edit.sql
 \ir public/FUNCTIONS/build_credit_accounts.sql
 \ir public/FUNCTIONS/build_history_snapshot_v1.sql
@@ -35,9 +36,12 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/enqueue_vote_session_sync.sql
 \ir public/TRIGGER_FUNCTIONS/finish_build_edit_trigger.sql
 \ir public/FUNCTIONS/get_quantified_version_names.sql
+\ir public/FUNCTIONS/minecraft_spec_excludes.sql
 \ir public/FUNCTIONS/publish_domain_event.sql
 \ir public/TRIGGER_FUNCTIONS/record_submission_decision.sql
 \ir public/TRIGGER_FUNCTIONS/record_work_activity.sql
+\ir public/FUNCTIONS/refresh_build_compatibility.sql
+\ir public/TRIGGER_FUNCTIONS/refresh_compatibility_after_version_claim.sql
 \ir public/TRIGGER_FUNCTIONS/refresh_tag_translation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_build_history_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_door_range_snapshot_mutation.sql
@@ -59,6 +63,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/alembic_migration_history_id_seq.sql
 \ir public/TABLES/api_keys.sql
 \ir public/SEQUENCES/api_keys_id_seq.sql
+\ir public/TABLES/build_compatible_versions.sql
 \ir public/TABLES/build_credits.sql
 \ir public/TABLES/build_edit_history.sql
 \ir public/SEQUENCES/build_edit_history_id_seq.sql
@@ -81,6 +86,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/build_source_messages.sql
 \ir public/TABLES/build_submissions.sql
 \ir public/TABLES/build_tag_assignments.sql
+\ir public/TABLES/build_version_reports.sql
+\ir public/SEQUENCES/build_version_reports_id_seq.sql
 \ir public/TABLES/build_versions.sql
 \ir public/TABLES/build_vote_sessions.sql
 \ir public/TABLES/catalogue_preferences.sql

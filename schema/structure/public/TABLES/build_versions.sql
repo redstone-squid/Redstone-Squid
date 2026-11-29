@@ -12,6 +12,8 @@ CREATE INDEX build_versions_version_idx ON public.build_versions USING btree (ve
 
 CREATE TRIGGER build_versions_capture_edit BEFORE INSERT OR DELETE OR UPDATE ON public.build_versions FOR EACH ROW EXECUTE FUNCTION public.capture_build_edit_trigger();
 
+CREATE TRIGGER build_versions_compatibility_refresh AFTER INSERT OR DELETE OR UPDATE ON public.build_versions FOR EACH ROW EXECUTE FUNCTION public.refresh_compatibility_after_version_claim();
+
 CREATE TRIGGER build_versions_enqueue_build_change AFTER INSERT OR DELETE OR UPDATE ON public.build_versions FOR EACH ROW EXECUTE FUNCTION public.enqueue_build_change();
 
 CREATE TRIGGER build_versions_reject_truncate BEFORE TRUNCATE ON public.build_versions FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
