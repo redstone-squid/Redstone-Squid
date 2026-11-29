@@ -495,7 +495,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 **`ErrorSummary`**
 
 - _API:_ `title`, `errors` of `{fieldId, message}`, `focusOnMount` (default true).
-- _Behavior:_ `role=alert` with `tabindex=-1`. Receives focus after a failed submit. Each item links to `#fieldId`, and clicking focuses the field.
+- _Behavior:_ `role=alert` announces the errors. After a failed submit, focus the first available invalid field. Each item links to `#fieldId`, and clicking focuses the field.
 - _Users:_ S2 submit, M4, A2, X1, P9 form.
 
 **`FormActions`**
@@ -854,7 +854,7 @@ The primitives each one composes are listed after the arrow.
   - Required fields only on submit.
   - Errors clear as soon as the value becomes valid, on input.
   - Server errors map to fields through `context.fields`, or for drafts through `issues` and `params`.
-- **Failed submit:** render `ErrorSummary` at the top of the form, focus it, and link each item to its field. Field errors are plain text under the field.
+- **Failed submit:** render `ErrorSummary` at the top of the form, focus the first available invalid field, and link each item to its field. Field errors are plain text under the field.
 - **Submit buttons stay enabled.** The web shows the summary instead of greying out Submit. Deliberately different from the bot convention, because on the web a disabled button explains nothing and isn't focusable. Exception: while pending.
 - **Labels:** every field has a visible label. Optional fields are marked "(optional)" through `detail`; required fields are not marked.
 - **Rows of fields:** fields side by side either all show their labels or all hide them (a toolbar under a visible heading). A button that acts on one field, such as Search, comes from the component that lines it up with the field's box (`SearchBox`); a form's submit goes in `FormActions` under the fields. The review suite's `toHaveAlignedControls` fails when controls in a row start at different heights, and the reflow sweep runs the same check at every width in the pseudo-locale.
@@ -916,7 +916,7 @@ Without JS, the trigger links to a confirmation page (for example `/account/devi
 - **Removing an item:** focus the next item's primary control, else the previous one, else the list heading (`focusAfterRemoval`).
 - **Adding an item:** focus its first field.
 - **Dialogs:** return focus to the trigger, or to `afterConfirmFocus` when the trigger was removed.
-- **Failed submit:** focus `ErrorSummary`.
+- **Failed submit:** focus the first available invalid field.
 - **Moving between steps** (StepFlow, S2 sections): focus the step heading, which has `tabindex=-1`.
 - **Anchor targets** get `scroll-margin-top: var(--spacing-header)`.
 

@@ -83,6 +83,9 @@
   --container-prose: 42rem;
   --container-form: 48rem;
   --container-wide: 96rem;
+  --spacing-dialog-width: calc(100% - 2rem);
+  --spacing-dialog-height: calc(100dvh - 2rem);
+  --spacing-sheet-height: calc(100dvh - 1rem);
   --container-dialog-sm: 26rem;
   --container-dialog-md: 32rem;
   --container-dialog-lg: 48rem;
@@ -281,12 +284,6 @@
   /* Chromium and WebKit draw their own clear button in search inputs; TextField has one. */
   input[type="search"]::-webkit-search-cancel-button {
     appearance: none;
-  }
-  h1 {
-    font-size: var(--text-display);
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: var(--tracking-display);
   }
   h2 {
     font-size: 1.25rem;
