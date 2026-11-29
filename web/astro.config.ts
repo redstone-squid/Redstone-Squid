@@ -33,6 +33,10 @@ export default defineConfig({
         display: "standalone",
         background_color: THEME_COLORS.light,
         theme_color: THEME_COLORS.light,
+        color_scheme_dark: {
+          background_color: THEME_COLORS.dark,
+          theme_color: THEME_COLORS.dark,
+        },
         icons: [
           { src: "pwa-64x64.png", sizes: "64x64", type: "image/png" },
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
