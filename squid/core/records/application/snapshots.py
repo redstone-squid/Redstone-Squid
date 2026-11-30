@@ -54,5 +54,6 @@ class RecordSnapshot:
                     id: frozenset(c for c in categories if belongs(c[1]))
                     for id, categories in self.prior.memberships.items()
                 },
+                tuple(query for query in self.prior.door_competitions if query.edition == edition),
             ),
         )

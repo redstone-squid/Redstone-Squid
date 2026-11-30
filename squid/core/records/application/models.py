@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, fields, replace
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral
@@ -28,6 +28,10 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
 from squid.core.versions.domain import Edition
+
+if TYPE_CHECKING:
+    from squid.core.records.application.competition import ComputedDoorCompetition
+    from squid.core.records.application.competition_publications import DoorCompetition
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +164,8 @@ class ComputationBatch:
     records: tuple[ComputedRecordResult, ...]
     expected: frozenset[ScopedCategory] | None = None
     full: bool = False
+    door_competitions: tuple[ComputedDoorCompetition, ...] | None = None
+    """Every active regional competition at this generation, or None when omitted from this batch."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -630,6 +636,7 @@ class PriorPublication:
 
     live: frozenset[ScopedCategory] = frozenset()
     memberships: Mapping[int, frozenset[ScopedCategory]] = field(default_factory=dict)
+    door_competitions: tuple[DoorCompetition, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

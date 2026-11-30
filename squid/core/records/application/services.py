@@ -15,9 +15,10 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.affected import ScopeCategories, Threshold
+from squid.core.records.application.competition import compute_door_competitions
 from squid.core.records.application.door_categories import door_category_lookup, family_at_category
 from squid.core.records.application.expansion_regions import DoorRangeQuery
-from squid.core.records.application.history import reconstruct_history
+from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
 from squid.core.records.application.live import (
     LiveDoorRecord,
     evaluate_door_record,
@@ -263,6 +264,9 @@ class RecordComputationService:
             java,
             categories=java.categories | bedrock.categories,
             records=java.records + bedrock.records,
+            door_competitions=(*java.door_competitions, *bedrock.door_competitions)
+            if java.door_competitions is not None and bedrock.door_competitions is not None
+            else None,
             expected=None if java.expected is None else java.expected | (bedrock.expected or frozenset()),
         )
 
@@ -296,6 +300,9 @@ class RecordComputationService:
             records=tuple(records),
             expected=None if expected is None else frozenset(expected),
             full=snapshot.full,
+            door_competitions=compute_door_competitions(snapshot, edition, category_limit=self._category_limit)
+            if snapshot.kind is BuildKind.DOOR and (snapshot.full or snapshot.changed_builds)
+            else None,
         )
 
     def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
@@ -384,6 +391,12 @@ class RecordComputationService:
                 resolution = _resolve_record(criterion, kind, category.candidates)
             if not resolution and not include_empty:
                 continue
+            if evidence is not None:
+                chronology = DoorHolderHistory.reconstruct(evidence.evaluation)
+                history, history_complete = chronology.periods, chronology.complete
+            else:
+                history = reconstruct_history(criterion, _timing_methods(kind), category.candidates)
+                history_complete = all(candidate.completion_at is not None for candidate in category.candidates)
             records.append(
                 ComputedRecordResult(
                     criterion=criterion,
@@ -392,11 +405,8 @@ class RecordComputationService:
                     category=category,
                     title=self._formatter.format_record(criterion, category.category_text),
                     resolution=resolution,
-                    history=()
-                    if evidence is not None
-                    else reconstruct_history(criterion, _timing_methods(kind), category.candidates),
-                    history_complete=evidence is None
-                    and all(candidate.completion_at is not None for candidate in category.candidates),
+                    history=history,
+                    history_complete=history_complete,
                     door_evidence=evidence,
                 )
             )
