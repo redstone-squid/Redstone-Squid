@@ -7,7 +7,6 @@ from uuid import uuid4
 
 import psycopg2
 import pytest
-from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -17,6 +16,7 @@ from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError
 from testcontainers.postgres import PostgresContainer
 
+from alembic import command
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.migration_history import (
     HISTORY_TABLE,
@@ -3201,5 +3201,51 @@ def test_untyped_doors_and_extenders_gain_regular_without_history(
             restored = connection.execute(text("SELECT build_id FROM build_tag_assignments")).scalars().all()
             assert restored == [builds["iris"]]
         command.upgrade(config, "head")
+    finally:
+        engine.dispose()
+
+
+def test_title_rank_backfill_uses_heading_precedence(
+    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    parent = "a75f93db24c1"
+    command.upgrade(config, parent)
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                INSERT INTO tag_definitions (stable_key, display_name, normalized_name, authority,
+                    semantic_kind, value_type, render_template, default_display_order, moderation_status)
+                VALUES ('legacy_pattern_151', 'Funnel', 'funnel', 'official', 'pattern', 'none', '{name}', 1, 'approved'),
+                       ('legacy_pattern_152', 'Iris', 'iris', 'official', 'pattern', 'none', '{name}', 2, 'approved'),
+                       ('custom_woven', 'Woven', 'woven', 'official', 'pattern', 'none', '{name}', 3, 'approved')
+            """)
+            )
+        command.upgrade(config, "1c4a8ef236b7")
+        with engine.connect() as connection:
+            ranks = dict(
+                connection.execute(
+                    text("""
+                SELECT stable_key, title_rank FROM tag_definitions
+                WHERE stable_key IN ('legacy_pattern_151', 'legacy_pattern_152', 'custom_woven')
+            """)
+                )
+                .tuples()
+                .all()
+            )
+            assert ranks["legacy_pattern_152"] < ranks["legacy_pattern_151"]
+            assert ranks["custom_woven"] is None
+
+        command.downgrade(config, parent)
+        with engine.connect() as connection:
+            assert (
+                connection.scalar(
+                    text("SELECT default_display_order FROM tag_definitions WHERE stable_key = 'custom_woven'")
+                )
+                == 0
+            )
     finally:
         engine.dispose()
