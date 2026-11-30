@@ -58,7 +58,7 @@ class FakeTagService(TagService):
         self.published = tag(1, "Compact")
         self.proposal = tag(2, "Reliable", pending=True)
         self.public_reads = 0
-        self.proposals: list[tuple[str, TagValueType, str | None, int]] = []
+        self.proposals: list[tuple[str, TagValueType, str | None, str | None, int]] = []
         self.approvals: list[int] = []
 
     @override
@@ -103,7 +103,13 @@ class TagEditRecorder(EditRunner):
         elif command.kind == PROPOSAL_EDIT:
             proposal = ProposalValues.model_validate_json(command.values.encoded)
             self.tags.proposals.append(
-                (proposal.display_name, proposal.value_type, proposal.query_name, actor.require_account_id())
+                (
+                    proposal.display_name,
+                    proposal.value_type,
+                    proposal.query_name,
+                    proposal.edition,
+                    actor.require_account_id(),
+                )
             )
             before = proposal.model_copy(update={"present": not proposal.present}).edit_values()
             self.tags.proposal.withdrawn = not proposal.present
@@ -197,12 +203,12 @@ async def test_tags_use_browsers_and_capability_aware_tabs() -> None:
 async def test_proposal_refreshes_the_service_backed_browsers() -> None:
     screen, tags, _ = make_screen()
     await screen.on_load()
-    event = form_event(name="Reliable", value_type=TagValueType.NONE, query_name=None)
+    event = form_event(name="Reliable", value_type=TagValueType.NONE, edition="Bedrock", query_name=None)
 
     with transaction():
         await screen._propose(event)
 
-    assert tags.proposals == [("Reliable", TagValueType.NONE, "reliable", 7)]
+    assert tags.proposals == [("Reliable", TagValueType.NONE, "reliable", "Bedrock", 7)]
     assert tags.public_reads == 2
     assert len(notices(event)) == 1
 
@@ -264,7 +270,7 @@ async def test_moderation_discards_only_history_for_its_tag() -> None:
     await screen.on_load()
     with transaction():
         await screen._add_selected_alias(ALIAS_REVISION, form_event(alias="location"))
-        await screen._propose(form_event(name="Reliable", value_type=TagValueType.NONE, query_name=None))
+        await screen._propose(form_event(name="Reliable", value_type=TagValueType.NONE, edition=None, query_name=None))
     assert len(screen.edits.undoable) == 2
     await screen._request_moderation(tags.proposal, "approve")
     with transaction():

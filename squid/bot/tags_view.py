@@ -6,7 +6,7 @@ Tags are put on a build from the build's own editor, not here.
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
-from typing import Any, Protocol, override
+from typing import Any, Literal, Protocol, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -431,10 +431,11 @@ class _ProposalForm(sl.forms.Form[sd.Request[Any, Any]]):
         default=TagValueType.NONE,
         options=tuple(sl.forms.ChoiceOption(kind.value, kind.value.title(), kind) for kind in TagValueType),
     )
-    edition = sl.forms.ChoiceField[Edition | None](
+    edition = sl.forms.ChoiceField[Edition | None, Literal[False]](
+        required=False,
         label=tr(t"bot-version-tracking-edition = Edition"),
         options=(
-            sl.forms.ChoiceOption("all", "All editions", None),
+            sl.forms.ChoiceOption("all", tr(t"tags-all-editions = All editions"), None),
             sl.forms.ChoiceOption("java", "Java", "Java"),
             sl.forms.ChoiceOption("bedrock", "Bedrock", "Bedrock"),
         ),

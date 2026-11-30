@@ -68,7 +68,7 @@ async def test_tag_review_and_restriction_alias(
     monkeypatch.setattr(security, "authenticated_caller", AsyncMock(return_value=caller))
     with context.scope():
         async with httpx.AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
-            first = await client.post("/tags/proposals", json={"name": "First"})
+            first = await client.post("/tags/proposals", json={"name": "First", "edition": "Bedrock"})
             second = await client.post("/tags/proposals", json={"name": "Second"})
             assert first.status_code == second.status_code == 201
             item, other = first.json(), second.json()
@@ -80,6 +80,7 @@ async def test_tag_review_and_restriction_alias(
                 "display_name": None,
                 "account_id": str(account.public_account_id),
             }
+            assert queue.json()["items"][0]["edition"] == "Bedrock"
             base = f"/tags/proposals/{item['id']}"
             approved = await client.post(f"{base}/approve", json={"revision": item["revision"]})
             assert approved.status_code == 200
@@ -90,7 +91,9 @@ async def test_tag_review_and_restriction_alias(
             assert (await client.get("/tags/proposals", params={"status": "rejected"})).json()["items"][0][
                 "id"
             ] == other["id"]
-            assert (await client.get("/tags", params={"q": "First"})).json()["total"] == 1
+            published = (await client.get("/tags", params={"q": "First"})).json()
+            assert published["total"] == 1
+            assert published["items"][0]["edition"] == "Bedrock"
             assert (
                 await client.post(f"{base}/archive", json={"revision": approved.json()["revision"]})
             ).status_code == 200
