@@ -1,21 +1,29 @@
-# Incremental record computation
+# Record computation
 
-Status: implemented. A build change recomputes and publishes only the records
-it can affect. A full recompute still runs after rules, version pin and tag
-changes, and as a scheduled backstop that reports drift. A property test
-checks that publishing incrementally gives the same result as a full
-recompute, for random sequences of edits.
+A **category** groups eligible builds by edition, kind, and features such as opening
+and restrictions. The **criterion** says how to compare them, such as smallest or
+fastest. Each **record** has a stable ID for one category, criterion, and version
+scope. A current-version catalogue record also identifies the concrete Minecraft
+release. Advancing an edition’s pin retires its previous release’s records.
 
-## Terms
+A **title** names a record. A **result** identifies its holders, ties and gaps in
+the evidence. Members belong to the category even if a missing measurement
+prevents them from competing. A record retires when it has no result.
 
-- A **record** (`record_titles`) is the stable public identity: kind,
-  criterion, version scope and category key. Its definitions name it under
-  each rules revision.
-- A record's **members** are the builds in its category within its version
-  scope. **Competitors** are the members that the criterion can compare. For
-  example, `first` ignores builds without a completion date, and `smallest`
-  ignores builds without a volume.
-- A record is **live** while it has competitors, and **retired** otherwise.
+## From a build edit to published records
+
+1. The [worker](../squid/core/records/application/services.py) claims queued changes for one build kind. It captures the approved
+   builds, both edition pins, rules revision and prior publication in a snapshot.
+2. [RecordPlanner.plan](../squid/core/records/application/planning.py) partitions the snapshot by edition, then discovers
+   categories separately for all-time and that edition’s pinned release. Its plan
+   lists categories to rank and every category where old results can retire.
+   Correcting a Java door from 3×3 to 4×4 can affect both openings.
+3. The computation ranks the planned categories and, for door edits or a full
+   rebuild, compares expandable and fixed doors across opening sizes. Publication
+   and acknowledgement of the claim share a transaction.
+4. Registered width ranges have a separate worker. Enqueuing door work also
+   queues every registered range through [a database trigger](../squid/core/persistence/postgres_entities/functions/enqueue_registered_door_ranges.sql). Each
+   refresh captures its own inputs and can finish independently of the catalogue.
 
 ## Affected sets
 
@@ -68,7 +76,7 @@ gains, and send `record_retired` to followers of retired records.
 ## Queue
 
 Work items are keyed by target: `door` for a whole kind, `door:backstop`,
-`door:build:12` and `door:record:<uuid>`. A worker claims a batch of one kind
+`door:build:12` and `door:record:<id>`. A worker claims a batch of one kind
 at a time, and no other worker claims that kind while the claim lives. A full
 item in the batch recomputes every category. A backstop also reads every build
 with pending work, and reports as drift each changed record outside those
@@ -78,7 +86,7 @@ because their differences are expected.
 ## Admin operations
 
 - `POST /v1/records/{id}/recompute` queues every criterion of the record's
-  category and returns 202. It replaces `RecordService.materialize_definition`.
+  category and returns 202.
 - `GET /v1/records/{id}/inspection` computes the record fresh without
   publishing it, and compares holders, gaps and members with what is stored.
 - `POST /v1/records/recomputes {kinds}` queues the backstop. The worker also
@@ -88,10 +96,3 @@ because their differences are expected.
 - `GET /v1/records/drift` lists differences the backstop found.
 
 The bot's staff rebuild still recomputes synchronously, without reporting drift.
-
-## Open questions
-
-- **Candidate loading.** Every batch reads the whole kind. Load targeted rows
-  only if profiling shows the read is the expensive part.
-- **Door range publications** have their own queue and runs. The same approach
-  applies, but has not been done.
