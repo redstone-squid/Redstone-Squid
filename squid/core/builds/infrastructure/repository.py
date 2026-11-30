@@ -42,6 +42,7 @@ from squid.core.builds.application.queries import (
     PublicBuildSummary,
     PublicBuildTag,
 )
+from squid.core.builds.application.tags import validate_tag_editions
 from squid.core.builds.domain import (
     EMPTY_BUILD_FILTERS,
     BuildCategory,
@@ -52,6 +53,7 @@ from squid.core.builds.domain import (
     Info,
     UnresolvedTags,
 )
+from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.events import BuildEdited
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError, InvalidBuildError
 from squid.core.builds.history import BuildEditActor, BuildEditContext, HistoryOperation
@@ -380,6 +382,7 @@ class BuildRepository:
             public_tags[assignment.build_id].append(
                 PublicBuildTag(
                     key=tag_row.stable_key,
+                    edition=tag_row.edition,
                     name=tag_row.display_name,
                     value=value,
                     unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
@@ -634,6 +637,7 @@ class BuildRepository:
             await self._update(session, build)
             await publish_domain_event(session, BuildEdited(build.id, build.revision))
         await session.execute(select(func.refresh_build_compatibility(build.id)))
+        await self._validate_tag_editions(session, build.id)
 
     async def report_compatibility(self, build_id: int, version: str, *, compatible: bool, account_id: int) -> None:
         session = self._session()
@@ -654,6 +658,27 @@ class BuildRepository:
         )
         await session.flush()
         await session.execute(select(func.refresh_build_compatibility(build_id)))
+        await self._validate_tag_editions(session, build_id)
+
+    @staticmethod
+    async def _validate_tag_editions(session: AsyncSession, build_id: int) -> None:
+        scoped = (
+            await session.scalars(
+                select(TagDefinition)
+                .join(TagAssignment, TagAssignment.tag_id == TagDefinition.id)
+                .where(TagAssignment.build_id == build_id, TagDefinition.edition.is_not(None))
+                .order_by(TagDefinition.id)
+            )
+        ).all()
+        if scoped:
+            spec = await session.scalar(select(Build.version_spec).where(Build.id == build_id))
+            editions = await session.scalars(
+                select(Version.edition)
+                .join(BuildCompatibleVersion, BuildCompatibleVersion.version_id == Version.id)
+                .where(BuildCompatibleVersion.build_id == build_id)
+                .distinct()
+            )
+            validate_tag_editions(scoped, BuildEditions.from_compatibility(spec, editions))
 
     async def change_category(self, current: Build, target: Build) -> int:
         """Replace a locked subtype in the active attributed build-edit transaction."""

@@ -224,6 +224,7 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
     }
 
     versions: list[str] = field(default_factory=list)
+
     effective_version_names: list[str] | None = field(default=None, repr=False, compare=False)
     compatibility_evidence: tuple[VersionCompatibility, ...] = field(default=(), repr=False, compare=False)
     compatibility_attestation: CompatibilityChoice | None = field(default=None, repr=False, compare=False)
@@ -252,6 +253,13 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
                     t"instantiated directly; construct a category subclass or a BuildInput."
                 )
             )
+
+    @property
+    def reported_versions(self) -> tuple[str, ...]:
+        """Positive compatibility reports independent of the editable declared releases."""
+        return tuple(
+            item.version for item in self.compatibility_evidence if item.origin in {"attested", "submission_date"}
+        )
 
     @property
     def original_link(self) -> str | None:

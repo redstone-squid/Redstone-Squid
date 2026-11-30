@@ -91,6 +91,7 @@ class SubmissionAttentionReason(StrEnum):
     TOO_FEW_ITEMS = "too_few_items"
     TOO_MANY_ITEMS = "too_many_items"
     UNKNOWN_OPTION = "unknown_option"
+    INCOMPATIBLE_EDITION = "incompatible_edition"
     SCHEMA_UNSUPPORTED = "schema_unsupported"
     SCHEMATIC_REQUIRED = "schematic_required"
     SCHEMATIC_PROCESSING = "schematic_processing"

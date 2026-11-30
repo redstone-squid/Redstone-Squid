@@ -15,7 +15,7 @@ from squid.core.builds.domain import (
     UnresolvedTags,
     read_showcase_tags,
 )
-from squid.core.builds.domain.compatibility import CompatibilityChoice
+from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, DoorBuild, ExtenderBuild
@@ -182,6 +182,7 @@ class SubmissionBuildPreparation:
             for definition in await self._tags.public_definitions(context=ActingContext.current())
             if definition.moderation_status is TagModerationStatus.APPROVED
         }
+        editions = BuildEditions.from_compatibility(submission.version_compatibility)
         requested: dict[str, tuple[tuple[str, ...], TagSemanticKind]] = {
             "restrictions": (submission.tags.restriction_keys, TagSemanticKind.RESTRICTION),
             "showcase_tags": (tuple(tag.key for tag in submission.tags.showcase_tags), TagSemanticKind.SHOWCASE),
@@ -196,6 +197,11 @@ class SubmissionBuildPreparation:
                 definition = definitions.get(key)
                 if definition is None or definition.semantic_kind is not expected_kind:
                     invalid = True
+                    continue
+                if not editions.allows(definition.edition):
+                    issue = SubmissionAttentionIssue(field_id, SubmissionAttentionReason.INCOMPATIBLE_EDITION)
+                    if issue not in issues:
+                        issues.append(issue)
                     continue
                 if expected_kind is TagSemanticKind.RESTRICTION and (
                     definition.restriction_type not in _RESTRICTION_FIELDS

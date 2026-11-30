@@ -6,9 +6,11 @@ from typing import Protocol
 
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildCategory, ShowcaseTag, UnresolvedTags
+from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build
 from squid.core.errors import ValidationError
+from squid.core.i18n import tr
 from squid.core.tags.domain import TagSemanticKind, TagValue, coerce_assignment_value
 from squid.core.tags.models import TagAssignment, TagDefinition
 
@@ -42,6 +44,15 @@ class BuildTagResolver(Protocol):
     async def showcase_definitions(self, keys: Sequence[str], *, context: ActingContext) -> Sequence[TagDefinition]:
         """Return the approved showcase tags with these stable keys; unknown keys are left out."""
         ...
+
+
+def validate_tag_editions(definitions: Sequence[TagDefinition], editions: BuildEditions) -> None:
+    conflicts = [f"{tag.display_name} ({tag.edition} only)" for tag in definitions if not editions.allows(tag.edition)]
+    if conflicts:
+        tags = ", ".join(conflicts)
+        raise InvalidBuildError(
+            tr(t"builds-tag-edition-conflict = Remove {tags} or change the Minecraft edition before saving.")
+        )
 
 
 async def apply_build_tags(build: Build, resolver: BuildTagResolver, *, context: ActingContext) -> None:
@@ -79,6 +90,9 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver, *, context:
         assignment for assignment in build.tags if assignment.definition.semantic_kind is TagSemanticKind.SHOWCASE
     ]
     build.tags = [*retained, *resolution.assignments]
+
+    editions = BuildEditions.from_compatibility(build.version_spec, (*build.versions, *build.reported_versions))
+    validate_tag_editions([assignment.definition for assignment in build.tags], editions)
 
     resolved = [assignment.definition for assignment in resolution.assignments]
     build.wiring_placement_restrictions = [

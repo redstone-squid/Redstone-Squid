@@ -820,3 +820,19 @@ async def test_restriction_categories_survive_durable_payload_and_preparation() 
         "component_restrictions": ["Contained"],
         "miscellaneous_restrictions": ["Unclassified"],
     }
+
+
+async def test_incompatible_showcase_tag_identifies_the_field() -> None:
+    tag = _definition("compact", TagSemanticKind.SHOWCASE)
+    tag.edition = "Bedrock"
+    submission = replace(
+        _submission(SubmissionCategory.OTHER),
+        tags=SubmissionTags(showcase_tags=(ShowcaseTag("compact"),)),
+        version_compatibility="server-only:test:Java 1.21.0",
+    )
+    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags((tag,)), FakeVersions()).prepare(
+        submission, context=ActingContext.direct(AnonymousActor())
+    )
+    assert result == BuildSubmissionRejected(
+        (SubmissionAttentionIssue("showcase_tags", SubmissionAttentionReason.INCOMPATIBLE_EDITION),)
+    )

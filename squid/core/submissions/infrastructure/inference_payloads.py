@@ -31,6 +31,7 @@ from squid.core.tags.domain import (
     TagValueType,
 )
 from squid.core.tags.models import TagAssignment, TagDefinition
+from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class TagDefinitionPayload:
     numeric_step: Decimal | None = None
     render_template: str = "{name}"
     title_rank: int | None = None
+    edition: Edition | None = None
 
 
 @dataclass(frozen=True, slots=True)

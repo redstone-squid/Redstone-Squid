@@ -30,6 +30,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
 )
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +96,7 @@ class PublicBuildTag:
     name: str
     value: Decimal | str | bool | None
     unit: str | None
+    edition: Edition | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,6 +223,7 @@ class PublicBuildSummary:
             tags=tuple(
                 PublicBuildTag(
                     key=assignment.definition.stable_key,
+                    edition=assignment.definition.edition,
                     name=assignment.definition.display_name,
                     value=assignment.presentation_value,
                     unit=assignment.presentation_unit.key if assignment.presentation_unit else None,

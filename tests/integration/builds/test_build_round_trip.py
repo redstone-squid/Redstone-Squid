@@ -35,6 +35,7 @@ from squid.core.builds.domain import (
     ShowcaseTag,
 )
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, DoorBuild, ExtenderBuild, OtherBuild
 from squid.core.errors import InvalidStateError, ValidationError
@@ -1176,3 +1177,37 @@ async def test_showcase_tags_are_replaced_by_key_beside_resolved_restrictions(
     ]
     assert showcase == ["compact"]
     assert reloaded.restrictions == restrictions
+
+
+async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
+    account = await _seed_catalogue(migrated_session_factory)
+    async with build_edit_session(migrated_session_factory) as session:
+        definition = await session.scalar(select(TagDefinition).where(TagDefinition.stable_key == "observerless"))
+        assert definition is not None
+        definition.edition = "Bedrock"
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    build = _make_build(BuildCategory.DOOR, account)
+    build.versions = []
+    build.version_spec = None
+    await _resolve_and_save(migrated_session_factory, repository, build)
+
+    with pytest.raises(InvalidBuildError, match=r"Observerless .*Bedrock only"):
+        await transact(
+            repository,
+            lambda uow: uow.builds.report_compatibility(build.id, "Java 1.21.0", compatible=True, account_id=account),
+            commit=True,
+        )
+    build.version_spec = "Java"
+    with pytest.raises(InvalidBuildError, match=r"Observerless .*Bedrock only"):
+        await _resolve_and_save(migrated_session_factory, repository, build)
+    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    assert loaded is not None
+    assert loaded.version_spec is None
+    assert not loaded.compatibility_evidence
+
+    build.version_spec = "Bedrock"
+    build.versions = ["Java 1.21.0"]
+    await _resolve_and_save(migrated_session_factory, repository, build)
+    build.version_spec = "Java"
+    build.component_restrictions = []
+    await _resolve_and_save(migrated_session_factory, repository, build)
