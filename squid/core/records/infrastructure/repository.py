@@ -389,7 +389,7 @@ class PostgresRecordRepository:
     async def publish(self, batch: ComputationBatch) -> RebuildSummary:
         """Publish a batch's affected categories in the caller's transaction.
 
-        Each record in `batch.categories` ends up with the computed result, or
+        Each record in `batch.affected_categories` ends up with the computed result, or
         retires when the batch computed none for it. A record already published
         from a newer input generation is left alone, so a slow batch cannot
         undo a faster, newer one. Unchanged results only record the check.
@@ -432,7 +432,7 @@ class PostgresRecordRepository:
             definition.record_id: (record, definition)
             for record, definition in zip(batch.records, definitions, strict=True)
         }
-        existing = await self._results_in(session, batch.kind, batch.categories)
+        existing = await self._results_in(session, batch.kind, batch.affected_categories)
         record_ids = computed.keys() | existing.keys()
         records = (
             {record.id: record for record in await session.scalars(select(Record).where(Record.id.in_(record_ids)))}
@@ -474,7 +474,7 @@ class PostgresRecordRepository:
             previous = tuple(previous_snapshots)
             previous_members = members.get(record_id, frozenset())
             category = (record.version_id, record.category_key)
-            expected = batch.expected is None or category in batch.expected
+            expected = batch.expected_changes is None or category in batch.expected_changes
             old_frontier = FRONTIER.validate_python(result.frontier) if result is not None and result.frontier else None
             previous_points = old_frontier.standings if old_frontier else None
             if record_id not in computed:

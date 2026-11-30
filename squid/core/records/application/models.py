@@ -169,17 +169,17 @@ type ScopedCategory = tuple[int | None, str]
 class ComputationBatch:
     """The recomputed records of some categories of one build kind.
 
-    `categories` is the affected set. Records in it that `records` leaves out have
-    no competitors and retire. `expected` is set by a backstop: the categories
+    `affected_categories` is the affected set. Records in it that `records` leaves out have
+    no competitors and retire. `expected_changes` is set by a backstop: the categories
     pending changes account for, so a change outside them is drift.
     """
 
     rules_revision_id: int
     kind: BuildKind
     input_generation: int
-    categories: frozenset[ScopedCategory]
+    affected_categories: frozenset[ScopedCategory]
     records: tuple[ComputedRecordResult, ...]
-    expected: frozenset[ScopedCategory] | None = None
+    expected_changes: frozenset[ScopedCategory] | None = None
     full: bool = False
     door_competitions: tuple[ComputedDoorCompetition, ...] | None = None
     """Every active regional competition at this generation, or None when omitted from this batch."""

@@ -1,22 +1,18 @@
 """Record computation orchestration."""
 
-from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
 import anyio
 
 from squid.core.actors import ActingContext, application_operation
-from squid.core.catalogue.domain import TitleTag
-from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError, InvalidStateError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
-from squid.core.records.application.affected import ScopeCategories, Threshold
 from squid.core.records.application.competition import compute_door_competitions
-from squid.core.records.application.door_categories import door_category_lookup, family_at_category
+from squid.core.records.application.door_categories import door_category_lookup
 from squid.core.records.application.expansion_regions import DoorRangeQuery
 from squid.core.records.application.frontier import compute_frontier_record
 from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
@@ -28,7 +24,6 @@ from squid.core.records.application.live import (
 from squid.core.records.application.models import (
     ALL_RECORDS,
     CandidateBuild,
-    CandidateTag,
     CategoryCandidates,
     ComputationBatch,
     ComputedRecordResult,
@@ -50,8 +45,8 @@ from squid.core.records.application.models import (
     RecordListSort,
     RecordLookupRequest,
     RecordNameDiagnostic,
-    ScopedCategory,
 )
+from squid.core.records.application.planning import RecordPlanner
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
     RecomputeLease,
@@ -60,30 +55,18 @@ from squid.core.records.application.ports import (
     StoredRecord,
 )
 from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
-from squid.core.records.application.restrictions import (
-    category_identity,
-    matching_restrictions,
-    observed_thresholds,
-    restriction_choice_groups,
-    restriction_combinations,
-    serialize_category_value,
-)
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
     BuildKind,
-    Candidate,
-    DoorCategory,
-    ExtenderCategory,
     FormattedTitle,
     RecordCriterion,
-    RecordResolution,
     RulesTitleFormatter,
     TitleFormatter,
     VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
-from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS, MaterializationSource
+from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordDefinitionNotFoundError
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -159,7 +142,7 @@ class RecordComputationService:
     ) -> None:
         self._uow_factory = uow_factory
         self._formatter = formatter or RulesTitleFormatter()
-        self._category_limit = category_limit
+        self.planner = RecordPlanner(self._formatter, category_limit)
         self._compute_limiter = anyio.CapacityLimiter(1)
 
     @application_operation
@@ -223,16 +206,16 @@ class RecordComputationService:
                 return ()
             build_id = proposed.candidate.build_id
             competitors = (source for source in snapshot.sources if source.candidate.build_id != build_id)
-            after = replace(snapshot, sources=(*competitors, proposed))
+            after = replace(snapshot, sources=(*competitors, proposed.for_edition(edition)))
             rows: list[PreviewRecord] = []
             for version in snapshot.version_ids:
                 scoped = tuple(
                     source for source in snapshot.sources if version is None or version in source.version_ids
                 )
-                for key, category in self.scope_categories(after, version, edition).categories.items():
+                for key, category in self.planner.scope_categories(after, version, edition).categories.items():
                     if not any(candidate.build_id == build_id for candidate in category.candidates):
                         continue
-                    previous = self.requested_category(category.identity, scoped, competing_only=True)
+                    previous = self.planner.requested_category(category.identity, scoped, competing_only=True)
                     existing = (
                         {record.criterion: record for record in self._resolve_category(snapshot, version, previous)}
                         if previous
@@ -259,93 +242,34 @@ class RecordComputationService:
 
     def compute_snapshot(self, snapshot: RecordSnapshot) -> ComputationBatch:
         """Calculate a batch using only detached in-memory inputs."""
-        java = self._compute_edition(snapshot.for_edition("Java"), "Java")
-        bedrock = self._compute_edition(snapshot.for_edition("Bedrock"), "Bedrock")
-        return replace(
-            java,
-            categories=java.categories | bedrock.categories,
-            records=java.records + bedrock.records,
-            door_competitions=(*java.door_competitions, *bedrock.door_competitions)
-            if java.door_competitions is not None and bedrock.door_competitions is not None
-            else None,
-            expected=None if java.expected is None else java.expected | (bedrock.expected or frozenset()),
+        editions: tuple[Edition, ...] = ("Java", "Bedrock")
+        plans = tuple(self.planner.plan(snapshot, edition) for edition in editions)
+        records = tuple(
+            record
+            for plan in plans
+            for version_id, category in plan.categories_to_rank
+            for record in self._resolve_category(plan.snapshot, version_id, category)
         )
-
-    def _compute_edition(self, snapshot: RecordSnapshot, edition: Edition) -> ComputationBatch:
-        prior = snapshot.prior
-        affected: set[ScopedCategory] = set()
-        expected: set[ScopedCategory] | None = set() if snapshot.expected_builds is not None else None
-        records: list[ComputedRecordResult] = []
-        for version_id in snapshot.version_ids:
-            scope = self.scope_categories(snapshot, version_id, edition)
-            targets = {key for version, key in snapshot.targets if version == version_id}
-            if snapshot.full:
-                keys = scope.categories.keys() | {key for version, key in prior.live if version == version_id}
-            else:
-                keys = scope.affected(snapshot.changed_builds, prior) | targets
-            if expected is not None and snapshot.expected_builds is not None:
-                expected.update((version_id, key) for key in scope.affected(snapshot.expected_builds, prior) | targets)
-            affected.update((version_id, key) for key in keys)
-            for key in sorted(keys):
-                category = scope.categories.get(key)
-                if category is not None:
-                    records.extend(self._resolve_category(snapshot, version_id, category))
-        if snapshot.full:
-            # Only all-time and the pinned version are maintained; other versions retire.
-            affected.update(category for category in prior.live if category[0] not in snapshot.version_ids)
         return ComputationBatch(
             rules_revision_id=snapshot.rules_revision_id,
             kind=snapshot.kind,
             input_generation=snapshot.input_generation,
-            categories=frozenset(affected),
-            records=tuple(records),
-            expected=None if expected is None else frozenset(expected),
-            full=snapshot.full,
-            door_competitions=compute_door_competitions(snapshot, edition, category_limit=self._category_limit)
-            if snapshot.kind is BuildKind.DOOR and (snapshot.full or snapshot.changed_builds)
+            affected_categories=frozenset(category for plan in plans for category in plan.affected_categories),
+            records=records,
+            expected_changes=frozenset(category for plan in plans for category in plan.expected_changes or ())
+            if snapshot.expected_builds is not None
             else None,
-        )
-
-    def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
-        """Find every category and its members in one version scope, without resolving records."""
-        kind = snapshot.kind
-        scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
-        # Only observed fixed openings seed eager categories. Explicit requests
-        # add individual openings; a family's measured example never seeds one.
-        fixed = tuple(c for c in scoped if c.expansion is None)
-        base_keys = {c.candidate.build_id: _base_key(c) for c in fixed}
-        requested_bases = frozenset(identity.base_key for identity in snapshot.requested)
-        concrete = set(base_keys.values()) | requested_bases
-        projected = tuple(
-            projection
-            for candidate in scoped
-            if candidate.expansion is not None
-            for base_key in sorted(concrete)
-            if (projection := family_at_category(candidate, CategoryIdentity(kind, base_key, ()), competing_only=True))
-            is not None
-        )
-        contributors = (*fixed, *projected)
-        categories = self._eager_categories(kind, contributors, edition)
-        for identity in snapshot.requested:
-            category = self.requested_category(identity, scoped, competing_only=True)
-            if category is not None:
-                categories[identity.key] = category
-        thresholds: dict[int, frozenset[Threshold]] = {}
-        for source in contributors:
-            values = frozenset(
-                (tag.id, serialize_category_value(tag.assigned_value))
-                for tag in source.restrictions
-                if tag.assigned_value is not None and tag.record_operator is not None
+            full=snapshot.full,
+            door_competitions=tuple(
+                result
+                for plan in plans
+                if plan.refresh_door_regions
+                for result in compute_door_competitions(
+                    plan.snapshot, plan.edition, category_limit=self.planner.category_limit
+                )
             )
-            if values:
-                build_id = source.candidate.build_id
-                thresholds[build_id] = thresholds.get(build_id, frozenset()) | values
-        return ScopeCategories(
-            version_id=version_id,
-            categories=categories,
-            thresholds=thresholds,
-            base_keys=base_keys,
-            requested_bases=requested_bases,
+            if any(plan.refresh_door_regions for plan in plans)
+            else None,
         )
 
     def _resolve_category(
@@ -368,7 +292,7 @@ class RecordComputationService:
         families = tuple(source for source in sources if source.expansion is not None)
         evaluation: LiveDoorRecord | None = None
         records: list[ComputedRecordResult] = []
-        for criterion in _base_titles(kind):
+        for criterion in _record_criteria(kind):
             evidence = None
             query = door_category_lookup(category.identity, criterion=criterion, version_id=version_id)
             if query is not None:
@@ -400,7 +324,7 @@ class RecordComputationService:
             resolution = (
                 evaluation.resolution
                 if query is not None and evaluation is not None
-                else _resolve_record(criterion, kind, category.candidates)
+                else resolve_record(criterion, category.candidates, _timing_methods(kind))
             )
             if not resolution and not include_empty:
                 continue
@@ -480,7 +404,7 @@ class RecordComputationService:
         )
         identity = CategoryIdentity.from_key(stored.category_key)
         edition = identity.edition if identity else "Java"
-        scope = self.scope_categories(snapshot.for_edition(edition), stored.version_id, edition)
+        scope = self.planner.scope_categories(snapshot.for_edition(edition), stored.version_id, edition)
         members = scope.categories.get(stored.category_key)
         member_ids = {candidate.build_id for candidate in members.candidates} if members is not None else set()
         return RecordInspection(
@@ -505,134 +429,11 @@ class RecordComputationService:
                 )
                 await uow.commit()
 
-    def _eager_categories(
-        self,
-        kind: BuildKind,
-        candidates: Sequence[CandidateBuild],
-        edition: Edition,
-    ) -> dict[str, CategoryCandidates]:
-        """Generate categories from observed restrictions, bounded by category_limit.
-
-        A build can compete in several categories, including the unrestricted one.
-        The limit bounds combinations generated here; explicitly requested exact
-        categories are added separately so the limit does not hide those results.
-        """
-        grouped: dict[str, list[tuple[CandidateBuild, tuple[CandidateTag, ...]]]] = defaultdict(list)
-        thresholds = observed_thresholds(candidates)
-        for source in candidates:
-            choices = restriction_choice_groups(source, thresholds)
-            for selected in restriction_combinations(choices, max_size=self._category_limit):
-                identity = category_identity(kind, _base_key(source), selected, edition)
-                grouped[identity.key].append((source, selected))
-        return {
-            key: self._make_category(items, edition, source=MaterializationSource.EAGER)
-            for key, items in grouped.items()
-        }
-
-    def door_range_candidates(
-        self, request: DoorRangeQuery, sources: Sequence[CandidateBuild]
-    ) -> tuple[CandidateBuild, ...]:
-        """Apply point-lookup tag rules while retaining real opening domains."""
-        size = f"{request.minimum}x{request.height}" + (f"x{request.depth}" if request.depth != 1 else "")
-        category_sources = tuple(
-            replace(source, door=replace(source.door, size=size)) for source in sources if source.door is not None
-        )
-        category = self.requested_category(
-            request.identity_for_opening((request.minimum, request.height, request.depth)), category_sources
-        )
-        matched_ids = {candidate.build_id for candidate in category.candidates} if category is not None else set()
-        return tuple(
-            source.for_edition(request.edition) for source in sources if source.candidate.build_id in matched_ids
-        )
-
-    def requested_category(
-        self,
-        identity: CategoryIdentity,
-        candidates: Sequence[CandidateBuild],
-        *,
-        competing_only: bool = False,
-    ) -> CategoryCandidates | None:
-        """Build the category for one requested exact category, or None if no candidate qualifies.
-
-        With competing_only, families proven absent from the category's opening do
-        not qualify; see family_at_category.
-        """
-        items: list[tuple[CandidateBuild, tuple[CandidateTag, ...]]] = []
-        requested_values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
-        for source in candidates:
-            if identity.edition not in source.editions:
-                continue
-            source = source.for_edition(identity.edition)
-            if source.expansion is not None:
-                projected = family_at_category(source, identity, competing_only=competing_only)
-                if projected is None:
-                    continue
-                source = projected
-            if _base_key(source) == identity.base_key:
-                selected = matching_restrictions(
-                    {tag.id: tag for tag in source.restrictions}, identity.restriction_ids, requested_values
-                )
-                if selected is not None:
-                    items.append((source, selected))
-        return (
-            self._make_category(items, identity.edition, source=MaterializationSource.PUBLIC_LOOKUP) if items else None
-        )
-
-    def _make_category(
-        self,
-        items: Sequence[tuple[CandidateBuild, tuple[CandidateTag, ...]]],
-        edition: Edition,
-        *,
-        source: str,
-    ) -> CategoryCandidates:
-        first, restrictions = items[0]
-        category = _category_with_restrictions(first, restrictions)
-        tags = tuple(sorted((*first.types, *restrictions), key=lambda tag: (tag.kind, tag.id)))
-        category = replace(
-            category,
-            tags=tuple(
-                TitleTag(
-                    tag.restriction_type or "pattern",
-                    tag.category_name,
-                    tag.id,
-                    tag.title_rank,
-                    tuple((locale, replace(tag, name=label).category_name) for locale, label in tag.translations),
-                )
-                for tag in tags
-            ),
-        )
-        category_text = (
-            self._formatter.format_door(category)
-            if isinstance(category, DoorCategory)
-            else self._formatter.format_extender(category)
-        )
-        if edition == "Bedrock":
-            category_text = replace(
-                category_text,
-                subtitle_tokens=(*category_text.subtitle_tokens, TitleToken("Bedrock", TitleSection.MISCELLANEOUS)),
-            )
-        identity = category_identity(first.kind, _base_key(first), restrictions, edition)
-        dimensions: tuple[int, ...] = ()
-        if isinstance(category, DoorCategory):
-            axes = category.size.split("x")
-            if len(axes) in (2, 3) and all(axis.isdecimal() for axis in axes):
-                dimensions = tuple(map(int, axes))
-        elif category.length is not None:
-            dimensions = (category.length,)
-        return CategoryCandidates(
-            identity=identity,
-            tags=tags,
-            category_text=category_text,
-            candidates=tuple(item[0].candidate for item in items),
-            dimensions=dimensions,
-            source=MaterializationSource.PUBLIC_LOOKUP if source == "public_lookup" else MaterializationSource.EAGER,
-        )
-
     def format_record_titles(self, category: CategoryCandidates) -> dict[RecordCriterion, FormattedTitle]:
         """Format a record name for each criterion in this category."""
         return {
             criterion: self._formatter.format_record(criterion, category.category_text)
-            for criterion in _base_titles(category.identity.kind)
+            for criterion in _record_criteria(category.identity.kind)
         }
 
 
@@ -715,7 +516,7 @@ class RecordService:
                 tuple(sorted(request.restriction_values)),
                 request.edition,
             )
-            category = self._computation.requested_category(identity, source, competing_only=True)
+            category = self._computation.planner.requested_category(identity, source, competing_only=True)
             if category is None:
                 raise NoMatchingRecordCategoryError(kind=request.kind.value, base_key=request.base_key)
             rules_revision_id = await uow.records.active_rules_revision_id()
@@ -889,60 +690,6 @@ def _covering_range(ranges: Sequence[tuple[int, DoorRangeQuery]], record: Publis
     )
 
 
-def _base_key(source: CandidateBuild) -> str:
-    type_key = ",".join(str(tag.id) for tag in sorted(source.types, key=lambda tag: tag.id))
-    if source.door is not None:
-        door = source.door
-        return "|".join(("door", door.size, f"t[{type_key}]", door.orientation))
-    if source.extender is not None:
-        extender = source.extender
-        return "|".join(
-            (
-                "extender",
-                extender.orientation,
-                str(extender.length),
-                f"t[{type_key or ','.join(extender.types)}]",
-            )
-        )
-    build_id = source.candidate.build_id
-    raise DataIntegrityError(
-        md_tr(
-            t"records-candidate-no-typed = Candidate {build_id!s} has no typed category facts.",
-        )
-    )
-
-
-def _category_with_restrictions(
-    source: CandidateBuild,
-    restrictions: Sequence[CandidateTag],
-) -> DoorCategory | ExtenderCategory:
-    wiring = tuple(tag.category_name for tag in restrictions if tag.restriction_type == "wiring-placement")
-    animated = tuple(tag.category_name for tag in restrictions if tag.restriction_type == "animated")
-    components = tuple(tag.category_name for tag in restrictions if tag.restriction_type == "component")
-    miscellaneous = tuple(tag.category_name for tag in restrictions if tag.restriction_type == "miscellaneous")
-    if source.door is not None:
-        return replace(
-            source.door,
-            wiring_restrictions=wiring,
-            animated_restrictions=animated,
-            component_restrictions=components,
-            miscellaneous_restrictions=miscellaneous,
-        )
-    if source.extender is not None:
-        return replace(
-            source.extender,
-            wiring_restrictions=wiring,
-            component_restrictions=components,
-            miscellaneous_restrictions=miscellaneous,
-        )
-    build_id = source.candidate.build_id
-    raise DataIntegrityError(
-        md_tr(
-            t"records-candidate-no-typed = Candidate {build_id!s} has no typed category facts.",
-        )
-    )
-
-
 def _timing_methods(kind: BuildKind) -> tuple[str, ...]:
     if kind is BuildKind.DOOR:
         return tuple(DOOR_TIMING_METHODS)
@@ -956,7 +703,7 @@ def _timing_methods(kind: BuildKind) -> tuple[str, ...]:
     )
 
 
-def _base_titles(kind: BuildKind) -> tuple[RecordCriterion, ...]:
+def _record_criteria(kind: BuildKind) -> tuple[RecordCriterion, ...]:
     shared = (
         RecordCriterion.FASTEST,
         RecordCriterion.SMALLEST,
@@ -970,11 +717,3 @@ def _base_titles(kind: BuildKind) -> tuple[RecordCriterion, ...]:
         return shared
     kind_name = kind.value
     raise InvalidStateError(md_tr(t"records-records-not-supported = Records are not supported for {kind_name}."))
-
-
-def _resolve_record(
-    criterion: RecordCriterion,
-    kind: BuildKind,
-    candidates: Iterable[Candidate],
-) -> RecordResolution:
-    return resolve_record(criterion, candidates, _timing_methods(kind))

@@ -118,13 +118,13 @@ class _Publication:
         )
 
     def apply(self, batch: ComputationBatch) -> None:
-        for category in batch.categories:
+        for category in batch.affected_categories:
             self.members.pop(category, None)
             for key in [key for key in self.records if key[:2] == category]:
                 del self.records[key]
         for record in batch.records:
             category = (record.version_id, record.category.identity.key)
-            assert category in batch.categories
+            assert category in batch.affected_categories
             self.records[(*category, record.criterion)] = record_fingerprint(record)
             self.members[category] = frozenset(candidate.build_id for candidate in record.category.candidates)
 
@@ -195,5 +195,5 @@ def test_a_new_threshold_reaches_categories_without_the_changed_build() -> None:
     batch = computation.compute_snapshot(
         _snapshot(sources, full=False, changed_builds=frozenset({2}), prior=publication.prior(frozenset({2})))
     )
-    keys = {key for version_id, key in batch.categories if version_id is None}
+    keys = {key for version_id, key in batch.affected_categories if version_id is None}
     assert "door:door|2x2|t[20]|Door:r[1,7]:p[7:at_most:3]" in keys

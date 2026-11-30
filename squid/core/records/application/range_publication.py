@@ -94,7 +94,9 @@ class RangePublicationService:
                         maximum=request.maximum,
                     )
                 )
-            result = await self._analyzer.analyze(self._computation.door_range_candidates(request, sources), request)
+            result = await self._analyzer.analyze(
+                self._computation.planner.door_range_candidates(request, sources), request
+            )
         finally:
             self._live_limiter.release()
         holder_ids = (id for region in result.analysis.regions for id in region.resolution.holder_ids)
@@ -243,7 +245,7 @@ class RangePublicationService:
                         maximum=query.maximum,
                     )
                     captured_at = datetime.now(UTC)
-                candidates = self._computation.door_range_candidates(query, sources)
+                candidates = self._computation.planner.door_range_candidates(query, sources)
                 if len(candidates) > DEFAULT_REGION_LIMITS.candidates:
                     # The analyzer would reject these inputs. Snapshots cannot be
                     # deleted, so do not save one that can never produce a result.

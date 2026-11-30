@@ -942,7 +942,7 @@ async def test_a_build_lease_recomputes_only_the_categories_of_that_build() -> N
     assert {identity.base_key for identity in (record.category.identity for record in batch.records)} == {
         "door|2x2|t[20]|Door"
     }
-    assert {key for _version, key in batch.categories} == {
+    assert {key for _version, key in batch.affected_categories} == {
         "door:door|2x2|t[20]|Door:r[]:p[]",
         "door:door|2x2|t[20]|Door:r[1]:p[]",
     }
@@ -979,7 +979,7 @@ def test_requested_door_category_applies_types_restrictions_and_thresholds() -> 
         restriction_ids=frozenset({1, 7}),
         restriction_values=((7, "at_most", "4"),),
     )
-    category = RecordComputationService(uow_factory=Mock()).requested_category(
+    category = RecordComputationService(uow_factory=Mock()).planner.requested_category(
         lookup.identity, (source, family, wrong_types, wrong_restrictions)
     )
     assert category is not None
@@ -1002,7 +1002,7 @@ def test_requested_door_category_rejects_incompatible_threshold_without_crashing
         restriction_ids=frozenset({7}),
         restriction_values=((7, "at_most", threshold),),
     )
-    category = RecordComputationService(uow_factory=Mock()).requested_category(
+    category = RecordComputationService(uow_factory=Mock()).planner.requested_category(
         lookup.identity, (_door(1, volume=100, opening=10, restrictions=(width,)),)
     )
     assert category is None or not category.candidates

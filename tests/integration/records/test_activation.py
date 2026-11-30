@@ -92,7 +92,7 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
         rules_revision_id=rules_revision_id,
         kind=BuildKind.DOOR,
         input_generation=1,
-        categories=frozenset({(None, record_title.identity.key)}),
+        affected_categories=frozenset({(None, record_title.identity.key)}),
         records=(computed,),
     )
 
@@ -101,7 +101,8 @@ def _with_records(batch: ComputationBatch, records: tuple[ComputedRecordResult, 
     return replace(
         batch,
         records=records,
-        categories=batch.categories | {(record.version_id, record.category.identity.key) for record in records},
+        affected_categories=batch.affected_categories
+        | {(record.version_id, record.category.identity.key) for record in records},
     )
 
 
@@ -228,7 +229,7 @@ async def test_retirement_keeps_history_and_revival_keeps_the_record(
     assert revived is not None
     assert revived.retired_at is None
     assert revived.result_id is not None
-    assert prior.memberships == {build_id: batch.categories for build_id in build_ids}
+    assert prior.memberships == {build_id: batch.affected_categories for build_id in build_ids}
     assert [change[0][0] for change in _changes(await _events(sessions))] == ["appeared", "retired", "revived"]
 
 
@@ -330,12 +331,14 @@ async def test_a_backstop_records_changes_no_pending_work_explains(
     moved = replace(batch.records[0], resolution=RecordResolution(holder_ids=(build_ids[0],)))
     explained = await transact(
         records,
-        lambda uow: uow.records.publish(_with_records(replace(batch, expected=batch.categories), (moved,))),
+        lambda uow: uow.records.publish(
+            _with_records(replace(batch, expected_changes=batch.affected_categories), (moved,))
+        ),
         commit=True,
     )
     unexplained = await transact(
         records,
-        lambda uow: uow.records.publish(replace(batch, expected=frozenset(), full=True)),
+        lambda uow: uow.records.publish(replace(batch, expected_changes=frozenset(), full=True)),
         commit=True,
     )
 
@@ -480,7 +483,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
         batch,
         rules_revision_id=next_rules_revision_id,
         records=batch.records[: len(RecordCriterion)],
-        categories=frozenset(),
+        affected_categories=frozenset(),
     )
     next_batch = _with_records(next_batch, next_batch.records)
     await transact(records, lambda uow: uow.records.publish(next_batch), commit=True)
@@ -489,7 +492,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     )
     await transact(
         records,
-        lambda uow: uow.records.publish(_with_records(replace(next_batch, categories=frozenset()), current)),
+        lambda uow: uow.records.publish(_with_records(replace(next_batch, affected_categories=frozenset()), current)),
         commit=True,
     )
     async with sessions() as session:
