@@ -546,7 +546,7 @@ Despite being in accordance with section 2, a build is eligible for Record Title
 
 A record name combines its criterion and category, as in **Smallest 3×3 piston door**.
 
-1) The **record criterion** determines how qualifying builds are compared. There are five criteria:
+1) The **record criterion** determines how qualifying builds are compared. The criteria are:
 
    1) **FIRST**.
 
@@ -557,6 +557,8 @@ A record name combines its criterion and category, as in **Smallest 3×3 piston 
    4) **FASTEST SMALLEST**.
 
    5) **SMALLEST FASTEST**.
+
+   6) **SPEED-SIZE FRONTIER**.
 
 2) The **record category** describes the builds being compared, as covered in [2.1](#2.1-piston-doors), [2.2](#2.2-entrances), [2.3](#2.3-piston-extenders) and [2.4](#2.4-utilities).
 
@@ -676,6 +678,16 @@ A build is considered **FASTEST SMALLEST** if it is the [FASTEST](#4.3-fastest-\
 ## 4.5 Smallest Fastest
 
 A build is considered **SMALLEST FASTEST** if it is the [SMALLEST](#4.2-smallest-\(volume\)) build among the pool of [FASTEST](#4.3-fastest-\(speed\)) builds. This section only applies to piston doors, entrances and piston extenders.
+
+## 4.6 Speed-Size Frontier
+
+At a given opening or extender length, a configuration earns a frontier point if no other eligible configuration uses
+at most its volume and is at least as fast, with a strict improvement in either measure. Use the timing priorities
+in section 4.3. Reading the points from smallest to largest gives the fastest build for each volume budget.
+
+Each point requires a measured volume and primary timing. Completion evidence assigns credit when configurations
+match on volume and ranked timings. Expandable doors compete at each opening their branches support, using the
+measurements and completion evidence for that opening.
 
 # 5 Terminology {#5-terminology}
 

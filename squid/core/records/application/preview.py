@@ -124,6 +124,11 @@ def preview_record(
         volumes = [c.fixed_volume for c in proposed.category.candidates if c.fixed_volume is not None]
         if not volumes or mine.get("volume", (None,))[0] in (None, min(volumes)):
             omitted.append(primary_time)
+    if proposed.frontier is not None and build_id not in {e.build_id for e in proposed.frontier_candidates}:
+        if mine.get("volume") is None:
+            omitted.append(RecordFact.FIXED_VOLUME)
+        if timing_key not in mine:
+            omitted.append(primary_time)
     relevant = tuple(dict.fromkeys((*relevant, *(CandidateGap(build_id, field) for field in omitted))))
     outcome: Literal["holds", "shares", "ties_later", "loses", "undecided"]
     before = existing.frontier.points if existing and existing.frontier else ()
@@ -133,12 +138,6 @@ def preview_record(
     gained = tuple(p for p in after if build_id in p.holder_ids and (p.volume, p.timings) not in old)
     matched = tuple(p for p in after if build_id in (*p.holder_ids, *p.tied_ids) and (p.volume, p.timings) in old)
     displaced = tuple(p for p in before if (p.volume, p.timings) not in current)
-    if proposed.frontier is not None and build_id not in {e.build_id for e in proposed.frontier_candidates}:
-        if mine.get("volume") is None:
-            omitted.append(RecordFact.FIXED_VOLUME)
-        if timing_key not in mine:
-            omitted.append(primary_time)
-        relevant = tuple(dict.fromkeys((*relevant, *(CandidateGap(build_id, field) for field in omitted))))
     if relevant:
         outcome = "undecided"
     elif build_id in resolution.holder_ids:

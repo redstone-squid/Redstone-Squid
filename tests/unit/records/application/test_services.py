@@ -516,6 +516,7 @@ async def test_parameterized_at_most_restriction_derives_weaker_thresholds() -> 
         RecordCriterion.SMALLEST: (2,),
         RecordCriterion.FASTEST_SMALLEST: (2,),
         RecordCriterion.SMALLEST_FASTEST: (2,),
+        RecordCriterion.FRONTIER: (2,),
     }
     assert {record.title.catalogue_name.formal.first_line for record in threshold_four} == {
         "First 2x2 Door",
@@ -523,6 +524,7 @@ async def test_parameterized_at_most_restriction_derives_weaker_thresholds() -> 
         "Fastest Smallest 2x2 Door",
         "Smallest 2x2 Door",
         "Smallest Fastest 2x2 Door",
+        "Speed-Size Frontier 2x2 Door",
     }
     assert {record.title.catalogue_name.formal.second_line for record in threshold_four} == {"4 Wide"}
 
@@ -556,7 +558,11 @@ async def test_current_version_scope_filters_incompatible_candidates() -> None:
 
     (batch,) = runs.batches
     assert {record.resolution.holder_ids for record in batch.records if record.version_id == 3} == {(2,)}
-    assert {record.resolution.holder_ids for record in batch.records if record.version_id is None} == {(1,), (2,)}
+    assert {record.resolution.holder_ids for record in batch.records if record.version_id is None} == {
+        (1,),
+        (2,),
+        (1, 2),
+    }
 
 
 @pytest.mark.asyncio

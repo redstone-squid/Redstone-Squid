@@ -365,6 +365,9 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
     assert response.status_code == 200
     assert response.json() == {
         **_RECORD_JSON,
+        "frontier": None,
+        "frontier_configurations": None,
+        "frontier_history": [],
         "door_evidence": evidence.model_dump(mode="json") if evidence is not None else None,
         "viewer": None,
         "gaps": [],

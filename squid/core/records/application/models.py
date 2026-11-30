@@ -453,6 +453,7 @@ class RecordHolderChangeKind(StrEnum):
     NEW = "new"
     TIED = "tied"
     BROKEN = "broken"
+    JOINED_FRONTIER = "joined_frontier"
 
 
 @dataclass(frozen=True, slots=True)
@@ -478,7 +479,9 @@ class RecordHolderChange:
     kind: RecordHolderChangeKind = field(init=False)
 
     def __post_init__(self) -> None:
-        if not self.previous_holder_build_ids:
+        if self.criterion is RecordCriterion.FRONTIER:
+            kind = RecordHolderChangeKind.JOINED_FRONTIER
+        elif not self.previous_holder_build_ids:
             kind = RecordHolderChangeKind.NEW
         elif set(self.previous_holder_build_ids) & set(self.holder_build_ids):
             kind = RecordHolderChangeKind.TIED
@@ -707,12 +710,15 @@ class RecordInspection:
     computed_gaps: tuple[CandidateGap, ...]
     members_gained: tuple[int, ...]
     members_lost: tuple[int, ...]
+    published_frontier: FrontierResolution | None = None
+    computed_frontier: FrontierResolution | None = None
 
     @property
     def matches(self) -> bool:
         return (
             self.published_holder_ids == self.computed_holder_ids
             and self.published_gaps == self.computed_gaps
+            and self.published_frontier == self.computed_frontier
             and not self.members_gained
             and not self.members_lost
         )

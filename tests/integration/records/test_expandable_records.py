@@ -134,7 +134,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     async with factory() as uow:
         listing = (await uow.records.list_published_records(page_size=20)).items
         # Only the family competes at 9999x3, and it has no completion date, so "first" has no result.
-        assert len(listing) == 9
+        assert len(listing) == 2 * len(RecordCriterion) - 1
         large = next(
             r
             for r in listing

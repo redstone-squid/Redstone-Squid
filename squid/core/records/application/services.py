@@ -379,7 +379,6 @@ class RecordComputationService:
                         query, evaluation.configurations, evaluated_at=evaluation.evaluated_at
                     )
                 )
-                resolution = evaluation.resolution
                 if families or criterion is RecordCriterion.FRONTIER:
                     evidence = DoorRecordEvidence(
                         evaluation=evaluation,
@@ -389,8 +388,6 @@ class RecordComputationService:
                             if s.expansion is not None
                         ),
                     )
-            elif criterion is not RecordCriterion.FRONTIER:
-                resolution = _resolve_record(criterion, kind, category.candidates)
             if criterion is RecordCriterion.FRONTIER:
                 if kind is BuildKind.DOOR and evidence is None:
                     continue
@@ -400,6 +397,11 @@ class RecordComputationService:
                 if record.resolution or include_empty:
                     records.append(record)
                 continue
+            resolution = (
+                evaluation.resolution
+                if query is not None and evaluation is not None
+                else _resolve_record(criterion, kind, category.candidates)
+            )
             if not resolution and not include_empty:
                 continue
             if evidence is not None:
@@ -487,6 +489,8 @@ class RecordComputationService:
             published_holder_ids=stored.holder_build_ids,
             computed_holder_ids=computed.resolution.holder_ids if computed is not None else (),
             published_gaps=stored.gaps,
+            published_frontier=stored.frontier,
+            computed_frontier=computed.frontier if computed else None,
             computed_gaps=computed.resolution.gaps if computed is not None else (),
             members_gained=tuple(sorted(member_ids - set(stored.member_build_ids))),
             members_lost=tuple(sorted(set(stored.member_build_ids) - member_ids)),
