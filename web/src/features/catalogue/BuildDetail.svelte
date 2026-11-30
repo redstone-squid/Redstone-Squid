@@ -66,13 +66,27 @@
       .filter((item) => item.value !== null)
       .map((item) => ({ label: item.label, value: timing(item.value, unit) }));
   });
+  const expansion = $derived("expansion" in details ? details.expansion : null);
+  const branches = $derived(expansion?.branches ?? []);
   const volume = $derived(buildVolume(build.dimensions));
   const headline = $derived([
     ...timings,
-    { label: m.buildDimensions(), value: buildSize(build.dimensions) },
+    ...(!expansion || Object.values(build.dimensions).some((axis) => axis !== null)
+      ? [
+          {
+            label: expansion ? m.buildSampleDimensions() : m.buildDimensions(),
+            value: buildSize(build.dimensions),
+          },
+        ]
+      : []),
     ...(volume === null
       ? []
-      : [{ label: m.catalogueVolume(), value: m.buildBlocks({ count: volume }) }]),
+      : [
+          {
+            label: expansion ? m.buildSampleVolume() : m.catalogueVolume(),
+            value: m.buildBlocks({ count: volume }),
+          },
+        ]),
   ]);
   const compatibility = $derived(build.compatibility_evidence ?? []);
   const specifications = $derived([
@@ -227,6 +241,34 @@
     </div>
     <Layout pattern="stack" gap="lg">
       <StatGroup layout="inline" items={headline} />
+      {#each branches as branch, index (index)}
+        {#if branch.build_dimensions != null || branch.volume != null}
+          <Layout pattern="stack" gap="xs">
+            {#if branch.label != null || branches.length > 1}
+              <Text weight="semibold"
+                >{branch.label ?? m.buildConfiguration({ number: index + 1 })}</Text
+              >
+            {/if}
+            {#if branch.domain}<Text size="sm">{branch.domain}</Text>{/if}
+            <StatGroup
+              layout="inline"
+              items={[
+                ...(branch.build_dimensions
+                  ? [{ label: m.buildDimensions(), value: buildSize(branch.build_dimensions) }]
+                  : []),
+                ...(branch.volume != null
+                  ? [{ label: m.buildReportedVolume(), value: branch.volume }]
+                  : []),
+              ]}
+            />
+          </Layout>
+        {/if}
+      {/each}
+      {#if branches.some((branch) => branch.build_dimensions != null || branch.volume != null)}
+        {#each expansion?.parameters ?? [] as parameter (parameter.name)}
+          {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
+        {/each}
+      {/if}
       {#if build.description}<Text>{build.description}</Text>{/if}
       {#if build.tags.length > 0}
         <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildTags()}>

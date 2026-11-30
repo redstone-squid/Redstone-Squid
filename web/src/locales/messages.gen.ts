@@ -3918,6 +3918,57 @@ export function buildDimensions(locale: Locale = getLocale()): string {
   }
 }
 
+/** Sample dimensions */
+export function buildSampleDimensions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sample dimensions";
+    case "zh-CN":
+      return "样例尺寸";
+    case "en-XA":
+      return "[" + "Šåɱþļé đîɱéñšîöñš" + "·······]";
+  }
+}
+
+/** Sample volume */
+export function buildSampleVolume(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sample volume";
+    case "zh-CN":
+      return "样例体积";
+    case "en-XA":
+      return "[" + "Šåɱþļé ṽöļûɱé" + "······]";
+  }
+}
+
+/** Reported volume */
+export function buildReportedVolume(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reported volume";
+    case "zh-CN":
+      return "报告体积";
+    case "en-XA":
+      return "[" + "Ŕéþöŕţéđ ṽöļûɱé" + "······]";
+  }
+}
+
+/** Configuration { $number } */
+export function buildConfiguration(
+  args: { number: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Configuration " + formatValue(locale, args.number);
+    case "zh-CN":
+      return "配置 " + formatValue(locale, args.number);
+    case "en-XA":
+      return "[" + "Çöñƒîĝûŕåţîöñ " + formatValue(locale, args.number) + "······]";
+  }
+}
+
 /** Opening */
 export function buildOpening(locale: Locale = getLocale()): string {
   switch (locale) {

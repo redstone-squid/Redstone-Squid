@@ -176,6 +176,10 @@ def build_card(
             {
                 "Dimensions",
                 "Volume",
+                "Sample dimensions",
+                "Sample volume",
+                "Reported dimensions",
+                "Reported volume",
                 "Opening Time",
                 "Closing Time",
                 "Visible Opening Time",
@@ -372,6 +376,31 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
     timings: dict[str, int | None] = {}
     if isinstance(build, DoorBuild):
         if build.expansion is not None:
+            measured = fields.pop("Dimensions")
+            if any(axis is not None for axis in build.dimensions):
+                fields["Sample dimensions"] = measured
+            if "Volume" in fields:
+                fields["Sample volume"] = fields.pop("Volume")
+            dimensions: list[str] = []
+            volumes: list[str] = []
+            for index, branch in enumerate(build.expansion.branches, start=1):
+                label = branch.label or (f"Configuration {index}" if len(build.expansion.branches) > 1 else "")
+                context = " · ".join(part for part in (label, branch.domain) if part)
+                prefix = f"{context}: " if context else ""
+                axes = branch.reported_build_dimensions()
+                if axes is not None:
+                    dimensions.append(
+                        prefix
+                        + " \N{MULTIPLICATION SIGN} ".join(
+                            str(axis or "?") for axis in (axes.width, axes.height, axes.depth)
+                        )
+                    )
+                if branch.volume:
+                    volumes.append(prefix + branch.volume)
+            if dimensions:
+                fields["Reported dimensions"] = "\n".join(dimensions)
+            if volumes:
+                fields["Reported volume"] = "\n".join(volumes)
             fields["Expandable Size"] = expandable_size_text(build.expansion).resolve()
         timings = {
             "Opening Time": build.normal_opening_time,

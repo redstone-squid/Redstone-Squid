@@ -3,6 +3,7 @@ import type {
   BuildMedia,
   CatalogueName,
   CreditRole,
+  ExpansionBuildDimensions,
   PublicBuildCreator,
   PublicBuildDimensions,
   PublicBuildPreview,
@@ -123,7 +124,11 @@ export function buildShareImage(build: NamedBuild & Pick<BuildIdentity, "preview
   return src === null ? undefined : { src, alt: m.buildPreviewAlt({ title: buildName(build) }) };
 }
 
-export function buildSize({ width, height, depth }: PublicBuildDimensions): string {
+export function buildSize({
+  width,
+  height,
+  depth,
+}: PublicBuildDimensions | ExpansionBuildDimensions): string {
   const unknown = m.buildDimensionUnknown();
   return m.buildSize({
     width: width ?? unknown,

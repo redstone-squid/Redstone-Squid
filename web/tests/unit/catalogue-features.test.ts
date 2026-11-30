@@ -170,6 +170,38 @@ describe("catalogue", () => {
   });
 });
 
+it("shows each family's physical dimensions independently of the sample and door opening", () => {
+  const { door } = buildDetailScenarios();
+  if (door.details.category !== "Door") throw new Error("Expected door fixture");
+  render(BuildDetailPage, {
+    build: {
+      ...door,
+      dimensions: { width: 9, height: 5, depth: 10 },
+      details: {
+        ...door.details,
+        door_dimensions: { width: 8, height: 3, depth: 1 },
+        expansion: {
+          branches: [
+            { domain: "6≤n≤13", build_dimensions: { width: "(n+1)", height: 5, depth: 10 } },
+            { label: "Alternate", build_dimensions: { width: "n" }, volume: "24+24n" },
+          ],
+        },
+      },
+    },
+  });
+  for (const fact of [
+    "(n+1) × 5 × 10",
+    "n × ? × ?",
+    "8 × 3 × 1",
+    "9 × 5 × 10",
+    "6≤n≤13",
+    "24+24n",
+  ]) {
+    expect(screen.getByText(fact)).toBeVisible();
+  }
+  expect(screen.getByText(m.buildSampleVolume())).toBeVisible();
+});
+
 describe("build detail links", () => {
   it("keeps secure downloads and videos the gallery cannot play, naming files by host", () => {
     const { door } = buildDetailScenarios();
