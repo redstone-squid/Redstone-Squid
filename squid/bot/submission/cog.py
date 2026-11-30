@@ -434,6 +434,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 autocomplete=suggests("approved_source_versions"),
             ),
             "result": sd.Option(
+                name=tr(t"command-build-report-compatibility-result-name = result"),
                 description=tr(t"command-build-report-compatibility-result = Whether the build works on that release."),
                 choices=[
                     sd.Choice("works", tr(t"build-compatibility-works = Works")),

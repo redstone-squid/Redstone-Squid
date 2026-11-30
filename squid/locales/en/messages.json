@@ -6256,7 +6256,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:440"
+      "squid/bot/submission/cog.py:441"
     ]
   },
   "build-compatibility-report-saved": {
@@ -6265,7 +6265,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:452"
+      "squid/bot/submission/cog.py:453"
     ]
   },
   "build-compatibility-works": {
@@ -6274,7 +6274,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:439"
+      "squid/bot/submission/cog.py:440"
     ]
   },
   "build-creators-heading": {
@@ -9170,7 +9170,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:457"
+      "squid/bot/submission/cog.py:458"
     ]
   },
   "command-build-drafts-inbox-help": {
@@ -9179,7 +9179,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:461"
+      "squid/bot/submission/cog.py:462"
     ]
   },
   "command-build-drafts-inbox-name": {
@@ -9188,7 +9188,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:460"
+      "squid/bot/submission/cog.py:461"
     ]
   },
   "command-build-drafts-name": {
@@ -9197,7 +9197,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:455"
+      "squid/bot/submission/cog.py:456"
     ]
   },
   "command-build-help": {
@@ -9265,6 +9265,15 @@
   },
   "command-build-report-compatibility-result": {
     "fingerprint": "7ddf9b42b12853c591f46ddb4017fec9e3bec2dc9ce965e280dd242b6c4ea97a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:438"
+    ]
+  },
+  "command-build-report-compatibility-result-name": {
+    "fingerprint": "85d21f6492a45dbb852367b56911b61fe8d8edda87c0253740ac13f8462d3fd3",
     "attributes": [],
     "has_value": true,
     "arguments": [],

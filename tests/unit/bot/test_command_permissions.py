@@ -99,6 +99,7 @@ def test_build_slash_group_includes_the_app_only_workspaces() -> None:
         "build submit",
         "build drafts",
         "build issues",
+        "build report-compatibility",
     }
 
 

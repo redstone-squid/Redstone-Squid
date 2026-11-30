@@ -1894,13 +1894,13 @@ build-category-visible-closing-ticks = Visible closing (game ticks)
 # squid/bot/submission/ui/category_change.py:218
 build-category-visible-opening-ticks = Visible opening (game ticks)
 
-# squid/bot/submission/cog.py:440
+# squid/bot/submission/cog.py:441
 build-compatibility-fails = Does not work
 
-# squid/bot/submission/cog.py:452
+# squid/bot/submission/cog.py:453
 build-compatibility-report-saved = Compatibility report saved.
 
-# squid/bot/submission/cog.py:439
+# squid/bot/submission/cog.py:440
 build-compatibility-works = Works
 
 # squid/bot/catalogue/browse.py:1097
@@ -2776,16 +2776,16 @@ command-build-category-id = Build whose category you want to change.
 # squid/bot/submission/cog.py:392
 command-build-category-name = change-category
 
-# squid/bot/submission/cog.py:457
+# squid/bot/submission/cog.py:458
 command-build-drafts-help = Reopen saved drafts, or browse the staff correction inbox.
 
-# squid/bot/submission/cog.py:461
+# squid/bot/submission/cog.py:462
 command-build-drafts-inbox-help = Show drafts waiting for staff correction instead of your own.
 
-# squid/bot/submission/cog.py:460
+# squid/bot/submission/cog.py:461
 command-build-drafts-inbox-name = inbox
 
-# squid/bot/submission/cog.py:455
+# squid/bot/submission/cog.py:456
 command-build-drafts-name = drafts
 
 # squid/bot/submission/cog.py:62
@@ -2809,8 +2809,11 @@ command-build-report-compatibility-help = Record whether a build works on a Mine
 # squid/bot/submission/cog.py:420
 command-build-report-compatibility-name = report-compatibility
 
-# squid/bot/submission/cog.py:437
+# squid/bot/submission/cog.py:438
 command-build-report-compatibility-result = Whether the build works on that release.
+
+# squid/bot/submission/cog.py:437
+command-build-report-compatibility-result-name = result
 
 # squid/bot/submission/cog.py:433
 command-build-report-compatibility-version = Exact Minecraft release.
