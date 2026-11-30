@@ -104,7 +104,7 @@ def test_title_definitions_allow_every_base_title() -> None:
 
 def test_rules_versions_are_pinned() -> None:
     assert FORMATTER_VERSION == "4"
-    assert CALCULATOR_VERSION == "10"
+    assert CALCULATOR_VERSION == "12"
 
 
 async def test_list_filters_are_applied_to_both_rows_and_count() -> None:

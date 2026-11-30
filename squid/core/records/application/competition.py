@@ -40,7 +40,11 @@ def compute_door_competitions(
     computations: list[ComputedDoorCompetition] = []
     for version_id in snapshot.version_ids:
         scope = VersionScope.ALL_TIME if version_id is None else VersionScope.UP_TO_DATE
-        competitions = {competition for competition in snapshot.prior.door_competitions if competition.scope == scope}
+        competitions = {
+            competition.key: competition
+            for competition in snapshot.prior.door_competitions
+            if competition.scope == scope
+        }
         sources = tuple(s for s in snapshot.sources if version_id is None or version_id in s.version_ids)
         if not competitions and not any(s.expansion is not None for s in sources):
             continue
@@ -59,21 +63,23 @@ def compute_door_competitions(
                 continue
             choices = restriction_choice_groups(source, thresholds)
             for restrictions in restriction_combinations(choices, max_size=category_limit):
-                competitions.add(
-                    DoorCompetition(
-                        edition=edition,
-                        scope=scope,
-                        orientation=orientation,
-                        type_ids=type_ids,
-                        restriction_ids=frozenset(tag.id for tag in restrictions),
-                        restriction_values=restriction_values(restrictions),
-                    )
+                competition = DoorCompetition.model_validate(
+                    {
+                        "edition": edition,
+                        "scope": scope,
+                        "orientation": orientation,
+                        "type_ids": type_ids,
+                        "restriction_ids": frozenset(tag.id for tag in restrictions),
+                        "restriction_values": restriction_values(restrictions),
+                    }
                 )
+                competitions[competition.key] = competition
 
         # Different restriction combinations often have exactly the same entrants.
         # Reuse the proof and immutable evidence within this edition/version snapshot.
         analyzed: dict[tuple[int, ...], tuple[DoorRegionResult, tuple[RangeSource, ...]]] = {}
-        for competition in sorted(competitions, key=lambda c: c.key):
+        for key in sorted(competitions):
+            competition = competitions[key]
             values = {tag: (op, value) for tag, op, value in competition.restriction_values}
             entrants = tuple(
                 source

@@ -7,11 +7,14 @@ from datetime import datetime
 from typing import Protocol, Self
 
 from pydantic import model_validator
+from pydantic_core import PydanticCustomError
 
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.live import DoorRecordCategory
 from squid.core.records.domain import CandidateGap, RecordCriterion, VersionScope
 from squid.core.records.domain.opening_regions import DoorRegionResult
+
+_INVALID_VALUE = "invalid_value"
 
 
 class DoorCompetition(DoorRecordCategory):
@@ -24,7 +27,7 @@ class DoorCompetition(DoorRecordCategory):
     def scoped_version(self) -> Self:
         if self.version_id is not None:
             msg = "A competition follows its version scope. Set the version on the snapshot."
-            raise ValueError(msg)
+            raise PydanticCustomError(_INVALID_VALUE, msg)
         return self
 
     @property

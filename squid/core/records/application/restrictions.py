@@ -1,7 +1,7 @@
 """Restriction subsets and value thresholds shared by point and regional competitions."""
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from itertools import combinations, product
@@ -133,7 +133,7 @@ def _coerce_category_value(tag: CandidateTag, value: str) -> Decimal | str | boo
 def matching_restrictions(
     tags: dict[int, CandidateTag],
     ids: Iterable[int],
-    values: dict[int, tuple[str, str]],
+    values: Mapping[int, tuple[str, str]],
 ) -> tuple[CandidateTag, ...] | None:
     """Select the requested restrictions at their category thresholds, if the build qualifies."""
     selected: list[CandidateTag] = []

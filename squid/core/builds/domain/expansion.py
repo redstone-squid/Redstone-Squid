@@ -78,7 +78,7 @@ class ExpansionBuildDimensions(ExpansionFact):
     def require_axis(self) -> Self:
         if self.width is None and self.height is None and self.depth is None:
             msg = "State at least one physical dimension."
-            raise ValueError(msg)
+            raise PydanticCustomError(_INVALID_VALUE, msg)
         return self
 
 
