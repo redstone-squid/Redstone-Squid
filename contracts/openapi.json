@@ -41004,8 +41004,6 @@
               "type": "integer"
             },
             "type": "array",
-            "maxItems": 64,
-            "uniqueItems": true,
             "default": []
           },
           "restriction_ids": {

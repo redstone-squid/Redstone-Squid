@@ -84,11 +84,7 @@ class DoorPointResult:
                 is not None
             ):
                 matches.append(source)
-        point = DoorRecordLookup(
-            **competition.model_dump(exclude={"scope", "version_id"}),
-            opening=query.opening,
-            version_id=version_id,
-        )
+        point = DoorRecordLookup(opening=query.opening, criterion=competition.criterion, version_id=version_id)
         evaluation = evaluate_door_record(point, matches, evaluated_at=at)
         if evaluation.resolution:
             status = PointRecordStatus.RANKED

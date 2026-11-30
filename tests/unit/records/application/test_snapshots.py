@@ -11,6 +11,7 @@ from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, RecordTagRole, TimingVariant
 from squid.core.records.domain.resolution import resolve_record
+from tests.unit.records.application.test_live import family
 
 
 def test_captured_inputs_preserve_tag_types_and_compute_deterministically() -> None:
@@ -143,3 +144,29 @@ def test_fixed_publication_preserves_the_existing_rank_for_every_door_criterion(
         assert record.resolution == expected
         point = DoorPointQuery(opening=opening, competition=DoorCompetition(criterion=record.criterion))
         assert DoorPointResult.evaluate(point, None, candidates, snapshot.captured_at).evaluation.resolution == expected
+
+
+def test_discovery_and_lookup_preserve_stored_text_thresholds() -> None:
+    source = family()
+    text = "long restriction value " * 8
+    tag = CandidateTag(
+        5, RecordTagRole.RESTRICTION, "Material", value_type="text", assigned_value=text, record_operator="exact"
+    )
+    source = replace(source, door=DoorCategory((), (), "variable", ("Regular",), "Door"), restrictions=(tag,))
+    snapshot = RecordSnapshot(
+        rules_revision_id=1,
+        kind=BuildKind.DOOR,
+        version_ids=(None,),
+        requested=(),
+        captured_at=datetime.now(UTC),
+        full=True,
+        sources=(source,),
+    )
+    batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot)
+    assert batch.door_competitions is not None
+    restricted = next(row for row in batch.door_competitions if row.competition.restriction_ids)
+    assert restricted.competition.restriction_values == ((5, "exact", text),)
+    query = DoorPointQuery(opening=(6, 3, 1), competition=restricted.competition)
+    assert DoorPointResult.evaluate(query, None, (source,), snapshot.captured_at).evaluation.resolution.holder_ids == (
+        2,
+    )

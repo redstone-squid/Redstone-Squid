@@ -4,13 +4,13 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol, Self
+from typing import Annotated, Literal, Protocol, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.application.live import DoorRecordCategory
+from squid.core.records.application.live import DoorRecordCategory, LookupTagId
 from squid.core.records.domain import CandidateGap, RecordCriterion, VersionScope
 from squid.core.records.domain.opening_regions import DoorRegionResult
 
@@ -20,6 +20,12 @@ _INVALID_VALUE = "invalid_value"
 class DoorCompetition(DoorRecordCategory):
     """Category and criterion shared by every point in a regional competition."""
 
+    # These identities also come from approved builds. Persisted pattern sets and
+    # text-valued tags can exceed the legacy width-range form's input limits.
+    type_ids: frozenset[LookupTagId] = frozenset()
+    restriction_values: Annotated[
+        tuple[tuple[LookupTagId, Literal["exact", "at_most", "at_least"], str], ...], Field(max_length=64)
+    ] = ()
     scope: VersionScope = VersionScope.ALL_TIME
     criterion: RecordCriterion = RecordCriterion.SMALLEST
 
