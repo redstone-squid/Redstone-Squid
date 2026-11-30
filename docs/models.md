@@ -106,3 +106,10 @@ reads the active result. Pagination uses the calculation's `result_id`.
 Records keep two timelines. Holder history (`title_holder_history`) replays today's catalogue by completion date and is
 rewritten on every publication. The ledger (`title_ledger`) is append-only and keeps what Squid actually published:
 the holders and measurements, the definition they were published under, and retirements.
+
+At each concrete door opening or extender length, the Speed-Size Frontier records the fastest configuration for
+each volume budget. Each improvement adds a point. Branches of an expandable family compete only at openings
+they support, and distinct branches can earn different points. Completion evidence assigns credit within a
+point. A later exact match is tied. The result retains measured competitors so publication can distinguish
+an improved performance from one promoted after a withdrawal. The first full frontier publication for each
+build kind seeds follower notifications silently.

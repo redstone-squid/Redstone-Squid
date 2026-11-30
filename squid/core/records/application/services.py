@@ -18,6 +18,7 @@ from squid.core.records.application.affected import ScopeCategories, Threshold
 from squid.core.records.application.competition import compute_door_competitions
 from squid.core.records.application.door_categories import door_category_lookup, family_at_category
 from squid.core.records.application.expansion_regions import DoorRangeQuery
+from squid.core.records.application.frontier import compute_frontier_record
 from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
 from squid.core.records.application.live import (
     LiveDoorRecord,
@@ -379,7 +380,7 @@ class RecordComputationService:
                     )
                 )
                 resolution = evaluation.resolution
-                if families:
+                if families or criterion is RecordCriterion.FRONTIER:
                     evidence = DoorRecordEvidence(
                         evaluation=evaluation,
                         sources=tuple(
@@ -388,8 +389,17 @@ class RecordComputationService:
                             if s.expansion is not None
                         ),
                     )
-            else:
+            elif criterion is not RecordCriterion.FRONTIER:
                 resolution = _resolve_record(criterion, kind, category.candidates)
+            if criterion is RecordCriterion.FRONTIER:
+                if kind is BuildKind.DOOR and evidence is None:
+                    continue
+                record = compute_frontier_record(
+                    category, scope, version_id, self._formatter, evidence, _timing_methods(kind)
+                )
+                if record.resolution or include_empty:
+                    records.append(record)
+                continue
             if not resolution and not include_empty:
                 continue
             if evidence is not None:
@@ -948,6 +958,7 @@ def _base_titles(kind: BuildKind) -> tuple[RecordCriterion, ...]:
         RecordCriterion.SMALLEST,
         RecordCriterion.FASTEST_SMALLEST,
         RecordCriterion.SMALLEST_FASTEST,
+        RecordCriterion.FRONTIER,
     )
     if kind is BuildKind.DOOR:
         return (RecordCriterion.FIRST, *shared)

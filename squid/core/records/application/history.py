@@ -8,6 +8,7 @@ from itertools import groupby
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.models import HolderHistoryEntry
 from squid.core.records.domain.door_evidence import LiveDoorRecord
+from squid.core.records.domain.frontier import FrontierPeriod, reconstruct_frontier_history
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, Candidate, RecordCriterion
 from squid.core.records.domain.resolution import resolve_record
 
@@ -76,6 +77,7 @@ class DoorHolderPeriod(HolderHistoryEntry):
 class DoorHolderHistory:
     periods: tuple[DoorHolderPeriod, ...]
     complete: bool
+    frontier_periods: tuple[FrontierPeriod, ...] = ()
 
     @classmethod
     def reconstruct(cls, record: LiveDoorRecord) -> DoorHolderHistory:
@@ -84,6 +86,9 @@ class DoorHolderHistory:
         complete = all(c.completion_at is not None for c in supported) and not any(
             c.membership is PointStatus.UNRESOLVED for c in record.configurations
         )
+        if record.criterion is RecordCriterion.FRONTIER:
+            frontier = reconstruct_frontier_history((c.as_candidate() for c in supported), DOOR_TIMING_METHODS)
+            return cls((), complete, tuple(p.by_build(lambda i: record.configurations[i].build_id) for p in frontier))
         periods: list[DoorHolderPeriod] = []
         for entry in reconstruct_history(record.criterion, DOOR_TIMING_METHODS, [c.as_candidate() for c in supported]):
             holders = tuple(sorted({record.configurations[i].build_id for i in entry.build_ids}))

@@ -83,7 +83,7 @@ class TitleToken:
         key = _key(self.value)
         if self.section is TitleSection.CRITERION:
             for criterion, label in RECORD_CRITERIA.items():
-                if criterion.value.replace("_", " ") == key:
+                if _key(criterion_term(criterion)) == key:
                     return label.resolve()
         if self.section in {TitleSection.FIXED_NOUN, TitleSection.ORIENTATION}:
             kind = "extender" if key == "piston extender" else key
@@ -141,7 +141,7 @@ class CatalogueName:
 
 def criterion_term(criterion: str) -> str:
     """The term a record's criterion puts before its category's title, such as `Fastest Smallest`."""
-    return criterion.replace("_", " ").title()
+    return "Speed-Size Frontier" if criterion == "frontier" else criterion.replace("_", " ").title()
 
 
 _TAG_SECTIONS = {

@@ -24,7 +24,7 @@ from squid.core.records.application.live import DoorOpeningCoordinates, DoorReco
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.ports import RecordUnitOfWork
 from squid.core.records.application.restrictions import matching_restrictions
-from squid.core.records.domain import BuildKind, RecordFact, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, VersionScope
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.unit_of_work import UnitOfWorkFactory
 
@@ -100,7 +100,10 @@ class DoorPointResult:
             and (
                 (primary is RecordFact.FIXED_VOLUME and c.volume is None)
                 or (primary is RecordFact.COMPLETION_AT and c.completion_at is None)
-                or (primary is RecordFact.OPENING and not any(v[0] is not None for v in c.timing_variants))
+                or (
+                    (primary is RecordFact.OPENING or competition.criterion is RecordCriterion.FRONTIER)
+                    and not any(v[0] is not None for v in c.timing_variants)
+                )
             )
         )
         unresolved = tuple(c.id for c in evaluation.configurations if c.membership is PointStatus.UNRESOLVED)

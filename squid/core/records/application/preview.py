@@ -16,6 +16,7 @@ from squid.core.records.application.metrics import snapshot_values
 from squid.core.records.application.models import CandidateBuild, ComputedRecordResult
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact, VersionScope
+from squid.core.records.domain.frontier import FrontierPoint
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 if TYPE_CHECKING:
@@ -63,6 +64,9 @@ class PreviewRecord:
     outcome: Literal["holds", "shares", "ties_later", "loses", "undecided"]
     missing: tuple[PreviewGap, ...]
     current_holders: tuple[PreviewHolder, ...]
+    frontier_gained: tuple[FrontierPoint, ...] = ()
+    frontier_matched: tuple[FrontierPoint, ...] = ()
+    frontier_displaced: tuple[FrontierPoint, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -122,10 +126,28 @@ def preview_record(
             omitted.append(primary_time)
     relevant = tuple(dict.fromkeys((*relevant, *(CandidateGap(build_id, field) for field in omitted))))
     outcome: Literal["holds", "shares", "ties_later", "loses", "undecided"]
+    before = existing.frontier.points if existing and existing.frontier else ()
+    after = proposed.frontier.points if proposed.frontier else ()
+    old = {(p.volume, p.timings) for p in before}
+    current = {(p.volume, p.timings) for p in after}
+    gained = tuple(p for p in after if build_id in p.holder_ids and (p.volume, p.timings) not in old)
+    matched = tuple(p for p in after if build_id in (*p.holder_ids, *p.tied_ids) and (p.volume, p.timings) in old)
+    displaced = tuple(p for p in before if (p.volume, p.timings) not in current)
+    if proposed.frontier is not None and build_id not in {e.build_id for e in proposed.frontier_candidates}:
+        if mine.get("volume") is None:
+            omitted.append(RecordFact.FIXED_VOLUME)
+        if timing_key not in mine:
+            omitted.append(primary_time)
+        relevant = tuple(dict.fromkeys((*relevant, *(CandidateGap(build_id, field) for field in omitted))))
     if relevant:
         outcome = "undecided"
     elif build_id in resolution.holder_ids:
-        outcome = "shares" if len(resolution.holder_ids) > 1 else "holds"
+        shares = (
+            any(build_id in p.holder_ids and len(p.holder_ids) > 1 for p in after)
+            if after
+            else len(resolution.holder_ids) > 1
+        )
+        outcome = "shares" if shares else "holds"
     elif build_id in resolution.tied_ids:
         outcome = "ties_later"
     else:
@@ -161,6 +183,9 @@ def preview_record(
             for gap in relevant
         ),
         tuple(holders),
+        gained,
+        matched,
+        displaced,
     )
 
 

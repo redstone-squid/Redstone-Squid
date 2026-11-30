@@ -9,6 +9,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, PointStatus
 from squid.core.records.domain import Candidate, RecordCriterion, RecordResolution, TimingVariant
+from squid.core.records.domain.frontier import FrontierResolution
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +59,7 @@ class LiveDoorRecord:
     resolution: RecordResolution
     holder_configuration_ids: tuple[int, ...]
     configurations: tuple[LiveDoorConfiguration, ...]
+    frontier_configurations: FrontierResolution | None = None
 
 
 class DoorExpansionSource(BaseModel):

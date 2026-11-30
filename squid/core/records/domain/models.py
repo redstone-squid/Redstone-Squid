@@ -18,6 +18,7 @@ class RecordCriterion(StrEnum):
     SMALLEST = "smallest"
     FASTEST_SMALLEST = "fastest_smallest"
     SMALLEST_FASTEST = "smallest_fastest"
+    FRONTIER = "frontier"
 
     def comparison_fields(self, kind: BuildKind) -> tuple[RecordFact, ...]:
         """Return the criterion's comparisons from primary metric to final tiebreaker."""
@@ -25,6 +26,7 @@ class RecordCriterion(StrEnum):
         timing = tuple(RecordFact(method) for method in methods)
         volume = (RecordFact.FIXED_VOLUME,)
         metrics = {
+            RecordCriterion.FRONTIER: volume + timing,
             RecordCriterion.FIRST: (),
             RecordCriterion.FASTEST: timing,
             RecordCriterion.SMALLEST: volume,

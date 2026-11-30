@@ -17,6 +17,7 @@ RECORD_CRITERIA: Mapping[RecordCriterion, Text] = {
     RecordCriterion.FASTEST: tr(t"vocabulary-criterion-fastest = Fastest"),
     RecordCriterion.SMALLEST: tr(t"vocabulary-criterion-smallest = Smallest"),
     RecordCriterion.FASTEST_SMALLEST: tr(t"vocabulary-criterion-fastest-smallest = Fastest Smallest"),
+    RecordCriterion.FRONTIER: tr(t"vocabulary-criterion-frontier = Speed-Size Frontier"),
     RecordCriterion.SMALLEST_FASTEST: tr(t"vocabulary-criterion-smallest-fastest = Smallest Fastest"),
 }
 

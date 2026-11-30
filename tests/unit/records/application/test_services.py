@@ -412,6 +412,30 @@ async def test_preview_uses_publication_precedence(volume: int, day: int | None,
         assert any(gap.fields == ("completion",) for gap in row.missing)
 
 
+async def test_preview_identifies_two_displaced_interior_points() -> None:
+    sources = tuple(
+        _door(i, volume=v, opening=t, restrictions=())
+        for i, (v, t) in enumerate(((80, 12), (90, 9), (120, 8), (160, 6)), 1)
+    )
+    proposed = _door(5, volume=85, opening=8, restrictions=())
+    service = RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(sources), FakeRuns()))
+    snapshot = RecordSnapshot(
+        rules_revision_id=1,
+        kind=BuildKind.DOOR,
+        version_ids=(None,),
+        sources=sources,
+        requested=(),
+        captured_at=datetime.now(UTC),
+    )
+    rows = await service.preview(snapshot, proposed, {})
+    row = next(row for row in rows if row.criterion is RecordCriterion.FRONTIER)
+    assert row.outcome == "holds"
+    assert [point.volume for point in row.frontier_gained] == [85]
+    assert [point.volume for point in row.frontier_displaced] == [90, 120]
+    endpoints = {RecordCriterion.FASTEST_SMALLEST, RecordCriterion.SMALLEST_FASTEST}
+    assert all(r.outcome == "loses" for r in rows if r.criterion in endpoints)
+
+
 async def test_rebuild_computes_eager_subsets_and_all_door_base_titles() -> None:
     flush = CandidateTag(id=1, kind=RecordTagRole.RESTRICTION, name="Flush", restriction_type="wiring-placement")
     observerless = CandidateTag(id=2, kind=RecordTagRole.RESTRICTION, name="Observerless", restriction_type="component")
@@ -427,7 +451,7 @@ async def test_rebuild_computes_eager_subsets_and_all_door_base_titles() -> None
     summary = await service.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
 
     assert summary.run_ids == (1,)
-    assert summary.records == 20
+    assert summary.records == 24
     batch = runs.batches[0]
     shared = [record for record in batch.records if record.category.identity.restriction_ids == (1,)]
     first = next(record for record in shared if record.criterion is RecordCriterion.FIRST)
@@ -1112,7 +1136,7 @@ async def test_ordinary_records_evaluate_families_and_keep_the_source_evidence()
     runs = FakeRuns()
     service = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
     await service.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
-    assert len(runs.batches[0].records) == 5
+    assert len(runs.batches[0].records) == len(RecordCriterion)
     for record in runs.batches[0].records:
         assert record.door_evidence is not None
         assert record.door_evidence.sources[0].expansion == family.expansion
@@ -1123,6 +1147,9 @@ async def test_ordinary_records_evaluate_families_and_keep_the_source_evidence()
         assert configuration.completion_at is None
         assert record.resolution.holder_ids == ((1,) if record.criterion is RecordCriterion.FIRST else (2,))
         assert not record.history_complete
+        if record.criterion is RecordCriterion.FRONTIER:
+            assert [period.holder_ids for period in record.frontier_history] == [(1,)]
+            continue
         assert [period.build_ids for period in record.history] == [(1,)]
         assert record.history[0].held_from == fixed.candidate.completion_at
 

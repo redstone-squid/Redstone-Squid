@@ -24,6 +24,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration, LiveDoorRecord
+from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
 from squid.core.versions.domain import Edition
@@ -176,14 +177,21 @@ def resolve_door_configurations(
         if configuration.membership is PointStatus.SUPPORTED
     )
     methods = tuple(method.value for method in DOOR_TIMING_METHODS)
-    result = resolve_record(request.criterion, eligible, methods)
+    frontier = resolve_frontier(eligible, methods) if request.criterion is RecordCriterion.FRONTIER else None
+    result = frontier.as_record() if frontier is not None else resolve_record(request.criterion, eligible, methods)
 
+    build_result = (
+        frontier.by_build(lambda i: configurations[i].build_id).as_record()
+        if frontier is not None
+        else result.by_build(lambda i: configurations[i].build_id)
+    )
     return LiveDoorRecord(
         request.opening,
         request.criterion,
         request.version_id,
         evaluated_at,
-        result.by_build(lambda id: configurations[id].build_id),
+        build_result,
         result.holder_ids,
         tuple(configurations),
+        frontier,
     )

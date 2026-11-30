@@ -26,6 +26,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
+from squid.core.records.domain.frontier import FrontierPeriod, FrontierResolution
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
 from squid.core.versions.domain import Edition
 
@@ -121,6 +122,18 @@ class CategoryCandidates:
 
 
 @dataclass(frozen=True, slots=True)
+class FrontierEntrant:
+    """A measured configuration, including performances below the current frontier."""
+
+    build_id: int
+    volume: int
+    timings: tuple[int | None, ...]
+    branch_index: int | None
+    parameters: tuple[tuple[str, int], ...]
+    completion_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class ComputedRecordResult:
     """One record definition and its calculated outcome."""
 
@@ -133,6 +146,10 @@ class ComputedRecordResult:
     history: tuple[HolderHistoryEntry, ...] = ()
     history_complete: bool = True
     door_evidence: DoorRecordEvidence | None = None
+    frontier: FrontierResolution | None = None
+    frontier_configurations: FrontierResolution | None = None
+    frontier_history: tuple[FrontierPeriod, ...] = ()
+    frontier_candidates: tuple[FrontierEntrant, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -319,6 +336,9 @@ class PublishedRecordResult:
     refresh_pending: bool = field(default=False, kw_only=True)
     version_id: int | None = field(default=None, kw_only=True)
     door_evidence: DoorRecordEvidence | None = field(default=None, kw_only=True)
+    frontier: FrontierResolution | None = field(default=None, kw_only=True)
+    frontier_history: tuple[FrontierPeriod, ...] = field(default=(), kw_only=True)
+    frontier_configurations: FrontierResolution | None = field(default=None, kw_only=True)
     retired_at: datetime | None = field(default=None, kw_only=True)
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict, kw_only=True)
     holder_since: datetime | None = field(default=None, kw_only=True)
@@ -491,6 +511,8 @@ class RecordLedgerState:
     build_ids: tuple[int, ...]
     inline_name: str
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
+    frontier: FrontierResolution | None = None
+    frontier_candidates: tuple[FrontierEntrant, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

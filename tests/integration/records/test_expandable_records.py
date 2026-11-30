@@ -67,7 +67,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
     async with factory() as uow:
         listing = (await uow.records.list_published_records(page_size=20)).items
-        assert len(listing) == 5
+        assert len(listing) == len(RecordCriterion)
         assert all(r.door_evidence is None for r in listing)
         assert all("6x3" in r.catalogue_name.formal.first_line for r in listing)
         smallest = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)

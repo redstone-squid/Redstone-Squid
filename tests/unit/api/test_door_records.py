@@ -72,7 +72,7 @@ def test_exact_lookup_without_a_record_id_and_strict_3d_coordinates(criterion: R
         assert response.status_code == 200
         assert response.json()["evaluation"]["opening"] == [5, 7, 2]
         assert response.json()["status"] == "no_matching_configuration"
-        assert response.json()["history"] == {"periods": [], "complete": True}
+        assert response.json()["history"] == {"periods": [], "complete": True, "frontier_periods": []}
         reader.lookup.assert_awaited_once_with(query, context=ANONYMOUS.context())
         assert client.post(f"{path}/history", json=body).json() == []
         reader.history.assert_awaited_once_with(query, context=ANONYMOUS.context())
