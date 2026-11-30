@@ -100,7 +100,7 @@ BEGIN
             lower(btrim(b.version_spec)) = lower(target_edition)
             OR (
                 nullif(btrim(b.version_spec), '') IS NULL AND target_edition = 'Java'
-                AND b.extra_info -> 'source_submission' ->> 'origin' IN ('paper', 'fabric')
+                AND b.extra_info -> 'source_submission' ->> 'origin' IN ('discord', 'paper', 'fabric')
             )
         )
           AND NOT EXISTS (SELECT 1 FROM public.build_versions WHERE build_id = b.id)

@@ -92,7 +92,8 @@ release marked as breaking stops inheritance until another release has positive 
 
 Release dates use `versions.released_at`. The Java migration matches stable releases from Mojang's launcher catalog.
 After entering verified dates for an edition, run `SELECT public.backfill_build_compatibility('Bedrock');` with the
-appropriate edition. It only fills builds with a reliable submission time, a known edition, and no existing evidence.
+appropriate edition. It only fills builds with a reliable submission time, a known edition, and no existing evidence. A blank version field on a
+Discord, Paper, or Fabric submission counts as Java for this inference.
 
 A `Record` combines a criterion, build kind, version scope, and record category. The criteria are First,
 Fastest, Smallest, Fastest Smallest, and Smallest Fastest. Its integer `record_id` survives recomputation and rules
