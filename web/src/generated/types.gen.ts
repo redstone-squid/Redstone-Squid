@@ -1008,9 +1008,9 @@ export type DoorDetection = {
 export type DoorExpansion = {
     schema_version?: 1;
     raw_description?: string | null;
-    parameters?: Array<ExpansionParameter | unknown>;
-    branches?: Array<ExpansionBranch | unknown>;
-    evidence?: Array<ExpansionEvidence | unknown>;
+    parameters?: Array<ExpansionParameter>;
+    branches?: Array<ExpansionBranch>;
+    evidence?: Array<ExpansionEvidence>;
 };
 
 /**

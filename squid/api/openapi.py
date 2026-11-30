@@ -25,6 +25,7 @@ from squid.api.pagination import ListResponse
 from squid.api.v1.schemas.settings import RuntimeSettingsDetail, RuntimeSettingsPatch
 from squid.api.v1.schemas.submissions import StoredDraftResponse
 from squid.api.validation import ValidationContext
+from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.errors import JSONValue
 from squid.core.submissions.domain import (
     DRAFT_CHANGE_KEY_MAX_LENGTH,
@@ -137,6 +138,12 @@ def _postprocess(document: dict[str, Any]) -> None:
     schemas["ValidationProblemDetail"] = validation_problem
     schemas["ValidationContext"] = context
     schemas["FieldErrorCode"] = TypeAdapter(FieldErrorCode).json_schema()
+    # Litestar emits the ellipsis in tuple[T, ...] as a second, unconstrained
+    # item type. Publish the actual element types of the expansion collections.
+    expansion = DoorExpansion.model_json_schema(ref_template="#/components/schemas/{model}")
+    for name, prop in expansion["properties"].items():
+        if "items" in prop:
+            schemas["DoorExpansion"]["properties"][name]["items"] = prop["items"]
     for model in _EXTENDED_MODELS:
         rendered = schemas[model.__name__]["properties"]
         for name, prop in model.model_json_schema()["properties"].items():

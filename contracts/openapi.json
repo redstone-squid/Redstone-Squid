@@ -40481,12 +40481,7 @@
           },
           "parameters": {
             "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/ExpansionParameter"
-                },
-                {}
-              ]
+              "$ref": "#/components/schemas/ExpansionParameter"
             },
             "type": "array",
             "maxItems": 16,
@@ -40494,12 +40489,7 @@
           },
           "branches": {
             "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/ExpansionBranch"
-                },
-                {}
-              ]
+              "$ref": "#/components/schemas/ExpansionBranch"
             },
             "type": "array",
             "maxItems": 64,
@@ -40507,12 +40497,7 @@
           },
           "evidence": {
             "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/ExpansionEvidence"
-                },
-                {}
-              ]
+              "$ref": "#/components/schemas/ExpansionEvidence"
             },
             "type": "array",
             "maxItems": 64,
