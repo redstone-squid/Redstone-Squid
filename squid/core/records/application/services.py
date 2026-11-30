@@ -389,7 +389,7 @@ class RecordComputationService:
                         ),
                     )
             if criterion is RecordCriterion.FRONTIER:
-                if kind is BuildKind.DOOR and evidence is None:
+                if not category.dimensions or (kind is BuildKind.DOOR and evidence is None):
                     continue
                 record = compute_frontier_record(
                     category, scope, version_id, self._formatter, evidence, _timing_methods(kind)

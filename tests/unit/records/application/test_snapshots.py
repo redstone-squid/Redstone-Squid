@@ -8,7 +8,7 @@ from squid.core.records.application.door_queries import DoorPointQuery, DoorPoin
 from squid.core.records.application.models import CandidateBuild, CandidateTag
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.application.snapshots import RecordSnapshot
-from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
+from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory, RecordCriterion
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, RecordTagRole, TimingVariant
 from squid.core.records.domain.resolution import resolve_record
 from tests.unit.records.application.test_live import family
@@ -170,3 +170,34 @@ def test_discovery_and_lookup_preserve_stored_text_thresholds() -> None:
     assert DoorPointResult.evaluate(query, None, (source,), snapshot.captured_at).evaluation.resolution.holder_ids == (
         2,
     )
+
+
+def test_extender_frontier_compares_retraction_at_a_known_length() -> None:
+    sources = tuple(
+        CandidateBuild(
+            BuildKind.EXTENDER,
+            Candidate(i, fixed_volume=volume, timing_variants=(TimingVariant((ticks, 4, 2, 1)),)),
+            frozenset(),
+            (),
+            (),
+            extender=ExtenderCategory((), "Horizontal", length, ()),
+        )
+        for i, length, volume, ticks in ((1, 3, 10, 5), (2, 3, 14, 3), (3, None, 1, 1))
+    )
+    batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(
+        RecordSnapshot(
+            rules_revision_id=1,
+            kind=BuildKind.EXTENDER,
+            version_ids=(None,),
+            sources=sources,
+            captured_at=datetime.now(UTC),
+            requested=(),
+            full=True,
+        )
+    )
+    (record,) = (r for r in batch.records if r.criterion is RecordCriterion.FRONTIER)
+    assert record.frontier is not None
+    assert [(p.volume, p.timings, p.holder_ids) for p in record.frontier.points] == [
+        (10, (5, 4, 2, 1), (1,)),
+        (14, (3, 4, 2, 1), (2,)),
+    ]
