@@ -45,6 +45,7 @@ from squid.core.permissions.infrastructure.repository import (
 from squid.core.persistence.catalogue_reports import CatalogueReportRepository
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.posts.infrastructure.repository import PostRepository
+from squid.core.records.infrastructure.competition_publications import PostgresDoorCompetitions
 from squid.core.records.infrastructure.preview import PostgresPreviewReader
 from squid.core.records.infrastructure.range_publications import PostgresRangePublicationRepository
 from squid.core.records.infrastructure.repository import PostgresRecordRepository
@@ -261,6 +262,10 @@ class SqlAlchemyUnitOfWork:
     def records(self) -> PostgresRecordRepository:
         self._active_session()
         return self._records
+
+    @property
+    def record_competitions(self) -> PostgresDoorCompetitions:
+        return self.records.competitions
 
     @property
     def record_previews(self) -> PostgresPreviewReader:

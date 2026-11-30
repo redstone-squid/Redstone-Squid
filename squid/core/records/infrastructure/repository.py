@@ -44,6 +44,7 @@ from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
+from squid.core.records.application.history import DoorHolderPeriod
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.models import (
@@ -93,6 +94,7 @@ from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.infrastructure.catalogue_order import category_order_key
+from squid.core.records.infrastructure.competition_publications import PostgresDoorCompetitions
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from squid.core.records.models import (
     ComputationRun,
@@ -123,7 +125,7 @@ from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
-CALCULATOR_VERSION = "11"
+CALCULATOR_VERSION = "12"
 FORMATTER_VERSION = "4"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
@@ -181,6 +183,7 @@ class PostgresRecordRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
         self._recompute_queue = ClaimedRowQueue(RECORD_RECOMPUTE_QUEUE_SPEC)
+        self.competitions = PostgresDoorCompetitions(session)
 
     async def begin_computation(self) -> None:
         await self._session().execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
@@ -356,6 +359,7 @@ class PostgresRecordRepository:
                 memberships[build_id].add((version_id, key))
         return PriorPublication(
             live=frozenset((version_id, key) for version_id, key in live),
+            door_competitions=await self.competitions.registered() if kind is BuildKind.DOOR else (),
             memberships={build_id: frozenset(categories) for build_id, categories in memberships.items()},
         )
 
@@ -567,6 +571,10 @@ class PostgresRecordRepository:
         session.add_all(ledger)
         await session.flush()
         await self._publish_categories(session, batch.kind, updated_categories)
+        if batch.door_competitions is not None and batch.input_generation == await self.input_generation(
+            BuildKind.DOOR
+        ):
+            await self.competitions.publish(run, batch.door_competitions, now)
         if changes:
             await publish_domain_event(
                 session, RecordRunPublished(run.id, batch.kind.value, tuple(changes), baseline=baseline)
@@ -717,7 +725,11 @@ class PostgresRecordRepository:
                     predecessor_id=None,
                     held_from=Instant(period.held_from),
                     held_until=Instant(period.held_until) if period.held_until is not None else None,
-                    metric_snapshot=metric_snapshot(computed, candidates_by_id[build_id]),
+                    metric_snapshot=metric_snapshot(
+                        computed,
+                        candidates_by_id[build_id],
+                        configuration_ids=period.configuration_ids if isinstance(period, DoorHolderPeriod) else None,
+                    ),
                 )
                 session.add(history)
                 chain.append(history)

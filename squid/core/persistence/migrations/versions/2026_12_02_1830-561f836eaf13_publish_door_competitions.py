@@ -27,12 +27,15 @@ def upgrade() -> None:
         sa.Column(
             "published_run_id", sa.BigInteger(), sa.ForeignKey("record_computation_runs.id", ondelete="RESTRICT")
         ),
+        sa.Column("latest_fingerprint", sa.Text()),
         sa.Column("published_fingerprint", sa.Text()),
+        comment="The latest check and publication for one size-independent door competition.",
     )
     op.create_table(
         "door_competition_snapshots",
         sa.Column("digest", sa.Text(), primary_key=True),
         sa.Column("document", JSONB(), nullable=False),
+        comment="Content-addressed arithmetic inputs shared by competition publications.",
     )
     op.create_table(
         "door_competition_attempts",
@@ -66,7 +69,16 @@ def upgrade() -> None:
             "NOT published OR retired OR (result->>'status' = 'exact') IS TRUE",
             name="door_competition_attempts_published_check",
         ),
+        comment="Immutable regional result or failure for one competition in a computation run.",
     )
+
+    op.execute("""
+        INSERT INTO public.record_recompute_queue (scope_key, build_kind, target, reasons)
+        SELECT 'door', 'door', 'kind', '["door_competitions"]'::jsonb
+        WHERE EXISTS (SELECT 1 FROM public.doors WHERE expansion IS NOT NULL)
+        ON CONFLICT (scope_key) DO UPDATE SET
+            available_at = now(), claimed_at = NULL, claim_token = NULL, attempts = 0, last_error = NULL
+    """)
 
 
 def downgrade() -> None:

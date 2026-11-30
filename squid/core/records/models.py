@@ -811,6 +811,7 @@ class DoorRecordCompetition(Base, kw_only=True):
     checked_at: Mapped[Instant] = mapped_column(InstantUTC())
     latest_run_id: Mapped[int] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
     published_run_id: Mapped[int | None] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
+    latest_fingerprint: Mapped[str | None] = mapped_column(Text)
     published_fingerprint: Mapped[str | None] = mapped_column(Text)
 
 
