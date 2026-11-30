@@ -157,3 +157,8 @@ def test_physical_depth_is_independent_of_opening_depth(
     for candidate in (source.candidate, extension.candidate):
         assert candidate.fixed_volume == volume
         assert candidate.minimum_volume == minimum
+
+
+def test_server_name_does_not_qualify_a_build_for_an_edition() -> None:
+    door = DoorBuild(id=1, orientation="Door", door_width=2, door_height=2, version_spec="server:bedrock-lab:Java 1.21")
+    assert door_candidate(door, (), bedrock=frozenset()).editions == {"Java"}

@@ -36,6 +36,7 @@ from sqlalchemy.orm import aliased, defer, selectinload
 from whenever import Instant
 
 from squid.core.builds.domain import ANY_DOOR_OPENING, BuildStatus
+from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.builds.models import DoorBuild, ExtenderBuild
 from squid.core.errors import ServiceUnavailableError
@@ -1660,10 +1661,11 @@ class PostgresRecordRepository:
 
 def _editions(build: DoorBuild | ExtenderBuild, bedrock: frozenset[int]) -> frozenset[Edition]:
     versions = {row.version_id for row in build.compatible_versions}
+    release = CompatibilityChoice.parse(build.version_spec or "").version.lower()
     editions: set[Edition] = set()
-    if versions & bedrock or "bedrock" in (build.version_spec or "").lower():
+    if versions & bedrock or "bedrock" in release:
         editions.add("Bedrock")
-    if versions - bedrock or "java" in (build.version_spec or "").lower() or not editions:
+    if versions - bedrock or "java" in release or not editions:
         editions.add("Java")
     return frozenset(editions)
 
