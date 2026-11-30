@@ -1228,7 +1228,15 @@ fn edit_draft_interactively(
         }
         let option_set = if let Some(source) = field.option_source.as_deref() {
             let response = session.request(|client, token| {
-                SubmissionApi::new(client).form_options(source, &draft.category, Some(token))
+                SubmissionApi::new(client).form_options(
+                    source,
+                    &draft.category,
+                    draft
+                        .answers
+                        .get("version_compatibility")
+                        .and_then(|v| v.as_str()),
+                    Some(token),
+                )
             })?;
             validate_option_set(&response.data, source, &draft.category)?;
             Some(response.data)

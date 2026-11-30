@@ -35,9 +35,10 @@ from squid.core.actors import Actor
 from squid.core.builds.application import BuildEditPatch, BuildService
 from squid.core.builds.application.edits import BUILD_EDIT, build_target, patch_values
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.domain.expansion import DoorExpansion
-from squid.core.builds.errors import BuildEditValidationError
+from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.models import Build, DoorBuild
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import RevisionConflictError
@@ -111,6 +112,7 @@ class BuildEditWorkspace(sl.Reactive):
     def reset(self, build: Build) -> None:
         """Discard edits and their history, and start again from `build` as saved."""
         self.can_nominate_accounts = build.submission_status is BuildStatus.PENDING
+        self.reported_versions = build.reported_versions
         self.saved = answers_from_build(build, self.option_sets)
         self.saved_expansion = build.expansion if isinstance(build, DoorBuild) else None
         self.expansion = self.saved_expansion
@@ -124,6 +126,10 @@ class BuildEditWorkspace(sl.Reactive):
     @property
     def origin(self) -> SubmissionOrigin:
         return SubmissionOrigin.DISCORD
+
+    @property
+    def editions(self) -> BuildEditions:
+        return BuildEditions.from_answers(self.answers, self.reported_versions)
 
     @property
     def answers(self) -> dict[str, JSONValue]:
@@ -560,11 +566,19 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         current = ws.stored_answers.get("patterns")
         patterns = current if isinstance(current, list) else []
         match = event.value
+        if not ws.editions.allows(match.edition):
+            await event.notice(
+                tr(t"build-edit-pattern-edition = This pattern does not apply to the selected Minecraft edition.")
+            )
+            return
         if match.value in patterns:
             return
         options = ws.option_sets.get("approved_patterns", ())
         if all(option.value != match.value for option in options):
-            ws.option_sets = {**ws.option_sets, "approved_patterns": (*options, ChoiceOption(match.value, match.label))}
+            ws.option_sets = {
+                **ws.option_sets,
+                "approved_patterns": (*options, ChoiceOption(match.value, match.label, edition=match.edition)),
+            }
         await ws.save_values(event.transaction, {"patterns": [*patterns, match.value]})
 
     async def _preview(self, event: sd.PressEvent) -> None:
@@ -610,6 +624,9 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         except BuildEditValidationError as error:
             self.confirming = False
             self.workspace.notice = self.workspace.describe_issues(error.issues)
+        except InvalidBuildError as error:
+            self.confirming = False
+            self.workspace.notice = error.public_text()
         else:
             if (vote_id := result.outcome.review_vote_id) is not None:
                 self.confirming = False

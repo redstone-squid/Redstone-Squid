@@ -39,6 +39,8 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -866,7 +868,8 @@ public class MinecraftSubmissionWorkflow(
             parseAndApply(session, client, draft, field, checkNotNull(rawValue), null, notify)
             return
         }
-        client.options(optionSource, draft.category).whenComplete { optionSet, failure ->
+        val compatibility = (draft.answers["version_compatibility"] as? JsonPrimitive)?.contentOrNull
+        client.options(optionSource, draft.category, compatibility).whenComplete { optionSet, failure ->
             dispatch {
                 if (failure != null) {
                     synchronized(session) { session.busy = false }

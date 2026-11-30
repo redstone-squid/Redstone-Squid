@@ -1987,6 +1987,9 @@ build-edit-history-save = Save build changes
 # squid/bot/submission/ui/build_edit.py:223
 build-edit-history-unlisted = Remove names not in the catalogue
 
+# squid/bot/submission/ui/build_edit.py:571
+build-edit-pattern-edition = This pattern does not apply to the selected Minecraft edition.
+
 # squid/bot/submission/ui/build_edit.py:616
 build-edit-review-queued = Submitted for review as vote #{ $vote_id }.
 
@@ -2181,6 +2184,9 @@ builds-revision-conflict = The build changed after it was read.
 
 # squid/core/builds/errors.py:89
 builds-revision-conflict-action = Fetch the latest build, merge the changes, and try again.
+
+# squid/core/builds/application/tags.py:54
+builds-tag-edition-conflict = Remove { $tags } or change the Minecraft edition before saving.
 
 # squid/bot/submission/cog.py:168, squid/bot/submission/cog.py:89
 catalogue-command-private = Only show the results to you, using your title preference.
@@ -3856,6 +3862,9 @@ draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish 
 
 # squid/bot/submission/ui/drafts.py:721
 draft-editor-submit = Submit draft
+
+# squid/bot/submission/ui/sections.py:727
+draft-editor-tag-edition-conflict = Remove the incompatible tag or change the Minecraft edition.
 
 # squid/bot/submission/ui/drafts.py:1089
 draft-editor-title-creating = ## Submitting your build · { $category }
@@ -7086,6 +7095,9 @@ tags-account-consent-required = A linked, consented account is required.
 
 # squid/bot/tags_view.py:318
 tags-alias-already-exists = That alias is already on this restriction.
+
+# squid/bot/tags_view.py:438
+tags-all-editions = All editions
 
 # squid/bot/tags_view.py:268, squid/bot/tags_view.py:299
 tags-choose-restriction = Choose restriction

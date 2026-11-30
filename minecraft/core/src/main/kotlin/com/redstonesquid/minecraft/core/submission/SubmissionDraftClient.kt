@@ -118,11 +118,11 @@ public class SubmissionDraftClient(
         FormProtocolJson::decodeManifest,
     )
 
-    public fun options(source: String, category: String): CompletableFuture<FormOptionSet> {
+    public fun options(source: String, category: String, compatibility: String? = null): CompletableFuture<FormOptionSet> {
         requireStableId(source, "option source")
         requireStableId(category, "category")
         val path = SubmissionApiPaths.FORM_OPTIONS_TEMPLATE.replace("{source}", source) +
-            "?category=${encodeQuery(category)}"
+            "?category=${encodeQuery(category)}" + compatibility?.let { "&version_compatibility=${encodeQuery(it)}" }.orEmpty()
         return transport.executeJson(
             BackendRequest(
                 method = BackendHttpMethod.GET,

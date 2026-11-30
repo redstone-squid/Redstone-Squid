@@ -27,6 +27,7 @@ from squid.bot.submission.ui.credits import CreditEditor
 from squid.bot.submission.ui.showcase_tags import ShowcaseTagEditor, read_answer, tags_text
 from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain import ShowcaseTag
+from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
@@ -120,6 +121,9 @@ class AnswerWorkspace(Protocol):
 
     @property
     def category(self) -> str: ...
+
+    @property
+    def editions(self) -> BuildEditions: ...
 
     @property
     def answers(self) -> dict[str, JSONValue]: ...
@@ -267,7 +271,7 @@ class SectionEditorScreen(sd.Screen[None]):
             key=f"search_{field.id}",
             on_submit=partial(self._search_options, field.id),
         )
-        options = self._matching_options(field)
+        options = self._matching_options(field, selected)
         if not options:
             lines.append(tr(t"draft-options-empty = No matching choices. Clear the search to see all choices."))
             return [*header, search]
@@ -279,7 +283,12 @@ class SectionEditorScreen(sd.Screen[None]):
             windows.append(
                 sd.v2.select(
                     *(
-                        sd.v2.option(option.label[:100], option.value, default=option.value in selected)
+                        sd.v2.option(
+                            option.label[:100],
+                            option.value,
+                            default=option.value in selected,
+                            description=option.edition,
+                        )
                         for option in shown
                     ),
                     on_select=partial(self._select_value, field.id, visible=visible),
@@ -314,11 +323,13 @@ class SectionEditorScreen(sd.Screen[None]):
             ),
         ]
 
-    def _matching_options(self, field: FormField) -> tuple[ChoiceOption, ...]:
+    def _matching_options(self, field: FormField, selected: Sequence[str] = ()) -> tuple[ChoiceOption, ...]:
         query = self.picker_queries.get(field.id, "").casefold().strip()
+        editions = self.workspace.editions
         return tuple(
             option
             for option in self.workspace.option_sets.get(field.option_source or "", ())
+            if editions.allows(option.edition) or option.value in selected
             if not query or query in option.label.casefold() or query in option.value.casefold()
         )
 
@@ -712,6 +723,10 @@ def problem_text(reason: str) -> Text:
             return tr(t"draft-editor-problem-too-few-items = Needs more entries")
         case SubmissionAttentionReason.TOO_MANY_ITEMS:
             return tr(t"draft-editor-problem-too-many-items = Too many entries")
+        case SubmissionAttentionReason.INCOMPATIBLE_EDITION:
+            return tr(
+                t"draft-editor-tag-edition-conflict = Remove the incompatible tag or change the Minecraft edition."
+            )
         case SubmissionAttentionReason.UNKNOWN_OPTION:
             return tr(t"draft-editor-problem-unknown-option = No longer available, choose again")
         case SubmissionAttentionReason.UNKNOWN_FIELD:

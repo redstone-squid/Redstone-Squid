@@ -433,6 +433,26 @@ def _showcase_editor(screen: BuildEditScreen, options: tuple[ChoiceOption, ...])
     return SectionEditorScreen(screen.workspace, section.id)
 
 
+async def test_edition_change_keeps_conflicting_tags_available_for_removal() -> None:
+    screen = editor(_door(version_spec="Java"), showcase_only=True)
+    await screen.projection.reload()
+    workspace = screen.workspace
+    java = ChoiceOption("java", "Java mechanic", edition="Java")
+    bedrock = ChoiceOption("bedrock", "Bedrock mechanic", edition="Bedrock")
+    child = _showcase_editor(screen, (java, bedrock))
+    field = next(field for field in workspace.fields if field.id == "showcase_tags")
+    assert child._matching_options(field) == (java,)
+    with sl.runtime.transaction() as tx:
+        await workspace.save_values(tx, {"showcase_tags": [{"key": "java"}]})
+    with sl.runtime.transaction() as tx:
+        await workspace.save_values(tx, {"version_compatibility": "Bedrock"})
+    assert child._matching_options(field, ["java"]) == (java, bedrock)
+    with sl.runtime.transaction() as tx:
+        await child._select_value("showcase_tags", Mock(transaction=tx, values=()), visible=("java", "bedrock"))
+    assert workspace.answers["showcase_tags"] == []
+    assert child._matching_options(field) == (bedrock,)
+
+
 async def test_a_showcase_only_editor_sets_tag_values_checks_them_and_undoes_them() -> None:
     screen = editor(_door(), showcase_only=True)
     await screen.projection.reload()

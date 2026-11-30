@@ -6557,6 +6557,15 @@
       "squid/bot/submission/ui/build_edit.py:223"
     ]
   },
+  "build-edit-pattern-edition": {
+    "fingerprint": "0de0eb956c88cbdeb7b9bc96f5c1be49100166700e06338de207a7657a359f01",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/ui/build_edit.py:571"
+    ]
+  },
   "build-edit-review-queued": {
     "fingerprint": "58c89a4a9a9481504977d3d59bec534ac8e54f6d68c6b68f4ad3397ef3b3cf00",
     "attributes": [],
@@ -7203,6 +7212,21 @@
     "arguments": [],
     "locations": [
       "squid/core/builds/errors.py:89"
+    ]
+  },
+  "builds-tag-edition-conflict": {
+    "fingerprint": "75da230b2ddcf4753b9a3835259d2c54226c6c0b0811c6d57a034ba7b13591e0",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "tags",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/core/builds/application/tags.py:54"
     ]
   },
   "catalogue-command-private": {
@@ -12546,6 +12570,15 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/drafts.py:721"
+    ]
+  },
+  "draft-editor-tag-edition-conflict": {
+    "fingerprint": "b90f23269b759cde9e6b8816ceab9101f941b357017f0d7c4cf7dcd0d59c3c0f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/ui/sections.py:727"
     ]
   },
   "draft-editor-title-creating": {
@@ -23519,6 +23552,15 @@
     "arguments": [],
     "locations": [
       "squid/bot/tags_view.py:318"
+    ]
+  },
+  "tags-all-editions": {
+    "fingerprint": "a82e6a94287ca4761faa81fb8324e2aaa7601d2f3c8088eb9b35b10d4d18aad7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/tags_view.py:438"
     ]
   },
   "tags-choose-restriction": {

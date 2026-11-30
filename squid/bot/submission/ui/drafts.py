@@ -57,6 +57,7 @@ from squid.bot.submission.ui.sections import (
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, Actor
+from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, SquidError
 from squid.core.i18n import tr
@@ -213,6 +214,10 @@ class DraftWorkspace(sl.Reactive):
     @property
     def result(self) -> FinalizationJobSnapshot | None:
         return self._current().result
+
+    @property
+    def editions(self) -> BuildEditions:
+        return BuildEditions.from_answers(self.answers)
 
     @property
     def answers(self) -> dict[str, JSONValue]:
@@ -1241,6 +1246,7 @@ _FIELD_REASONS = frozenset(
         SubmissionAttentionReason.TOO_FEW_ITEMS,
         SubmissionAttentionReason.TOO_MANY_ITEMS,
         SubmissionAttentionReason.UNKNOWN_OPTION,
+        SubmissionAttentionReason.INCOMPATIBLE_EDITION,
         SubmissionAttentionReason.UNKNOWN_FIELD,
     }
 )

@@ -533,18 +533,20 @@ impl<'a> SubmissionApi<'a> {
         &self,
         source: &str,
         category: &str,
+        version_compatibility: Option<&str>,
         token: Option<&SecretBytes>,
     ) -> Result<ApiResponse<FormOptionSet>, TransportError> {
         FormCode::parse(source).map_err(|_error| TransportError::InvalidEndpointPath)?;
         FormCode::parse(category).map_err(|_error| TransportError::InvalidQueryParameter)?;
-        self.client.send_json(
-            ApiRequest::new(
-                ApiMethod::Get,
-                format!("/v1/submissions/form/options/{source}"),
-            )
-            .with_query_param("category", category)?,
-            token,
+        let mut request = ApiRequest::new(
+            ApiMethod::Get,
+            format!("/v1/submissions/form/options/{source}"),
         )
+        .with_query_param("category", category)?;
+        if let Some(spec) = version_compatibility {
+            request = request.with_query_param("version_compatibility", spec)?;
+        }
+        self.client.send_json(request, token)
     }
 
     pub fn list_drafts(

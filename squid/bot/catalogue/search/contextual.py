@@ -50,6 +50,10 @@ class _Search:
     expires_at: float
     choices: dict[str, str] = field(default_factory=dict)
 
+    def source_context(self) -> dict[str, str]:
+        editions = self.parent.workspace.editions
+        return {"edition": next(iter(editions))} if len(editions) == 1 else {}
+
     def active(self, now: float) -> bool:
         return now < self.expires_at and self.parent.close_reason is None
 
@@ -93,7 +97,14 @@ class ContextualSearches:
         self._searches.pop(key, None)
         if len(self._searches) >= _MAX_SEARCHES:
             del self._searches[next(iter(self._searches))]
-        search = _Search(parent, source, title, on_pick, suggests(source), now + _SEARCH_SECONDS)
+        search = _Search(
+            parent,
+            source,
+            title,
+            on_pick,
+            suggests(source, context=lambda _: search.source_context()),
+            now + _SEARCH_SECONDS,
+        )
         self._searches[key] = search
         try:
             await request.respond(content, audience="personal")
@@ -171,7 +182,13 @@ class ContextualSearches:
         assert interaction is not None
         await request.defer("private")
         result = await request.client.services.suggestions.suggest(
-            SuggestionRequest(search.source, query=query, limit=AUTOCOMPLETE_CHOICE_LIMIT, locale=request.locale),
+            SuggestionRequest(
+                search.source,
+                query=query,
+                limit=AUTOCOMPLETE_CHOICE_LIMIT,
+                locale=request.locale,
+                context=search.source_context(),
+            ),
             raise_on_failure=True,
             context=ActingContext.current(),
         )
