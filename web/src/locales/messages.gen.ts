@@ -3406,6 +3406,18 @@ export function recordsChangeTying(locale: Locale = getLocale()): string {
   }
 }
 
+/** joined the frontier */
+export function recordsChangeJoinedFrontier(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "joined the frontier";
+    case "zh-CN":
+      return "进入前沿";
+    case "en-XA":
+      return "[" + "ĵöîñéđ ţĥé ƒŕöñţîéŕ" + "········]";
+  }
+}
+
 /** new record */
 export function recordsChangeNew(locale: Locale = getLocale()): string {
   switch (locale) {

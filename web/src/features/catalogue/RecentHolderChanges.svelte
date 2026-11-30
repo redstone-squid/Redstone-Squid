@@ -23,6 +23,7 @@
     new: m.recordsChangeNew,
     tied: m.recordsChangeTying,
     broken: m.recordsChangeReplacing,
+    joined_frontier: m.recordsChangeJoinedFrontier,
   } satisfies Record<RecordHolderChange["kind"], unknown>;
 
   /** The holders the change added, and the ones it tied with or replaced. */
@@ -32,9 +33,11 @@
     return {
       added: holders.filter((holder) => !before.has(holder.build_id)),
       others:
-        change.kind === "tied"
-          ? holders.filter((holder) => before.has(holder.build_id))
-          : (change.previous_holders ?? []),
+        change.kind === "joined_frontier"
+          ? []
+          : change.kind === "tied"
+            ? holders.filter((holder) => before.has(holder.build_id))
+            : (change.previous_holders ?? []),
     };
   };
 

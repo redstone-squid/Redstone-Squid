@@ -256,6 +256,7 @@ records-last-page = 前往第 { NUMBER($last) } 页
 records-recent-changes = 最近的纪录变动
 records-change-replacing = 取代
 records-change-tying = 并列于
+records-change-joined-frontier = 进入前沿
 records-change-new = 新纪录
 records-change-value = { $value }，此前为 { $previous }
 record-holders = 纪录保持者

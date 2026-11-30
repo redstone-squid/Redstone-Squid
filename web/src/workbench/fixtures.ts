@@ -227,6 +227,7 @@ const criteria: RecordCriterion[] = [
   "smallest",
   "fastest_smallest",
   "smallest_fastest",
+  "frontier",
 ];
 export const recordPerCriterion = () =>
   criteria.map((criterion, index) =>

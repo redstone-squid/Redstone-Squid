@@ -240,6 +240,9 @@ export function recordMeasurements(record: {
   const speed = measure(TIMINGS.find((key) => metrics[key] !== undefined));
   const volume = measure("volume");
   switch (record.criterion) {
+    case "frontier": {
+      return [];
+    }
     case "first": {
       return measure("completion_at");
     }

@@ -38559,6 +38559,13 @@
             "type": "array",
             "default": []
           },
+          "records_tied": {
+            "items": {
+              "$ref": "#/components/schemas/BuildRecord"
+            },
+            "type": "array",
+            "default": []
+          },
           "submitted_at": {
             "oneOf": [
               {
@@ -39217,6 +39224,20 @@
                 "type": "null"
               }
             ]
+          },
+          "frontier_points": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPoint"
+            },
+            "type": "array",
+            "default": []
+          },
+          "frontier_history": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPeriod"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -41222,6 +41243,13 @@
           },
           "complete": {
             "type": "boolean"
+          },
+          "frontier_periods": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPeriod"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -43816,6 +43844,152 @@
         ],
         "title": "FormalHeading"
       },
+      "FrontierGain": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FrontierGainKind"
+          },
+          "point": {
+            "$ref": "#/components/schemas/PublishedPerformance"
+          },
+          "displaced": {
+            "items": {
+              "$ref": "#/components/schemas/PublishedPerformance"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "kind",
+          "point"
+        ],
+        "title": "FrontierGain"
+      },
+      "FrontierGainKind": {
+        "type": "string",
+        "enum": [
+          "improved",
+          "restored",
+          "attributed"
+        ],
+        "title": "FrontierGainKind"
+      },
+      "FrontierPeriod": {
+        "properties": {
+          "volume": {
+            "type": "integer"
+          },
+          "timings": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "holder_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "held_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "held_until": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "held_from",
+          "holder_ids",
+          "timings",
+          "volume"
+        ],
+        "title": "FrontierPeriod"
+      },
+      "FrontierPoint": {
+        "properties": {
+          "volume": {
+            "type": "integer"
+          },
+          "timings": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "holder_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "tied_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holder_ids",
+          "tied_ids",
+          "timings",
+          "volume"
+        ],
+        "title": "FrontierPoint"
+      },
+      "FrontierResolution": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPoint"
+            },
+            "type": "array",
+            "default": []
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateGap"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "FrontierResolution"
+      },
       "GeneralDetails": {
         "properties": {
           "category": {
@@ -44733,6 +44907,16 @@
               "$ref": "#/components/schemas/LiveDoorConfiguration"
             },
             "type": "array"
+          },
+          "frontier_configurations": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -45336,6 +45520,13 @@
                 "type": "null"
               }
             ]
+          },
+          "frontier_gains": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierGain"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -47267,6 +47458,27 @@
               "$ref": "#/components/schemas/PreviewHolder"
             },
             "type": "array"
+          },
+          "frontier_gained": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPoint"
+            },
+            "type": "array",
+            "default": []
+          },
+          "frontier_matched": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPoint"
+            },
+            "type": "array",
+            "default": []
+          },
+          "frontier_displaced": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPoint"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -48355,6 +48567,33 @@
               }
             ]
           },
+          "frontier": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frontier_history": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPeriod"
+            },
+            "type": "array",
+            "default": []
+          },
+          "frontier_configurations": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "retired_at": {
             "oneOf": [
               {
@@ -48573,6 +48812,32 @@
           "status"
         ],
         "title": "PublishedDoorPoint"
+      },
+      "PublishedPerformance": {
+        "properties": {
+          "volume": {
+            "type": "integer"
+          },
+          "timings": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timings",
+          "volume"
+        ],
+        "title": "PublishedPerformance"
       },
       "PublishedPointStatus": {
         "type": "string",
@@ -49561,7 +49826,8 @@
           "fastest",
           "smallest",
           "fastest_smallest",
-          "smallest_fastest"
+          "smallest_fastest",
+          "frontier"
         ],
         "title": "RecordCriterion",
         "description": "A metric by which records are classified.",
@@ -49648,14 +49914,7 @@
           },
           "criteria": {
             "items": {
-              "type": "string",
-              "enum": [
-                "first",
-                "fastest",
-                "smallest",
-                "fastest_smallest",
-                "smallest_fastest"
-              ]
+              "$ref": "#/components/schemas/RecordCriterion"
             },
             "type": "array"
           },
@@ -49793,7 +50052,8 @@
         "enum": [
           "new",
           "tied",
-          "broken"
+          "broken",
+          "joined_frontier"
         ],
         "title": "RecordHolderChangeKind",
         "description": "What a holder change did.\n\n`new` is a record gaining its first holders, or regaining holders after it retired.\n`tied` adds holders beside at least one previous holder. `broken` replaces every\nprevious holder.\n"
@@ -49944,6 +50204,26 @@
               "type": "integer"
             },
             "type": "array"
+          },
+          "published_frontier": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "computed_frontier": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -50312,6 +50592,33 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/DoorRecordEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frontier": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frontier_history": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPeriod"
+            },
+            "type": "array",
+            "default": []
+          },
+          "frontier_configurations": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
               },
               {
                 "type": "null"

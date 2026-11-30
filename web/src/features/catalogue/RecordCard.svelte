@@ -24,7 +24,9 @@
   const tied = $derived(record.tied_build_ids?.length ?? 0);
   const facts = $derived([
     ...(record.refresh_pending === true ? [m.recordRefreshPending()] : []),
-    ...(record.holders.length > 1 ? [m.recordSharedCount({ count: record.holders.length })] : []),
+    ...(record.criterion !== "frontier" && record.holders.length > 1
+      ? [m.recordSharedCount({ count: record.holders.length })]
+      : []),
     ...(tied > 0 ? [m.recordTiedCount({ count: tied })] : []),
     ...(record.version_scope === "up_to_date" ? [versionScopeLabel(record.version_scope)] : []),
   ]);

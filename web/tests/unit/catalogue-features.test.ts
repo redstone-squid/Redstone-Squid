@@ -142,6 +142,33 @@ describe("catalogue", () => {
     expect(screen.getByText(m.recordNoHolders())).toBeVisible();
   });
 
+  it("shows each frontier performance and links the build that earned it", () => {
+    const [record] = recordFixtures();
+    if (!record) throw new Error("The workbench needs a record fixture.");
+    render(RecordDetail, {
+      record: {
+        ...record,
+        criterion: "frontier",
+        holder_builds: [],
+        frontier: {
+          points: [
+            { volume: 80, timings: [12], holder_ids: [1], tied_ids: [] },
+            { volume: 90, timings: [9], holder_ids: [2], tied_ids: [3] },
+          ],
+        },
+      },
+    });
+    const table = screen.getByRole("table", { name: "Speed-Size Frontier" });
+    const row = within(table).getByRole("row", { name: /90/ });
+    expect(within(row).getByRole("rowheader")).toHaveTextContent("90");
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/builds/2", "/builds/3"]);
+    expect(screen.queryByText(m.recordCoHolders())).toBeNull();
+  });
+
   it("explains a shared record using the highest-priority missing holder fact", () => {
     const [record] = recordFixtures();
     const builds = buildFixtures().slice(0, 2);

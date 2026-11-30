@@ -278,6 +278,7 @@ records-last-page = Go to page { NUMBER($last) }
 records-recent-changes = Recent record changes
 records-change-replacing = replacing
 records-change-tying = tying with
+records-change-joined-frontier = joined the frontier
 records-change-new = new record
 records-change-value = { $value }, was { $previous }
 record-holders = Record holder

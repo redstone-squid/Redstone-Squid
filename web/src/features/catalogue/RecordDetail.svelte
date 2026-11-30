@@ -1,7 +1,7 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { RecordCriterion, RecordView } from "@/generated/types.gen";
+  import type { FrontierPoint, RecordCriterion, RecordView } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import {
@@ -10,6 +10,9 @@
     recordFactLabel,
     versionScopeLabel,
   } from "@/locales/vocabulary.gen";
+  import DataTable from "@/ui/table/DataTable.svelte";
+  import type { DataTableColumn } from "@/ui/table/types";
+  import Link from "@/ui/content/Link.svelte";
   import MetaList from "@/ui/content/MetaList.svelte";
   import Text from "@/ui/content/Text.svelte";
   import List from "@/ui/data/List.svelte";
@@ -23,7 +26,14 @@
   import BuildRow from "./BuildRow.svelte";
   import FeaturedBuild from "./FeaturedBuild.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
-  import { buildName, recordHref, recordMeasurements } from "./presentation";
+  import {
+    buildHref,
+    buildName,
+    metricValue,
+    recordHref,
+    recordMeasurements,
+    tableLabels,
+  } from "./presentation";
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
@@ -38,6 +48,41 @@
   const missing = (buildId: number): string[] =>
     (gapsByBuild[buildId] ?? []).map((gap) => recordFactLabel(gap.field));
   const measurements = $derived(recordMeasurements(record));
+  const methods = $derived(
+    record.build_kind === "extender"
+      ? (["retraction", "extension", "retraction_reset", "extension_reset"] as const)
+      : ([
+          "opening",
+          "opening_visible",
+          "closing",
+          "closing_visible",
+          "opening_reset",
+          "closing_reset",
+        ] as const),
+  );
+  const frontierColumns: DataTableColumn<FrontierPoint>[] = $derived([
+    {
+      id: "volume",
+      header: m.catalogueVolume(),
+      value: (point) => metricValue(point.volume, "blocks"),
+      numeric: true,
+    },
+    ...methods.map((method, i) => ({
+      id: method,
+      header: recordFactLabel(method),
+      numeric: true,
+      value: (point: FrontierPoint) => {
+        const ticks = point.timings[i];
+        return ticks == null ? m.buildTimingUnknown() : metricValue(ticks, "game_ticks");
+      },
+    })),
+    {
+      id: "holders",
+      header: m.storyRecordHolders(),
+      value: (point) => point.holder_ids.join(", "),
+    },
+    { id: "ties", header: m.recordTied(), value: (point) => point.tied_ids.join(", ") },
+  ]);
   const shared = $derived(record.holder_builds.length > 1);
   const firstHolderGap = $derived(
     record.gaps?.find((gap) => record.holder_builds.some((holder) => holder.id === gap.build_id)),
@@ -59,6 +104,7 @@
     "smallest",
     "fastest_smallest",
     "smallest_fastest",
+    "frontier",
   ];
   const tabLabel = (criterion: RecordCriterion, scope: RecordView["version_scope"]) =>
     scope === "up_to_date"
@@ -119,7 +165,25 @@
     <Tabs label={m.recordSiblings()} items={siblings} />
   {/if}
   {#if retiredAt === null}
-    {#if shared}
+    {#if record.frontier}
+      <DataTable
+        caption={recordCriterionLabel("frontier")}
+        columns={frontierColumns}
+        rows={record.frontier.points ?? []}
+        getRowId={(point) => String(point.volume)}
+        labels={tableLabels()}
+      >
+        {#snippet cell(point, column)}
+          {#if column.id === "holders" || column.id === "ties"}
+            {#each column.id === "holders" ? point.holder_ids : point.tied_ids as id (id)}
+              <Link href={buildHref(id)}>{m.recordHistoryBuild({ id })}</Link>
+            {/each}
+          {:else}
+            {column.value(point)}
+          {/if}
+        {/snippet}
+      </DataTable>
+    {:else if shared}
       <Section
         title={m.recordCoHolders()}
         description={firstHolderGap
@@ -152,7 +216,7 @@
       <EmptyState title={m.recordNoHolders()} />
     {/if}
   {/if}
-  {#if tied.length > 0}
+  {#if !record.frontier && tied.length > 0}
     <Section title={m.recordTied()} description={m.recordTiedDescription()}>
       <List>
         {#each tied as build (build.id)}

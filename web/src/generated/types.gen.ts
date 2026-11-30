@@ -286,6 +286,7 @@ export type BuildDetail = {
     vote_session_id?: number | null;
     records_held?: Array<BuildRecord>;
     records_former?: Array<BuildRecord>;
+    records_tied?: Array<BuildRecord>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
     viewer?: BuildViewer | null;
@@ -410,6 +411,8 @@ export type BuildRecord = {
     since: string | null;
     retired?: boolean;
     until?: string | null;
+    frontier_points?: Array<FrontierPoint>;
+    frontier_history?: Array<FrontierPeriod>;
 };
 
 /**
@@ -1070,6 +1073,7 @@ export type DoorExpansionSource = {
 export type DoorHolderHistory = {
     periods: Array<DoorHolderPeriod>;
     complete: boolean;
+    frontier_periods?: Array<FrontierPeriod>;
 };
 
 /**
@@ -1811,6 +1815,50 @@ export type FormalHeading = {
 };
 
 /**
+ * FrontierGain
+ */
+export type FrontierGain = {
+    build_id: number;
+    kind: FrontierGainKind;
+    point: PublishedPerformance;
+    displaced?: Array<PublishedPerformance>;
+};
+
+/**
+ * FrontierGainKind
+ */
+export type FrontierGainKind = 'improved' | 'restored' | 'attributed';
+
+/**
+ * FrontierPeriod
+ */
+export type FrontierPeriod = {
+    volume: number;
+    timings: Array<number | null>;
+    holder_ids: Array<number>;
+    held_from: string;
+    held_until?: string | null;
+};
+
+/**
+ * FrontierPoint
+ */
+export type FrontierPoint = {
+    volume: number;
+    timings: Array<number | null>;
+    holder_ids: Array<number>;
+    tied_ids: Array<number>;
+};
+
+/**
+ * FrontierResolution
+ */
+export type FrontierResolution = {
+    points?: Array<FrontierPoint>;
+    gaps?: Array<CandidateGap>;
+};
+
+/**
  * GeneralDetails
  */
 export type GeneralDetails = {
@@ -2060,6 +2108,7 @@ export type LiveDoorRecord = {
     resolution: RecordResolution;
     holder_configuration_ids: Array<number>;
     configurations: Array<LiveDoorConfiguration>;
+    frontier_configurations?: FrontierResolution | null;
 };
 
 /**
@@ -2253,6 +2302,7 @@ export type NotifiedRecordDetail = {
     id: number;
     catalogue_name: CatalogueName | null;
     historical_label: string | null;
+    frontier_gains?: Array<FrontierGain>;
 };
 
 /**
@@ -2794,6 +2844,9 @@ export type PreviewRecord = {
     outcome: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided';
     missing: Array<PreviewGap>;
     current_holders: Array<PreviewHolder>;
+    frontier_gained?: Array<FrontierPoint>;
+    frontier_matched?: Array<FrontierPoint>;
+    frontier_displaced?: Array<FrontierPoint>;
 };
 
 /**
@@ -3035,6 +3088,9 @@ export type PublicRecordSummary = {
     refresh_pending?: boolean;
     version_id?: number | null;
     door_evidence?: DoorRecordEvidence | null;
+    frontier?: FrontierResolution | null;
+    frontier_history?: Array<FrontierPeriod>;
+    frontier_configurations?: FrontierResolution | null;
     retired_at?: string | null;
     metrics?: {
         [key: string]: RecordMetric;
@@ -3075,6 +3131,14 @@ export type PublishedDoorPoint = {
     configurations: Array<DoorRegionConfiguration>;
     last_checked_at?: string | null;
     refresh_pending?: boolean;
+};
+
+/**
+ * PublishedPerformance
+ */
+export type PublishedPerformance = {
+    volume: number;
+    timings: Array<number | null>;
 };
 
 /**
@@ -3335,7 +3399,7 @@ export type RecordCategorySummary = {
  *
  * A metric by which records are classified.
  */
-export type RecordCriterion = 'first' | 'fastest' | 'smallest' | 'fastest_smallest' | 'smallest_fastest';
+export type RecordCriterion = 'first' | 'fastest' | 'smallest' | 'fastest_smallest' | 'smallest_fastest' | 'frontier';
 
 /**
  * RecordDrift
@@ -3366,7 +3430,7 @@ export type RecordFact = 'completion_at' | 'fixed_volume' | 'opening' | 'opening
  */
 export type RecordFilterInput = {
     build_kinds?: Array<'door' | 'entrance' | 'extender' | 'utility'>;
-    criteria?: Array<'first' | 'fastest' | 'smallest' | 'fastest_smallest' | 'smallest_fastest'>;
+    criteria?: Array<RecordCriterion>;
     version_scopes?: Array<'all_time' | 'up_to_date'>;
     /**
      * Door openings, as `GET /v1/records/categories` names them.
@@ -3416,7 +3480,7 @@ export type RecordHolderChange = {
  * previous holder.
  *
  */
-export type RecordHolderChangeKind = 'new' | 'tied' | 'broken';
+export type RecordHolderChangeKind = 'new' | 'tied' | 'broken' | 'joined_frontier';
 
 /**
  * RecordHolderPeriod
@@ -3456,6 +3520,8 @@ export type RecordInspection = {
     computed_gaps: Array<CandidateGap>;
     members_gained: Array<number>;
     members_lost: Array<number>;
+    published_frontier?: FrontierResolution | null;
+    computed_frontier?: FrontierResolution | null;
 };
 
 /**
@@ -3579,6 +3645,9 @@ export type RecordView = {
     refresh_pending?: boolean;
     version_id?: number | null;
     door_evidence?: DoorRecordEvidence | null;
+    frontier?: FrontierResolution | null;
+    frontier_history?: Array<FrontierPeriod>;
+    frontier_configurations?: FrontierResolution | null;
     retired_at?: string | null;
     metrics?: {
         [key: string]: RecordMetric;

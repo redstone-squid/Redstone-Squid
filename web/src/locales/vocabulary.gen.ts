@@ -16,6 +16,7 @@ const recordCriterionLabels = {
     fastest: "Fastest",
     smallest: "Smallest",
     fastest_smallest: "Fastest Smallest",
+    frontier: "Speed-Size Frontier",
     smallest_fastest: "Smallest Fastest",
   },
   "zh-CN": {
@@ -23,6 +24,7 @@ const recordCriterionLabels = {
     fastest: "最快",
     smallest: "最小",
     fastest_smallest: "最快最小",
+    frontier: "速度与体积前沿",
     smallest_fastest: "最小最快",
   },
   "en-XA": {
@@ -30,6 +32,7 @@ const recordCriterionLabels = {
     fastest: "[Ƒåšţéšţ···]",
     smallest: "[Šɱåļļéšţ····]",
     fastest_smallest: "[Ƒåšţéšţ Šɱåļļéšţ·······]",
+    frontier: "[Šþééđ-Šîžé Ƒŕöñţîéŕ········]",
     smallest_fastest: "[Šɱåļļéšţ Ƒåšţéšţ·······]",
   },
 } as const satisfies Record<Locale, Record<RecordCriterion, string>>;

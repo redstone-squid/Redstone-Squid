@@ -23,6 +23,7 @@ export const CRITERION_COLUMNS = [
   "first",
   "fastest_smallest",
   "smallest_fastest",
+  "frontier",
 ] as const satisfies readonly RecordCriterion[];
 
 const VERSION_SCOPES = ["all_time", "up_to_date"] as const satisfies readonly VersionScope[];
