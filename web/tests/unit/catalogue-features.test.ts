@@ -202,6 +202,50 @@ it("shows each family's physical dimensions independently of the sample and door
   expect(screen.getByText(m.buildSampleVolume())).toBeVisible();
 });
 
+it("distinguishes compatibility reports from inferred and previously listed releases", () => {
+  const { door } = buildDetailScenarios();
+  render(BuildDetailPage, {
+    build: {
+      ...door,
+      version_spec: null,
+      compatibility_evidence: [
+        { version: "Java 1.21.1", origin: "assumed", basis_version: "Java 1.21" },
+        {
+          version: "Java 1.21.2",
+          origin: "attested",
+          server_key: "copper",
+          reported_by: "SB",
+          reported_at: "2026-01-14T00:00:00Z",
+        },
+        { version: "Java 1.21.3", origin: "incompatible", server_key: "iris", server_only: true },
+        { version: "Java 1.21.4", origin: "submission_date" },
+        { version: "Java 1.21.5", origin: "previously_listed" },
+      ],
+    },
+  });
+  screen.getByText(m.buildCompatibilityEvidence()).click();
+  for (const [version, ...notes] of [
+    ["Java 1.21.1", m.buildCompatibilityAssumed({ version: "Java 1.21" })],
+    [
+      "Java 1.21.2",
+      m.buildCompatibilityAttested(),
+      m.buildCompatibilityServer({ server: "copper" }),
+      m.buildCompatibilityBy({ name: "SB" }),
+      m.catalogueDate({ date: "2026-01-14T00:00:00Z" }),
+    ],
+    [
+      "Java 1.21.3",
+      m.buildCompatibilityIncompatible(),
+      m.buildCompatibilityServerOnly({ server: "iris" }),
+    ],
+    ["Java 1.21.4", m.buildCompatibilitySubmissionDate()],
+    ["Java 1.21.5", m.buildCompatibilityPreviouslyListed()],
+  ] as const) {
+    const row = screen.getByText(version).closest("li");
+    for (const note of notes) expect(row).toHaveTextContent(note);
+  }
+});
+
 describe("build detail links", () => {
   it("keeps secure downloads and videos the gallery cannot play, naming files by host", () => {
     const { door } = buildDetailScenarios();
