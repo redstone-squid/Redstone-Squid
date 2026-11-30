@@ -111,12 +111,16 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/domain_event_deliveries.sql
 \ir public/TABLES/domain_events.sql
 \ir public/SEQUENCES/domain_events_id_seq.sql
+\ir public/TABLES/door_competition_attempts.sql
+\ir public/TABLES/door_competition_snapshots.sql
 \ir public/TABLES/door_range_recompute_queue.sql
 \ir public/TABLES/door_range_registrations.sql
 \ir public/SEQUENCES/door_range_registrations_id_seq.sql
 \ir public/TABLES/door_range_runs.sql
 \ir public/SEQUENCES/door_range_runs_id_seq.sql
 \ir public/TABLES/door_range_snapshots.sql
+\ir public/TABLES/door_record_competitions.sql
+\ir public/SEQUENCES/door_record_competitions_id_seq.sql
 \ir public/TABLES/door_timing_variants.sql
 \ir public/SEQUENCES/door_timing_variants_id_seq.sql
 \ir public/TABLES/doors.sql
