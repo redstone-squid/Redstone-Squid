@@ -29,12 +29,13 @@ from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
-from squid.core.records.domain.models import DOOR_SIZE_PATTERN
+from squid.core.records.domain.events import FrontierGain
+from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RecordCriterion
 from squid.core.validation import BelowMinimum, BelowMinimumParams, FieldErrorCode, SimpleIssue
 from squid_i18n import Text, md_tr
 
 _BUILD_KINDS = frozenset({"door", "entrance", "extender", "utility"})
-_RECORD_CRITERIA = frozenset({"first", "fastest", "smallest", "fastest_smallest", "smallest_fastest"})
+_RECORD_CRITERIA = frozenset(criterion.value for criterion in RecordCriterion)
 _VERSION_SCOPES = frozenset({"all_time", "up_to_date"})
 
 
@@ -160,6 +161,7 @@ class NotifiedRecord:
     id: int
     catalogue_name: CatalogueName | None
     historical_label: str | None = None
+    frontier_gains: tuple[FrontierGain, ...] = ()
 
 
 class _StoredRecord(BaseModel):
@@ -168,6 +170,7 @@ class _StoredRecord(BaseModel):
     title_id: int
     catalogue_name: CatalogueName | None = None
     title: str | None = None
+    frontier_gains: tuple[FrontierGain, ...] = ()
 
 
 class _StoredPayload(BaseModel):
@@ -240,6 +243,7 @@ class NotificationMessage:
                     if record.title_parts
                     else record.catalogue_name,
                     record.title if record.catalogue_name is None else None,
+                    record.frontier_gains,
                 )
                 for record in stored.records
             ),
@@ -540,6 +544,7 @@ def _criterion_label(criterion: str) -> Text:
             [fastest] Fastest
             [smallest] Smallest
             [fastest_smallest] Fastest smallest
+            [frontier] Speed-size frontier
            *[smallest_fastest] Smallest fastest
         }}
     """)

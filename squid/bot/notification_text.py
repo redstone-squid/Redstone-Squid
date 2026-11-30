@@ -3,6 +3,7 @@
 from squid.bot.catalogue.build_label import build_label
 from squid.core.i18n import tr
 from squid.core.notifications.domain import NotificationKind, NotificationMessage
+from squid.core.records.domain.events import FrontierGainKind
 from squid_i18n import Text, md_tr
 
 
@@ -32,6 +33,8 @@ def notification_summary(message: NotificationMessage) -> Text:
         case NotificationKind.STAFF_BUILD_SUBMITTED:
             return tr(t"notifications-review-summary = {build} is awaiting staff review.")
         case NotificationKind.RECORD_GAINED:
+            if any(record.frontier_gains for record in message.records):
+                return tr(t"notifications-frontier-summary = Record standings changed for {build}.")
             return tr(t"""
                 notifications-record-summary = {{ $count ->
                     [one] {build} gained {count} record.
@@ -55,6 +58,24 @@ def notification_details(message: NotificationMessage) -> Text:
         if title := " ".join((label or "").split()):
             title = title if len(title) <= 120 else title[:119] + "…"
             lines.append(md_tr(t"notifications-record-detail = • {title}"))
+        for gain in record.frontier_gains[:2]:
+            volume = gain.point.volume
+            ticks = gain.point.timings[0]
+            match gain.kind:
+                case FrontierGainKind.IMPROVED:
+                    lines.append(
+                        tr(t"notifications-frontier-improved = New frontier point · {volume} blocks · {ticks} gt")
+                    )
+                case FrontierGainKind.RESTORED:
+                    lines.append(
+                        tr(t"notifications-frontier-restored = Now on the frontier · {volume} blocks · {ticks} gt")
+                    )
+                case FrontierGainKind.ATTRIBUTED:
+                    lines.append(
+                        tr(t"notifications-frontier-attributed = Holder credit updated · {volume} blocks · {ticks} gt")
+                    )
+        if (extra := len(record.frontier_gains) - 2) > 0:
+            lines.append(tr(t"notifications-more-points = …and {extra} more frontier points."))
     if (remaining := len(message.records) - 5) > 0:
         lines.append(tr(t"notifications-more-records = …and {remaining} more records."))
     return Text.join("\n", lines)

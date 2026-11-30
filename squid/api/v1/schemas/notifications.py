@@ -13,7 +13,8 @@ from squid.core.errors import ValidationError
 from squid.core.notifications import NotificationPreferences, RecordSubscriptionFilter, SubscriptionKind, TagPredicate
 from squid.core.notifications.application import FollowedSubject, Inbox, InboxEntry
 from squid.core.notifications.domain import NotificationKind, NotifiedBuild, NotifiedRecord, SubscriptionTarget
-from squid.core.records.domain.models import DOOR_SIZE_PATTERN
+from squid.core.records.domain.events import FrontierGain
+from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RecordCriterion
 
 
 class NotificationPreferencesDetail(BaseModel):
@@ -72,9 +73,7 @@ class RecordFilterInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     build_kinds: set[Literal["door", "entrance", "extender", "utility"]] = Field(default_factory=set)
-    criteria: set[Literal["first", "fastest", "smallest", "fastest_smallest", "smallest_fastest"]] = Field(
-        default_factory=set
-    )
+    criteria: set[RecordCriterion] = Field(default_factory=set)
     version_scopes: set[Literal["all_time", "up_to_date"]] = Field(default_factory=set)
     door_sizes: set[Annotated[str, Field(pattern=DOOR_SIZE_PATTERN, examples=["3x3", "3x3x2"])]] = Field(
         default_factory=set, max_length=16, description="Door openings, as `GET /v1/records/categories` names them."
@@ -186,10 +185,16 @@ class NotifiedRecordDetail(BaseModel):
     id: int
     catalogue_name: CatalogueName | None
     historical_label: str | None
+    frontier_gains: tuple[FrontierGain, ...] = ()
 
     @classmethod
     def from_domain(cls, record: NotifiedRecord) -> NotifiedRecordDetail:
-        return cls(id=record.id, catalogue_name=record.catalogue_name, historical_label=record.historical_label)
+        return cls(
+            id=record.id,
+            catalogue_name=record.catalogue_name,
+            historical_label=record.historical_label,
+            frontier_gains=record.frontier_gains,
+        )
 
 
 class BuildOutcomeNotification(BaseModel):

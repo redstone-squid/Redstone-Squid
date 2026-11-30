@@ -244,7 +244,12 @@ async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> 
             "ai_generated": None,
         },
         "records": [
-            {"id": record.id, "catalogue_name": asdict(catalogue_name("Fastest 2x2")), "historical_label": None}
+            {
+                "id": record.id,
+                "catalogue_name": asdict(catalogue_name("Fastest 2x2")),
+                "historical_label": None,
+                "frontier_gains": [],
+            }
         ],
     }
     assert retired["href"] == f"/records/{record.id}"

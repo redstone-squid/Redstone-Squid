@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from pydantic import TypeAdapter
 from sqlalchemy import ColumnElement, Select, case, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,6 +45,8 @@ from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import PermissionRole, PermissionRoleAssignment
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, retry_delay
+from squid.core.records.domain.events import FrontierGain
+from squid.core.records.domain.models import RecordCriterion
 from squid.core.records.infrastructure.catalogue_order import door_opening
 from squid.core.records.models import (
     Record,
@@ -104,6 +107,7 @@ class _RecordGain:
     version_scope: str
     door_size: str | None = None
     title_parts: list[StoredTitleTerm] | None = None
+    frontier_gains: tuple[FrontierGain, ...] = ()
 
 
 class PostgresNotificationRepository:
@@ -717,12 +721,19 @@ class PostgresNotificationRepository:
         records = await self._record_facts(session, {change[0] for change in changes})
         gains: dict[int, list[_RecordGain]] = defaultdict(list)
         retired: list[tuple[_RecordGain, tuple[int, ...]]] = []
-        for record_id, change, previous, holders in changes:
+        for record_id, change, previous, holders, frontier_gains in changes:
             facts = records.get(record_id)
             if facts is None:
                 continue
             if change == "retired":
                 retired.append((facts, previous))
+                continue
+            if facts.criterion == RecordCriterion.FRONTIER:
+                by_build: dict[int, list[FrontierGain]] = defaultdict(list)
+                for gain in frontier_gains:
+                    by_build[gain.build_id].append(gain)
+                for build_id, points in by_build.items():
+                    gains[build_id].append(replace(facts, build_id=build_id, frontier_gains=tuple(points)))
                 continue
             for build_id in holders:
                 if build_id not in previous:
@@ -1095,10 +1106,14 @@ async def _build_tags(
     return tags_by_build
 
 
-def _record_changes(payload: dict[str, object]) -> list[tuple[int, str, tuple[int, ...], tuple[int, ...]]]:
+type _PublishedChange = tuple[int, str, tuple[int, ...], tuple[int, ...], tuple[FrontierGain, ...]]
+_frontier_gains = TypeAdapter(tuple[FrontierGain, ...])
+
+
+def _record_changes(payload: dict[str, object]) -> list[_PublishedChange]:
     """Parse `record_run.published` changes, skipping malformed entries."""
     raw = payload.get("changes")
-    changes: list[tuple[int, str, tuple[int, ...], tuple[int, ...]]] = []
+    changes: list[_PublishedChange] = []
     for entry in raw if isinstance(raw, list) else ():
         if not isinstance(entry, dict) or type(record_id := entry.get("record_id")) is not int:
             continue
@@ -1106,7 +1121,15 @@ def _record_changes(payload: dict[str, object]) -> list[tuple[int, str, tuple[in
             tuple(value for value in values if type(value) is int) if isinstance(values := entry.get(key), list) else ()
             for key in ("previous_holder_ids", "holder_ids")
         ]
-        changes.append((record_id, str(entry.get("change")), ids[0], ids[1]))
+        changes.append(
+            (
+                record_id,
+                str(entry.get("change")),
+                ids[0],
+                ids[1],
+                _frontier_gains.validate_python(entry.get("frontier_gains", ())),
+            )
+        )
     return changes
 
 
@@ -1118,6 +1141,7 @@ def _record_entry(record: _RecordGain) -> dict[str, object]:
         "base_title": record.criterion,
         "build_kind": record.build_kind,
         "version_scope": record.version_scope,
+        **({"frontier_gains": [asdict(gain) for gain in record.frontier_gains]} if record.frontier_gains else {}),
     }
 
 
