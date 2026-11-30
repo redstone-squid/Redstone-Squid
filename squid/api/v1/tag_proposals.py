@@ -40,9 +40,11 @@ from squid.core.tags.application.edits import (
 )
 from squid.core.tags.application.services import normalize_proposal
 from squid.core.tags.domain import TagModerationStatus, TagValueType
+from squid.core.versions.domain import Edition
 
 
 class TagProposalRequest(BaseModel):
+    edition: Edition | None = None
     name: str
     value_type: TagValueType = TagValueType.NONE
     query_name: str | None = None
@@ -62,6 +64,7 @@ class TagEditResponse(BaseModel):
 
 
 class TagProposalDetail(TagEditResponse):
+    edition: Edition | None
     name: str
     query_name: str | None
     value_type: TagValueType
@@ -79,6 +82,7 @@ class TagProposalDetail(TagEditResponse):
             name=tag.display_name,
             query_name=tag.query_name,
             value_type=tag.value_type,
+            edition=tag.edition,
             status=tag.moderation_status,
             created_at=tag.created_at.to_stdlib(),
             proposer=proposal.proposer,
@@ -132,7 +136,7 @@ async def create_proposal(
     """Propose a showcase tag for staff review."""
     caller.require_account_id()
     name, query = normalize_proposal(data.name, data.query_name)
-    values = ProposalValues(display_name=name, value_type=data.value_type, query_name=query)
+    values = ProposalValues(display_name=name, value_type=data.value_type, edition=data.edition, query_name=query)
     identity = await services.tags.reserve_identity(context=caller.context())
     result = await services.edits.execute(
         EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values()), context=caller.context()

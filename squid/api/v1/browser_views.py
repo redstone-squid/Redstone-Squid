@@ -26,6 +26,7 @@ from squid.core.records.application.models import PublicRecordDetail, RecordView
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import RecordOperator, TagAuthority, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
+from squid.core.versions.domain import Edition
 from squid.runtime import ApiServices
 
 
@@ -56,6 +57,7 @@ class TagViewer:
 
 
 class TagSummary(BaseModel):
+    edition: Edition | None
     id: int
     slug: str
     key: str = Field(validation_alias="stable_key")

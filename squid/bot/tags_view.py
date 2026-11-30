@@ -39,6 +39,7 @@ from squid.core.tags.application.edits import (
 )
 from squid.core.tags.domain import TagModerationStatus, TagValueType
 from squid.core.tags.models import TagDefinition
+from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -334,7 +335,9 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 query_name = candidate
         tag_id = await self._tags.reserve_identity(context=await self.edits.context())
         await self.edits.bind(PROPOSAL_EDIT, tag_target(tag_id), 0).save(
-            ProposalValues(display_name=name, value_type=value_type, query_name=query_name).edit_values(),
+            ProposalValues(
+                display_name=name, value_type=value_type, edition=form.edition, query_name=query_name
+            ).edit_values(),
             tr(t"tags-history-proposal = Propose showcase tag"),
         )
         await event.notice(
@@ -405,6 +408,7 @@ def _tag_fields(tag: TagDefinition) -> sl.semantic.Fields:
     return sl.fields(
         sl.field(tr(t"bot-tags-view-id = ID"), str(tag.id)),
         sl.field(tr(t"bot-tags-view-kind = Kind"), tag.semantic_kind.value),
+        *((sl.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),) if tag.edition else ()),
         sl.field(tr(t"bot-tags-view-value = Value"), tag.value_type.value),
         sl.field(tr(t"bot-tags-view-query-field = Query field"), tag.query_name or "—"),
     )
@@ -426,6 +430,15 @@ class _ProposalForm(sl.forms.Form[sd.Request[Any, Any]]):
         label=tr(t"bot-tags-view-value-type = Value type"),
         default=TagValueType.NONE,
         options=tuple(sl.forms.ChoiceOption(kind.value, kind.value.title(), kind) for kind in TagValueType),
+    )
+    edition = sl.forms.ChoiceField[Edition | None](
+        label=tr(t"bot-version-tracking-edition = Edition"),
+        options=(
+            sl.forms.ChoiceOption("all", "All editions", None),
+            sl.forms.ChoiceOption("java", "Java", "Java"),
+            sl.forms.ChoiceOption("bedrock", "Bedrock", "Bedrock"),
+        ),
+        default=None,
     )
     query_name = sl.forms.TextField(
         label=tr(t"bot-tags-view-query-field-override = Advanced: query field"),

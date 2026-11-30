@@ -31,6 +31,7 @@ from squid.core.tags.domain import (
     TagValueType,
 )
 from squid.core.tags.models import TagDefinition
+from squid.core.versions.domain import Edition
 
 
 class TagEditRepository(TagDefinitionRepository, Protocol):
@@ -117,6 +118,7 @@ class ProposalValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: str
+    edition: Edition | None = None
     value_type: TagValueType
     query_name: str | None = None
     stable_key: str = Field(default_factory=lambda: f"user_{uuid4().hex}", pattern=r"^user_[0-9a-f]{32}$")
@@ -135,6 +137,7 @@ class ProposalValues(BaseModel):
         return cls(
             display_name=row.display_name,
             value_type=row.value_type,
+            edition=row.edition,
             query_name=row.query_name,
             stable_key=row.stable_key,
             present=not row.withdrawn,
@@ -219,6 +222,7 @@ class TagProposalEdit(FieldCommand[TagEditUnitOfWork, ProposalRoot, ProposalValu
                 authority=TagAuthority.USER,
                 semantic_kind=TagSemanticKind.SHOWCASE,
                 value_type=after.value_type,
+                edition=after.edition,
                 moderation_status=TagModerationStatus.PENDING,
                 created_by_account_id=root.actor_id,
                 render_template="{name}" if after.value_type is TagValueType.NONE else "{name}: {value}{unit}",

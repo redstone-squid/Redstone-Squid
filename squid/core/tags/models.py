@@ -49,6 +49,7 @@ from squid.core.tags.domain import (
     TagValue,
     TagValueType,
 )
+from squid.core.versions.domain import Edition
 
 
 class UnitDefinition(Base, kw_only=True):
@@ -149,6 +150,7 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
             name="tag_definitions_record_operator_value_check",
         ),
         CheckConstraint("title_rank >= 0", name="tag_definitions_title_rank_check"),
+        CheckConstraint("edition IN ('Java', 'Bedrock')", name="tag_definitions_edition_check"),
         Index("tag_definitions_lookup_idx", "normalized_name", "semantic_kind"),
     )
 
@@ -167,6 +169,7 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     query_name: Mapped[str | None] = mapped_column(Text, default=None)
     authority: Mapped[TagAuthority] = mapped_column(StrEnumText(TagAuthority), nullable=False)
     semantic_kind: Mapped[TagSemanticKind] = mapped_column(StrEnumText(TagSemanticKind), nullable=False)
+    edition: Mapped[Edition | None] = mapped_column(Text, default=None)
     restriction_type: Mapped[str | None] = mapped_column(Text, default=None)
     value_type: Mapped[TagValueType] = mapped_column(StrEnumText(TagValueType), nullable=False)
     record_operator: Mapped[RecordOperator | None] = mapped_column(StrEnumText(RecordOperator), default=None)
