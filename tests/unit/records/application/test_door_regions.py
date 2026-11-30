@@ -5,12 +5,18 @@ from itertools import product
 
 import pytest
 
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import (
+    DoorExpansion,
+    ExpansionBranch,
+    ExpansionCompletion,
+    ExpansionEvidence,
+    ExpansionParameter,
+)
 from squid.core.records.application.door_regions import DoorRegionResult, analyze_door_regions
 from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.opening_regions import Opening
-from squid.core.records.domain.regions import RegionAnalysisStatus
+from squid.core.records.domain.regions import RegionAnalysisStatus, RegionLimits
 from tests.unit.records.application.test_live import NOW, fixed
 
 
@@ -105,3 +111,38 @@ def test_unbounded_plane_with_a_diagonal_competitor() -> None:
 def test_unsupported_mapping_cannot_publish_an_empty_result() -> None:
     build = family(1, ("x", "y", "z"), ("x", "y", "x"), "x+y+z", maximum=2)
     assert analyze_door_regions([build]).status is RegionAnalysisStatus.UNSUPPORTED
+
+
+def test_dated_configuration_breaks_xyz_tie_only_at_demonstrated_opening() -> None:
+    xyz = ("x", "y", "z")
+    a, b = (family(i, xyz, xyz, "x+y+z") for i in (1, 2))
+    assert a.expansion is not None
+    branch = a.expansion.branches[0]
+    date = ExpansionCompletion(
+        opening=(2, 3, 4), completed_at=NOW, evidence=ExpansionEvidence(source_message_id=9, text="Completed at 2x3x4")
+    )
+    a = replace(
+        a, expansion=a.expansion.model_copy(update={"branches": (branch.model_copy(update={"completions": (date,)}),)})
+    )
+    result = compare((a, b), [(2, 3, 4), (3, 3, 4), (5, 6, 7)])
+    dated, undated = result.at((2, 3, 4)), result.at((3, 3, 4))
+    assert dated is not None
+    assert dated.holder_ids == (1,)
+    assert undated is not None
+    assert undated.holder_ids == (1, 2)
+
+
+def test_bounds_are_enforced_across_finite_and_symbolic_work() -> None:
+    xyz = ("x", "y", "z")
+    result = analyze_door_regions(
+        (family(1, xyz, xyz, "x+y+z"), family(2, xyz, xyz, "x+y+z", maximum=4)),
+        limits=RegionLimits(arithmetic_steps=100),
+    )
+    assert result.status is RegionAnalysisStatus.LIMIT_EXCEEDED
+    assert not result.regions
+
+
+def test_invalid_legacy_fixed_opening_returns_diagnostic() -> None:
+    result = analyze_door_regions((replace(fixed(), door_opening=(-1, 3, 1)),))
+    assert result.status is RegionAnalysisStatus.LIMIT_EXCEEDED
+    assert result.diagnostic is not None

@@ -118,6 +118,7 @@ def smallest_record_regions(
     minimum: int = 1,
     maximum: int | None = None,
     limits: RegionLimits = DEFAULT_REGION_LIMITS,
+    budget: ArithmeticBudget | None = None,
 ) -> SmallestRegionAnalysis:
     """Find smallest records over an integer interval, including holes and ties.
 
@@ -128,7 +129,8 @@ def smallest_record_regions(
     to each configuration's domain by the caller.
     """
     try:
-        return _analyze(tuple(candidates), IntegerProgression(minimum, maximum), limits)
+        work = budget if budget is not None else ArithmeticBudget(limits.arithmetic_steps)
+        return _analyze(tuple(candidates), IntegerProgression(minimum, maximum), limits, work)
     except (RegionLimitError, ExpressionError) as error:
         return SmallestRegionAnalysis(RegionAnalysisStatus.LIMIT_EXCEEDED, diagnostic=str(error))
     except RegionArithmeticError as error:
@@ -136,7 +138,10 @@ def smallest_record_regions(
 
 
 def _analyze(
-    candidates: tuple[SmallestRegionCandidate, ...], query: IntegerProgression, limits: RegionLimits
+    candidates: tuple[SmallestRegionCandidate, ...],
+    query: IntegerProgression,
+    limits: RegionLimits,
+    budget: ArithmeticBudget,
 ) -> SmallestRegionAnalysis:
     if len(candidates) > limits.candidates:
         msg = "Too many candidate configurations for region analysis."
@@ -171,7 +176,6 @@ def _analyze(
     if any(value is not None and value.bit_length() > 256 for value in bounds):
         msg = "Region input bounds exceed the supported bit limit."
         raise RegionLimitError(msg)
-    budget = ArithmeticBudget(limits.arithmetic_steps)
     regions: list[SmallestRecordRegion] = []
     for residue in range(period):
         low = -(-(query.minimum - residue) // period)

@@ -215,10 +215,12 @@ def analyze_door_line(
     minimum: int,
     maximum: int | None,
     limits: RegionLimits,
+    *,
+    budget: ArithmeticBudget | None = None,
 ) -> DoorRangeAnalysis:
     """Prove all changes in eligibility and rank along one affine opening line."""
     configurations: list[DoorRegionConfiguration] = []
-    budget = ArithmeticBudget(limits.arithmetic_steps)
+    budget = budget if budget is not None else ArithmeticBudget(limits.arithmetic_steps)
     try:
         query = IntegerProgression(minimum, maximum)
         candidates = _translate_sources(sources, line, query, limits, budget, configurations)
@@ -226,7 +228,8 @@ def analyze_door_line(
             candidates,
             minimum=minimum,
             maximum=maximum,
-            limits=replace(limits, arithmetic_steps=budget.remaining),
+            limits=limits,
+            budget=budget,
         )
     except (RegionLimitError, ExpressionError) as error:
         analysis = SmallestRegionAnalysis(RegionAnalysisStatus.LIMIT_EXCEEDED, diagnostic=str(error))

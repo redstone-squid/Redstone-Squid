@@ -72,7 +72,8 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
     lines: set[OpeningLine] = set()
     charts: dict[OpeningGrid, list[_Branch]] = defaultdict(list)
     symbolic: dict[int, CandidateBuild] = {}
-    remaining = limits.arithmetic_steps
+    budget = ArithmeticBudget(limits.arithmetic_steps)
+    family_configurations = 0
     for source in sorted(sources, key=lambda s: s.candidate.build_id):
         if source.expansion is None:
             if source.door_opening is None:
@@ -83,6 +84,7 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
             continue
         family = NormalizedExpansion.from_source(source.expansion)
         families.append(source)
+        family_configurations += max(1, len(family.branches))
         parameters = family.source.parameters
         bounds = tuple((p.minimum or 0, p.maximum) for p in parameters)
         size = prod(high - low + 1 for low, high in bounds if high is not None)
@@ -98,10 +100,7 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
                 raise RegionArithmeticError(msg)
             points.update(completion.opening for completion in branch.source.completions)
             if finite:
-                remaining -= size
-                if remaining < 0:
-                    msg = "Finite parameter domains exceed the region analysis work allowance."
-                    raise RegionLimitError(msg)
+                budget.spend(size)
                 for values in product(*(range(low, high + 1) for low, high in bounds if high is not None)):
                     width, height, depth = (formula.evaluate(values) for formula in branch.opening)
                     if all(axis >= 1 and axis.denominator == 1 for axis in (width, height, depth)):
@@ -116,20 +115,20 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
     if len(symbolic) > limits.candidates or len(charts) + len(lines) > limits.domain_pieces:
         msg = "Symbolic opening domains exceed the region analysis limits."
         raise RegionLimitError(msg)
-    if len(points) * (len(families) + 1) + sum(map(len, fixed.values())) > remaining:
-        msg = "Exact opening comparisons exceed the region analysis work allowance."
-        raise RegionLimitError(msg)
 
     regions: list[DoorWinningRegion] = []
     # All other constructions with bounded domains and all fixed doors are
     # compared at their exact openings below.
     for line in sorted(lines, key=lambda line: (line.intercept, line.direction)):
-        result = analyze_door_line(tuple(symbolic.values()), line, 1, None, limits)
+        result = analyze_door_line(tuple(symbolic.values()), line, 1, None, limits, budget=budget)
         if result.analysis.status is not RegionAnalysisStatus.EXACT:
             return DoorRegionResult(status=result.analysis.status, diagnostic=result.analysis.diagnostic)
         for piece in result.analysis.regions:
             if not piece.resolution:
                 continue
+            if len(regions) >= limits.regions:
+                msg = "The result exceeds the region count limit."
+                raise RegionLimitError(msg)
             span = piece.domain
             last = None if span.maximum is None else (span.maximum - span.minimum) // span.period
             a, b, c = line.direction
@@ -149,13 +148,15 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
         OpeningGrid(origin=line.opening(1), steps=(OpeningStep(delta=line.direction, last=None),))
         for line in sorted(lines, key=lambda item: (item.intercept, item.direction))
     )
-    budget = ArithmeticBudget(remaining)
+    budget.spend(len(points) * (family_configurations + 1) + sum(map(len, fixed.values())))
     for parent_grid, participants in _partition_grids(charts, limits):
         # Exact exceptions are ranked later with every entrant. Split here so
         # polynomial sign regions are proved over their actual publication area.
         cells = [parent_grid]
+        budget.spend(len(points))
         for opening in sorted(points):
             if parent_grid.contains(opening):
+                budget.spend(len(cells))
                 cells = [part for cell in cells for part in cell.without(opening)]
                 if len(cells) > limits.regions:
                     msg = "Exceptional openings exceed the grid count limit."
@@ -178,10 +179,8 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
 
     exact: list[DoorWinningRegion] = []
     for opening in sorted(points):
-        if max(opening) > 2**31 - 1:
-            msg = "An opening exceeds the exact lookup coordinate limit."
-            raise RegionLimitError(msg)
         winner = _at(opening, (*families, *fixed[opening]))
+        budget.spend(len(regions))
         containing = [region for region in regions if region.contains(opening)]
         if winner and len(containing) == 1 and _same_award(winner, containing[0]):
             continue
@@ -442,7 +441,7 @@ def _partition_grids(
             raise RegionArithmeticError(msg)
         intervals: list[list[tuple[int, int | None]]] = []
         for i in range(len(directions)):
-            cuts = set()
+            cuts: set[int] = set()
             unbounded = False
             for offset, grid, _ in aligned:
                 cuts.add(offset[i])
@@ -481,6 +480,7 @@ def _rank_grid(
     budget.spend()
     surfaces: list[Polynomial] = []
     for boundary in _boundaries(grid, participants):
+        budget.spend()
         if _sign(boundary, grid) is not None or boundary in surfaces:
             continue
         axes = {i for powers, _ in boundary.terms for i, power in enumerate(powers) if power}

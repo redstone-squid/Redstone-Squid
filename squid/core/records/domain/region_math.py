@@ -27,8 +27,8 @@ class ArithmeticBudget:
 
     remaining: int = 50_000
 
-    def spend(self) -> None:
-        self.remaining -= 1
+    def spend(self, count: int = 1) -> None:
+        self.remaining -= count
         if self.remaining < 0:
             msg = "Region arithmetic exhausted its work allowance."
             raise RegionLimitError(msg)
