@@ -60,7 +60,6 @@ test("introduces a creator, then their records and builds", async ({ page }) => 
   await expect(page).toHaveURL(`${creator}?view=table`);
   await expect(builds.getByRole("table")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
-  await expect(page).toPassAxe();
 });
 
 test("sends anonymous visitors to sign in before following", async ({ page }) => {
@@ -110,7 +109,6 @@ test("narrows a creator's builds to one name they are credited as", async ({ pag
     "href",
     `${creator}#builds`,
   );
-  await expect(page).toPassAxe();
 
   // A name the creator isn't credited as is not a page.
   expect((await request.get(`${creator}?name=CircuitSage`)).status()).toBe(404);
@@ -169,7 +167,6 @@ test.describe("credited names", () => {
     );
     await expect(owners.getByText(m.creditedNameUnowned({ count: 1 }, "en"))).toBeVisible();
     await expect(page.getByText(m.creditedNameUnclaimed("en"))).toHaveCount(0);
-    await expect(page).toPassAxe();
   });
 });
 
@@ -180,7 +177,6 @@ test("asks a signed-in visitor to confirm the claim", async ({ context, page }) 
     name: m.creatorClaimTitle({ name: "CircuitSage" }, "en"),
   });
   await expect(claim.getByRole("button", { name: m.creatorClaimSubmit("en") })).toBeVisible();
-  await expect(page).toPassAxe();
 });
 
 test.describe("claiming a credited name with JavaScript disabled", () => {
@@ -199,4 +195,20 @@ test.describe("claiming a credited name with JavaScript disabled", () => {
     // Every unowned credit is now asked for, so there is nothing left to claim.
     await expect(page.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
   });
+});
+
+// Firefox 1572 crashes when Playwright's named-region queries and axe inspect the same document.
+for (const path of [`${creator}?view=table`, `${creator}?name=SB`, "/creators/Copper"]) {
+  test(`${path} passes axe`, async ({ page }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    await expect(page).toPassAxe();
+  });
+}
+
+test("the signed-in claim form passes axe", async ({ context, page }) => {
+  await signInAs(context, "member");
+  const response = await page.goto("/creators/CircuitSage?claim=1");
+  expect(response?.status()).toBe(200);
+  await expect(page).toPassAxe();
 });

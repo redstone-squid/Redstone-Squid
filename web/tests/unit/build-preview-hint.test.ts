@@ -39,12 +39,18 @@ it("delays loading until a pointer stays on the thumbnail, then dismisses on lea
   link.dispatchEvent(new PointerEvent("pointerleave"));
   vi.advanceTimersByTime(350);
   expect(image).not.toHaveAttribute("src");
+  hide.mockClear();
   link.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
   vi.advanceTimersByTime(350);
   expect(image).toHaveAttribute("src", "/thumbnail.png");
   expect(show).toHaveBeenCalledOnce();
   link.dispatchEvent(new PointerEvent("pointerleave"));
-  expect(hide).toHaveBeenCalled();
+  image.dispatchEvent(new PointerEvent("pointerenter"));
+  vi.advanceTimersByTime(120);
+  expect(hide).not.toHaveBeenCalled();
+  image.dispatchEvent(new PointerEvent("pointerleave"));
+  vi.advanceTimersByTime(120);
+  expect(hide).toHaveBeenCalledOnce();
   link.remove();
   expect(image).not.toBeInTheDocument();
 });
@@ -64,6 +70,8 @@ it("positions the focused preview above a low anchor and closes when the pointer
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
   expect(hide).not.toHaveBeenCalled();
   document.body.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+  expect(hide).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(120);
   expect(hide).toHaveBeenCalledOnce();
   link.dispatchEvent(new FocusEvent("focus"));
   vi.advanceTimersByTime(350);

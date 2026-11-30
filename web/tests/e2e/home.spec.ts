@@ -19,6 +19,12 @@ test("home shows the smallest door at each size, with a pause control", async ({
   await expect(row.getByText(/ \+1$/)).toBeVisible();
   await showcase.getByRole("button", { name: m.homeShowcasePause("en") }).click();
   await expect(showcase.getByRole("button", { name: m.homeShowcasePlay("en") })).toBeVisible();
+});
+
+test("the paused home showcase passes axe", async ({ page }) => {
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  await page.getByRole("button", { name: m.homeShowcasePause("en") }).click();
   await expect(page).toPassAxe();
 });
 
