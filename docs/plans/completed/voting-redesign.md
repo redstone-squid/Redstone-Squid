@@ -2,7 +2,7 @@
 
 Make voting independent of Discord so the web (and later other frontends) can cast
 ballots, and make ballot weight cheap to compute. This unblocked web voting
-([api-gaps](web-components/api-gaps.md) item 40).
+([api-gaps](../web-components/api-gaps.md) item 40).
 
 ## Two kinds of session
 
