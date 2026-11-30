@@ -32,6 +32,11 @@ def test_new_performance_displaces_two_points_and_keeps_endpoint_standings() -> 
             (PublishedPerformance(80, (10,)), PublishedPerformance(100, (8,))),
         ),
     )
+    record = _RecordGain(9, 5, catalogue_name("3x6 frontier"), "frontier", "door", "all_time", frontier_gains=gains)
+    message = NotificationMessage.from_payload(
+        NotificationKind.RECORD_GAINED, {"build_id": 5, "records": [_record_entry(record)]}
+    )
+    assert "Displaced 80 blocks · 10 gt, 100 blocks · 8 gt" in notification_details(message).resolve()
     assert FrontierGain.compare(current, current, ()) == ()
 
 

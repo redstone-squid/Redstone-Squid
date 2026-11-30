@@ -74,6 +74,17 @@ def notification_details(message: NotificationMessage) -> Text:
                     lines.append(
                         tr(t"notifications-frontier-attributed = Holder credit updated · {volume} blocks · {ticks} gt")
                     )
+            if gain.displaced:
+                performances: list[Text] = []
+                for former in gain.displaced[:2]:
+                    previous_volume, previous_ticks = former.volume, former.timings[0]
+                    performances.append(
+                        tr(t"notifications-frontier-previous-point = {previous_volume} blocks · {previous_ticks} gt")
+                    )
+                if len(gain.displaced) > 2:
+                    performances.append(Text("…"))
+                displaced = Text.join(", ", performances)
+                lines.append(tr(t"notifications-frontier-displaced = Displaced {displaced}"))
         if (extra := len(record.frontier_gains) - 2) > 0:
             lines.append(tr(t"notifications-more-points = …and {extra} more frontier points."))
     if (remaining := len(message.records) - 5) > 0:

@@ -5006,19 +5006,19 @@ notification-tag-true = True
 # squid/bot/notifications_view.py:356
 notification-tag-unavailable = That tag is no longer available. Choose another tag.
 
-# squid/bot/notification_text.py:11
+# squid/bot/notification_text.py:12
 notifications-build = A build
 
-# squid/bot/notification_text.py:14
+# squid/bot/notification_text.py:15
 notifications-build-number = Build #{ $build_id }
 
 # squid/bot/notifications_cog.py:56
 notifications-channel-preferences = Open your inbox, follows, and delivery preferences
 
-# squid/bot/notification_text.py:20
+# squid/bot/notification_text.py:21
 notifications-confirmed-summary = { $build } was approved.
 
-# squid/bot/notification_text.py:24
+# squid/bot/notification_text.py:25
 notifications-creator-summary = { $build } by a creator you follow was approved.
 
 # squid/core/notifications/application.py:332
@@ -5030,28 +5030,28 @@ notifications-delivery-heading = Where notifications arrive
 # squid/bot/notifications_view.py:153
 notifications-delivery-help = Choose your delivery channels. Changes save immediately.
 
-# squid/bot/notification_text.py:22
+# squid/bot/notification_text.py:23
 notifications-denied-summary = { $build } was rejected.
 
 # squid/bot/notifications_view.py:195
 notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are suspended until you re-enable them.
 
-# squid/core/notifications/domain.py:439
+# squid/core/notifications/domain.py:443
 notifications-domain-invalid-tag-predicate = invalid tag predicate
 
-# squid/core/notifications/domain.py:380, squid/core/notifications/domain.py:574
+# squid/core/notifications/domain.py:384, squid/core/notifications/domain.py:579
 notifications-domain-unsupported = unsupported { $name }: { $value }
 
-# squid/bot/notification_text.py:31
+# squid/bot/notification_text.py:32
 notifications-draft-shared = You were invited to edit a build draft.
 
-# squid/bot/notification_text.py:28
+# squid/bot/notification_text.py:29
 notifications-draft-shared-titled = You were invited to edit the build draft **{ $title }**.
 
-# squid/core/notifications/domain.py:322
+# squid/core/notifications/domain.py:326
 notifications-exact-predicate-value-required = exact predicates require a value
 
-# squid/core/notifications/domain.py:526
+# squid/core/notifications/domain.py:530
 notifications-filter-build-kind =
     { $kind ->
         [door] Doors
@@ -5060,26 +5060,27 @@ notifications-filter-build-kind =
        *[utility] Utilities
     }
 
-# squid/core/notifications/domain.py:537
+# squid/core/notifications/domain.py:541
 notifications-filter-criterion =
     { $criterion ->
         [first] First
         [fastest] Fastest
         [smallest] Smallest
         [fastest_smallest] Fastest smallest
+        [frontier] Speed-size frontier
        *[smallest_fastest] Smallest fastest
     }
 
-# squid/core/notifications/domain.py:344
+# squid/core/notifications/domain.py:348
 notifications-filter-tag-value = { $name }: { $value }
 
-# squid/core/notifications/domain.py:343
+# squid/core/notifications/domain.py:347
 notifications-filter-tagged = Tagged { $name }
 
-# squid/core/notifications/domain.py:341
+# squid/core/notifications/domain.py:345
 notifications-filter-unknown-tag = Tag #{ $tag_id }
 
-# squid/core/notifications/domain.py:549
+# squid/core/notifications/domain.py:554
 notifications-filter-version-scope =
     { $scope ->
         [all_time] All time
@@ -5098,6 +5099,24 @@ notifications-following-heading = Your follows
 # squid/bot/notifications_view.py:273
 notifications-following-help = Follow creators or records to hear about new builds and records.
 
+# squid/bot/notification_text.py:75
+notifications-frontier-attributed = Holder credit updated · { $volume } blocks · { $ticks } gt
+
+# squid/bot/notification_text.py:87
+notifications-frontier-displaced = Displaced { $displaced }
+
+# squid/bot/notification_text.py:67
+notifications-frontier-improved = New frontier point · { $volume } blocks · { $ticks } gt
+
+# squid/bot/notification_text.py:82
+notifications-frontier-previous-point = { $previous_volume } blocks · { $previous_ticks } gt
+
+# squid/bot/notification_text.py:71
+notifications-frontier-restored = Now on the frontier · { $volume } blocks · { $ticks } gt
+
+# squid/bot/notification_text.py:37
+notifications-frontier-summary = Record standings changed for { $build }.
+
 # squid/bot/notifications_view.py:493
 notifications-inbox-empty = Your inbox is empty
 
@@ -5110,16 +5129,19 @@ notifications-inbox-heading = Recent notifications
 # squid/bot/notifications_view.py:503
 notifications-inbox-help = Select a notification to see details and open its build, or select several to change their read state.
 
-# squid/core/notifications/domain.py:441
+# squid/core/notifications/domain.py:445
 notifications-invalid-exact-tag-value = invalid exact tag value
 
-# squid/core/notifications/domain.py:560, squid/core/notifications/domain.py:565
+# squid/core/notifications/domain.py:565, squid/core/notifications/domain.py:570
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
 # squid/bot/notifications_cog.py:154
 notifications-manage-hint = View your inbox and manage updates with `/notifications`.
 
-# squid/bot/notification_text.py:59
+# squid/bot/notification_text.py:89
+notifications-more-points = …and { $extra } more frontier points.
+
+# squid/bot/notification_text.py:91
 notifications-more-records = …and { $remaining } more records.
 
 # squid/bot/notifications_cog.py:89, squid/bot/notifications_view.py:583
@@ -5137,31 +5159,31 @@ notifications-open-in-discord = Open it in Discord with `/build browse id:{ $bui
 # squid/core/notifications/application.py:266
 notifications-page-size = page_size must be between 1 and 100
 
-# squid/core/notifications/domain.py:461
+# squid/core/notifications/domain.py:465
 notifications-persisted-record-filter = persisted record filter violates the notification contract
 
-# squid/core/notifications/domain.py:446
+# squid/core/notifications/domain.py:450
 notifications-persisted-tag-predicate = persisted tag predicate violates the notification contract
 
-# squid/core/notifications/domain.py:317
+# squid/core/notifications/domain.py:321
 notifications-presence-predicates-include = presence predicates cannot include a value
 
-# squid/bot/notification_text.py:57
+# squid/bot/notification_text.py:60
 notifications-record-detail = • { $title }
 
-# squid/core/notifications/domain.py:383
+# squid/core/notifications/domain.py:387
 notifications-record-filter-door-sizes = door sizes can only be combined with doors
 
-# squid/core/notifications/domain.py:373
+# squid/core/notifications/domain.py:377
 notifications-record-filter-predicate-limit = a record filter must contain at least one predicate
 
 # squid/bot/notifications_view.py:374
 notifications-record-filter-required = Choose at least one record filter.
 
-# squid/core/notifications/domain.py:387
+# squid/core/notifications/domain.py:391
 notifications-record-filter-single-predicate = record filters may contain only one predicate per tag
 
-# squid/bot/notification_text.py:35
+# squid/bot/notification_text.py:38
 notifications-record-summary =
     { $count ->
         [one] { $build } gained { $count } record.
@@ -5171,14 +5193,14 @@ notifications-record-summary =
 # squid/core/notifications/application.py:183
 notifications-retention-days-positive = retention_days must be positive
 
-# squid/bot/notification_text.py:42
+# squid/bot/notification_text.py:45
 notifications-retired-summary =
     { $count ->
         [one] A record you follow no longer has any eligible builds.
        *[other] { $count } records you follow no longer have any eligible builds.
     }
 
-# squid/bot/notification_text.py:33
+# squid/bot/notification_text.py:34
 notifications-review-summary = { $build } is awaiting staff review.
 
 # squid/bot/notifications_view.py:102
@@ -5190,16 +5212,16 @@ notifications-tab-delivery = Delivery
 # squid/bot/notifications_view.py:80
 notifications-tab-inbox = Inbox
 
-# squid/core/notifications/domain.py:307
+# squid/core/notifications/domain.py:311
 notifications-tag-id-positive = tag_id must be positive
 
-# squid/core/notifications/domain.py:312
+# squid/core/notifications/domain.py:316
 notifications-tag-predicate-operator = tag predicate operator must be 'present' or 'exact'
 
-# squid/core/notifications/domain.py:433
+# squid/core/notifications/domain.py:437
 notifications-tag-predicates-objects = tag predicates must be objects
 
-# squid/core/notifications/domain.py:428
+# squid/core/notifications/domain.py:432
 notifications-tags-list = tags must be a list
 
 # squid/bot/diagnostics/permissions.py:88
@@ -5766,7 +5788,7 @@ record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest
 # squid/bot/submission/cog.py:194
 record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:smallest.
 
-# squid/core/records/application/services.py:895, squid/core/records/application/services.py:926
+# squid/core/records/application/services.py:905, squid/core/records/application/services.py:936
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.
 
 # squid/bot/catalogue/records.py:418
@@ -5799,10 +5821,10 @@ records-exact-heading = Category without a record
 # squid/bot/catalogue/records.py:265
 records-exact-purpose = Create and compute a record category by its exact key, optionally narrowed by restrictions.
 
-# squid/core/records/application/services.py:939
+# squid/core/records/application/services.py:949
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
-# squid/core/records/domain/models.py:158
+# squid/core/records/domain/models.py:160
 records-fixed-volume-positive = Fixed volume must be positive.
 
 # squid/bot/catalogue/records.py:151
@@ -5868,7 +5890,7 @@ records-record-category-not-found = Record category not found.
 # squid/core/records/errors.py:11
 records-record-not-found-title = Record not found
 
-# squid/core/records/application/services.py:957
+# squid/core/records/application/services.py:968
 records-records-not-supported = Records are not supported for { $kind_name }.
 
 # squid/bot/catalogue/records.py:422
@@ -5883,10 +5905,10 @@ records-restriction-ids-help = Restriction IDs, comma separated
 # squid/bot/catalogue/records.py:363
 records-restriction-ids-invalid = Restriction IDs must be whole numbers separated by commas.
 
-# squid/core/records/domain/models.py:118
+# squid/core/records/domain/models.py:120
 records-timing-variant-minimum-items = A timing variant must contain at least its primary timing method.
 
-# squid/core/records/domain/models.py:190
+# squid/core/records/domain/models.py:192
 records-title-holders-forbidden = Only a record with holders can have tied builds or gaps.
 
 # squid/bot/catalogue/records.py:204
@@ -7423,25 +7445,25 @@ video-too-many-activations = A video can contain at most 16 activations.
 # squid/bot/catalogue/schematics/video.py:149
 video-use-input = Use this input
 
-# squid/core/vocabulary.py:24
+# squid/core/vocabulary.py:25
 vocabulary-build-kind-door = Door
 
-# squid/core/vocabulary.py:25
+# squid/core/vocabulary.py:26
 vocabulary-build-kind-entrance = Entrance
 
-# squid/core/vocabulary.py:26
+# squid/core/vocabulary.py:27
 vocabulary-build-kind-extender = Piston extender
 
-# squid/core/vocabulary.py:27
+# squid/core/vocabulary.py:28
 vocabulary-build-kind-utility = Utility
 
-# squid/core/vocabulary.py:58
+# squid/core/vocabulary.py:59
 vocabulary-build-status-approved = Approved
 
-# squid/core/vocabulary.py:57
+# squid/core/vocabulary.py:58
 vocabulary-build-status-pending = Pending
 
-# squid/core/vocabulary.py:59
+# squid/core/vocabulary.py:60
 vocabulary-build-status-rejected = Rejected
 
 # squid/core/vocabulary.py:17
@@ -7453,268 +7475,271 @@ vocabulary-criterion-fastest-smallest = Fastest Smallest
 # squid/core/vocabulary.py:16
 vocabulary-criterion-first = First
 
+# squid/core/vocabulary.py:20
+vocabulary-criterion-frontier = Speed-Size Frontier
+
 # squid/core/vocabulary.py:18
 vocabulary-criterion-smallest = Smallest
 
-# squid/core/vocabulary.py:20
+# squid/core/vocabulary.py:21
 vocabulary-criterion-smallest-fastest = Smallest Fastest
 
-# squid/core/vocabulary.py:36
+# squid/core/vocabulary.py:37
 vocabulary-opening-shape-square = Square
 
-# squid/core/vocabulary.py:38
+# squid/core/vocabulary.py:39
 vocabulary-opening-shape-tall = Tall
 
-# squid/core/vocabulary.py:37
+# squid/core/vocabulary.py:38
 vocabulary-opening-shape-wide = Wide
 
-# squid/core/vocabulary.py:46
+# squid/core/vocabulary.py:47
 vocabulary-record-fact-closing = Closing time
 
-# squid/core/vocabulary.py:49
+# squid/core/vocabulary.py:50
 vocabulary-record-fact-closing-reset = Closing reset time
 
-# squid/core/vocabulary.py:47
+# squid/core/vocabulary.py:48
 vocabulary-record-fact-closing-visible = Visible closing time
 
-# squid/core/vocabulary.py:42
+# squid/core/vocabulary.py:43
 vocabulary-record-fact-completion = Completion date
 
-# squid/core/vocabulary.py:51
+# squid/core/vocabulary.py:52
 vocabulary-record-fact-extension = Extension time
 
-# squid/core/vocabulary.py:53
+# squid/core/vocabulary.py:54
 vocabulary-record-fact-extension-reset = Extension reset time
 
-# squid/core/vocabulary.py:44
+# squid/core/vocabulary.py:45
 vocabulary-record-fact-opening = Opening time
 
-# squid/core/vocabulary.py:48
+# squid/core/vocabulary.py:49
 vocabulary-record-fact-opening-reset = Opening reset time
 
-# squid/core/vocabulary.py:45
+# squid/core/vocabulary.py:46
 vocabulary-record-fact-opening-visible = Visible opening time
 
-# squid/core/vocabulary.py:50
+# squid/core/vocabulary.py:51
 vocabulary-record-fact-retraction = Retraction time
 
-# squid/core/vocabulary.py:52
+# squid/core/vocabulary.py:53
 vocabulary-record-fact-retraction-reset = Retraction reset time
 
-# squid/core/vocabulary.py:43
+# squid/core/vocabulary.py:44
 vocabulary-record-fact-volume = Volume
 
-# squid/core/vocabulary.py:69
+# squid/core/vocabulary.py:70
 vocabulary-record-state-current = Current
 
-# squid/core/vocabulary.py:70
+# squid/core/vocabulary.py:71
 vocabulary-record-state-retired = Retired
 
-# squid/core/vocabulary.py:64
+# squid/core/vocabulary.py:65
 vocabulary-search-build-kind-other = Other
 
-# squid/core/vocabulary.py:102
+# squid/core/vocabulary.py:103
 vocabulary-search-field-created-at = Submitted
 
-# squid/core/vocabulary.py:83
+# squid/core/vocabulary.py:84
 vocabulary-search-field-creator = Creator
 
-# squid/core/vocabulary.py:87
+# squid/core/vocabulary.py:88
 vocabulary-search-field-criterion = Record criterion
 
-# squid/core/vocabulary.py:95
+# squid/core/vocabulary.py:96
 vocabulary-search-field-depth = Depth
 
-# squid/core/vocabulary.py:78
+# squid/core/vocabulary.py:79
 vocabulary-search-field-description = Description
 
-# squid/core/vocabulary.py:173
+# squid/core/vocabulary.py:174
 vocabulary-search-field-description-closing-reset-time = Ticks after closing until the door accepts input again.
 
-# squid/core/vocabulary.py:164
+# squid/core/vocabulary.py:165
 vocabulary-search-field-description-closing-time = Ticks from input until the door is closed.
 
-# squid/core/vocabulary.py:157
+# squid/core/vocabulary.py:158
 vocabulary-search-field-description-completion-at = When the creators finished the build.
 
-# squid/core/vocabulary.py:158
+# squid/core/vocabulary.py:159
 vocabulary-search-field-description-created-at = When the build was submitted.
 
-# squid/core/vocabulary.py:127
+# squid/core/vocabulary.py:128
 vocabulary-search-field-description-creator = A credited creator's name or public creator ID.
 
-# squid/core/vocabulary.py:131
+# squid/core/vocabulary.py:132
 vocabulary-search-field-description-criterion = What the record measures, such as fastest or smallest.
 
-# squid/core/vocabulary.py:147
+# squid/core/vocabulary.py:148
 vocabulary-search-field-description-depth = The build's depth in blocks.
 
-# squid/core/vocabulary.py:120
+# squid/core/vocabulary.py:121
 vocabulary-search-field-description-description = Words in the build's description.
 
-# squid/core/vocabulary.py:150
+# squid/core/vocabulary.py:151
 vocabulary-search-field-description-door-depth = The depth of the doorway in blocks.
 
-# squid/core/vocabulary.py:149
+# squid/core/vocabulary.py:150
 vocabulary-search-field-description-door-height = The height of the doorway in blocks.
 
-# squid/core/vocabulary.py:148
+# squid/core/vocabulary.py:149
 vocabulary-search-field-description-door-width = The width of the doorway in blocks.
 
-# squid/core/vocabulary.py:154
+# squid/core/vocabulary.py:155
 vocabulary-search-field-description-extender-length = How many blocks the extender reaches.
 
-# squid/core/vocabulary.py:182
+# squid/core/vocabulary.py:183
 vocabulary-search-field-description-extension-reset-time = Ticks after extending until the extender accepts input again.
 
-# squid/core/vocabulary.py:176
+# squid/core/vocabulary.py:177
 vocabulary-search-field-description-extension-time = Ticks from input until the extender is extended.
 
-# squid/core/vocabulary.py:140
+# squid/core/vocabulary.py:141
 vocabulary-search-field-description-former-holder = The ID of a build that used to hold the record.
 
-# squid/core/vocabulary.py:146
+# squid/core/vocabulary.py:147
 vocabulary-search-field-description-height = The build's height in blocks.
 
-# squid/core/vocabulary.py:130
+# squid/core/vocabulary.py:131
 vocabulary-search-field-description-kind = What the build is: a door, entrance, extender or utility.
 
-# squid/core/vocabulary.py:118
+# squid/core/vocabulary.py:119
 vocabulary-search-field-description-name = Words in the build's own name.
 
-# squid/core/vocabulary.py:170
+# squid/core/vocabulary.py:171
 vocabulary-search-field-description-opening-reset-time = Ticks after opening until the door accepts input again.
 
-# squid/core/vocabulary.py:160
+# squid/core/vocabulary.py:161
 vocabulary-search-field-description-opening-time = Ticks from input until the door is open.
 
-# squid/core/vocabulary.py:151
+# squid/core/vocabulary.py:152
 vocabulary-search-field-description-orientation = How the door is placed, such as door, trapdoor or skydoor.
 
-# squid/core/vocabulary.py:126
+# squid/core/vocabulary.py:127
 vocabulary-search-field-description-pattern = The door's opening pattern.
 
-# squid/core/vocabulary.py:137
+# squid/core/vocabulary.py:138
 vocabulary-search-field-description-record-state = Whether a record is current or retired. Retired records only appear when asked for.
 
-# squid/core/vocabulary.py:122
+# squid/core/vocabulary.py:123
 vocabulary-search-field-description-restriction = A component or design restriction the build follows.
 
-# squid/core/vocabulary.py:185
+# squid/core/vocabulary.py:186
 vocabulary-search-field-description-retraction-reset-time = Ticks after retracting until the extender accepts input again.
 
-# squid/core/vocabulary.py:179
+# squid/core/vocabulary.py:180
 vocabulary-search-field-description-retraction-time = Ticks from input until the extender is retracted.
 
-# squid/core/vocabulary.py:129
+# squid/core/vocabulary.py:130
 vocabulary-search-field-description-status = The build's review status.
 
-# squid/core/vocabulary.py:119
+# squid/core/vocabulary.py:120
 vocabulary-search-field-description-subtitle = Words in the line shown under the title.
 
-# squid/core/vocabulary.py:121
+# squid/core/vocabulary.py:122
 vocabulary-search-field-description-tag = A showcase tag on the build.
 
-# squid/core/vocabulary.py:143
+# squid/core/vocabulary.py:144
 vocabulary-search-field-description-tied = The ID of a build that shares the record.
 
-# squid/core/vocabulary.py:117
+# squid/core/vocabulary.py:118
 vocabulary-search-field-description-title = Words in the build or record title.
 
-# squid/core/vocabulary.py:125
+# squid/core/vocabulary.py:126
 vocabulary-search-field-description-type = The build's type, such as flush or seamless.
 
-# squid/core/vocabulary.py:159
+# squid/core/vocabulary.py:160
 vocabulary-search-field-description-updated-at = When the build was last changed.
 
-# squid/core/vocabulary.py:128
+# squid/core/vocabulary.py:129
 vocabulary-search-field-description-version = A Minecraft version the build works in.
 
-# squid/core/vocabulary.py:134
+# squid/core/vocabulary.py:135
 vocabulary-search-field-description-version-scope = Whether the record compares builds from every version or only those that work today.
 
-# squid/core/vocabulary.py:167
+# squid/core/vocabulary.py:168
 vocabulary-search-field-description-visible-closing-time = Ticks from input until the door looks closed.
 
-# squid/core/vocabulary.py:161
+# squid/core/vocabulary.py:162
 vocabulary-search-field-description-visible-opening-time = Ticks from input until the door looks open.
 
-# squid/core/vocabulary.py:144
+# squid/core/vocabulary.py:145
 vocabulary-search-field-description-volume = The number of blocks in the build's bounding box.
 
-# squid/core/vocabulary.py:145
+# squid/core/vocabulary.py:146
 vocabulary-search-field-description-width = The build's width in blocks.
 
-# squid/core/vocabulary.py:98
+# squid/core/vocabulary.py:99
 vocabulary-search-field-door-depth = Door depth
 
-# squid/core/vocabulary.py:97
+# squid/core/vocabulary.py:98
 vocabulary-search-field-door-height = Door height
 
-# squid/core/vocabulary.py:96
+# squid/core/vocabulary.py:97
 vocabulary-search-field-door-width = Door width
 
-# squid/core/vocabulary.py:100
+# squid/core/vocabulary.py:101
 vocabulary-search-field-extender-length = Extender length
 
-# squid/core/vocabulary.py:90
+# squid/core/vocabulary.py:91
 vocabulary-search-field-former-holder = Former holder
 
-# squid/core/vocabulary.py:94
+# squid/core/vocabulary.py:95
 vocabulary-search-field-height = Height
 
-# squid/core/vocabulary.py:86
+# squid/core/vocabulary.py:87
 vocabulary-search-field-kind = Kind
 
-# squid/core/vocabulary.py:76
+# squid/core/vocabulary.py:77
 vocabulary-search-field-name = Name
 
-# squid/core/vocabulary.py:99
+# squid/core/vocabulary.py:100
 vocabulary-search-field-orientation = Orientation
 
-# squid/core/vocabulary.py:82
+# squid/core/vocabulary.py:83
 vocabulary-search-field-pattern = Pattern
 
-# squid/core/vocabulary.py:89
+# squid/core/vocabulary.py:90
 vocabulary-search-field-record-state = Record state
 
-# squid/core/vocabulary.py:80
+# squid/core/vocabulary.py:81
 vocabulary-search-field-restriction = Restriction
 
-# squid/core/vocabulary.py:85
+# squid/core/vocabulary.py:86
 vocabulary-search-field-status = Status
 
-# squid/core/vocabulary.py:77
+# squid/core/vocabulary.py:78
 vocabulary-search-field-subtitle = Subtitle
 
-# squid/core/vocabulary.py:79
+# squid/core/vocabulary.py:80
 vocabulary-search-field-tag = Tag
 
-# squid/core/vocabulary.py:91
+# squid/core/vocabulary.py:92
 vocabulary-search-field-tied = Tied build
 
-# squid/core/vocabulary.py:75
+# squid/core/vocabulary.py:76
 vocabulary-search-field-title = Title
 
-# squid/core/vocabulary.py:81
+# squid/core/vocabulary.py:82
 vocabulary-search-field-type = Type
 
-# squid/core/vocabulary.py:103
+# squid/core/vocabulary.py:104
 vocabulary-search-field-updated-at = Updated
 
-# squid/core/vocabulary.py:84
+# squid/core/vocabulary.py:85
 vocabulary-search-field-version = Version
 
-# squid/core/vocabulary.py:88
+# squid/core/vocabulary.py:89
 vocabulary-search-field-version-scope = Version scope
 
-# squid/core/vocabulary.py:93
+# squid/core/vocabulary.py:94
 vocabulary-search-field-width = Width
 
-# squid/core/vocabulary.py:31
+# squid/core/vocabulary.py:32
 vocabulary-version-scope-all-time = All time
 
-# squid/core/vocabulary.py:32
+# squid/core/vocabulary.py:33
 vocabulary-version-scope-up-to-date = Current version
 
 # squid/bot/voting/cog.py:340
