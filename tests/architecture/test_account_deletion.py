@@ -25,6 +25,7 @@ def test_every_account_foreign_key_has_an_explicit_deletion_disposition() -> Non
         AccountReference("build_schematics", "rights_attested_by_account_id"),
         AccountReference("build_schematics", "uploaded_by_account_id"),
         AccountReference("build_tag_assignments", "created_by_account_id"),
+        AccountReference("build_version_reports", "account_id"),
         AccountReference("catalogue_reports", "reporter_id"),
         AccountReference("catalogue_reports", "reviewer_id"),
         AccountReference("creator_alias_claims", "resolved_by_account_id"),

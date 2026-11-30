@@ -437,6 +437,7 @@ def test_tag_and_version_collections_use_page_envelope(
             "build_count": 0,
             "record_count": 0,
             "slug": "seamless",
+            "edition": None,
             "name": "Seamless",
             "query_name": "seamless",
             "authority": "official",

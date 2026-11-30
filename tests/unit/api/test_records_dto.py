@@ -388,7 +388,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
                 "record_summary": {"held_count": 0, "former_count": 0},
                 "credits": [],
                 # Decimal tag values travel as strings so clients keep their exact precision.
-                "tags": [{"key": "official_delay", "name": "Delay", "value": "1.5", "unit": "second"}],
+                "tags": [{"key": "official_delay", "name": "Delay", "value": "1.5", "unit": "second", "edition": None}],
                 "preview": {
                     "kind": "render",
                     "url": "https://media.example/render.png",

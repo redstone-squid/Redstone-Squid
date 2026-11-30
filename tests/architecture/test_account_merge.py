@@ -44,6 +44,7 @@ def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
     cleared = (
         AccountReference("build_schematics", "uploaded_by_account_id"),
         AccountReference("build_tag_assignments", "created_by_account_id"),
+        AccountReference("build_version_reports", "account_id"),
         AccountReference("catalogue_reports", "reporter_id"),
         AccountReference("catalogue_reports", "reviewer_id"),
         AccountReference("tag_definitions", "created_by_account_id"),

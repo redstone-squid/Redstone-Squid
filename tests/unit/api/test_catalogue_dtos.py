@@ -21,6 +21,7 @@ from tests.support.litestar import asgi_transport
 async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
     definition = TagDefinition(
         id=7,
+        edition="Java",
         stable_key="height",
         display_name="Height",
         query_name="height",
@@ -58,6 +59,7 @@ async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
 
     expected = {
         "id": 7,
+        "edition": "Java",
         "slug": "height",
         "aliases": [],
         "build_count": 0,
