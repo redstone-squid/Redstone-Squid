@@ -45,7 +45,7 @@ class RecordSnapshot:
         return replace(
             self,
             version_ids=self.version_ids if edition == "Java" else tuple(dict.fromkeys((None, self.bedrock_pin))),
-            sources=tuple(s for s in self.sources if edition in s.editions),
+            sources=tuple(s.for_edition(edition) for s in self.sources if edition in s.editions),
             requested=tuple(c for c in self.requested if c.edition == edition),
             targets=frozenset(c for c in self.targets if belongs(c[1])),
             prior=PriorPublication(

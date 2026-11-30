@@ -511,7 +511,9 @@ class RecordComputationService:
             request.identity_for_opening((request.minimum, request.height, request.depth)), category_sources
         )
         matched_ids = {candidate.build_id for candidate in category.candidates} if category is not None else set()
-        return tuple(source for source in sources if source.candidate.build_id in matched_ids)
+        return tuple(
+            source.for_edition(request.edition) for source in sources if source.candidate.build_id in matched_ids
+        )
 
     def requested_category(
         self,
@@ -531,6 +533,7 @@ class RecordComputationService:
         for source in candidates:
             if identity.edition not in source.editions:
                 continue
+            source = source.for_edition(identity.edition)
             if source.expansion is not None:
                 projected = family_at_category(source, identity, competing_only=competing_only)
                 if projected is None:

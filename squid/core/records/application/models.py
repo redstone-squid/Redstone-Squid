@@ -53,6 +53,7 @@ class CandidateTag:
     display_scale: Decimal = Decimal(1)
     translations: tuple[tuple[str, str], ...] = ()
     title_rank: int | None = None
+    edition: Edition | None = None
 
     @property
     def category_name(self) -> str:
@@ -81,6 +82,25 @@ class CandidateBuild:
     expansion: DoorExpansion | None = None
     door_opening: tuple[int, int, int] | None = None
     editions: frozenset[Edition] = frozenset({"Java"})
+
+    def for_edition(self, edition: Edition) -> CandidateBuild:
+        """Keep only the tag predicates and pattern names available in this edition."""
+        restrictions = tuple(tag for tag in self.restrictions if tag.edition in (None, edition))
+        types = tuple(tag for tag in self.types if tag.edition in (None, edition))
+        candidate = self.candidate
+        if any(tag.stable_key == "expandable" and tag.edition == edition for tag in restrictions):
+            candidate = replace(candidate, fixed_volume=None, minimum_volume=None)
+        if types == self.types and restrictions == self.restrictions and candidate == self.candidate:
+            return self
+        names = tuple(tag.category_name for tag in types) or ("Regular",)
+        return replace(
+            self,
+            types=types,
+            restrictions=restrictions,
+            candidate=candidate,
+            door=replace(self.door, types=names) if self.door and types != self.types else self.door,
+            extender=replace(self.extender, types=names) if self.extender and types != self.types else self.extender,
+        )
 
 
 @dataclass(frozen=True, slots=True)

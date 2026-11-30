@@ -1688,7 +1688,7 @@ def door_candidate(
     )
     restrictions = _restriction_tags(door.tags)
     patterns = _pattern_tags(door.tags)
-    is_expandable = any(tag.stable_key == "expandable" for tag in restrictions)
+    is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
     candidate = Candidate(
         build_id=door.id,
         completion_at=_as_datetime(door.completion_at) if door.expansion is None else None,
@@ -1729,7 +1729,7 @@ def extender_candidate(
     fallback_timing = TimingVariant((extender.retraction_time, extender.extension_time, None, None))
     restrictions = _restriction_tags(extender.tags)
     patterns = _pattern_tags(extender.tags)
-    is_expandable = any(tag.stable_key == "expandable" for tag in restrictions)
+    is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
     type_names = tuple(pattern.category_name for pattern in patterns)
     if not type_names and extender.extender_type is not None:
         type_names = (extender.extender_type,)
@@ -1764,6 +1764,7 @@ def _restriction_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTa
             name=assignment.definition.display_name,
             translations=tuple(sorted((row.locale, row.label) for row in assignment.definition.translations)),
             title_rank=assignment.definition.title_rank,
+            edition=assignment.definition.edition,
             restriction_type=assignment.definition.restriction_type,
             stable_key=assignment.definition.stable_key,
             value_type=assignment.value_type,
@@ -1788,6 +1789,7 @@ def _pattern_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTag, .
             name=assignment.definition.display_name,
             translations=tuple(sorted((row.locale, row.label) for row in assignment.definition.translations)),
             title_rank=assignment.definition.title_rank,
+            edition=assignment.definition.edition,
             stable_key=assignment.definition.stable_key,
             value_type=assignment.value_type,
             assigned_value=_assignment_value(assignment),

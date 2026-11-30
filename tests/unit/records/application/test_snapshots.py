@@ -79,3 +79,25 @@ def test_editions_keep_independent_all_time_and_current_holders() -> None:
         (None, java_key + ":bedrock"): (2,),
         (2, java_key + ":bedrock"): (2,),
     }
+
+
+def test_dual_edition_record_uses_only_its_editions_predicates() -> None:
+    tag = CandidateTag(3, RecordTagRole.RESTRICTION, "Java mechanic", edition="Java")
+    pattern = CandidateTag(4, RecordTagRole.PATTERN, "Bedrock pattern", edition="Bedrock")
+    build = CandidateBuild(
+        BuildKind.DOOR,
+        Candidate(1, fixed_volume=20),
+        frozenset(),
+        (tag,),
+        (pattern,),
+        door=DoorCategory((), (), "2x2", ("Bedrock pattern",), "Door"),
+        editions=frozenset({"Java", "Bedrock"}),
+    )
+    java = build.for_edition("Java")
+    bedrock = build.for_edition("Bedrock")
+    assert java.restrictions == (tag,)
+    assert java.types == ()
+    assert java.door is not None
+    assert java.door.types == ("Regular",)
+    assert bedrock.restrictions == ()
+    assert bedrock.types == (pattern,)
