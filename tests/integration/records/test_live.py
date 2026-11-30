@@ -17,7 +17,6 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.expansion_regions import DoorRangeQuery
 from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.range_publication import RangePublicationService
-from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, TimingVariant
 from squid.core.records.domain.regions import RegionAnalysisStatus
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
@@ -215,7 +214,6 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
         before = [await session.scalar(select(func.count()).select_from(model)) for model in models]
     factory = partial(SqlAlchemyUnitOfWork, sessions)
     service = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=SubprocessRangeAnalyzer(),

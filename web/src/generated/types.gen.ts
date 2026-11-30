@@ -734,7 +734,7 @@ export type CompetitionAttempt = {
  * CompetitionPublication
  */
 export type CompetitionPublication = {
-    competition: DoorCompetition;
+    competition: DoorRecordQuery;
     latest: CompetitionAttempt;
     published: CompetitionAttempt | null;
     last_checked_at: string;
@@ -1010,24 +1010,6 @@ export type DoorCandidate = {
 };
 
 /**
- * DoorCompetition
- */
-export type DoorCompetition = {
-    edition?: 'Java' | 'Bedrock';
-    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
-    type_ids?: Array<number>;
-    restriction_ids?: Array<number>;
-    restriction_values?: Array<[
-        number,
-        'exact' | 'at_most' | 'at_least',
-        string
-    ] | unknown>;
-    version_id?: number | null;
-    scope?: VersionScope;
-    criterion?: RecordCriterion;
-};
-
-/**
  * DoorDetails
  */
 export type DoorDetails = {
@@ -1122,7 +1104,7 @@ export type DoorPointQuery = {
         number,
         number
     ];
-    competition?: DoorCompetition;
+    competition?: DoorRecordQuery;
 };
 
 /**
@@ -1194,6 +1176,24 @@ export type DoorRecordEvidence = {
     calculator_version?: 'door-point-1' | 'door-point-2' | 'door-point-3' | 'door-point-4';
     evaluation: LiveDoorRecord;
     sources: Array<DoorExpansionSource>;
+};
+
+/**
+ * DoorRecordQuery
+ */
+export type DoorRecordQuery = {
+    edition?: 'Java' | 'Bedrock';
+    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+    type_ids?: Array<number>;
+    restriction_ids?: Array<number>;
+    restriction_values?: Array<[
+        number,
+        'exact' | 'at_most' | 'at_least',
+        string
+    ] | unknown>;
+    version_id?: number | null;
+    scope?: VersionScope;
+    criterion?: RecordCriterion;
 };
 
 /**
@@ -11245,7 +11245,7 @@ export type RecordsListDoorCompetitionsResponses = {
 export type RecordsListDoorCompetitionsResponse = RecordsListDoorCompetitionsResponses[keyof RecordsListDoorCompetitionsResponses];
 
 export type RecordsGetDoorCompetitionData = {
-    body: DoorCompetition;
+    body: DoorRecordQuery;
     path?: never;
     query?: never;
     url: '/v1/records/competitions/door/lookup';

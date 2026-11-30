@@ -17,8 +17,8 @@ from squid.core.records.domain.opening_regions import DoorRegionResult
 _INVALID_VALUE = "invalid_value"
 
 
-class DoorCompetition(DoorRecordCategory):
-    """Category and criterion shared by every point in a regional competition."""
+class DoorRecordQuery(DoorRecordCategory):
+    """Door record filters, version scope and criterion shared across opening sizes."""
 
     # These identities also come from approved builds. Persisted pattern sets and
     # text-valued tags can exceed the legacy width-range form's input limits.
@@ -59,7 +59,7 @@ class CompetitionAttempt:
 
 @dataclass(frozen=True, slots=True)
 class CompetitionPublication:
-    competition: DoorCompetition
+    competition: DoorRecordQuery
     latest: CompetitionAttempt
     published: CompetitionAttempt | None
     last_checked_at: datetime
@@ -81,12 +81,12 @@ class PointPublication:
 
 
 class CompetitionReader(Protocol):
-    async def registered(self) -> tuple[DoorCompetition, ...]: ...
+    async def registered(self) -> tuple[DoorRecordQuery, ...]: ...
 
     async def list_current(self, *, selector: PageSelector, page_size: int) -> Page[CompetitionPublication]: ...
 
-    async def current(self, competition: DoorCompetition) -> CompetitionPublication | None: ...
+    async def current(self, competition: DoorRecordQuery) -> CompetitionPublication | None: ...
 
     async def history(
-        self, competition: DoorCompetition, opening: tuple[int, int, int]
+        self, competition: DoorRecordQuery, opening: tuple[int, int, int]
     ) -> tuple[PointPublication, ...]: ...

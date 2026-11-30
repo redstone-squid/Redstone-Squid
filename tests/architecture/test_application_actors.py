@@ -67,12 +67,8 @@ CONTEXT_FREE_OPERATIONS = {
     },
     "RecordComputationService": {
         "compute_snapshot",
-        "door_range_candidates",
         "format_record_titles",
-        "predict",
         "preview",  # Compares detached snapshots on a worker thread.
-        "requested_category",
-        "scope_categories",
     },
     "SchematicService": {"render_recipe"},
     "SubmissionAttachmentIntake": {"max_file_bytes"},

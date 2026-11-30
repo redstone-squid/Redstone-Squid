@@ -989,7 +989,6 @@ def _range_service(
         return cast(RangePublicationUnitOfWork, RangeScope(candidates, runs))
 
     return RangePublicationService(
-        RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(()), runs)),
         create_autospec(PermissionService, instance=True),
         uow_factory=scope,
         analyzer=analyzer,

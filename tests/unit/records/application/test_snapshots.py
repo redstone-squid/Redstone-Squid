@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import Mock
 
-from squid.core.records.application.competition_publications import DoorCompetition
+from squid.core.records.application.competition_publications import DoorRecordQuery
 from squid.core.records.application.door_queries import DoorPointQuery, DoorPointResult
 from squid.core.records.application.models import CandidateBuild, CandidateTag
 from squid.core.records.application.services import RecordComputationService
@@ -142,7 +142,7 @@ def test_fixed_publication_preserves_the_existing_rank_for_every_door_criterion(
     for record in batch.records:
         expected = resolve_record(record.criterion, [s.candidate for s in candidates], DOOR_TIMING_METHODS)
         assert record.resolution == expected
-        point = DoorPointQuery(opening=opening, competition=DoorCompetition(criterion=record.criterion))
+        point = DoorPointQuery(opening=opening, competition=DoorRecordQuery(criterion=record.criterion))
         assert DoorPointResult.evaluate(point, None, candidates, snapshot.captured_at).evaluation.resolution == expected
 
 

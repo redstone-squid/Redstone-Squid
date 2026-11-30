@@ -20683,7 +20683,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DoorCompetition"
+                "$ref": "#/components/schemas/DoorRecordQuery"
               }
             }
           },
@@ -40191,7 +40191,7 @@
       "CompetitionPublication": {
         "properties": {
           "competition": {
-            "$ref": "#/components/schemas/DoorCompetition"
+            "$ref": "#/components/schemas/DoorRecordQuery"
           },
           "latest": {
             "$ref": "#/components/schemas/CompetitionAttempt"
@@ -41001,91 +41001,6 @@
         ],
         "title": "DoorCandidate"
       },
-      "DoorCompetition": {
-        "properties": {
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ],
-            "default": "Java"
-          },
-          "orientation": {
-            "type": "string",
-            "enum": [
-              "Door",
-              "Skydoor",
-              "Trapdoor"
-            ],
-            "default": "Door"
-          },
-          "type_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "default": []
-          },
-          "restriction_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 64,
-            "uniqueItems": true,
-            "default": []
-          },
-          "restriction_values": {
-            "items": {
-              "oneOf": [
-                {
-                  "prefixItems": [
-                    {
-                      "type": "integer"
-                    },
-                    {
-                      "type": "string",
-                      "enum": [
-                        "exact",
-                        "at_most",
-                        "at_least"
-                      ]
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ],
-                  "type": "array"
-                },
-                {}
-              ]
-            },
-            "type": "array",
-            "maxItems": 64,
-            "default": []
-          },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "scope": {
-            "$ref": "#/components/schemas/VersionScope"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "DoorCompetition"
-      },
       "DoorDetails": {
         "properties": {
           "category": {
@@ -41457,7 +41372,7 @@
             "type": "array"
           },
           "competition": {
-            "$ref": "#/components/schemas/DoorCompetition"
+            "$ref": "#/components/schemas/DoorRecordQuery"
           }
         },
         "type": "object",
@@ -41720,6 +41635,91 @@
           "sources"
         ],
         "title": "DoorRecordEvidence"
+      },
+      "DoorRecordQuery": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ],
+            "default": "Java"
+          },
+          "orientation": {
+            "type": "string",
+            "enum": [
+              "Door",
+              "Skydoor",
+              "Trapdoor"
+            ],
+            "default": "Door"
+          },
+          "type_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "restriction_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "default": []
+          },
+          "restriction_values": {
+            "items": {
+              "oneOf": [
+                {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "exact",
+                        "at_most",
+                        "at_least"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {}
+              ]
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/VersionScope"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "DoorRecordQuery"
       },
       "DoorRegionConfiguration": {
         "properties": {

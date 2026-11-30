@@ -16,14 +16,13 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.competition_publications import (
     CompetitionPublication,
     CompetitionReader,
-    DoorCompetition,
+    DoorRecordQuery,
     PointPublication,
 )
 from squid.core.records.application.history import DoorHolderHistory
 from squid.core.records.application.live import DoorOpeningCoordinates, DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.ports import RecordUnitOfWork
-from squid.core.records.application.restrictions import matching_restrictions
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, VersionScope
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -35,7 +34,7 @@ class DoorPointQuery(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     opening: DoorOpeningCoordinates
-    competition: DoorCompetition = Field(default_factory=DoorCompetition)
+    competition: DoorRecordQuery = Field(default_factory=DoorRecordQuery)
 
 
 class PointRecordStatus(StrEnum):
@@ -65,26 +64,12 @@ class DoorPointResult:
         cls, query: DoorPointQuery, version_id: int | None, sources: Sequence[CandidateBuild], at: datetime
     ) -> DoorPointResult:
         competition = query.competition
-        values = {tag: (operator, value) for tag, operator, value in competition.restriction_values}
-        matches: list[CandidateBuild] = []
-        for source in sources:
-            if competition.edition not in source.editions or (
-                version_id is not None and version_id not in source.version_ids
-            ):
-                continue
-            source = source.for_edition(competition.edition)
-            if source.door is None or source.door.orientation != competition.orientation:
-                continue
-            if source.expansion is None and source.door_opening != query.opening:
-                continue
-            if frozenset(tag.id for tag in source.types) != competition.type_ids:
-                continue
-            if (
-                matching_restrictions({tag.id: tag for tag in source.restrictions}, competition.restriction_ids, values)
-                is not None
-            ):
-                matches.append(source)
         point = DoorRecordLookup(opening=query.opening, criterion=competition.criterion, version_id=version_id)
+        matches = tuple(
+            source
+            for source in competition.matching_sources(sources, version_id)
+            if source.expansion is not None or source.door_opening == query.opening
+        )
         evaluation = evaluate_door_record(point, matches, evaluated_at=at)
         if evaluation.resolution:
             status = PointRecordStatus.RANKED
@@ -165,7 +150,7 @@ class DoorRecordQueryService:
             return await uow.record_competitions.list_current(selector=selector, page_size=page_size)
 
     @application_operation
-    async def current(self, competition: DoorCompetition, *, context: ActingContext) -> CompetitionPublication | None:
+    async def current(self, competition: DoorRecordQuery, *, context: ActingContext) -> CompetitionPublication | None:
         """Return the latest attempt and last published regions for this competition."""
         async with self._uow_factory() as uow:
             return await uow.record_competitions.current(competition)

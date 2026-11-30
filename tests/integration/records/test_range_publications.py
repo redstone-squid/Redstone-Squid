@@ -25,12 +25,13 @@ from squid.core.records.application.expansion_regions import (
     RangeTag,
     analyze_door_widths,
 )
-from squid.core.records.application.models import CandidateBuild
+from squid.core.records.application.models import CandidateBuild, RecordListFilters
 from squid.core.records.application.ports import DoorRangeAnalyzer
 from squid.core.records.application.range_ports import RangeListFilters
 from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.application.range_snapshots import RangeSnapshotDocument, RangeSource
 from squid.core.records.application.services import RecordComputationService
+from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.domain.regions import RegionAnalysisStatus
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.infrastructure.range_wire import failed_analysis
@@ -202,7 +203,6 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
             return await SubprocessRangeAnalyzer().analyze(sources, query)
 
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=EditingAnalyzer(),
@@ -249,7 +249,6 @@ async def test_cancelled_publication_records_failure_and_preserves_previous_resu
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     analyzer.analyze.return_value = analyze_door_widths((), height=3)
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
@@ -320,7 +319,6 @@ async def test_registration_deduplicates_and_refresh_preserves_new_queue_work(
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
@@ -362,7 +360,6 @@ async def test_refresh_attempts_every_query_before_reporting_a_failure(
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
@@ -409,7 +406,6 @@ async def test_query_with_too_many_sources_saves_no_snapshot(
         )
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
@@ -431,7 +427,6 @@ async def test_inexact_refresh_keeps_publication_and_retries_only_that_query(
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     analyzer.analyze.return_value = analyze_door_widths((), height=3)
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
@@ -467,7 +462,6 @@ async def test_unchanged_range_keeps_publication_and_advances_last_checked(
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     analyzer.analyze.return_value = analyze_door_widths((), height=3)
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
@@ -530,7 +524,6 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
         await session.flush()
         build_id = door.id
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=SubprocessRangeAnalyzer(),
@@ -554,3 +547,67 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
     assert page.items[0].published_at is None
     assert page.items[0].refresh_pending
     assert page.items[1].published_at is not None
+
+
+async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    catalogue = RecordComputationService(uow_factory=factory)
+    ranges = RangePublicationService(
+        PermissionService(uow_factory=factory),
+        uow_factory=factory,
+        analyzer=SubprocessRangeAnalyzer(),
+        builds=NoPublicBuilds(),
+    )
+    worker = ActingContext.worker("test-worker")
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        door = DoorBuild(
+            submitter_account_id=account.id,
+            submission_status=BuildStatus.APPROVED,
+            orientation="Door",
+            door_width=3,
+            door_height=3,
+            width=5,
+            height=5,
+            depth=2,
+        )
+        session.add(door)
+        await session.flush()
+        build_id = door.id
+
+    queries = [DoorRangeQuery(height=size, minimum=size, maximum=size) for size in (3, 4)]
+    registrations = [await ranges.publish(query, context=ADMIN) for query in queries]
+    await catalogue.process_queue(context=worker)
+    async with build_edit_session(sessions) as session:
+        corrected = await session.get_one(DoorBuild, build_id)
+        corrected.door_width = corrected.door_height = 4
+
+    await catalogue.process_queue(context=worker)
+    assert await ranges.process_queue(context=worker) == (2, 0)
+    filters = RecordListFilters(
+        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(VersionScope.ALL_TIME,)
+    )
+    async with factory() as uow:
+        (record,) = (await uow.records.list_published_records(filters=filters, page_size=10)).items
+        assert "4x4" in record.catalogue_name.inline
+        assert record.holder_build_ids == (build_id,)
+    for registration, query, holders in zip(registrations, queries, ((), (build_id,)), strict=True):
+        point = await ranges.get_point(registration.query_id, query.minimum, context=worker)
+        assert point is not None
+        assert point.region is not None
+        assert point.region.resolution.holder_ids == holders
+        fresh = await ranges.lookup(query, context=worker)
+        assert fresh.analysis.regions == (point.region,)
+
+    rebuilt = await catalogue.rebuild(kinds=(BuildKind.DOOR,), context=worker)
+    assert rebuilt.changed == 0
+    assert rebuilt.retired == 0
+    async with factory() as uow:
+        (confirmed,) = (await uow.records.list_published_records(filters=filters, page_size=10)).items
+        assert confirmed.record_id == record.record_id
+        assert confirmed.holder_build_ids == record.holder_build_ids

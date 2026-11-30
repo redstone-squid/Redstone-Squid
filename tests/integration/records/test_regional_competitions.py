@@ -10,7 +10,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
 from squid.core.builds.models import DoorBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.competition_publications import DoorCompetition
+from squid.core.records.application.competition_publications import DoorRecordQuery
 from squid.core.records.application.door_queries import DoorPointQuery, DoorRecordQueryService
 from squid.core.records.application.services import RecordComputationService
 from tests.support.build_edits import build_edit_session
@@ -23,7 +23,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
     factory = partial(SqlAlchemyUnitOfWork, sessions)
     worker = RecordComputationService(uow_factory=factory)
     context = ActingContext.worker("test-worker")
-    competition = DoorCompetition()
+    competition = DoorRecordQuery()
     queries = DoorRecordQueryService(uow_factory=factory)
     visitor = ActingContext.direct(AnonymousActor())
     async with build_edit_session(sessions) as session:

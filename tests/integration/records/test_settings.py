@@ -12,7 +12,6 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
 from squid.core.records.application.models import CandidateBuild, ComputationBatch
 from squid.core.records.application.range_publication import RangePublicationService
-from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordSettings
@@ -98,7 +97,6 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
 
     analyzer = PinChangingAnalyzer()
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
@@ -134,7 +132,6 @@ async def test_current_range_without_a_pin_stays_pending(
 ) -> None:
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
     publisher = RangePublicationService(
-        RecordComputationService(uow_factory=factory),
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=SubprocessRangeAnalyzer(),

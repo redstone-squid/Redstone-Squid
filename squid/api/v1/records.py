@@ -42,7 +42,7 @@ from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.competition_publications import (
     CompetitionPublication,
-    DoorCompetition,
+    DoorRecordQuery,
     PointPublication,
 )
 from squid.core.records.application.door_queries import DoorPointQuery, DoorPointResult
@@ -385,7 +385,7 @@ async def list_door_competitions(
     opt=contract(cli=transport_only()),
 )
 async def get_door_competition(
-    data: JSONBody[DoorCompetition], services: Services, caller: CurrentCaller
+    data: JSONBody[DoorRecordQuery], services: Services, caller: CurrentCaller
 ) -> CompetitionPublication | None:
     """Read the regional publication for an exact category and criterion. Null means none has been computed."""
     return await services.door_record_queries.current(data, context=caller.context())

@@ -32,7 +32,7 @@ from squid.core.versions.domain import Edition
 
 if TYPE_CHECKING:
     from squid.core.records.application.competition import ComputedDoorCompetition
-    from squid.core.records.application.competition_publications import DoorCompetition
+    from squid.core.records.application.competition_publications import DoorRecordQuery
 
 
 @dataclass(frozen=True, slots=True)
@@ -661,7 +661,7 @@ class PriorPublication:
 
     live: frozenset[ScopedCategory] = frozenset()
     memberships: Mapping[int, frozenset[ScopedCategory]] = field(default_factory=dict)
-    door_competitions: tuple[DoorCompetition, ...] = ()
+    door_competitions: tuple[DoorRecordQuery, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

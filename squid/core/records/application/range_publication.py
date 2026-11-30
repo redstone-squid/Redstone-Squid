@@ -26,7 +26,6 @@ from squid.core.records.application.range_snapshots import (
     RangeSnapshotDocument,
     RangeSource,
 )
-from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain.regions import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.worker_context import worker_execution, worker_scope
@@ -47,7 +46,6 @@ class RangePublicationService:
 
     def __init__(
         self,
-        computation: RecordComputationService,
         permissions: PermissionService,
         *,
         uow_factory: UnitOfWorkFactory[RangePublicationUnitOfWork],
@@ -55,7 +53,6 @@ class RangePublicationService:
         builds: PublicBuildSummaryReader,
         live_concurrency: int = 2,
     ) -> None:
-        self._computation = computation
         self._permissions = permissions
         self._uow_factory = uow_factory
         self._analyzer = analyzer
@@ -94,9 +91,7 @@ class RangePublicationService:
                         maximum=request.maximum,
                     )
                 )
-            result = await self._analyzer.analyze(
-                self._computation.planner.door_range_candidates(request, sources), request
-            )
+            result = await self._analyzer.analyze(request.matching_sources(sources, request.version_id), request)
         finally:
             self._live_limiter.release()
         holder_ids = (id for region in result.analysis.regions for id in region.resolution.holder_ids)
@@ -245,7 +240,7 @@ class RangePublicationService:
                         maximum=query.maximum,
                     )
                     captured_at = datetime.now(UTC)
-                candidates = self._computation.planner.door_range_candidates(query, sources)
+                candidates = query.matching_sources(sources, version_id)
                 if len(candidates) > DEFAULT_REGION_LIMITS.candidates:
                     # The analyzer would reject these inputs. Snapshots cannot be
                     # deleted, so do not save one that can never produce a result.

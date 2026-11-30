@@ -9,7 +9,6 @@ from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.affected import ScopeCategories, Threshold
 from squid.core.records.application.door_categories import family_at_category
-from squid.core.records.application.expansion_regions import DoorRangeQuery
 from squid.core.records.application.models import (
     CandidateBuild,
     CandidateTag,
@@ -97,7 +96,11 @@ class RecordPlanner:
             for candidate in scoped
             if candidate.expansion is not None
             for base_key in sorted(concrete)
-            if (projection := family_at_category(candidate, CategoryIdentity(kind, base_key, ()), competing_only=True))
+            if (
+                projection := family_at_category(
+                    candidate, CategoryIdentity(kind, base_key, (), edition=edition), competing_only=True
+                )
+            )
             is not None
         )
         contributors = (*fixed, *projected)
@@ -147,22 +150,6 @@ class RecordPlanner:
             key: self._make_category(items, edition, source=MaterializationSource.EAGER)
             for key, items in grouped.items()
         }
-
-    def door_range_candidates(
-        self, request: DoorRangeQuery, sources: Sequence[CandidateBuild]
-    ) -> tuple[CandidateBuild, ...]:
-        """Apply point-lookup tag rules while retaining real opening domains."""
-        size = f"{request.minimum}x{request.height}" + (f"x{request.depth}" if request.depth != 1 else "")
-        category_sources = tuple(
-            replace(source, door=replace(source.door, size=size)) for source in sources if source.door is not None
-        )
-        category = self.requested_category(
-            request.identity_for_opening((request.minimum, request.height, request.depth)), category_sources
-        )
-        matched_ids = {candidate.build_id for candidate in category.candidates} if category is not None else set()
-        return tuple(
-            source.for_edition(request.edition) for source in sources if source.candidate.build_id in matched_ids
-        )
 
     def requested_category(
         self,

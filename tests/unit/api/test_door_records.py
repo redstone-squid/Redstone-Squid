@@ -9,7 +9,7 @@ from litestar.testing import TestClient
 
 from squid.api.security import ANONYMOUS
 from squid.core.builds.domain.expansion import ExpansionCompletion, ExpansionEvidence
-from squid.core.records.application.competition_publications import DoorCompetition
+from squid.core.records.application.competition_publications import DoorRecordQuery
 from squid.core.records.application.door_queries import (
     DoorPointQuery,
     DoorPointResult,
@@ -48,7 +48,7 @@ def test_exact_lookup_reconstructs_dated_fixed_and_family_holders() -> None:
         ((1,), earlier, NOW),
         ((2,), NOW, None),
     ]
-    different = DoorPointQuery(opening=(7, 3, 2), competition=DoorCompetition(criterion=RecordCriterion.FIRST))
+    different = DoorPointQuery(opening=(7, 3, 2), competition=DoorRecordQuery(criterion=RecordCriterion.FIRST))
     first = DoorPointResult.evaluate(different, None, (expanding, fixed_build), NOW)
     assert first.status is PointRecordStatus.INSUFFICIENT_EVIDENCE
     assert first.missing_primary_metric_ids == (0,)
@@ -61,7 +61,7 @@ def test_exact_lookup_reconstructs_dated_fixed_and_family_holders() -> None:
 @pytest.mark.parametrize("criterion", list(RecordCriterion))
 def test_exact_lookup_without_a_record_id_and_strict_3d_coordinates(criterion: RecordCriterion) -> None:
     reader = create_autospec(DoorRecordQueryService, instance=True)
-    query = DoorPointQuery(opening=(5, 7, 2), competition=DoorCompetition(criterion=criterion))
+    query = DoorPointQuery(opening=(5, 7, 2), competition=DoorRecordQuery(criterion=criterion))
     reader.lookup.return_value = DoorPointResult.evaluate(query, None, (), NOW)
     reader.history.return_value = ()
     app, _ = build_app(door_record_queries=reader)

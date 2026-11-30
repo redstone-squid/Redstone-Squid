@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 
-from squid.core.records.application.competition_publications import DoorCompetition
+from squid.core.records.application.competition_publications import DoorRecordQuery
 from squid.core.records.application.door_regions import DoorRegionResult, analyze_door_regions
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.range_snapshots import RangeSource
@@ -22,7 +22,7 @@ from squid.core.versions.domain import Edition
 
 @dataclass(frozen=True, slots=True)
 class ComputedDoorCompetition:
-    competition: DoorCompetition
+    competition: DoorRecordQuery
     version_id: int | None
     captured_at: datetime
     sources: tuple[RangeSource, ...]
@@ -63,7 +63,7 @@ def compute_door_competitions(
                 continue
             choices = restriction_choice_groups(source, thresholds)
             for restrictions in restriction_combinations(choices, max_size=category_limit):
-                competition = DoorCompetition.model_validate(
+                competition = DoorRecordQuery.model_validate(
                     {
                         "edition": edition,
                         "scope": scope,

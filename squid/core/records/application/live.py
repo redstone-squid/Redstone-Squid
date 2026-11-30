@@ -18,6 +18,7 @@ from squid.core.builds.domain.expansion_evaluation import (
     PointStatus,
 )
 from squid.core.records.application.models import CandidateBuild
+from squid.core.records.application.restrictions import matching_restrictions
 from squid.core.records.domain import (
     BuildKind,
     RecordCriterion,
@@ -59,6 +60,25 @@ class DoorRecordCategory(BaseModel):
             msg = "Threshold IDs must be unique and included in restriction_ids."
             raise ValueError(msg)
         return self
+
+    def matching_sources(self, sources: Sequence[CandidateBuild], version_id: int | None) -> tuple[CandidateBuild, ...]:
+        """Select edition-specific entrants before evaluating their opening domains."""
+        values = {tag: (operator, value) for tag, operator, value in self.restriction_values}
+        matches: list[CandidateBuild] = []
+        for source in sources:
+            if self.edition not in source.editions or (version_id is not None and version_id not in source.version_ids):
+                continue
+            source = source.for_edition(self.edition)
+            if source.door is None or source.door.orientation != self.orientation:
+                continue
+            if frozenset(tag.id for tag in source.types) != self.type_ids:
+                continue
+            if (
+                matching_restrictions({tag.id: tag for tag in source.restrictions}, self.restriction_ids, values)
+                is not None
+            ):
+                matches.append(source)
+        return tuple(matches)
 
     def identity_for_opening(self, opening: tuple[int, int, int]) -> CategoryIdentity:
         width, height, depth = opening

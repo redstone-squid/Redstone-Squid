@@ -11,6 +11,7 @@ change reaches categories without the changed build.
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
+from unittest.mock import Mock
 
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -197,3 +198,29 @@ def test_a_new_threshold_reaches_categories_without_the_changed_build() -> None:
     )
     keys = {key for version_id, key in batch.affected_categories if version_id is None}
     assert "door:door|2x2|t[20]|Door:r[1,7]:p[7:at_most:3]" in keys
+
+
+def test_reclassifying_a_java_door_plans_both_openings() -> None:
+    service = RecordComputationService(uow_factory=Mock())
+    original = CandidateBuild(
+        BuildKind.DOOR,
+        Candidate(1, fixed_volume=24),
+        frozenset({_PIN}),
+        (),
+        (),
+        door=DoorCategory((), (), "3x3", ("Regular",), "Door"),
+        door_opening=(3, 3, 1),
+    )
+    corrected = replace(original, door=DoorCategory((), (), "4x4", ("Regular",), "Door"), door_opening=(4, 4, 1))
+    publication = _published(service, {1: original})
+    changed = frozenset({1})
+    snapshot = _snapshot({1: corrected}, changed_builds=changed, full=False, prior=publication.prior(changed))
+
+    plan = service.planner.plan(snapshot, "Java")
+    old_key = "door:door|3x3|t[]|Door:r[]:p[]"
+    new_key = "door:door|4x4|t[]|Door:r[]:p[]"
+    assert plan.affected_categories == {(version, key) for version in (None, _PIN) for key in (old_key, new_key)}
+    assert [(v, c.identity.key) for v, c in plan.categories_to_rank] == [(None, new_key), (_PIN, new_key)]
+    assert not service.planner.plan(snapshot, "Bedrock").affected_categories
+    publication.apply(service.compute_snapshot(snapshot))
+    assert publication == _published(service, {1: corrected})

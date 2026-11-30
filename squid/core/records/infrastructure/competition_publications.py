@@ -17,7 +17,7 @@ from squid.core.records.application.competition import ComputedDoorCompetition
 from squid.core.records.application.competition_publications import (
     CompetitionAttempt,
     CompetitionPublication,
-    DoorCompetition,
+    DoorRecordQuery,
     PointPublication,
 )
 from squid.core.records.domain import RecordResolution
@@ -67,12 +67,12 @@ class PostgresDoorCompetitions:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
 
-    async def registered(self) -> tuple[DoorCompetition, ...]:
+    async def registered(self) -> tuple[DoorRecordQuery, ...]:
         """Include retired competitions so a new eligible fixed build can revive one."""
         rows = await self._session().scalars(
             select(DoorRecordCompetition.identity_document).order_by(DoorRecordCompetition.id)
         )
-        return tuple(DoorCompetition.model_validate(row) for row in rows)
+        return tuple(DoorRecordQuery.model_validate(row) for row in rows)
 
     async def publish(
         self,
@@ -195,7 +195,7 @@ class PostgresDoorCompetitions:
             .outerjoin(published_run, published_run.id == publication.run_id)
         )
 
-    async def current(self, competition: DoorCompetition) -> CompetitionPublication | None:
+    async def current(self, competition: DoorRecordQuery) -> CompetitionPublication | None:
         rows = await self._session().execute(
             self._listing().where(DoorRecordCompetition.identity_key == competition.key)
         )
@@ -217,7 +217,7 @@ class PostgresDoorCompetitions:
         return replace(page, items=tuple(_publication(*row) for row in page.items))
 
     async def history(
-        self, competition: DoorCompetition, opening: tuple[int, int, int]
+        self, competition: DoorRecordQuery, opening: tuple[int, int, int]
     ) -> tuple[PointPublication, ...]:
         rows = await self._session().stream(
             select(DoorCompetitionAttempt, ComputationRun)
@@ -259,7 +259,7 @@ def _publication(
     published_run: ComputationRun | None,
 ) -> CompetitionPublication:
     return CompetitionPublication(
-        DoorCompetition.model_validate(competition.identity_document),
+        DoorRecordQuery.model_validate(competition.identity_document),
         _attempt(latest, run),
         _attempt(published, published_run) if published is not None and published_run is not None else None,
         competition.checked_at.to_stdlib(),

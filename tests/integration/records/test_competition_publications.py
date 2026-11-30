@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.competition import ComputedDoorCompetition
-from squid.core.records.application.competition_publications import DoorCompetition
+from squid.core.records.application.competition_publications import DoorRecordQuery
 from squid.core.records.application.models import ComputationBatch
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.opening_regions import DoorRegionResult
@@ -24,7 +24,7 @@ async def test_publication_is_atomic_immutable_and_recovers_from_failures(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    competition = DoorCompetition()
+    competition = DoorRecordQuery()
     async with factory() as uow:
         revision = await uow.records.active_rules_revision_id()
         generation = await uow.records.input_generation(BuildKind.DOOR)
