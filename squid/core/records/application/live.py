@@ -20,9 +20,7 @@ from squid.core.builds.domain.expansion_evaluation import (
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain import (
     BuildKind,
-    Candidate,
     RecordCriterion,
-    TimingVariant,
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration, LiveDoorRecord
@@ -130,6 +128,17 @@ def evaluate_door_record(
                 )
             )
         for configuration in point.configurations:
+            branch = source.expansion.branches[configuration.branch_index]
+            date = min((c.completed_at for c in branch.completions if c.opening == request.opening), default=None)
+            diagnostics = point.diagnostics + configuration.diagnostics
+            if date is None:
+                diagnostics += (
+                    ExpansionDiagnostic(
+                        f"branches[{configuration.branch_index}].completion_time",
+                        "unverified_completion",
+                        "No verified completion date for this configuration.",
+                    ),
+                )
             configurations.append(
                 LiveDoorConfiguration(
                     len(configurations),
@@ -139,15 +148,8 @@ def evaluate_door_record(
                     parameters=configuration.parameters,
                     volume=configuration.volume,
                     timing_variants=configuration.timing_variants,
-                    diagnostics=point.diagnostics
-                    + configuration.diagnostics
-                    + (
-                        ExpansionDiagnostic(
-                            f"branches[{configuration.branch_index}].completion_time",
-                            "unverified_completion",
-                            "No verified completion date for this configuration.",
-                        ),
-                    ),
+                    completion_at=date,
+                    diagnostics=diagnostics,
                 )
             )
 
@@ -166,13 +168,7 @@ def resolve_door_configurations(
     membership at this opening is established.
     """
     eligible = tuple(
-        Candidate(
-            configuration.id,
-            completion_at=configuration.completion_at,
-            fixed_volume=configuration.volume,
-            minimum_volume=configuration.minimum_volume,
-            timing_variants=tuple(TimingVariant(values) for values in configuration.timing_variants),
-        )
+        configuration.as_candidate()
         for configuration in configurations
         if configuration.membership is PointStatus.SUPPORTED
     )

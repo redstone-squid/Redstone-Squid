@@ -68,6 +68,7 @@ class SmallestRegionCandidate:
     completion_at: datetime | None = None
     membership_known: bool = True
     minimum_volume: int | None = None
+    dated_widths: tuple[tuple[int, datetime], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,6 +186,10 @@ def _analyze(
         if high is not None:
             boundaries.add(high + 1)
         for candidate in candidates:
+            for width, _ in candidate.dated_widths:
+                if query.contains(width) and width % period == residue:
+                    k = (width - residue) // period
+                    boundaries.update((k, k + 1))
             for domain in candidate.domain:
                 if residue % domain.period != domain.residue:
                     continue
@@ -236,10 +241,13 @@ def _resolve_region(
         if not any(domain.contains(witness) for domain in source.domain):
             continue
         budget.spend()
+        completion_at = min(
+            (date for width, date in source.dated_widths if width == witness), default=source.completion_at
+        )
         if formula is None:
             if source.minimum_volume is not None:
                 candidates.append(
-                    Candidate(source.configuration_id, source.completion_at, minimum_volume=source.minimum_volume)
+                    Candidate(source.configuration_id, completion_at, minimum_volume=source.minimum_volume)
                 )
             continue
         value = formula.evaluate((k,))
@@ -250,7 +258,7 @@ def _resolve_region(
             raise RegionArithmeticError(msg)
         if value <= 0 or value.denominator != 1:
             continue
-        candidates.append(Candidate(source.configuration_id, source.completion_at, value.numerator))
+        candidates.append(Candidate(source.configuration_id, completion_at, value.numerator))
     result = resolve_smallest(candidates)
     sources_by_id = {source.configuration_id: source for source in sources}
     resolution = result.by_build(lambda id: sources_by_id[id].build_id)

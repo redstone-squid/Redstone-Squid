@@ -9,6 +9,7 @@ publishes records. Alternative branches remain separate configurations.
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
+from functools import lru_cache
 
 from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
 from squid.core.builds.domain.expansion_math import (
@@ -87,6 +88,12 @@ class NormalizedExpansion:
 
     @classmethod
     def from_source(cls, source: DoorExpansion) -> NormalizedExpansion:
+        # Pydantic generates the hash of this frozen document at runtime.
+        return cls._compile(source)  # pyright: ignore[reportArgumentType]
+
+    @classmethod
+    @lru_cache(maxsize=1024)
+    def _compile(cls, source: DoorExpansion) -> NormalizedExpansion:
         """Compile supported claims; failures stay attached to their source fields.
 
         Source record-breaking domains and completion claims are not eligibility

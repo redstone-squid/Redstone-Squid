@@ -8,7 +8,7 @@ alternative constructions or phases; their overlap is not resolved at ingestion.
 import re
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 _INVALID_VALUE = "value_error"
@@ -82,7 +82,7 @@ class ExpansionBuildDimensions(ExpansionFact):
         return self
 
 
-class ExpansionBranch(ExpansionFact):
+class ExpansionBranchFacts(ExpansionFact):
     """One construction or phase, including any source-claimed record domain."""
 
     label: SourceText | None = None
@@ -113,6 +113,18 @@ class ExpansionBranch(ExpansionFact):
             return None
         axes = [int(value) if value.isdigit() else value for value in match.groups()]
         return ExpansionBuildDimensions(width=axes[0], height=axes[1], depth=axes[2])
+
+
+class ExpansionCompletion(ExpansionFact):
+    """Dated evidence for this construction at one exact opening."""
+
+    opening: tuple[PositiveInteger, PositiveInteger, PositiveInteger]
+    completed_at: AwareDatetime
+    evidence: ExpansionEvidence
+
+
+class ExpansionBranch(ExpansionBranchFacts):
+    completions: tuple[ExpansionCompletion, ...] = Field(default=(), max_length=64)
 
 
 class DoorExpansion(ExpansionFact):

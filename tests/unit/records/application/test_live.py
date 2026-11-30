@@ -6,8 +6,16 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter, ExpansionTiming
+from squid.core.builds.domain.expansion import (
+    DoorExpansion,
+    ExpansionBranch,
+    ExpansionCompletion,
+    ExpansionEvidence,
+    ExpansionParameter,
+    ExpansionTiming,
+)
 from squid.core.builds.domain.expansion_evaluation import PointStatus
+from squid.core.records.application.expansion_regions import analyze_door_widths
 from squid.core.records.application.live import DoorRecordLookup, LiveDoorRecord, evaluate_door_record
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain import BuildKind, Candidate, RecordCriterion, TimingVariant
@@ -200,7 +208,29 @@ def test_request_rejects_orphan_or_duplicate_thresholds(values: tuple[tuple[int,
 
 def test_point_evidence_versions_preserve_old_publications() -> None:
     evidence = DoorRecordEvidence(evaluation=lookup(fixed()), sources=())
-    assert evidence.calculator_version == "door-point-3"
+    assert evidence.calculator_version == "door-point-4"
     previous = evidence.model_dump(mode="json")
     previous["calculator_version"] = "door-point-1"
     assert DoorRecordEvidence.model_validate(previous).calculator_version == "door-point-1"
+
+
+def test_a_dated_construction_only_competes_as_first_at_its_documented_opening() -> None:
+    source = family(
+        branch().model_copy(
+            update={
+                "completions": (
+                    ExpansionCompletion(
+                        opening=(6, 3, 1),
+                        completed_at=NOW,
+                        evidence=ExpansionEvidence(source_message_id=42, text="Finished the 6x3 on January 1."),
+                    ),
+                )
+            }
+        )
+    )
+    assert lookup(source, title=RecordCriterion.FIRST).resolution.holder_ids == (2,)
+    assert not lookup(source, title=RecordCriterion.FIRST, width=7).resolution
+    ranged = analyze_door_widths(
+        (replace(fixed(volume=60), door_opening=(6, 3, 1)), source), height=3, minimum=6, maximum=6
+    )
+    assert ranged.analysis.regions[0].resolution.holder_ids == (1, 2)

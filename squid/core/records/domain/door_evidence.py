@@ -8,7 +8,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, PointStatus
-from squid.core.records.domain import RecordCriterion, RecordResolution
+from squid.core.records.domain import Candidate, RecordCriterion, RecordResolution, TimingVariant
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,7 +18,7 @@ class LiveDoorConfiguration:
     ID is local to this response. A null branch index represents a fixed build
     or a whole family without usable branches; the latter has unmapped membership
     and diagnostics. Only configurations with supported membership compete.
-    Family completion dates remain unknown until per-configuration evidence is modeled.
+    A family date applies only to the documented branch and opening.
     """
 
     id: int
@@ -31,6 +31,15 @@ class LiveDoorConfiguration:
     completion_at: datetime | None = None
     diagnostics: tuple[ExpansionDiagnostic, ...] = ()
     minimum_volume: int | None = None
+
+    def as_candidate(self) -> Candidate:
+        return Candidate(
+            self.id,
+            completion_at=self.completion_at,
+            fixed_volume=self.volume,
+            minimum_volume=self.minimum_volume,
+            timing_variants=tuple(TimingVariant(values) for values in self.timing_variants),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +73,6 @@ class DoorRecordEvidence(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: Literal[1] = 1
-    calculator_version: Literal["door-point-1", "door-point-2", "door-point-3"] = "door-point-3"
+    calculator_version: Literal["door-point-1", "door-point-2", "door-point-3", "door-point-4"] = "door-point-4"
     evaluation: LiveDoorRecord
     sources: tuple[DoorExpansionSource, ...]

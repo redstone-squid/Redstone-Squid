@@ -397,7 +397,12 @@ def _branch_candidate(
                 if len(domains) > limits.domain_pieces:
                     msg = f"Build {build_id}, branch {branch.index}: too many domain pieces."
                     raise RegionLimitError(msg)
-    return SmallestRegionCandidate(id, build_id, tuple(domains), volume), tuple(
+    dated_widths = tuple(
+        (item.opening[0], item.completed_at)
+        for item in branch.source.completions
+        if item.opening[1:] == (height, depth)
+    )
+    return SmallestRegionCandidate(id, build_id, tuple(domains), volume, dated_widths=dated_widths), tuple(
         replace(issue, message=f"{issue.message} Witness width: {width}.") for issue, width in issues.items()
     )
 

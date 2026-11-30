@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from squid.core.builds.domain.expansion import (
     DoorExpansion,
     ExpansionBranch,
+    ExpansionBranchFacts,
     ExpansionBuildDimensions,
     ExpansionEvidence,
     ExpansionParameter,
@@ -50,7 +51,7 @@ class InferredDoorExpansion(BaseModel):
         default=None, description="Verbatim primary-source excerpts; leave null instead of writing a summary."
     )
     parameters: list[InferredExpansionParameter] = Field(default_factory=list, max_length=16)
-    branches: list[ExpansionBranch] = Field(default_factory=list, max_length=64)
+    branches: list[ExpansionBranchFacts] = Field(default_factory=list, max_length=64)
     evidence: list[ExpansionEvidence] = Field(default_factory=list, max_length=64)
 
     def to_domain(self, sources: Mapping[int, str]) -> DoorExpansion | None:
@@ -114,7 +115,7 @@ class InferredDoorExpansion(BaseModel):
                     branch_evidence.append(quote)
             updates["timings"] = tuple(timing for timing in branch.timings if _quote(timing.expression, sources))
             updates["evidence"] = tuple(branch_evidence[:64])
-            grounded = branch.model_copy(update=updates)
+            grounded = ExpansionBranch.model_validate(branch.model_dump(exclude={"completions"}) | updates)
             # A label alone states nothing about the door.
             if grounded.model_copy(update={"label": None}) != ExpansionBranch():
                 branches.append(grounded)
