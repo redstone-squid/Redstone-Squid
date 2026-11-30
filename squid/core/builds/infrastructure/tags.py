@@ -166,7 +166,7 @@ class PostgresBuildTags:
                 TagDefinition.withdrawn.is_(False),
                 matched_kind,
             )
-            .order_by(TagDefinition.default_display_order, TagDefinition.id)
+            .order_by(TagDefinition.normalized_name, TagDefinition.id)
         )
         if build_kind is not None:
             statement = statement.join(

@@ -176,11 +176,7 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
                     TagDefinition.aliases.any(TagAlias.normalized_alias.startswith(prefix, autoescape=True)),
                 )
             )
-        return (
-            await session.scalars(
-                statement.order_by(TagDefinition.default_display_order, TagDefinition.display_name, TagDefinition.id)
-            )
-        ).all()
+        return (await session.scalars(statement.order_by(TagDefinition.normalized_name, TagDefinition.id))).all()
 
     @override
     async def set_status(self, tag_id: int, status: TagModerationStatus) -> TagDefinition | None:

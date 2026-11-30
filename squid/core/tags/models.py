@@ -511,6 +511,6 @@ class TagListSort(StrEnum):
             page_size=page_size,
             sort=self,
             identifier=lambda row: row.id,
-            display_key=lambda row: (row.default_display_order, row.display_name),
-            key_types=(int, str),
+            display_key=lambda row: (row.normalized_name,),
+            key_types=(str,),
         )

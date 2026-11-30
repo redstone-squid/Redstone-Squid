@@ -368,7 +368,8 @@ class BuildRepository:
             .where(TagAssignment.build_id.in_(public_ids))
             .order_by(
                 TagAssignment.build_id,
-                func.coalesce(TagAssignment.display_order, TagDefinition.default_display_order),
+                TagAssignment.display_order.nulls_last(),
+                TagDefinition.normalized_name,
                 TagAssignment.tag_id,
             )
         )

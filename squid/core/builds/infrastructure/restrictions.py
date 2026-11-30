@@ -31,7 +31,7 @@ class RestrictionRepository:
                     TagDefinition.semantic_kind == "restriction",
                     TagDefinition.moderation_status == "approved",
                 )
-                .order_by(TagDefinition.default_display_order, TagDefinition.display_name)
+                .order_by(TagDefinition.normalized_name)
             )
         ).all()
         return [
