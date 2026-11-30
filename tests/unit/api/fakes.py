@@ -75,6 +75,7 @@ from squid.core.permissions.application.epoch import PermissionEpochWatcher, Wak
 from squid.core.permissions.application.ports import PermissionSubject
 from squid.core.permissions.domain import Pattern
 from squid.core.records.application import PublicRecordQueryService, RecordAdministrationService, RecordService
+from squid.core.records.application.door_queries import DoorRecordQueryService
 from squid.core.records.application.models import (
     ALL_RECORDS,
     PublicRecordDetail,
@@ -876,6 +877,7 @@ def build_services(
     accounts: AccountService | None = None,
     error_reports: ErrorReportService | None = None,
     range_publication: RangePublicationService | None = None,
+    door_record_queries: DoorRecordQueryService | None = None,
     versions: VersionService | None = None,
     permission_admin: PermissionAdministrationService | None = None,
     catalogue_stats: CatalogueStatsService | None = None,
@@ -922,6 +924,7 @@ def build_services(
         public_records=MockPublicRecords(),
         catalogue_stats=catalogue_stats or MockCatalogueStats(),
         range_publication=range_publication or MockRangePublication(),
+        door_record_queries=door_record_queries or create_autospec(DoorRecordQueryService, instance=True),
         submission_forms=MockSubmissionForms(),
         submission_drafts=MockSubmissionDrafts(),
         submission_finalization=MockSubmissionFinalization(),
@@ -942,6 +945,7 @@ def build_app(
     accounts: AccountService | None = None,
     error_reports: ErrorReportService | None = None,
     range_publication: RangePublicationService | None = None,
+    door_record_queries: DoorRecordQueryService | None = None,
     versions: VersionService | None = None,
     permission_admin: PermissionAdministrationService | None = None,
     catalogue_stats: CatalogueStatsService | None = None,
@@ -957,6 +961,7 @@ def build_app(
         accounts=accounts,
         error_reports=error_reports,
         range_publication=range_publication,
+        door_record_queries=door_record_queries,
         versions=versions,
         permission_admin=permission_admin,
         catalogue_stats=catalogue_stats,

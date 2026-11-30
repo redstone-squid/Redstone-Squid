@@ -67,6 +67,7 @@ from squid.core.records.application import (
     RecordComputationService,
     RecordService,
 )
+from squid.core.records.application.door_queries import DoorRecordQueryService
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.review_queues import CatalogueReports
@@ -141,6 +142,7 @@ class ApiServices:
     records: RecordService
     record_administration: RecordAdministrationService
     public_records: PublicRecordQueryService
+    door_record_queries: DoorRecordQueryService
     catalogue_stats: CatalogueStatsService
     range_publication: RangePublicationService
     schematics: SchematicService

@@ -124,6 +124,7 @@ from squid.core.records.application import (
     RecordComputationService,
     RecordService,
 )
+from squid.core.records.application.door_queries import DoorRecordQueryService
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
@@ -720,6 +721,7 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
         ),
         public_records=graph.public_records,
         catalogue_stats=CatalogueStatsService(uow_factory=graph.uow_factory),
+        door_record_queries=DoorRecordQueryService(uow_factory=graph.uow_factory),
         range_publication=graph.range_publication,
         schematics=graph.schematics,
         search=graph.search,

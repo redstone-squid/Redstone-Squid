@@ -40,6 +40,12 @@ from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.exports import ExportFormat
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
+from squid.core.records.application.competition_publications import (
+    CompetitionPublication,
+    DoorCompetition,
+    PointPublication,
+)
+from squid.core.records.application.door_queries import DoorPointQuery, DoorPointResult
 from squid.core.records.application.expansion_regions import DoorRangeQuery, DoorRangeResult
 from squid.core.records.application.models import (
     PublicRecordSummary,
@@ -319,6 +325,73 @@ async def list_holder_changes(
 
 
 @post(
+    "/lookup/door",
+    status_code=200,
+    operation_id="records_lookup_door",
+    responses=responses(400, 422, 503),
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def lookup_door_record(
+    data: JSONBody[DoorPointQuery], services: Services, caller: CurrentCaller
+) -> DoorPointResult:
+    """Rank approved doors at an exact width, height, and depth and reconstruct their dated holder history."""
+    return await services.door_record_queries.lookup(data, context=caller.context())
+
+
+@post(
+    "/lookup/door/history",
+    status_code=200,
+    operation_id="records_door_publication_history",
+    responses=responses(400, 422, 503),
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def door_publication_history(
+    data: JSONBody[DoorPointQuery], services: Services, caller: CurrentCaller
+) -> tuple[PointPublication, ...]:
+    """Read changes in published regional results at an opening, oldest first. An empty list means no publications."""
+    return await services.door_record_queries.history(data, context=caller.context())
+
+
+@get(
+    "/competitions/door",
+    response_class=ListResponse,
+    operation_id="records_list_door_competitions",
+    responses=responses(400, 422, 503),
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_door_competitions(
+    services: Services,
+    caller: CurrentCaller,
+    page_size: PageSizeParam = 20,
+    offset: OffsetParam = None,
+    cursor: CursorParam = None,
+) -> Page[CompetitionPublication]:
+    """List door competitions with their latest attempt and published regions."""
+    page = await services.door_record_queries.list_current(
+        selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size, context=caller.context()
+    )
+    return Page[CompetitionPublication].from_domain(page)
+
+
+@post(
+    "/competitions/door/lookup",
+    status_code=200,
+    operation_id="records_get_door_competition",
+    responses=responses(400, 422, 503),
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def get_door_competition(
+    data: JSONBody[DoorCompetition], services: Services, caller: CurrentCaller
+) -> CompetitionPublication | None:
+    """Read the regional publication for an exact category and criterion. Null means none has been computed."""
+    return await services.door_record_queries.current(data, context=caller.context())
+
+
+@post(
     "/lookup/door/ranges",
     status_code=200,
     responses=responses(400, 422, 503),
@@ -576,6 +649,10 @@ router = Router(
         list_records,
         list_record_categories,
         list_holder_changes,
+        lookup_door_record,
+        door_publication_history,
+        list_door_competitions,
+        get_door_competition,
         lookup_door_ranges,
         list_door_ranges,
         get_door_ranges,

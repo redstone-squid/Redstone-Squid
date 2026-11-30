@@ -83,10 +83,13 @@ def test_every_mutating_operation_accepts_an_idempotency_key() -> None:
             operation = path_item.get(method)
             if operation is None:
                 continue
-            # This POST accepts a structured query body and never reserves a
-            # mutation key or persists a result.
-            if method == "post" and path == "/v1/records/lookup/door/ranges":
-                assert operation["operationId"] == "records_lookup_door_ranges"
+            # These reads accept structured queries and produce no writes to replay.
+            if method == "post" and path in {
+                "/v1/records/lookup/door",
+                "/v1/records/lookup/door/ranges",
+                "/v1/records/lookup/door/history",
+                "/v1/records/competitions/door/lookup",
+            }:
                 continue
             parameters = [*path_item.get("parameters", []), *operation.get("parameters", [])]
             if (path, method) in streaming_retries:

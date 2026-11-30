@@ -713,6 +713,31 @@ export type CompatibilityReportRequest = {
 };
 
 /**
+ * CompetitionAttempt
+ */
+export type CompetitionAttempt = {
+    run_id: number;
+    rules_revision_id: number;
+    input_generation: number;
+    version_id: number | null;
+    captured_at: string | null;
+    checked_at: string;
+    snapshot_digest: string | null;
+    result: DoorRegionResult | null;
+    retired: boolean;
+};
+
+/**
+ * CompetitionPublication
+ */
+export type CompetitionPublication = {
+    competition: DoorCompetition;
+    latest: CompetitionAttempt;
+    published: CompetitionAttempt | null;
+    last_checked_at: string;
+};
+
+/**
  * ControlKind
  *
  * Control types a submission client may render.
@@ -982,6 +1007,24 @@ export type DoorCandidate = {
 };
 
 /**
+ * DoorCompetition
+ */
+export type DoorCompetition = {
+    edition?: 'Java' | 'Bedrock';
+    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+    type_ids?: Array<number>;
+    restriction_ids?: Array<number>;
+    restriction_values?: Array<[
+        number,
+        'exact' | 'at_most' | 'at_least',
+        string
+    ] | unknown>;
+    version_id?: number | null;
+    scope?: VersionScope;
+    criterion?: RecordCriterion;
+};
+
+/**
  * DoorDetails
  */
 export type DoorDetails = {
@@ -1022,6 +1065,24 @@ export type DoorExpansionSource = {
 };
 
 /**
+ * DoorHolderHistory
+ */
+export type DoorHolderHistory = {
+    periods: Array<DoorHolderPeriod>;
+    complete: boolean;
+};
+
+/**
+ * DoorHolderPeriod
+ */
+export type DoorHolderPeriod = {
+    build_ids: Array<number>;
+    held_from: string;
+    held_until: string | null;
+    configuration_ids: Array<number>;
+};
+
+/**
  * DoorOpeningSize
  */
 export type DoorOpeningSize = {
@@ -1046,6 +1107,27 @@ export type DoorPatch = {
     closing_time?: number | null;
     visible_opening_time?: number | null;
     visible_closing_time?: number | null;
+};
+
+/**
+ * DoorPointQuery
+ */
+export type DoorPointQuery = {
+    opening: [
+        number,
+        number,
+        number
+    ];
+    competition?: DoorCompetition;
+};
+
+/**
+ * DoorPointResult
+ */
+export type DoorPointResult = {
+    evaluation: LiveDoorRecord;
+    status: PointRecordStatus;
+    history: DoorHolderHistory;
 };
 
 /**
@@ -1103,7 +1185,7 @@ export type DoorRangeResult = {
  */
 export type DoorRecordEvidence = {
     schema_version?: 1;
-    calculator_version?: 'door-point-1' | 'door-point-2' | 'door-point-3';
+    calculator_version?: 'door-point-1' | 'door-point-2' | 'door-point-3' | 'door-point-4';
     evaluation: LiveDoorRecord;
     sources: Array<DoorExpansionSource>;
 };
@@ -1119,6 +1201,16 @@ export type DoorRegionConfiguration = {
 };
 
 /**
+ * DoorRegionResult
+ */
+export type DoorRegionResult = {
+    schema_version?: 1;
+    status: RegionAnalysisStatus;
+    regions?: Array<DoorWinningRegion>;
+    diagnostic?: string | null;
+};
+
+/**
  * DoorSizeCount
  */
 export type DoorSizeCount = {
@@ -1126,6 +1218,19 @@ export type DoorSizeCount = {
     height: number;
     depth: number;
     categories: number;
+};
+
+/**
+ * DoorWinningRegion
+ */
+export type DoorWinningRegion = {
+    domain: OpeningGrid;
+    resolution: RecordResolution;
+    configurations: Array<[
+        number,
+        number | null
+    ]>;
+    excluded_lines?: Array<OpeningGrid>;
 };
 
 /**
@@ -1452,6 +1557,7 @@ export type ExpansionBranch = {
     claimed_record_domain?: string | null;
     completion_time?: string | null;
     evidence?: Array<ExpansionEvidence | unknown>;
+    completions?: Array<ExpansionCompletion | unknown>;
 };
 
 /**
@@ -1461,6 +1567,22 @@ export type ExpansionBuildDimensions = {
     width?: number | string | null;
     height?: number | string | null;
     depth?: number | string | null;
+};
+
+/**
+ * ExpansionCompletion
+ */
+export type ExpansionCompletion = {
+    opening: [
+        number,
+        number,
+        number
+    ];
+    /**
+     * datetime with the constraint that the value must have timezone info
+     */
+    completed_at: string;
+    evidence: ExpansionEvidence;
 };
 
 /**
@@ -2143,11 +2265,35 @@ export type ObservedBlock = {
 };
 
 /**
+ * OpeningGrid
+ */
+export type OpeningGrid = {
+    origin: [
+        number,
+        number,
+        number
+    ];
+    steps?: Array<OpeningStep>;
+};
+
+/**
  * OpeningShape
  *
  * How a door opening's width compares with its height.
  */
 export type OpeningShape = 'square' | 'wide' | 'tall';
+
+/**
+ * OpeningStep
+ */
+export type OpeningStep = {
+    delta: [
+        number,
+        number,
+        number
+    ];
+    last: number | null;
+};
 
 /**
  * OwnVoteSelection
@@ -2415,6 +2561,16 @@ export type PageSquidCoreBuildsHistoryPublicBuildRevision = {
 };
 
 /**
+ * Page[CompetitionPublication]
+ */
+export type PageSquidCoreRecordsApplicationCompetitionPublicationsCompetitionPublication = {
+    items: Array<CompetitionPublication>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[PublicRecordSummary]
  */
 export type PageSquidCoreRecordsApplicationModelsPublicRecordSummary = {
@@ -2541,6 +2697,29 @@ export type PlayerGrantResponse = {
     server_label: string | null;
     expires_at: string;
 };
+
+/**
+ * PointPublication
+ */
+export type PointPublication = {
+    published_at: string;
+    run_id: number;
+    rules_revision_id: number;
+    version_id: number | null;
+    holder_ids: Array<number>;
+    tied_ids: Array<number>;
+    gaps: Array<CandidateGap>;
+    configurations: Array<[
+        number,
+        number | null
+    ]>;
+    retired: boolean;
+};
+
+/**
+ * PointRecordStatus
+ */
+export type PointRecordStatus = 'ranked' | 'insufficient_evidence' | 'no_matching_configuration';
 
 /**
  * PointStatus
@@ -10850,6 +11029,170 @@ export type RecordsChangesResponses = {
 };
 
 export type RecordsChangesResponse = RecordsChangesResponses[keyof RecordsChangesResponses];
+
+export type RecordsLookupDoorData = {
+    body: DoorPointQuery;
+    path?: never;
+    query?: never;
+    url: '/v1/records/lookup/door';
+};
+
+export type RecordsLookupDoorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsLookupDoorError = RecordsLookupDoorErrors[keyof RecordsLookupDoorErrors];
+
+export type RecordsLookupDoorResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: DoorPointResult;
+};
+
+export type RecordsLookupDoorResponse = RecordsLookupDoorResponses[keyof RecordsLookupDoorResponses];
+
+export type RecordsDoorPublicationHistoryData = {
+    body: DoorPointQuery;
+    path?: never;
+    query?: never;
+    url: '/v1/records/lookup/door/history';
+};
+
+export type RecordsDoorPublicationHistoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsDoorPublicationHistoryError = RecordsDoorPublicationHistoryErrors[keyof RecordsDoorPublicationHistoryErrors];
+
+export type RecordsDoorPublicationHistoryResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<PointPublication>;
+};
+
+export type RecordsDoorPublicationHistoryResponse = RecordsDoorPublicationHistoryResponses[keyof RecordsDoorPublicationHistoryResponses];
+
+export type RecordsListDoorCompetitionsData = {
+    body?: never;
+    headers?: {
+        'If-None-Match'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+    };
+    url: '/v1/records/competitions/door';
+};
+
+export type RecordsListDoorCompetitionsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsListDoorCompetitionsError = RecordsListDoorCompetitionsErrors[keyof RecordsListDoorCompetitionsErrors];
+
+export type RecordsListDoorCompetitionsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidCoreRecordsApplicationCompetitionPublicationsCompetitionPublication;
+};
+
+export type RecordsListDoorCompetitionsResponse = RecordsListDoorCompetitionsResponses[keyof RecordsListDoorCompetitionsResponses];
+
+export type RecordsGetDoorCompetitionData = {
+    body: DoorCompetition;
+    path?: never;
+    query?: never;
+    url: '/v1/records/competitions/door/lookup';
+};
+
+export type RecordsGetDoorCompetitionErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsGetDoorCompetitionError = RecordsGetDoorCompetitionErrors[keyof RecordsGetDoorCompetitionErrors];
+
+export type RecordsGetDoorCompetitionResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CompetitionPublication | null;
+};
+
+export type RecordsGetDoorCompetitionResponse = RecordsGetDoorCompetitionResponses[keyof RecordsGetDoorCompetitionResponses];
 
 export type RecordsLookupDoorRangesData = {
     body: DoorRangeQuery;

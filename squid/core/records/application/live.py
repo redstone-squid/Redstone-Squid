@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.builds.domain.expansion_evaluation import (
@@ -72,21 +72,24 @@ class DoorRecordCategory(BaseModel):
         )
 
 
+def _validate_opening(value: object) -> object:
+    # The HTTP adapter permits coercion even for strict Pydantic fields.
+    if isinstance(value, (list, tuple)) and any(type(axis) is not int for axis in value):
+        msg = "Opening coordinates must be integers."
+        raise ValueError(msg)
+    return value
+
+
+DoorOpeningCoordinates = Annotated[
+    tuple[LookupDimension, LookupDimension, LookupDimension], BeforeValidator(_validate_opening)
+]
+
+
 class DoorRecordLookup(DoorRecordCategory):
     """A concrete opening and title in a record category."""
 
-    opening: tuple[LookupDimension, LookupDimension, LookupDimension]
+    opening: DoorOpeningCoordinates
     criterion: RecordCriterion = RecordCriterion.SMALLEST
-
-    @field_validator("opening", mode="before")
-    @classmethod
-    def validate_coordinates(cls, value: object) -> object:
-        # The HTTP adapter allows coercion even for strict Pydantic fields.
-        # Coordinates must not turn booleans or fractional values into sizes.
-        if isinstance(value, (list, tuple)) and any(type(axis) is not int for axis in value):
-            msg = "Opening coordinates must be integers."
-            raise ValueError(msg)
-        return value
 
     @property
     def identity(self) -> CategoryIdentity:

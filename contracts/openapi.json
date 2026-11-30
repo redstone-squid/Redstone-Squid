@@ -20285,6 +20285,503 @@
         }
       }
     },
+    "/v1/records/lookup/door": {
+      "post": {
+        "tags": [
+          "records"
+        ],
+        "summary": "LookupDoorRecord",
+        "description": "Rank approved doors at an exact width, height, and depth and reconstruct their dated holder history.",
+        "operationId": "records_lookup_door",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoorPointQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorPointResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/records/lookup/door/history": {
+      "post": {
+        "tags": [
+          "records"
+        ],
+        "summary": "DoorPublicationHistory",
+        "description": "Read changes in published regional results at an opening, oldest first. An empty list means no publications.",
+        "operationId": "records_door_publication_history",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoorPointQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PointPublication"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/records/competitions/door": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "ListDoorCompetitions",
+        "description": "List door competitions with their latest attempt and published regions.",
+        "operationId": "records_list_door_competitions",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 50.0,
+              "minimum": 1.0,
+              "description": "Maximum number of items to return.",
+              "default": 20
+            },
+            "description": "Maximum number of items to return.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maximum": 10000,
+              "description": "Number of items to skip. Excludes cursor."
+            },
+            "description": "Number of items to skip. Excludes cursor.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset."
+            },
+            "description": "An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "ETag": {
+                "description": "Validator for the current cacheable page.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_squid.core.records.application.competition_publications.CompetitionPublication_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "The cached page is current.",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/records/competitions/door/lookup": {
+      "post": {
+        "tags": [
+          "records"
+        ],
+        "summary": "GetDoorCompetition",
+        "description": "Read the regional publication for an exact category and criterion. Null means none has been computed.",
+        "operationId": "records_get_door_competition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoorCompetition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CompetitionPublication"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/records/lookup/door/ranges": {
       "post": {
         "tags": [
@@ -39596,6 +40093,112 @@
         ],
         "title": "CompatibilityReportRequest"
       },
+      "CompetitionAttempt": {
+        "properties": {
+          "run_id": {
+            "type": "integer"
+          },
+          "rules_revision_id": {
+            "type": "integer"
+          },
+          "input_generation": {
+            "type": "integer"
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "captured_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshot_digest": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorRegionResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "captured_at",
+          "checked_at",
+          "input_generation",
+          "result",
+          "retired",
+          "rules_revision_id",
+          "run_id",
+          "snapshot_digest",
+          "version_id"
+        ],
+        "title": "CompetitionAttempt"
+      },
+      "CompetitionPublication": {
+        "properties": {
+          "competition": {
+            "$ref": "#/components/schemas/DoorCompetition"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/CompetitionAttempt"
+          },
+          "published": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompetitionAttempt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_checked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "competition",
+          "last_checked_at",
+          "latest",
+          "published"
+        ],
+        "title": "CompetitionPublication"
+      },
       "ControlKind": {
         "type": "string",
         "enum": [
@@ -40377,6 +40980,93 @@
         ],
         "title": "DoorCandidate"
       },
+      "DoorCompetition": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ],
+            "default": "Java"
+          },
+          "orientation": {
+            "type": "string",
+            "enum": [
+              "Door",
+              "Skydoor",
+              "Trapdoor"
+            ],
+            "default": "Door"
+          },
+          "type_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "default": []
+          },
+          "restriction_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "default": []
+          },
+          "restriction_values": {
+            "items": {
+              "oneOf": [
+                {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "exact",
+                        "at_most",
+                        "at_least"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {}
+              ]
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/VersionScope"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "DoorCompetition"
+      },
       "DoorDetails": {
         "properties": {
           "category": {
@@ -40524,6 +41214,64 @@
         ],
         "title": "DoorExpansionSource"
       },
+      "DoorHolderHistory": {
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/DoorHolderPeriod"
+            },
+            "type": "array"
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "complete",
+          "periods"
+        ],
+        "title": "DoorHolderHistory"
+      },
+      "DoorHolderPeriod": {
+        "properties": {
+          "build_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "held_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "held_until": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configuration_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_ids",
+          "configuration_ids",
+          "held_from",
+          "held_until"
+        ],
+        "title": "DoorHolderPeriod"
+      },
       "DoorOpeningSize": {
         "properties": {
           "width": {
@@ -40665,6 +41413,52 @@
         "type": "object",
         "required": [],
         "title": "DoorPatch"
+      },
+      "DoorPointQuery": {
+        "properties": {
+          "opening": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "competition": {
+            "$ref": "#/components/schemas/DoorCompetition"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opening"
+        ],
+        "title": "DoorPointQuery"
+      },
+      "DoorPointResult": {
+        "properties": {
+          "evaluation": {
+            "$ref": "#/components/schemas/LiveDoorRecord"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PointRecordStatus"
+          },
+          "history": {
+            "$ref": "#/components/schemas/DoorHolderHistory"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluation",
+          "history",
+          "status"
+        ],
+        "title": "DoorPointResult"
       },
       "DoorRangeAnalysis": {
         "properties": {
@@ -40865,9 +41659,10 @@
             "enum": [
               "door-point-1",
               "door-point-2",
-              "door-point-3"
+              "door-point-3",
+              "door-point-4"
             ],
-            "default": "door-point-3"
+            "default": "door-point-4"
           },
           "evaluation": {
             "$ref": "#/components/schemas/LiveDoorRecord"
@@ -40920,6 +41715,40 @@
         ],
         "title": "DoorRegionConfiguration"
       },
+      "DoorRegionResult": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "default": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/RegionAnalysisStatus"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/DoorWinningRegion"
+            },
+            "type": "array",
+            "default": []
+          },
+          "diagnostic": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "DoorRegionResult"
+      },
       "DoorSizeCount": {
         "properties": {
           "width": {
@@ -40943,6 +41772,51 @@
           "width"
         ],
         "title": "DoorSizeCount"
+      },
+      "DoorWinningRegion": {
+        "properties": {
+          "domain": {
+            "$ref": "#/components/schemas/OpeningGrid"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/RecordResolution"
+          },
+          "configurations": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "excluded_lines": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningGrid"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "configurations",
+          "domain",
+          "resolution"
+        ],
+        "title": "DoorWinningRegion"
       },
       "DraftChangeRequest": {
         "properties": {
@@ -41989,6 +42863,19 @@
             "type": "array",
             "maxItems": 64,
             "default": []
+          },
+          "completions": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ExpansionCompletion"
+                },
+                {}
+              ]
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
           }
         },
         "type": "object",
@@ -42040,6 +42927,39 @@
         "type": "object",
         "required": [],
         "title": "ExpansionBuildDimensions"
+      },
+      "ExpansionCompletion": {
+        "properties": {
+          "opening": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "datetime with the constraint that the value must have timezone info"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/ExpansionEvidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "completed_at",
+          "evidence",
+          "opening"
+        ],
+        "title": "ExpansionCompletion"
       },
       "ExpansionDiagnostic": {
         "properties": {
@@ -44434,6 +45354,36 @@
         ],
         "title": "ObservedBlock"
       },
+      "OpeningGrid": {
+        "properties": {
+          "origin": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningStep"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin"
+        ],
+        "title": "OpeningGrid"
+      },
       "OpeningShape": {
         "type": "string",
         "enum": [
@@ -44443,6 +45393,40 @@
         ],
         "title": "OpeningShape",
         "description": "How a door opening's width compares with its height."
+      },
+      "OpeningStep": {
+        "properties": {
+          "delta": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "last": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "delta",
+          "last"
+        ],
+        "title": "OpeningStep"
       },
       "OwnVoteSelection": {
         "properties": {
@@ -45508,6 +46492,47 @@
         ],
         "title": "Page[PublicBuildRevision]"
       },
+      "Page_squid.core.records.application.competition_publications.CompetitionPublication_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionPublication"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "Page[CompetitionPublication]"
+      },
       "Page_squid.core.records.application.models.PublicRecordSummary_": {
         "properties": {
           "items": {
@@ -45932,6 +46957,94 @@
           "server_label"
         ],
         "title": "PlayerGrantResponse"
+      },
+      "PointPublication": {
+        "properties": {
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "rules_revision_id": {
+            "type": "integer"
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "tied_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateGap"
+            },
+            "type": "array"
+          },
+          "configurations": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configurations",
+          "gaps",
+          "holder_ids",
+          "published_at",
+          "retired",
+          "rules_revision_id",
+          "run_id",
+          "tied_ids",
+          "version_id"
+        ],
+        "title": "PointPublication"
+      },
+      "PointRecordStatus": {
+        "type": "string",
+        "enum": [
+          "ranked",
+          "insufficient_evidence",
+          "no_matching_configuration"
+        ],
+        "title": "PointRecordStatus"
       },
       "PointStatus": {
         "type": "string",
@@ -48389,7 +49502,8 @@
           "smallest_fastest"
         ],
         "title": "RecordCriterion",
-        "description": "A metric by which records are classified."
+        "description": "A metric by which records are classified.",
+        "default": "smallest"
       },
       "RecordDrift": {
         "properties": {
