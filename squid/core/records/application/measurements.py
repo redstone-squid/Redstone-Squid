@@ -8,18 +8,20 @@ from squid.core.records.domain import Candidate, RecordCriterion, TimingVariant,
 
 
 def metric_snapshot(
-    computed: ComputedRecordResult, candidate: Candidate, *, include_competitor: bool = False
+    computed: ComputedRecordResult,
+    candidate: Candidate,
+    *,
+    include_competitor: bool = False,
+    configuration_ids: tuple[int, ...] | None = None,
 ) -> dict[str, object]:
     if computed.door_evidence is not None:
         evaluation = computed.door_evidence.evaluation
+        winners = evaluation.holder_configuration_ids if configuration_ids is None else configuration_ids
         configurations = tuple(
             c
             for c in evaluation.configurations
             if c.build_id == candidate.build_id
-            and (
-                c.id in evaluation.holder_configuration_ids
-                or (include_competitor and candidate.build_id not in computed.resolution.holder_ids)
-            )
+            and (c.id in winners or (include_competitor and candidate.build_id not in computed.resolution.holder_ids))
         )
         metrics = tuple(
             fixed_metric_snapshot(
