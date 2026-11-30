@@ -797,3 +797,58 @@ class DoorRangeSnapshot(Base, kw_only=True):
     )
     document: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
     content_hash: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class DoorRecordCompetition(Base, kw_only=True):
+    """The latest check and publication for one size-independent door competition."""
+
+    __tablename__ = "door_record_competitions"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    identity_key: Mapped[str] = mapped_column(Text, unique=True)
+    identity_document: Mapped[dict[str, object]] = mapped_column(JSONB)
+    retired: Mapped[bool] = mapped_column(Boolean, default=False)
+    checked_at: Mapped[Instant] = mapped_column(InstantUTC())
+    latest_run_id: Mapped[int] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
+    published_run_id: Mapped[int | None] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
+    published_fingerprint: Mapped[str | None] = mapped_column(Text)
+
+
+class DoorCompetitionSnapshot(Base, kw_only=True):
+    """Content-addressed arithmetic inputs shared by competition publications."""
+
+    __tablename__ = "door_competition_snapshots"
+
+    digest: Mapped[str] = mapped_column(Text, primary_key=True)
+    document: Mapped[dict[str, object]] = mapped_column(JSONB)
+
+
+class DoorCompetitionAttempt(Base, kw_only=True):
+    """Immutable regional result or failure for one competition in a computation run."""
+
+    __tablename__ = "door_competition_attempts"
+    __table_args__ = (
+        CheckConstraint(
+            "(retired AND result IS NULL AND snapshot_digest IS NULL AND published) OR "
+            "(NOT retired AND result IS NOT NULL AND snapshot_digest IS NOT NULL)",
+            name="door_competition_attempts_outcome_check",
+        ),
+        CheckConstraint(
+            "NOT published OR retired OR (result->>'status' = 'exact') IS TRUE",
+            name="door_competition_attempts_published_check",
+        ),
+    )
+
+    competition_id: Mapped[int] = mapped_column(
+        ForeignKey("door_record_competitions.id", ondelete="RESTRICT"), primary_key=True
+    )
+    run_id: Mapped[int] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"), primary_key=True)
+    checked_at: Mapped[Instant] = mapped_column(InstantUTC())
+    captured_at: Mapped[Instant | None] = mapped_column(InstantUTC())
+    version_id: Mapped[int | None] = mapped_column(SmallInteger)
+    snapshot_digest: Mapped[str | None] = mapped_column(
+        ForeignKey("door_competition_snapshots.digest", ondelete="RESTRICT")
+    )
+    result: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    published: Mapped[bool] = mapped_column(Boolean)
+    retired: Mapped[bool] = mapped_column(Boolean)

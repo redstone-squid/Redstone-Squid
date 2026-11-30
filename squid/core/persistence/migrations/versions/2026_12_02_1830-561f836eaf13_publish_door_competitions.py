@@ -1,0 +1,75 @@
+"""Keep the published chronology of door competitions across openings."""
+
+import sqlalchemy as sa
+from alembic import op
+from sqlalchemy.dialects.postgresql import JSONB
+
+revision = "561f836eaf13"
+down_revision = "b48d7e02c3af"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.create_table(
+        "door_record_competitions",
+        sa.Column("id", sa.BigInteger(), sa.Identity(), primary_key=True),
+        sa.Column("identity_key", sa.Text(), nullable=False, unique=True),
+        sa.Column("identity_document", JSONB(), nullable=False),
+        sa.Column("retired", sa.Boolean(), nullable=False),
+        sa.Column("checked_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column(
+            "latest_run_id",
+            sa.BigInteger(),
+            sa.ForeignKey("record_computation_runs.id", ondelete="RESTRICT"),
+            nullable=False,
+        ),
+        sa.Column(
+            "published_run_id", sa.BigInteger(), sa.ForeignKey("record_computation_runs.id", ondelete="RESTRICT")
+        ),
+        sa.Column("published_fingerprint", sa.Text()),
+    )
+    op.create_table(
+        "door_competition_snapshots",
+        sa.Column("digest", sa.Text(), primary_key=True),
+        sa.Column("document", JSONB(), nullable=False),
+    )
+    op.create_table(
+        "door_competition_attempts",
+        sa.Column(
+            "competition_id",
+            sa.BigInteger(),
+            sa.ForeignKey("door_record_competitions.id", ondelete="RESTRICT"),
+            primary_key=True,
+        ),
+        sa.Column(
+            "run_id",
+            sa.BigInteger(),
+            sa.ForeignKey("record_computation_runs.id", ondelete="RESTRICT"),
+            primary_key=True,
+        ),
+        sa.Column("checked_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("captured_at", sa.DateTime(timezone=True)),
+        sa.Column("version_id", sa.SmallInteger()),
+        sa.Column(
+            "snapshot_digest", sa.Text(), sa.ForeignKey("door_competition_snapshots.digest", ondelete="RESTRICT")
+        ),
+        sa.Column("result", JSONB()),
+        sa.Column("published", sa.Boolean(), nullable=False),
+        sa.Column("retired", sa.Boolean(), nullable=False),
+        sa.CheckConstraint(
+            "(retired AND result IS NULL AND snapshot_digest IS NULL AND published) OR "
+            "(NOT retired AND result IS NOT NULL AND snapshot_digest IS NOT NULL)",
+            name="door_competition_attempts_outcome_check",
+        ),
+        sa.CheckConstraint(
+            "NOT published OR retired OR (result->>'status' = 'exact') IS TRUE",
+            name="door_competition_attempts_published_check",
+        ),
+    )
+
+
+def downgrade() -> None:
+    op.drop_table("door_competition_attempts")
+    op.drop_table("door_competition_snapshots")
+    op.drop_table("door_record_competitions")
