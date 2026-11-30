@@ -234,3 +234,46 @@ def test_a_dated_construction_only_competes_as_first_at_its_documented_opening()
         (replace(fixed(volume=60), door_opening=(6, 3, 1)), source), height=3, minimum=6, maximum=6
     )
     assert ranged.analysis.regions[0].resolution.holder_ids == (1, 2)
+
+
+def test_frontier_credit_follows_each_familys_supported_openings() -> None:
+    def ranged(build_id: int, start: int, end: int) -> CandidateBuild:
+        parameter = ExpansionParameter(
+            name="n", minimum=start, maximum=end, maximum_kind="finite", initial_steps=(), repeating_steps=(1,)
+        )
+        source = family(branch("10n", "4"), parameter=parameter)
+        return replace(source, candidate=replace(source.candidate, build_id=build_id))
+
+    families = (ranged(1, 3, 8), ranged(2, 6, 12))
+    for width, holders in ((3, (1,)), (5, (1,)), (6, (1, 2)), (8, (1, 2)), (9, (2,)), (12, (2,))):
+        result = lookup(*families, title=RecordCriterion.FRONTIER, width=width)
+        assert result.frontier_configurations is not None
+        (point,) = result.frontier_configurations.points
+        assert point.volume == 10 * width
+        assert result.resolution.holder_ids == holders
+        assert tuple(result.configurations[i].build_id for i in point.holder_ids) == holders
+
+
+def test_family_can_hold_two_points_and_tie_a_third_at_one_opening() -> None:
+    completion = ExpansionCompletion(
+        opening=(6, 3, 1),
+        completed_at=NOW,
+        evidence=ExpansionEvidence(source_message_id=42, text="6x3 completed"),
+    )
+    source = family(
+        branch("20", "12"),
+        branch("40", "9"),
+        branch("60", "6").model_copy(update={"completions": (completion,)}),
+    )
+    earlier = fixed(volume=60, opening_time=6)
+    earlier = replace(earlier, candidate=replace(earlier.candidate, completion_at=NOW.replace(year=2025)))
+    result = lookup(earlier, source, title=RecordCriterion.FRONTIER)
+    assert result.frontier_configurations is not None
+    points = result.frontier_configurations.by_build(lambda i: result.configurations[i].build_id).points
+    assert [(p.volume, p.holder_ids, p.tied_ids) for p in points] == [
+        (20, (2,), ()),
+        (40, (2,), ()),
+        (60, (1,), (2,)),
+    ]
+    assert result.resolution.holder_ids == (1, 2)
+    assert result.resolution.tied_ids == ()

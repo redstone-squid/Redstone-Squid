@@ -34,7 +34,11 @@ def record_result_line(record: PublishedRecordResult | RecordSearchHit) -> Text:
     ids = record.holder_build_ids
     if len(ids) > 1:
         count = len(ids)
-        parts.append(tr(t"record-browse-tie-count = {count} tied builds"))
+        parts.append(
+            tr(t"record-browse-frontier-count = {count} builds on the frontier")
+            if record.criterion == RecordCriterion.FRONTIER
+            else tr(t"record-browse-tie-count = {count} tied builds")
+        )
     elif holders and holders[0].creators:
         parts.append(", ".join(creator.name for creator in holders[0].creators))
     elif ids:
@@ -67,7 +71,9 @@ def record_standings(
         sl.note(Text(t"{BUILD_KINDS[build_kind]} · {scope}") if build_kind else scope),
         sl.paragraph(rule) if (rule := _comparison_rule(criterion)) else None,
         *details,
-        sl.note(tr(t"search-grouped-tied-holders = Tied holders")) if len(holders) > 1 else None,
+        sl.note(tr(t"search-grouped-tied-holders = Tied holders"))
+        if len(holders) > 1 and criterion is not RecordCriterion.FRONTIER
+        else None,
         sl.action_controls(
             *(
                 sl.action_control(
@@ -87,6 +93,8 @@ def record_standings(
 
 def _comparison_rule(criterion: RecordCriterion) -> sl.TextLike | None:
     match criterion:
+        case RecordCriterion.FRONTIER:
+            return tr(t"record-rule-frontier = Each point is the fastest performance that fits its volume.")
         case RecordCriterion.FIRST:
             return tr(t"record-rule-first = Earliest known completion date.")
         case RecordCriterion.SMALLEST:

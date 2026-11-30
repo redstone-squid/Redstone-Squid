@@ -406,6 +406,12 @@ def test_record_result_summarizes_tied_holders() -> None:
     ]
 
 
+def test_frontier_summary_counts_distinct_builds() -> None:
+    record = replace(grouped_build().records[0], criterion=RecordCriterion.FRONTIER)
+    description = source_text(_result_description(record, SearchRequest("frontier")), format="plain")
+    assert description.splitlines()[-1].strip().endswith("2 builds on the frontier")
+
+
 def test_record_shows_credit_and_highlights_the_criterion_once() -> None:
     record = replace(
         grouped_build().records[0],
