@@ -27,6 +27,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
+from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +80,7 @@ class CandidateBuild:
     extender: ExtenderCategory | None = None
     expansion: DoorExpansion | None = None
     door_opening: tuple[int, int, int] | None = None
+    editions: frozenset[Edition] = frozenset({"Java"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,6 +199,7 @@ class RecordListFilters:
     """Setting any bound keeps only door records."""
     door_orientations: tuple[DoorOrientationLiteral, ...] = ()
     """Keeps only door records with one of these orientations."""
+    edition: Edition | None = None
     exact_tags: bool = False
     """Also require every type and restriction of the record to be one of the given tags."""
 
@@ -547,6 +550,7 @@ class RecordLookupRequest:
     base_key: str
     restriction_ids: frozenset[int]
     restriction_values: tuple[tuple[int, str, str], ...] = ()
+    edition: Edition = "Java"
 
 
 def _init_fields(result: PublishedRecordResult) -> dict[str, Any]:

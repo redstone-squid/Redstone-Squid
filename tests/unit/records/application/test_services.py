@@ -96,6 +96,7 @@ class FakeCandidates:
         orientation: str,
         version_id: int | None,
         *,
+        edition: str = "Java",
         minimum: int,
         maximum: int | None,
     ) -> Sequence[CandidateBuild]:
@@ -144,8 +145,8 @@ class FakeRuns:
     async def active_rules_revision_id(self) -> int:
         return 7
 
-    async def active_current_version_id(self) -> int | None:
-        return self.current_version_id
+    async def active_current_version_id(self, edition: str = "Java") -> int | None:
+        return self.current_version_id if edition == "Java" else None
 
     async def refresh_current_version(self) -> None:
         pass

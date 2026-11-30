@@ -31,6 +31,7 @@ def door_category_lookup(
         return DoorRecordLookup.model_validate(
             {
                 "opening": axes,
+                "edition": identity.edition,
                 "orientation": orientation,
                 "type_ids": tuple(int(value) for value in types[2:-1].split(",") if value),
                 "restriction_ids": identity.restriction_ids,

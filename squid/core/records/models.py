@@ -71,6 +71,9 @@ class RecordSettings(Base, kw_only=True):
     current_version_id: Mapped[int | None] = mapped_column(
         SmallInteger, ForeignKey("versions.id", ondelete="RESTRICT"), default=None
     )
+    bedrock_version_id: Mapped[int | None] = mapped_column(
+        SmallInteger, ForeignKey("versions.id", ondelete="RESTRICT"), default=None
+    )
     revision: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"), default=0)
 
 

@@ -11,6 +11,7 @@ import anyio
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.catalogue.domain import TitleTag
+from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError, InvalidStateError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -79,6 +80,7 @@ from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMIN
 from squid.core.records.domain.resolution import resolve_record
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordDefinitionNotFoundError
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 from squid.core.worker_context import worker_execution, worker_scope
 from squid_i18n import md_tr
 
@@ -179,6 +181,7 @@ class RecordComputationService:
                 rules_revision_id=revision,
                 kind=kind,
                 version_ids=tuple(dict.fromkeys((None, pin))),
+                bedrock_pin=await uow.records.active_current_version_id("Bedrock"),
                 sources=tuple(await uow.record_candidates.list_confirmed(kind)),
                 requested=tuple(await uow.records.list_requested_categories(kind)),
                 captured_at=datetime.now(UTC),
@@ -208,7 +211,9 @@ class RecordComputationService:
     ) -> tuple[PreviewRecord, ...]:
         """Resolve categories twice, before and after replacing the proposed build."""
 
-        def compare() -> tuple[PreviewRecord, ...]:
+        def compare_edition(snapshot: RecordSnapshot, edition: Edition) -> tuple[PreviewRecord, ...]:
+            if edition not in proposed.editions:
+                return ()
             build_id = proposed.candidate.build_id
             competitors = (source for source in snapshot.sources if source.candidate.build_id != build_id)
             after = replace(snapshot, sources=(*competitors, proposed))
@@ -217,7 +222,7 @@ class RecordComputationService:
                 scoped = tuple(
                     source for source in snapshot.sources if version is None or version in source.version_ids
                 )
-                for key, category in self.scope_categories(after, version).categories.items():
+                for key, category in self.scope_categories(after, version, edition).categories.items():
                     if not any(candidate.build_id == build_id for candidate in category.candidates):
                         continue
                     previous = self.requested_category(category.identity, scoped, competing_only=True)
@@ -237,16 +242,32 @@ class RecordComputationService:
                     )
             return tuple(sorted(rows, key=lambda row: (row.version_id or 0, row.category_key, row.criterion)))
 
+        def compare() -> tuple[PreviewRecord, ...]:
+            return (
+                *compare_edition(snapshot.for_edition("Java"), "Java"),
+                *compare_edition(snapshot.for_edition("Bedrock"), "Bedrock"),
+            )
+
         return await anyio.to_thread.run_sync(compare, limiter=self._compute_limiter)
 
     def compute_snapshot(self, snapshot: RecordSnapshot) -> ComputationBatch:
         """Calculate a batch using only detached in-memory inputs."""
+        java = self._compute_edition(snapshot.for_edition("Java"), "Java")
+        bedrock = self._compute_edition(snapshot.for_edition("Bedrock"), "Bedrock")
+        return replace(
+            java,
+            categories=java.categories | bedrock.categories,
+            records=java.records + bedrock.records,
+            expected=None if java.expected is None else java.expected | (bedrock.expected or frozenset()),
+        )
+
+    def _compute_edition(self, snapshot: RecordSnapshot, edition: Edition) -> ComputationBatch:
         prior = snapshot.prior
         affected: set[ScopedCategory] = set()
         expected: set[ScopedCategory] | None = set() if snapshot.expected_builds is not None else None
         records: list[ComputedRecordResult] = []
         for version_id in snapshot.version_ids:
-            scope = self.scope_categories(snapshot, version_id)
+            scope = self.scope_categories(snapshot, version_id, edition)
             targets = {key for version, key in snapshot.targets if version == version_id}
             if snapshot.full:
                 keys = scope.categories.keys() | {key for version, key in prior.live if version == version_id}
@@ -272,7 +293,7 @@ class RecordComputationService:
             full=snapshot.full,
         )
 
-    def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None) -> ScopeCategories:
+    def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
         """Find every category and its members in one version scope, without resolving records."""
         kind = snapshot.kind
         scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
@@ -291,7 +312,7 @@ class RecordComputationService:
             is not None
         )
         contributors = (*fixed, *projected)
-        categories = self._eager_categories(kind, contributors)
+        categories = self._eager_categories(kind, contributors, edition)
         for identity in snapshot.requested:
             category = self.requested_category(identity, scoped, competing_only=True)
             if category is not None:
@@ -429,7 +450,9 @@ class RecordComputationService:
             ),
             None,
         )
-        scope = self.scope_categories(snapshot, stored.version_id)
+        identity = CategoryIdentity.from_key(stored.category_key)
+        edition = identity.edition if identity else "Java"
+        scope = self.scope_categories(snapshot.for_edition(edition), stored.version_id, edition)
         members = scope.categories.get(stored.category_key)
         member_ids = {candidate.build_id for candidate in members.candidates} if members is not None else set()
         return RecordInspection(
@@ -456,6 +479,7 @@ class RecordComputationService:
         self,
         kind: BuildKind,
         candidates: Sequence[CandidateBuild],
+        edition: Edition,
     ) -> dict[str, CategoryCandidates]:
         """Generate categories from observed restrictions, bounded by category_limit.
 
@@ -468,9 +492,12 @@ class RecordComputationService:
         for source in candidates:
             choices = _restriction_choice_groups(source, thresholds)
             for selected in _restriction_combinations(choices, max_size=self._category_limit):
-                identity = _category_identity(kind, _base_key(source), selected)
+                identity = _category_identity(kind, _base_key(source), selected, edition)
                 grouped[identity.key].append((source, selected))
-        return {key: self._make_category(items, source=MaterializationSource.EAGER) for key, items in grouped.items()}
+        return {
+            key: self._make_category(items, edition, source=MaterializationSource.EAGER)
+            for key, items in grouped.items()
+        }
 
     def door_range_candidates(
         self, request: DoorRangeQuery, sources: Sequence[CandidateBuild]
@@ -502,6 +529,8 @@ class RecordComputationService:
         requested_ids = frozenset(identity.restriction_ids)
         requested_values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
         for source in candidates:
+            if identity.edition not in source.editions:
+                continue
             if source.expansion is not None:
                 projected = family_at_category(source, identity, competing_only=competing_only)
                 if projected is None:
@@ -525,11 +554,14 @@ class RecordComputationService:
                     selected.append(replace(tag, category_value=threshold))
                 else:
                     items.append((source, tuple(selected)))
-        return self._make_category(items, source=MaterializationSource.PUBLIC_LOOKUP) if items else None
+        return (
+            self._make_category(items, identity.edition, source=MaterializationSource.PUBLIC_LOOKUP) if items else None
+        )
 
     def _make_category(
         self,
         items: Sequence[tuple[CandidateBuild, tuple[CandidateTag, ...]]],
+        edition: Edition,
         *,
         source: str,
     ) -> CategoryCandidates:
@@ -554,7 +586,12 @@ class RecordComputationService:
             if isinstance(category, DoorCategory)
             else self._formatter.format_extender(category)
         )
-        identity = _category_identity(first.kind, _base_key(first), restrictions)
+        if edition == "Bedrock":
+            category_text = replace(
+                category_text,
+                subtitle_tokens=(*category_text.subtitle_tokens, TitleToken("Bedrock", TitleSection.MISCELLANEOUS)),
+            )
+        identity = _category_identity(first.kind, _base_key(first), restrictions, edition)
         dimensions: tuple[int, ...] = ()
         if isinstance(category, DoorCategory):
             axes = category.size.split("x")
@@ -656,6 +693,7 @@ class RecordService:
                 request.base_key,
                 tuple(sorted(request.restriction_ids)),
                 tuple(sorted(request.restriction_values)),
+                request.edition,
             )
             category = self._computation.requested_category(identity, source, competing_only=True)
             if category is None:
@@ -897,6 +935,7 @@ def _category_identity(
     kind: BuildKind,
     base_key: str,
     restrictions: Sequence[CandidateTag],
+    edition: Edition,
 ) -> CategoryIdentity:
     values = tuple(
         sorted(
@@ -909,7 +948,7 @@ def _category_identity(
             if tag.category_value is not None
         )
     )
-    return CategoryIdentity(kind, base_key, tuple(sorted(tag.id for tag in restrictions)), values)
+    return CategoryIdentity(kind, base_key, tuple(sorted(tag.id for tag in restrictions)), values, edition)
 
 
 def _serialize_category_value(value: Decimal | str | bool | None) -> str:

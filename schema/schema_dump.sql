@@ -5267,6 +5267,7 @@ CREATE TABLE public.record_settings (
     id smallint NOT NULL,
     current_version_id smallint,
     revision bigint DEFAULT 0 NOT NULL,
+    bedrock_version_id smallint,
     CONSTRAINT record_settings_revision_check CHECK ((revision >= 0)),
     CONSTRAINT record_settings_singleton_check CHECK ((id = 1))
 );
@@ -12315,6 +12316,14 @@ ALTER TABLE ONLY public.record_members
 
 ALTER TABLE ONLY public.record_recompute_queue
     ADD CONSTRAINT record_recompute_queue_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: record_settings record_settings_bedrock_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_settings
+    ADD CONSTRAINT record_settings_bedrock_version_id_fkey FOREIGN KEY (bedrock_version_id) REFERENCES public.versions(id) ON DELETE RESTRICT;
 
 
 --

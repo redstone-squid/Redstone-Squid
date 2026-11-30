@@ -60,6 +60,8 @@ def canonical_range_query(query: DoorRangeQuery) -> str:
     # Preserve existing fixed/all-time registration keys across this addition.
     if not query.follow_current_version:
         value.pop("follow_current_version")
+    if query.edition == "Java":
+        value.pop("edition")
     for key in ("type_ids", "restriction_ids", "restriction_values"):
         value[key] = sorted(value[key])
     return json.dumps(value, sort_keys=True, separators=(",", ":"))

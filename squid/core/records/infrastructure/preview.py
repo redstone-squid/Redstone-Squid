@@ -144,6 +144,7 @@ class PostgresPreviewReader:
             build.tags = list(assignments.values())
         for assignment in build.tags:
             assignment.tag_id = assignment.definition.id
+        bedrock = frozenset(id for name, id in versions.items() if name.startswith("Bedrock "))
         missing = []
         if build.extra_info.get("unknown_patterns"):
             missing.append("patterns")
@@ -155,13 +156,17 @@ class PostgresPreviewReader:
             ):
                 if value is None and (field == "door_orientation" or build.expansion is None):
                     missing.append(field)
-            candidate = None if missing else door_candidate(build, timing, size="variable" if build.expansion else None)
+            candidate = (
+                None
+                if missing
+                else door_candidate(build, timing, bedrock=bedrock, size="variable" if build.expansion else None)
+            )
         else:
             if not build.orientation:
                 missing.append("movement_orientation")
             if build.extension_length is None:
                 missing.append("extension_length")
-            candidate = None if missing else extender_candidate(build, timing)
+            candidate = None if missing else extender_candidate(build, timing, bedrock=bedrock)
         if candidate is None:
             return RecordPreview(revision, at, tuple(missing), ())
         kind = candidate.kind
@@ -171,6 +176,7 @@ class PostgresPreviewReader:
             kind=kind,
             version_ids=tuple(dict.fromkeys((None, pin))),
             sources=tuple(await records.list_confirmed(kind)),
+            bedrock_pin=await records.active_current_version_id("Bedrock"),
             requested=tuple(await records.list_requested_categories(kind)),
             captured_at=at,
         )

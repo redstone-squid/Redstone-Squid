@@ -35,6 +35,7 @@ from squid.core.records.application.models import (
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.unit_of_work import UnitOfWork
+from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +87,7 @@ class RecordCandidateRepository(Protocol):
         orientation: str,
         version_id: int | None,
         *,
+        edition: Edition = "Java",
         minimum: int,
         maximum: int | None,
     ) -> Sequence[CandidateBuild]:
@@ -122,7 +124,7 @@ class RecordRunRepository(Protocol):
 
     async def active_rules_revision_id(self) -> int: ...
 
-    async def active_current_version_id(self) -> int | None: ...
+    async def active_current_version_id(self, edition: Edition = "Java") -> int | None: ...
 
     async def refresh_current_version(self) -> None: ...
 

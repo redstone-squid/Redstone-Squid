@@ -78,7 +78,7 @@ class RangePublicationService:
         try:
             if request.follow_current_version:
                 async with self._uow_factory() as uow:
-                    version_id = await uow.records.active_current_version_id()
+                    version_id = await uow.records.active_current_version_id(request.edition)
                 if version_id is None:
                     raise ServiceUnavailableError(context={"reason": "current_version_unset"})
                 request = request.model_copy(update={"version_id": version_id, "follow_current_version": False})
@@ -89,6 +89,7 @@ class RangePublicationService:
                         request.depth,
                         request.orientation,
                         request.version_id,
+                        edition=request.edition,
                         minimum=request.minimum,
                         maximum=request.maximum,
                     )
@@ -121,10 +122,16 @@ class RangePublicationService:
         async with self._uow_factory() as uow:
             page = await uow.record_ranges.list_registrations(filters, selector=selector, page_size=page_size)
             # Following the pin names the version it currently resolves to.
-            pinned = await uow.records.active_current_version_id()
+            pins = {
+                edition: await uow.records.active_current_version_id(edition)
+                for edition in {item.query.edition for item in page.items if item.query.follow_current_version}
+            }
             labels = await uow.record_ranges.labels(
                 tuple(
-                    (item.query, pinned if item.query.follow_current_version else item.query.version_id)
+                    (
+                        item.query,
+                        pins[item.query.edition] if item.query.follow_current_version else item.query.version_id,
+                    )
                     for item in page.items
                 )
             )
@@ -215,7 +222,9 @@ class RangePublicationService:
                 revision = await uow.records.active_rules_revision_id()
                 query_id = await uow.record_ranges.register(query)
                 version_id = (
-                    await uow.records.active_current_version_id() if query.follow_current_version else query.version_id
+                    await uow.records.active_current_version_id(query.edition)
+                    if query.follow_current_version
+                    else query.version_id
                 )
                 attempt = await uow.record_ranges.begin(query_id, revision)
                 await uow.commit()
@@ -229,6 +238,7 @@ class RangePublicationService:
                         query.depth,
                         query.orientation,
                         version_id,
+                        edition=query.edition,
                         minimum=query.minimum,
                         maximum=query.maximum,
                     )

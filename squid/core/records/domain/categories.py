@@ -10,6 +10,7 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind
+from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +24,7 @@ class CategoryIdentity:
     base_key: str
     restriction_ids: tuple[int, ...]
     restriction_values: tuple[tuple[int, str, str], ...] = ()
+    edition: Edition = "Java"
 
     def display_name(self, name: CatalogueName, criterion: str) -> CatalogueName:
         baseline = display_baseline.get()
@@ -34,7 +36,8 @@ class CategoryIdentity:
     def key(self) -> str:
         restriction_key = ",".join(str(tag_id) for tag_id in self.restriction_ids)
         value_key = ",".join(f"{tag_id}:{operator}:{value}" for tag_id, operator, value in self.restriction_values)
-        return f"{self.kind.value}:{self.base_key}:r[{restriction_key}]:p[{value_key}]"
+        suffix = ":bedrock" if self.edition == "Bedrock" else ""
+        return f"{self.kind.value}:{self.base_key}:r[{restriction_key}]:p[{value_key}]{suffix}"
 
     @classmethod
     def from_key(cls, key: str) -> Self | None:
@@ -44,7 +47,8 @@ class CategoryIdentity:
         or their operators and values form a valid category.
         """
         try:
-            kind_value, remainder = key.split(":", maxsplit=1)
+            edition: Edition = "Bedrock" if key.endswith(":bedrock") else "Java"
+            kind_value, remainder = key.removesuffix(":bedrock").split(":", maxsplit=1)
             base_key, restriction_part = remainder.rsplit(":r[", maxsplit=1)
             raw_ids, separator, raw_values = restriction_part.partition("]:p[")
             if not separator or not raw_values.endswith("]"):
@@ -56,7 +60,7 @@ class CategoryIdentity:
                 if item
                 for tag_id, operator, value in (item.split(":", maxsplit=2),)
             )
-            return cls(BuildKind(kind_value), base_key, restriction_ids, values)
+            return cls(BuildKind(kind_value), base_key, restriction_ids, values, edition)
         except ValueError:
             return None
 

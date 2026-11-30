@@ -1,11 +1,12 @@
 """Concrete computation inputs detached from database sessions."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from squid.core.records.application.models import CandidateBuild, PriorPublication, ScopedCategory
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import BuildKind
+from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -33,3 +34,25 @@ class RecordSnapshot:
     targets: frozenset[ScopedCategory] = frozenset()
     prior: PriorPublication = field(default_factory=PriorPublication)
     expected_builds: frozenset[int] | None = None
+    bedrock_pin: int | None = None
+
+    def for_edition(self, edition: Edition) -> RecordSnapshot:
+        """Partition inputs before deriving thresholds, projecting families or finding retirements."""
+
+        def belongs(key: str) -> bool:
+            return key.endswith(":bedrock") == (edition == "Bedrock")
+
+        return replace(
+            self,
+            version_ids=self.version_ids if edition == "Java" else tuple(dict.fromkeys((None, self.bedrock_pin))),
+            sources=tuple(s for s in self.sources if edition in s.editions),
+            requested=tuple(c for c in self.requested if c.edition == edition),
+            targets=frozenset(c for c in self.targets if belongs(c[1])),
+            prior=PriorPublication(
+                frozenset(c for c in self.prior.live if belongs(c[1])),
+                {
+                    id: frozenset(c for c in categories if belongs(c[1]))
+                    for id, categories in self.prior.memberships.items()
+                },
+            ),
+        )

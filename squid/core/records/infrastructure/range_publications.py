@@ -195,7 +195,8 @@ class PostgresRangePublicationRepository:
             settings is not None
             and document is not None
             and document.effective_version_id is not None
-            and document.effective_version_id == settings.current_version_id
+            and document.effective_version_id
+            == (settings.bedrock_version_id if document.query.edition == "Bedrock" else settings.current_version_id)
         )
         run.result = None if result is None else _RESULT.dump_python(result, mode="json")
         run.error = error

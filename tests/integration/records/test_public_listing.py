@@ -295,3 +295,58 @@ async def test_exact_tags_and_orientation_select_one_category_per_size(
     assert {holders for _, holders in await categories(regular_doors)} == {(ids["exact"],), (ids["superset"],)}
     trapdoors = await categories(RecordListFilters(door_orientations=("Trapdoor",)))
     assert {holders for _, holders in trapdoors} == {(ids["trapdoor"],)}
+
+
+async def test_reclassifying_a_holder_keeps_the_java_record_id(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    computation = RecordComputationService(uow_factory=factory)
+    context = ActingContext.worker("test-worker")
+    async with build_edit_session(migrated_session_factory) as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        doors = [
+            DoorBuild(
+                submitter_account_id=account.id,
+                submission_status=BuildStatus.APPROVED,
+                orientation="Door",
+                door_width=2,
+                door_height=2,
+                width=width,
+                height=4,
+                depth=2,
+            )
+            for width in (4, 3)
+        ]
+        session.add_all(doors)
+        await session.flush()
+        java_id, bedrock_id = (door.id for door in doors)
+
+    await computation.rebuild(kinds=(BuildKind.DOOR,), context=context)
+    java = RecordListFilters(
+        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(VersionScope.ALL_TIME,)
+    )
+    async with factory() as uow:
+        (original,) = (await uow.records.list_published_records(filters=java, page_size=10)).items
+        assert original.holder_build_ids == (bedrock_id,)
+
+    async with build_edit_session(migrated_session_factory) as session:
+        corrected = await session.get(DoorBuild, bedrock_id)
+        assert corrected is not None
+        corrected.version_spec = "Bedrock"
+    await computation.process_queue(context=context)
+
+    async with factory() as uow:
+        (current,) = (await uow.records.list_published_records(filters=java, page_size=10)).items
+        (bedrock,) = (
+            await uow.records.list_published_records(filters=replace(java, edition="Bedrock"), page_size=10)
+        ).items
+        assert current.record_id == original.record_id
+        assert current.holder_build_ids == (java_id,)
+        assert bedrock.record_id != current.record_id
+        assert bedrock.holder_build_ids == (bedrock_id,)
+        assert "Bedrock" in bedrock.catalogue_name.inline
+        changes = await uow.records.list_holder_changes(filters=java, limit=10)
+        assert {change.record_id for change in changes} == {original.record_id}

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import Mock
@@ -5,7 +6,7 @@ from unittest.mock import Mock
 from squid.core.records.application.models import CandidateBuild, CandidateTag
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.application.snapshots import RecordSnapshot
-from squid.core.records.domain import BuildKind, Candidate, DoorCategory
+from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
 from squid.core.records.domain.models import RecordTagRole
 
 
@@ -42,3 +43,39 @@ def test_captured_inputs_preserve_tag_types_and_compute_deterministically() -> N
     assert isinstance(snapshot.sources[0].restrictions[1].assigned_value, str)
     service = RecordComputationService(uow_factory=Mock())
     assert service.compute_snapshot(snapshot) == service.compute_snapshot(snapshot)
+
+
+def test_editions_keep_independent_all_time_and_current_holders() -> None:
+    java = CandidateBuild(
+        BuildKind.DOOR,
+        Candidate(1, fixed_volume=20),
+        frozenset({1}),
+        (),
+        (),
+        door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+    )
+    bedrock = replace(
+        java, candidate=Candidate(2, fixed_volume=10), editions=frozenset({"Bedrock"}), version_ids=frozenset({2})
+    )
+    snapshot = RecordSnapshot(
+        rules_revision_id=1,
+        kind=BuildKind.DOOR,
+        version_ids=(None, 1),
+        bedrock_pin=2,
+        sources=(java, bedrock),
+        requested=(),
+        captured_at=datetime.now(UTC),
+        full=True,
+    )
+    batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot)
+    java_key = "door:door|2x2|t[]|Door:r[]:p[]"
+    assert {
+        (r.version_id, r.category.identity.key): r.resolution.holder_ids
+        for r in batch.records
+        if r.criterion is RecordCriterion.SMALLEST
+    } == {
+        (None, java_key): (1,),
+        (1, java_key): (1,),
+        (None, java_key + ":bedrock"): (2,),
+        (2, java_key + ":bedrock"): (2,),
+    }

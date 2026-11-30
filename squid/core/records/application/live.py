@@ -28,6 +28,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
+from squid.core.versions.domain import Edition
 
 type LookupDimension = Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
 type LookupTagId = Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)]
@@ -45,6 +46,7 @@ class DoorRecordCategory(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    edition: Edition = "Java"
     orientation: DoorOrientationLiteral = "Door"
     type_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
     restriction_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
@@ -68,6 +70,7 @@ class DoorRecordCategory(BaseModel):
             f"door|{size}|t[{types}]|{self.orientation}",
             tuple(sorted(self.restriction_ids)),
             tuple(sorted(self.restriction_values)),
+            self.edition,
         )
 
 

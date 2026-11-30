@@ -118,10 +118,11 @@ from squid.core.records.models import RecordDrift as RecordDriftRow
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition, TagSlug, display_conversion_scale
+from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
-CALCULATOR_VERSION = "9"
+CALCULATOR_VERSION = "10"
 FORMATTER_VERSION = "4"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
@@ -199,6 +200,7 @@ class PostgresRecordRepository:
         orientation: str,
         version_id: int | None,
         *,
+        edition: Edition = "Java",
         minimum: int,
         maximum: int | None,
     ) -> Sequence[CandidateBuild]:
@@ -228,11 +230,17 @@ class PostgresRecordRepository:
             .order_by(DoorBuild.id)
         )
         if version_id is not None:
-            statement = statement.where(DoorBuild.compatible_versions.any(version_id=version_id))
+            statement = statement.where(
+                DoorBuild.compatible_versions.any(version_id=version_id),
+                select(Version.id).where(Version.id == version_id, Version.edition == edition).exists(),
+            )
         doors = tuple((await session.execute(statement)).unique().scalars())
+        bedrock = await self._bedrock_versions(session)
         timings = await self._door_timings(tuple(door.id for door in doors if door.expansion is None))
         return tuple(
-            door_candidate(door, timings.get(door.id, ()), size="variable" if door.expansion is not None else None)
+            door_candidate(
+                door, timings.get(door.id, ()), bedrock=bedrock, size="variable" if door.expansion is not None else None
+            )
             for door in doors
         )
 
@@ -281,24 +289,35 @@ class PostgresRecordRepository:
             await _enqueue(session, kind, RecomputeTarget.KIND, "rules_revision_activation")
         return rules_revision.id
 
-    async def active_current_version_id(self) -> int | None:
+    async def active_current_version_id(self, edition: Edition = "Java") -> int | None:
         """Read the shared pin."""
-        return await self._session().scalar(select(RecordSettings.current_version_id).where(RecordSettings.id == 1))
+        pin = RecordSettings.bedrock_version_id if edition == "Bedrock" else RecordSettings.current_version_id
+        return await self._session().scalar(select(pin).where(RecordSettings.id == 1))
 
     async def refresh_current_version(self) -> None:
-        """Follow the newest catalogued Java release and queue both kinds when it changes."""
+        """Follow the newest catalogued release of each edition and queue both kinds on change."""
         session = self._session()
-        version_id = (
-            select(Version.id)
-            .where(Version.edition == "Java")
-            .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
-            .limit(1)
-            .scalar_subquery()
-        )
+
+        def latest(edition: Edition):
+            return (
+                select(Version.id)
+                .where(Version.edition == edition)
+                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+                .limit(1)
+                .scalar_subquery()
+            )
+
+        java, bedrock = latest("Java"), latest("Bedrock")
         changed = await session.scalar(
             update(RecordSettings)
-            .where(RecordSettings.id == 1, RecordSettings.current_version_id.is_distinct_from(version_id))
-            .values(current_version_id=version_id, revision=RecordSettings.revision + 1)
+            .where(
+                RecordSettings.id == 1,
+                or_(
+                    RecordSettings.current_version_id.is_distinct_from(java),
+                    RecordSettings.bedrock_version_id.is_distinct_from(bedrock),
+                ),
+            )
+            .values(current_version_id=java, bedrock_version_id=bedrock, revision=RecordSettings.revision + 1)
             .returning(RecordSettings.id)
         )
         if changed is None:
@@ -958,6 +977,8 @@ class PostgresRecordRepository:
         category = PublishedCategory
         opening = (category.door_width, category.door_height, category.door_depth)
         statement = select(category.category_key, category.build_kind, *opening, category.criteria, category.changed_at)
+        if filters.edition is not None:
+            statement = statement.where(category.category_key.endswith(":bedrock") == (filters.edition == "Bedrock"))
         for kind in filters.build_kinds:
             statement = statement.where(category.build_kind == kind)
         for scope in filters.version_scopes:
@@ -1115,6 +1136,8 @@ class PostgresRecordRepository:
 
     async def _filtered[S: Select[*tuple[Any, ...]]](self, statement: S, filters: RecordListFilters) -> S:
         """Apply list filters to a statement that joins `RecordResult` and `Record`."""
+        if filters.edition is not None:
+            statement = statement.where(Record.category_key.endswith(":bedrock") == (filters.edition == "Bedrock"))
         for build_kind in filters.build_kinds:
             statement = statement.where(Record.build_kind == build_kind)
         for criterion in filters.criteria:
@@ -1277,7 +1300,7 @@ class PostgresRecordRepository:
     ) -> int:
         """Persist an accepted category in every maintained scope and queue its records."""
         session = self._session()
-        pin = await self.active_current_version_id()
+        pin = await self.active_current_version_id(category.edition)
         queued = 0
         for version_id in dict.fromkeys((None, pin)):
             definitions = await self._write_definitions(
@@ -1417,6 +1440,10 @@ class PostgresRecordRepository:
             ),
         )
 
+    @staticmethod
+    async def _bedrock_versions(session: AsyncSession) -> frozenset[int]:
+        return frozenset(await session.scalars(select(Version.id).where(Version.edition == "Bedrock")))
+
     async def _list_doors(self, session: AsyncSession) -> Sequence[CandidateBuild]:
         statement = (
             select(DoorBuild)
@@ -1435,10 +1462,14 @@ class PostgresRecordRepository:
             )
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
+        bedrock = await self._bedrock_versions(session)
         timing_by_build = await self._door_timings(tuple(door.id for door in doors if door.expansion is None))
         return tuple(
             door_candidate(
-                door, timing_by_build.get(door.id, ()), size="variable" if door.expansion is not None else None
+                door,
+                timing_by_build.get(door.id, ()),
+                bedrock=bedrock,
+                size="variable" if door.expansion is not None else None,
             )
             for door in doors
         )
@@ -1456,11 +1487,13 @@ class PostgresRecordRepository:
             )
         )
         extenders = tuple((await session.execute(statement)).unique().scalars())
+        bedrock = await self._bedrock_versions(session)
         timing_by_build = await self._extender_timings(tuple(extender.id for extender in extenders))
         return tuple(
             candidate
             for extender in extenders
-            if (candidate := extender_candidate(extender, timing_by_build.get(extender.id, ()))) is not None
+            if (candidate := extender_candidate(extender, timing_by_build.get(extender.id, ()), bedrock=bedrock))
+            is not None
         )
 
     async def _ensure_definitions(self, session: AsyncSession, batch: ComputationBatch) -> tuple[RecordDefinition, ...]:
@@ -1625,7 +1658,19 @@ class PostgresRecordRepository:
         return {build_id: tuple(variants) for build_id, variants in grouped.items()}
 
 
-def door_candidate(door: DoorBuild, timing: tuple[TimingVariant, ...], *, size: str | None = None) -> CandidateBuild:
+def _editions(build: DoorBuild | ExtenderBuild, bedrock: frozenset[int]) -> frozenset[Edition]:
+    versions = {row.version_id for row in build.compatible_versions}
+    editions: set[Edition] = set()
+    if versions & bedrock or "bedrock" in (build.version_spec or "").lower():
+        editions.add("Bedrock")
+    if versions - bedrock or "java" in (build.version_spec or "").lower() or not editions:
+        editions.add("Java")
+    return frozenset(editions)
+
+
+def door_candidate(
+    door: DoorBuild, timing: tuple[TimingVariant, ...], *, bedrock: frozenset[int], size: str | None = None
+) -> CandidateBuild:
     # Incomplete builds can be saved, but cannot establish a comparable door category.
     assert door.orientation is not None
     assert size is not None or (door.door_width is not None and door.door_height is not None)
@@ -1656,6 +1701,7 @@ def door_candidate(door: DoorBuild, timing: tuple[TimingVariant, ...], *, size: 
         door_opening=(door.door_width, door.door_height, door.door_depth or 1)
         if door.expansion is None and door.door_width is not None and door.door_height is not None
         else None,
+        editions=_editions(door, bedrock),
         version_ids=frozenset(version.version_id for version in door.compatible_versions),
         restrictions=restrictions,
         types=patterns,
@@ -1672,6 +1718,8 @@ def door_candidate(door: DoorBuild, timing: tuple[TimingVariant, ...], *, size: 
 def extender_candidate(
     extender: ExtenderBuild,
     timing: tuple[TimingVariant, ...],
+    *,
+    bedrock: frozenset[int],
 ) -> CandidateBuild | None:
     if extender.orientation is None or extender.extension_length is None:
         return None
@@ -1693,6 +1741,7 @@ def extender_candidate(
     return CandidateBuild(
         kind=BuildKind.EXTENDER,
         candidate=candidate,
+        editions=_editions(extender, bedrock),
         version_ids=frozenset(version.version_id for version in extender.compatible_versions),
         restrictions=restrictions,
         types=patterns,
