@@ -170,6 +170,43 @@ def test_noninteger_or_nonpositive_volume_is_not_a_record_measurement(volume: st
     assert result.diagnostics[-1].code == "invalid_value"
 
 
+@pytest.mark.parametrize(
+    ("dimensions", "reported", "expected", "issue"),
+    [
+        ({"width": "n+1", "height": 5, "depth": 10}, None, 450, None),
+        ({"width": "n+1", "height": 5, "depth": 10}, "50n+50", 450, None),
+        ({"width": "n+1", "height": 5, "depth": 10}, "50n", None, "volume_conflict"),
+        ({"width": "n/3", "height": "1/2", "depth": 3}, None, 4, None),
+        ({"width": "n/3", "height": 1, "depth": 1}, None, 3, None),
+        ({"width": "7-n", "height": "7-n", "depth": 10}, None, None, "invalid_value"),
+        ({"width": "n+1", "height": 5}, None, None, "missing"),
+        ({"width": "n+1", "height": 5}, "50n", 400, "missing"),
+        ({"width": "sqrt(n)", "height": 5, "depth": 10}, "50n", 400, "unsupported"),
+        ({"width": "n+1", "height": 5, "depth": 10}, "unsupported(n)", 450, "unsupported"),
+    ],
+)
+def test_physical_extents_at_a_supported_opening(
+    dimensions: dict[str, str | int], reported: str | None, expected: int | None, issue: str | None
+) -> None:
+    source = family(
+        build_dimensions=dimensions,
+        volume=reported,
+        timings=(ExpansionTiming(method="opening", expression="2", unit="game_tick"),),
+    )
+    config = NormalizedExpansion.from_source(source).evaluate((8, 3, 1)).configurations[0]
+    assert config.status is PointStatus.SUPPORTED
+    assert config.volume == expected
+    assert config.timing_variants[0][0] == 2
+    assert {d.code for d in config.diagnostics} == ({issue} if issue else set())
+
+
+def test_explicit_size_evidence_in_an_older_branch_provides_the_physical_axes() -> None:
+    source = family(volume="(n+1)x5x10", evidence=[{"source_message_id": 1, "text": "Size: (n+1)x5x10"}])
+    result = NormalizedExpansion.from_source(source).evaluate((8, 3, 1)).configurations[0]
+    assert result.volume == 450
+    assert not result.diagnostics
+
+
 def test_timing_units_variants_unknowns_and_reset_values() -> None:
     timings = (
         ExpansionTiming(method="opening", expression="0.05n", unit="second", variant="a"),

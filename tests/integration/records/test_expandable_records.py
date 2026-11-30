@@ -10,6 +10,7 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.expansion import ExpansionBuildDimensions
 from squid.core.builds.models import DoorBuild
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
@@ -30,11 +31,14 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         account = Account()
         session.add(account)
         await session.flush()
+        expansion = document()
+        geometry = ExpansionBuildDimensions(width="ceil(n/2)", height=5, depth=2)
+        branch = expansion.branches[0].model_copy(update={"volume": None, "build_dimensions": geometry})
         family = DoorBuild(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            expansion=document(),
+            expansion=expansion.model_copy(update={"branches": (branch,)}),
             door_width=99,
             door_height=3,
             width=1,

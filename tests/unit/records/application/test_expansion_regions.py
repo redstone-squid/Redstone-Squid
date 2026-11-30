@@ -9,7 +9,12 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import (
+    DoorExpansion,
+    ExpansionBranch,
+    ExpansionBuildDimensions,
+    ExpansionParameter,
+)
 from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
 from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.models import CandidateBuild
@@ -86,6 +91,37 @@ def test_stored_formulas_and_fixed_exceptions() -> None:
     result = analyze_door_widths(sources, height=3)
     assert_points(sources, result, widths=[1, 2, 3, 9998, 9999, 10000])
     assert [(c.build_id, c.branch_index) for c in result.configurations] == [(1, 0), (10, None)]
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "reported", "winning_widths"),
+    [
+        ("n+1", 5, None, {1, 2, 3, 4, 5, 6, 7, 8}),
+        ("n+1", 5, "450", {8}),
+        ("n-3", "n-3", None, {4, 5, 6, 7, 8}),
+        ("n/3", 1, "ceil(10n/3)", {1, 2, 3, 4, 5, 6, 7, 8}),
+        ("n/3", 1, "10n/3", {3, 6}),
+    ],
+)
+def test_width_ranges_rank_physical_dimensions_where_measurements_agree(
+    width: str, height: str | int, reported: str | None, winning_widths: set[int]
+) -> None:
+    construction = ExpansionBranch(
+        opening_width="n",
+        opening_height="3",
+        volume=reported,
+        build_dimensions=ExpansionBuildDimensions(width=width, height=height, depth=10),
+    )
+    sources = [family(construction), fixed(8, volume=451)]
+    result = analyze_door_widths(sources, height=3)
+    assert_points(sources, result, widths=[*range(1, 16), 9999])
+    assert {
+        n
+        for n in range(1, 9)
+        if any(r.domain.contains(n) and 1 in r.resolution.holder_ids for r in result.analysis.regions)
+    } == winning_widths
+    if reported == "450":
+        assert any(d.code == "volume_conflict" for d in result.configurations[0].diagnostics)
 
 
 def test_xyz_family_becomes_a_width_slice() -> None:

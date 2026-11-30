@@ -263,11 +263,12 @@ def _translate_sources(
                     msg = f"Build {build.build_id}, branch {branch.index}: opening coordinates do not determine parameters."
                     raise RegionArithmeticError(msg)
                 continue
-            candidates.append(
-                _branch_candidate(
-                    expansion, branch, branch.inverse, id, build.build_id, height, depth, query, limits, budget
-                )
+            candidate, issues = _branch_candidate(
+                expansion, branch, branch.inverse, id, build.build_id, height, depth, query, limits, budget
             )
+            candidates.append(candidate)
+            if issues:
+                configurations[id] = replace(configurations[id], diagnostics=(*branch.diagnostics, *issues))
     return candidates
 
 
@@ -282,7 +283,7 @@ def _branch_candidate(
     query: IntegerProgression,
     limits: RegionLimits,
     budget: ArithmeticBudget,
-) -> SmallestRegionCandidate:
+) -> tuple[SmallestRegionCandidate, tuple[ExpansionDiagnostic, ...]]:
     parameters = tuple(
         Polynomial.create(_VARIABLES, {(1,): row[0], (0,): row[1] * height + row[2] * depth + row[3]})
         for row in inverse
@@ -317,6 +318,12 @@ def _branch_candidate(
             )
             for comparison in _comparisons(branch.domain)
         )
+    # Split at every change in axis positivity or agreement between sources.
+    # The point evaluator can then decide volume eligibility once per span.
+    for check, _ in branch.volume_checks:
+        comparisons.append(
+            (DomainValue(substitute(check.left.expression)), DomainValue(substitute(check.right.expression)))
+        )
     for left, right in comparisons:
         # Plain rational comparisons need sign boundaries, not integral values.
         # Residue refinement is needed only for rounding and modulo here.
@@ -333,6 +340,7 @@ def _branch_candidate(
             msg = f"Build {build_id}, branch {branch.index}: domain needs too many residue classes."
             raise RegionLimitError(msg)
     domains: list[IntegerProgression] = []
+    issues: dict[ExpansionDiagnostic, int] = {}
     volume = substitute(branch.volume) if branch.volume is not None else None
     # Evaluate only this branch; other alternatives are translated independently.
     single = replace(expansion, branches=(branch,))
@@ -367,6 +375,12 @@ def _branch_candidate(
                 msg = f"Build {build_id}, branch {branch.index}: membership is unknown at width {width}."
                 raise RegionArithmeticError(msg)
             if point.status is PointStatus.SUPPORTED:
+                if branch.volume_checks:
+                    failed = [issue for _, issue in branch.volume_checks if issue in point.diagnostics]
+                    if failed:
+                        for issue in failed:
+                            issues.setdefault(issue, width)
+                        continue
                 if volume is not None:
                     value = volume.evaluate((width,))
                     measured = value.numerator if value > 0 and value.denominator == 1 else None
@@ -383,7 +397,9 @@ def _branch_candidate(
                 if len(domains) > limits.domain_pieces:
                     msg = f"Build {build_id}, branch {branch.index}: too many domain pieces."
                     raise RegionLimitError(msg)
-    return SmallestRegionCandidate(id, build_id, tuple(domains), volume)
+    return SmallestRegionCandidate(id, build_id, tuple(domains), volume), tuple(
+        replace(issue, message=f"{issue.message} Witness width: {width}.") for issue, width in issues.items()
+    )
 
 
 def _constant(value: int) -> Polynomial:

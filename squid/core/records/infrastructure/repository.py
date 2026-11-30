@@ -123,7 +123,7 @@ from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
-CALCULATOR_VERSION = "10"
+CALCULATOR_VERSION = "11"
 FORMATTER_VERSION = "4"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)

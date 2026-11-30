@@ -13,11 +13,15 @@ from fractions import Fraction
 from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
 from squid.core.builds.domain.expansion_math import (
     MAX_BITS,
+    ArithmeticFormula,
+    Comparison,
+    DomainValue,
     ExpressionError,
     ExpressionParser,
     Formula,
     Polynomial,
     Predicate,
+    RoundedFormula,
     scale_formula,
 )
 
@@ -68,6 +72,7 @@ class NormalizedBranch:
     domain: Predicate | None
     domain_valid: bool
     volume: Formula | None
+    volume_checks: tuple[tuple[Comparison, ExpansionDiagnostic], ...]
     timings: tuple[tuple[TimingFormula | None, ...], ...]
     diagnostics: tuple[ExpansionDiagnostic, ...]
 
@@ -217,7 +222,41 @@ def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: 
         except ExpressionError as error:
             domain_valid = False
             diagnostics.append(ExpansionDiagnostic(f"{prefix}.domain", "unsupported", str(error)))
-    volume = formula(source.volume, "volume")
+    dimensions = source.reported_build_dimensions()
+    axes: list[Formula] = []
+    volume_checks: list[tuple[Comparison, ExpansionDiagnostic]] = []
+    if dimensions is not None:
+        zero = DomainValue(Polynomial.constant(parser.variables, Fraction(0)))
+        for name, extent in dimensions:
+            axis = formula(str(extent) if extent is not None else None, f"build_dimensions.{name}")
+            if axis is not None:
+                axes.append(axis)
+                volume_checks.append(
+                    (
+                        Comparison(DomainValue(axis), "gt", zero),
+                        ExpansionDiagnostic(
+                            f"{prefix}.build_dimensions.{name}", "invalid_value", "Physical extent must be positive."
+                        ),
+                    )
+                )
+    # In legacy branches a Size-labelled triple occupies the reported volume field.
+    reported = None
+    if dimensions is None or (source.build_dimensions is not None and source.volume is not None):
+        reported = formula(source.volume, "volume")
+    volume = reported
+    if len(axes) == 3:
+        # Round the cumulative wiring volume once, after multiplying all extents.
+        area = ArithmeticFormula("multiply", axes[0], axes[1])
+        volume = RoundedFormula(ArithmeticFormula("multiply", area, axes[2]), "ceil")
+        if reported is not None:
+            volume_checks.append(
+                (
+                    Comparison(DomainValue(volume), "eq", DomainValue(reported)),
+                    ExpansionDiagnostic(
+                        f"{prefix}.volume", "volume_conflict", "Reported volume disagrees with physical dimensions."
+                    ),
+                )
+            )
     variants: dict[str | None, list[TimingFormula | None]] = {}
     seen: set[tuple[str | None, int]] = set()
     for i, timing in enumerate(source.timings):
@@ -252,6 +291,7 @@ def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: 
         domain,
         domain_valid,
         volume,
+        tuple(volume_checks),
         tuple(tuple(slots) for slots in variants.values()),
         tuple(diagnostics),
     )
@@ -345,7 +385,9 @@ def _evaluate_branch(
         return value.numerator
 
     prefix = f"branches[{branch.index}]"
-    volume = measurement(branch.volume, f"{prefix}.volume", 1)
+    failed_checks = [issue for check, issue in branch.volume_checks if not check.evaluate(values)]
+    diagnostics.extend(failed_checks)
+    volume = None if failed_checks else measurement(branch.volume, f"{prefix}.volume", 1)
     timings = tuple(
         tuple(
             measurement(timing.expression, timing.source_path, 0 if slot < 4 else None) if timing is not None else None

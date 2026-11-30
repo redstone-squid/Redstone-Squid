@@ -14,7 +14,7 @@ from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.models import BuildKind, Candidate
 
-RANGE_CALCULATOR_VERSION = "door-ranges-2"
+RANGE_CALCULATOR_VERSION = "door-ranges-3"
 RANGE_ARITHMETIC_VERSION = "rational-polynomial-1"
 
 
