@@ -180,8 +180,6 @@ class RecordRunRepository(Protocol):
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]: ...
 
-    async def definition_record_id(self, definition_id: int) -> int | None: ...
-
     async def save_requested_category(
         self,
         rules_revision_id: int,

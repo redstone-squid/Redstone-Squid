@@ -4239,7 +4239,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:305"
+      "squid/bot/catalogue/records.py:299"
     ]
   },
   "bot-submission-records-evidence-gaps": {
@@ -4248,7 +4248,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:188"
+      "squid/bot/catalogue/records.py:182"
     ]
   },
   "bot-submission-records-lookup-record-category": {
@@ -4257,7 +4257,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:426"
+      "squid/bot/catalogue/records.py:416"
     ]
   },
   "bot-submission-records-rebuild-records": {
@@ -4266,8 +4266,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:253",
-      "squid/bot/catalogue/records.py:438"
+      "squid/bot/catalogue/records.py:247",
+      "squid/bot/catalogue/records.py:428"
     ]
   },
   "bot-submission-records-record-evidence-gaps": {
@@ -4276,7 +4276,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:120"
+      "squid/bot/catalogue/records.py:114"
     ]
   },
   "bot-submission-records-record-title-diagnostics": {
@@ -4285,7 +4285,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:143"
+      "squid/bot/catalogue/records.py:137"
     ]
   },
   "bot-submission-records-records": {
@@ -4294,7 +4294,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:224"
+      "squid/bot/catalogue/records.py:218"
     ]
   },
   "bot-submission-records-title-issues": {
@@ -4303,7 +4303,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:201"
+      "squid/bot/catalogue/records.py:195"
     ]
   },
   "bot-submission-schematics-and-more-not-listed": {
@@ -18992,23 +18992,8 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:909",
-      "squid/core/records/application/services.py:940"
-    ]
-  },
-  "records-category-id": {
-    "fingerprint": "7225ce7421f9f682fc7cf295b2e7ae0b1c5f8f26cc258fb21d2f3f5aab22be4d",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "definition_id",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/records.py:418"
+      "squid/core/records/application/planning.py:255",
+      "squid/core/records/application/planning.py:286"
     ]
   },
   "records-category-not-found-title": {
@@ -19017,8 +19002,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/errors.py:24",
-      "squid/core/records/errors.py:40"
+      "squid/core/records/errors.py:24"
     ]
   },
   "records-choose-definition": {
@@ -19027,8 +19011,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:247",
-      "squid/bot/catalogue/records.py:346"
+      "squid/bot/catalogue/records.py:241",
+      "squid/bot/catalogue/records.py:337"
     ]
   },
   "records-choose-restriction": {
@@ -19037,8 +19021,23 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:272",
-      "squid/bot/catalogue/records.py:324"
+      "squid/bot/catalogue/records.py:266",
+      "squid/bot/catalogue/records.py:318"
+    ]
+  },
+  "records-diagnostic-record-id": {
+    "fingerprint": "792d9807709b6c503cd18ce9daf8e2adc225f1cddea5a4c714753dcb6876554c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "record_id",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/catalogue/records.py:408"
     ]
   },
   "records-diagnostics-loading": {
@@ -19047,7 +19046,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:231"
+      "squid/bot/catalogue/records.py:225"
     ]
   },
   "records-errors-record-not-found": {
@@ -19056,6 +19055,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
+      "squid/bot/catalogue/records.py:173",
       "squid/core/records/errors.py:10"
     ]
   },
@@ -19065,7 +19065,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:277"
+      "squid/bot/catalogue/records.py:271"
     ]
   },
   "records-exact-category-key": {
@@ -19074,7 +19074,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:429"
+      "squid/bot/catalogue/records.py:419"
     ]
   },
   "records-exact-heading": {
@@ -19083,7 +19083,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:263"
+      "squid/bot/catalogue/records.py:257"
     ]
   },
   "records-exact-purpose": {
@@ -19092,7 +19092,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:265"
+      "squid/bot/catalogue/records.py:259"
     ]
   },
   "records-fastest-records-unsupported": {
@@ -19107,7 +19107,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:953"
+      "squid/core/records/application/services.py:689"
     ]
   },
   "records-fixed-volume-positive": {
@@ -19131,7 +19131,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:151"
+      "squid/bot/catalogue/records.py:145"
     ]
   },
   "records-gap-open-build": {
@@ -19146,7 +19146,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:155"
+      "squid/bot/catalogue/records.py:149"
     ]
   },
   "records-gap-summary": {
@@ -19166,7 +19166,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:404"
+      "squid/bot/catalogue/records.py:394"
     ]
   },
   "records-gaps-purpose": {
@@ -19175,7 +19175,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:191"
+      "squid/bot/catalogue/records.py:185"
     ]
   },
   "records-lookup-queued": {
@@ -19190,7 +19190,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:381"
+      "squid/bot/catalogue/records.py:371"
     ]
   },
   "records-maintenance-purpose": {
@@ -19199,7 +19199,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:239"
+      "squid/bot/catalogue/records.py:233"
     ]
   },
   "records-maintenance-tools": {
@@ -19208,7 +19208,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:217"
+      "squid/bot/catalogue/records.py:211"
     ]
   },
   "records-maximum-category-size": {
@@ -19265,7 +19265,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/errors.py:39"
+      "squid/core/records/errors.py:23"
     ]
   },
   "records-no-evidence-gaps": {
@@ -19274,7 +19274,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:121"
+      "squid/bot/catalogue/records.py:115"
     ]
   },
   "records-no-maintenance-actions": {
@@ -19283,7 +19283,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:236"
+      "squid/bot/catalogue/records.py:230"
     ]
   },
   "records-no-titles-need-review": {
@@ -19292,7 +19292,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:144"
+      "squid/bot/catalogue/records.py:138"
     ]
   },
   "records-opening-width-invalid": {
@@ -19340,18 +19340,18 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:394"
+      "squid/bot/catalogue/records.py:384"
     ]
   },
-  "records-recompute-definition": {
-    "fingerprint": "30ae5ba616bc1b992ce2b4ec4a6b489bfd21e0dfa8c4fe39cabfe52417f2cc5b",
+  "records-recompute-category": {
+    "fingerprint": "0537d4617a3fa6cdc397607a4f5391ec8a5aacceccd1f9168da4dab4d3b168a7",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:135",
-      "squid/bot/catalogue/records.py:168",
-      "squid/bot/catalogue/records.py:348"
+      "squid/bot/catalogue/records.py:129",
+      "squid/bot/catalogue/records.py:162",
+      "squid/bot/catalogue/records.py:339"
     ]
   },
   "records-recompute-queued": {
@@ -19360,16 +19360,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:56"
-    ]
-  },
-  "records-record-category-not-found": {
-    "fingerprint": "d3be81fe02870b87efd14ff8cc09468df2b84432c6015082c16c29240260a12c",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/core/records/errors.py:23"
+      "squid/bot/catalogue/records.py:50"
     ]
   },
   "records-record-not-found-title": {
@@ -19393,7 +19384,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:972"
+      "squid/core/records/application/services.py:708"
     ]
   },
   "records-remove-restriction": {
@@ -19408,7 +19399,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:422"
+      "squid/bot/catalogue/records.py:412"
     ]
   },
   "records-restriction-base-key-required": {
@@ -19417,7 +19408,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:369"
+      "squid/bot/catalogue/records.py:360"
     ]
   },
   "records-restriction-ids-help": {
@@ -19426,7 +19417,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:431"
+      "squid/bot/catalogue/records.py:421"
     ]
   },
   "records-restriction-ids-invalid": {
@@ -19435,7 +19426,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:363"
+      "squid/bot/catalogue/records.py:354"
     ]
   },
   "records-timing-variant-minimum-items": {
@@ -19462,7 +19453,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:204"
+      "squid/bot/catalogue/records.py:198"
     ]
   },
   "recount-already-running": {

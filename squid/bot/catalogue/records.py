@@ -1,10 +1,4 @@
-"""Inspect records that missing evidence could change, and request category lookups or rebuilds.
-
-Diagnostics identify a RecordDefinition by its integer definition ID. That rules_revision-specific
-definition is distinct from the stable record ID used by record
-subscriptions. Lookup accepts a definition ID or an exact category; the record
-service persists the requested category and queues its records.
-"""
+"""Inspect record diagnostics, queue recomputation, and request exact categories."""
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
@@ -37,7 +31,7 @@ class RecordOperations(Protocol):
         self, *, kind: BuildKind | None = None, context: ActingContext
     ) -> Sequence[RecordNameDiagnostic]: ...
 
-    async def request_definition_recompute(self, definition_id: int, *, context: ActingContext) -> None: ...
+    async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool: ...
 
     async def lookup_or_materialize(self, request: RecordLookupRequest, *, context: ActingContext) -> int: ...
 
@@ -112,7 +106,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._gaps = sp.Browser(
             sl.sources.list_source(gaps),
             key="evidence-gaps",
-            identity=lambda gap: str(gap.definition_id),
+            identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.catalogue_name.inline, 80),
             summary=_gap_summary,
             detail=self._gap_detail,
@@ -123,18 +117,18 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._titles = sp.Browser(
             sl.sources.list_source(titles),
             key="title-issues",
-            identity=lambda gap: str(gap.definition_id),
+            identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.title, 80),
             summary=lambda gap: gap.title,
             detail=lambda gap: sl.section(
                 sl.heading(gap.title),
                 sl.paragraph(Text.join("\n", [_diagnostic_text(item) for item in gap.diagnostics])),
-                sl.note(_category_note(gap.definition_id)),
+                sl.note(_record_note(gap.record_id)),
                 sl.action_controls(
                     sl.action_control(
-                        tr(t"records-recompute-definition = Recompute definition"),
-                        partial(self._recompute_diagnostic, gap.definition_id),
-                        key=f"recompute-{gap.definition_id}",
+                        tr(t"records-recompute-category = Recompute category"),
+                        partial(self._queue_category, gap.record_id),
+                        key=f"recompute-{gap.record_id}",
                     ),
                     key="diagnostic-actions",
                 ),
@@ -162,21 +156,21 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
             if self.open_build is not None and gap.build_ids
             else sl.paragraph(", ".join(f"#{build_id}" for build_id in gap.build_ids)),
-            sl.note(_category_note(gap.definition_id)),
+            sl.note(_record_note(gap.record_id)),
             sl.action_controls(
                 sl.action_control(
-                    tr(t"records-recompute-definition = Recompute definition"),
-                    partial(self._recompute_diagnostic, gap.definition_id),
-                    key=f"recompute-{gap.definition_id}",
+                    tr(t"records-recompute-category = Recompute category"),
+                    partial(self._queue_category, gap.record_id),
+                    key=f"recompute-{gap.record_id}",
                 ),
                 key="diagnostic-actions",
             ),
         )
 
     @requires_grant(RECORD_ENTRY_INSPECT)
-    async def _recompute_diagnostic(self, definition_id: int, event: sl.PressEvent) -> None:
-        await self._records.request_definition_recompute(definition_id, context=ActingContext.current())
-        await event.notice(_QUEUED_NOTICE)
+    async def _queue_category(self, record_id: int, event: sl.ActionEvent) -> None:
+        queued = await self._records.request_recompute(record_id, context=ActingContext.current())
+        await event.notice(_QUEUED_NOTICE if queued else tr(t"records-errors-record-not-found = Record not found."))
 
     def _build_tabs(self) -> None:
         tabs: list[sp.Tab[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
@@ -245,7 +239,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 RECORD_ENTRY_INSPECT in self.grants
                 and sl.action_control(
                     tr(t"records-choose-definition = Recompute a category"),
-                    self._choose_definition,
+                    self._choose_record,
                     key="definition",
                 ),
                 RECORD_ENTRY_REBUILD in self.grants
@@ -333,19 +327,16 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._restrictions = tuple(item for item in self._restrictions if item.value != value)
         self._build_tabs()
 
-    async def _choose_definition(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _choose_record(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         async def selected(source: sd.ActionEvent, item: Suggestion) -> None:
-            if not await self.grants.confirm(source, RECORD_ENTRY_INSPECT):
-                return
-            await self._records.request_definition_recompute(int(item.value), context=ActingContext.current())
-            await source.notice(_QUEUED_NOTICE)
+            await self._queue_category(int(item.value), source)
 
         await pick(
             event,
-            "title_definitions",
+            "record_titles",
             tr(t"records-choose-definition = Recompute a category"),
             selected,
-            confirm=tr(t"records-recompute-definition = Recompute definition"),
+            confirm=tr(t"records-recompute-category = Recompute category"),
         )
 
     @requires_grant(RECORD_ENTRY_INSPECT)
@@ -372,8 +363,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     )
                 )
                 return
-            await self._records.request_definition_recompute(int(selected), context=ActingContext.current())
-            await event.notice(_QUEUED_NOTICE)
+            await self._queue_category(int(selected), event)
             return
         count = await self._records.lookup_or_materialize(
             RecordLookupRequest(kind, selected, restrictions), context=ActingContext.current()
@@ -414,8 +404,8 @@ def _diagnostic_text(diagnostic: Mapping[str, str | list[str]]) -> str:
     return f"- {message}" if isinstance(message, str) and message else f"- {diagnostic.get('code', 'unknown')}"
 
 
-def _category_note(definition_id: int) -> sl.TextLike:
-    return tr(t"records-category-id = Category definition #{definition_id!s}")
+def _record_note(record_id: int) -> sl.TextLike:
+    return tr(t"records-diagnostic-record-id = Record #{record_id!s}")
 
 
 def _remove_label(label: sl.TextLike) -> sl.TextLike:

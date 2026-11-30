@@ -47,7 +47,6 @@ class SuggestionRepository(Protocol):
     async def documents(
         self, resource_kind: str, query: str, *, statuses: Collection[str] | None = None, limit: int
     ) -> Sequence[DocumentEntry]: ...
-    async def title_definitions(self, query: str, *, limit: int) -> Sequence[tuple[int, str, str]]: ...
     async def conversion_versions(self) -> Sequence[tuple[int, str]]: ...
 
     async def version_ids(self) -> Sequence[tuple[int, str]]: ...
@@ -75,10 +74,6 @@ class SuggestionQueryService:
     ) -> Sequence[DocumentEntry]:
         async with self._uow_factory() as uow:
             return await uow.suggestions.documents(resource_kind, query, statuses=statuses, limit=limit)
-
-    async def title_definitions(self, query: str, *, limit: int) -> Sequence[tuple[int, str, str]]:
-        async with self._uow_factory() as uow:
-            return await uow.suggestions.title_definitions(query, limit=limit)
 
     async def conversion_versions(self) -> Sequence[tuple[int, str]]:
         async with self._uow_factory() as uow:

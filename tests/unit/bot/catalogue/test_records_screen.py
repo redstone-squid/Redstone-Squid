@@ -56,8 +56,9 @@ class RecordRecorder(RecordService):
         return (RecordNameDiagnostic(2, "Unknown door", ({"code": "unknown"},), BuildKind.DOOR),)
 
     @override
-    async def request_definition_recompute(self, definition_id: int, *, context: ActingContext) -> None:
-        self.recompute_calls.append(definition_id)
+    async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool:
+        self.recompute_calls.append(record_id)
+        return True
 
     @override
     async def lookup_or_materialize(self, request: RecordLookupRequest, *, context: ActingContext) -> int:
@@ -130,8 +131,7 @@ async def test_records_use_tabs_and_browsers_for_diagnostics() -> None:
     assert {"Missing evidence", "Unrecognised titles", "Recompute"} <= set(labels(screen._tabs.render()))
 
 
-async def test_numeric_lookup_queues_the_definitions_record() -> None:
-    """A numeric lookup selects a RecordDefinition and queues the record it names."""
+async def test_numeric_lookup_queues_the_selected_record() -> None:
     harness = make_screen()
     screen = harness.screen
     await screen.on_load()
@@ -197,10 +197,10 @@ async def test_diagnostic_recompute_rechecks_permission() -> None:
     screen = harness.screen
     await screen.on_load()
 
-    await screen._recompute_diagnostic(42, press_event())
+    await screen._queue_category(42, press_event())
     assert harness.records.recompute_calls == [42]
     screen.grants = Grants(screen.grants.held, Authorizer(inspect=False, rebuild=True))
-    await screen._recompute_diagnostic(42, press_event())
+    await screen._queue_category(42, press_event())
     assert harness.records.recompute_calls == [42]
 
 

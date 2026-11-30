@@ -73,7 +73,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.records.domain.regions import RegionAnalysisStatus
-from squid.core.records.errors import NoMatchingRecordCategoryError, RecordDefinitionNotFoundError
+from squid.core.records.errors import NoMatchingRecordCategoryError
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
 from tests.support.catalogue import catalogue_name
 from tests.support.record_uow import RecordQueryScope, RecordScope
@@ -130,7 +130,6 @@ class FakeRuns:
         self.batches: list[ComputationBatch] = []
         self.requested: dict[BuildKind, list[CategoryIdentity]] = {}
         self.requested_titles: dict[str, dict[RecordCriterion, FormattedTitle]] = {}
-        self.definition_records: dict[int, int] = {}
         self.record_requests: list[int] = []
         self.gap_rows: tuple[RecordGap, ...] = ()
         self.holder_changes: tuple[RecordHolderChange, ...] = ()
@@ -248,9 +247,6 @@ class FakeRuns:
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
         return tuple(self.requested.get(kind, ()))
-
-    async def definition_record_id(self, definition_id: int) -> int | None:
-        return self.definition_records.get(definition_id)
 
     async def save_requested_category(
         self,
@@ -633,35 +629,6 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
 
 
 @pytest.mark.asyncio
-async def test_definition_recompute_queues_the_record_it_names() -> None:
-    runs = FakeRuns()
-    record_id = 42
-    runs.definition_records[42] = record_id
-    service = RecordService(
-        RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(()), runs)),
-        permissions=create_autospec(PermissionService, instance=True),
-        uow_factory=lambda: RecordScope(FakeCandidates(()), runs),
-    )
-
-    await service.request_definition_recompute(42, context=ActingContext.direct(AnonymousActor()))
-
-    assert runs.record_requests == [record_id]
-
-
-@pytest.mark.asyncio
-async def test_definition_recompute_rejects_unknown_id() -> None:
-    runs = FakeRuns()
-    service = RecordService(
-        RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(()), runs)),
-        permissions=create_autospec(PermissionService, instance=True),
-        uow_factory=lambda: RecordScope(FakeCandidates(()), runs),
-    )
-
-    with pytest.raises(RecordDefinitionNotFoundError):
-        await service.request_definition_recompute(999, context=ActingContext.direct(AnonymousActor()))
-
-
-@pytest.mark.asyncio
 async def test_lookup_rejects_category_without_confirmed_candidate() -> None:
     candidates = FakeCandidates((_door(1, volume=10, opening=5, restrictions=()),))
     runs = FakeRuns()
@@ -686,7 +653,7 @@ async def test_lookup_rejects_category_without_confirmed_candidate() -> None:
 async def test_gaps_delegates_active_result_query() -> None:
     runs = FakeRuns()
     gap = RecordGap(
-        definition_id=1,
+        record_id=1,
         catalogue_name=catalogue_name("Fastest 2x2 Door"),
         criterion=RecordCriterion.FASTEST,
         build_ids=(4,),
@@ -882,7 +849,7 @@ async def test_public_record_query_returns_none_for_unknown_record() -> None:
 async def test_title_gaps_delegates_active_definition_query() -> None:
     runs = FakeRuns()
     gap = RecordNameDiagnostic(
-        definition_id=1,
+        record_id=1,
         title="Fastest Mystery 2x2 Door",
         diagnostics=({"code": "unknown_token", "message": "Unknown term.", "terms": ["Mystery"]},),
         build_kind=BuildKind.DOOR,
@@ -1297,7 +1264,7 @@ async def test_record_inspection_rejects_callers_outside_the_credential_ceiling_
     with pytest.raises(PermissionDeniedError):
         await service.title_gaps(context=context)
     with pytest.raises(PermissionDeniedError):
-        await service.request_definition_recompute(1, context=context)
+        await service.request_recompute(1, context=context)
     with pytest.raises(PermissionDeniedError):
         await service.inspect(1, context=context)
     with pytest.raises(PermissionDeniedError):

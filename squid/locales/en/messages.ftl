@@ -1271,28 +1271,28 @@ bot-submission-build-browse-render-schematic = Preview image
 # squid/bot/catalogue/schematics/tools.py:138
 bot-submission-build-browse-schematic-info = Details
 
-# squid/bot/catalogue/records.py:305
+# squid/bot/catalogue/records.py:299
 bot-submission-records-build-kind = Build kind
 
-# squid/bot/catalogue/records.py:188
+# squid/bot/catalogue/records.py:182
 bot-submission-records-evidence-gaps = Missing evidence
 
-# squid/bot/catalogue/records.py:426
+# squid/bot/catalogue/records.py:416
 bot-submission-records-lookup-record-category = Lookup record category
 
-# squid/bot/catalogue/records.py:253, squid/bot/catalogue/records.py:438
+# squid/bot/catalogue/records.py:247, squid/bot/catalogue/records.py:428
 bot-submission-records-rebuild-records = Rebuild all records
 
-# squid/bot/catalogue/records.py:120
+# squid/bot/catalogue/records.py:114
 bot-submission-records-record-evidence-gaps = Records missing evidence
 
-# squid/bot/catalogue/records.py:143
+# squid/bot/catalogue/records.py:137
 bot-submission-records-record-title-diagnostics = Unrecognised record titles
 
-# squid/bot/catalogue/records.py:224
+# squid/bot/catalogue/records.py:218
 bot-submission-records-records = Record tools
 
-# squid/bot/catalogue/records.py:201
+# squid/bot/catalogue/records.py:195
 bot-submission-records-title-issues = Unrecognised titles
 
 # squid/bot/catalogue/schematics/presentation.py:113
@@ -5794,64 +5794,64 @@ record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest
 # squid/bot/submission/cog.py:194
 record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:smallest.
 
-# squid/core/records/application/services.py:909, squid/core/records/application/services.py:940
+# squid/core/records/application/planning.py:255, squid/core/records/application/planning.py:286
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.
 
-# squid/bot/catalogue/records.py:418
-records-category-id = Category definition #{ $definition_id }
-
-# squid/core/records/errors.py:24, squid/core/records/errors.py:40
+# squid/core/records/errors.py:24
 records-category-not-found-title = Record category not found
 
-# squid/bot/catalogue/records.py:247, squid/bot/catalogue/records.py:346
+# squid/bot/catalogue/records.py:241, squid/bot/catalogue/records.py:337
 records-choose-definition = Recompute a category
 
-# squid/bot/catalogue/records.py:272, squid/bot/catalogue/records.py:324
+# squid/bot/catalogue/records.py:266, squid/bot/catalogue/records.py:318
 records-choose-restriction = Add restriction
 
-# squid/bot/catalogue/records.py:231
+# squid/bot/catalogue/records.py:408
+records-diagnostic-record-id = Record #{ $record_id }
+
+# squid/bot/catalogue/records.py:225
 records-diagnostics-loading = Loading record diagnostics.
 
-# squid/core/records/errors.py:10
+# squid/bot/catalogue/records.py:173, squid/core/records/errors.py:10
 records-errors-record-not-found = Record not found.
 
-# squid/bot/catalogue/records.py:277
+# squid/bot/catalogue/records.py:271
 records-exact-category = Look up exact category
 
-# squid/bot/catalogue/records.py:429
+# squid/bot/catalogue/records.py:419
 records-exact-category-key = Exact category key
 
-# squid/bot/catalogue/records.py:263
+# squid/bot/catalogue/records.py:257
 records-exact-heading = Category without a record
 
-# squid/bot/catalogue/records.py:265
+# squid/bot/catalogue/records.py:259
 records-exact-purpose = Create and compute a record category by its exact key, optionally narrowed by restrictions.
 
-# squid/core/records/application/services.py:953
+# squid/core/records/application/services.py:689
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
 # squid/core/records/domain/models.py:160
 records-fixed-volume-positive = Fixed volume must be positive.
 
-# squid/bot/catalogue/records.py:151
+# squid/bot/catalogue/records.py:145
 records-gap-needs = Needs { $needs } on these builds:
 
-# squid/bot/catalogue/records.py:155
+# squid/bot/catalogue/records.py:149
 records-gap-open-build = Open build #{ $build_id }
 
-# squid/bot/catalogue/records.py:404
+# squid/bot/catalogue/records.py:394
 records-gap-summary = { $title } · needs { $needs }
 
-# squid/bot/catalogue/records.py:191
+# squid/bot/catalogue/records.py:185
 records-gaps-purpose = Missing values could change who holds these records. Add them to the builds, then recompute.
 
-# squid/bot/catalogue/records.py:381
+# squid/bot/catalogue/records.py:371
 records-lookup-queued = Saved the category and queued { $count } records.
 
-# squid/bot/catalogue/records.py:239
+# squid/bot/catalogue/records.py:233
 records-maintenance-purpose = Recalculate records after fixing builds or record rules. Current-version records follow the latest catalogued release for each edition.
 
-# squid/bot/catalogue/records.py:217
+# squid/bot/catalogue/records.py:211
 records-maintenance-tools = Recompute
 
 # squid/core/records/domain/categories.py:107
@@ -5863,16 +5863,16 @@ records-metric-blocks = { NUMBER($value) } blocks
 # squid/core/records/application/metrics.py:46
 records-metric-date = { DATETIME($moment, dateStyle: "medium") }
 
-# squid/core/records/errors.py:39
+# squid/core/records/errors.py:23
 records-no-confirmed-build = No approved build satisfies the requested record category.
 
-# squid/bot/catalogue/records.py:121
+# squid/bot/catalogue/records.py:115
 records-no-evidence-gaps = Every active record has the evidence it needs.
 
-# squid/bot/catalogue/records.py:236
+# squid/bot/catalogue/records.py:230
 records-no-maintenance-actions = No maintenance actions are available.
 
-# squid/bot/catalogue/records.py:144
+# squid/bot/catalogue/records.py:138
 records-no-titles-need-review = Every active record title uses known terms.
 
 # squid/core/records/application/published_points.py:75
@@ -5881,34 +5881,31 @@ records-opening-width-invalid = Opening width must be a positive 32-bit integer.
 # squid/core/records/application/restrictions.py:111
 records-parameterized-record-restriction = Parameterized record restriction is missing a category value.
 
-# squid/bot/catalogue/records.py:394
+# squid/bot/catalogue/records.py:384
 records-rebuild-summary = Recomputed { $records } records with holders; { $changed } changed, { $retired } retired, and { $with_gaps } could change with more evidence.
 
-# squid/bot/catalogue/records.py:135, squid/bot/catalogue/records.py:168, squid/bot/catalogue/records.py:348
-records-recompute-definition = Recompute definition
+# squid/bot/catalogue/records.py:129, squid/bot/catalogue/records.py:162, squid/bot/catalogue/records.py:339
+records-recompute-category = Recompute category
 
-# squid/bot/catalogue/records.py:56
+# squid/bot/catalogue/records.py:50
 records-recompute-queued = Queued the record for recomputation.
-
-# squid/core/records/errors.py:23
-records-record-category-not-found = Record category not found.
 
 # squid/core/records/errors.py:11
 records-record-not-found-title = Record not found
 
-# squid/core/records/application/services.py:972
+# squid/core/records/application/services.py:708
 records-records-not-supported = Records are not supported for { $kind_name }.
 
-# squid/bot/catalogue/records.py:422
+# squid/bot/catalogue/records.py:412
 records-remove-restriction = Remove { $label }
 
-# squid/bot/catalogue/records.py:369
+# squid/bot/catalogue/records.py:360
 records-restriction-base-key-required = Restrictions can only be combined with a hand-typed base key.
 
-# squid/bot/catalogue/records.py:431
+# squid/bot/catalogue/records.py:421
 records-restriction-ids-help = Restriction IDs, comma separated
 
-# squid/bot/catalogue/records.py:363
+# squid/bot/catalogue/records.py:354
 records-restriction-ids-invalid = Restriction IDs must be whole numbers separated by commas.
 
 # squid/core/records/domain/models.py:120
@@ -5917,7 +5914,7 @@ records-timing-variant-minimum-items = A timing variant must contain at least it
 # squid/core/records/domain/models.py:192
 records-title-holders-forbidden = Only a record with holders can have tied builds or gaps.
 
-# squid/bot/catalogue/records.py:204
+# squid/bot/catalogue/records.py:198
 records-titles-purpose = These record titles contain unrecognized tags. Correct the build tags, then recompute the records.
 
 # squid/bot/recount_cog.py:126

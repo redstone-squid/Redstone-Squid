@@ -80,7 +80,7 @@ def test_gap_rows_carry_the_definition_title() -> None:
 
     gap = _gap_from_row(definition, result)
 
-    assert gap.definition_id == 5
+    assert gap.record_id == 1
     assert gap.catalogue_name.formal.first_line == "Fastest 2x2 Door"
     assert gap.catalogue_name.formal.second_line == "All-time"
     assert gap.build_ids == (4,)

@@ -20,36 +20,10 @@ from squid.core.suggestions.domain import (
 )
 
 
-class RecordDefinitionReader(Protocol):
-    """Read record definitions by the title an admin recognizes them by."""
-
-    async def title_definitions(self, query: str, *, limit: int) -> Sequence[tuple[int, str, str]]: ...
-
-
 class CreatorReader(Protocol):
     """Read credited creator names."""
 
     async def creators(self, query: str, *, limit: int) -> Sequence[str]: ...
-
-
-class RecordDefinitionProvider:
-    """Suggest the categories `/records lookup` materializes, submitting the definition id."""
-
-    def __init__(self, reader: RecordDefinitionReader) -> None:
-        self._reader = reader
-
-    async def candidates(self, request: SuggestionRequest) -> tuple[Candidate, ...]:
-        rows = await self._reader.title_definitions(request.query, limit=request.limit or MAX_QUERY_SUGGESTIONS)
-        return tuple(
-            Candidate.create(
-                str(definition_id),
-                label=title,
-                description=build_kind,
-                kind="record_category",
-                terms=(title, str(definition_id)),
-            )
-            for definition_id, title, build_kind in rows
-        )
 
 
 class AccountProvider:
@@ -94,7 +68,7 @@ class CreatorProfileProvider:
 
 
 class RecordTitleProvider:
-    """Suggest record titles by their record title, submitting the public UUID."""
+    """Suggest records by title or record ID."""
 
     def __init__(self, reader: RecordTitleReader) -> None:
         self._reader = reader
@@ -103,12 +77,12 @@ class RecordTitleProvider:
         record_titles = await self._reader.record_titles(request.query, limit=request.limit or MAX_QUERY_SUGGESTIONS)
         return tuple(
             Candidate.create(
-                public_id,
+                record_id,
                 label=title,
                 kind="record_title",
-                terms=(title,),
+                terms=(title, record_id),
             )
-            for public_id, title in record_titles
+            for record_id, title in record_titles
         )
 
 
@@ -164,11 +138,6 @@ def record_sources(
             visibility=Visibility.REQUIRES_NODE,
             required_nodes=(ACCOUNT_PROFILE_MODERATE.name, PERM_SUBJECT_INSPECT.name),
             kind_label="account",
-        ),
-        SuggestionSource(
-            id="title_definitions",
-            provider=RecordDefinitionProvider(repository),
-            kind_label="record_category",
         ),
         SuggestionSource(
             id="creators",

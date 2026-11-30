@@ -17,22 +17,6 @@ class RecordNotFoundError(NotFoundError):
         self.record_id = record_id
 
 
-class RecordDefinitionNotFoundError(NotFoundError):
-    """No record definition exists with the requested identifier."""
-
-    default_message = tr(t"records-record-category-not-found = Record category not found.")
-    default_title = tr(t"records-category-not-found-title = Record category not found")
-    default_code = ErrorCode.RECORD_NOT_FOUND
-    default_resource = "record_definition"
-
-    def __init__(self, definition_id: int) -> None:
-        super().__init__(
-            context={"definition_id": definition_id},
-            public_context={"definition_id": definition_id},
-        )
-        self.definition_id = definition_id
-
-
 class NoMatchingRecordCategoryError(NotFoundError):
     """No approved build satisfies the requested record category."""
 

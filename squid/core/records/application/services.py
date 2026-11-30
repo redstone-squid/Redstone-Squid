@@ -68,7 +68,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
-from squid.core.records.errors import NoMatchingRecordCategoryError, RecordDefinitionNotFoundError
+from squid.core.records.errors import NoMatchingRecordCategoryError
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 from squid.core.worker_context import worker_execution, worker_scope
@@ -486,17 +486,6 @@ class RecordService:
             queued = await uow.records.request_record_recompute(record_id)
             await uow.commit()
         return queued
-
-    @application_operation
-    async def request_definition_recompute(self, definition_id: int, *, context: ActingContext) -> None:
-        """Queue the record a definition names, as diagnostics identify records by definition."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            record_id = await uow.records.definition_record_id(definition_id)
-            if record_id is None:
-                raise RecordDefinitionNotFoundError(definition_id)
-            await uow.records.request_record_recompute(record_id)
-            await uow.commit()
 
     @application_operation
     async def lookup_or_materialize(self, request: RecordLookupRequest, *, context: ActingContext) -> int:

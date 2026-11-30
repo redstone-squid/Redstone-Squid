@@ -18,7 +18,6 @@ from squid.core.accounts.models import Account, AccountIdentity, AccountProfile,
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
-from squid.core.records.domain import VersionScope
 from squid.core.records.models import Record, RecordDefinition
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.suggestions.application.queries import DocumentEntry, TagEntry
@@ -139,30 +138,6 @@ class PostgresSuggestionRepository:
                 status=row.status,
             )
             for row in rows
-        ]
-
-    async def title_definitions(self, query: str, *, limit: int) -> Sequence[tuple[int, str, str]]:
-        """Return definition ids with the title an admin recognizes them by.
-
-        Only the all-time scope is offered: every current-scope category has an all-time twin, and
-        `/records lookup` materializes the all-time definition regardless of which id it gets.
-        """
-        statement = (
-            select(RecordDefinition, Record.build_kind)
-            .join(Record, Record.id == RecordDefinition.record_id)
-            .where(Record.version_scope == VersionScope.ALL_TIME)
-        )
-        terms = query.strip()
-        if terms:
-            condition = RecordDefinition.inline_name.ilike(f"%{terms}%")
-            if terms.isdigit():
-                condition = or_(condition, RecordDefinition.id == int(terms))
-            statement = statement.where(condition)
-        statement = statement.order_by(RecordDefinition.inline_name, RecordDefinition.id).limit(limit)
-        session = self._session()
-        return [
-            (definition.id, definition.catalogue_name.inline, kind)
-            for definition, kind in await session.execute(statement)
         ]
 
     async def version_ids(self) -> Sequence[tuple[int, str]]:
@@ -309,7 +284,10 @@ class PostgresSuggestionRepository:
         )
         terms = query.strip()
         if terms:
-            statement = statement.where(RecordDefinition.inline_name.ilike(f"%{terms}%"))
+            condition = RecordDefinition.inline_name.ilike(f"%{terms}%")
+            if terms.isascii() and terms.isdecimal() and len(terms) <= 19 and int(terms) < 2**63:
+                condition = or_(condition, Record.id == int(terms))
+            statement = statement.where(condition)
         statement = statement.order_by(RecordDefinition.inline_name, Record.id).limit(limit)
         definitions = await self._session().scalars(statement)
         return [(str(definition.record_id), definition.catalogue_name.inline) for definition in definitions]

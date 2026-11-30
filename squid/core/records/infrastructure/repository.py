@@ -849,7 +849,7 @@ class PostgresRecordRepository:
         definitions = (await session.execute(statement)).scalars()
         return tuple(
             RecordNameDiagnostic(
-                definition_id=definition.id,
+                record_id=definition.record_id,
                 title=definition.catalogue_name.inline,
                 diagnostics=tuple(definition.title_diagnostics),
                 build_kind=definition.build_kind,
@@ -1401,11 +1401,6 @@ class PostgresRecordRepository:
             if identity is not None:
                 identities.append(identity)
         return tuple(identities)
-
-    async def definition_record_id(self, definition_id: int) -> int | None:
-        return await self._session().scalar(
-            select(RecordDefinition.record_id).where(RecordDefinition.id == definition_id)
-        )
 
     async def save_requested_category(
         self,
@@ -1974,7 +1969,7 @@ def _stored_gaps(result: RecordResult) -> tuple[CandidateGap, ...]:
 def _gap_from_row(definition: RecordDefinition, result: RecordResult) -> RecordGap:
     gaps = _stored_gaps(result)
     return RecordGap(
-        definition_id=definition.id,
+        record_id=definition.record_id,
         catalogue_name=definition.display_name,
         criterion=definition.criterion,
         build_ids=tuple(gap.build_id for gap in gaps),

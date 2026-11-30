@@ -75,7 +75,7 @@ class CandidateTag:
 
 @dataclass(frozen=True, slots=True)
 class CandidateBuild:
-    """A approved build plus the facts needed to derive its categories."""
+    """An approved build plus the facts needed to derive its categories."""
 
     kind: BuildKind
     candidate: Candidate
@@ -189,7 +189,7 @@ class ComputationBatch:
 class RecordGap:
     """A published record that missing facts could change, and those facts."""
 
-    definition_id: int
+    record_id: int
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     build_ids: tuple[int, ...]
@@ -201,7 +201,7 @@ class RecordGap:
 class RecordNameDiagnostic:
     """A record name with unknown or contradictory tags."""
 
-    definition_id: int
+    record_id: int
     title: str
     diagnostics: tuple[dict[str, str | list[str]], ...]
     build_kind: BuildKind
