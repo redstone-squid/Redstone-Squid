@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from squid.core.builds.domain.expansion import (
     DoorExpansion,
     ExpansionBranch,
+    ExpansionBuildDimensions,
     ExpansionEvidence,
     ExpansionParameter,
     PositiveInteger,
@@ -87,6 +88,13 @@ class InferredDoorExpansion(BaseModel):
         for branch in self.branches:
             updates: dict[str, object] = {}
             branch_evidence = _ground_evidence(branch.evidence, sources)
+            if branch.build_dimensions is not None:
+                axes = {
+                    axis: value
+                    for axis, value in branch.build_dimensions
+                    if value is not None and _quote(str(value), sources) is not None
+                }
+                updates["build_dimensions"] = ExpansionBuildDimensions.model_validate(axes) if axes else None
             for name in (
                 "opening_width",
                 "opening_height",

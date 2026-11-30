@@ -41939,6 +41939,16 @@
               }
             ]
           },
+          "build_dimensions": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExpansionBuildDimensions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "volume": {
             "oneOf": [
               {
@@ -41999,6 +42009,52 @@
         "type": "object",
         "required": [],
         "title": "ExpansionBranch"
+      },
+      "ExpansionBuildDimensions": {
+        "properties": {
+          "width": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "depth": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "ExpansionBuildDimensions"
       },
       "ExpansionDiagnostic": {
         "properties": {

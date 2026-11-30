@@ -5,6 +5,7 @@ validated. Missing bounds and steps remain unknown. Formula branches describe
 alternative constructions or phases; their overlap is not resolved at ingestion.
 """
 
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -63,6 +64,24 @@ class ExpansionTiming(ExpansionFact):
     variant: SourceText | None = None
 
 
+type BuildAxis = PositiveInteger | SourceText
+
+
+class ExpansionBuildDimensions(ExpansionFact):
+    """Physical wiring extents for one configuration, in width, height, depth order."""
+
+    width: BuildAxis | None = None
+    height: BuildAxis | None = None
+    depth: BuildAxis | None = None
+
+    @model_validator(mode="after")
+    def require_axis(self) -> Self:
+        if self.width is None and self.height is None and self.depth is None:
+            msg = "State at least one physical dimension."
+            raise ValueError(msg)
+        return self
+
+
 class ExpansionBranch(ExpansionFact):
     """One construction or phase, including any source-claimed record domain."""
 
@@ -71,11 +90,29 @@ class ExpansionBranch(ExpansionFact):
     opening_height: SourceText | None = None
     opening_depth: SourceText | None = None
     domain: SourceText | None = None
+    build_dimensions: ExpansionBuildDimensions | None = None
     volume: SourceText | None = None
     timings: tuple[ExpansionTiming, ...] = Field(default=(), max_length=64)
     claimed_record_domain: SourceText | None = None
     completion_time: SourceText | None = None
     evidence: tuple[ExpansionEvidence, ...] = Field(default=(), max_length=64)
+
+    def reported_build_dimensions(self) -> ExpansionBuildDimensions | None:
+        """Read older branches whose evidence labels a dimension triple as Size."""
+        if self.build_dimensions is not None or self.volume is None:
+            return self.build_dimensions
+        if not any(
+            re.fullmatch(r"size\s*:\s*" + re.escape(self.volume), item.text.strip(), re.I) for item in self.evidence
+        ):
+            return None
+        # Legacy inference stored compact triples in volume. Only recover simple
+        # unambiguous axes; arbitrary products may include a variable named x.
+        axis = r"([1-9][0-9]{0,9}|[a-wyzA-WYZ]|\([a-wyzA-WYZ0-9 +*/-]+\))"
+        match = re.fullmatch(r"\s*[x\N{MULTIPLICATION SIGN}]\s*".join([axis] * 3), self.volume)
+        if match is None:
+            return None
+        axes = [int(value) if value.isdigit() else value for value in match.groups()]
+        return ExpansionBuildDimensions(width=axes[0], height=axes[1], depth=axes[2])
 
 
 class DoorExpansion(ExpansionFact):

@@ -1446,11 +1446,21 @@ export type ExpansionBranch = {
     opening_height?: string | null;
     opening_depth?: string | null;
     domain?: string | null;
+    build_dimensions?: ExpansionBuildDimensions | null;
     volume?: string | null;
     timings?: Array<ExpansionTiming | unknown>;
     claimed_record_domain?: string | null;
     completion_time?: string | null;
     evidence?: Array<ExpansionEvidence | unknown>;
+};
+
+/**
+ * ExpansionBuildDimensions
+ */
+export type ExpansionBuildDimensions = {
+    width?: number | string | null;
+    height?: number | string | null;
+    depth?: number | string | null;
 };
 
 /**

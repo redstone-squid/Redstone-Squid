@@ -3,6 +3,7 @@
 from squid.core.builds.domain.expansion import (
     DoorExpansion,
     ExpansionBranch,
+    ExpansionBuildDimensions,
     ExpansionEvidence,
     ExpansionParameter,
     ExpansionTiming,
@@ -37,6 +38,7 @@ def expansion_document() -> DoorExpansion:
                 opening_width="x",
                 opening_height="y",
                 opening_depth="z",
+                build_dimensions=ExpansionBuildDimensions(width="(x+3)", height="(y+3)", depth="(z+1)"),
                 volume="(x+3)(y+3)(z+1)",
                 domain="x >= 2; 2 <= y <= 14",
                 claimed_record_domain="5 < x <= 8 or x > 15",

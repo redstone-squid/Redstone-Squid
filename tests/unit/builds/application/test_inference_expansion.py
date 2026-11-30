@@ -3,7 +3,7 @@
 import pytest
 
 from squid.core.builds.application.inference_expansion import InferredDoorExpansion, InferredExpansionParameter
-from squid.core.builds.domain.expansion import ExpansionBranch, ExpansionEvidence
+from squid.core.builds.domain.expansion import ExpansionBranch, ExpansionBuildDimensions, ExpansionEvidence
 
 SOURCES = {10: "3-high expandable door. 40+20x blocks, x=1-14 wide; breaks record at: n=5-14 wide"}
 
@@ -137,3 +137,24 @@ def test_an_invented_completion_time_is_dropped() -> None:
     document = value.to_domain(SOURCES)
     assert document is not None
     assert document.branches[0].completion_time is None
+
+
+def test_reported_physical_dimensions_survive_ingestion_and_editing() -> None:
+    branch = ExpansionBranch(
+        opening_width="n",
+        opening_height="3",
+        build_dimensions=ExpansionBuildDimensions(width="(n+1)", height=5, depth=99),
+    )
+    result = InferredDoorExpansion(branches=[branch]).to_domain({10: "3 high, n wide. Size: (n+1)x5x10"})
+    assert result is not None
+    [stored] = result.branches
+    assert stored.build_dimensions == ExpansionBuildDimensions(width="(n+1)", height=5)
+    edited = stored.model_dump(mode="json") | {"opening_height": "4"}
+    assert ExpansionBranch.model_validate(edited).build_dimensions == stored.build_dimensions
+
+
+def test_legacy_size_requires_explicit_dimensional_evidence() -> None:
+    volume = "(n+1)x5x10"
+    size = ExpansionBranch(volume=volume, evidence=(ExpansionEvidence(source_message_id=1, text=f"Size: {volume}"),))
+    assert size.reported_build_dimensions() == ExpansionBuildDimensions(width="(n+1)", height=5, depth=10)
+    assert ExpansionBranch(volume=volume).reported_build_dimensions() is None
