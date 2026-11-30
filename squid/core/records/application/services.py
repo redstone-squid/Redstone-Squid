@@ -4,8 +4,6 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
-from itertools import combinations, product
 
 import anyio
 
@@ -13,7 +11,6 @@ from squid.core.actors import ActingContext, application_operation
 from squid.core.catalogue.domain import TitleTag
 from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError, InvalidStateError
-from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
@@ -61,6 +58,14 @@ from squid.core.records.application.ports import (
     StoredRecord,
 )
 from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
+from squid.core.records.application.restrictions import (
+    category_identity,
+    matching_restrictions,
+    observed_thresholds,
+    restriction_choice_groups,
+    restriction_combinations,
+    serialize_category_value,
+)
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
     BuildKind,
@@ -320,7 +325,7 @@ class RecordComputationService:
         thresholds: dict[int, frozenset[Threshold]] = {}
         for source in contributors:
             values = frozenset(
-                (tag.id, _serialize_category_value(tag.assigned_value))
+                (tag.id, serialize_category_value(tag.assigned_value))
                 for tag in source.restrictions
                 if tag.assigned_value is not None and tag.record_operator is not None
             )
@@ -488,11 +493,11 @@ class RecordComputationService:
         categories are added separately so the limit does not hide those results.
         """
         grouped: dict[str, list[tuple[CandidateBuild, tuple[CandidateTag, ...]]]] = defaultdict(list)
-        thresholds = _observed_thresholds(candidates)
+        thresholds = observed_thresholds(candidates)
         for source in candidates:
-            choices = _restriction_choice_groups(source, thresholds)
-            for selected in _restriction_combinations(choices, max_size=self._category_limit):
-                identity = _category_identity(kind, _base_key(source), selected, edition)
+            choices = restriction_choice_groups(source, thresholds)
+            for selected in restriction_combinations(choices, max_size=self._category_limit):
+                identity = category_identity(kind, _base_key(source), selected, edition)
                 grouped[identity.key].append((source, selected))
         return {
             key: self._make_category(items, edition, source=MaterializationSource.EAGER)
@@ -528,7 +533,6 @@ class RecordComputationService:
         not qualify; see family_at_category.
         """
         items: list[tuple[CandidateBuild, tuple[CandidateTag, ...]]] = []
-        requested_ids = frozenset(identity.restriction_ids)
         requested_values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
         for source in candidates:
             if identity.edition not in source.editions:
@@ -539,24 +543,12 @@ class RecordComputationService:
                 if projected is None:
                     continue
                 source = projected
-            restrictions_by_id = {tag.id: tag for tag in source.restrictions}
-            if _base_key(source) == identity.base_key and requested_ids <= restrictions_by_id.keys():
-                selected: list[CandidateTag] = []
-                for tag_id in identity.restriction_ids:
-                    tag = restrictions_by_id[tag_id]
-                    requested = requested_values.get(tag_id)
-                    if requested is None:
-                        if tag.assigned_value is not None:
-                            break
-                        selected.append(tag)
-                        continue
-                    operator, raw_value = requested
-                    threshold = _coerce_category_value(tag, raw_value)
-                    if threshold is None or tag.record_operator != operator or not _satisfies(tag, threshold):
-                        break
-                    selected.append(replace(tag, category_value=threshold))
-                else:
-                    items.append((source, tuple(selected)))
+            if _base_key(source) == identity.base_key:
+                selected = matching_restrictions(
+                    {tag.id: tag for tag in source.restrictions}, identity.restriction_ids, requested_values
+                )
+                if selected is not None:
+                    items.append((source, selected))
         return (
             self._make_category(items, identity.edition, source=MaterializationSource.PUBLIC_LOOKUP) if items else None
         )
@@ -594,7 +586,7 @@ class RecordComputationService:
                 category_text,
                 subtitle_tokens=(*category_text.subtitle_tokens, TitleToken("Bedrock", TitleSection.MISCELLANEOUS)),
             )
-        identity = _category_identity(first.kind, _base_key(first), restrictions, edition)
+        identity = category_identity(first.kind, _base_key(first), restrictions, edition)
         dimensions: tuple[int, ...] = ()
         if isinstance(category, DoorCategory):
             axes = category.size.split("x")
@@ -870,117 +862,6 @@ def _covering_range(ranges: Sequence[tuple[int, DoorRangeQuery]], record: Publis
         ),
         default=None,
     )
-
-
-def _observed_thresholds(
-    candidates: Sequence[CandidateBuild],
-) -> dict[int, tuple[Decimal | str | bool, ...]]:
-    values: dict[int, set[Decimal | str | bool]] = defaultdict(set)
-    for source in candidates:
-        for tag in source.restrictions:
-            if tag.assigned_value is not None and tag.record_operator is not None:
-                values[tag.id].add(tag.assigned_value)
-    return {
-        tag_id: tuple(sorted(tag_values, key=lambda value: (type(value).__name__, str(value))))
-        for tag_id, tag_values in values.items()
-    }
-
-
-def _restriction_choice_groups(
-    source: CandidateBuild,
-    thresholds: dict[int, tuple[Decimal | str | bool, ...]],
-) -> tuple[tuple[CandidateTag, ...], ...]:
-    groups: list[tuple[CandidateTag, ...]] = []
-    for tag in sorted(source.restrictions, key=lambda item: item.id):
-        if tag.assigned_value is None:
-            groups.append((tag,))
-            continue
-        if tag.record_operator is None:
-            continue
-        eligible = tuple(
-            replace(tag, category_value=threshold)
-            for threshold in thresholds.get(tag.id, ())
-            if _satisfies(tag, threshold)
-        )
-        if eligible:
-            groups.append(eligible)
-    return tuple(groups)
-
-
-def _restriction_combinations(
-    groups: tuple[tuple[CandidateTag, ...], ...],
-    *,
-    max_size: int,
-) -> Iterable[tuple[CandidateTag, ...]]:
-    """Choose at most one threshold per restriction, up to `max_size` restrictions."""
-    yield ()
-    for size in range(1, min(max_size, len(groups)) + 1):
-        for selected_groups in combinations(groups, size):
-            yield from product(*selected_groups)
-
-
-def _satisfies(tag: CandidateTag, threshold: Decimal | str | bool) -> bool:
-    assigned = tag.assigned_value
-    if assigned is None:
-        return False
-    if tag.record_operator == "exact":
-        return assigned == threshold
-    if not isinstance(assigned, Decimal) or not isinstance(threshold, Decimal):
-        return False
-    if tag.record_operator == "at_most":
-        return assigned <= threshold
-    if tag.record_operator == "at_least":
-        return assigned >= threshold
-    return False
-
-
-def _category_identity(
-    kind: BuildKind,
-    base_key: str,
-    restrictions: Sequence[CandidateTag],
-    edition: Edition,
-) -> CategoryIdentity:
-    values = tuple(
-        sorted(
-            (
-                tag.id,
-                tag.record_operator or "exact",
-                _serialize_category_value(tag.category_value),
-            )
-            for tag in restrictions
-            if tag.category_value is not None
-        )
-    )
-    return CategoryIdentity(kind, base_key, tuple(sorted(tag.id for tag in restrictions)), values, edition)
-
-
-def _serialize_category_value(value: Decimal | str | bool | None) -> str:
-    if isinstance(value, Decimal):
-        return format(value.normalize(), "f")
-    if isinstance(value, bool):
-        return str(value).lower()
-    if isinstance(value, str):
-        return value
-    msg = tr(
-        t"records-parameterized-record-restriction = Parameterized record restriction is missing a category value."
-    )
-    raise DataIntegrityError(msg)
-
-
-def _coerce_category_value(tag: CandidateTag, value: str) -> Decimal | str | bool | None:
-    # An incompatible threshold type cannot match this tag. In particular,
-    # nonfinite decimals must never reach ordered comparisons.
-    if tag.value_type == "numeric":
-        try:
-            number = Decimal(value)
-        except InvalidOperation:
-            return None
-        # Bound rendered thresholds as well as input length: a short exponent
-        # such as 1e999999 must not produce an enormous category title.
-        return number if number.is_finite() and -128 <= number.adjusted() <= 128 else None
-    if tag.value_type == "boolean":
-        return value == "true" if value in {"true", "false"} else None
-    return value
 
 
 def _base_key(source: CandidateBuild) -> str:
