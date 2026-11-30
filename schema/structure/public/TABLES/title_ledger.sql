@@ -6,6 +6,7 @@ CREATE TABLE public.title_ledger (
     published_at timestamp with time zone NOT NULL,
     retired boolean NOT NULL,
     holders jsonb NOT NULL,
+    frontier jsonb,
     CONSTRAINT title_ledger_retired_holders_check CHECK (((NOT retired) OR (holders = '[]'::jsonb)))
 );
 

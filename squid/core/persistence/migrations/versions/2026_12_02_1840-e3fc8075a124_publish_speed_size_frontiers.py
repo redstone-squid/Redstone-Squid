@@ -27,7 +27,8 @@ def upgrade() -> None:
     op.execute("""
         INSERT INTO public.record_recompute_queue (scope_key, build_kind, target, reasons)
         SELECT build_kind, build_kind, 'kind', '["frontier_baseline"]'::jsonb
-        FROM public.record_input_generations
+        FROM public.record_input_generations AS generations
+        WHERE EXISTS (SELECT 1 FROM public.record_titles WHERE build_kind = generations.build_kind)
         ON CONFLICT (scope_key) DO UPDATE SET
             available_at = now(), claimed_at = NULL, claim_token = NULL, attempts = 0, last_error = NULL
     """)

@@ -9,6 +9,7 @@ CREATE TABLE public.title_results (
     title_id bigint NOT NULL,
     fingerprint text NOT NULL,
     last_checked_at timestamp with time zone DEFAULT now() NOT NULL,
+    frontier jsonb,
     CONSTRAINT title_results_door_evidence_check CHECK (((door_evidence IS NULL) OR (((jsonb_typeof(door_evidence) = 'object'::text) AND ((door_evidence -> 'schema_version'::text) = '1'::jsonb)) IS TRUE)))
 );
 
