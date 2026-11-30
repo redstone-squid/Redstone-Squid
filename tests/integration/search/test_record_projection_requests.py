@@ -1,6 +1,7 @@
 """Record changes queue each affected record once, by its ID."""
 
 from dataclasses import dataclass
+from functools import partial
 
 import pytest
 from sqlalchemy import delete, func, select, update
@@ -10,7 +11,9 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import OtherBuild
+from squid.core.builds.models import DoorBuild, OtherBuild
+from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.models import (
     ComputationRun,
@@ -26,6 +29,8 @@ from squid.core.search.infrastructure.coverage import missing_current_records
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument, SearchProjectionQueueItem
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.models import TagAssignment, TagDefinition
 from tests.support.build_edits import build_edit_session
 
 
@@ -217,3 +222,78 @@ async def test_short_record_page_tracks_projection_coverage(
     await _refresh(migrated_session_factory)
     async with migrated_session_factory() as session:
         assert not (await PostgresSearchBackend(lambda: session).search(request, query)).records_indexing
+
+
+async def test_title_rank_refreshes_the_existing_record_and_build_documents(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        patterns = [
+            TagDefinition(
+                stable_key=name.lower(),
+                display_name=name,
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=TagSemanticKind.PATTERN,
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
+            for name in ("Amber", "Woven")
+        ]
+        door = DoorBuild(
+            submitter_account_id=account.id,
+            submission_status=BuildStatus.APPROVED,
+            door_width=2,
+            door_height=2,
+            width=3,
+            height=3,
+            depth=2,
+            orientation="Door",
+            tags=[TagAssignment(pattern) for pattern in patterns],
+        )
+        session.add_all([*patterns, door])
+        await session.flush()
+        woven_id = patterns[1].id
+        build_id = door.id
+
+    computation = RecordComputationService(uow_factory=partial(SqlAlchemyUnitOfWork, sessions))
+    context = ActingContext.worker("test-worker")
+    await computation.process_queue(context=context)
+    await _refresh(sessions)
+    async with sessions() as session:
+        record_id = (
+            await session.scalars(
+                select(Record.id).where(
+                    Record.criterion == RecordCriterion.SMALLEST, Record.version_scope == VersionScope.ALL_TIME
+                )
+            )
+        ).one()
+
+    async def assert_titles(expected: str) -> None:
+        async with sessions() as session:
+            heading = await session.scalar(
+                select(RecordDefinition.inline_name).where(RecordDefinition.record_id == record_id)
+            )
+            assert heading == f"Smallest 2x2 {expected} Door"
+            for kind, key, title in (
+                ("build", str(build_id), f"2x2 {expected} Door"),
+                ("record", f"record:{record_id}", heading),
+            ):
+                assert (
+                    await session.scalar(
+                        select(SearchDocument.title).where(
+                            SearchDocument.resource_kind == kind, SearchDocument.source_key == key
+                        )
+                    )
+                    == title
+                )
+
+    await assert_titles("Amber Woven")
+    async with sessions.begin() as session:
+        await session.execute(update(TagDefinition).where(TagDefinition.id == woven_id).values(title_rank=0))
+    await computation.process_queue(context=context)
+    await _refresh(sessions)
+    await assert_titles("Woven Amber")

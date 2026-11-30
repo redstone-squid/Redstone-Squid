@@ -12,8 +12,8 @@ async def test_reserved_slugs(migrated_session_factory: async_sessionmaker[Async
     async with migrated_session_factory.begin() as session:
         insert = text("""
             INSERT INTO tag_definitions (stable_key, display_name, normalized_name, authority, semantic_kind,
-                                         value_type, moderation_status, render_template, default_display_order)
-            VALUES (:key, 'Slug Test', 'slug test', 'user', 'showcase', 'none', 'approved', '{name}', 0)
+                                         value_type, moderation_status, render_template)
+            VALUES (:key, 'Slug Test', 'slug test', 'user', 'showcase', 'none', 'approved', '{name}')
             RETURNING id, slug
         """)
         first, plain = (await session.execute(insert, {"key": "slug_test_first"})).one()

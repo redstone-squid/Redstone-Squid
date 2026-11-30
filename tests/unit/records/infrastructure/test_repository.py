@@ -103,7 +103,7 @@ def test_title_definitions_allow_every_base_title() -> None:
 
 
 def test_rules_versions_are_pinned() -> None:
-    assert FORMATTER_VERSION == "3"
+    assert FORMATTER_VERSION == "4"
     assert CALCULATOR_VERSION == "9"
 
 

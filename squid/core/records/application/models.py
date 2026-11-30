@@ -51,6 +51,7 @@ class CandidateTag:
     display_unit: str | None = None
     display_scale: Decimal = Decimal(1)
     translations: tuple[tuple[str, str], ...] = ()
+    title_rank: int | None = None
 
     @property
     def category_name(self) -> str:

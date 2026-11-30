@@ -51,7 +51,6 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             default_display_unit=None,
             numeric_step=None,
             render_template="{name}" if value_type is TagValueType.NONE else "{name}: {value}{unit}",
-            default_display_order=0,
             moderation_status=TagModerationStatus.PENDING,
             created_by_account_id=created_by_account_id,
             archived_at=None,

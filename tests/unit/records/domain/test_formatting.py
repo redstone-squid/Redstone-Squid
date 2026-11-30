@@ -6,6 +6,7 @@ from squid.core.catalogue.domain import (
     RulesTitleFormatter,
     TitleDiagnosticCode,
     TitleSection,
+    TitleTag,
     TrapdoorPlacement,
 )
 from squid.core.records.domain.models import RecordCriterion
@@ -16,6 +17,13 @@ def test_formats_door_title_in_rules_order() -> None:
 
     category = formatter.format_door(
         DoorCategory(
+            tags=(
+                TitleTag("wiring-placement", "seamless", 1, 1),
+                TitleTag("wiring-placement", "flush", 2, 2),
+                TitleTag("pattern", "iris", 3, 1),
+                TitleTag("pattern", "funnel", 4, 2),
+                TitleTag("component", "observerless", 5, 1),
+            ),
             wiring_restrictions=("flush", "seamless"),
             animated_restrictions=("full-sync",),
             size="5x5",
@@ -85,6 +93,10 @@ def test_extender_category_rejects_non_positive_length() -> None:
 def test_preserves_display_case_deduplicates_and_orders_unknown_terms_last() -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
+            tags=(
+                TitleTag("wiring-placement", "flush", 1, 1),
+                TitleTag("pattern", "iris", 2, 1),
+            ),
             wiring_restrictions=("Unlisted Zebra", "FLUSH", "unlisted alpha", "flush"),
             animated_restrictions=(),
             size="3x3",
@@ -121,6 +133,10 @@ def test_prefers_non_alias_term_without_changing_stored_spelling() -> None:
 def test_explicit_trapdoor_placement_rewrites_orientation_and_suppresses_restriction() -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
+            tags=(
+                TitleTag("wiring-placement", "full trapdoor", 1, 1),
+                TitleTag("wiring-placement", "flush", 2, None),
+            ),
             wiring_restrictions=("Full Trapdoor", "Flush"),
             animated_restrictions=(),
             size="2x2",
@@ -156,6 +172,7 @@ def test_unknown_subtitle_terms_keep_section_origin() -> None:
             orientation="Horizontal",
             length=2,
             types=(),
+            tags=(TitleTag("component", "no observers", 1, 1),),
             component_restrictions=("No Observers", "Custom Component"),
             miscellaneous_restrictions=("Up-To-Date",),
         )
@@ -173,6 +190,13 @@ def test_unknown_subtitle_terms_keep_section_origin() -> None:
 def test_recognizes_rules_animated_and_dynamic_wiring_terms() -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
+            tags=(
+                TitleTag("wiring-placement", "full tileable", 1, 1),
+                TitleTag("wiring-placement", "weatherproof", 2, 2),
+                TitleTag("animated", "super sync", 3, 1),
+                TitleTag("animated", "clean", 4, 2),
+                TitleTag("animated", "scissor", 5, 3),
+            ),
             wiring_restrictions=("Weatherproof", "3 Wide", "Full Tileable"),
             animated_restrictions=("Scissor", "Clean", "Super Sync"),
             size="3 Wide",

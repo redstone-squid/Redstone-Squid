@@ -40,7 +40,6 @@ async def _approved_tag(session_factory: async_sessionmaker[AsyncSession], *, cr
             default_display_unit=None,
             numeric_step=None,
             render_template="{name}",
-            default_display_order=0,
             moderation_status=TagModerationStatus.APPROVED,
             created_by_account_id=created_by_account_id,
             archived_at=None,

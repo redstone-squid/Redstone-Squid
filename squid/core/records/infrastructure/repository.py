@@ -122,7 +122,7 @@ from squid.core.versions.models import Version
 
 RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
 CALCULATOR_VERSION = "9"
-FORMATTER_VERSION = "3"
+FORMATTER_VERSION = "4"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
 """The build kinds that have records."""
@@ -1711,7 +1711,8 @@ def _restriction_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTa
             id=assignment.tag_id,
             kind=RecordTagRole.RESTRICTION,
             name=assignment.definition.display_name,
-            translations=tuple((row.locale, row.label) for row in assignment.definition.translations),
+            translations=tuple(sorted((row.locale, row.label) for row in assignment.definition.translations)),
+            title_rank=assignment.definition.title_rank,
             restriction_type=assignment.definition.restriction_type,
             stable_key=assignment.definition.stable_key,
             value_type=assignment.value_type,
@@ -1734,7 +1735,8 @@ def _pattern_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTag, .
             id=assignment.tag_id,
             kind=RecordTagRole.PATTERN,
             name=assignment.definition.display_name,
-            translations=tuple((row.locale, row.label) for row in assignment.definition.translations),
+            translations=tuple(sorted((row.locale, row.label) for row in assignment.definition.translations)),
+            title_rank=assignment.definition.title_rank,
             stable_key=assignment.definition.stable_key,
             value_type=assignment.value_type,
             assigned_value=_assignment_value(assignment),

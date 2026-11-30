@@ -6589,7 +6589,7 @@ CREATE TABLE public.tag_definitions (
     default_display_unit_key text,
     numeric_step numeric,
     render_template text NOT NULL,
-    default_display_order smallint NOT NULL,
+    title_rank smallint,
     moderation_status text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -6602,7 +6602,6 @@ CREATE TABLE public.tag_definitions (
     rules_anchor text,
     opposite_names text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT tag_definitions_authority_check CHECK ((authority = ANY (ARRAY['official'::text, 'user'::text]))),
-    CONSTRAINT tag_definitions_display_order_check CHECK ((default_display_order >= 0)),
     CONSTRAINT tag_definitions_moderation_status_check CHECK ((moderation_status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'archived'::text]))),
     CONSTRAINT tag_definitions_non_numeric_unit_check CHECK (((value_type = 'numeric'::text) OR ((canonical_unit_key IS NULL) AND (default_display_unit_key IS NULL) AND (numeric_step IS NULL)))),
     CONSTRAINT tag_definitions_numeric_step_check CHECK (((numeric_step IS NULL) OR (numeric_step > (0)::numeric))),
@@ -6612,6 +6611,7 @@ CREATE TABLE public.tag_definitions (
     CONSTRAINT tag_definitions_restriction_type_check CHECK ((((semantic_kind = 'restriction'::text) AND (restriction_type IS NOT NULL)) OR ((semantic_kind <> 'restriction'::text) AND (restriction_type IS NULL)))),
     CONSTRAINT tag_definitions_revision_positive CHECK ((revision > 0)),
     CONSTRAINT tag_definitions_semantic_kind_check CHECK ((semantic_kind = ANY (ARRAY['restriction'::text, 'pattern'::text, 'showcase'::text]))),
+    CONSTRAINT tag_definitions_title_rank_check CHECK ((title_rank >= 0)),
     CONSTRAINT tag_definitions_user_kind_check CHECK (((authority = 'official'::text) OR ((record_operator IS NULL) AND ((semantic_kind = 'showcase'::text) OR ((semantic_kind = 'restriction'::text) AND (restriction_type = 'component'::text) AND (value_type = 'none'::text)))))),
     CONSTRAINT tag_definitions_value_type_check CHECK ((value_type = ANY (ARRAY['none'::text, 'numeric'::text, 'text'::text, 'boolean'::text])))
 );

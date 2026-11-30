@@ -8,6 +8,7 @@ from squid.core.catalogue.domain import (
     ExtenderCategory,
     FormattedTitle,
     RulesTitleFormatter,
+    TitleTag,
 )
 
 from .tags import UnresolvedTags
@@ -17,21 +18,16 @@ _SHOWCASE_QUALIFIER = re.compile(r"(?:\d+\.\d+\s*s|\d+\s*[Bb]locks)")
 
 def format_build_category(build: Build) -> FormattedTitle:
     """Format the canonical category title without individual-build decoration."""
-    title = _format_category(build)
-    return title.bind_tags(
-        [
-            (
-                tag.definition.restriction_type or str(tag.definition.semantic_kind),
-                tag.definition.display_name,
-                tag.definition.id,
-                {row.locale: row.label for row in tag.definition.translations},
-            )
-            for tag in build.tags
-        ]
+    tags = tuple(
+        TitleTag(
+            definition.restriction_type or str(definition.semantic_kind),
+            definition.display_name,
+            definition.id,
+            definition.title_rank,
+            tuple(sorted((row.locale, row.label) for row in definition.translations)),
+        )
+        for definition in (tag.definition for tag in build.tags)
     )
-
-
-def _format_category(build: Build) -> FormattedTitle:
     formatter = RulesTitleFormatter()
     unresolved = UnresolvedTags.read(build.extra_info)
     components = (*build.component_restrictions, *unresolved.restriction_names("component_restrictions"))
@@ -47,6 +43,7 @@ def _format_category(build: Build) -> FormattedTitle:
         case DoorBuild():
             return formatter.format_door(
                 DoorCategory(
+                    tags=tags,
                     wiring_restrictions=(
                         *build.wiring_placement_restrictions,
                         *unresolved.restriction_names("wiring_placement_restrictions"),
@@ -65,6 +62,7 @@ def _format_category(build: Build) -> FormattedTitle:
         case ExtenderBuild():
             return formatter.format_extender(
                 ExtenderCategory(
+                    tags=tags,
                     wiring_restrictions=(
                         *build.wiring_placement_restrictions,
                         *unresolved.restriction_names("wiring_placement_restrictions"),
@@ -82,6 +80,7 @@ def _format_category(build: Build) -> FormattedTitle:
         case UtilityBuild() | EntranceBuild() | OtherBuild():
             return formatter.format_generic(
                 build.category.value,
+                tags=tags,
                 wiring=(
                     *build.wiring_placement_restrictions,
                     *unresolved.restriction_names("wiring_placement_restrictions"),

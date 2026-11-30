@@ -322,8 +322,8 @@ async def test_unofficial_component_restriction_round_trips_through_build_edits(
             text("""
             INSERT INTO tag_definitions (
                 stable_key, display_name, normalized_name, authority, semantic_kind, restriction_type,
-                value_type, render_template, default_display_order, moderation_status
-            ) VALUES ('cracked', 'Cracked', 'cracked', 'user', 'restriction', 'component', 'none', '{name}', 0, 'approved')
+                value_type, render_template, moderation_status
+            ) VALUES ('cracked', 'Cracked', 'cracked', 'user', 'restriction', 'component', 'none', '{name}', 'approved')
             RETURNING id
         """)
         )

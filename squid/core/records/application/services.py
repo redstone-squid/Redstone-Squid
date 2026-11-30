@@ -10,6 +10,7 @@ from itertools import combinations, product
 import anyio
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.catalogue.domain import TitleTag
 from squid.core.errors import DataIntegrityError, InvalidStateError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -534,13 +535,26 @@ class RecordComputationService:
     ) -> CategoryCandidates:
         first, restrictions = items[0]
         category = _category_with_restrictions(first, restrictions)
+        tags = tuple(sorted((*first.types, *restrictions), key=lambda tag: (tag.kind, tag.id)))
+        category = replace(
+            category,
+            tags=tuple(
+                TitleTag(
+                    tag.restriction_type or "pattern",
+                    tag.category_name,
+                    tag.id,
+                    tag.title_rank,
+                    tuple((locale, replace(tag, name=label).category_name) for locale, label in tag.translations),
+                )
+                for tag in tags
+            ),
+        )
         category_text = (
             self._formatter.format_door(category)
             if isinstance(category, DoorCategory)
             else self._formatter.format_extender(category)
         )
         identity = _category_identity(first.kind, _base_key(first), restrictions)
-        tags = tuple(sorted((*first.types, *restrictions), key=lambda tag: (tag.kind, tag.id)))
         dimensions: tuple[int, ...] = ()
         if isinstance(category, DoorCategory):
             axes = category.size.split("x")
@@ -551,17 +565,7 @@ class RecordComputationService:
         return CategoryCandidates(
             identity=identity,
             tags=tags,
-            category_text=category_text.bind_tags(
-                [
-                    (
-                        tag.restriction_type or "pattern",
-                        tag.category_name,
-                        tag.id,
-                        {locale: replace(tag, name=label).category_name for locale, label in tag.translations},
-                    )
-                    for tag in tags
-                ]
-            ),
+            category_text=category_text,
             candidates=tuple(item[0].candidate for item in items),
             dimensions=dimensions,
             source=MaterializationSource.PUBLIC_LOOKUP if source == "public_lookup" else MaterializationSource.EAGER,

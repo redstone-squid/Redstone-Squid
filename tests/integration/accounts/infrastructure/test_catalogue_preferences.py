@@ -58,9 +58,9 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
             await session.execute(
                 text("""
             INSERT INTO tag_definitions (stable_key, display_name, normalized_name, authority, semantic_kind,
-                restriction_type, value_type, moderation_status, render_template, default_display_order, opposite_names)
+                restriction_type, value_type, moderation_status, render_template, opposite_names)
             VALUES ('test_no_glass', 'No Glass', 'no glass', 'official', 'restriction',
-                'component', 'none', 'approved', '{name}', 0, ARRAY['Glassful', 'Uses Glass'])
+                'component', 'none', 'approved', '{name}', ARRAY['Glassful', 'Uses Glass'])
             RETURNING id
         """)
             )

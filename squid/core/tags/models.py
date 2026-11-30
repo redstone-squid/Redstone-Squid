@@ -148,7 +148,7 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
             "(record_operator = 'exact' AND value_type <> 'none') OR record_operator IS NULL",
             name="tag_definitions_record_operator_value_check",
         ),
-        CheckConstraint("default_display_order >= 0", name="tag_definitions_display_order_check"),
+        CheckConstraint("title_rank >= 0", name="tag_definitions_title_rank_check"),
         Index("tag_definitions_lookup_idx", "normalized_name", "semantic_kind"),
     )
 
@@ -190,7 +190,7 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     )
     numeric_step: Mapped[Decimal | None] = mapped_column(Numeric, default=None)
     render_template: Mapped[str] = mapped_column(Text, nullable=False, default="{name}")
-    default_display_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    title_rank: Mapped[int | None] = mapped_column(SmallInteger, default=None)
     moderation_status: Mapped[TagModerationStatus] = mapped_column(StrEnumText(TagModerationStatus), nullable=False)
     created_by_account_id: Mapped[int | None] = mapped_column(
         ForeignKey("accounts.id", name="tag_definitions_created_by_account_id_fkey", ondelete="SET NULL"),

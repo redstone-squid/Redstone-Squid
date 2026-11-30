@@ -26,7 +26,11 @@ def record_fingerprint(record: ComputedRecordResult) -> str:
         record,
         mode="json",
         exclude={
-            "category": {"dimensions": True, "tags": {"__all__": {"translations"}}, "category_text": labels},
+            "category": {
+                "dimensions": True,
+                "tags": {"__all__": {"translations", "title_rank"}},
+                "category_text": labels,
+            },
             "title": labels,
         },
     )

@@ -8,7 +8,7 @@ class, such as Fastest, before the category title.
 """
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final, NotRequired, TypedDict
 
@@ -94,9 +94,7 @@ class TitleToken:
             if match[2] == "wide":
                 return tr(t"catalogue-title-wide = {number} wide").resolve()
             return tr(t"catalogue-title-high = {number} high").resolve()
-        if key not in _SECTION_TERMS.get(self.section, ()):
-            return self.value
-        label = TITLE_TERMS.get(key)
+        label = TITLE_TERMS.get(self.section, {}).get(key)
         return self.value if label is None else label.resolve()
 
 
@@ -155,6 +153,17 @@ _TAG_SECTIONS = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class TitleTag:
+    """A tag's wording and precedence within a title section."""
+
+    role: str
+    name: str
+    id: int
+    rank: int | None = None
+    translations: tuple[tuple[str, str], ...] = ()
+
+
 class StoredTitleTerm(TypedDict):
     tag_id: NotRequired[int]
     translations: NotRequired[dict[str, str]]
@@ -169,24 +178,6 @@ class FormattedTitle:
     title_tokens: tuple[TitleToken, ...]
     subtitle_tokens: tuple[TitleToken, ...]
     diagnostics: tuple[TitleDiagnostic, ...] = ()
-
-    def bind_tags(self, tags: list[tuple[str, str, int, dict[str, str]]]) -> FormattedTitle:
-        """Attach the assignments that supplied each classified term."""
-        by_term = {
-            (_TAG_SECTIONS[role], name): (tag_id, labels)
-            for role, name, tag_id, labels in tags
-            if role in _TAG_SECTIONS
-        }
-
-        def bind(token: TitleToken) -> TitleToken:
-            tag = by_term.get((token.section, token.value))
-            if tag is None:
-                return token
-            return replace(token, tag_id=tag[0], translations=tuple(sorted(tag[1].items())))
-
-        return FormattedTitle(
-            tuple(map(bind, self.title_tokens)), tuple(map(bind, self.subtitle_tokens)), self.diagnostics
-        )
 
     def parts(self) -> list[StoredTitleTerm]:
         parts: list[StoredTitleTerm] = []
@@ -301,6 +292,7 @@ class DoorCategory:
     component_restrictions: tuple[str, ...] = ()
     miscellaneous_restrictions: tuple[str, ...] = ()
     trapdoor_placement: TrapdoorPlacement | None = None
+    tags: tuple[TitleTag, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -313,6 +305,7 @@ class ExtenderCategory:
     types: tuple[str, ...]
     component_restrictions: tuple[str, ...] = ()
     miscellaneous_restrictions: tuple[str, ...] = ()
+    tags: tuple[TitleTag, ...] = ()
 
     def __post_init__(self) -> None:
         if self.length is not None and self.length <= 0:
@@ -320,164 +313,15 @@ class ExtenderCategory:
             raise ValidationError(msg)
 
 
-_WIRING_ORDER: Final = (
-    "super seamless",
-    "full seamless",
-    "semi seamless",
-    "quart seamless",
-    "seamless",
-    "dentless",
-    "minor dents only",
-    "full trapdoor",
-    "trapdoor",
-    "full flush",
-    "semi flush",
-    "flush",
-    "full deluxe",
-    "semi deluxe",
-    "deluxe",
-    "full floor hipster",
-    "full ceiling hipster",
-    "full wall hipster",
-    "semi floor hipster",
-    "semi ceiling hipster",
-    "semi wall hipster",
-    "hipster",
-    "infinitely expandable",
-    "finitely expandable",
-    "expandable",
-    "full tileable",
-    "semi tileable",
-    "tileable",
-    "weatherproof",
-)
-_ANIMATED_ORDER: Final = (
-    "full symmetrical",
-    "symmetrical",
-    "super sync",
-    "full sync",
-    "full-sync",
-    "semi sync",
-    "clean",
-    "spiral",
-    "shutter",
-    "scissor",
-)
-_DOOR_TYPE_ORDER: Final = (
-    "regular",
-    "iris",
-    "onion",
-    "stargate",
-    "full stargate",
-    "full lamp",
-    "lamp",
-    "sissy bar",
-    "checkerboard",
-    "full checkerboard",
-    "windows",
-    "redstone block center",
-    "sand",
-    "glass",
-    "glass stripe",
-    "center glass",
-    "always on lamp",
-    "funnel",
-    "asdjke",
-    "cave",
-    "corner",
-    "dual cave corner",
-    "staircase",
-    "gold play button",
-    "vortex",
-    "pitch",
-    "bar",
-    "vertical bar",
-    "vertical glass stripe",
-    "vertical pitch",
-    "reversed pitch",
-    "inverted funnel",
-    "dual funnel",
-    "vault",
-    "circle",
-    "triangle",
-    "right triangle",
-    "banana",
-    "diamond",
-    "rail",
-    "dual rail",
-    "carpet",
-    "semi tnt",
-    "full tnt",
-    "hidden lamp",
-    "hidden sand",
-)
-_EXTENDER_TYPE_ORDER: Final = ("regular", "sand", "glass")
-_ORIENTATION_ORDER: Final = ("skydoor", "door", "trapdoor", "upward", "downward", "horizontal")
+_ORIENTATIONS = {"skydoor", "door", "trapdoor", "upward", "downward", "horizontal"}
 _ALIASES: Final = {"vault": "dual funnel"}
-_COMPONENT_ORDER: Final = (
-    "slimeless",
-    "no slime",
-    "no honey",
-    "no gravity blocks",
-    "no sticky pistons",
-    "contained slime",
-    "contained honey",
-    "only wiring slime",
-    "only wiring honey",
-    "only wiring gravity blocks",
-    "no observers",
-    "observerless",
-    "no note blocks",
-    "no clocks",
-    "no entities",
-    "no flying machines",
-    "contained",
-    "zomba",
-    "zombi",
-    "torch and dust only",
-    "redstone block only",
-)
-_MISCELLANEOUS_ORDER: Final = (
-    "not locational",
-    "locational with fixes",
-    "directional",
-    "directional with fixes",
-    "up-to-date",
-)
-
-
-# Some seeded tag labels differ from the names used to order the rules heading.
-_SECTION_TERMS = {
-    TitleSection.TYPE: {*_DOOR_TYPE_ORDER, "vertical", "yaw", "reversed", "inverted", "dual", "slab shifted"},
-    TitleSection.SIZE: {"variable"},
-    TitleSection.ORIENTATION: {
-        *_ORIENTATION_ORDER,
-        "floor trapdoor",
-        "ceiling trapdoor",
-        "wall trapdoor",
-        "door*",
-        "unknown direction",
-    },
-    TitleSection.WIRING: {*_WIRING_ORDER, "flush layout", "slimeful"},
-    TitleSection.ANIMATED: set(_ANIMATED_ORDER),
-    TitleSection.COMPONENT: {
-        *_COMPONENT_ORDER,
-        "no slime blocks",
-        "no honey blocks",
-        "contained slime blocks",
-        "contained honey blocks",
-        "only wiring slime blocks",
-        "only wiring honey blocks",
-    },
-    TitleSection.MISCELLANEOUS: {*_MISCELLANEOUS_ORDER, "not directional", "locational", "up to date"},
-}
 
 
 class RulesTitleFormatter:
     """Order door and extender title terms according to the catalogue rules.
 
-    Within each section, known terms follow the configured order. Unknown terms
-    remain visible after them and produce diagnostics for moderators. Duplicate
+    Within each section, ranked tags come first. Ties and unranked terms sort
+    alphabetically. Unresolved terms remain visible and produce diagnostics. Duplicate
     terms within a section are rendered once; comparisons ignore case, repeated
     whitespace, and hyphens.
 
@@ -493,14 +337,14 @@ class RulesTitleFormatter:
         an ambiguity diagnostic. The type `regular` is omitted.
         """
         diagnostics: list[TitleDiagnostic] = []
-        wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, _WIRING_ORDER, diagnostics)
+        wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, category.tags, diagnostics)
         animated = self._terms(
             category.animated_restrictions,
             TitleSection.ANIMATED,
-            _ANIMATED_ORDER,
+            category.tags,
             diagnostics,
         )
-        types = self._terms(category.types, TitleSection.TYPE, _DOOR_TYPE_ORDER, diagnostics, omit={"regular"})
+        types = self._terms(category.types, TitleSection.TYPE, category.tags, diagnostics, omit={"regular"})
         orientation = self._orientation(category, wiring, diagnostics)
         if category.trapdoor_placement is not None:
             wiring = tuple(token for token in wiring if "trapdoor" not in _key(token.source_value))
@@ -512,16 +356,16 @@ class RulesTitleFormatter:
             orientation,
         )
         subtitle_tokens = self._subtitle(
-            category.component_restrictions, category.miscellaneous_restrictions, diagnostics
+            category.component_restrictions, category.miscellaneous_restrictions, category.tags, diagnostics
         )
         return FormattedTitle(title_tokens, subtitle_tokens, tuple(diagnostics))
 
     def format_extender(self, category: ExtenderCategory) -> FormattedTitle:
         """Format wiring, orientation, length, and type before `Piston Extender`."""
         diagnostics: list[TitleDiagnostic] = []
-        wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, _WIRING_ORDER, diagnostics)
-        types = self._terms(category.types, TitleSection.TYPE, _EXTENDER_TYPE_ORDER, diagnostics, omit={"regular"})
-        orientation = self._terms((category.orientation,), TitleSection.ORIENTATION, _ORIENTATION_ORDER, diagnostics)
+        wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, category.tags, diagnostics)
+        types = self._terms(category.types, TitleSection.TYPE, category.tags, diagnostics, omit={"regular"})
+        orientation = self._terms((category.orientation,), TitleSection.ORIENTATION, (), diagnostics)
         title_tokens = (
             *wiring,
             *orientation,
@@ -530,7 +374,7 @@ class RulesTitleFormatter:
             _fixed_token("Piston Extender", TitleSection.FIXED_NOUN),
         )
         subtitle_tokens = self._subtitle(
-            category.component_restrictions, category.miscellaneous_restrictions, diagnostics
+            category.component_restrictions, category.miscellaneous_restrictions, category.tags, diagnostics
         )
         return FormattedTitle(title_tokens, subtitle_tokens, tuple(diagnostics))
 
@@ -538,6 +382,7 @@ class RulesTitleFormatter:
         self,
         noun: str,
         *,
+        tags: tuple[TitleTag, ...] = (),
         wiring: tuple[str, ...],
         animated: tuple[str, ...],
         patterns: tuple[str, ...],
@@ -547,12 +392,12 @@ class RulesTitleFormatter:
         """Format a build category without a size or orientation grammar."""
         diagnostics: list[TitleDiagnostic] = []
         tokens = (
-            *self._terms(wiring, TitleSection.WIRING, _WIRING_ORDER, diagnostics),
-            *self._terms(animated, TitleSection.ANIMATED, _ANIMATED_ORDER, diagnostics),
-            *self._terms(patterns, TitleSection.TYPE, (), diagnostics, omit={"regular"}),
+            *self._terms(wiring, TitleSection.WIRING, tags, diagnostics),
+            *self._terms(animated, TitleSection.ANIMATED, tags, diagnostics),
+            *self._terms(patterns, TitleSection.TYPE, tags, diagnostics, omit={"regular"}),
             _fixed_token(noun, TitleSection.FIXED_NOUN),
         )
-        return FormattedTitle(tokens, self._subtitle(components, miscellaneous, diagnostics), tuple(diagnostics))
+        return FormattedTitle(tokens, self._subtitle(components, miscellaneous, tags, diagnostics), tuple(diagnostics))
 
     def format_record(self, criterion: str, category: FormattedTitle) -> FormattedTitle:
         """Prefix the base title while preserving the category's subtitle and diagnostics."""
@@ -563,13 +408,14 @@ class RulesTitleFormatter:
         self,
         components: tuple[str, ...],
         miscellaneous: tuple[str, ...],
+        tags: tuple[TitleTag, ...],
         diagnostics: list[TitleDiagnostic],
     ) -> tuple[TitleToken, ...]:
-        component_tokens = self._terms(components, TitleSection.COMPONENT, _COMPONENT_ORDER, diagnostics)
+        component_tokens = self._terms(components, TitleSection.COMPONENT, tags, diagnostics)
         miscellaneous_tokens = self._terms(
             miscellaneous,
             TitleSection.MISCELLANEOUS,
-            _MISCELLANEOUS_ORDER,
+            tags,
             diagnostics,
         )
         return (*component_tokens, *miscellaneous_tokens)
@@ -597,20 +443,20 @@ class RulesTitleFormatter:
                     message="Trapdoor placement is required to replace the door orientation.",
                 )
             )
-        tokens = self._terms((category.orientation,), TitleSection.ORIENTATION, _ORIENTATION_ORDER, diagnostics)
+        tokens = self._terms((category.orientation,), TitleSection.ORIENTATION, (), diagnostics)
         return tokens[0]
 
     def _terms(
         self,
         values: tuple[str, ...],
         section: TitleSection,
-        order: tuple[str, ...],
+        tags: tuple[TitleTag, ...],
         diagnostics: list[TitleDiagnostic],
         *,
         omit: set[str] | None = None,
     ) -> tuple[TitleToken, ...]:
         omitted = omit or set()
-        order_index = {_key(value): index for index, value in enumerate(order)}
+        by_name = {_key(tag.name): tag for tag in tags if _TAG_SECTIONS.get(tag.role) is section}
         unique: dict[str, str] = {}
         for raw_value in values:
             value = raw_value.strip()
@@ -652,32 +498,39 @@ class RulesTitleFormatter:
             for key in removed:
                 del unique[key]
 
-        known = sorted(
-            ((key, value) for key, value in unique.items() if key in order_index or _is_dynamic_known(key, section)),
-            key=lambda pair: (order_index.get(pair[0], len(order_index)), pair[0]),
-        )
-        unknown = sorted(
-            (
-                (key, value)
-                for key, value in unique.items()
-                if key not in order_index and not _is_dynamic_known(key, section)
-            ),
-            key=lambda pair: (pair[0], pair[1]),
-        )
-        for _unknown_key, value in unknown:
-            diagnostics.append(
-                TitleDiagnostic(
-                    code=TitleDiagnosticCode.UNKNOWN_TERM,
-                    section=section,
-                    terms=(value,),
-                    message="The term is retained but is not recognized by this title rules_revision.",
+        def sort_key(key: str) -> tuple[bool, int, str]:
+            tag = by_name.get(key)
+            rank = tag.rank if tag else None
+            return rank is None, rank or 0, key
+
+        tokens = []
+        for key in sorted(unique, key=sort_key):
+            value = unique[key]
+            tag = by_name.get(key)
+            recognized = (
+                tag is not None
+                or _is_dynamic_known(key, section)
+                or (section is TitleSection.ORIENTATION and key in _ORIENTATIONS)
+            )
+            if not recognized:
+                diagnostics.append(
+                    TitleDiagnostic(
+                        code=TitleDiagnosticCode.UNKNOWN_TERM,
+                        section=section,
+                        terms=(value,),
+                        message="The term is retained but has no matching catalogue tag.",
+                    )
+                )
+            tokens.append(
+                TitleToken(
+                    value,
+                    section,
+                    recognized=recognized,
+                    tag_id=tag.id if tag else None,
+                    translations=tag.translations if tag else (),
                 )
             )
-        return tuple(
-            TitleToken(value=value, section=section, recognized=recognized, source_value=value)
-            for recognized, pairs in ((True, known), (False, unknown))
-            for _, value in pairs
-        )
+        return tuple(tokens)
 
 
 def _key(value: str) -> str:
