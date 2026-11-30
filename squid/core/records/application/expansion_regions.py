@@ -40,6 +40,7 @@ from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain.opening_regions import Opening
 from squid.core.records.domain.region_math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -59,7 +60,24 @@ from squid.core.records.domain.regions import (
 )
 
 _VARIABLES = ("width",)
-_WIDTH = Polynomial.create(_VARIABLES, {(1,): Fraction(1)})
+
+
+@dataclass(frozen=True, slots=True)
+class OpeningLine:
+    """Integer opening coordinates at index n are intercept + n * direction."""
+
+    intercept: Opening
+    direction: Opening
+
+    def opening(self, index: int) -> Opening:
+        x, y, z = self.intercept
+        a, b, c = self.direction
+        return x + index * a, y + index * b, z + index * c
+
+    def index(self, opening: Opening) -> int | None:
+        axis = next(i for i, delta in enumerate(self.direction) if delta)
+        index, remainder = divmod(opening[axis] - self.intercept[axis], self.direction[axis])
+        return index if not remainder and self.opening(index) == opening else None
 
 
 class DoorRangeQuery(DoorRecordCategory):
@@ -188,11 +206,22 @@ def analyze_door_widths(
     Fixed candidates require typed door_opening dimensions. Failure returns no
     partial awards and includes the configuration responsible when identifiable.
     """
+    return analyze_door_line(sources, OpeningLine((0, height, depth), (1, 0, 0)), minimum, maximum, limits)
+
+
+def analyze_door_line(
+    sources: Sequence[CandidateBuild],
+    line: OpeningLine,
+    minimum: int,
+    maximum: int | None,
+    limits: RegionLimits,
+) -> DoorRangeAnalysis:
+    """Prove all changes in eligibility and rank along one affine opening line."""
     configurations: list[DoorRegionConfiguration] = []
     budget = ArithmeticBudget(limits.arithmetic_steps)
     try:
         query = IntegerProgression(minimum, maximum)
-        candidates = _translate_sources(sources, height, depth, query, limits, budget, configurations)
+        candidates = _translate_sources(sources, line, query, limits, budget, configurations)
         analysis = smallest_record_regions(
             candidates,
             minimum=minimum,
@@ -208,8 +237,7 @@ def analyze_door_widths(
 
 def _translate_sources(
     sources: Sequence[CandidateBuild],
-    height: int,
-    depth: int,
+    line: OpeningLine,
     query: IntegerProgression,
     limits: RegionLimits,
     budget: ArithmeticBudget,
@@ -219,7 +247,7 @@ def _translate_sources(
     if len(sources) > limits.candidates:
         msg = "Too many source builds for width-region analysis."
         raise RegionLimitError(msg)
-    if height < 1 or depth < 1:
+    if min(line.opening(query.minimum)) < 1:
         msg = "Opening height and depth must be positive."
         raise RegionArithmeticError(msg)
     for source in sorted(sources, key=lambda item: item.candidate.build_id):
@@ -230,8 +258,8 @@ def _translate_sources(
             if source.door_opening is None:
                 msg = f"Fixed build {build.build_id} has no verified opening dimensions."
                 raise RegionArithmeticError(msg)
-            width, fixed_height, fixed_depth = source.door_opening
-            if fixed_height != height or fixed_depth != depth or not query.contains(width):
+            width = line.index(source.door_opening)
+            if width is None or not query.contains(width):
                 continue
             candidates.append(
                 SmallestRegionCandidate(
@@ -264,7 +292,7 @@ def _translate_sources(
                     raise RegionArithmeticError(msg)
                 continue
             candidate, issues = _branch_candidate(
-                expansion, branch, branch.inverse, id, build.build_id, height, depth, query, limits, budget
+                expansion, branch, branch.inverse, id, build.build_id, line, query, limits, budget
             )
             candidates.append(candidate)
             if issues:
@@ -278,14 +306,23 @@ def _branch_candidate(
     inverse: tuple[tuple[Fraction, ...], ...],
     id: int,
     build_id: int,
-    height: int,
-    depth: int,
+    line: OpeningLine,
     query: IntegerProgression,
     limits: RegionLimits,
     budget: ArithmeticBudget,
 ) -> tuple[SmallestRegionCandidate, tuple[ExpansionDiagnostic, ...]]:
+    coordinates = tuple(
+        Polynomial.create(_VARIABLES, {(1,): Fraction(delta), (0,): Fraction(offset)})
+        for delta, offset in zip(line.direction, line.intercept, strict=True)
+    )
     parameters = tuple(
-        Polynomial.create(_VARIABLES, {(1,): row[0], (0,): row[1] * height + row[2] * depth + row[3]})
+        Polynomial.create(
+            _VARIABLES,
+            {
+                (1,): sum((c * d for c, d in zip(row[:3], line.direction, strict=True)), Fraction(0)),
+                (0,): sum((c * o for c, o in zip(row[:3], line.intercept, strict=True)), row[3]),
+            },
+        )
         for row in inverse
     )
 
@@ -295,7 +332,7 @@ def _branch_candidate(
     # A zero comparison captures every place an opening equation can change truth.
     comparisons = [
         (DomainValue(substitute(formula)), DomainValue(expected))
-        for formula, expected in zip(branch.opening, (_WIDTH, _constant(height), _constant(depth)), strict=True)
+        for formula, expected in zip(branch.opening, coordinates, strict=True)
     ]
     periodic: list[Formula] = list(parameters)
     for parameter, coordinate in zip(expansion.source.parameters, parameters, strict=True):
@@ -370,7 +407,7 @@ def _branch_candidate(
         for start, stop in spans:
             budget.spend()
             width = period * start + residue
-            point = single.evaluate((width, height, depth)).configurations[0]
+            point = single.evaluate(line.opening(width)).configurations[0]
             if point.status is PointStatus.UNRESOLVED:
                 msg = f"Build {build_id}, branch {branch.index}: membership is unknown at width {width}."
                 raise RegionArithmeticError(msg)
@@ -398,9 +435,9 @@ def _branch_candidate(
                     msg = f"Build {build_id}, branch {branch.index}: too many domain pieces."
                     raise RegionLimitError(msg)
     dated_widths = tuple(
-        (item.opening[0], item.completed_at)
+        (index, item.completed_at)
         for item in branch.source.completions
-        if item.opening[1:] == (height, depth)
+        if (index := line.index(item.opening)) is not None
     )
     return SmallestRegionCandidate(id, build_id, tuple(domains), volume, dated_widths=dated_widths), tuple(
         replace(issue, message=f"{issue.message} Witness width: {width}.") for issue, width in issues.items()
