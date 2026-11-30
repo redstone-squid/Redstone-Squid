@@ -380,7 +380,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     records = partial(SqlAlchemyUnitOfWork, sessions)
     seed = _batch(await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True), [build.id])
     template = seed.records[0]
-    # Cross the SQLAlchemy bulk page boundary; every category expands into five base titlees.
+    # Cross the SQLAlchemy bulk page boundary; each category expands into every base title.
     batch = replace(
         seed,
         records=tuple(
@@ -446,8 +446,8 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
             await session.scalars(select(RecordDefinition).options(selectinload(RecordDefinition.record)))
         ).all()
         tags = (await session.scalars(select(RecordDefinitionTag))).all()
-    assert len(definitions) == 1105
-    assert len(tags) == 1110
+    assert len(definitions) == 221 * len(RecordCriterion)
+    assert len(tags) == 222 * len(RecordCriterion)
     assert all(tag.tag_role is RecordTagRole.RESTRICTION for tag in tags)
     assert all(tag.display_order == 0 for tag in tags if tag.tag_id == 1)
     for definition in definitions:
@@ -477,7 +477,10 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
         version_id = await session.scalar(select(Version.id).where(Version.data_version == 3953))
     assert version_id is not None
     next_batch = replace(
-        batch, rules_revision_id=next_rules_revision_id, records=batch.records[:5], categories=frozenset()
+        batch,
+        rules_revision_id=next_rules_revision_id,
+        records=batch.records[: len(RecordCriterion)],
+        categories=frozenset(),
     )
     next_batch = _with_records(next_batch, next_batch.records)
     await transact(records, lambda uow: uow.records.publish(next_batch), commit=True)
@@ -497,7 +500,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
                 .where(RecordDefinition.rules_revision_id == next_rules_revision_id)
             )
         ).all()
-    assert len(next_definitions) == 10
+    assert len(next_definitions) == 2 * len(RecordCriterion)
     for definition in next_definitions:
         previous_id, previous_record_id = original[(definition.criterion, definition.category_key)]
         assert definition.id != previous_id

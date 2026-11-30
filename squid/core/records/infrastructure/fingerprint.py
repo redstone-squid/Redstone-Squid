@@ -34,6 +34,10 @@ def record_fingerprint(record: ComputedRecordResult) -> str:
             "title": labels,
         },
     )
+    if record.frontier is None:
+        # Preserve the digest of existing single-performance titles during rollout.
+        for key in ("frontier", "frontier_history", "frontier_candidates", "frontier_configurations"):
+            del document[key]
     document["catalogue_name"] = asdict(record.title.catalogue_name)
     resolution = record.resolution
     published_ids = {*resolution.holder_ids, *resolution.tied_ids, *(gap.build_id for gap in resolution.gaps)}
@@ -44,7 +48,10 @@ def record_fingerprint(record: ComputedRecordResult) -> str:
     )
     document["resolution"]["gaps"].sort(key=lambda g: (g["build_id"], g["field"]))
     if document["door_evidence"] is not None:
-        del document["door_evidence"]["evaluation"]["evaluated_at"]
+        evaluation = document["door_evidence"]["evaluation"]
+        del evaluation["evaluated_at"]
+        if record.frontier is None:
+            evaluation.pop("frontier_configurations", None)
         document["door_evidence"]["sources"].sort(key=lambda source: source["build_id"])
     value = {"fingerprint_version": 6, "record": document}
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

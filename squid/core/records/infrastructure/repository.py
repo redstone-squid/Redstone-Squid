@@ -91,11 +91,17 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
-from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
+from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.records.infrastructure.competition_publications import PostgresDoorCompetitions
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
+from squid.core.records.infrastructure.frontier import (
+    FRONTIER,
+    FRONTIER_HISTORY,
+    FrontierPublication,
+    build_frontier_history,
+)
 from squid.core.records.models import (
     ComputationRun,
     DoorTimingVariant,
@@ -125,7 +131,7 @@ from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
-CALCULATOR_VERSION = "12"
+CALCULATOR_VERSION = "13"
 FORMATTER_VERSION = "4"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
@@ -403,6 +409,9 @@ class PostgresRecordRepository:
         baseline = not await session.scalar(
             select(exists().where(RecordResult.record_id == Record.id, Record.build_kind == batch.kind))
         )
+        frontier_baselined = await session.scalar(
+            select(RecordInputGeneration.frontier_baselined).where(RecordInputGeneration.build_kind == batch.kind)
+        )
         run = ComputationRun(
             rules_revision_id=batch.rules_revision_id,
             build_kind=batch.kind,
@@ -467,7 +476,14 @@ class PostgresRecordRepository:
                 record.retired_at = now
                 updated_categories.setdefault(record.category_key, None)
                 retired += 1
-                changes.append(RecordChange(record_id, RecordChangeKind.RETIRED, previous, ()))
+                if record.frontier_history is not None:
+                    periods = FRONTIER_HISTORY.validate_python(record.frontier_history)
+                    record.frontier_history = FRONTIER_HISTORY.dump_python(
+                        tuple(replace(p, held_until=now.to_stdlib()) if p.held_until is None else p for p in periods),
+                        mode="json",
+                    )
+                if record.criterion is not RecordCriterion.FRONTIER or frontier_baselined:
+                    changes.append(RecordChange(record_id, RecordChangeKind.RETIRED, previous, ()))
                 ledger.append(
                     RecordLedgerEntry(
                         record_id=record_id,
@@ -518,18 +534,39 @@ class PostgresRecordRepository:
             holder_ids = computed_record.resolution.holder_ids
             # A new result always enters the ledger, since it ends a retirement or a gap in coverage.
             enters_ledger = result is None
+            frontier = FrontierPublication.from_record(computed_record)
+            old_frontier = FRONTIER.validate_python(result.frontier) if result is not None and result.frontier else None
             if result is None:
                 result = RecordResult(
                     record_id=record_id, run_id=run.id, definition_id=definition.id, fingerprint=fingerprint
                 )
                 session.add(result)
                 kind = RecordChangeKind.REVIVED if record.retired_at is not None else RecordChangeKind.APPEARED
-                changes.append(RecordChange(record_id, kind, (), holder_ids))
+                if frontier is None:
+                    changes.append(RecordChange(record_id, kind, (), holder_ids))
             else:
                 await session.execute(delete(RecordHolder).where(RecordHolder.result_id == result.id))
                 await session.execute(delete(RecordTiedBuild).where(RecordTiedBuild.result_id == result.id))
-                if previous != holder_ids:
+                if frontier is None and previous != holder_ids:
                     changes.append(RecordChange(record_id, RecordChangeKind.HOLDERS_CHANGED, previous, holder_ids))
+            ledger_frontier = None
+            if frontier is not None:
+                result.frontier = FRONTIER.dump_python(frontier, mode="json")
+                record.frontier_history = FRONTIER_HISTORY.dump_python(computed_record.frontier_history, mode="json")
+                ledger_frontier = frontier.ledger()
+                enters_ledger |= old_frontier is None or old_frontier.ledger() != ledger_frontier
+                if frontier_baselined:
+                    frontier_gains = FrontierGain.compare(
+                        old_frontier.standings.points if old_frontier else (),
+                        frontier.standings.points,
+                        ((e.build_id, e.volume, e.timings) for e in old_frontier.entrants) if old_frontier else (),
+                    )
+                    if frontier_gains:
+                        changes.append(
+                            RecordChange(
+                                record_id, RecordChangeKind.FRONTIER_CHANGED, previous, holder_ids, frontier_gains
+                            )
+                        )
             result.run_id = run.id
             result.definition_id = definition.id
             result.fingerprint = fingerprint
@@ -545,7 +582,9 @@ class PostgresRecordRepository:
             changed += 1
             await session.flush()
             published = self._write_holders(session, result, computed_record)
-            if enters_ledger or previous_snapshots != {h["build_id"]: h["metric_snapshot"] for h in published}:
+            if frontier is None:
+                enters_ledger |= previous_snapshots != {h["build_id"]: h["metric_snapshot"] for h in published}
+            if enters_ledger:
                 ledger.append(
                     RecordLedgerEntry(
                         record_id=record_id,
@@ -554,6 +593,7 @@ class PostgresRecordRepository:
                         published_at=now,
                         retired=False,
                         holders=published,
+                        frontier=FRONTIER.dump_python(ledger_frontier, mode="json") if ledger_frontier else None,
                     )
                 )
             await session.execute(delete(RecordHolderHistory).where(RecordHolderHistory.record_id == record_id))
@@ -575,6 +615,12 @@ class PostgresRecordRepository:
             BuildKind.DOOR
         ):
             await self.competitions.publish(run, batch.door_competitions, now)
+        if batch.full and not frontier_baselined:
+            await session.execute(
+                update(RecordInputGeneration)
+                .where(RecordInputGeneration.build_kind == batch.kind)
+                .values(frontier_baselined=True)
+            )
         if changes:
             await publish_domain_event(
                 session, RecordRunPublished(run.id, batch.kind.value, tuple(changes), baseline=baseline)
@@ -716,7 +762,10 @@ class PostgresRecordRepository:
     ) -> None:
         candidates_by_id = {candidate.build_id: candidate for candidate in computed.category.candidates}
         chain: list[RecordHolderHistory] = []
-        for period in computed.history:
+        periods = (
+            build_frontier_history(computed.frontier_history) if computed.frontier is not None else computed.history
+        )
+        for period in periods:
             for build_id in period.build_ids:
                 history = RecordHolderHistory(
                     record_id=record_id,
@@ -725,7 +774,9 @@ class PostgresRecordRepository:
                     predecessor_id=None,
                     held_from=Instant(period.held_from),
                     held_until=Instant(period.held_until) if period.held_until is not None else None,
-                    metric_snapshot=metric_snapshot(
+                    metric_snapshot={}
+                    if computed.frontier is not None
+                    else metric_snapshot(
                         computed,
                         candidates_by_id[build_id],
                         configuration_ids=period.configuration_ids if isinstance(period, DoorHolderPeriod) else None,
@@ -733,7 +784,7 @@ class PostgresRecordRepository:
                 )
                 session.add(history)
                 chain.append(history)
-        if chain:
+        if chain and computed.frontier is None:
             await session.flush()
             for predecessor, history in pairwise(chain):
                 history.predecessor_id = predecessor.id
@@ -814,6 +865,7 @@ class PostgresRecordRepository:
             refresh_pending=pending,
             version_id=definition.version_id,
             retired_at=retired_at.to_stdlib(),
+            frontier_history=FRONTIER_HISTORY.validate_python(definition.record.frontier_history or ()),
         )
 
     async def get_record_history(self, record_id: int) -> tuple[RecordHolderPeriod, ...]:
@@ -1203,7 +1255,15 @@ class PostgresRecordRepository:
             .join(RecordDefinition, RecordDefinition.id == RecordResult.definition_id)
             .join(Record, Record.id == RecordResult.record_id)
         )
-        return statement if include_evidence else statement.options(defer(RecordResult.door_evidence))
+        return (
+            statement
+            if include_evidence
+            else statement.options(
+                defer(RecordResult.door_evidence),
+                defer(RecordResult.frontier),
+                selectinload(RecordDefinition.record).defer(Record.frontier_history),
+            )
+        )
 
     async def _active_record(self, condition: ColumnElement[bool]) -> PublishedRecordResult | None:
         rows = (await self._session().execute(self._published_statement(include_evidence=True).where(condition))).all()
@@ -1273,10 +1333,20 @@ class PostgresRecordRepository:
                 refresh_pending=pending,
                 version_id=definition.version_id,
                 door_evidence=result.door_evidence if include_evidence else None,
-                metrics=holder_metrics(definition.build_kind, snapshots.get(result.id, {})),
+                frontier=publication.standings if publication else None,
+                frontier_configurations=publication.configurations if publication else None,
+                frontier_history=FRONTIER_HISTORY.validate_python(definition.record.frontier_history or ())
+                if include_evidence
+                else (),
+                metrics={}
+                if definition.criterion is RecordCriterion.FRONTIER
+                else holder_metrics(definition.build_kind, snapshots.get(result.id, {})),
                 holder_since=held_from.to_stdlib() if (held_from := since.get(result.record_id)) is not None else None,
             )
             for result, definition, pending in rows
+            for publication in (
+                FRONTIER.validate_python(result.frontier) if include_evidence and result.frontier else None,
+            )
         )
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
@@ -1968,13 +2038,16 @@ def _ledger_states(record_id: int) -> Select[RecordLedgerEntry, RecordDefinition
 
 
 def _ledger_state(entry: RecordLedgerEntry, definition: RecordDefinition, kind: BuildKind) -> RecordLedgerState:
+    publication = FRONTIER.validate_python(entry.frontier) if entry.frontier else None
     return RecordLedgerState(
+        frontier=publication.standings if publication else None,
+        frontier_candidates=publication.entrants if publication else (),
         published_at=entry.published_at.to_stdlib(),
         retired=entry.retired,
         build_ids=tuple(cast(int, holder["build_id"]) for holder in entry.holders),
         inline_name=definition.catalogue_name.inline,
         metrics=holder_metrics(kind, cast(dict[str, object], entry.holders[0]["metric_snapshot"]))
-        if entry.holders
+        if entry.holders and publication is None
         else {},
     )
 
