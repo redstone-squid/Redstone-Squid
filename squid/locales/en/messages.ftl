@@ -5752,16 +5752,19 @@ record-browse-computed = Computed { $computed_at }
 # squid/bot/catalogue/record_browser.py:108
 record-browse-empty = No published records are available.
 
-# squid/bot/catalogue/record_display.py:45, squid/bot/catalogue/record_display.py:84
+# squid/bot/catalogue/record_display.py:38
+record-browse-frontier-count = { $count } builds on the frontier
+
+# squid/bot/catalogue/record_display.py:49, squid/bot/catalogue/record_display.py:90
 record-browse-no-holders = No record holders yet.
 
-# squid/bot/catalogue/record_display.py:74
+# squid/bot/catalogue/record_display.py:80
 record-browse-open-holder = Open build #{ $build_id }
 
 # squid/bot/catalogue/record_browser.py:81
 record-browse-pending = Newer inputs are waiting to be checked.
 
-# squid/bot/catalogue/record_display.py:37
+# squid/bot/catalogue/record_display.py:40
 record-browse-tie-count = { $count } tied builds
 
 # squid/bot/catalogue/record_browser.py:107, squid/bot/catalogue/search/results.py:388
@@ -5770,25 +5773,28 @@ record-browse-title = Records
 # squid/bot/catalogue/browse.py:785
 record-browser-all = All criteria
 
-# squid/bot/catalogue/record_display.py:95
+# squid/bot/catalogue/record_display.py:103
 record-rule-fastest = Fastest worst-case timing; earliest completion breaks a tie.
 
-# squid/bot/catalogue/record_display.py:97
+# squid/bot/catalogue/record_display.py:105
 record-rule-fastest-smallest = Lowest volume, then fastest timing, then earliest completion.
 
-# squid/bot/catalogue/record_display.py:91
+# squid/bot/catalogue/record_display.py:99
 record-rule-first = Earliest known completion date.
 
-# squid/bot/catalogue/record_display.py:93
+# squid/bot/catalogue/record_display.py:97
+record-rule-frontier = Each point is the fastest performance that fits its volume.
+
+# squid/bot/catalogue/record_display.py:101
 record-rule-smallest = Lowest volume; earliest completion breaks a tie.
 
-# squid/bot/catalogue/record_display.py:99
+# squid/bot/catalogue/record_display.py:107
 record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest completion.
 
 # squid/bot/submission/cog.py:194
 record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:smallest.
 
-# squid/core/records/application/services.py:905, squid/core/records/application/services.py:936
+# squid/core/records/application/services.py:909, squid/core/records/application/services.py:940
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.
 
 # squid/bot/catalogue/records.py:418
@@ -5821,7 +5827,7 @@ records-exact-heading = Category without a record
 # squid/bot/catalogue/records.py:265
 records-exact-purpose = Create and compute a record category by its exact key, optionally narrowed by restrictions.
 
-# squid/core/records/application/services.py:949
+# squid/core/records/application/services.py:953
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
 # squid/core/records/domain/models.py:160
@@ -5890,7 +5896,7 @@ records-record-category-not-found = Record category not found.
 # squid/core/records/errors.py:11
 records-record-not-found-title = Record not found
 
-# squid/core/records/application/services.py:968
+# squid/core/records/application/services.py:972
 records-records-not-supported = Records are not supported for { $kind_name }.
 
 # squid/bot/catalogue/records.py:422
@@ -6257,7 +6263,7 @@ search-grouped-records = Records
 # squid/bot/catalogue/search/results.py:536
 search-grouped-result-count = { $total } results
 
-# squid/bot/catalogue/record_display.py:70
+# squid/bot/catalogue/record_display.py:74
 search-grouped-tied-holders = Tied holders
 
 # squid/core/search/application/ranking.py:73

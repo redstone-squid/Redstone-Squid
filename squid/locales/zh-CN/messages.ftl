@@ -158,6 +158,9 @@ vocabulary-build-status-pending = 待审核
 vocabulary-build-status-rejected = 未通过
 vocabulary-criterion-fastest = 最快
 vocabulary-criterion-fastest-smallest = 最快最小
+record-browse-frontier-count = 前沿上有 { $count } 个作品
+record-rule-frontier = 每个点都代表在该体积内所能达到的最快速度。
+
 vocabulary-criterion-frontier = 速度与体积前沿
 
 vocabulary-criterion-first = 首个
