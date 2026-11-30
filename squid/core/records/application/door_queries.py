@@ -24,7 +24,7 @@ from squid.core.records.application.live import DoorOpeningCoordinates, DoorReco
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.ports import RecordUnitOfWork
 from squid.core.records.application.restrictions import matching_restrictions
-from squid.core.records.domain import VersionScope
+from squid.core.records.domain import BuildKind, RecordFact, VersionScope
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.unit_of_work import UnitOfWorkFactory
 
@@ -55,6 +55,10 @@ class DoorPointResult:
     evaluation: LiveDoorRecord
     status: PointRecordStatus
     history: DoorHolderHistory
+    unresolved_membership_ids: tuple[int, ...]
+    """Configurations whose claimed domain does not establish membership at this opening."""
+    missing_primary_metric_ids: tuple[int, ...]
+    """Supported configurations lacking the first comparison field for this criterion."""
 
     @classmethod
     def evaluate(
@@ -92,7 +96,19 @@ class DoorPointResult:
             status = PointRecordStatus.INSUFFICIENT_EVIDENCE
         else:
             status = PointRecordStatus.NO_MATCHING_CONFIGURATION
-        return cls(evaluation, status, DoorHolderHistory.reconstruct(evaluation))
+        primary = competition.criterion.comparison_fields(BuildKind.DOOR)[0]
+        missing = tuple(
+            c.id
+            for c in evaluation.configurations
+            if c.membership is PointStatus.SUPPORTED
+            and (
+                (primary is RecordFact.FIXED_VOLUME and c.volume is None)
+                or (primary is RecordFact.COMPLETION_AT and c.completion_at is None)
+                or (primary is RecordFact.OPENING and not any(v[0] is not None for v in c.timing_variants))
+            )
+        )
+        unresolved = tuple(c.id for c in evaluation.configurations if c.membership is PointStatus.UNRESOLVED)
+        return cls(evaluation, status, DoorHolderHistory.reconstruct(evaluation), unresolved, missing)
 
 
 class DoorQueryUnitOfWork(RecordUnitOfWork, Protocol):

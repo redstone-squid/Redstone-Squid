@@ -1128,6 +1128,8 @@ export type DoorPointResult = {
     evaluation: LiveDoorRecord;
     status: PointRecordStatus;
     history: DoorHolderHistory;
+    unresolved_membership_ids: Array<number>;
+    missing_primary_metric_ids: Array<number>;
 };
 
 /**
@@ -1231,6 +1233,7 @@ export type DoorWinningRegion = {
         number | null
     ]>;
     excluded_lines?: Array<OpeningGrid>;
+    conditions?: Array<OpeningCondition>;
 };
 
 /**
@@ -2262,6 +2265,21 @@ export type ObservedBlock = {
         number
     ];
     state: string;
+};
+
+/**
+ * OpeningCondition
+ */
+export type OpeningCondition = {
+    terms: Array<[
+        [
+            number,
+            number,
+            number
+        ],
+        number
+    ]>;
+    sign: -1 | 0 | 1;
 };
 
 /**

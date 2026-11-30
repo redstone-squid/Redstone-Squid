@@ -41450,13 +41450,27 @@
           },
           "history": {
             "$ref": "#/components/schemas/DoorHolderHistory"
+          },
+          "unresolved_membership_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "missing_primary_metric_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
           "evaluation",
           "history",
-          "status"
+          "missing_primary_metric_ids",
+          "status",
+          "unresolved_membership_ids"
         ],
         "title": "DoorPointResult"
       },
@@ -41805,6 +41819,13 @@
           "excluded_lines": {
             "items": {
               "$ref": "#/components/schemas/OpeningGrid"
+            },
+            "type": "array",
+            "default": []
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningCondition"
             },
             "type": "array",
             "default": []
@@ -45353,6 +45374,49 @@
           "state"
         ],
         "title": "ObservedBlock"
+      },
+      "OpeningCondition": {
+        "properties": {
+          "terms": {
+            "items": {
+              "prefixItems": [
+                {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "sign": {
+            "type": "integer",
+            "enum": [
+              -1,
+              0,
+              1
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "sign",
+          "terms"
+        ],
+        "title": "OpeningCondition"
       },
       "OpeningGrid": {
         "properties": {

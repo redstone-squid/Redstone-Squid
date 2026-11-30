@@ -51,6 +51,7 @@ def test_exact_lookup_reconstructs_dated_fixed_and_family_holders() -> None:
     different = DoorPointQuery(opening=(7, 3, 2), competition=DoorCompetition(criterion=RecordCriterion.FIRST))
     first = DoorPointResult.evaluate(different, None, (expanding, fixed_build), NOW)
     assert first.status is PointRecordStatus.INSUFFICIENT_EVIDENCE
+    assert first.missing_primary_metric_ids == (0,)
     assert first.history.periods == ()
     assert not first.history.complete
     excluded = DoorPointResult.evaluate(DoorPointQuery(opening=(6, 3, 1)), None, (expanding, fixed_build), NOW)
