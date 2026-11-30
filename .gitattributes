@@ -148,6 +148,7 @@ web/.prettierignore text
 
 # Binary files
 # ============
+*.schem  binary
 *.db     binary
 *.p      binary
 *.pkl    binary
