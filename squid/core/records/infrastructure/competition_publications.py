@@ -68,10 +68,9 @@ class PostgresDoorCompetitions:
         self._session = session
 
     async def registered(self) -> tuple[DoorCompetition, ...]:
+        """Include retired competitions so a new eligible fixed build can revive one."""
         rows = await self._session().scalars(
-            select(DoorRecordCompetition.identity_document)
-            .where(~DoorRecordCompetition.retired)
-            .order_by(DoorRecordCompetition.id)
+            select(DoorRecordCompetition.identity_document).order_by(DoorRecordCompetition.id)
         )
         return tuple(DoorCompetition.model_validate(row) for row in rows)
 

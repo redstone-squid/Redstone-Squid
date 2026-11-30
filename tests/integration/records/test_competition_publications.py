@@ -58,7 +58,9 @@ async def test_publication_is_atomic_immutable_and_recovers_from_failures(
         assert listing.items[0].latest.result == exact.result
         assert listing.items[0].published == current.published
         await uow.records.publish(replace(batch, door_competitions=()))
-        assert await uow.record_competitions.registered() == ()
+        assert await uow.record_competitions.registered() == (competition,)
+        retired = await uow.record_competitions.list_current(selector=FIRST_PAGE, page_size=20)
+        assert retired.total == 0
         await uow.records.publish(batch)
         history = await uow.record_competitions.history(competition, (8, 8, 2))
         assert [entry.retired for entry in history] == [False, True, False]
