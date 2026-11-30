@@ -661,7 +661,9 @@ class BuildVersionReport(Base, kw_only=True):
     version_id: Mapped[int] = mapped_column(ForeignKey("versions.id", ondelete="RESTRICT"))
     outcome: Mapped[str] = mapped_column(Text)
     reported_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
-    account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), default=None)
+    account_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
+    )
     server_key: Mapped[str | None] = mapped_column(Text, default=None)
     server_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
