@@ -228,6 +228,7 @@ class BuildDetail(PublicBuildSummary):
     vote_session_id: int | None = None
     records_held: tuple[BuildRecord, ...] = ()
     records_former: tuple[BuildRecord, ...] = ()
+    records_tied: tuple[BuildRecord, ...] = ()
     submitted_at: datetime | None
     schematics: BuildSchematicOverview | None = None
     viewer: BuildViewer | None = None
@@ -245,6 +246,7 @@ class BuildDetail(PublicBuildSummary):
             submitted_at=summary.created_at,
             records_held=build.published_records.held,
             records_former=build.published_records.former,
+            records_tied=build.published_records.tied,
             restrictions={name: list(values or ()) for name, values in build.restrictions.items()},
             description=build.description,
             media=[BuildMedia.from_item(item) for item in PublishedMediaItem.linked(build)],
