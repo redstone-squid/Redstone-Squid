@@ -3,9 +3,11 @@
 import pytest
 
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.submissions.application import CheckedInFormManifestRegistry
+from squid.core.builds.domain.compatibility import BuildEditions
+from squid.core.option_revision import content_revision
+from squid.core.submissions.application import CheckedInFormManifestRegistry, FormOptionSet
 from squid.core.submissions.domain import ChoiceOption
-from squid.core.submissions.infrastructure.options import ApprovedSubmissionOptionCatalog, _content_revision
+from squid.core.submissions.infrastructure.options import ApprovedSubmissionOptionCatalog
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import MinecraftVersion, VersionEntry
@@ -121,5 +123,20 @@ async def test_unknown_option_source_is_rejected() -> None:
 def test_option_revision_preserves_field_and_item_boundaries() -> None:
     combined = (ChoiceOption("a", "b\nc\0d"),)
     split = (ChoiceOption("a", "b"), ChoiceOption("c", "d"))
-    assert _content_revision(combined) != _content_revision(split)
-    assert _content_revision((ChoiceOption("a\0b", "c"),)) != _content_revision((ChoiceOption("a", "b\0c"),))
+    assert content_revision(combined) != content_revision(split)
+    assert content_revision((ChoiceOption("a\0b", "c"),)) != content_revision((ChoiceOption("a", "b\0c"),))
+
+
+def test_tag_choices_follow_the_builds_known_editions() -> None:
+    shared = ChoiceOption("a", "A")
+    java = ChoiceOption("b", "B", edition="Java")
+    bedrock = ChoiceOption("c", "C", edition="Bedrock")
+    options = FormOptionSet("approved_patterns", "door", 1, (shared, java, bedrock))
+    for spec in (None, "unknown"):
+        assert options.for_editions(BuildEditions.from_compatibility(spec)) is options
+    assert options.for_editions(BuildEditions.from_compatibility("Bedrock", ["Java 1.21.0"])) is options
+    for spec in ("Java", "1.21+", "server-only:example:Java 1.21.0"):
+        filtered = options.for_editions(BuildEditions.from_compatibility(spec))
+        assert filtered.options == (shared, java)
+        assert filtered.revision == content_revision(filtered.options)
+    assert options.for_editions(BuildEditions.from_compatibility("Bedrock 1.21")).options == (shared, bedrock)

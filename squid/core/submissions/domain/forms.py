@@ -37,6 +37,7 @@ from squid.core.validation import (
     TooShortParams,
     ValidationIssue,
 )
+from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 
 if TYPE_CHECKING:
@@ -120,6 +121,7 @@ class ChoiceOption:
     label: str
     value_type: str | None = None
     """What a showcase tag option takes with it: "text", "numeric", "boolean", or None for nothing."""
+    edition: Edition | None = None
 
     def __post_init__(self) -> None:
         if not self.value.strip() or self.value != self.value.strip() or len(self.value) > 120:

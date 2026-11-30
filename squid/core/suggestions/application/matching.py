@@ -13,6 +13,7 @@ from itertools import islice
 from rapidfuzz import fuzz
 
 from squid.core.suggestions.domain import Suggestion
+from squid.core.versions.domain import Edition
 
 FUZZY_SCORE_CUTOFF = 60.0
 """Minimum WRatio score accepted when no literal match exists."""
@@ -49,10 +50,16 @@ class Candidate:
         terms: tuple[str, ...] = (),
         priority: int = 0,
         value_type: str | None = None,
+        edition: Edition | None = None,
     ) -> Candidate:
         """Build a candidate, matched on `terms` when given and on its label and value otherwise."""
         suggestion = Suggestion(
-            value=value, label=label or value, description=description, kind=kind, value_type=value_type
+            value=value,
+            label=label or value,
+            description=description,
+            kind=kind,
+            value_type=value_type,
+            edition=edition,
         )
         return cls(suggestion, terms, priority)
 

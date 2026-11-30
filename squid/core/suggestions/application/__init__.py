@@ -1,5 +1,6 @@
 """Application services for cross-surface suggestions."""
 
+from squid.core.option_revision import content_revision
 from squid.core.suggestions.application.matching import Candidate, MatchTier, rank
 from squid.core.suggestions.application.ports import (
     ComposedSuggestionProvider,
@@ -11,7 +12,7 @@ from squid.core.suggestions.application.registry import (
     SuggestionSource,
     UnknownSuggestionSourceError,
 )
-from squid.core.suggestions.application.services import SuggestionService, content_revision
+from squid.core.suggestions.application.services import SuggestionService
 
 __all__ = [
     "Candidate",

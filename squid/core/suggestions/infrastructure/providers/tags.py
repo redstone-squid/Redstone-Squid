@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from squid.core.actors import ActingContext
+from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.permissions.domain.catalogue import TAG_PROPOSAL_LIST
 from squid.core.suggestions.application import Candidate
 from squid.core.suggestions.application.queries import TagEntry
@@ -56,8 +57,11 @@ class TagProvider:
         self._cache = TtlCache[None, tuple[Candidate, ...]](self._load)
 
     async def candidates(self, request: SuggestionRequest) -> tuple[Candidate, ...]:
-        del request
-        return await self._cache.get(None)
+        candidates = await self._cache.get(None)
+        editions = BuildEditions.from_compatibility(request.context.get("edition"))
+        return (
+            tuple(item for item in candidates if editions.allows(item.suggestion.edition)) if editions else candidates
+        )
 
     async def _load(self, _key: None) -> tuple[Candidate, ...]:
         entries = _ordered(
@@ -72,6 +76,7 @@ class TagProvider:
                 terms=(entry.display_name, entry.stable_key, *entry.aliases)
                 + ((str(entry.id),) if self._by_id else ()),
                 value_type=entry.value_type,
+                edition=entry.edition,
             )
             for entry in entries
         )

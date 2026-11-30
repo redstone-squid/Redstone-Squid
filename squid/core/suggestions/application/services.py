@@ -6,10 +6,7 @@ result. Unknown sources, authorization errors, and cancellation still propagate
 to the caller.
 """
 
-import hashlib
-import json
 import logging
-from collections.abc import Sequence
 from dataclasses import replace
 
 import anyio
@@ -17,6 +14,7 @@ import anyio
 from squid.core.actors import ActingContext, application_operation
 from squid.core.errors import ValidationError
 from squid.core.observability import add_counter, trace_span
+from squid.core.option_revision import content_revision
 from squid.core.suggestions.application.matching import rank
 from squid.core.suggestions.application.ports import ComposedSuggestionProvider, SuggestionAuthorizer
 from squid.core.suggestions.application.registry import SuggestionRegistry, SuggestionSource
@@ -24,7 +22,6 @@ from squid.core.suggestions.domain import (
     MAX_QUERY_LENGTH,
     MAX_QUERY_SUGGESTIONS,
     SourceKind,
-    Suggestion,
     SuggestionRequest,
     SuggestionResult,
     Visibility,
@@ -183,24 +180,6 @@ class SuggestionService:
                     if await authorizer.allows(node):
                         return True
                 return False
-
-
-def content_revision(items: Sequence[Suggestion]) -> int:
-    """Hash the ordered values, labels, and value types into a nonzero 64-bit revision.
-
-    The same sequence produces the same revision across processes, allowing API
-    replicas to issue the same ETag for unchanged options. Descriptions and kinds
-    are excluded, so changes to those fields do not invalidate it.
-    """
-    payload = json.dumps(
-        # Leave out absent value types so sources without them keep their revisions.
-        [
-            (item.value, item.label) if item.value_type is None else (item.value, item.label, item.value_type)
-            for item in items
-        ],
-        separators=(",", ":"),
-    ).encode()
-    return int.from_bytes(hashlib.sha256(payload).digest()[:8], "big") or 1
 
 
 def _normalize(request: SuggestionRequest) -> SuggestionRequest:

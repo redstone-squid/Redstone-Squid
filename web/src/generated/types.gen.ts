@@ -2805,6 +2805,7 @@ export type PublicBuildTag = {
     name: string;
     value: string | boolean | null;
     unit: string | null;
+    edition?: 'Java' | 'Bedrock' | null;
 };
 
 /**
@@ -4167,7 +4168,7 @@ export type SubmissionAttentionIssueResponse = {
  *
  * Stable repair reasons shared by every submission transport.
  */
-export type SubmissionAttentionReason = 'unknown_field' | 'required' | 'wrong_type' | 'required_value' | 'below_minimum' | 'above_maximum' | 'too_short' | 'too_long' | 'too_few_items' | 'too_many_items' | 'unknown_option' | 'schema_unsupported' | 'schematic_required' | 'schematic_processing' | 'schematic_rejected' | 'schematic_primary_required' | 'media_processing' | 'media_rejected' | 'sponsor_unavailable' | 'target_rejected' | 'retry_exhausted' | 'permission_revoked';
+export type SubmissionAttentionReason = 'unknown_field' | 'required' | 'wrong_type' | 'required_value' | 'below_minimum' | 'above_maximum' | 'too_short' | 'too_long' | 'too_few_items' | 'too_many_items' | 'unknown_option' | 'incompatible_edition' | 'schema_unsupported' | 'schematic_required' | 'schematic_processing' | 'schematic_rejected' | 'schematic_primary_required' | 'media_processing' | 'media_rejected' | 'sponsor_unavailable' | 'target_rejected' | 'retry_exhausted' | 'permission_revoked';
 
 /**
  * SubmissionDecision
@@ -4347,6 +4348,7 @@ export type TagCount = {
  * TagDetail
  */
 export type TagDetail = {
+    edition: 'Java' | 'Bedrock' | null;
     id: number;
     slug: string;
     key: string;
@@ -4408,6 +4410,7 @@ export type TagPredicateInput = {
 export type TagProposalDetail = {
     id: number;
     revision: number;
+    edition: 'Java' | 'Bedrock' | null;
     name: string;
     query_name: string | null;
     value_type: TagValueType;
@@ -4420,6 +4423,7 @@ export type TagProposalDetail = {
  * TagProposalRequest
  */
 export type TagProposalRequest = {
+    edition?: 'Java' | 'Bedrock' | null;
     name: string;
     value_type?: TagValueType;
     query_name?: string | null;
@@ -4443,6 +4447,7 @@ export type TagSemanticKind = 'restriction' | 'pattern' | 'showcase';
  * TagSummary
  */
 export type TagSummary = {
+    edition: 'Java' | 'Bedrock' | null;
     id: number;
     slug: string;
     key: string;
@@ -13160,6 +13165,7 @@ export type SubmissionFormOptionsGetData = {
     };
     query: {
         category: string;
+        version_compatibility?: string | null;
     };
     url: '/v1/submissions/form/options/{source}';
 };

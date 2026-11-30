@@ -16,8 +16,10 @@ from dataclasses import dataclass, replace
 from typing import Final, Protocol
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.i18n import localization_for, tr
+from squid.core.option_revision import content_revision
 from squid.core.submissions.domain import (
     CategoryForm,
     ChoiceOption,
@@ -85,6 +87,10 @@ class FormOptionSet:
         if self.revision < 1:
             msg = tr(t"submissions-option-revisions-positive = option revisions must be positive")
             raise InvalidStateError(msg)
+
+    def for_editions(self, editions: BuildEditions) -> FormOptionSet:
+        choices = tuple(option for option in self.options if editions.allows(option.edition))
+        return self if choices == self.options else replace(self, options=choices, revision=content_revision(choices))
 
 
 class SubmissionFormService:

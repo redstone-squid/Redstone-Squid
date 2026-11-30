@@ -27769,6 +27769,24 @@
             "deprecated": false,
             "allowEmptyValue": false,
             "allowReserved": false
+          },
+          {
+            "name": "version_compatibility",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -47007,6 +47025,17 @@
                 "type": "null"
               }
             ]
+          },
+          "edition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Java",
+              "Bedrock",
+              null
+            ]
           }
         },
         "type": "object",
@@ -51978,6 +52007,7 @@
           "too_few_items",
           "too_many_items",
           "unknown_option",
+          "incompatible_edition",
           "schema_unsupported",
           "schematic_required",
           "schematic_processing",
@@ -52592,6 +52622,17 @@
       },
       "TagDetail": {
         "properties": {
+          "edition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Java",
+              "Bedrock",
+              null
+            ]
+          },
           "id": {
             "type": "integer"
           },
@@ -52734,6 +52775,7 @@
           "canonical_unit",
           "description",
           "display_unit",
+          "edition",
           "id",
           "key",
           "kind",
@@ -52836,6 +52878,17 @@
           "revision": {
             "type": "integer"
           },
+          "edition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Java",
+              "Bedrock",
+              null
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -52873,6 +52926,7 @@
         "type": "object",
         "required": [
           "created_at",
+          "edition",
           "id",
           "name",
           "proposer",
@@ -52885,6 +52939,17 @@
       },
       "TagProposalRequest": {
         "properties": {
+          "edition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Java",
+              "Bedrock",
+              null
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -52933,6 +52998,17 @@
       },
       "TagSummary": {
         "properties": {
+          "edition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Java",
+              "Bedrock",
+              null
+            ]
+          },
           "id": {
             "type": "integer"
           },
@@ -53045,6 +53121,7 @@
           "canonical_unit",
           "description",
           "display_unit",
+          "edition",
           "id",
           "key",
           "kind",

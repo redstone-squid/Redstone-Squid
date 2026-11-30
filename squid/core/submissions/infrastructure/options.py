@@ -1,11 +1,10 @@
 """Approved, authoritative submission form options."""
 
-import hashlib
-import json
 from collections.abc import Sequence
 from typing import Protocol, override
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.option_revision import content_revision
 from squid.core.submissions.application import FormOptionCatalog, FormOptionSet
 from squid.core.submissions.domain import ChoiceOption
 from squid.core.tags.domain import TagSemanticKind, TagValueType
@@ -63,7 +62,7 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
                     key=_version_sort_key,
                 )
             )
-            return FormOptionSet(source, category, _content_revision(choices), choices)
+            return FormOptionSet(source, category, content_revision(choices), choices)
         try:
             semantic_kind = _SOURCES[source]
         except KeyError as error:
@@ -79,24 +78,11 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
                 definition.stable_key,
                 definition.display_name,
                 None if definition.value_type is TagValueType.NONE else definition.value_type.value,
+                definition.edition,
             )
             for definition in sorted(definitions, key=lambda item: (item.display_name.casefold(), item.stable_key))
         )
-        return FormOptionSet(source, category, _content_revision(choices), choices)
-
-
-def _content_revision(options: tuple[ChoiceOption, ...]) -> int:
-    # Matches `content_revision` for suggestions, so both catalogues publish the same revision.
-    payload = json.dumps(
-        [
-            (option.value, option.label)
-            if option.value_type is None
-            else (option.value, option.label, option.value_type)
-            for option in options
-        ],
-        separators=(",", ":"),
-    ).encode()
-    return int.from_bytes(hashlib.sha256(payload).digest()[:8], "big") or 1
+        return FormOptionSet(source, category, content_revision(choices), choices)
 
 
 def _version_sort_key(value: str) -> tuple[bool, tuple[int, ...]]:

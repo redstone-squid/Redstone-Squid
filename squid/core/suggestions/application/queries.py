@@ -6,6 +6,7 @@ from typing import Protocol
 from uuid import UUID
 
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +21,7 @@ class TagEntry:
     value_type: str | None = None
     """The value a showcase tag takes, such as "numeric"; None when it takes none."""
     authority: str = "official"
+    edition: Edition | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -14,9 +14,9 @@ from mcstatus import JavaServer
 from squid.config import CompatibilityServerPreset
 from squid.core.actors import ActingContext
 from squid.core.builds.domain.compatibility import CompatibilityChoice
+from squid.core.option_revision import content_revision
 from squid.core.submissions.application import FormOptionCatalog, FormOptionSet
 from squid.core.submissions.domain import ChoiceOption
-from squid.core.submissions.infrastructure.options import _content_revision
 from squid.core.suggestions.application import SuggestionService, UnknownSuggestionSourceError
 from squid.core.suggestions.domain import SourceKind
 from squid.core.suggestions.infrastructure.cache import TtlCache
@@ -74,7 +74,7 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
                 else:
                     older.append(version)
             choices = (*latest.values(), *servers, *older)
-            return FormOptionSet(source, category, _content_revision(choices), choices)
+            return FormOptionSet(source, category, content_revision(choices), choices)
         try:
             definition = self._suggestions.registry.resolve(source)
         except UnknownSuggestionSourceError as error:
@@ -87,7 +87,7 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
         result = await self._suggestions.enumerate(
             source, source_context={"category": category}, locale=locale, context=context
         )
-        choices = tuple(ChoiceOption(item.value, item.label, item.value_type) for item in result.items)
+        choices = tuple(ChoiceOption(item.value, item.label, item.value_type, item.edition) for item in result.items)
         # Reuse the suggestion source's revision so both clients can cache the same choices.
         return FormOptionSet(source, category, result.revision or 1, choices)
 

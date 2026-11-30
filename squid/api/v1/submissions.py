@@ -68,6 +68,7 @@ from squid.api.v1.schemas.submissions import (
     SubmissionAttemptResponse,
 )
 from squid.core.actors import ActingContext
+from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import Revision
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError
@@ -444,11 +445,18 @@ async def pinned_form(
     dependencies={"forms": Provide(get_submission_forms, sync_to_thread=False)},
 )
 async def form_options(
-    source: OptionSource, category: Category, request: Request, forms: Forms, caller: SubmissionCaller
+    source: OptionSource,
+    category: Category,
+    request: Request,
+    forms: Forms,
+    caller: SubmissionCaller,
+    version_compatibility: FromQuery[str | None] = None,
 ) -> FormOptionSetResponse:
     """Return one revisioned dynamic option source for a build category."""
     option_set = await forms.options(source, category, locale=locale_for_request(request), context=caller.context())
-    return FormOptionSetResponse.from_domain(option_set)
+    return FormOptionSetResponse.from_domain(
+        option_set.for_editions(BuildEditions.from_compatibility(version_compatibility))
+    )
 
 
 @post(

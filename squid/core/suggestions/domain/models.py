@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from squid.core.actors import Actor, AnonymousActor
+from squid.core.versions.domain import Edition
 
 MAX_QUERY_SUGGESTIONS = 25
 """Maximum results for a bounded query; full catalogue enumeration is exempt."""
@@ -77,6 +78,7 @@ class Suggestion:
 
     value_type: str | None = None
     """What the candidate takes with it when chosen, such as a valued showcase tag's "numeric"."""
+    edition: Edition | None = None
 
 
 @dataclass(frozen=True, slots=True)
