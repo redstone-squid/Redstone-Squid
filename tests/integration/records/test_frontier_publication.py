@@ -113,3 +113,71 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     (announced_gain,) = announced_record.frontier_gains
     assert announced_gain.point.volume == 85
     assert [point.volume for point in announced_gain.displaced] == [90, 120]
+
+
+async def test_frontier_inspection_and_revival_keep_achievement_identity(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    service = RecordComputationService(uow_factory=factory)
+    ctx = ActingContext.direct(AnonymousActor())
+    rebuild = partial(service.rebuild, kinds=(BuildKind.DOOR,), context=ctx)
+    async with build_edit_session(sessions) as session:
+        owner = Account()
+        session.add(owner)
+        await session.flush()
+        door = DoorBuild(
+            submitter_account_id=owner.id,
+            submission_status=BuildStatus.APPROVED,
+            orientation="Door",
+            version_spec="Bedrock",
+            door_width=2,
+            door_height=2,
+            width=10,
+            height=2,
+            depth=2,
+            normal_opening_time=8,
+            completion_at=Instant(datetime(2021, 1, 1, tzinfo=UTC)),
+        )
+        session.add(door)
+        await session.flush()
+        build_id = door.id
+    await rebuild()
+    async with factory() as uow:
+        listed = (await uow.records.list_published_records(page_size=50)).items
+        record_id = next(r.record_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
+        stored = await uow.records.stored_record(record_id)
+    assert stored is not None
+    assert stored.category_key.endswith(":bedrock")
+    async with build_edit_session(sessions) as session:
+        door = await session.get(DoorBuild, build_id)
+        assert door is not None
+        door.width = 9
+    inspection = await service.inspect(stored, context=ctx)
+    assert inspection.published_holder_ids == inspection.computed_holder_ids
+    assert not inspection.matches
+    assert inspection.published_frontier is not None
+    assert inspection.computed_frontier is not None
+    assert inspection.published_frontier.points[0].volume == 40
+    assert inspection.computed_frontier.points[0].volume == 36
+    await rebuild()
+    for status in (BuildStatus.REJECTED, BuildStatus.APPROVED):
+        async with build_edit_session(sessions) as session:
+            door = await session.get(DoorBuild, build_id)
+            assert door is not None
+            door.submission_status = status
+        await rebuild()
+    async with factory() as uow:
+        ledger = await uow.records.list_ledger(record_id)
+    assert [s.retired for s in ledger] == [False, False, True, False]
+    async with sessions() as session:
+        ordered = (
+            await session.scalars(
+                select(DomainEvent).where(DomainEvent.event_type == "record_run.published").order_by(DomainEvent.id)
+            )
+        ).all()
+    assert ordered[-1].payload["baseline"] is False
+    changes = cast(list[dict[str, Any]], ordered[-1].payload["changes"])
+    (returned,) = [change for change in changes if change["record_id"] == record_id]
+    assert returned["frontier_gains"][0]["kind"] == "restored"

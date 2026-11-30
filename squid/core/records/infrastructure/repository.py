@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from itertools import batched, pairwise
@@ -92,6 +92,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind, RecordRunPublished
+from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.records.infrastructure.competition_publications import PostgresDoorCompetitions
@@ -406,11 +407,16 @@ class PostgresRecordRepository:
         if active_revision is None:
             raise ServiceUnavailableError(context={"reason": "record_rules_changed"})
         await _advisory_lock(session, f"record-publish:{batch.kind.value}")
-        baseline = not await session.scalar(
-            select(exists().where(RecordResult.record_id == Record.id, Record.build_kind == batch.kind))
-        )
         frontier_baselined = await session.scalar(
             select(RecordInputGeneration.frontier_baselined).where(RecordInputGeneration.build_kind == batch.kind)
+        )
+        baseline = not frontier_baselined and not await session.scalar(
+            select(
+                exists().where(
+                    Record.build_kind == batch.kind,
+                    or_(Record.retired_at.is_not(None), exists().where(RecordResult.record_id == Record.id)),
+                )
+            )
         )
         run = ComputationRun(
             rules_revision_id=batch.rules_revision_id,
@@ -435,6 +441,20 @@ class PostgresRecordRepository:
         )
         holders = await _holder_snapshots_of(session, tuple(result.id for result in existing.values()))
         members = await _members_of(session, tuple(record_ids))
+        revivals = [
+            record.id
+            for record in records.values()
+            if record.criterion is RecordCriterion.FRONTIER and record.retired_at is not None and record.id in computed
+        ]
+        last_publications: dict[int, FrontierPublication] = {}
+        if revivals:
+            rows = await session.execute(
+                select(RecordLedgerEntry.record_id, RecordLedgerEntry.frontier)
+                .where(RecordLedgerEntry.record_id.in_(revivals), RecordLedgerEntry.frontier.is_not(None))
+                .distinct(RecordLedgerEntry.record_id)
+                .order_by(RecordLedgerEntry.record_id, RecordLedgerEntry.id.desc())
+            )
+            last_publications = {record_id: FRONTIER.validate_python(document) for record_id, document in rows}
 
         now = Instant.now()
         changes: list[RecordChange] = []
@@ -455,6 +475,8 @@ class PostgresRecordRepository:
             previous_members = members.get(record_id, frozenset())
             category = (record.version_id, record.category_key)
             expected = batch.expected is None or category in batch.expected
+            old_frontier = FRONTIER.validate_python(result.frontier) if result is not None and result.frontier else None
+            previous_points = old_frontier.standings if old_frontier else None
             if record_id not in computed:
                 assert result is not None
                 if not expected:
@@ -462,7 +484,7 @@ class PostgresRecordRepository:
                         RecordDriftRow(
                             run_id=run.id,
                             record_id=record_id,
-                            published=_drift_facts(previous, _stored_gaps(result), previous_members),
+                            published=_drift_facts(previous, _stored_gaps(result), previous_members, previous_points),
                             computed={},
                         )
                     )
@@ -512,8 +534,10 @@ class PostgresRecordRepository:
                         RecordDriftRow(
                             run_id=run.id,
                             record_id=record_id,
-                            published=_drift_facts(previous, gaps, previous_members),
-                            computed=_drift_facts(computed_record.resolution.holder_ids, gaps, new_members),
+                            published=_drift_facts(previous, gaps, previous_members, previous_points),
+                            computed=_drift_facts(
+                                computed_record.resolution.holder_ids, gaps, new_members, computed_record.frontier
+                            ),
                         )
                     )
                 continue
@@ -525,9 +549,12 @@ class PostgresRecordRepository:
                         record_id=record_id,
                         published={}
                         if result is None
-                        else _drift_facts(previous, _stored_gaps(result), previous_members),
+                        else _drift_facts(previous, _stored_gaps(result), previous_members, previous_points),
                         computed=_drift_facts(
-                            computed_record.resolution.holder_ids, computed_record.resolution.gaps, new_members
+                            computed_record.resolution.holder_ids,
+                            computed_record.resolution.gaps,
+                            new_members,
+                            computed_record.frontier,
                         ),
                     )
                 )
@@ -535,7 +562,6 @@ class PostgresRecordRepository:
             # A new result always enters the ledger, since it ends a retirement or a gap in coverage.
             enters_ledger = result is None
             frontier = FrontierPublication.from_record(computed_record)
-            old_frontier = FRONTIER.validate_python(result.frontier) if result is not None and result.frontier else None
             if result is None:
                 result = RecordResult(
                     record_id=record_id, run_id=run.id, definition_id=definition.id, fingerprint=fingerprint
@@ -556,10 +582,13 @@ class PostgresRecordRepository:
                 ledger_frontier = frontier.ledger()
                 enters_ledger |= old_frontier is None or old_frontier.ledger() != ledger_frontier
                 if frontier_baselined:
+                    previous_entrants = old_frontier or last_publications.get(record_id)
                     frontier_gains = FrontierGain.compare(
                         old_frontier.standings.points if old_frontier else (),
                         frontier.standings.points,
-                        ((e.build_id, e.volume, e.timings) for e in old_frontier.entrants) if old_frontier else (),
+                        ((e.build_id, e.volume, e.timings) for e in previous_entrants.entrants)
+                        if previous_entrants
+                        else (),
                     )
                     if frontier_gains:
                         changes.append(
@@ -963,6 +992,9 @@ class PostgresRecordRepository:
             holder_build_ids=holders.get(result.id, ()) if result is not None else (),
             gaps=_stored_gaps(result) if result is not None else (),
             member_build_ids=tuple(sorted(members.get(record_id, ()))),
+            frontier=FRONTIER.validate_python(result.frontier).standings
+            if result is not None and result.frontier
+            else None,
         )
 
     async def list_published_records(
@@ -2080,9 +2112,15 @@ async def _members_of(session: AsyncSession, record_ids: Sequence[int]) -> dict[
     return {record_id: frozenset(build_ids) for record_id, build_ids in members.items()}
 
 
-def _drift_facts(holder_ids: Sequence[int], gaps: Sequence[CandidateGap], members: frozenset[int]) -> dict[str, object]:
+def _drift_facts(
+    holder_ids: Sequence[int],
+    gaps: Sequence[CandidateGap],
+    members: frozenset[int],
+    frontier: FrontierResolution | None = None,
+) -> dict[str, object]:
     return {
         "holder_build_ids": list(holder_ids),
         "gaps": [{"build_id": gap.build_id, "field": gap.field.value} for gap in gaps],
         "member_build_ids": sorted(members),
+        **({"frontier_points": [asdict(point) for point in frontier.points]} if frontier else {}),
     }

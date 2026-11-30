@@ -34,6 +34,7 @@ from squid.core.records.application.models import (
 )
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.unit_of_work import UnitOfWork
 from squid.core.versions.domain import Edition
 
@@ -69,6 +70,7 @@ class StoredRecord:
     holder_build_ids: tuple[int, ...]
     gaps: tuple[CandidateGap, ...]
     member_build_ids: tuple[int, ...]
+    frontier: FrontierResolution | None = None
 
 
 class RecordCandidateRepository(Protocol):
