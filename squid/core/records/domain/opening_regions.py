@@ -1,6 +1,7 @@
 """Winning regions in integer opening coordinates. Bounds are inclusive."""
 
 from collections.abc import Iterator
+from math import prod
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict
@@ -32,13 +33,13 @@ class OpeningGrid(BaseModel):
     origin: Opening
     steps: tuple[OpeningStep, ...] = ()
 
-    def indices(self, opening: Opening) -> tuple[int, ...] | None:
+    def indices(self, opening: Opening, *, bounded: bool = True) -> tuple[int, ...] | None:
         remaining = [value - origin for value, origin in zip(opening, self.origin, strict=True)]
         indices: list[int] = []
         for step in self.steps:
             pivot = next(i for i, delta in enumerate(step.delta) if delta)
             index, remainder = divmod(remaining[pivot], step.delta[pivot])
-            if remainder or index < 0 or (step.last is not None and index > step.last):
+            if remainder or (bounded and (index < 0 or (step.last is not None and index > step.last))):
                 return None
             for i, delta in enumerate(step.delta):
                 remaining[i] -= index * delta
@@ -72,19 +73,41 @@ class OpeningGrid(BaseModel):
             grid = grid.slice(0, index, index)
 
 
+class OpeningCondition(BaseModel):
+    """Sign of an integer polynomial in opening width, height, and depth."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    terms: tuple[tuple[Opening, int], ...]
+    sign: Literal[-1, 0, 1]
+
+    def contains(self, opening: Opening) -> bool:
+        value = sum(
+            coefficient * prod(axis**power for axis, power in zip(opening, powers, strict=True))
+            for powers, coefficient in self.terms
+        )
+        return (value > 0) - (value < 0) == self.sign
+
+
 class DoorWinningRegion(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     domain: OpeningGrid
     resolution: RecordResolution
     configurations: tuple[tuple[int, int | None], ...]
+    excluded_lines: tuple[OpeningGrid, ...] = ()
+    conditions: tuple[OpeningCondition, ...] = ()
 
     @property
     def holder_ids(self) -> tuple[int, ...]:
         return self.resolution.holder_ids
 
     def contains(self, opening: Opening) -> bool:
-        return self.domain.contains(opening)
+        return (
+            self.domain.contains(opening)
+            and not any(line.contains(opening) for line in self.excluded_lines)
+            and all(condition.contains(opening) for condition in self.conditions)
+        )
 
 
 class DoorRegionResult(BaseModel):

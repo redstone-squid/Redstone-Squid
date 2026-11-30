@@ -1,0 +1,107 @@
+"""Regional publications must agree with exact records throughout their coverage."""
+
+from dataclasses import replace
+from itertools import product
+
+import pytest
+
+from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
+from squid.core.records.application.door_regions import DoorRegionResult, analyze_door_regions
+from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
+from squid.core.records.application.models import CandidateBuild
+from squid.core.records.domain.opening_regions import Opening
+from squid.core.records.domain.regions import RegionAnalysisStatus
+from tests.unit.records.application.test_live import NOW, fixed
+
+
+def family(
+    id: int,
+    names: tuple[str, ...],
+    axes: tuple[str, str, str],
+    volume: str,
+    *,
+    maximum: int | None = None,
+    minimum: int = 1,
+    domain: str | None = None,
+) -> CandidateBuild:
+    return replace(
+        fixed(id),
+        expansion=DoorExpansion(
+            parameters=tuple(
+                ExpansionParameter(
+                    name=name,
+                    minimum=minimum,
+                    maximum=maximum,
+                    maximum_kind="finite" if maximum is not None else "unbounded",
+                    initial_steps=(),
+                    repeating_steps=(1,),
+                )
+                for name in names
+            ),
+            branches=(
+                ExpansionBranch(
+                    opening_width=axes[0], opening_height=axes[1], opening_depth=axes[2], volume=volume, domain=domain
+                ),
+            ),
+        ),
+    )
+
+
+def compare(sources: tuple[CandidateBuild, ...], openings: list[Opening]) -> DoorRegionResult:
+    result = analyze_door_regions(sources)
+    assert result.status is RegionAnalysisStatus.EXACT, result.diagnostic
+    assert DoorRegionResult.model_validate_json(result.model_dump_json()) == result
+    for opening in openings:
+        exact = evaluate_door_record(
+            DoorRecordLookup(opening=opening),
+            tuple(s for s in sources if s.expansion is not None or s.door_opening == opening),
+            evaluated_at=NOW,
+        )
+        pieces = [r for r in result.regions if r.contains(opening)]
+        if not exact.resolution:
+            assert pieces == []
+            continue
+        assert len(pieces) == 1, opening
+        assert pieces[0].resolution == exact.resolution, opening
+        assert pieces[0].configurations == tuple(
+            (exact.configurations[i].build_id, exact.configurations[i].branch_index)
+            for i in exact.holder_configuration_ids
+        )
+    return result
+
+
+@pytest.mark.parametrize("maximum", [20, None])
+def test_coupled_diagonal_interrupted_by_a_fixed_door(maximum: int | None) -> None:
+    diagonal = family(1, ("n",), ("n", "n", "2"), "10n", minimum=3, maximum=maximum)
+    exception = replace(fixed(2, volume=1), door_opening=(8, 8, 2))
+    result = compare((diagonal, exception), [(n, n, 2) for n in range(1, 24)] + [(8, 9, 2), (8, 8, 1)])
+    assert len(result.regions) == 3
+
+
+@pytest.mark.parametrize("maximum", [5, None])
+def test_independent_xyz_with_a_curved_boundary_ties_and_point_exception(maximum: int | None) -> None:
+    xyz = ("x", "y", "z")
+    a = family(1, xyz, xyz, "x*y+1", maximum=maximum)
+    b = family(2, xyz, xyz, "z+1", maximum=maximum)
+    fixed_door = replace(fixed(3, volume=1), door_opening=(2, 2, 4))
+    result = compare((a, b, fixed_door), list(product(range(1, 7), range(1, 7), range(1, 7))))
+    if maximum is None:
+        assert any(r.conditions for r in result.regions)
+
+
+def test_unbounded_independent_grids_with_shifted_bounds_and_domain_predicate() -> None:
+    xyz = ("x", "y", "z")
+    a = family(1, xyz, xyz, "x+3")
+    b = family(2, xyz, xyz, "2x", minimum=2, domain="z >= 3")
+    compare((a, b), [*product(range(1, 6), range(1, 6), range(1, 6)), (100000, 3000, 9000)])
+
+
+def test_unbounded_plane_with_a_diagonal_competitor() -> None:
+    plane = family(1, ("x", "y"), ("x", "y", "2"), "50")
+    diagonal = family(2, ("n",), ("n", "n", "2"), "5n")
+    compare((plane, diagonal), [(x, y, 2) for x, y in product(range(1, 14), repeat=2)])
+
+
+def test_unsupported_mapping_cannot_publish_an_empty_result() -> None:
+    build = family(1, ("x", "y", "z"), ("x", "y", "x"), "x+y+z", maximum=2)
+    assert analyze_door_regions([build]).status is RegionAnalysisStatus.UNSUPPORTED
