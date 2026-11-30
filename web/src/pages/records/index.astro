@@ -21,6 +21,7 @@ if (filled.size !== Astro.url.searchParams.size) {
 const state = readRecordsState(Astro.url.searchParams);
 const address = readPageAddress(Astro.url.searchParams);
 const filters = {
+  edition: "Java" as const,
   version_scope: state.scope,
   build_kind: [state.kind],
   criterion: state.criteria.length > 0 ? state.criteria : undefined,

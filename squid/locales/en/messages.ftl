@@ -5809,7 +5809,7 @@ records-gaps-purpose = Missing values could change who holds these records. Add 
 records-lookup-queued = Saved the category and queued { $count } records.
 
 # squid/bot/catalogue/records.py:239
-records-maintenance-purpose = Recalculate records after fixing builds or record rules. Current-version records follow the latest catalogued Java release.
+records-maintenance-purpose = Recalculate records after fixing builds or record rules. Current-version records follow the latest catalogued release for each edition.
 
 # squid/bot/catalogue/records.py:217
 records-maintenance-tools = Recompute

@@ -18522,6 +18522,25 @@
             "allowReserved": false
           },
           {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "version_scope",
             "in": "query",
             "schema": {
@@ -19126,6 +19145,25 @@
             "allowReserved": false
           },
           {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "version_scope",
             "in": "query",
             "schema": {
@@ -19585,6 +19623,25 @@
             "allowReserved": false
           },
           {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "build_kind",
             "in": "query",
             "schema": {
@@ -19997,6 +20054,25 @@
               "$ref": "#/components/schemas/VersionScope"
             },
             "description": "The version population in which builds compete.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -40608,6 +40684,14 @@
       },
       "DoorRangeQuery": {
         "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ],
+            "default": "Java"
+          },
           "orientation": {
             "type": "string",
             "enum": [

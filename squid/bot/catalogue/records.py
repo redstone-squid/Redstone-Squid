@@ -238,7 +238,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             sl.note(
                 tr(
                     t"records-maintenance-purpose = Recalculate records after fixing builds or record rules. "
-                    t"Current-version records follow the latest catalogued Java release."
+                    t"Current-version records follow the latest catalogued release for each edition."
                 )
             ),
             sl.action_controls(

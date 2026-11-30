@@ -1060,6 +1060,7 @@ export type DoorRangeAnalysis = {
  * DoorRangeQuery
  */
 export type DoorRangeQuery = {
+    edition?: 'Java' | 'Bedrock';
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
     type_ids?: Array<number>;
     restriction_ids?: Array<number>;
@@ -10515,6 +10516,7 @@ export type RecordsExportData = {
         door_shape?: OpeningShape | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
+        edition?: 'Java' | 'Bedrock' | null;
         version_scope?: Array<VersionScope> | null;
         status?: Array<RecordStatus> | null;
         tag_id?: Array<number> | null;
@@ -10640,6 +10642,7 @@ export type RecordsListData = {
         door_shape?: OpeningShape | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
+        edition?: 'Java' | 'Bedrock' | null;
         version_scope?: Array<VersionScope> | null;
         status?: Array<RecordStatus> | null;
         tag_id?: Array<number> | null;
@@ -10718,6 +10721,7 @@ export type RecordsCategoriesData = {
          * The version population in which builds compete.
          */
         version_scope?: VersionScope;
+        edition?: 'Java' | 'Bedrock' | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         tag_slug?: Array<string> | null;
@@ -10788,6 +10792,7 @@ export type RecordsChangesData = {
          * The version population in which builds compete.
          */
         version_scope?: VersionScope;
+        edition?: 'Java' | 'Bedrock' | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         tag_slug?: Array<string> | null;

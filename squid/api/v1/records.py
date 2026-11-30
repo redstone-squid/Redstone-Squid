@@ -59,6 +59,7 @@ from squid.core.records.application.range_ports import RangeListFilters
 from squid.core.records.application.range_snapshots import RangePublication, RangeRegistration
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.errors import RecordNotFoundError
+from squid.core.versions.domain import Edition
 
 
 @dataclass
@@ -76,6 +77,7 @@ def record_filters(
     door_opening: DoorOpeningFilter,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
+    edition: FromQuery[Edition | None] = None,
     version_scope: FromQuery[list[VersionScope] | None] = None,
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
@@ -88,6 +90,7 @@ def record_filters(
         tuple(dict.fromkeys(criterion or ())),
         tuple(dict.fromkeys(version_scope or ())),
         tuple(dict.fromkeys(status or ())),
+        edition=edition,
         tag_ids=tuple(dict.fromkeys(tag_id or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
         door_opening=door_opening,
@@ -110,6 +113,7 @@ async def export_records(
     door_opening: DoorOpening,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
+    edition: FromQuery[Edition | None] = None,
     version_scope: FromQuery[list[VersionScope] | None] = None,
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
@@ -123,7 +127,16 @@ async def export_records(
     download = await services.catalogue_exports.records(
         file_format,
         filters=record_filters(
-            door_opening, build_kind, criterion, version_scope, status, tag_id, tag_slug, door_orientation, exact_tags
+            door_opening,
+            build_kind,
+            criterion,
+            edition,
+            version_scope,
+            status,
+            tag_id,
+            tag_slug,
+            door_orientation,
+            exact_tags,
         ),
         sort=sort,
         context=caller.context(),
@@ -169,6 +182,7 @@ async def list_records(
     door_opening: DoorOpening,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
+    edition: FromQuery[Edition | None] = None,
     version_scope: FromQuery[list[VersionScope] | None] = None,
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
@@ -192,7 +206,16 @@ async def list_records(
         selector=resolve_selector(offset=offset, cursor=cursor),
         sort=sort,
         filters=record_filters(
-            door_opening, build_kind, criterion, version_scope, status, tag_id, tag_slug, door_orientation, exact_tags
+            door_opening,
+            build_kind,
+            criterion,
+            edition,
+            version_scope,
+            status,
+            tag_id,
+            tag_slug,
+            door_orientation,
+            exact_tags,
         ),
         page_size=page_size,
         context=caller.context(),
@@ -214,6 +237,7 @@ async def list_record_categories(
     caller: CurrentCaller,
     door_opening: DoorOpening,
     version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
+    edition: FromQuery[Edition | None] = None,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
@@ -230,6 +254,7 @@ async def list_record_categories(
     filter, so a client can offer the alternatives.
     """
     filters = RecordListFilters(
+        edition=edition,
         build_kinds=tuple(dict.fromkeys(build_kind or ())),
         criteria=tuple(dict.fromkeys(criterion or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
@@ -262,6 +287,7 @@ async def list_holder_changes(
     caller: CurrentCaller,
     door_opening: DoorOpening,
     version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
+    edition: FromQuery[Edition | None] = None,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
@@ -277,6 +303,7 @@ async def list_holder_changes(
     summaries but keep their IDs.
     """
     filters = RecordListFilters(
+        edition=edition,
         build_kinds=tuple(dict.fromkeys(build_kind or ())),
         criteria=tuple(dict.fromkeys(criterion or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
