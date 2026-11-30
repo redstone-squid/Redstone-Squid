@@ -1,6 +1,8 @@
 """Keep the published chronology of door competitions across openings."""
 
 import sqlalchemy as sa
+from alembic_utils.pg_trigger import PGTrigger
+
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -8,6 +10,16 @@ revision = "561f836eaf13"
 down_revision = "b48d7e02c3af"
 branch_labels = None
 depends_on = None
+
+
+_IMMUTABLE = (
+    """CREATE TRIGGER door_competition_attempts_immutable
+    BEFORE UPDATE OR DELETE OR TRUNCATE ON public.door_competition_attempts
+    FOR EACH STATEMENT EXECUTE FUNCTION public.reject_title_ledger_mutation();""",
+    """CREATE TRIGGER door_competition_snapshots_immutable
+    BEFORE UPDATE OR DELETE OR TRUNCATE ON public.door_competition_snapshots
+    FOR EACH STATEMENT EXECUTE FUNCTION public.reject_title_ledger_mutation();""",
+)
 
 
 def upgrade() -> None:
@@ -72,6 +84,9 @@ def upgrade() -> None:
         comment="Immutable regional result or failure for one competition in a computation run.",
     )
 
+    for trigger in _IMMUTABLE:
+        op.create_entity(PGTrigger.from_sql(trigger))
+
     op.execute("""
         INSERT INTO public.record_recompute_queue (scope_key, build_kind, target, reasons)
         SELECT 'door', 'door', 'kind', '["door_competitions"]'::jsonb
@@ -82,6 +97,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    for trigger in _IMMUTABLE:
+        op.drop_entity(PGTrigger.from_sql(trigger))
     op.drop_table("door_competition_attempts")
     op.drop_table("door_competition_snapshots")
     op.drop_table("door_record_competitions")

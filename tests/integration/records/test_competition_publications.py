@@ -4,7 +4,9 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 
-from sqlalchemy import func, select
+import pytest
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.pagination import FIRST_PAGE
@@ -65,3 +67,7 @@ async def test_publication_is_atomic_immutable_and_recovers_from_failures(
     async with migrated_session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(DoorCompetitionSnapshot)) == 1
         assert await session.scalar(select(func.count()).select_from(DoorCompetitionAttempt)) == 5
+        for table in (DoorCompetitionAttempt, DoorCompetitionSnapshot):
+            with pytest.raises(DBAPIError, match="append-only"):
+                async with session.begin_nested():
+                    await session.execute(delete(table))
