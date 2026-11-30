@@ -370,7 +370,7 @@ class RecordComputationService:
         for criterion in _base_titles(kind):
             evidence = None
             query = door_category_lookup(category.identity, criterion=criterion, version_id=version_id)
-            if families and query is not None:
+            if query is not None:
                 evaluation = (
                     evaluate_door_record(query, sources, evaluated_at=snapshot.captured_at)
                     if evaluation is None
@@ -379,14 +379,15 @@ class RecordComputationService:
                     )
                 )
                 resolution = evaluation.resolution
-                evidence = DoorRecordEvidence(
-                    evaluation=evaluation,
-                    sources=tuple(
-                        DoorExpansionSource(build_id=s.candidate.build_id, expansion=s.expansion)
-                        for s in families
-                        if s.expansion is not None
-                    ),
-                )
+                if families:
+                    evidence = DoorRecordEvidence(
+                        evaluation=evaluation,
+                        sources=tuple(
+                            DoorExpansionSource(build_id=s.candidate.build_id, expansion=s.expansion)
+                            for s in families
+                            if s.expansion is not None
+                        ),
+                    )
             else:
                 resolution = _resolve_record(criterion, kind, category.candidates)
             if not resolution and not include_empty:

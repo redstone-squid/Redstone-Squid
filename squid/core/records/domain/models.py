@@ -201,6 +201,11 @@ class RecordResolution:
         """
         holders = tuple(sorted({build_of(id) for id in self.holder_ids}))
         gaps = dict.fromkeys(CandidateGap(build_of(gap.build_id), gap.field) for gap in self.gaps)
+        # With one configuration per build this is only an ID translation.
+        # Keep the same ties and missing comparisons as ordinary fixed records.
+        ids = {*self.holder_ids, *self.tied_ids, *(gap.build_id for gap in self.gaps)}
+        if len({build_of(id) for id in ids}) == len(ids):
+            return type(self)(holders, tuple(sorted(build_of(id) for id in self.tied_ids)), tuple(gaps))
         if len(holders) == 1:
             gaps = {gap: None for gap in gaps if gap.build_id != holders[0]}
         excluded = {*holders, *(gap.build_id for gap in gaps)}

@@ -3,11 +3,14 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import Mock
 
+from squid.core.records.application.competition_publications import DoorCompetition
+from squid.core.records.application.door_queries import DoorPointQuery, DoorPointResult
 from squid.core.records.application.models import CandidateBuild, CandidateTag
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
-from squid.core.records.domain.models import RecordTagRole
+from squid.core.records.domain.models import DOOR_TIMING_METHODS, RecordTagRole, TimingVariant
+from squid.core.records.domain.resolution import resolve_record
 
 
 def test_captured_inputs_preserve_tag_types_and_compute_deterministically() -> None:
@@ -101,3 +104,42 @@ def test_dual_edition_record_uses_only_its_editions_predicates() -> None:
     assert java.door.types == ("Regular",)
     assert bedrock.restrictions == ()
     assert bedrock.types == (pattern,)
+
+
+def test_fixed_publication_preserves_the_existing_rank_for_every_door_criterion() -> None:
+    # A missing secondary timing on both builds can decide a later comparison.
+    # Both the winner and the other build keep their original gap entries.
+    opening = (5, 7, 2)
+    candidates = tuple(
+        CandidateBuild(
+            BuildKind.DOOR,
+            Candidate(
+                id,
+                datetime(2026, 1, id, tzinfo=UTC),
+                20,
+                (TimingVariant((5, None, id, None, None, None)),),
+            ),
+            frozenset(),
+            (),
+            (),
+            door=DoorCategory((), (), "5x7x2", ("Regular",), "Door"),
+            door_opening=opening,
+        )
+        for id in (1, 2)
+    )
+    snapshot = RecordSnapshot(
+        rules_revision_id=1,
+        kind=BuildKind.DOOR,
+        version_ids=(None,),
+        sources=candidates,
+        requested=(),
+        captured_at=datetime.now(UTC),
+        full=True,
+    )
+    batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot)
+    assert {r.criterion for r in batch.records} == set(RecordCriterion)
+    for record in batch.records:
+        expected = resolve_record(record.criterion, [s.candidate for s in candidates], DOOR_TIMING_METHODS)
+        assert record.resolution == expected
+        point = DoorPointQuery(opening=opening, competition=DoorCompetition(criterion=record.criterion))
+        assert DoorPointResult.evaluate(point, None, candidates, snapshot.captured_at).evaluation.resolution == expected
