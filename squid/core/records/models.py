@@ -1,6 +1,5 @@
 """Persist records and their results under rules revisions.
 
-A RecordCriterion is first, fastest, smallest, fastest smallest, or smallest fastest.
 Record combines a criterion, build kind, version scope, and record category
 into a stable public identity. RecordDefinition stores its wording under one
 RulesRevision, identified by the rules document hash and calculator/formatter
@@ -211,7 +210,7 @@ class Record(Base, kw_only=True):
     __table_args__ = (
         Index("record_titles_category_idx", "build_kind", "base_title", "category_key"),
         CheckConstraint(
-            "base_title IN ('first', 'fastest', 'smallest', 'fastest_smallest', 'smallest_fastest')",
+            "base_title IN ('first', 'fastest', 'smallest', 'fastest_smallest', 'smallest_fastest', 'frontier')",
             name="record_titles_base_title_check",
         ),
         CheckConstraint(
@@ -255,6 +254,8 @@ class Record(Base, kw_only=True):
     retired_at: Mapped[Instant | None] = mapped_column(
         InstantUTC(), default=None, comment="When the record last lost its competitors; null while it has a result."
     )
+
+    frontier_history: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB(none_as_null=True), default=None)
 
     @classmethod
     def door_orientation_in(cls, orientations: Sequence[str]) -> ColumnElement[bool]:
@@ -323,6 +324,7 @@ class RecordInputGeneration(Base, kw_only=True):
     )
 
     build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind), primary_key=True)
+    frontier_baselined: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     generation: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1, server_default=text("1"))
 
 
@@ -370,6 +372,7 @@ class RecordResult(Base, kw_only=True):
         Index("title_results_run_idx", "run_id"),
     )
 
+    frontier: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     record_id: Mapped[int] = mapped_column(
         "title_id",
@@ -561,6 +564,7 @@ class RecordLedgerEntry(Base, kw_only=True):
         CheckConstraint("NOT retired OR holders = '[]'::jsonb", name="title_ledger_retired_holders_check"),
     )
 
+    frontier: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     record_id: Mapped[int] = mapped_column(
         "title_id",
