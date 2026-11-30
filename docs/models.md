@@ -96,7 +96,7 @@ appropriate edition. It only fills builds with a reliable submission time, a kno
 Discord, Paper, or Fabric submission counts as Java for this inference.
 
 A `Record` combines a criterion, build kind, version scope, and record category. The criteria are First,
-Fastest, Smallest, Fastest Smallest, and Smallest Fastest. Its integer `record_id` survives recomputation and rules
+Fastest, Smallest, Fastest Smallest, Smallest Fastest, and Speed-Size Frontier. Its integer `record_id` survives recomputation and rules
 changes. All-time records include every qualifying version. Up-to-date records are scoped to a Minecraft version.
 
 A `RecordDefinition` stores the record name and tags under a `RulesRevision`. A `ComputationRun` produces
@@ -111,5 +111,6 @@ At each concrete door opening or extender length, the Speed-Size Frontier record
 each volume budget. Each improvement adds a point. Branches of an expandable family compete only at openings
 they support, and distinct branches can earn different points. Completion evidence assigns credit within a
 point. A later exact match is tied. The result retains measured competitors so publication can distinguish
-an improved performance from one promoted after a withdrawal. The first full frontier publication for each
-build kind seeds follower notifications silently.
+an improved performance from one promoted after a withdrawal. The migration queues the initial rebuild for existing catalogues.
+The first full publication seeds each build kind silently. Once frontier records exist, reverting the migration
+requires restoring the pre-migration database or explicitly archiving those records and their ledger.

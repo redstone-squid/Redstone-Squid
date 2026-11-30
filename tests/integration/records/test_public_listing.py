@@ -179,7 +179,13 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert all("2x2" in sibling.catalogue_name.formal.first_line for sibling in siblings)
         appeared = await records.list_holder_changes(filters=all_time, limit=5)
         assert appeared
-        assert {change.kind for change in appeared} == {RecordHolderChangeKind.NEW}
+        for change in appeared:
+            expected = (
+                RecordHolderChangeKind.JOINED_FRONTIER
+                if change.criterion is RecordCriterion.FRONTIER
+                else RecordHolderChangeKind.NEW
+            )
+            assert change.kind is expected
         assert all(change.previous_holder_build_ids == () for change in appeared)
 
     async with build_edit_session(sessions) as session:
