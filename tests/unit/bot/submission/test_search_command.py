@@ -22,7 +22,7 @@ from squid.core.errors import ValidationError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application import RecordService
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchPage
@@ -362,7 +362,6 @@ def grouped_build() -> BuildSearchHit:
                 42,
                 "2x2 Seamless Door",
                 RecordCriterion.SMALLEST,
-                VersionScope.ALL_TIME,
                 holder_build_ids=(42, 57),
                 metrics={"volume": RecordMetric.render(48, MetricUnit.BLOCKS)},
                 evidence=SearchEvidence(
@@ -378,7 +377,6 @@ def grouped_build() -> BuildSearchHit:
                 42,
                 "2x2 Seamless Door",
                 RecordCriterion.FASTEST,
-                VersionScope.ALL_TIME,
                 holder_build_ids=(42,),
                 metrics={"opening_time": RecordMetric.render(4, MetricUnit.GAME_TICKS)},
             ),

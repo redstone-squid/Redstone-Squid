@@ -192,7 +192,6 @@ const records = [
     },
     criterion: "fastest_smallest",
     build_kind: "door",
-    version_scope: "all_time",
     category_key: "door:door|5x5|t[]|Door:r[]:p[]",
     status: "resolved",
     holder_build_ids: [1],
@@ -215,7 +214,8 @@ const records = [
     catalogue_name: fixtureName("Smallest piston extender", null),
     criterion: "smallest",
     build_kind: "extender",
-    version_scope: "up_to_date",
+    release: "Java 1.21.7",
+    version_id: 7,
     category_key: "extender:extender|Upward|3|t[]:r[]:p[]",
     status: "resolved",
     holder_build_ids: [3],
@@ -902,6 +902,12 @@ async function routeRequest(request: Request): Promise<Response> {
 
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
+  if (url.pathname === "/v1/records/versions")
+    return json([
+      { key: "up_to_date", version_id: 7, release: "Java 1.21.7" },
+      { key: "example-server", version_id: 6, release: "Java 1.21.6" },
+      { key: "6", version_id: 6, release: "Java 1.21.6" },
+    ]);
   if (url.pathname === "/v1/records/changes") return json(holderChanges(url));
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
     return json(recordDetail satisfies RecordView);
@@ -959,7 +965,8 @@ async function routeRequest(request: Request): Promise<Response> {
             catalogue_name: records[0].catalogue_name,
             build_id: 1,
             criterion: records[0].criterion,
-            version_scope: records[0].version_scope,
+            release: null,
+            version_id: null,
             metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
           },
         },

@@ -47,7 +47,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.models import PublishedRecordResult
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService
 from squid.core.search.application.completion import render_value
@@ -438,7 +438,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._mode = "records" if initial_records and records is not None else "builds"
         self._query = self._record_search.query if self._mode == "records" else self._build_search.query
         self._records = (
-            {version: record_browser(records, self._open_holder, version_scope=version) for version in VersionScope}
+            {
+                version: record_browser(records, self._open_holder, version_scope=version)
+                for version in RecordVersionShortcut
+            }
             if records is not None
             else {}
         )
@@ -658,8 +661,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         expression = self._query.parsed.expression
         version = (
             expression.value
-            if isinstance(expression, FieldExpression) and isinstance(expression.value, VersionScope)
-            else VersionScope.ALL_TIME
+            if isinstance(expression, FieldExpression) and isinstance(expression.value, RecordVersionShortcut)
+            else RecordVersionShortcut.ALL_TIME
         )
         return self._records.get(version)
 
@@ -947,7 +950,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _toggle_record_category(self, category: RecordCriterion | None, _event: sl.PressEvent) -> None:
         await self._apply_record_filter(self._query.toggle_record_title(self._search_parser, category))
 
-    async def _select_record_version(self, version: VersionScope, _event: sl.PressEvent) -> None:
+    async def _select_record_version(self, version: RecordVersionShortcut, _event: sl.PressEvent) -> None:
         await self._apply_record_filter(self._query.select_record_version(self._search_parser, version))
 
     async def _apply_record_filter(self, query: CatalogueQuery | None) -> None:
@@ -986,7 +989,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             and not sort
             and query.source is None
             and isinstance(expression, FieldExpression)
-            and isinstance(expression.value, VersionScope)
+            and isinstance(expression.value, RecordVersionShortcut)
             and expression.value in self._records
         ):
             self._results = None

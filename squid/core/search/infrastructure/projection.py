@@ -115,13 +115,14 @@ class RecordProjectionSource:
     gap_reasons: dict[str, object]
     criterion: str
     build_kind: str
-    version_scope: str
     category_key: str
     catalogue_name: CatalogueName
     title_parts: list[StoredTitleTerm] | None = None
     category_values: tuple[FieldValue, ...] = ()
     former_holder_ids: tuple[int, ...] = ()
     tied_build_ids: tuple[int, ...] = ()
+    version_id: int | None = None
+    release: str | None = None
 
     @property
     def retired(self) -> bool:
@@ -603,13 +604,14 @@ class SearchProjectionLoader:
                 gap_reasons=result.gap_reasons if result is not None else {},
                 criterion=definition.criterion,
                 build_kind=definition.build_kind,
-                version_scope=definition.version_scope,
                 category_key=definition.category_key,
                 catalogue_name=definition.source_name,
                 title_parts=definition.title_parts,
                 category_values=await self._record_category_values(definition.category_key),
                 former_holder_ids=former,
                 tied_build_ids=tied,
+                version_id=definition.version_id,
+                release=definition.record.version.name if definition.record.version else None,
             ),
             holders,
         )
@@ -845,7 +847,8 @@ def build_record_projection(
             "inline_name": source.catalogue_name.inline,
             "base_title": source.criterion,
             "build_kind": source.build_kind,
-            "version_scope": source.version_scope,
+            "version_id": source.version_id,
+            "release": source.release,
             "category_key": source.category_key,
             "holder_build_ids": holder_ids,
             "build_title": first_holder.title if first_holder is not None else source.catalogue_name.formal.first_line,
@@ -872,7 +875,8 @@ def build_record_projection(
             FieldValue("base_title", source.criterion),
             FieldValue("record_state", state),
             FieldValue("kind", source.build_kind),
-            FieldValue("version_scope", source.version_scope),
+            *((FieldValue("version_scope", "all_time"),) if source.version_id is None else ()),
+            FieldValue("record_version", str(source.version_id) if source.version_id is not None else "all_time"),
             *source.category_values,
             *(FieldValue("creator", name) for name in dict.fromkeys(n for holder in holders for n in holder.creators)),
             *(

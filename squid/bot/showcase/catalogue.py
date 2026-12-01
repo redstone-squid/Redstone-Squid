@@ -11,7 +11,7 @@ from squid.bot.ui import tr
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.catalogue.domain import FormalHeading
-from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain.models import BuildKind, RecordCriterion
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -24,7 +24,6 @@ class CataloguePreview(sd.Screen):
         published = record_standings(
             heading,
             RecordCriterion.SMALLEST,
-            VersionScope.ALL_TIME,
             holders,
             self._open_holder,
             build_kind=BuildKind.DOOR,
@@ -32,7 +31,6 @@ class CataloguePreview(sd.Screen):
         search = record_standings(
             heading,
             RecordCriterion.SMALLEST,
-            VersionScope.ALL_TIME,
             holders,
             self._open_holder,
             render_line=lambda line: (

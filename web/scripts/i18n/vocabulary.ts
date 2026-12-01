@@ -10,7 +10,7 @@ export type Vocabulary = Record<string, Record<string, Record<string, string>>>;
 const VALUE_TYPES: Record<string, string | null> = {
   record_criterion: "RecordCriterion",
   build_kind: "BuildKind",
-  version_scope: "VersionScope",
+  version_scope: "RecordVersionShortcut",
   opening_shape: "OpeningShape",
   build_status: "BuildStatusFilter",
   record_fact: "RecordFact",

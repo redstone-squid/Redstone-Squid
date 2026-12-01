@@ -107,7 +107,7 @@ function previewed(
     category_key: title,
     catalogue_name: { formal: { first_line: title, second_line: null }, inline: title },
     criterion: "fastest",
-    scope: "all_time",
+    release: null,
     version_id: null,
     outcome,
     missing: [],
@@ -156,7 +156,7 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
             },
           ],
         }),
-        previewed(m.storySmallestIris(), "shares", { scope: "up_to_date" }),
+        previewed(m.storySmallestIris(), "shares", { version_id: 7, release: "Java 1.21.7" }),
         previewed(m.storySlimExtender(), "ties_later"),
         previewed(m.storyCopperBolt55(), "loses", {
           current_holders: [

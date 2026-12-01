@@ -378,7 +378,15 @@ class RecordSubscriptionFilter:
             )
         _validate_values(self.build_kinds, _BUILD_KINDS, "build kind")
         _validate_values(self.criteria, _RECORD_CRITERIA, "record criterion")
-        _validate_values(self.version_scopes, _VERSION_SCOPES, "version scope")
+        invalid_versions = sorted(
+            key
+            for key in self.version_scopes
+            if re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", key) is None
+            and not (re.fullmatch(r"[0-9]{1,5}", key) and 0 < int(key) <= 32767)
+        )
+        if invalid_versions:
+            name, value = "record version", invalid_versions[0]
+            raise ValidationError(md_tr(t"notifications-domain-unsupported = unsupported {name}: {value}"))
         if invalid := sorted(size for size in self.door_sizes if not re.fullmatch(DOOR_SIZE_PATTERN, size)):
             name, value = "door size", invalid[0]
             raise ValidationError(md_tr(t"notifications-domain-unsupported = unsupported {name}: {value}"))
@@ -551,6 +559,8 @@ def _criterion_label(criterion: str) -> Text:
 
 
 def _version_scope_label(scope: str) -> Text:
+    if scope not in _VERSION_SCOPES:
+        return Text(scope)
     return tr(t"""
         notifications-filter-version-scope = {{ {scope} ->
             [all_time] All time

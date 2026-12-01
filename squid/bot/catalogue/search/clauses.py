@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Self
 
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain.query import (
     BooleanExpression,
@@ -87,14 +87,14 @@ class CatalogueQuery:
         )
 
     @property
-    def record_versions(self) -> frozenset[VersionScope] | None:
+    def record_versions(self) -> frozenset[RecordVersionShortcut] | None:
         selection = self._version_filter()
         if selection is None:
             return None
-        return selection[1] or frozenset({VersionScope.ALL_TIME})
+        return selection[1] or frozenset({RecordVersionShortcut.ALL_TIME})
 
-    def _version_filter(self) -> tuple[tuple[int, ...] | None, frozenset[VersionScope]] | None:
-        return _record_filter(self.parsed.expression, "version_scope", tuple(VersionScope))
+    def _version_filter(self) -> tuple[tuple[int, ...] | None, frozenset[RecordVersionShortcut]] | None:
+        return _record_filter(self.parsed.expression, "version_scope", tuple(RecordVersionShortcut))
 
     def toggle_record_title(self, parser: SearchQueryParser, title: RecordCriterion | None) -> CatalogueQuery | None:
         """Toggle one title, or clear the title selection when given None."""
@@ -108,17 +108,19 @@ class CatalogueQuery:
         clauses = (FieldExpression(field, ComparisonOperator.EQUAL, item) for item in sorted(titles))
         return self._replace_filter(parser, path, combine_clauses(BooleanOperator.OR, *clauses))
 
-    def select_record_version(self, parser: SearchQueryParser, version: VersionScope) -> CatalogueQuery | None:
+    def select_record_version(self, parser: SearchQueryParser, version: RecordVersionShortcut) -> CatalogueQuery | None:
         selection = self._version_filter()
         if selection is None:
             return None
         path, versions = selection
-        if (versions or {VersionScope.ALL_TIME}) == {version}:
+        if (versions or {RecordVersionShortcut.ALL_TIME}) == {version}:
             return None
         field = parser.registry.resolve("version_scope")
         assert field is not None
         replacement = (
-            FieldExpression(field, ComparisonOperator.EQUAL, version) if version is not VersionScope.ALL_TIME else None
+            FieldExpression(field, ComparisonOperator.EQUAL, version)
+            if version is not RecordVersionShortcut.ALL_TIME
+            else None
         )
         return self._replace_filter(parser, path, replacement)
 
@@ -141,7 +143,7 @@ class CatalogueQuery:
             if selection is not None and selection[0] is None:
                 field = parser.registry.resolve("version_scope")
                 assert field is not None
-                default = FieldExpression(field, ComparisonOperator.EQUAL, VersionScope.ALL_TIME)
+                default = FieldExpression(field, ComparisonOperator.EQUAL, RecordVersionShortcut.ALL_TIME)
                 return self._replace_filter(parser, None, default).parsed
         return self.parsed
 

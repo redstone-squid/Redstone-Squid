@@ -117,7 +117,8 @@ class CatalogueExports:
                             "catalogue_name": asdict(record.catalogue_name),
                             "criterion": record.criterion,
                             "category": record.category_key,
-                            "version_scope": record.version_scope,
+                            "version_id": record.version_id,
+                            "release": record.release,
                             "holder_build_ids": [str(holder.build_id) for holder in record.holders],
                             "metrics": {
                                 name: {"value": metric.value, "unit": metric.unit}
@@ -133,7 +134,8 @@ class CatalogueExports:
                 "catalogue_name": "json",
                 "criterion": "string",
                 "category": "string",
-                "version_scope": "string",
+                "version_id": "integer?",
+                "release": "string?",
                 "holder_build_ids": "json",
                 "metrics": "json",
             }
@@ -170,7 +172,8 @@ class CatalogueExports:
                             details = {
                                 "catalogue_name": asdict(hit.catalogue_name),
                                 "criterion": hit.criterion,
-                                "version_scope": hit.version_scope,
+                                "version_id": hit.version_id,
+                                "release": hit.release,
                                 "holder_build_ids": [str(holder.build_id) for holder in hit.holders],
                                 "retired": hit.retired,
                             }

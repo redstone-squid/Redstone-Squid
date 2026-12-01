@@ -3,7 +3,6 @@ import type {
   OpeningShape,
   RecordCategorySort,
   RecordCriterion,
-  VersionScope,
 } from "@/generated/types.gen";
 import { Route } from "@/navigation/route";
 import { ANY_DOOR_SIZE, readDoorSize, type DoorSize } from "./door-size";
@@ -26,12 +25,11 @@ export const CRITERION_COLUMNS = [
   "frontier",
 ] as const satisfies readonly RecordCriterion[];
 
-const VERSION_SCOPES = ["all_time", "up_to_date"] as const satisfies readonly VersionScope[];
 const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly RecordCategorySort[];
 
 export type RecordsState = {
   kind: BuildKind;
-  scope: VersionScope;
+  scope: string;
   /** Criteria to list, in column order; empty lists every criterion. */
   criteria: RecordCriterion[];
   /** Door openings to list; any size for other kinds. */
@@ -42,7 +40,7 @@ export type RecordsState = {
 
 export const recordsRoute = new Route<{
   kind: BuildKind;
-  scope: VersionScope;
+  scope: string;
   criterion: readonly RecordCriterion[];
   min_width: number;
   max_width: number;
@@ -60,14 +58,15 @@ const pick = <T extends string>(values: readonly T[], value: string | null, fall
   values.find((candidate) => candidate === value) ?? fallback;
 
 /**
- * The listing named by the query, falling back to doors in all-time for missing or unknown
+ * The listing named by the query, falling back to doors in all-time for missing or malformed
  * values. All-time is the default because few builds list their supported versions.
  */
 export function readRecordsState(params: URLSearchParams): RecordsState {
   const kind = pick(BUILD_KINDS, params.get("kind"), "door");
   return {
     kind,
-    scope: pick(VERSION_SCOPES, params.get("scope"), "all_time"),
+    scope:
+      /^(?:[a-z][a-z0-9_-]{0,63}|[0-9]{1,5})$/.exec(params.get("scope") ?? "")?.[0] ?? "all_time",
     criteria: CRITERION_COLUMNS.filter((criterion) =>
       params.getAll("criterion").includes(criterion),
     ),

@@ -26,7 +26,7 @@ from squid.core.records.application.models import (
     RecordStatus,
     TagCount,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.models import RecordResult
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
@@ -85,7 +85,9 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         matching = await records.count_published_records(filters=RecordListFilters(tag_slugs=(pattern.slug,)))
         assert matching > 0
         assert glossary.record_count == matching
-        smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scopes=(VersionScope.ALL_TIME,))
+        smallest = RecordListFilters(
+            criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
+        )
         assert await records.count_published_records(filters=smallest) == 2
         by_title = await records.list_published_records(sort=RecordListSort.TITLE, filters=smallest, page_size=1)
         (first,) = by_title.items
@@ -130,7 +132,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             (record.computed_at for record in recent), reverse=True
         )
 
-        all_time = RecordListFilters(version_scopes=(VersionScope.ALL_TIME,))
+        all_time = RecordListFilters(version_scopes=(RecordVersionShortcut.ALL_TIME,))
         categories = await records.list_record_categories(filters=all_time, page_size=1)
         assert categories.total == 2
         assert categories.next is not None
@@ -172,9 +174,9 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert period.metrics == two.metrics
         siblings = await records.list_siblings(two.record_id)
         assert two.record_id not in {sibling.record_id for sibling in siblings}
-        assert {(s.criterion, s.version_scope) for s in siblings} >= {
-            (RecordCriterion.FASTEST, VersionScope.ALL_TIME),
-            (RecordCriterion.FIRST, VersionScope.ALL_TIME),
+        assert {(s.criterion, s.version_id) for s in siblings} >= {
+            (RecordCriterion.FASTEST, None),
+            (RecordCriterion.FIRST, None),
         }
         assert all("2x2" in sibling.catalogue_name.formal.first_line for sibling in siblings)
         appeared = await records.list_holder_changes(filters=all_time, limit=5)
@@ -280,7 +282,9 @@ async def test_exact_tags_and_orientation_select_one_category_per_size(
         """The inline category names, each with its smallest record's holders."""
         async with factory() as uow:
             page = await uow.records.list_record_categories(
-                filters=replace(filters, criteria=(RecordCriterion.SMALLEST,), version_scopes=(VersionScope.ALL_TIME,)),
+                filters=replace(
+                    filters, criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
+                ),
                 page_size=20,
             )
         return {(record.catalogue_name.inline, record.holder_build_ids) for (record,) in page.items}
@@ -332,7 +336,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
 
     await computation.rebuild(kinds=(BuildKind.DOOR,), context=context)
     java = RecordListFilters(
-        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(VersionScope.ALL_TIME,)
+        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
     )
     async with factory() as uow:
         (original,) = (await uow.records.list_published_records(filters=java, page_size=10)).items

@@ -159,7 +159,7 @@ class BuildLoader:
                 RecordDefinition,
                 Record.criterion,
                 Record.category_key,
-                Record.version_scope,
+                Version,
                 Record.retired_at.is_not(None),
                 func.max(since),
                 func.array_agg(standing.distinct()),
@@ -168,7 +168,8 @@ class BuildLoader:
             .select_from(holdings)
             .join(Record, Record.id == record_id)
             .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.id))
-            .group_by(build_id, Record.id, RecordDefinition.id)
+            .outerjoin(Version, Version.id == Record.version_id)
+            .group_by(build_id, Record.id, RecordDefinition.id, Version.id)
             .order_by(RecordDefinition.inline_name, Record.id)
         )
         records = rows.all()
@@ -193,15 +194,16 @@ class BuildLoader:
         held_records: dict[int, list[BuildRecord]] = defaultdict(list)
         former_records: dict[int, list[BuildRecord]] = defaultdict(list)
         tied_records: dict[int, list[BuildRecord]] = defaultdict(list)
-        for identifier, definition, criterion, category_key, scope, retired, start, standings, end in records:
+        for identifier, definition, criterion, category_key, version, retired, start, standings, end in records:
             is_held = "held" in standings
             key = definition.record_id, identifier
             record = BuildRecord(
                 definition.record_id,
                 definition.name_for_category(category_key, criterion),
                 criterion,
-                scope,
                 start.to_stdlib() if start else None,
+                version_id=version.id if version else None,
+                release=version.name if version else None,
                 retired=bool(retired),
                 until=end.to_stdlib() if end and not is_held else None,
                 frontier_points=tuple(points.get(key, ())),

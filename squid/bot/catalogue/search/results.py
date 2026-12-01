@@ -17,7 +17,7 @@ from squid.bot.ui import tr, truncate_display_text
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
-from squid.core.records.domain.models import RecordCriterion, VersionScope
+from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.search.application.query_analysis import required_keywords
 from squid.core.search.application.results import (
@@ -330,9 +330,9 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         return record_standings(
             record.catalogue_name.formal,
             RecordCriterion(record.criterion),
-            VersionScope(record.version_scope),
             record.holder_build_ids,
             self._open_holder,
+            release=record.release,
             render_line=lambda line: _highlighted(record.evidence.highlight(line, "title", "subtitle")),
             current_holder=int(self.hit.source_id),
             details=(sl.paragraph(metrics),) if metrics else (),
@@ -496,9 +496,9 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             return record_standings(
                 hit.catalogue_name.formal,
                 RecordCriterion(hit.criterion),
-                VersionScope(hit.version_scope),
                 hit.holder_build_ids,
                 self._open_holder,
+                release=hit.release,
                 render_line=lambda line: _highlighted(hit.evidence.highlight(line, "title", "subtitle")),
                 details=details,
             )
@@ -747,7 +747,7 @@ def _detail_text(hit: SearchHit) -> sl.TextLike:
         build_title = hit.build_title
         build_id = hit.build_id
         criterion = RECORD_CRITERIA[RecordCriterion(hit.criterion)]
-        version_scope = VERSION_SCOPES[VersionScope(hit.version_scope)]
+        version_scope = hit.release or VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
         fields = md_tr(
             t"""
             bot-submission-search-view-build-base-title =

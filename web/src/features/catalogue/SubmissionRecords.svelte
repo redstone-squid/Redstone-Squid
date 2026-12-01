@@ -53,7 +53,7 @@
       />
     {/if}
     <Layout as="ul" pattern="stack" gap="md">
-      {#each preview.records as row (row.category_key)}
+      {#each preview.records as row (JSON.stringify( [row.category_key, row.criterion, row.version_id] ))}
         {@const outcome = outcomes[row.outcome]}
         <Card as="li">
           <Layout pattern="split" align="start">
@@ -65,7 +65,7 @@
                   >
                 {:else}{row.catalogue_name.inline}{/if}
               </Heading>
-              <Text size="sm" tone="muted">{versionScopeLabel(row.scope)}</Text>
+              <Text size="sm" tone="muted">{row.release ?? versionScopeLabel("all_time")}</Text>
             </Layout>
             <Badge tone={outcome.tone} size="md" dot>{outcome.label()}</Badge>
           </Layout>

@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable, Sequence
 
 from squid.core.i18n import SUPPORTED_LOCALES
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.suggestions.application import Candidate
 from squid.core.suggestions.application.registry import SuggestionSource
@@ -81,7 +81,7 @@ def static_sources() -> tuple[SuggestionSource, ...]:
         ),
         SuggestionSource(
             id="version_scopes",
-            provider=StaticProvider.of([item.value for item in VersionScope], kind="version_scope"),
+            provider=StaticProvider.of([item.value for item in RecordVersionShortcut], kind="version_scope"),
             kind=SourceKind.ENUMERABLE,
             kind_label="version_scope",
         ),

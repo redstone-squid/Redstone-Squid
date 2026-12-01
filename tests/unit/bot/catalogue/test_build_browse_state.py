@@ -41,7 +41,7 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordNameDiagnostic,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
@@ -203,9 +203,7 @@ async def test_find_build_actions_can_select_inside_a_transaction(search: bool) 
 async def test_search_opens_full_build_and_preserves_results(records: bool) -> None:
     screen = _screen(initial_id=None, schematics_available=True)
     hit = (
-        RecordSearchHit(
-            "10", catalogue_name("Fastest door", "Java"), 7, "Door", RecordCriterion.FASTEST, VersionScope.ALL_TIME
-        )
+        RecordSearchHit("10", catalogue_name("Fastest door", "Java"), 7, "Door", RecordCriterion.FASTEST)
         if records
         else BuildSearchHit("7", catalogue_name("Door"), "approved", "A door")
     )
@@ -275,7 +273,6 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
         catalogue_name=catalogue_name("Smallest 2x2 door"),
         criterion=RecordCriterion.SMALLEST,
         build_kind=BuildKind.DOOR,
-        version_scope=VersionScope.ALL_TIME,
         category_key="door:door|2x3|t[]|Door:r[]:p[]",
         holder_build_ids=(7, 9),
         computed_at=datetime.now(UTC),
@@ -290,7 +287,6 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
         9,
         "Door 9",
         RecordCriterion.SMALLEST,
-        VersionScope.ALL_TIME,
         holder_build_ids=(7, 9),
     )
     service.search.return_value = SearchPage((hit,), total=1, next=None, prev=None)
@@ -464,7 +460,6 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
                 catalogue_name=catalogue_name("Smallest 2x2 door"),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
-                version_scope=VersionScope.ALL_TIME,
                 category_key="door:door|2x3|t[]|Door:r[]:p[]",
                 holder_build_ids=(7, 9),
                 computed_at=datetime.now(UTC),
@@ -532,7 +527,6 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
                 catalogue_name=catalogue_name(title),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
-                version_scope=VersionScope.ALL_TIME,
                 category_key="door:door|2x3|t[]|Door:r[]:p[]",
                 holder_build_ids=(7,),
                 computed_at=datetime.now(UTC),
@@ -657,7 +651,7 @@ async def test_record_versions_filter_browse_and_search() -> None:
 
     async def list_page(*, filters: RecordListFilters, **kwargs: object) -> Page[PublishedRecordResult]:
         (version_scope,) = filters.version_scopes
-        current = version_scope is VersionScope.UP_TO_DATE
+        current = version_scope is RecordVersionShortcut.UP_TO_DATE
         record = PublishedRecordResult(
             result_id=2 if current else 1,
             definition_id=1,
@@ -665,7 +659,8 @@ async def test_record_versions_filter_browse_and_search() -> None:
             catalogue_name=catalogue_name("Fastest piston door" if current else "Smallest piston door"),
             criterion=RecordCriterion.FASTEST if current else RecordCriterion.SMALLEST,
             build_kind=BuildKind.DOOR,
-            version_scope=version_scope,
+            version_id=7 if current else None,
+            release="Java 1.21.7" if current else None,
             category_key="door:door|2x3|t[]|Door:r[]:p[]",
             holder_build_ids=(7,),
             computed_at=datetime.now(UTC),
@@ -979,7 +974,6 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
                 catalogue_name=catalogue_name(f"Smallest door {index}"),
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
-                version_scope=VersionScope.ALL_TIME,
                 category_key="door:door|2x3|t[]|Door:r[]:p[]",
                 holder_build_ids=(7,),
                 computed_at=datetime.now(UTC),
@@ -1007,7 +1001,6 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
                 index,
                 f"Door {index}",
                 RecordCriterion.FASTEST,
-                VersionScope.ALL_TIME,
             )
             if records
             else BuildSearchHit(str(index), catalogue_name(f"Door {index}"), "approved", "A detailed door description")
@@ -1278,7 +1271,6 @@ async def test_expanded_editor_and_help_fit_together(records: bool) -> None:
                 index,
                 f"Door {index}",
                 RecordCriterion.FASTEST,
-                VersionScope.ALL_TIME,
             )
             if records
             else BuildSearchHit(str(index), catalogue_name(f"Door {index}"), "approved", "A detailed door description")

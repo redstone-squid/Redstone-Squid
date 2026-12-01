@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from itertools import batched, pairwise
+from re import fullmatch
 from typing import Any, cast
 
 from sqlalchemy import (
@@ -24,17 +25,19 @@ from sqlalchemy import (
     not_,
     or_,
     select,
+    tuple_,
     union,
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, defer, selectinload
+from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
 from squid.core.builds.domain import ANY_DOOR_OPENING
 from squid.core.builds.infrastructure.listing import door_opening_conditions
-from squid.core.errors import ServiceUnavailableError
+from squid.core.errors import NotFoundError, ServiceUnavailableError, ValidationError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
@@ -66,6 +69,7 @@ from squid.core.records.application.models import (
     RecordNameDiagnostic,
     RecordSibling,
     RecordStatus,
+    RecordVersionOption,
     ScopedCategory,
     TagCount,
 )
@@ -77,7 +81,6 @@ from squid.core.records.domain import (
     FormattedTitle,
     RecordCriterion,
     RecordFact,
-    VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
@@ -226,15 +229,61 @@ class PostgresRecordRepository:
             await _enqueue(session, kind, RecomputeTarget.KIND, "rules_revision_activation")
         return rules_revision.id
 
-    async def catalogue_release_ids(self, kind: BuildKind) -> tuple[int, ...]:
+    async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
         """Include alias targets and releases that have already received public record IDs."""
         release_ids = union(
             select(RecordVersionAlias.version_id).where(RecordVersionAlias.version_id.is_not(None)),
             select(Record.version_id).where(Record.build_kind == kind, Record.version_id.is_not(None)),
         ).subquery()
-        return tuple(
-            sorted(id_ for id_ in await self._session().scalars(select(release_ids.c.version_id)) if id_ is not None)
+        releases = await self._session().scalars(
+            select(Version).join(release_ids, release_ids.c.version_id == Version.id).order_by(Version.id)
         )
+        return {release.id: release.name for release in releases}
+
+    async def list_version_options(self, edition: Edition) -> tuple[RecordVersionOption, ...]:
+        """List configured aliases and releases with catalogue records, newest first."""
+        session = self._session()
+        aliases = (
+            await session.execute(
+                select(RecordVersionAlias.name, Version)
+                .join(Version, Version.id == RecordVersionAlias.version_id)
+                .where(RecordVersionAlias.edition == edition)
+                .order_by((RecordVersionAlias.name == "up_to_date").desc(), RecordVersionAlias.name)
+            )
+        ).all()
+        releases = await session.scalars(
+            select(Version)
+            .where(
+                Version.edition == edition,
+                exists().where(PublishedCategory.version_id == Version.id),
+            )
+            .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+        )
+        return (
+            *(RecordVersionOption(name, release.id, release.name) for name, release in aliases),
+            *(RecordVersionOption(str(release.id), release.id, release.name) for release in releases),
+        )
+
+    async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordVersionOption:
+        """Assign a custom alias and queue publication if its target changed."""
+        if fullmatch(r"[a-z][a-z0-9_-]{0,63}", name) is None or name in {"all_time", "up_to_date"}:
+            raise ValidationError(context={"reason": "invalid_record_alias", "alias": name})
+        session = self._session()
+        release = await session.scalar(select(Version).where(Version.id == version_id, Version.edition == edition))
+        if release is None:
+            raise NotFoundError(context={"version_id": version_id, "edition": edition})
+        statement = insert(RecordVersionAlias).values(edition=edition, name=name, version_id=version_id)
+        changed = await session.scalar(
+            statement.on_conflict_do_update(
+                index_elements=[RecordVersionAlias.edition, RecordVersionAlias.name],
+                set_={"version_id": version_id},
+                where=RecordVersionAlias.version_id.is_distinct_from(version_id),
+            ).returning(RecordVersionAlias.version_id)
+        )
+        if changed is not None:
+            for kind in RECORD_KINDS:
+                await _enqueue(session, kind, RecomputeTarget.KIND, "record_version_alias_changed")
+        return RecordVersionOption(name, release.id, release.name)
 
     async def version_alias_id(self, edition: Edition, name: str) -> int | None:
         return await self._session().scalar(
@@ -846,12 +895,12 @@ class PostgresRecordRepository:
             catalogue_name=definition.display_name,
             criterion=definition.criterion,
             build_kind=definition.build_kind,
-            version_scope=definition.version_scope,
             category_key=definition.category_key,
             holder_build_ids=(),
             computed_at=retired_at.to_stdlib(),
             refresh_pending=pending,
             version_id=definition.version_id,
+            release=definition.record.version.name if definition.record.version else None,
             retired_at=retired_at.to_stdlib(),
             frontier_history=FRONTIER_HISTORY.validate_python(definition.record.frontier_history or ()),
         )
@@ -920,9 +969,10 @@ class PostgresRecordRepository:
                 record_id=definition.record_id,
                 catalogue_name=definition.display_name,
                 criterion=definition.criterion,
-                version_scope=definition.version_scope,
                 retired=retired_at is not None,
                 published=published,
+                version_id=definition.version_id,
+                release=definition.record.version.name if definition.record.version else None,
             )
             for definition, retired_at, published in rows
         )
@@ -1047,8 +1097,7 @@ class PostgresRecordRepository:
             statement = statement.where(category.category_key.endswith(":bedrock") == (filters.edition == "Bedrock"))
         for kind in filters.build_kinds:
             statement = statement.where(category.build_kind == kind)
-        for scope in filters.version_scopes:
-            statement = statement.where(_shortcut_condition(category.version_id, scope))
+        statement = statement.where(*_version_conditions(category.version_id, filters))
         statement = statement.where(*door_opening_conditions(filters.door_opening, *opening))
         if (
             filters.criteria
@@ -1125,7 +1174,7 @@ class PostgresRecordRepository:
         )
         tagged = union(types, restrictions).subquery()
         tag_id = tagged.c[1]
-        count = func.count(categories.c.category_key.distinct())
+        count = func.count(tuple_(categories.c.category_key, categories.c.version_id).distinct())
         rows = await self._session().execute(
             select(TagDefinition.slug, TagDefinition.display_name, count)
             .join(tagged, tagged.c.category_key == categories.c.category_key)
@@ -1211,8 +1260,7 @@ class PostgresRecordRepository:
             statement = statement.where(Record.build_kind == build_kind)
         for criterion in filters.criteria:
             statement = statement.where(Record.criterion == criterion)
-        for version_scope in filters.version_scopes:
-            statement = statement.where(_shortcut_condition(Record.version_id, version_scope))
+        statement = statement.where(*_version_conditions(Record.version_id, filters))
         if conditions := door_opening_conditions(
             filters.door_opening,
             PublishedCategory.door_width,
@@ -1327,7 +1375,6 @@ class PostgresRecordRepository:
                 catalogue_name=definition.display_name,
                 criterion=definition.criterion,
                 build_kind=definition.build_kind,
-                version_scope=definition.version_scope,
                 category_key=definition.category_key,
                 holder_build_ids=holders.get(result.id, ()),
                 tied_build_ids=tuple(tied.get(result.id, ())),
@@ -1336,6 +1383,7 @@ class PostgresRecordRepository:
                 last_checked_at=result.last_checked_at.to_stdlib(),
                 refresh_pending=pending,
                 version_id=definition.version_id,
+                release=definition.record.version.name if definition.record.version else None,
                 door_evidence=result.door_evidence if include_evidence else None,
                 frontier=publication.standings if publication else None,
                 frontier_configurations=publication.configurations if publication else None,
@@ -1382,7 +1430,7 @@ class PostgresRecordRepository:
     ) -> int:
         """Persist an accepted category in every maintained scope and queue its records."""
         session = self._session()
-        releases = await self.catalogue_release_ids(category.kind)
+        releases = await self.catalogue_releases(category.kind)
         edition_releases = await session.scalars(
             select(Version.id).where(Version.edition == category.edition, Version.id.in_(releases)).order_by(Version.id)
         )
@@ -1717,10 +1765,11 @@ async def _enqueue(
     )
 
 
-def _shortcut_condition(version_id: ColumnElement[int | None], scope: VersionScope) -> ColumnElement[bool]:
-    if scope is VersionScope.ALL_TIME:
-        return version_id.is_(None)
-    return version_id.in_(select(RecordVersionAlias.version_id).where(RecordVersionAlias.name == scope.value))
+def _version_conditions(
+    version_id: SQLColumnExpression[int | None], filters: RecordListFilters
+) -> tuple[ColumnElement[bool], ...]:
+    keys = (filters.version,) if filters.version is not None else filters.version_scopes
+    return tuple(RecordVersionAlias.matches(version_id, key) for key in keys)
 
 
 def _record_order(sort: RecordListSort) -> KeysetOrder:

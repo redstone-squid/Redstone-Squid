@@ -106,13 +106,13 @@
     "smallest_fastest",
     "frontier",
   ];
-  const tabLabel = (criterion: RecordCriterion, scope: RecordView["version_scope"]) =>
-    scope === "up_to_date"
+  const tabLabel = (sibling: Pick<RecordView, "criterion" | "release">) =>
+    sibling.release != null
       ? m.recordSiblingLabel({
-          criterion: recordCriterionLabel(criterion),
-          scope: versionScopeLabel(scope),
+          criterion: recordCriterionLabel(sibling.criterion),
+          scope: sibling.release,
         })
-      : recordCriterionLabel(criterion);
+      : recordCriterionLabel(sibling.criterion);
   const siblings = $derived(
     [
       { ...record, retired: retiredAt !== null, published: true, current: true },
@@ -120,13 +120,10 @@
     ]
       .toSorted((a, b) => {
         const byCriterion = criteria.indexOf(a.criterion) - criteria.indexOf(b.criterion);
-        const current = (scope: string) => Number(scope === "up_to_date");
-        return byCriterion === 0
-          ? current(a.version_scope) - current(b.version_scope)
-          : byCriterion;
+        return byCriterion || (a.version_id ?? 0) - (b.version_id ?? 0);
       })
       .map((sibling) => ({
-        label: tabLabel(sibling.criterion, sibling.version_scope),
+        label: tabLabel(sibling),
         href: recordHref(sibling),
         current: sibling.current,
         disabled: !sibling.published,
@@ -150,7 +147,7 @@
             : m.recordNoHolders()}</Text
         >
       {/if}
-      <MetaList items={[kind, versionScopeLabel(record.version_scope)]} />
+      <MetaList items={[kind, record.release ?? versionScopeLabel("all_time")]} />
       <Text as="span" size="sm" tone="muted">
         {record.last_checked_at != null
           ? m.recordLastChecked({ date: record.last_checked_at })

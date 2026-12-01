@@ -15,7 +15,7 @@ from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.models import PublishedRecordResult, RecordListFilters, RecordListSort
-from squid.core.records.domain.models import VersionScope
+from squid.core.records.domain.models import RecordVersionShortcut
 from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import batch_fingerprint
@@ -32,7 +32,7 @@ class RecordSource:
         count=sl.sources.CountPrecision.EXACT,
     )
 
-    def __init__(self, records: PublicRecordQueryService, version_scope: VersionScope) -> None:
+    def __init__(self, records: PublicRecordQueryService, version_scope: RecordVersionShortcut) -> None:
         self._records = records
         self._version_scope = version_scope
 
@@ -67,7 +67,7 @@ def record_browser(
     records: PublicRecordQueryService,
     open_build: Callable[[int, sl.PressEvent], Awaitable[None]],
     *,
-    version_scope: VersionScope,
+    version_scope: RecordVersionShortcut,
 ) -> sp.Browser[PublishedRecordResult, ComponentsV2Target, sd.Request]:
     """Keep the selected record available while its holder is opened in the catalogue."""
 
@@ -82,10 +82,10 @@ def record_browser(
         return record_standings(
             record.catalogue_name.formal,
             record.criterion,
-            record.version_scope,
             record.holder_build_ids,
             open_build,
             build_kind=record.build_kind,
+            release=record.release,
             details=(
                 *details,
                 sl.action_controls(

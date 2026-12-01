@@ -407,8 +407,9 @@ export type BuildRecord = {
     record_id: number;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
-    version_scope: VersionScope;
     since: string | null;
+    version_id?: number | null;
+    release?: string | null;
     retired?: boolean;
     until?: string | null;
     frontier_points?: Array<FrontierPoint>;
@@ -1084,7 +1085,7 @@ export type DoorPointQuery = {
         string
     ] | unknown>;
     version_id?: number | null;
-    scope?: VersionScope;
+    scope?: RecordVersionShortcut;
     criterion?: RecordCriterion;
     opening: [
         number,
@@ -1178,7 +1179,7 @@ export type DoorRecordQuery = {
         string
     ] | unknown>;
     version_id?: number | null;
-    scope?: VersionScope;
+    scope?: RecordVersionShortcut;
     criterion?: RecordCriterion;
 };
 
@@ -2642,6 +2643,26 @@ export type PageSquidCoreBuildsHistoryPublicBuildRevision = {
 };
 
 /**
+ * Page[RangeRegistration]
+ */
+export type PageSquidCoreRecordsApplicationDoorsRangeSnapshotsRangeRegistration = {
+    items: Array<RangeRegistration>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
+ * Page[DoorRegionPublication]
+ */
+export type PageSquidCoreRecordsApplicationDoorsRegionPublicationsDoorRegionPublication = {
+    items: Array<DoorRegionPublication>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[PublicRecordSummary]
  */
 export type PageSquidCoreRecordsApplicationModelsPublicRecordSummary = {
@@ -2666,26 +2687,6 @@ export type PageSquidCoreRecordsApplicationModelsRecomputeItem = {
  */
 export type PageSquidCoreRecordsApplicationModelsRecordDrift = {
     items: Array<RecordDrift>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
- * Page[RangeRegistration]
- */
-export type PageSquidCoreRecordsApplicationRangeSnapshotsRangeRegistration = {
-    items: Array<RangeRegistration>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
- * Page[DoorRegionPublication]
- */
-export type PageSquidCoreRecordsApplicationRegionPublicationsDoorRegionPublication = {
-    items: Array<DoorRegionPublication>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -2852,8 +2853,8 @@ export type PreviewRecord = {
     category_key: string;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
-    scope: VersionScope;
     version_id: number | null;
+    release: string | null;
     outcome: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided';
     missing: Array<PreviewGap>;
     current_holders: Array<PreviewHolder>;
@@ -3091,7 +3092,6 @@ export type PublicRecordSummary = {
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
-    version_scope: VersionScope;
     category_key: string;
     holder_build_ids: Array<number>;
     computed_at: string;
@@ -3100,6 +3100,7 @@ export type PublicRecordSummary = {
     last_checked_at?: string | null;
     refresh_pending?: boolean;
     version_id?: number | null;
+    release?: string | null;
     door_evidence?: DoorRecordEvidence | null;
     frontier?: FrontierResolution | null;
     frontier_history?: Array<FrontierPeriod>;
@@ -3407,6 +3408,8 @@ export type RecordCategorySummary = {
     records: Array<CategoryRecord>;
     door_opening?: DoorOpeningSize | null;
     range_query_id?: number | null;
+    version_id?: number | null;
+    release?: string | null;
 };
 
 /**
@@ -3446,7 +3449,7 @@ export type RecordFact = 'completion_at' | 'fixed_volume' | 'opening' | 'opening
 export type RecordFilterInput = {
     build_kinds?: Array<'door' | 'entrance' | 'extender' | 'utility'>;
     criteria?: Array<RecordCriterion>;
-    version_scopes?: Array<'all_time' | 'up_to_date'>;
+    version_scopes?: Array<string>;
     /**
      * Door openings, as `GET /v1/records/categories` names them.
      */
@@ -3601,7 +3604,8 @@ export type RecordSearchEntry = {
     catalogue_name: CatalogueName;
     build_id: number;
     criterion: RecordCriterion;
-    version_scope: VersionScope;
+    version_id?: number | null;
+    release?: string | null;
     metrics: {
         [key: string]: RecordMetric;
     };
@@ -3628,9 +3632,10 @@ export type RecordSibling = {
     record_id: number;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
-    version_scope: VersionScope;
     retired: boolean;
     published: boolean;
+    version_id?: number | null;
+    release?: string | null;
 };
 
 /**
@@ -3639,6 +3644,22 @@ export type RecordSibling = {
  * Whether a current result is settled; `UNRESOLVED` results have gaps.
  */
 export type RecordStatus = 'resolved' | 'unresolved';
+
+/**
+ * RecordVersionOption
+ */
+export type RecordVersionOption = {
+    key: string;
+    version_id: number;
+    release: string;
+};
+
+/**
+ * RecordVersionShortcut
+ *
+ * Built-in version selectors used by catalogue shortcuts.
+ */
+export type RecordVersionShortcut = 'all_time' | 'up_to_date';
 
 /**
  * RecordView
@@ -3650,7 +3671,6 @@ export type RecordView = {
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
-    version_scope: VersionScope;
     category_key: string;
     holder_build_ids: Array<number>;
     computed_at: string;
@@ -3659,6 +3679,7 @@ export type RecordView = {
     last_checked_at?: string | null;
     refresh_pending?: boolean;
     version_id?: number | null;
+    release?: string | null;
     door_evidence?: DoorRecordEvidence | null;
     frontier?: FrontierResolution | null;
     frontier_history?: Array<FrontierPeriod>;
@@ -4329,6 +4350,13 @@ export type SessionUser = {
     id: string;
     display_name: string | null;
     avatar_url: string | null;
+};
+
+/**
+ * SetRecordVersionAlias
+ */
+export type SetRecordVersionAlias = {
+    version_id: number;
 };
 
 /**
@@ -5028,13 +5056,6 @@ export type VersionDetail = {
  * VersionListSort
  */
 export type VersionListSort = 'id' | 'release';
-
-/**
- * VersionScope
- *
- * The version population in which builds compete.
- */
-export type VersionScope = 'all_time' | 'up_to_date';
 
 /**
  * VideoCamera
@@ -10813,12 +10834,13 @@ export type RecordsExportData = {
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         edition?: 'Java' | 'Bedrock' | null;
-        version_scope?: Array<VersionScope> | null;
+        version_scope?: Array<RecordVersionShortcut> | null;
         status?: Array<RecordStatus> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        version?: string | null;
         /**
          * A named display order for record listings.
          *
@@ -10939,12 +10961,13 @@ export type RecordsListData = {
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         edition?: 'Java' | 'Bedrock' | null;
-        version_scope?: Array<VersionScope> | null;
+        version_scope?: Array<RecordVersionShortcut> | null;
         status?: Array<RecordStatus> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        version?: string | null;
         /**
          * A named display order for record listings.
          *
@@ -11014,15 +11037,16 @@ export type RecordsCategoriesData = {
         door_depth_max?: number | null;
         door_shape?: OpeningShape | null;
         /**
-         * The version population in which builds compete.
+         * Built-in version selectors used by catalogue shortcuts.
          */
-        version_scope?: VersionScope;
+        version_scope?: RecordVersionShortcut;
         edition?: 'Java' | 'Bedrock' | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        version?: string | null;
         /**
          * Display orders for record categories.
          *
@@ -11085,15 +11109,16 @@ export type RecordsChangesData = {
         door_depth_max?: number | null;
         door_shape?: OpeningShape | null;
         /**
-         * The version population in which builds compete.
+         * Built-in version selectors used by catalogue shortcuts.
          */
-        version_scope?: VersionScope;
+        version_scope?: RecordVersionShortcut;
         edition?: 'Java' | 'Bedrock' | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        version?: string | null;
         /**
          * Maximum number of changes to return.
          */
@@ -11131,6 +11156,142 @@ export type RecordsChangesResponses = {
 };
 
 export type RecordsChangesResponse = RecordsChangesResponses[keyof RecordsChangesResponses];
+
+export type RecordsVersionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        edition?: 'Java' | 'Bedrock';
+    };
+    url: '/v1/records/versions';
+};
+
+export type RecordsVersionsErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsVersionsError = RecordsVersionsErrors[keyof RecordsVersionsErrors];
+
+export type RecordsVersionsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<RecordVersionOption>;
+};
+
+export type RecordsVersionsResponse = RecordsVersionsResponses[keyof RecordsVersionsResponses];
+
+export type RecordsSetVersionAliasData = {
+    body: SetRecordVersionAlias;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        name: string;
+    };
+    query?: {
+        edition?: 'Java' | 'Bedrock';
+    };
+    url: '/v1/records/versions/aliases/{name}';
+};
+
+export type RecordsSetVersionAliasErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsSetVersionAliasError = RecordsSetVersionAliasErrors[keyof RecordsSetVersionAliasErrors];
+
+export type RecordsSetVersionAliasResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: RecordVersionOption;
+};
+
+export type RecordsSetVersionAliasResponse = RecordsSetVersionAliasResponses[keyof RecordsSetVersionAliasResponses];
+
+export type RecordsReleaseStandingData = {
+    body?: never;
+    path: {
+        record_id: number;
+        version_id: number;
+    };
+    query?: never;
+    url: '/v1/records/{record_id}/standings/{version_id}';
+};
+
+export type RecordsReleaseStandingErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsReleaseStandingError = RecordsReleaseStandingErrors[keyof RecordsReleaseStandingErrors];
+
+export type RecordsReleaseStandingResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type RecordsReleaseStandingResponse = RecordsReleaseStandingResponses[keyof RecordsReleaseStandingResponses];
 
 export type RecordsLookupData = {
     body: LiveRecordLookup;
@@ -11254,7 +11415,7 @@ export type RecordsListDoorRegionsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationRegionPublicationsDoorRegionPublication;
+    200: PageSquidCoreRecordsApplicationDoorsRegionPublicationsDoorRegionPublication;
 };
 
 export type RecordsListDoorRegionsResponse = RecordsListDoorRegionsResponses[keyof RecordsListDoorRegionsResponses];
@@ -11311,7 +11472,7 @@ export type RecordsListDoorRangesResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationRangeSnapshotsRangeRegistration;
+    200: PageSquidCoreRecordsApplicationDoorsRangeSnapshotsRangeRegistration;
 };
 
 export type RecordsListDoorRangesResponse = RecordsListDoorRangesResponses[keyof RecordsListDoorRangesResponses];

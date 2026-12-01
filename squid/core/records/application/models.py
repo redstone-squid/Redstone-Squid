@@ -23,7 +23,7 @@ from squid.core.records.domain import (
     RecordCriterion,
     RecordFact,
     RecordResolution,
-    VersionScope,
+    RecordVersionShortcut,
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence, LiveDoorConfiguration
@@ -276,12 +276,21 @@ class RecordStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class RecordVersionOption:
+    """A fixed release or a shortcut to one, selectable in the public catalogue."""
+
+    key: str
+    version_id: int
+    release: str
+
+
+@dataclass(frozen=True, slots=True)
 class RecordListFilters:
     """Filters for current results; every given tag must be one of the record's types or restrictions."""
 
     build_kinds: tuple[BuildKind, ...] = ()
     criteria: tuple[RecordCriterion, ...] = ()
-    version_scopes: tuple[VersionScope, ...] = ()
+    version_scopes: tuple[RecordVersionShortcut, ...] = ()
     statuses: tuple[RecordStatus, ...] = ()
     tag_ids: tuple[int, ...] = ()
     tag_slugs: tuple[str, ...] = ()
@@ -291,6 +300,8 @@ class RecordListFilters:
     door_orientations: tuple[DoorOrientationLiteral, ...] = ()
     """Keeps only door records with one of these orientations."""
     edition: Edition | None = None
+    version: str | None = None
+    """A release ID, an edition-specific alias, or all_time."""
     exact_tags: bool = False
     """Also require every type and restriction of the record to be one of the given tags."""
 
@@ -374,7 +385,6 @@ class PublishedRecordResult:
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     build_kind: BuildKind
-    version_scope: VersionScope
     category_key: str
     holder_build_ids: tuple[int, ...]
     computed_at: datetime
@@ -383,6 +393,7 @@ class PublishedRecordResult:
     last_checked_at: datetime | None = field(default=None, kw_only=True)
     refresh_pending: bool = field(default=False, kw_only=True)
     version_id: int | None = field(default=None, kw_only=True)
+    release: str | None = field(default=None, kw_only=True)
     door_evidence: DoorRecordEvidence | None = field(default=None, kw_only=True)
     frontier: FrontierResolution | None = field(default=None, kw_only=True)
     frontier_history: tuple[FrontierPeriod, ...] = field(default=(), kw_only=True)
@@ -436,7 +447,7 @@ class CategoryRecord:
 
 @dataclass(frozen=True, slots=True)
 class RecordCategorySummary:
-    """A category's current records in one version scope, one per criterion.
+    """A category's current records for a release or all time, one per criterion.
 
     `catalogue_name` is the records' name without its criterion term, and `changed_at` is
     the latest `computed_at` among them. `door_opening` is null for other build kinds.
@@ -450,6 +461,8 @@ class RecordCategorySummary:
     records: tuple[CategoryRecord, ...]
     door_opening: DoorOpeningSize | None = None
     range_query_id: int | None = None
+    version_id: int | None = None
+    release: str | None = None
 
     @classmethod
     def of(cls, records: tuple[PublishedRecordResult, ...], mentions: Mapping[int, PublicBuildMention]) -> Self:
@@ -461,6 +474,8 @@ class RecordCategorySummary:
             if isinstance(first, GroupedRecordResult)
             else first.catalogue_name.without_criterion(first.criterion),
             changed_at=max(record.computed_at for record in records),
+            version_id=first.version_id,
+            release=first.release,
             door_opening=first.door_opening if isinstance(first, GroupedRecordResult) else None,
             records=tuple(
                 CategoryRecord(
@@ -568,15 +583,16 @@ class RecordLedgerState:
 
 @dataclass(frozen=True, slots=True)
 class RecordSibling:
-    """Another record of the same category, under a different criterion or version scope."""
+    """Another record of the same category, under a different criterion or release."""
 
     record_id: int
     catalogue_name: CatalogueName
     criterion: RecordCriterion
-    version_scope: VersionScope
     retired: bool
     published: bool
     """False when the record has neither a current result nor a retirement, so it has no detail."""
+    version_id: int | None = None
+    release: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

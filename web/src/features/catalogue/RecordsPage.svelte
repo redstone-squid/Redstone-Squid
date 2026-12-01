@@ -7,7 +7,7 @@
     RecordCategoryPage,
     RecordCategorySort,
     RecordCriterion,
-    VersionScope,
+    RecordVersionOption,
   } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -42,12 +42,21 @@
     url: URL;
     state: RecordsState;
     listing: RecordCategoryPage;
+    versionOptions?: RecordVersionOption[];
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
     filters?: Snippet;
   };
-  let { url, state, listing, pagination, lastPage = null, filters }: Props = $props();
+  let {
+    url,
+    state,
+    listing,
+    pagination,
+    versionOptions = [],
+    lastPage = null,
+    filters,
+  }: Props = $props();
 
   const nav = $derived(recordsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -62,11 +71,24 @@
     })),
   );
   const scopes = $derived(
-    (["all_time", "up_to_date"] satisfies VersionScope[]).map((scope) => ({
+    (["all_time", "up_to_date"] as const).map((scope) => ({
       label: versionScopeLabel(scope),
       href: go({ scope: scope === "all_time" ? null : scope }),
       current: scope === state.scope,
     })),
+  );
+  const otherVersions = $derived(
+    versionOptions
+      .filter(({ key }) => key !== "up_to_date")
+      .map(({ key, version_id, release }) => {
+        const fixed = key === String(version_id);
+        return {
+          label: fixed ? release : key,
+          description: fixed ? undefined : release,
+          href: go({ scope: key }),
+          current: state.scope === key,
+        };
+      }),
   );
   const sortLabels = {
     catalogue: m.recordsSortCatalogue,
@@ -133,7 +155,20 @@
   <Layout pattern="stack" gap="md">
     <Layout pattern="cluster" gap="sm" justify="between" align="center">
       <Tabs label={m.recordBuildKind()} items={kinds} />
-      <SegmentedControl label={m.recordVersionScope()} items={scopes} />
+      <Layout pattern="cluster" gap="sm" align="center">
+        <SegmentedControl label={m.recordVersionScope()} items={scopes} />
+        {#if otherVersions.length > 0}
+          <Menu
+            nojs
+            label={m.recordVersionScope()}
+            trigger={{
+              label: otherVersions.find(({ current }) => current)?.label ?? m.recordVersionScope(),
+              size: "sm",
+            }}
+            items={otherVersions}
+          />
+        {/if}
+      </Layout>
     </Layout>
     {@render filters?.()}
     {#if state.tags.length > 0}

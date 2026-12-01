@@ -18,6 +18,7 @@ from squid.core.records.application.models import (
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
+    RecordVersionOption,
 )
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
@@ -25,9 +26,10 @@ from squid.core.records.application.ports import (
 )
 from squid.core.records.domain import (
     BuildKind,
-    VersionScope,
+    RecordVersionShortcut,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 
 
 class PublicRecordQueryService:
@@ -36,6 +38,19 @@ class PublicRecordQueryService:
     def __init__(self, builds: RecordBuildReader, *, uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork]) -> None:
         self._uow_factory = uow_factory
         self._builds = builds
+
+    async def version_options(self, edition: Edition) -> tuple[RecordVersionOption, ...]:
+        async with self._uow_factory() as uow:
+            return await uow.records.list_version_options(edition)
+
+    async def release_standing(self, record_id: int, version_id: int) -> dict[str, object] | None:
+        async with self._uow_factory() as uow:
+            record = await uow.records.stored_record(record_id)
+            if record is None:
+                return None
+            return await uow.records.release_outcome_at(
+                kind=record.kind, category_key=record.category_key, criterion=record.criterion, version_id=version_id
+            )
 
     async def list_page(
         self,
@@ -59,7 +74,7 @@ class PublicRecordQueryService:
     async def list_categories(
         self,
         *,
-        version_scope: VersionScope,
+        version_scope: RecordVersionShortcut,
         selector: PageSelector = FIRST_PAGE,
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
@@ -78,7 +93,7 @@ class PublicRecordQueryService:
             )
             choices = await uow.records.record_category_choices(filters=filters)
             door = any(records[0].build_kind is BuildKind.DOOR for records in page.items)
-            ranges = await uow.record_ranges.list_registered() if door else ()
+            ranges = await _registered_ranges(uow) if door else ()
         holder_ids = tuple(
             dict.fromkeys(
                 build_id for records in page.items for record in records for build_id in record.holder_build_ids
@@ -99,7 +114,7 @@ class PublicRecordQueryService:
     async def holder_changes(
         self,
         *,
-        version_scope: VersionScope,
+        version_scope: RecordVersionShortcut,
         filters: RecordListFilters = ALL_RECORDS,
         limit: int = 5,
         context: ActingContext,
@@ -129,7 +144,7 @@ class PublicRecordQueryService:
                 return None
             history = await uow.records.get_record_history(record_id)
             siblings = await uow.records.list_siblings(record_id)
-            ranges = await uow.record_ranges.list_registered() if result.build_kind is BuildKind.DOOR else ()
+            ranges = await _registered_ranges(uow) if result.build_kind is BuildKind.DOOR else ()
         if result.result_id is not None and not result.holder_build_ids:
             msg = "A current record result has no holders."
             raise DataIntegrityError(msg, context={"record_id": record_id, "result_id": result.result_id})
@@ -149,13 +164,25 @@ class PublicRecordQueryService:
         return replace(detail, range_query_id=_covering_range(ranges, result))
 
 
+async def _registered_ranges(uow: PublicRecordUnitOfWork) -> tuple[tuple[int, DoorRangeQuery], ...]:
+    """Resolve moving range queries before matching them to a catalogue release."""
+    queries = await uow.record_ranges.list_registered()
+    pins = {
+        edition: await uow.records.active_current_version_id(edition)
+        for edition in {query.edition for _, query in queries if query.follow_current_version}
+    }
+    return tuple(
+        (query_id, query.model_copy(update={"version_id": pins[query.edition], "follow_current_version": False}))
+        if query.follow_current_version
+        else (query_id, query)
+        for query_id, query in queries
+        if not query.follow_current_version or pins[query.edition] is not None
+    )
+
+
 def _covering_range(ranges: Sequence[tuple[int, DoorRangeQuery]], record: PublishedRecordResult) -> int | None:
     """Return the newest registered range query whose widths include a door record's opening."""
     return max(
-        (
-            query_id
-            for query_id, query in ranges
-            if query.covers(record.category_key, record.version_scope, record.version_id)
-        ),
+        (query_id for query_id, query in ranges if query.covers(record.category_key, record.version_id)),
         default=None,
     )

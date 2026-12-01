@@ -6,7 +6,7 @@ from sqlalchemy import CheckConstraint, Table
 from sqlalchemy.engine import default
 
 from squid.core.persistence.types import StrEnumText
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,
@@ -22,7 +22,6 @@ _MAPPINGS = (
     (RecordDefinition.__table__, "materialization_source", MaterializationSource),
     (Record.__table__, "base_title", RecordCriterion),
     (Record.__table__, "build_kind", BuildKind),
-    (Record.__table__, "version_scope", VersionScope),
     (RecordDefinitionTag.__table__, "tag_role", RecordTagRole),
     (ComputationRun.__table__, "build_kind", BuildKind),
     (RecordRecomputeQueueItem.__table__, "build_kind", BuildKind),
@@ -37,7 +36,6 @@ _CHECKS = (
     ),
     (Record.__table__, "record_titles_base_title_check", RecordCriterion),
     (Record.__table__, "record_titles_build_kind_check", BuildKind),
-    (Record.__table__, "record_titles_version_scope_check", VersionScope),
     # title_definition_tags_kind_check admits only restrictions; candidate tags use the other kinds.
     (ComputationRun.__table__, "record_computation_runs_build_kind_check", BuildKind),
     (RecordRecomputeQueueItem.__table__, "record_recompute_queue_build_kind_check", BuildKind),

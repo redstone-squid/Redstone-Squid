@@ -9,7 +9,7 @@ import squid_ui_widgets as sp
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildCategory
 from squid.core.catalogue.domain.baseline import display_baseline
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.completion import render_value
 from squid_i18n import md_tr
 from squid_ui.authoring.semantic import Fields, Paragraph
@@ -60,7 +60,7 @@ def search_help(
     if records:
         criteria = ", ".join(title.value for title in RecordCriterion)
         kinds = ", ".join(kind.value for kind in BuildKind)
-        scopes = ", ".join(scope.value for scope in VersionScope)
+        scopes = ", ".join(scope.value for scope in RecordVersionShortcut)
         fields = (
             _entry(
                 tr(t"search-reference-label-record-type = Record criterion"),

@@ -133,6 +133,16 @@ test("narrows records by kind, door size and version scope through links", async
   await expect(page).toPassAxe();
 });
 
+test("opens a server alias or a fixed release from the versions menu", async ({ page }) => {
+  await page.goto("/records");
+  await page.getByRole("button", { name: m.recordVersionScope("en"), exact: true }).click();
+  await page.getByRole("link", { name: /example-server/ }).click();
+  await expect(page).toHaveURL("/records?scope=example-server");
+  await page.getByRole("button", { name: "example-server", exact: true }).click();
+  await page.getByRole("link", { name: "Java 1.21.6", exact: true }).click();
+  await expect(page).toHaveURL("/records?scope=6");
+});
+
 test("narrows doors to a custom size range through the size panel", async ({ page }) => {
   const hydration = Promise.withResolvers<undefined>();
   await page.route("**/DoorSizeFilter.*.js", async (route) => {

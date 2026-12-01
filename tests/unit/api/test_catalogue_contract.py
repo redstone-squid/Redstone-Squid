@@ -17,7 +17,7 @@ from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.messages.domain.models import MessageRef
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.models import PublicRecordDetail, PublishedRecordResult
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
@@ -63,7 +63,6 @@ def published_record(*holder_build_ids: int) -> PublishedRecordResult:
         catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
         criterion=RecordCriterion.FASTEST,
         build_kind=BuildKind.DOOR,
-        version_scope=VersionScope.ALL_TIME,
         category_key="door:door|2x3|t[]|Door:r[]:p[]",
         holder_build_ids=holder_build_ids,
         computed_at=datetime(2026, 8, 10, 12, tzinfo=UTC),

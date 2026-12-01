@@ -39,7 +39,7 @@ from squid.core.records.application.doors.live import DoorRecordCategory, Lookup
 from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.models import RecordCriterion, VersionScope
+from squid.core.records.domain.models import RecordCriterion
 from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -92,24 +92,17 @@ class DoorRangeQuery(DoorRecordCategory):
         """The requested openings, with width varying and height and depth fixed."""
         return OpeningLine((0, self.height, self.depth), (1, 0, 0)).grid(self.minimum, self.maximum)
 
-    def covers(self, category_key: str, version_scope: VersionScope, version_id: int | None) -> bool:
-        """Whether this query's widths include a door record category's opening.
-
-        An all-time record matches a query over all versions; an up-to-date record matches one
-        that follows the current version or fixes the record's version.
-        """
+    def covers(self, category_key: str, version_id: int | None, *, current_version_id: int | None = None) -> bool:
+        """Whether this query includes the opening at the record's concrete release."""
+        if self.follow_current_version and current_version_id is None:
+            return False
         identity = CategoryIdentity.from_key(category_key)
         if identity is None or not isinstance(identity.shape, DoorShape) or identity.shape.opening is None:
             return False
         width, height, depth = identity.shape.opening
-        if version_scope is VersionScope.ALL_TIME:
-            versions_match = self.version_id is None and not self.follow_current_version
-        else:
-            versions_match = self.follow_current_version or (
-                self.version_id is not None and self.version_id == version_id
-            )
+        effective_version = current_version_id if self.follow_current_version else self.version_id
         return (
-            versions_match
+            effective_version == version_id
             and self.domain.contains((width, height, depth))
             and self.identity_for_opening((width, height, depth)).key == category_key
         )

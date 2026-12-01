@@ -22,7 +22,7 @@ from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.restrictions import matching_restrictions
 from squid.core.records.domain import (
     RecordCriterion,
-    VersionScope,
+    RecordVersionShortcut,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.credit import BuildCredit
@@ -102,7 +102,7 @@ class DoorRecordQuery(DoorRecordCategory):
     restriction_values: Annotated[
         tuple[tuple[LookupTagId, Literal["exact", "at_most", "at_least"], str], ...], Field(max_length=64)
     ] = ()
-    scope: VersionScope = VersionScope.ALL_TIME
+    scope: RecordVersionShortcut = RecordVersionShortcut.ALL_TIME
     criterion: RecordCriterion = RecordCriterion.SMALLEST
 
     @model_validator(mode="after")

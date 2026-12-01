@@ -31,7 +31,7 @@ from squid.core.records.application.doors.range_publication import RangePublicat
 from squid.core.records.application.doors.range_snapshots import RangeSnapshotDocument, RangeSource
 from squid.core.records.application.models import CandidateBuild, RecordListFilters
 from squid.core.records.application.ports import DoorRangeAnalyzer
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.infrastructure.doors.range_wire import failed_analysis
@@ -590,7 +590,7 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
     await catalogue.process_queue(context=worker)
     assert await ranges.process_queue(context=worker) == (2, 0)
     filters = RecordListFilters(
-        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(VersionScope.ALL_TIME,)
+        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
     )
     async with factory() as uow:
         (record,) = (await uow.records.list_published_records(filters=filters, page_size=10)).items

@@ -15,7 +15,7 @@ from squid.core.builds.models import Build, Door
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchQueryParser, SearchService
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchPage
 from squid.core.search.domain import FieldMatch, SearchEvidence, SearchMatch, SearchQuery, SearchRequest, SearchScope
@@ -96,7 +96,6 @@ async def test_search_renders_each_resource_kind_and_hydrates_builds() -> None:
                 build_id=42,
                 build_title="A door",
                 criterion=RecordCriterion.SMALLEST,
-                version_scope=VersionScope.ALL_TIME,
                 score=1.0,
                 metrics={"volume": RecordMetric.render(30, MetricUnit.BLOCKS)},
             ),
@@ -132,7 +131,6 @@ async def test_grouped_api_returns_record_context_and_origin() -> None:
         42,
         "Seamless door",
         RecordCriterion.SMALLEST,
-        VersionScope.ALL_TIME,
         holder_build_ids=(42, 57),
         evidence=SearchEvidence((FieldMatch("title", "Smallest door", ((9, 13),)),)),
     )

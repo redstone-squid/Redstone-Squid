@@ -30,7 +30,7 @@ describe("records page", () => {
     expect(
       readRecordsState(
         new URLSearchParams(
-          "kind=lamp&scope=soon&sort=x&min_width=0&max_height=3.5&shape=round&tag=&tag=flush" +
+          "kind=lamp&scope=%2Fsoon&sort=x&min_width=0&max_height=3.5&shape=round&tag=&tag=flush" +
             "&criterion=first&criterion=most&criterion=smallest",
         ),
       ),

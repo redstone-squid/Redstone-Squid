@@ -9,7 +9,7 @@ from collections.abc import Mapping
 
 from squid.core.builds.domain.models import BuildStatus, OpeningShape
 from squid.core.i18n import tr
-from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, VersionScope
+from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid_i18n import Text
 
 RECORD_CRITERIA: Mapping[RecordCriterion, Text] = {
@@ -28,9 +28,9 @@ BUILD_KINDS: Mapping[BuildKind, Text] = {
     BuildKind.UTILITY: tr(t"vocabulary-build-kind-utility = Utility"),
 }
 
-VERSION_SCOPES: Mapping[VersionScope, Text] = {
-    VersionScope.ALL_TIME: tr(t"vocabulary-version-scope-all-time = All time"),
-    VersionScope.UP_TO_DATE: tr(t"vocabulary-version-scope-up-to-date = Current version"),
+VERSION_SCOPES: Mapping[RecordVersionShortcut, Text] = {
+    RecordVersionShortcut.ALL_TIME: tr(t"vocabulary-version-scope-all-time = All time"),
+    RecordVersionShortcut.UP_TO_DATE: tr(t"vocabulary-version-scope-up-to-date = Current version"),
 }
 
 OPENING_SHAPES: Mapping[OpeningShape, Text] = {

@@ -14,9 +14,9 @@ from squid.core.records.domain.models import (
     RecordCriterion,
     RecordFact,
     RecordResolution,
+    RecordVersionShortcut,
     TimingMethod,
     TimingVariant,
-    VersionScope,
 )
 from squid.core.records.domain.resolution import (
     reduce_timing_variants,
@@ -37,11 +37,11 @@ __all__ = [
     "RecordCriterion",
     "RecordFact",
     "RecordResolution",
+    "RecordVersionShortcut",
     "RulesTitleFormatter",
     "TimingMethod",
     "TimingVariant",
     "TitleFormatter",
-    "VersionScope",
     "reduce_timing_variants",
     "resolve_fastest",
     "resolve_fastest_smallest",

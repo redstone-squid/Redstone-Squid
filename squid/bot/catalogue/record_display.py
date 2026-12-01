@@ -10,7 +10,7 @@ from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.application.metrics import RecordMetric
 from squid.core.records.application.models import PublicRecordSummary, PublishedRecordResult
-from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.results import RecordSearchHit
 from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
 from squid_i18n import Text
@@ -53,17 +53,17 @@ def record_result_line(record: PublishedRecordResult | RecordSearchHit) -> Text:
 def record_standings(
     heading: FormalHeading,
     criterion: RecordCriterion,
-    version_scope: VersionScope,
     holders: Sequence[int],
     open_build: Callable[[int, sl.PressEvent], Awaitable[None]],
     *,
     render_line: Callable[[str], sl.TextLike] = sl.plain,
     build_kind: BuildKind | None = None,
+    release: str | None = None,
     current_holder: int | None = None,
     details: Sequence[sl.LayoutNode[ComponentsV2Target, sd.Request]] = (),
 ) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
     """Show the record and its holders, with room for publication or search details."""
-    scope = VERSION_SCOPES[version_scope]
+    scope = release or VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
     others = tuple(build_id for build_id in holders if build_id != current_holder)
     return sl.section(
         sl.heading(render_line(heading.first_line)),

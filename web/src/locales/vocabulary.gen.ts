@@ -6,7 +6,7 @@ import type {
   OpeningShape,
   RecordCriterion,
   RecordFact,
-  VersionScope,
+  RecordVersionShortcut,
 } from "../generated/types.gen";
 import { getLocale, type Locale } from "./locale";
 
@@ -58,8 +58,11 @@ const versionScopeLabels = {
   en: { all_time: "All time", up_to_date: "Current version" },
   "zh-CN": { all_time: "所有版本", up_to_date: "当前版本" },
   "en-XA": { all_time: "[Åļļ ţîɱé····]", up_to_date: "[Çûŕŕéñţ ṽéŕšîöñ······]" },
-} as const satisfies Record<Locale, Record<VersionScope, string>>;
-export function versionScopeLabel(value: VersionScope, locale: Locale = getLocale()): string {
+} as const satisfies Record<Locale, Record<RecordVersionShortcut, string>>;
+export function versionScopeLabel(
+  value: RecordVersionShortcut,
+  locale: Locale = getLocale(),
+): string {
   return versionScopeLabels[locale][value];
 }
 

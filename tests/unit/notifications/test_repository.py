@@ -26,7 +26,7 @@ def test_exact_tag_matching_does_not_cross_boolean_and_numeric_types() -> None:
 
 def test_door_size_filters_match_only_records_of_that_opening() -> None:
     def gain(door_size: str | None, kind: str = "door") -> _RecordGain:
-        return _RecordGain(1, 2, catalogue_name("Fastest door"), "fastest", kind, "all_time", door_size)
+        return _RecordGain(1, 2, catalogue_name("Fastest door"), "fastest", kind, door_size)
 
     three = RecordSubscriptionFilter(door_sizes=frozenset({"3x3"}))
 

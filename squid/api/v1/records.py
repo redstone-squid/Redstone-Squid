@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-from litestar import Response, Router, get, post
+from litestar import Response, Router, get, post, put
 from litestar.di import Provide
 from litestar.params import FromPath, FromQuery, JSONBody, PathParameter, QueryParameter
 from msgspec import Meta
@@ -63,8 +63,9 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordStatus,
+    RecordVersionOption,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.versions.domain import Edition
 
@@ -85,12 +86,13 @@ def record_filters(
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     edition: FromQuery[Edition | None] = None,
-    version_scope: FromQuery[list[VersionScope] | None] = None,
+    version_scope: FromQuery[list[RecordVersionShortcut] | None] = None,
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
     exact_tags: FromQuery[bool] = False,
+    version: FromQuery[str | None] = None,
 ) -> RecordListFilters:
     return RecordListFilters(
         tuple(dict.fromkeys(build_kind or ())),
@@ -103,6 +105,7 @@ def record_filters(
         door_opening=door_opening,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
         exact_tags=exact_tags,
+        version=version,
     )
 
 
@@ -121,12 +124,13 @@ async def export_records(
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     edition: FromQuery[Edition | None] = None,
-    version_scope: FromQuery[list[VersionScope] | None] = None,
+    version_scope: FromQuery[list[RecordVersionShortcut] | None] = None,
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
     exact_tags: FromQuery[bool] = False,
+    version: FromQuery[str | None] = None,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     file_format: FormatParam = ExportFormat.JSON,
 ) -> Response[bytes]:
@@ -144,6 +148,7 @@ async def export_records(
             tag_slug,
             door_orientation,
             exact_tags,
+            version,
         ),
         sort=sort,
         context=caller.context(),
@@ -190,12 +195,13 @@ async def list_records(
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     edition: FromQuery[Edition | None] = None,
-    version_scope: FromQuery[list[VersionScope] | None] = None,
+    version_scope: FromQuery[list[RecordVersionShortcut] | None] = None,
     status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
     exact_tags: FromQuery[bool] = False,
+    version: FromQuery[str | None] = None,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
@@ -223,6 +229,7 @@ async def list_records(
             tag_slug,
             door_orientation,
             exact_tags,
+            version,
         ),
         page_size=page_size,
         context=caller.context(),
@@ -243,18 +250,19 @@ async def list_record_categories(
     records: PublicRecords,
     caller: CurrentCaller,
     door_opening: DoorOpening,
-    version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
+    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
     edition: FromQuery[Edition | None] = None,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
     exact_tags: FromQuery[bool] = False,
+    version: FromQuery[str | None] = None,
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
 ) -> RecordCategoryPage:
-    """List record categories with their current records in one version scope, one per criterion.
+    """List record categories with their current records in one release or across all releases, one per criterion.
 
     Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
     filters, `choices.criteria` the criterion filter, and `choices.door_sizes` the door opening
@@ -268,6 +276,7 @@ async def list_record_categories(
         door_opening=door_opening,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
         exact_tags=exact_tags,
+        version=version,
     )
     page, choices = await records.list_categories(
         version_scope=version_scope,
@@ -293,16 +302,17 @@ async def list_holder_changes(
     records: PublicRecords,
     caller: CurrentCaller,
     door_opening: DoorOpening,
-    version_scope: FromQuery[VersionScope] = VersionScope.ALL_TIME,
+    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
     edition: FromQuery[Edition | None] = None,
     build_kind: FromQuery[list[BuildKind] | None] = None,
     criterion: FromQuery[list[RecordCriterion] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
     exact_tags: FromQuery[bool] = False,
+    version: FromQuery[str | None] = None,
     limit: Annotated[int, QueryParameter(ge=1, le=20, description="Maximum number of changes to return.")] = 5,
 ) -> list[RecordHolderChange]:
-    """List the latest changes of live records' holders in one version scope, newest first.
+    """List the latest changes of live records' holders in one release or across all releases, newest first.
 
     A change is a publication that adds a holder: a new record, a tie, or a broken record,
     as `kind` says. It carries both sides' first-holder measurements as published; a new
@@ -317,12 +327,73 @@ async def list_holder_changes(
         door_opening=door_opening,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
         exact_tags=exact_tags,
+        version=version,
     )
     return list(
         await records.holder_changes(
             version_scope=version_scope, filters=filters, limit=limit, context=caller.context()
         )
     )
+
+
+@get(
+    "/versions",
+    responses=responses(422, 503),
+    operation_id="records_versions",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_record_versions(
+    records: PublicRecords, edition: FromQuery[Edition] = "Java"
+) -> tuple[RecordVersionOption, ...]:
+    """List release aliases and concrete releases available to browse by edition."""
+    return await records.version_options(edition)
+
+
+@dataclass
+class SetRecordVersionAlias:
+    version_id: Annotated[int, Meta(ge=1, le=32767)]
+
+
+@put(
+    "/versions/aliases/{name:str}",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 422, 503),
+    operation_id="records_set_version_alias",
+    dependencies={"administration": Provide(get_record_administration, sync_to_thread=False)},
+    before_request=reserve_idempotent_before_request,
+    guards=[requires(RECORD_ENTRY_REBUILD)],
+    security=[SERVICE, WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only(), scopes=("record.entry.rebuild",)),
+)
+async def set_record_version_alias(
+    name: FromPath[str],
+    data: JSONBody[SetRecordVersionAlias],
+    administration: RecordAdministration,
+    caller: CurrentCaller,
+    edition: FromQuery[Edition] = "Java",
+) -> RecordVersionOption:
+    """Assign or move a custom alias for an edition."""
+    return await administration.set_version_alias(edition, name, data.version_id, context=caller.context())
+
+
+@get(
+    "/{record_id:int}/standings/{version_id:int}",
+    responses=responses(404, 422, 503),
+    operation_id="records_release_standing",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def get_release_standing(
+    record_id: FromPath[int], version_id: Annotated[int, PathParameter(ge=1, le=32767)], records: PublicRecords
+) -> dict[str, object]:
+    """Read the current standing at any release with eligible builds in the record's category."""
+    outcome = await records.release_standing(record_id, version_id)
+    if outcome is None:
+        raise RecordNotFoundError(record_id)
+    return outcome
 
 
 class LiveRecordLookup(RootModel[DoorPointQuery | DoorRangeQuery]):
@@ -627,6 +698,9 @@ router = Router(
         list_records,
         list_record_categories,
         list_holder_changes,
+        list_record_versions,
+        set_record_version_alias,
+        get_release_standing,
         lookup_record,
         lookup_published_record,
         list_door_regions,

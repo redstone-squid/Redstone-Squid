@@ -90,9 +90,19 @@ keys a batch of changed builds can affect:
   never in.
 
 A batch still loads every candidate of the kind and generates every category,
-but resolves and publishes only the affected ones. Only all-time and the
-pinned version are maintained. A full recompute retires records in any other
-version, so a pin change retires the old pin's records.
+but resolves and publishes only the affected ones. The worker maintains all-time
+records, alias targets, and releases with existing record IDs. This preserves
+links and standings when an alias moves. The release timeline covers other
+releases with compatible builds.
+
+## Release aliases
+
+`up_to_date` follows the newest catalogued release of each edition. Staff with
+`record.entry.rebuild` can set a server alias with
+`PUT /v1/records/versions/aliases/{name}?edition=Java` and a JSON body containing
+`version_id`. The update queues a catalogue refresh. Multiple aliases can share
+one release. Listing and export routes accept an alias or concrete ID as
+`version`. Search accepts the same keys as `record_version:`.
 
 ## Which rules produced a record?
 

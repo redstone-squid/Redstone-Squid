@@ -4,7 +4,7 @@ from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, Door
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchPage
@@ -30,7 +30,6 @@ class CatalogueSearch(SearchService):
                 5,
                 "Aurora",
                 RecordCriterion.SMALLEST,
-                VersionScope.ALL_TIME,
             )
         elif request.scope is SearchScope.METADATA:
             hit = MetadataSearchHit("9", "Spiral piston layout", "pattern")

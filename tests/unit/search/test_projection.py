@@ -46,7 +46,6 @@ def _record_source(*, result_id: int | None = 3, **changes: object) -> RecordPro
         gap_reasons={},
         criterion="fastest",
         build_kind="door",
-        version_scope="all_time",
         category_key="door:door|2x2|t[20]|Door:r[]:p[]",
         catalogue_name=catalogue_name("Fastest 2x2 Door", "All-time"),
     )

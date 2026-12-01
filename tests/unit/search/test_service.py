@@ -19,7 +19,7 @@ from squid.core.builds.domain import BuildCategory
 from squid.core.errors import ValidationError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchQueryParser, SearchService, SearchSlice
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.ports import QueryEmbedding
@@ -92,7 +92,6 @@ class RecordHitBackend(FakeSearchBackend):
             7,
             "Door",
             RecordCriterion.SMALLEST,
-            VersionScope.ALL_TIME,
             holder_build_ids=(7, 9),
             holders=indexed,
         )

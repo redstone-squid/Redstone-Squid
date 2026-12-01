@@ -28,7 +28,7 @@ from squid.core.builds.models import Build, BuildLink, Door
 from squid.core.edits.domain import Revision, RevisionConflictError
 from squid.core.media.application.build_media import PublishedBuildMedia, PublishedMediaItem
 from squid.core.messages.domain import MessageRef, MessageSnapshot
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchService
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchPage
 from squid.core.search.domain import SearchRequest
@@ -604,7 +604,6 @@ def test_search_results_use_named_selection_and_direct_build_action() -> None:
         7,
         "Observerless 2x2 Door",
         RecordCriterion.SMALLEST,
-        VersionScope.UP_TO_DATE,
     )
     page = SearchPage(
         (record, BuildSearchHit("8", catalogue_name("Fast door"), "confirmed")),

@@ -105,10 +105,12 @@ class RecordComputationService:
         async with self._uow_factory() as uow:
             await uow.record_candidates.begin_computation()
             revision = await uow.records.active_rules_revision_id()
+            releases = await uow.records.catalogue_releases(kind)
             snapshot = RecordSnapshot(
                 rules_revision_id=revision,
                 kind=kind,
-                version_ids=(None, *await uow.records.catalogue_release_ids(kind)),
+                version_ids=(None, *releases),
+                release_names=releases,
                 java_pin=await uow.records.active_current_version_id(),
                 bedrock_version_ids=await uow.record_candidates.bedrock_version_ids(),
                 bedrock_pin=await uow.records.active_current_version_id("Bedrock"),
@@ -171,6 +173,7 @@ class RecordComputationService:
                             existing.get(record.criterion),
                             build_id,
                             identities.get((version, key, record.criterion)),
+                            release=snapshot.release_names.get(version) if version is not None else None,
                         )
                         for record in self._resolve_category(after, version, category, include_empty=True)
                     )

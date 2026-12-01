@@ -61,6 +61,7 @@ from squid.core.records.application.models import (
     RecordListSort,
     RecordNameDiagnostic,
     RecordSibling,
+    RecordVersionOption,
     ScopedCategory,
 )
 from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
@@ -71,8 +72,8 @@ from squid.core.records.domain import (
     FormattedTitle,
     RecordCriterion,
     RecordFact,
+    RecordVersionShortcut,
     TimingVariant,
-    VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordTagRole
@@ -163,8 +164,14 @@ class FakeRuns:
     ) -> dict[str, object] | None:
         raise NotImplementedError
 
-    async def catalogue_release_ids(self, kind: BuildKind) -> tuple[int, ...]:
-        return () if self.current_version_id is None else (self.current_version_id,)
+    async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
+        return {} if self.current_version_id is None else {self.current_version_id: "Java 1.21.7"}
+
+    async def list_version_options(self, edition: str) -> tuple[RecordVersionOption, ...]:
+        return ()
+
+    async def set_version_alias(self, edition: str, name: str, version_id: int) -> RecordVersionOption:
+        raise NotImplementedError
 
     async def version_alias_id(self, edition: str, name: str) -> int | None:
         return await self.active_current_version_id(edition) if name == "up_to_date" else None
@@ -232,7 +239,10 @@ class FakeRuns:
             (
                 key
                 for key, record in self.published_records.items()
-                if all(record.version_scope is scope for scope in filters.version_scopes)
+                if all(
+                    (record.version_id is None) == (scope is RecordVersionShortcut.ALL_TIME)
+                    for scope in filters.version_scopes
+                )
             ),
             reverse=True,
         )
@@ -242,7 +252,10 @@ class FakeRuns:
 
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
         return sum(
-            all(record.version_scope is scope for scope in filters.version_scopes)
+            all(
+                (record.version_id is None) == (scope is RecordVersionShortcut.ALL_TIME)
+                for scope in filters.version_scopes
+            )
             for record in self.published_records.values()
         )
 
@@ -256,7 +269,10 @@ class FakeRuns:
     ) -> Page[tuple[PublishedRecordResult, ...]]:
         categories: dict[str, list[PublishedRecordResult]] = {}
         for record in self.published_records.values():
-            if all(record.version_scope is scope for scope in filters.version_scopes):
+            if all(
+                (record.version_id is None) == (scope is RecordVersionShortcut.ALL_TIME)
+                for scope in filters.version_scopes
+            ):
                 categories.setdefault(record.category_key, []).append(record)
         return offset_page(
             [tuple(categories[key]) for key in sorted(categories)], offset=selector.offset, page_size=page_size
@@ -367,7 +383,6 @@ def _published_record(*holder_build_ids: int) -> PublishedRecordResult:
         catalogue_name=catalogue_name("Fastest 2x3 door"),
         criterion=RecordCriterion.FASTEST,
         build_kind=BuildKind.DOOR,
-        version_scope=VersionScope.ALL_TIME,
         category_key="door:door|2x3|t[]|Door:r[]:p[]",
         holder_build_ids=holder_build_ids,
         computed_at=datetime(2026, 8, 10, 12, tzinfo=UTC),
@@ -740,14 +755,14 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
         criterion=RecordCriterion.SMALLEST,
         computed_at=datetime(2026, 9, 1, tzinfo=UTC),
     )
-    runs.published_records[9] = replace(fastest, result_id=9, version_scope=VersionScope.UP_TO_DATE)
+    runs.published_records[9] = replace(fastest, result_id=9, version_id=7)
     service = PublicRecordQueryService(
         FakePublicBuilds((_public_build(41),)),
         uow_factory=lambda: RecordQueryScope(runs, ((4, DoorRangeQuery(height=3)),)),
     )
 
     page, _ = await service.list_categories(
-        version_scope=VersionScope.ALL_TIME, context=ActingContext.direct(AnonymousActor())
+        version_scope=RecordVersionShortcut.ALL_TIME, context=ActingContext.direct(AnonymousActor())
     )
 
     (category,) = page.items
@@ -776,7 +791,7 @@ async def test_holder_changes_summarize_public_holders_on_both_sides() -> None:
     service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
 
     (change,) = await service.holder_changes(
-        version_scope=VersionScope.ALL_TIME, context=ActingContext.direct(AnonymousActor())
+        version_scope=RecordVersionShortcut.ALL_TIME, context=ActingContext.direct(AnonymousActor())
     )
 
     assert [holder.build_id for holder in change.holders] == [42]

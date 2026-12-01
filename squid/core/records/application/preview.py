@@ -15,7 +15,7 @@ from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
 from squid.core.records.application.models import CandidateBuild, ComputedRecordResult
-from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact, VersionScope
+from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
 from squid.core.records.domain.frontier import FrontierPoint
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
@@ -59,8 +59,8 @@ class PreviewRecord:
     category_key: str
     catalogue_name: CatalogueName
     criterion: RecordCriterion
-    scope: VersionScope
     version_id: int | None
+    release: str | None
     outcome: Literal["holds", "shares", "ties_later", "loses", "undecided"]
     missing: tuple[PreviewGap, ...]
     current_holders: tuple[PreviewHolder, ...]
@@ -101,6 +101,8 @@ def preview_record(
     existing: ComputedRecordResult | None,
     build_id: int,
     record_id: int | None,
+    *,
+    release: str | None,
 ) -> PreviewRecord:
     resolution = proposed.resolution
     relevant = tuple(
@@ -174,8 +176,8 @@ def preview_record(
         proposed.category.identity.key,
         proposed.title.catalogue_name,
         proposed.criterion,
-        VersionScope.ALL_TIME if proposed.version_id is None else VersionScope.UP_TO_DATE,
         proposed.version_id,
+        release,
         outcome,
         tuple(
             PreviewGap(gap.field, _FACT_FIELDS[gap.field], gap.build_id if gap.build_id > 0 else None)

@@ -28,6 +28,7 @@ class RecordSnapshot:
     sources: tuple[CandidateBuild, ...]
     requested: tuple[CategoryIdentity, ...]
     captured_at: datetime
+    release_names: dict[int, str] = field(default_factory=dict)
     input_generation: int = 0
     full: bool = False
     changed_builds: frozenset[int] = frozenset()

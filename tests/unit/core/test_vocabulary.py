@@ -8,7 +8,7 @@ import pytest
 
 from squid import PROJECT_ROOT
 from squid.core.builds.domain.models import BuildStatus
-from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, RecordState, SearchBuildKind
 from squid.core.vocabulary import (
     BUILD_KINDS,
@@ -29,7 +29,7 @@ from squid_i18n import Text
     [
         (RECORD_CRITERIA, RecordCriterion),
         (BUILD_KINDS, BuildKind),
-        (VERSION_SCOPES, VersionScope),
+        (VERSION_SCOPES, RecordVersionShortcut),
         (BUILD_STATUSES, BuildStatus),
     ],
 )

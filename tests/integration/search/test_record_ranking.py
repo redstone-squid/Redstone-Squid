@@ -49,7 +49,6 @@ async def test_record_heading_and_holder_matches(migrated_session_factory: async
         gap_reasons={},
         criterion="fastest",
         build_kind="door",
-        version_scope="all_time",
         category_key="door",
         catalogue_name=catalogue_name("Fastest 2x2 Door", None),
     )
@@ -106,7 +105,6 @@ async def test_record_measurements_match_one_known_holder(
         gap_reasons={},
         criterion="fastest",
         build_kind="door",
-        version_scope="all_time",
         category_key="door",
         catalogue_name=catalogue_name("Fastest", None),
     )
@@ -241,7 +239,6 @@ async def test_record_category_order_across_openings(
                 gap_reasons={},
                 criterion="smallest",
                 build_kind="door",
-                version_scope="all_time",
                 category_key=f"door:door|{size}|t[]|Door:r[{'1,2' if extra else '1'}]:p[]",
                 catalogue_name=catalogue_name(title),
                 category_values=(FieldValue("restriction", "No Clocks"),),

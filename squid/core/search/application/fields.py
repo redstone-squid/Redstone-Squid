@@ -9,7 +9,7 @@ from enum import StrEnum
 
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.i18n import tr
-from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.domain.fields import FieldDefinition, FieldGroup, FieldType, FreeTextWeight, TextMatch
 from squid.core.search.domain.query import ACCOUNT_ID_STORAGE, ScalarValue
 from squid.core.search.domain.scope import CATALOGUE_SCOPES, SearchScope
@@ -356,11 +356,20 @@ DEFAULT_FIELD_REGISTRY = FieldRegistry(
         FieldDefinition(
             "version_scope",
             FieldType.TEXT,
-            suggested_values=tuple(scope.value for scope in VersionScope),
+            suggested_values=tuple(scope.value for scope in RecordVersionShortcut),
             scopes=_RECORDS,
-            value_enum=VersionScope,
+            value_enum=RecordVersionShortcut,
             group=FieldGroup.RECORD,
             examples=("version_scope:up_to_date",),
+            vocabulary="version_scope",
+        ),
+        FieldDefinition(
+            "record_version",
+            FieldType.TEXT,
+            suggested_values=("all_time", "up_to_date"),
+            scopes=_RECORDS,
+            group=FieldGroup.RECORD,
+            examples=("record_version:up_to_date",),
             vocabulary="version_scope",
         ),
         FieldDefinition(

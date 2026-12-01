@@ -51,6 +51,7 @@ from squid.core.records.infrastructure.catalogue_order import door_opening
 from squid.core.records.models import (
     Record,
     RecordDefinition,
+    RecordVersionAlias,
 )
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.domain import DraftStatus
@@ -104,10 +105,11 @@ class _RecordGain:
     catalogue_name: CatalogueName
     criterion: str
     build_kind: str
-    version_scope: str
     door_size: str | None = None
     title_parts: list[StoredTitleTerm] | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
+    version_id: int | None = None
+    version_keys: frozenset[str] = frozenset({"all_time"})
 
 
 class PostgresNotificationRepository:
@@ -788,6 +790,18 @@ class PostgresNotificationRepository:
             .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.id))
             .where(Record.id.in_(record_ids))
         )
+        facts = rows.all()
+        release_ids = {record.version_id for record, _, _ in facts if record.version_id is not None}
+        aliases: dict[int, set[str]] = defaultdict(set)
+        if release_ids:
+            targets = await session.execute(
+                select(RecordVersionAlias.version_id, RecordVersionAlias.name).where(
+                    RecordVersionAlias.version_id.in_(release_ids)
+                )
+            )
+            for version_id, alias in targets:
+                if version_id is not None:
+                    aliases[version_id].add(alias)
         return {
             record.id: _RecordGain(
                 record.id,
@@ -795,11 +809,14 @@ class PostgresNotificationRepository:
                 definition.source_name,
                 record.criterion,
                 record.build_kind,
-                record.version_scope,
                 door_size,
                 definition.title_parts,
+                version_id=record.version_id,
+                version_keys=frozenset({str(record.version_id), *aliases[record.version_id]})
+                if record.version_id is not None
+                else frozenset({"all_time"}),
             )
-            for record, definition, door_size in rows
+            for record, definition, door_size in facts
         }
 
     async def _retirement_recipients(
@@ -1140,7 +1157,7 @@ def _record_entry(record: _RecordGain) -> dict[str, object]:
         "title_parts": record.title_parts,
         "base_title": record.criterion,
         "build_kind": record.build_kind,
-        "version_scope": record.version_scope,
+        "version_id": record.version_id,
         **({"frontier_gains": [asdict(gain) for gain in record.frontier_gains]} if record.frontier_gains else {}),
     }
 
@@ -1189,7 +1206,7 @@ def _filter_matches(
         return False
     if record_filter.criteria and gain.criterion not in record_filter.criteria:
         return False
-    if record_filter.version_scopes and gain.version_scope not in record_filter.version_scopes:
+    if record_filter.version_scopes and record_filter.version_scopes.isdisjoint(gain.version_keys):
         return False
     if record_filter.door_sizes and gain.door_size not in record_filter.door_sizes:
         return False

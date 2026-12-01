@@ -12,8 +12,8 @@ from squid.core.records.domain import (
     BuildKind,
     Candidate,
     RecordCriterion,
+    RecordVersionShortcut,
     TimingVariant,
-    VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.infrastructure.repository import (
@@ -117,7 +117,7 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
     repository = PostgresRecordRepository(lambda: session)
     filters = RecordListFilters(
         build_kinds=(BuildKind.DOOR,),
-        version_scopes=(VersionScope.UP_TO_DATE,),
+        version_scopes=(RecordVersionShortcut.UP_TO_DATE,),
         statuses=(RecordStatus.UNRESOLVED,),
         tag_ids=(17,),
     )

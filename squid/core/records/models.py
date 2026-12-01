@@ -19,6 +19,7 @@ backstop recompute found but no queued change explained.
 
 import uuid
 from collections.abc import Sequence
+from re import fullmatch
 
 from sqlalchemy import (
     UUID,
@@ -35,8 +36,8 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
-    case,
     cast,
+    false,
     func,
     literal,
     or_,
@@ -44,8 +45,8 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relationship
+from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -53,11 +54,12 @@ from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, For
 from squid.core.persistence.base import Base
 from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
 from squid.core.records.persistence_types import DoorRecordEvidenceJSON
+from squid.core.versions.models import Version
 
 
 class RecordVersionAlias(Base, kw_only=True):
@@ -82,6 +84,15 @@ class RecordVersionAlias(Base, kw_only=True):
     edition: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     version_id: Mapped[int | None] = mapped_column(SmallInteger, default=None)
+
+    @classmethod
+    def matches(cls, version_id: SQLColumnExpression[int | None], key: str) -> ColumnElement[bool]:
+        """Match a fixed release, all time, or any edition's target of an alias."""
+        if key == "all_time":
+            return version_id.is_(None)
+        if fullmatch(r"[0-9]{1,5}", key):
+            return version_id == int(key) if 0 < int(key) <= 32767 else false()
+        return version_id.in_(select(cls.version_id).where(cls.name == key, cls.version_id.is_not(None)))
 
 
 class RulesRevision(Base, kw_only=True):
@@ -202,10 +213,6 @@ class RecordDefinition(Base, kw_only=True):
         return self.record.build_kind
 
     @property
-    def version_scope(self) -> VersionScope:
-        return self.record.version_scope
-
-    @property
     def version_id(self) -> int | None:
         return self.record.version_id
 
@@ -247,6 +254,7 @@ class Record(Base, kw_only=True):
         ForeignKey("versions.id", name="record_titles_version_id_fkey", ondelete="RESTRICT"),
         default=None,
     )
+    version: Mapped[Version | None] = relationship(lazy="joined", init=False)
     category_key: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
@@ -261,18 +269,6 @@ class Record(Base, kw_only=True):
     )
 
     frontier_history: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-
-    @hybrid_property
-    def version_scope(self) -> VersionScope:
-        return VersionScope.ALL_TIME if self.version_id is None else VersionScope.UP_TO_DATE
-
-    @version_scope.inplace.expression
-    @classmethod
-    def _version_scope_expression(cls) -> ColumnElement[VersionScope]:
-        return case(
-            (cls.version_id.is_(None), literal(VersionScope.ALL_TIME, StrEnumText(VersionScope))),
-            else_=literal(VersionScope.UP_TO_DATE, StrEnumText(VersionScope)),
-        )
 
     @classmethod
     def door_orientation_in(cls, orientations: Sequence[str]) -> ColumnElement[bool]:

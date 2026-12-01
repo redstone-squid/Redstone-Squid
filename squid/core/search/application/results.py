@@ -7,7 +7,7 @@ from typing import Literal
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion
 from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery
 
 
@@ -20,7 +20,6 @@ class RecordSearchHit:
     build_id: int
     build_title: str
     criterion: RecordCriterion
-    version_scope: VersionScope
     score: float | None = None
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     """The measurements of `build_id`'s holder."""
@@ -32,6 +31,8 @@ class RecordSearchHit:
     """The values that made this hit match."""
     retired: bool = False
     """A retired record has no competitors and no holders; only a `record_state` query finds it."""
+    version_id: int | None = None
+    release: str | None = None
     resource_kind: Literal["record"] = field(default="record", init=False)
 
     @property

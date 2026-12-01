@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.records.domain import RecordCriterion, VersionScope
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierPoint
 
 
@@ -15,8 +15,9 @@ class BuildRecord:
     record_id: int
     catalogue_name: CatalogueName
     criterion: RecordCriterion
-    version_scope: VersionScope
     since: datetime | None
+    version_id: int | None = None
+    release: str | None = None
     retired: bool = False
     until: datetime | None = None
     frontier_points: tuple[FrontierPoint, ...] = ()

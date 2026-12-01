@@ -60,7 +60,7 @@ from squid.core.records.domain import (
     RecordCriterion,
     RecordFact,
     RecordResolution,
-    VersionScope,
+    RecordVersionShortcut,
 )
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRegionAnalysis
@@ -79,7 +79,6 @@ _RECORD = PublishedRecordResult(
     catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
     criterion=RecordCriterion.FASTEST,
     build_kind=BuildKind.DOOR,
-    version_scope=VersionScope.ALL_TIME,
     category_key="door:door|2x3|t[]|Door:r[]:p[]",
     holder_build_ids=(42,),
     computed_at=datetime(2026, 8, 10, 12, tzinfo=UTC),
@@ -93,7 +92,6 @@ _RECORD_JSON = {
     "catalogue_name": asdict(catalogue_name("Fastest 2x3 door", "All versions")),
     "criterion": RecordCriterion.FASTEST.value,
     "build_kind": BuildKind.DOOR.value,
-    "version_scope": VersionScope.ALL_TIME.value,
     "category_key": "door:door|2x3|t[]|Door:r[]:p[]",
     "holder_build_ids": [42],
     "tied_build_ids": [],
@@ -101,6 +99,7 @@ _RECORD_JSON = {
     "last_checked_at": "2026-08-11T12:00:00Z",
     "refresh_pending": True,
     "version_id": None,
+    "release": None,
     "metrics": {},
     "holder_since": None,
     "status": "resolved",
@@ -153,7 +152,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         "tags": [{"slug": "glass", "name": "Glass", "categories": 2}],
     }
     kwargs = records.list_categories.call_args.kwargs
-    assert kwargs["version_scope"] is VersionScope.ALL_TIME
+    assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME
     assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
     assert kwargs["selector"] == PageSelector(offset=1)
     assert kwargs["filters"] == RecordListFilters(
@@ -195,7 +194,7 @@ async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:
     assert item["previous_holders"] == []
     assert item["previous_metrics"]["opening_time"]["display"] == "10 gt"
     kwargs = records.holder_changes.call_args.kwargs
-    assert kwargs["version_scope"] is VersionScope.UP_TO_DATE
+    assert kwargs["version_scope"] is RecordVersionShortcut.UP_TO_DATE
     assert kwargs["filters"] == RecordListFilters(build_kinds=(BuildKind.DOOR,))
     assert too_many.status_code == 400
 

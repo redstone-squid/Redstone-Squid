@@ -48,8 +48,8 @@ class BuildKind(StrEnum):
     UTILITY = "utility"
 
 
-class VersionScope(StrEnum):
-    """The version population in which builds compete."""
+class RecordVersionShortcut(StrEnum):
+    """Built-in version selectors used by catalogue shortcuts."""
 
     ALL_TIME = "all_time"
     UP_TO_DATE = "up_to_date"

@@ -67,6 +67,7 @@ def test_editions_keep_independent_all_time_and_current_holders() -> None:
         kind=BuildKind.DOOR,
         version_ids=(None, 1, 2),
         bedrock_pin=2,
+        bedrock_version_ids=frozenset({2}),
         sources=(java, bedrock),
         requested=(),
         captured_at=datetime.now(UTC),

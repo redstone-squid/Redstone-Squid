@@ -6,7 +6,7 @@ import Disclosure from "@/ui/data/Disclosure.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
-import { recordsCategories } from "@/generated/sdk.gen";
+import { recordsCategories, recordsVersions } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
@@ -22,18 +22,21 @@ const state = readRecordsState(Astro.url.searchParams);
 const address = readPageAddress(Astro.url.searchParams);
 const filters = {
   edition: "Java" as const,
-  version_scope: state.scope,
+  version: state.scope,
   build_kind: [state.kind],
   criterion: state.criteria.length > 0 ? state.criteria : undefined,
   ...doorSizeQuery(state.size),
   tag_slug: state.tags.length > 0 ? state.tags : undefined,
 };
-const listing = await load(
-  recordsCategories({
-    client: Astro.locals.api,
-    query: { ...filters, sort: state.sort, ...address },
-  }),
-);
+const [listing, versionOptions] = await Promise.all([
+  load(
+    recordsCategories({
+      client: Astro.locals.api,
+      query: { ...filters, sort: state.sort, ...address },
+    }),
+  ),
+  load(recordsVersions({ client: Astro.locals.api, query: { edition: filters.edition } })),
+]);
 const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
 const pastEnd = listing.items.length === 0 && last !== null;
@@ -41,7 +44,14 @@ if (pastEnd) Astro.response.status = 404;
 ---
 
 <CatalogueLayout title={m.recordsTitle()} canonicalPath="/records" noindex={address.offset > 0}>
-  <RecordsPage url={Astro.url} {state} {listing} {pagination} lastPage={pastEnd ? last : null}>
+  <RecordsPage
+    url={Astro.url}
+    {state}
+    {listing}
+    {pagination}
+    {versionOptions}
+    lastPage={pastEnd ? last : null}
+  >
     <Layout slot="filters" pattern="stack" gap="sm">
       {state.kind === "door" && listing.choices.door_sizes.length > 0 && (
         <DoorSizeFilter

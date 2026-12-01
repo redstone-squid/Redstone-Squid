@@ -17,6 +17,7 @@ from squid.core.records.application.models import (
     RecordGap,
     RecordInspection,
     RecordNameDiagnostic,
+    RecordVersionOption,
 )
 from squid.core.records.application.ports import (
     RecordUnitOfWork,
@@ -27,6 +28,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordNotFoundError
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 
 
 class RecordAdministrationService:
@@ -56,6 +58,16 @@ class RecordAdministrationService:
                 await uow.records.refresh_current_version()
                 await uow.commit()
             return await self._computation.rebuild(kinds=kinds, context=context)
+
+    @application_operation
+    async def set_version_alias(
+        self, edition: Edition, name: str, version_id: int, *, context: ActingContext
+    ) -> RecordVersionOption:
+        await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
+        async with self._uow_factory() as uow:
+            alias = await uow.records.set_version_alias(edition, name, version_id)
+            await uow.commit()
+        return alias
 
     async def request_backstop(self, *, kinds: Sequence[BuildKind], context: ActingContext) -> None:
         """Queue a full recompute of `kinds` that reports every unexplained difference as drift."""

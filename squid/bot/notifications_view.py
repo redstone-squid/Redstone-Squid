@@ -34,7 +34,7 @@ from squid.core.notifications.edits import (
     inbox_target,
     notification_target,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
 from squid_i18n import md_tr
@@ -442,7 +442,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                     required=False,
                     options=tuple(
                         sl.forms.ChoiceOption(item.value, item.value.replace("_", " ").title(), item.value)
-                        for item in VersionScope
+                        for item in RecordVersionShortcut
                     ),
                 ),
                 *value_fields,

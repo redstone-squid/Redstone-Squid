@@ -32,7 +32,7 @@ def test_new_performance_displaces_two_points_and_keeps_endpoint_standings() -> 
             (PublishedPerformance(80, (10,)), PublishedPerformance(100, (8,))),
         ),
     )
-    record = _RecordGain(9, 5, catalogue_name("3x6 frontier"), "frontier", "door", "all_time", frontier_gains=gains)
+    record = _RecordGain(9, 5, catalogue_name("3x6 frontier"), "frontier", "door", frontier_gains=gains)
     message = NotificationMessage.from_payload(
         NotificationKind.RECORD_GAINED, {"build_id": 5, "records": [_record_entry(record)]}
     )
@@ -75,7 +75,7 @@ def test_restoration_metrics_and_attribution_reach_the_inbox_and_dm() -> None:
     event = RecordRunPublished(1, "door", (RecordChange(9, RecordChangeKind.FRONTIER_CHANGED, (6,), (6,), changes),))
     [(_, _, _, _, gains)] = _record_changes(json.loads(json.dumps(event.payload())))
     assert gains == changes
-    record = _RecordGain(9, 6, catalogue_name("3x6 frontier"), "frontier", "door", "all_time", frontier_gains=gains)
+    record = _RecordGain(9, 6, catalogue_name("3x6 frontier"), "frontier", "door", frontier_gains=gains)
     message = NotificationMessage.from_payload(
         NotificationKind.RECORD_GAINED,
         json.loads(json.dumps({"build_id": 6, "records": [_record_entry(record)]})),

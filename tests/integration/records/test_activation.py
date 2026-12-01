@@ -31,7 +31,6 @@ from squid.core.records.domain import (
     Candidate,
     RecordCriterion,
     RecordResolution,
-    VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordTagRole
@@ -504,7 +503,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     for definition in next_definitions:
         previous_id, previous_record_id = original[(definition.criterion, definition.category_key)]
         assert definition.id != previous_id
-        if definition.version_scope is VersionScope.ALL_TIME:
+        if definition.version_id is None:
             assert definition.record_id == previous_record_id
         else:
             assert definition.record_id != previous_record_id

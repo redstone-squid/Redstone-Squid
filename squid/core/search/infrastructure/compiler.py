@@ -10,13 +10,14 @@ spellings, so `NOT slime` excludes only what was typed.
 from decimal import Decimal
 from typing import cast
 
-from sqlalchemy import and_, false, not_, null, or_, select, true
+from sqlalchemy import BigInteger, and_, case, false, func, not_, null, or_, select, true
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from sqlalchemy.sql.selectable import ScalarSelect, Select
 
+from squid.core.records.models import Record, RecordVersionAlias
 from squid.core.search.domain import (
     BooleanExpression,
     BooleanOperator,
@@ -145,6 +146,27 @@ class _Compiler:
         satisfy two clauses through different values of the same field."""
         field = expression.field
         storage, stored_value = expression.stored()
+        if storage == "record_version" or (storage == "version_scope" and stored_value == "up_to_date"):
+            if expression.operator is not ComparisonOperator.EQUAL or not isinstance(stored_value, str):
+                return false()
+            # Other resource types can have nonnumeric keys. Guard the cast even if
+            # PostgreSQL evaluates it before the resource-kind condition.
+            record_id = sql_cast(
+                case(
+                    (
+                        SearchDocument.source_key.regexp_match(r"^record:[0-9]{1,18}$"),
+                        func.substr(SearchDocument.source_key, 8),
+                    )
+                ),
+                BigInteger,
+            )
+            return and_(
+                SearchDocument.resource_kind == "record",
+                select(Record.id)
+                .where(Record.id == record_id, RecordVersionAlias.matches(Record.version_id, stored_value))
+                .correlate(SearchDocument)
+                .exists(),
+            )
         if field.value_type is FieldType.TEXT:
             if expression.operator is not ComparisonOperator.EQUAL or isinstance(stored_value, RangeValue):
                 return false()

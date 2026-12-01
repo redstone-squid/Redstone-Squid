@@ -26,7 +26,7 @@ from squid.core.records.application.doors.region_publications import (
 from squid.core.records.application.history import DoorHolderHistory
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.ports import RecordUnitOfWork
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.unit_of_work import UnitOfWorkFactory
 
@@ -122,7 +122,7 @@ class DoorRecordQueryService:
                     maximum=width,
                 )
                 version_id = None
-                if query.scope is VersionScope.UP_TO_DATE:
+                if query.scope is RecordVersionShortcut.UP_TO_DATE:
                     version_id = await uow.records.active_current_version_id(query.edition)
                     if version_id is None:
                         raise ServiceUnavailableError(context={"reason": "current_version_unset"})

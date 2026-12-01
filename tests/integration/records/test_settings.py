@@ -3,19 +3,30 @@
 from collections.abc import Sequence
 from functools import partial
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import BuildVersion, Door
+from squid.core.errors import NotFoundError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
 from squid.core.records.application.doors.range_publication import RangePublicationService
-from squid.core.records.application.models import CandidateBuild, ComputationBatch
-from squid.core.records.domain import BuildKind
+from squid.core.records.application.models import CandidateBuild, ComputationBatch, RecordListFilters
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordVersionAlias
+from squid.core.search.application import SearchQueryParser
+from squid.core.search.infrastructure.compiler import compile_query
+from squid.core.search.infrastructure.projection import SearchProjectionWorker
+from squid.core.search.models import SearchDocument
 from squid.core.versions.models import Version
+from tests.support.build_edits import build_edit_session
 from tests.support.public_builds import NoPublicBuilds
 
 
@@ -145,3 +156,93 @@ async def test_current_range_without_a_pin_stays_pending(
     assert publication.active is None
     assert publication.latest is not None
     assert publication.latest.error == "current_version_unset"
+
+
+async def test_moving_a_server_alias_preserves_the_original_release_record(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+        older = Version(edition="Java", major_version=42, minor_version=0, patch_number=0)
+        newer = Version(edition="Java", major_version=42, minor_version=1, patch_number=0, breaks_compatibility=True)
+        session.add_all((older, newer))
+        await session.flush()
+        for release, depth in ((older, 2), (newer, 3)):
+            session.add(
+                Door(
+                    submitter_account_id=account.id,
+                    submission_status=BuildStatus.APPROVED,
+                    orientation="Door",
+                    door_width=2,
+                    door_height=2,
+                    width=3,
+                    height=3,
+                    depth=depth,
+                    normal_opening_time=10,
+                    build_versions=[BuildVersion(version_id=release.id)],
+                )
+            )
+        older_id, newer_id = older.id, newer.id
+
+    async with factory() as uow:
+        await uow.records.set_version_alias("Java", "example-server", older_id)
+        await uow.records.set_version_alias("Java", "another-server", older_id)
+        await uow.records.refresh_current_version()
+        await uow.commit()
+    async with factory() as uow:
+        with pytest.raises(NotFoundError):
+            await uow.records.set_version_alias("Bedrock", "example-server", older_id)
+
+    service = RecordComputationService(uow_factory=factory)
+    context = ActingContext.direct(AnonymousActor())
+    await service.rebuild(kinds=(BuildKind.DOOR,), context=context)
+
+    async def smallest(version: str) -> tuple[int, int | None, tuple[int, ...]]:
+        async with factory() as uow:
+            page = await uow.records.list_record_categories(
+                filters=RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version=version), page_size=20
+            )
+            assert page.total == 1
+            ((record,),) = page.items
+            return record.record_id, record.version_id, record.holder_build_ids
+
+    original = await smallest("example-server")
+    assert original == await smallest(str(older_id)) == await smallest("another-server")
+    assert original[1] == older_id
+    current = await smallest("up_to_date")
+    assert current[1] == newer_id
+    assert current[2] != original[2]
+
+    async with sessions.begin() as session:
+        worker = SearchProjectionWorker(session)
+        while True:
+            succeeded, failed = await worker.process_batch(context=ActingContext.worker("test-worker"))
+            assert failed == 0
+            if not succeeded:
+                break
+
+    async def indexed_matches(version: str) -> set[str]:
+        query = SearchQueryParser().parse(f"record_version:{version} criterion:smallest")
+        async with sessions() as session:
+            return set(await session.scalars(select(SearchDocument.source_key).where(compile_query(query))))
+
+    assert await indexed_matches("example-server") == {f"record:{original[0]}"}
+
+    async with factory() as uow:
+        await uow.records.set_version_alias("Java", "example-server", newer_id)
+        await uow.records.set_version_alias("Java", "another-server", newer_id)
+        await uow.commit()
+    await service.rebuild(kinds=(BuildKind.DOOR,), context=context)
+
+    assert await smallest("example-server") == await smallest(str(newer_id)) == current
+    assert await smallest(str(older_id)) == original
+    assert await indexed_matches("example-server") == {f"record:{current[0]}"}
+    assert await indexed_matches(str(older_id)) == {f"record:{original[0]}"}
+    async with factory() as uow:
+        old_record = await uow.records.get_latest_record(original[0])
+        assert old_record is not None
+        assert old_record.retired_at is None
+        assert old_record.release == "Java 42.0.0"

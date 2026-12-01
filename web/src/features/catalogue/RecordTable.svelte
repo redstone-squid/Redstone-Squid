@@ -83,7 +83,7 @@
     {
       id: "versions",
       header: m.recordVersionScope(),
-      value: (record) => versionScopeLabel(record.version_scope),
+      value: (record) => record.release ?? versionScopeLabel("all_time"),
       hideable: true,
     },
   ];

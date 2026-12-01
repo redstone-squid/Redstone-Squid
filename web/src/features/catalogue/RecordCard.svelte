@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { PublicRecordSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import { versionScopeLabel } from "@/locales/vocabulary.gen";
   import MetaList from "@/ui/content/MetaList.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Card from "@/ui/data/Card.svelte";
@@ -12,8 +11,7 @@
 
   /**
    * A record as a card linking to its page: the numbers that decide it, and its holder in the
-   * footer. The title already names the build kind, and the version scope shows only when it
-   * narrows the record to the current version. Shared records and ties are called out.
+   * footer. The title already names the build kind, and a concrete release is shown for release-specific records. Shared records and ties are called out.
    */
   type Props = {
     record: PublicRecordSummary;
@@ -28,7 +26,7 @@
       ? [m.recordSharedCount({ count: record.holders.length })]
       : []),
     ...(tied > 0 ? [m.recordTiedCount({ count: tied })] : []),
-    ...(record.version_scope === "up_to_date" ? [versionScopeLabel(record.version_scope)] : []),
+    ...(record.release == null ? [] : [record.release]),
   ]);
 </script>
 

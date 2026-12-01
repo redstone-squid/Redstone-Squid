@@ -95,9 +95,10 @@ After entering verified dates for an edition, run `SELECT public.backfill_build_
 appropriate edition. It only fills builds with a reliable submission time, a known edition, and no existing evidence. A blank version field on a
 Discord, Paper, or Fabric submission counts as Java for this inference.
 
-A `Record` identifies one criterion in a category and version scope. The category includes the edition.
-All-time records include every qualifying release of that edition. Up-to-date records identify a concrete Minecraft
-release. The integer `record_id` survives recomputation and rules changes. See [Record computation](record-computation.md).
+A `Record` identifies a criterion in a category and an optional release. The category includes the edition.
+A null release compares all qualifying builds of that edition. A concrete release compares builds that work on it.
+The integer `record_id` survives recomputation and rules changes. Release aliases point to releases independently
+of these IDs. See [Record computation](record-computation.md).
 
 A `RecordDefinition` stores the record name and tags under a `RulesRevision`. A `ComputationRun` produces
 `RecordResult` rows, with zero or more `RecordHolder` rows. The public detail URL takes the stable `record_id` and
