@@ -2,7 +2,7 @@
 
 import json
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
@@ -16,6 +16,7 @@ from squid.core.records.application.models import CandidateBuild, CategoryCandid
 from squid.core.records.application.planning import RecordPlanner
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain.comparison import ranked_timings
+from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import (
     DOOR_TIMING_METHODS,
@@ -113,7 +114,6 @@ def compute_release_periods(snapshot: RecordSnapshot, calculator: CategoryCalcul
 @dataclass(slots=True)
 class _Entrants:
     candidates: tuple[Candidate, ...]
-    build_id: Callable[[int], int]
     methods: tuple[str, ...]
     complete: bool
     frontier_complete: bool
@@ -127,9 +127,6 @@ class _Entrants:
         membership_known = True
         if query is None:
             candidates = category.candidates
-
-            def build_id(i: int) -> int:
-                return i
         else:
             configurations = evaluate_door_record(
                 query, [sources[c.build_id] for c in category.candidates], evaluated_at=snapshot.captured_at
@@ -137,16 +134,13 @@ class _Entrants:
             candidates = tuple(c.as_candidate() for c in configurations if c.membership is PointStatus.SUPPORTED)
             membership_known = all(c.membership is not PointStatus.UNRESOLVED for c in configurations)
 
-            def build_id(i: int) -> int:
-                return configurations[i].build_id
-
         complete = membership_known and all(c.completion_at is not None for c in candidates)
         frontier_complete = membership_known and all(
             c.completion_at is not None
             for c in candidates
             if c.fixed_volume is not None and ranked_timings(c, methods) is not None
         )
-        return cls(candidates, build_id, methods, complete, frontier_complete)
+        return cls(candidates, methods, complete, frontier_complete)
 
     def accumulate(self, criterion: RecordCriterion, releases: set[int], coverage: dict[str, _Coverage]) -> None:
         dated: dict[datetime, list[Candidate]] = defaultdict(list)
@@ -181,13 +175,14 @@ class _Entrants:
         )
         if not resolution:
             return None
-        points = frontier.by_build(self.build_id) if frontier is not None else None
-        builds = points.as_record() if points is not None else resolution.by_build(self.build_id)
+        credit = BuildCredit(candidates)
+        points = credit.frontier(frontier) if frontier is not None else None
+        builds = points.as_record() if points is not None else credit.record(resolution)
         holders = set(resolution.holder_ids)
         metrics: dict[int, list[dict[str, object]]] = defaultdict(list)
         for candidate in candidates:
-            if candidate.build_id in holders:
-                measurements = metrics[self.build_id(candidate.build_id)]
+            if candidate.entrant_id in holders:
+                measurements = metrics[candidate.build_id]
                 measurement = fixed_metric_snapshot(criterion, candidate)
                 if measurement not in measurements:
                     measurements.append(measurement)
