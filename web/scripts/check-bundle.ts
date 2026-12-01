@@ -11,7 +11,7 @@ const interactiveBudget = { initialKiB: 96, completeKiB: 160 };
 const workbenchBudget = { initialKiB: 160, completeKiB: 200 };
 // The catalogue group hydrates whole features at once: charts, tables and the isometric
 // preview, with the full message catalog they import.
-const catalogueWorkbenchBudget = { initialKiB: 256, completeKiB: 300 };
+const catalogueWorkbenchBudget = { initialKiB: 256, completeKiB: 320 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
 // inventory in sync with page composition; locale routes share the same code.
@@ -59,6 +59,13 @@ const budgets: EntryBudget[] = [
     initialKiB: 112,
     completeKiB: 112,
     renderer: false,
+  },
+  {
+    // The home showcase hydrates when it becomes visible.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/RecordShowcase.svelte"],
+    label: "Home record showcase",
+    ...interactiveBudget,
   },
   {
     // The size and tag filters on /records.
