@@ -16682,23 +16682,18 @@
     ]
   },
   "notifications-frontier-attributed": {
-    "fingerprint": "e81b83358b0fe5f83041906dcb6c8ffb13176013a871e1c613764004cc4fa4c6",
+    "fingerprint": "e1606afb7d71e3271836822f2eeef6d0f7263dd470715526faf8989483a852ca",
     "attributes": [],
     "has_value": true,
     "arguments": [
       {
-        "name": "volume",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "ticks",
+        "name": "performance",
         "function": null,
         "options": []
       }
     ],
     "locations": [
-      "squid/bot/notification_text.py:75"
+      "squid/bot/notification_text.py:79"
     ]
   },
   "notifications-frontier-displaced": {
@@ -16717,7 +16712,22 @@
     ]
   },
   "notifications-frontier-improved": {
-    "fingerprint": "42ccc6340a8a23dbc07c87fdbad1d46099d1760ce2374aae6404bf63e23e0546",
+    "fingerprint": "76905ebdd6a19e61a272947b8590dc588773108ab9b22e68a82d250c69581d38",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "performance",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/notification_text.py:75"
+    ]
+  },
+  "notifications-frontier-performance": {
+    "fingerprint": "6fb041e415bcfa2c00ddbd239c3d5ae8fab8a9ec139dd5c27f1db6c0353b7fd6",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -16733,47 +16743,22 @@
       }
     ],
     "locations": [
-      "squid/bot/notification_text.py:67"
-    ]
-  },
-  "notifications-frontier-previous-point": {
-    "fingerprint": "c7c77692741161cd7382a75a0c430ab65228e45045502ece1d82f3d0584986e0",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "previous_volume",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "previous_ticks",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/notification_text.py:82"
+      "squid/bot/notification_text.py:60"
     ]
   },
   "notifications-frontier-restored": {
-    "fingerprint": "507c698561e7ae4137b3614f0adedb7aed916e14f9fe61f1d35c434b0d40f2b2",
+    "fingerprint": "8139099575838ab69b1b6fbba3603adaf219f029798611bde362a57aa5373235",
     "attributes": [],
     "has_value": true,
     "arguments": [
       {
-        "name": "volume",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "ticks",
+        "name": "performance",
         "function": null,
         "options": []
       }
     ],
     "locations": [
-      "squid/bot/notification_text.py:71"
+      "squid/bot/notification_text.py:77"
     ]
   },
   "notifications-frontier-summary": {
@@ -16789,6 +16774,36 @@
     ],
     "locations": [
       "squid/bot/notification_text.py:37"
+    ]
+  },
+  "notifications-frontier-unknown-timing": {
+    "fingerprint": "a8c6dca9b4b759f32a96b8d829903635851fe0f719a628e2428c609e6761f3db",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "volume",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/notification_text.py:59"
+    ]
+  },
+  "notifications-frontier-unknown-volume": {
+    "fingerprint": "9bdea286428f9cab15f5520b26b9a74e013e3a6a9f789e7e5a2137c55a14900a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "ticks",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/notification_text.py:57"
     ]
   },
   "notifications-inbox-empty": {
@@ -18948,7 +18963,7 @@
     ]
   },
   "record-rule-frontier": {
-    "fingerprint": "22d9b40aa9470870dfbd0a78bd5b160ecac3d44698759bab742cf92f3b043bb0",
+    "fingerprint": "03e5cb99ddb7cc6743f8316c01046444b2946a6941d7cfa14da3012bcae95af0",
     "attributes": [],
     "has_value": true,
     "arguments": [],

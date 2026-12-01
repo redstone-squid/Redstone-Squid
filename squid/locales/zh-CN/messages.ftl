@@ -159,7 +159,7 @@ vocabulary-build-status-rejected = 未通过
 vocabulary-criterion-fastest = 最快
 vocabulary-criterion-fastest-smallest = 最快最小
 record-browse-frontier-count = 前沿上有 { $count } 个作品
-record-rule-frontier = 每个点都代表在该体积内所能达到的最快速度。
+record-rule-frontier = 前沿展示速度和体积的最佳组合。最小或最快的作品即使缺少另一项测量值，也可进入前沿。
 
 vocabulary-criterion-frontier = 速度与体积前沿
 
@@ -330,10 +330,12 @@ catalogue-term-inverted = 倒置
 catalogue-term-dual = 双重
 catalogue-term-slab-shifted = 半砖错位
 notifications-frontier-summary = { $build } 的纪录有更新。
-notifications-frontier-improved = 新的前沿纪录 · { $volume } 方块 · { $ticks } 游戏刻
-notifications-frontier-restored = 现已进入前沿 · { $volume } 方块 · { $ticks } 游戏刻
-notifications-frontier-attributed = 纪录持有者已更新 · { $volume } 方块 · { $ticks } 游戏刻
+notifications-frontier-improved = 新的前沿纪录 · { $performance }
+notifications-frontier-restored = 现已进入前沿 · { $performance }
+notifications-frontier-attributed = 纪录持有者已更新 · { $performance }
 notifications-more-points = ……另有 { $extra } 个前沿纪录。
 notifications-frontier-displaced = 取代了 { $displaced }
-notifications-frontier-previous-point = { $previous_volume } 方块 · { $previous_ticks } 游戏刻
+notifications-frontier-performance = { $volume } 方块 · { $ticks } 游戏刻
+notifications-frontier-unknown-volume = 体积未知 · { $ticks } 游戏刻
+notifications-frontier-unknown-timing = { $volume } 方块 · 用时未知
 versions-record-alias-edition-conflict = 更改版本所属的平台前，请先将这个版本的纪录别名指向其他版本。

@@ -171,10 +171,10 @@ class CategoryCandidates:
 
 @dataclass(frozen=True, slots=True)
 class FrontierEntrant:
-    """A measured configuration, including performances below the current frontier."""
+    """A configuration with a measured volume or ranked timing."""
 
     build_id: int
-    volume: int
+    volume: int | None
     timings: tuple[int | None, ...]
     branch_index: int | None
     parameters: tuple[tuple[str, int], ...]

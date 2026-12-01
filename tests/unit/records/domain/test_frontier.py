@@ -12,7 +12,7 @@ from squid.core.records.domain.resolution import resolve_fastest_smallest, resol
 METHODS = ("opening", "closing")
 
 
-def entrant(id: int, volume: int, *timings: int | None, year: int | None = 2020) -> Candidate:
+def entrant(id: int, volume: int | None, *timings: int | None, year: int | None = 2020) -> Candidate:
     return Candidate(id, datetime(year, 1, 1, tzinfo=UTC) if year else None, volume, (TimingVariant(timings),))
 
 
@@ -65,12 +65,40 @@ def test_missing_evidence_only_marks_comparisons_it_can_affect() -> None:
         entrant(7, 10, 3, 5, year=None),
     ]
     result = resolve_frontier(candidates, METHODS)
-    assert result.as_record().holder_ids == (2,)
+    assert result.as_record().holder_ids == (2, 4, 6)
     assert result.gaps == (
         CandidateGap(1, RecordFact.CLOSING),
         CandidateGap(4, RecordFact.FIXED_VOLUME),
+        CandidateGap(6, RecordFact.OPENING),
         CandidateGap(7, RecordFact.COMPLETION_AT),
     )
+
+
+def test_unknown_measurements_only_earn_endpoints_that_beat_measured_performances() -> None:
+    initial = [
+        entrant(1, 5, None),
+        entrant(2, 8, 4, 1),
+        entrant(3, None, 2, 1),
+        entrant(4, 6, None),
+        entrant(5, None, 4, 1),
+        entrant(6, None, None),
+    ]
+    assert [(p.volume, p.timings, p.holder_ids) for p in resolve_frontier(initial, METHODS).points] == [
+        (5, (None, None), (1,)),
+        (8, (4, 1), (2,)),
+        (None, (2, 1), (3,)),
+    ]
+
+    measured = [entrant(7, 5, 6, 1, year=2021), entrant(8, 10, 2, 1, year=2021)]
+    candidates = initial + measured
+    assert [p.holder_ids for p in resolve_frontier(candidates, METHODS).points] == [(7,), (2,), (8,)]
+    assert [(p.volume, p.holder_ids, p.held_until) for p in reconstruct_frontier_history(candidates, METHODS)] == [
+        (5, (1,), measured[0].completion_at),
+        (8, (2,), None),
+        (None, (3,), measured[1].completion_at),
+        (5, (7,), None),
+        (10, (8,), None),
+    ]
 
 
 def test_door_configuration_uses_its_slowest_possible_timing() -> None:

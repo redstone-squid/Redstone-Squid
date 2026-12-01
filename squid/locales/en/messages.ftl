@@ -5099,23 +5099,29 @@ notifications-following-heading = Your follows
 # squid/bot/notifications_view.py:273
 notifications-following-help = Follow creators or records to hear about new builds and records.
 
-# squid/bot/notification_text.py:75
-notifications-frontier-attributed = Holder credit updated · { $volume } blocks · { $ticks } gt
+# squid/bot/notification_text.py:79
+notifications-frontier-attributed = Holder credit updated · { $performance }
 
 # squid/bot/notification_text.py:87
 notifications-frontier-displaced = Displaced { $displaced }
 
-# squid/bot/notification_text.py:67
-notifications-frontier-improved = New frontier point · { $volume } blocks · { $ticks } gt
+# squid/bot/notification_text.py:75
+notifications-frontier-improved = New frontier point · { $performance }
 
-# squid/bot/notification_text.py:82
-notifications-frontier-previous-point = { $previous_volume } blocks · { $previous_ticks } gt
+# squid/bot/notification_text.py:60
+notifications-frontier-performance = { $volume } blocks · { $ticks } gt
 
-# squid/bot/notification_text.py:71
-notifications-frontier-restored = Now on the frontier · { $volume } blocks · { $ticks } gt
+# squid/bot/notification_text.py:77
+notifications-frontier-restored = Now on the frontier · { $performance }
 
 # squid/bot/notification_text.py:37
 notifications-frontier-summary = Record standings changed for { $build }.
+
+# squid/bot/notification_text.py:59
+notifications-frontier-unknown-timing = { $volume } blocks · Timing unknown
+
+# squid/bot/notification_text.py:57
+notifications-frontier-unknown-volume = Volume unknown · { $ticks } gt
 
 # squid/bot/notifications_view.py:493
 notifications-inbox-empty = Your inbox is empty
@@ -5783,7 +5789,7 @@ record-rule-fastest-smallest = Lowest volume, then fastest timing, then earliest
 record-rule-first = Earliest known completion date.
 
 # squid/bot/catalogue/record_display.py:97
-record-rule-frontier = Each point is the fastest performance that fits its volume.
+record-rule-frontier = The frontier shows the best speed-size trade-offs, including the smallest and fastest endpoints when their other measurement is unknown.
 
 # squid/bot/catalogue/record_display.py:101
 record-rule-smallest = Lowest volume; earliest completion breaks a tie.

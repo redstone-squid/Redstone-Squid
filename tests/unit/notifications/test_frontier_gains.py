@@ -67,9 +67,9 @@ def test_later_tie_is_quiet_and_equal_date_credit_goes_to_the_new_holder() -> No
 
 def test_restoration_metrics_and_attribution_reach_the_inbox_and_dm() -> None:
     point = PublishedPerformance(80, (10, None))
-    other_point = PublishedPerformance(120, (8, 2))
+    other_point = PublishedPerformance(None, (8, 2))
     changes = (
-        FrontierGain(6, FrontierGainKind.RESTORED, point),
+        FrontierGain(6, FrontierGainKind.RESTORED, point, (PublishedPerformance(80, (None, None)),)),
         FrontierGain(6, FrontierGainKind.ATTRIBUTED, other_point),
     )
     event = RecordRunPublished(1, "door", (RecordChange(9, RecordChangeKind.FRONTIER_CHANGED, (6,), (6,), changes),))
@@ -84,4 +84,5 @@ def test_restoration_metrics_and_attribution_reach_the_inbox_and_dm() -> None:
     assert message.records[0].frontier_gains == changes
     rendered = notification_details(message).resolve()
     assert "Now on the frontier · 80 blocks · 10 gt" in rendered
-    assert "Holder credit updated · 120 blocks · 8 gt" in rendered
+    assert "Displaced 80 blocks · Timing unknown" in rendered
+    assert "Holder credit updated · Volume unknown · 8 gt" in rendered

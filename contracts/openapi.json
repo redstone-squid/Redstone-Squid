@@ -44271,7 +44271,14 @@
       "FrontierPeriod": {
         "properties": {
           "volume": {
-            "type": "integer"
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timings": {
             "items": {
@@ -44320,7 +44327,14 @@
       "FrontierPoint": {
         "properties": {
           "volume": {
-            "type": "integer"
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timings": {
             "items": {
@@ -49227,7 +49241,14 @@
       "PublishedPerformance": {
         "properties": {
           "volume": {
-            "type": "integer"
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timings": {
             "items": {

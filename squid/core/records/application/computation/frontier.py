@@ -33,13 +33,13 @@ def compute_frontier_record(
         FrontierEntrant(
             c.build_id,
             c.fixed_volume,
-            timings,
+            timings if timings is not None else (None,) * len(methods),
             configs[c.entrant_id].branch_index if configs else None,
             configs[c.entrant_id].parameters if configs else (),
             c.completion_at,
         )
         for c in candidates
-        if c.fixed_volume is not None and (timings := ranked_timings(c, methods)) is not None
+        if (timings := ranked_timings(c, methods)) is not None or c.fixed_volume is not None
     )
     complete = all(e.completion_at is not None for e in entrants) and all(
         c.membership is not PointStatus.UNRESOLVED for c in configs

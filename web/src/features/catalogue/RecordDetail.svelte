@@ -64,7 +64,8 @@
     {
       id: "volume",
       header: m.catalogueVolume(),
-      value: (point) => metricValue(point.volume, "blocks"),
+      value: (point) =>
+        point.volume === null ? m.buildTimingUnknown() : metricValue(point.volume, "blocks"),
       numeric: true,
     },
     ...methods.map((method, i) => ({

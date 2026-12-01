@@ -1845,7 +1845,7 @@ export type FrontierGainKind = 'improved' | 'restored' | 'attributed';
  * FrontierPeriod
  */
 export type FrontierPeriod = {
-    volume: number;
+    volume: number | null;
     timings: Array<number | null>;
     holder_ids: Array<number>;
     held_from: string;
@@ -1856,7 +1856,7 @@ export type FrontierPeriod = {
  * FrontierPoint
  */
 export type FrontierPoint = {
-    volume: number;
+    volume: number | null;
     timings: Array<number | null>;
     holder_ids: Array<number>;
     tied_ids: Array<number>;
@@ -3151,7 +3151,7 @@ export type PublishedDoorPoint = {
  * PublishedPerformance
  */
 export type PublishedPerformance = {
-    volume: number;
+    volume: number | null;
     timings: Array<number | null>;
 };
 

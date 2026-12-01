@@ -5,18 +5,22 @@ from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import ClassVar
 
-from squid.core.records.domain.frontier import FrontierPoint, timing_rank
+from squid.core.records.domain.frontier import FrontierPoint, timing_rank, volume_rank
 
 
 @dataclass(frozen=True, slots=True)
 class PublishedPerformance:
-    """A fixed volume in blocks and the ranked timing measurements in game ticks."""
+    """The measured volume and ranked timings of a frontier performance."""
 
-    volume: int
+    volume: int | None
     timings: tuple[int | None, ...]
 
     def dominates(self, other: PublishedPerformance) -> bool:
-        return self != other and self.volume <= other.volume and timing_rank(self.timings) <= timing_rank(other.timings)
+        return (
+            self != other
+            and volume_rank(self.volume) <= volume_rank(other.volume)
+            and timing_rank(self.timings) <= timing_rank(other.timings)
+        )
 
 
 class FrontierGainKind(StrEnum):
@@ -39,7 +43,7 @@ class FrontierGain:
         cls,
         previous: Sequence[FrontierPoint],
         current: Sequence[FrontierPoint],
-        previous_eligible: Iterable[tuple[int, int, tuple[int | None, ...]]],
+        previous_eligible: Iterable[tuple[int, int | None, tuple[int | None, ...]]],
     ) -> tuple[FrontierGain, ...]:
         """Classify a gain from the previous publication, including its beaten entrants."""
         old = {PublishedPerformance(point.volume, point.timings): set(point.holder_ids) for point in previous}

@@ -94,7 +94,9 @@ def record_standings(
 def _comparison_rule(criterion: RecordCriterion) -> sl.TextLike | None:
     match criterion:
         case RecordCriterion.FRONTIER:
-            return tr(t"record-rule-frontier = Each point is the fastest performance that fits its volume.")
+            return tr(
+                t"record-rule-frontier = The frontier shows the best speed-size trade-offs, including the smallest and fastest endpoints when their other measurement is unknown."
+            )
         case RecordCriterion.FIRST:
             return tr(t"record-rule-first = Earliest known completion date.")
         case RecordCriterion.SMALLEST:
