@@ -16,8 +16,6 @@ from pydantic_core import PydanticCustomError
 
 from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.builds.domain.expansion_evaluation import (
-    ExpansionDiagnostic,
-    NormalizedExpansion,
     PointStatus,
 )
 from squid.core.records.application.models import CandidateBuild
@@ -153,60 +151,7 @@ def evaluate_door_record(
     """Compare sources already filtered to the requested tags and version."""
     configurations: list[LiveDoorConfiguration] = []
     for source in sorted(sources, key=lambda source: source.candidate.build_id):
-        build = source.candidate
-        if source.parameterization is None:
-            configurations.append(
-                LiveDoorConfiguration(
-                    len(configurations),
-                    build.build_id,
-                    None,
-                    PointStatus.SUPPORTED,
-                    volume=build.fixed_volume,
-                    minimum_volume=build.minimum_volume,
-                    timing_variants=tuple(variant.values for variant in build.timing_variants),
-                    completion_at=build.completion_at,
-                )
-            )
-            continue
-        point = NormalizedExpansion.from_source(source.parameterization).evaluate(request.opening)
-        if not point.configurations:
-            # A document without usable branches describes no opening size. Report
-            # it, but do not let it block records it makes no claim about.
-            configurations.append(
-                LiveDoorConfiguration(
-                    len(configurations),
-                    build.build_id,
-                    None,
-                    PointStatus.UNMAPPED,
-                    diagnostics=point.diagnostics,
-                )
-            )
-        for configuration in point.configurations:
-            branch = source.parameterization.branches[configuration.branch_index]
-            date = min((c.completed_at for c in branch.completions if c.opening == request.opening), default=None)
-            diagnostics = point.diagnostics + configuration.diagnostics
-            if date is None:
-                diagnostics += (
-                    ExpansionDiagnostic(
-                        f"branches[{configuration.branch_index}].completion_time",
-                        "unverified_completion",
-                        "No verified completion date for this configuration.",
-                    ),
-                )
-            configurations.append(
-                LiveDoorConfiguration(
-                    len(configurations),
-                    build.build_id,
-                    configuration.branch_index,
-                    configuration.status,
-                    parameters=configuration.parameters,
-                    volume=configuration.volume,
-                    timing_variants=configuration.timing_variants,
-                    completion_at=date,
-                    diagnostics=diagnostics,
-                )
-            )
-
+        configurations.extend(source.configurations_at(request.opening, first_id=len(configurations)))
     return resolve_door_configurations(request, tuple(configurations), evaluated_at=evaluated_at)
 
 

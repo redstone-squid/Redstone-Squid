@@ -5,7 +5,6 @@ from dataclasses import replace
 from pydantic import ValidationError
 
 from squid.core.builds.domain.expansion_evaluation import (
-    NormalizedExpansion,
     PointStatus,
 )
 from squid.core.records.application.live import DoorRecordLookup
@@ -56,10 +55,10 @@ def family_at_category(
         or frozenset(f.id for f in source.types) != query.type_ids
     ):
         return None
-    if competing_only and source.parameterization is not None:
-        point = NormalizedExpansion.from_source(source.parameterization).evaluate(query.opening)
-        if not any(c.status in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in point.configurations):
-            return None
+    if competing_only and not any(
+        c.membership in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in source.configurations_at(query.opening)
+    ):
+        return None
     assert isinstance(identity.shape, DoorShape)
     size = identity.shape.size
     return replace(source, door=replace(source.door, size=size))

@@ -64,11 +64,7 @@ class DoorPointResult:
         cls, query: DoorPointQuery, version_id: int | None, sources: Sequence[CandidateBuild], at: datetime
     ) -> DoorPointResult:
         point = DoorRecordLookup(opening=query.opening, criterion=query.criterion, version_id=version_id)
-        matches = tuple(
-            source
-            for source in query.matching_sources(sources, version_id)
-            if source.parameterization is not None or source.door_opening == query.opening
-        )
+        matches = query.matching_sources(sources, version_id)
         evaluation = evaluate_door_record(point, matches, evaluated_at=at)
         if evaluation.resolution:
             status = PointRecordStatus.RANKED

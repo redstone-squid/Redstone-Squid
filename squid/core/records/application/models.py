@@ -1,6 +1,6 @@
 """Application data transferred between record computation and persistence."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, fields, replace
 from datetime import datetime
 from decimal import Decimal
@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Self
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import (
@@ -25,7 +26,7 @@ from squid.core.records.domain import (
     VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.door_evidence import DoorRecordEvidence
+from squid.core.records.domain.door_evidence import DoorRecordEvidence, LiveDoorConfiguration
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierResolution
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
 from squid.core.versions.domain import Edition
@@ -88,6 +89,52 @@ class CandidateBuild:
     parameterization: DoorParameterization | None = None
     door_opening: tuple[int, int, int] | None = None
     editions: frozenset[Edition] = frozenset({"Java"})
+
+    def configurations_at(self, opening: tuple[int, int, int], *, first_id: int = 0) -> Iterator[LiveDoorConfiguration]:
+        """Yield point evidence with consecutive IDs, including unresolved branch claims."""
+        build = self.candidate
+        if self.parameterization is None:
+            if self.door_opening == opening:
+                yield LiveDoorConfiguration(
+                    first_id,
+                    build.build_id,
+                    None,
+                    PointStatus.SUPPORTED,
+                    volume=build.fixed_volume,
+                    minimum_volume=build.minimum_volume,
+                    timing_variants=tuple(variant.values for variant in build.timing_variants),
+                    completion_at=build.completion_at,
+                )
+            return
+
+        point = NormalizedExpansion.from_source(self.parameterization).evaluate(opening)
+        if not point.configurations:
+            yield LiveDoorConfiguration(
+                first_id, build.build_id, None, PointStatus.UNMAPPED, diagnostics=point.diagnostics
+            )
+        for id_, configuration in enumerate(point.configurations, first_id):
+            branch = self.parameterization.branches[configuration.branch_index]
+            date = min((c.completed_at for c in branch.completions if c.opening == opening), default=None)
+            diagnostics = point.diagnostics + configuration.diagnostics
+            if date is None:
+                diagnostics += (
+                    ExpansionDiagnostic(
+                        f"branches[{configuration.branch_index}].completion_time",
+                        "unverified_completion",
+                        "No verified completion date for this configuration.",
+                    ),
+                )
+            yield LiveDoorConfiguration(
+                id_,
+                build.build_id,
+                configuration.branch_index,
+                configuration.status,
+                parameters=configuration.parameters,
+                volume=configuration.volume,
+                timing_variants=configuration.timing_variants,
+                completion_at=date,
+                diagnostics=diagnostics,
+            )
 
     def for_edition(self, edition: Edition) -> CandidateBuild:
         """Keep only the tag predicates and pattern names available in this edition."""

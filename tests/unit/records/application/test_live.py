@@ -33,6 +33,7 @@ def fixed(build_id: int = 1, *, volume: int = 100, opening_time: int = 10) -> Ca
         version_ids=frozenset(),
         restrictions=(),
         types=(),
+        door_opening=(6, 3, 1),
     )
 
 
@@ -72,6 +73,11 @@ def lookup(
     *sources: CandidateBuild, title: RecordCriterion = RecordCriterion.SMALLEST, width: int = 6
 ) -> LiveDoorRecord:
     return evaluate_door_record(DoorRecordLookup(opening=(width, 3, 1), criterion=title), sources, evaluated_at=NOW)
+
+
+def test_only_measured_fixed_opening_contributes() -> None:
+    result = lookup(fixed(), replace(fixed(3), door_opening=None), family(), width=7)
+    assert [(c.id, c.build_id) for c in result.configurations] == [(0, 2)]
 
 
 @pytest.mark.parametrize("title", [RecordCriterion.SMALLEST, RecordCriterion.FASTEST])
@@ -250,9 +256,7 @@ def test_a_dated_construction_only_competes_as_first_at_its_documented_opening()
     )
     assert lookup(source, title=RecordCriterion.FIRST).resolution.holder_ids == (2,)
     assert not lookup(source, title=RecordCriterion.FIRST, width=7).resolution
-    ranged = analyze_door_widths(
-        (replace(fixed(volume=60), door_opening=(6, 3, 1)), source), height=3, minimum=6, maximum=6
-    )
+    ranged = analyze_door_widths((fixed(volume=60), source), height=3, minimum=6, maximum=6)
     assert ranged.analysis.regions[0].resolution.holder_ids == (1, 2)
 
 

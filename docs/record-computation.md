@@ -16,11 +16,14 @@ An **opening** is the doorway's width, height, and depth in blocks. A flat 3×3
 opening is `(3, 3, 1)`. The door's physical build volume is a separate
 measurement used to rank it for *smallest*.
 
-A fixed door supplies one opening. An **expandable door** is one build whose
-expansion describes a **family** of configurations. Each branch gives the
-openings it supports and the measurements it can establish there. Several
-branches of the same build can enter at one opening. Squid ranks those
-configurations independently and credits their owning build.
+For a point lookup, the calculator asks each candidate for its
+`configurations_at(opening)`. A fixed door contributes its measured configuration
+only at its recorded opening. An **expandable door** carries a
+`DoorParameterization` on the same build. Each branch describes which openings
+it supports and how to calculate its measurements there. Several branches can
+fit one opening. Squid ranks them independently and credits their owning build.
+An incomplete parameterization contributes diagnostic evidence even when no
+branch can establish a configuration.
 
 Consider a family that supports square openings from 3×3 through 20×20, all
 two blocks deep. A single record question, such as *smallest Java door*, can
