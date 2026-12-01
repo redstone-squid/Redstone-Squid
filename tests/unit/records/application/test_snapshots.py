@@ -38,6 +38,7 @@ def test_captured_inputs_preserve_tag_types_and_compute_deterministically() -> N
                 (numeric, text),
                 (),
                 door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+                door_opening=(2, 2, 1),
             ),
         ),
     )
@@ -56,6 +57,7 @@ def test_editions_keep_independent_all_time_and_current_holders() -> None:
         (),
         (),
         door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+        door_opening=(2, 2, 1),
     )
     bedrock = replace(
         java, candidate=Candidate(2, fixed_volume=10), editions=frozenset({"Bedrock"}), version_ids=frozenset({2})

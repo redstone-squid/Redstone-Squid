@@ -53,7 +53,7 @@ def test_evaluation_timestamp_does_not_hide_substantive_evidence_changes() -> No
     original = record()
     evaluated = evaluate_door_record(
         DoorRecordLookup(opening=(2, 2, 1)),
-        (CandidateBuild(BuildKind.DOOR, Candidate(1, fixed_volume=10), frozenset(), (), ()),),
+        (CandidateBuild(BuildKind.DOOR, Candidate(1, fixed_volume=10), frozenset(), (), (), door_opening=(2, 2, 1)),),
         evaluated_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
     evidence = DoorRecordEvidence(evaluation=evaluated, sources=())
