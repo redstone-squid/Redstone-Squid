@@ -1,7 +1,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
+from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.models import CandidateBuild, CategoryCandidates, ComputedRecordResult
 from squid.core.records.domain import (
     BuildKind,

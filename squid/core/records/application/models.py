@@ -32,8 +32,8 @@ from squid.core.records.domain.models import MaterializationSource, RecomputeTar
 from squid.core.versions.domain import Edition
 
 if TYPE_CHECKING:
-    from squid.core.records.application.live import DoorRecordQuery
-    from squid.core.records.application.regional_records import ComputedDoorRegions
+    from squid.core.records.application.doors.live import DoorRecordQuery
+    from squid.core.records.application.doors.region_computation import ComputedDoorRegions
     from squid.core.records.application.release_history import ReleasePeriod
 
 

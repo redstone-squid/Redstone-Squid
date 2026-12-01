@@ -85,6 +85,7 @@ from squid.core.records.domain.events import FrontierGain, RecordChange, RecordC
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.infrastructure.catalogue_order import category_order_key
+from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from squid.core.records.infrastructure.frontier import (
     FRONTIER,
@@ -92,7 +93,6 @@ from squid.core.records.infrastructure.frontier import (
     FrontierPublication,
     build_frontier_history,
 )
-from squid.core.records.infrastructure.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.release_timelines import release_outcome_at, replace_release_timelines
 from squid.core.records.models import (
     ComputationRun,

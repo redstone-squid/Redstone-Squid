@@ -636,7 +636,7 @@ ENVIRONMENT_ALLOWLIST = frozenset(
         # Settings are read from the environment here and nowhere else.
         Path("squid/config.py"),
         # Only forwards interpreter search paths to a sanitized subprocess environment.
-        Path("squid/core/records/infrastructure/range_analyzer.py"),
+        Path("squid/core/records/infrastructure/doors/range_analyzer.py"),
         # Passes the worker's environment on to the native video helper with thread limits
         # added; it reads no setting from it.
         Path("squid/core/schematics/infrastructure/nucleation_adapter.py"),
@@ -755,8 +755,8 @@ BUILTIN_EXCEPTIONS = frozenset(
 # or translate.
 # Pydantic validators require ValueError to produce field validation errors.
 BARE_RAISE_ALLOWLIST = {
-    "squid/core/records/application/expansion_regions.py": 3,
-    "squid/core/records/application/live.py": 2,
+    "squid/core/records/application/doors/range_analysis.py": 3,
+    "squid/core/records/application/doors/live.py": 2,
 }
 
 

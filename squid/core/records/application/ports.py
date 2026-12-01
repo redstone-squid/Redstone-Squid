@@ -10,7 +10,7 @@ from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery
+from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
 from squid.core.records.application.models import (
     CandidateBuild,
     ComputationBatch,

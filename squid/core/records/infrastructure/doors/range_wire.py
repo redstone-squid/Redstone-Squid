@@ -8,9 +8,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery
-from squid.core.records.application.range_snapshots import RangeSource
-from squid.core.records.domain.regions import DEFAULT_REGION_LIMITS, RegionAnalysisStatus, SmallestRegionAnalysis
+from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
+from squid.core.records.application.doors.range_snapshots import RangeSource
+from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus, SmallestRegionAnalysis
 
 
 class RangeWorkerRequest(BaseModel):

@@ -20,21 +20,21 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
-from squid.core.records.application.expansion_regions import (
+from squid.core.records.application.doors.range_analysis import (
     DoorRangeAnalysis,
     DoorRangeQuery,
     RangeTag,
     analyze_door_widths,
 )
+from squid.core.records.application.doors.range_ports import RangeListFilters
+from squid.core.records.application.doors.range_publication import RangePublicationService
+from squid.core.records.application.doors.range_snapshots import RangeSnapshotDocument, RangeSource
 from squid.core.records.application.models import CandidateBuild, RecordListFilters
 from squid.core.records.application.ports import DoorRangeAnalyzer
-from squid.core.records.application.range_ports import RangeListFilters
-from squid.core.records.application.range_publication import RangePublicationService
-from squid.core.records.application.range_snapshots import RangeSnapshotDocument, RangeSource
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
-from squid.core.records.domain.regions import RegionAnalysisStatus
-from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
-from squid.core.records.infrastructure.range_wire import failed_analysis
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus
+from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
+from squid.core.records.infrastructure.doors.range_wire import failed_analysis
 from squid.core.records.models import DoorRangeRecomputeQueueItem, DoorRangeSnapshot, RulesRevision
 from squid.core.tags.domain.models import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition

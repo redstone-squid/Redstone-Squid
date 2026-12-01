@@ -17,7 +17,7 @@ from math import lcm
 from squid.core.builds.domain.expansion_math import ExpressionError, Formula, Polynomial
 from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.models import ConfigurationCandidate, RecordResolution
-from squid.core.records.domain.region_math import (
+from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,
     RegionLimitError,

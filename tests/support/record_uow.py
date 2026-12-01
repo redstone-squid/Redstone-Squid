@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from squid.core.records.application.expansion_regions import DoorRangeQuery
+from squid.core.records.application.doors.range_analysis import DoorRangeQuery
 from squid.core.records.application.ports import DoorRangeRegistry
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
 

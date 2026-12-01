@@ -6,7 +6,7 @@ from dataclasses import replace
 from squid.core.actors import ActingContext
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
-from squid.core.records.application.expansion_regions import DoorRangeQuery
+from squid.core.records.application.doors.range_analysis import DoorRangeQuery
 from squid.core.records.application.models import (
     ALL_RECORDS,
     PublicRecordDetail,

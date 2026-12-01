@@ -5,9 +5,9 @@ from datetime import datetime
 from typing import Protocol
 
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.application.live import DoorRecordQuery
+from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.domain import CandidateGap
-from squid.core.records.domain.opening_regions import DoorRegionResult
+from squid.core.records.domain.regions.openings import DoorRegionResult
 
 
 @dataclass(frozen=True, slots=True)

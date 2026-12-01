@@ -9,11 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
+from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
+from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.application.models import CandidateBuild, ComputationBatch
-from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.domain import BuildKind
-from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
+from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordSettings
 from squid.core.versions.models import Version
 from tests.support.public_builds import NoPublicBuilds

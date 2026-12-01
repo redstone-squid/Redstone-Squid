@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from squid.core.builds.domain.expansion_math import ExpressionParser, Polynomial
-from squid.core.records.domain.region_math import (
+from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,
     RegionLimitError,

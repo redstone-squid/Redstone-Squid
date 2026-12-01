@@ -6,9 +6,9 @@ from enum import StrEnum
 
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
-from squid.core.records.application.expansion_regions import DoorRangeQuery, DoorRegionConfiguration
-from squid.core.records.application.range_snapshots import RangeAttempt, RangePublication
-from squid.core.records.domain.regions import RegionAnalysisStatus, SmallestRecordRegion
+from squid.core.records.application.doors.range_analysis import DoorRangeQuery, DoorRegionConfiguration
+from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRecordRegion
 
 
 class PublishedPointStatus(StrEnum):

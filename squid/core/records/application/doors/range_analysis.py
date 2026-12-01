@@ -35,13 +35,12 @@ from squid.core.builds.domain.expansion_math import (
     scale_formula,
     substitute_formula,
 )
-from squid.core.records.application.live import DoorRecordCategory, LookupDimension
+from squid.core.records.application.doors.live import DoorRecordCategory, LookupDimension
 from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordCriterion, VersionScope
-from squid.core.records.domain.opening_regions import OpeningGrid, OpeningLine
-from squid.core.records.domain.region_math import (
+from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,
     RegionLimitError,
@@ -49,7 +48,8 @@ from squid.core.records.domain.region_math import (
     on_progression,
     polynomial_phases,
 )
-from squid.core.records.domain.regions import (
+from squid.core.records.domain.regions.openings import OpeningGrid, OpeningLine
+from squid.core.records.domain.regions.widths import (
     DEFAULT_REGION_LIMITS,
     IntegerProgression,
     RegionAnalysisStatus,

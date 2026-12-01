@@ -45,7 +45,7 @@ from squid.core.errors import DataIntegrityError
 from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
-from squid.core.records.application.door_categories import door_category_lookup
+from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.metrics import MetricUnit, snapshot_values
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape

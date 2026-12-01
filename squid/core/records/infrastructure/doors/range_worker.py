@@ -8,7 +8,7 @@ import argparse
 import errno
 import sys
 
-from squid.core.records.infrastructure.range_limits import DEFAULT_PROCESS_LIMITS, RangeProcessLimits
+from squid.core.records.infrastructure.doors.range_limits import DEFAULT_PROCESS_LIMITS, RangeProcessLimits
 
 try:
     import resource
@@ -40,9 +40,9 @@ def main() -> None:
     install_limits(limits)
     # Loading application dependencies before install_limits would leave startup
     # allocations outside the child process's memory budget.
-    from squid.core.records.application.expansion_regions import analyze_door_widths
-    from squid.core.records.domain.regions import RegionAnalysisStatus
-    from squid.core.records.infrastructure.range_wire import RANGE_RESULT, RangeWorkerRequest, failed_analysis
+    from squid.core.records.application.doors.range_analysis import analyze_door_widths
+    from squid.core.records.domain.regions.widths import RegionAnalysisStatus
+    from squid.core.records.infrastructure.doors.range_wire import RANGE_RESULT, RangeWorkerRequest, failed_analysis
 
     try:
         payload = sys.stdin.buffer.read(limits.input_bytes + 1)

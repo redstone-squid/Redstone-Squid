@@ -27,10 +27,16 @@ from squid.core.builds.domain.expansion_math import (
     RoundedFormula,
     substitute_formula,
 )
-from squid.core.records.application.expansion_regions import analyze_door_line
-from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
+from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
+from squid.core.records.application.doors.range_analysis import analyze_door_line
 from squid.core.records.application.models import CandidateBuild
-from squid.core.records.domain.opening_regions import (
+from squid.core.records.domain.regions.math import (
+    ArithmeticBudget,
+    RegionArithmeticError,
+    RegionLimitError,
+    integer_sign_intervals,
+)
+from squid.core.records.domain.regions.openings import (
     DoorRegionResult,
     DoorWinningRegion,
     Opening,
@@ -39,13 +45,7 @@ from squid.core.records.domain.opening_regions import (
     OpeningLine,
     OpeningStep,
 )
-from squid.core.records.domain.region_math import (
-    ArithmeticBudget,
-    RegionArithmeticError,
-    RegionLimitError,
-    integer_sign_intervals,
-)
-from squid.core.records.domain.regions import DEFAULT_REGION_LIMITS, RegionAnalysisStatus, RegionLimits
+from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus, RegionLimits
 
 
 @dataclass(frozen=True, slots=True)

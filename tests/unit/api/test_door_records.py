@@ -9,13 +9,13 @@ from litestar.testing import TestClient
 
 from squid.api.security import ANONYMOUS
 from squid.core.builds.domain.expansion import ExpansionCompletion, ExpansionEvidence
-from squid.core.records.application.door_queries import (
+from squid.core.records.application.doors.live import DoorRecordQuery
+from squid.core.records.application.doors.queries import (
     DoorPointQuery,
     DoorPointResult,
     DoorRecordQueryService,
     PointRecordStatus,
 )
-from squid.core.records.application.live import DoorRecordQuery
 from squid.core.records.domain import DoorCategory, RecordCriterion
 from tests.unit.api.fakes import build_app
 from tests.unit.records.application.test_live import NOW, branch, family, fixed

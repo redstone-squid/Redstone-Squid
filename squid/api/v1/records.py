@@ -41,9 +41,16 @@ from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.exports import ExportFormat
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
-from squid.core.records.application.door_queries import DoorPointQuery, DoorPointResult
-from squid.core.records.application.expansion_regions import DoorRangeQuery, DoorRangeResult
-from squid.core.records.application.live import DoorRecordQuery
+from squid.core.records.application.doors.live import DoorRecordQuery
+from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
+from squid.core.records.application.doors.range_analysis import DoorRangeQuery, DoorRangeResult
+from squid.core.records.application.doors.range_points import PublishedDoorPoint
+from squid.core.records.application.doors.range_ports import RangeListFilters
+from squid.core.records.application.doors.range_snapshots import RangePublication, RangeRegistration
+from squid.core.records.application.doors.region_publications import (
+    DoorRegionPublication,
+    PointPublication,
+)
 from squid.core.records.application.models import (
     PublicRecordSummary,
     RecomputeItem,
@@ -56,13 +63,6 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordStatus,
-)
-from squid.core.records.application.published_points import PublishedDoorPoint
-from squid.core.records.application.range_ports import RangeListFilters
-from squid.core.records.application.range_snapshots import RangePublication, RangeRegistration
-from squid.core.records.application.region_publications import (
-    DoorRegionPublication,
-    PointPublication,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.errors import RecordNotFoundError

@@ -11,12 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.live import DoorRecordQuery
+from squid.core.records.application.doors.live import DoorRecordQuery
+from squid.core.records.application.doors.region_computation import ComputedDoorRegions
 from squid.core.records.application.models import ComputationBatch
-from squid.core.records.application.regional_records import ComputedDoorRegions
 from squid.core.records.domain import BuildKind
-from squid.core.records.domain.opening_regions import DoorRegionResult
-from squid.core.records.domain.regions import RegionAnalysisStatus
+from squid.core.records.domain.regions.openings import DoorRegionResult
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.models import DoorRegionAttemptRow, DoorRegionSnapshot
 
 

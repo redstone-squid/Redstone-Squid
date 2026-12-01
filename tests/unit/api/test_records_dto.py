@@ -28,14 +28,17 @@ from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBr
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.expansion_regions import (
+from squid.core.records.application.doors.live import LiveDoorConfiguration, LiveDoorRecord
+from squid.core.records.application.doors.range_analysis import (
     DoorRangeQuery,
     DoorRangeResult,
     RangeLabels,
     RangeTag,
     analyze_door_widths,
 )
-from squid.core.records.application.live import LiveDoorConfiguration, LiveDoorRecord
+from squid.core.records.application.doors.range_ports import RangeListFilters
+from squid.core.records.application.doors.range_publication import RangePublicationService
+from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication, RangeRegistration
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
     DoorSizeCount,
@@ -51,9 +54,6 @@ from squid.core.records.application.models import (
     RecordStatus,
     TagCount,
 )
-from squid.core.records.application.range_ports import RangeListFilters
-from squid.core.records.application.range_publication import RangePublicationService
-from squid.core.records.application.range_snapshots import RangeAttempt, RangePublication, RangeRegistration
 from squid.core.records.domain import (
     BuildKind,
     CandidateGap,
@@ -63,7 +63,7 @@ from squid.core.records.domain import (
     VersionScope,
 )
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
-from squid.core.records.domain.regions import RegionAnalysisStatus, SmallestRegionAnalysis
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRegionAnalysis
 from tests.support.catalogue import catalogue_name
 from tests.unit.api.fakes import build_services
 

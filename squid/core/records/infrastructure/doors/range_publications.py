@@ -17,17 +17,17 @@ from squid.core.errors import InvalidStateError
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
-from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery, RangeLabels, RangeTag
-from squid.core.records.application.live import DoorRecordCategory
-from squid.core.records.application.range_ports import RangeListFilters, RangeRefreshClaim
-from squid.core.records.application.range_snapshots import (
+from squid.core.records.application.doors.live import DoorRecordCategory
+from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, RangeLabels, RangeTag
+from squid.core.records.application.doors.range_ports import RangeListFilters, RangeRefreshClaim
+from squid.core.records.application.doors.range_snapshots import (
     RangeAttempt,
     RangePublication,
     RangeRegistration,
     RangeSnapshotDocument,
     canonical_range_query,
 )
-from squid.core.records.domain.regions import RegionAnalysisStatus
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.models import (
     DoorRangeRecomputeQueueItem,
     DoorRangeRegistration,

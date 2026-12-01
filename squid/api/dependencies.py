@@ -18,7 +18,7 @@ from squid.core.minecraft_auth.application import InstallationCredentialService,
 from squid.core.notifications import NotificationService
 from squid.core.permissions.application import PermissionAdministrationService, PermissionService
 from squid.core.records.application import PublicRecordQueryService, RecordAdministrationService, RecordService
-from squid.core.records.application.range_publication import RangePublicationService
+from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService
 from squid.core.submissions.application import DraftAttachmentService, draft_attachment_service

@@ -5908,7 +5908,7 @@ records-no-titles-need-review = Every active record title uses known terms.
 # squid/bot/catalogue/records.py:452
 records-opening-length = Door opening or extender length
 
-# squid/core/records/application/published_points.py:75
+# squid/core/records/application/doors/range_points.py:75
 records-opening-width-invalid = Opening width must be a positive 32-bit integer.
 
 # squid/core/records/application/restrictions.py:97

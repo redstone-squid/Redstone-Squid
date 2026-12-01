@@ -7,12 +7,12 @@ from litestar.testing import TestClient
 
 from squid.api.security import ANONYMOUS, Caller
 from squid.core.idempotency import IdempotencyService
-from squid.core.records.application.expansion_regions import DoorRangeQuery, analyze_door_widths
-from squid.core.records.application.published_points import (
+from squid.core.records.application.doors.range_analysis import DoorRangeQuery, analyze_door_widths
+from squid.core.records.application.doors.range_points import (
     PublishedDoorPoint,
 )
-from squid.core.records.application.range_publication import RangePublicationService
-from squid.core.records.application.range_snapshots import RangePublication
+from squid.core.records.application.doors.range_publication import RangePublicationService
+from squid.core.records.application.doors.range_snapshots import RangePublication
 from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, build_app
 from tests.unit.api.test_idempotency import MemoryIdempotencyRepository, MemoryIdempotencyUnitOfWork
 from tests.unit.records.application.test_expansion_regions import family

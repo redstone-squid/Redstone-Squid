@@ -19,13 +19,13 @@ from squid.core.builds.domain.expansion import (
 from squid.core.builds.models import BuildVersion, Door, Extender
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.expansion_regions import DoorRangeQuery
-from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.application.range_publication import RangePublicationService
+from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
+from squid.core.records.application.doors.range_analysis import DoorRangeQuery
+from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.domain import BuildKind, TimingVariant
-from squid.core.records.domain.regions import RegionAnalysisStatus
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
-from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
+from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.models import (
     ComputationRun,
     DoorTimingVariant,

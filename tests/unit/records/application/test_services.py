@@ -29,13 +29,15 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.records.application import PublicRecordQueryService, RecordComputationService, RecordService
-from squid.core.records.application.expansion_regions import (
+from squid.core.records.application.doors.live import DoorRecordLookup
+from squid.core.records.application.doors.range_analysis import (
     DoorRangeAnalysis,
     DoorRangeQuery,
     RangeLabels,
     analyze_door_widths,
 )
-from squid.core.records.application.live import DoorRecordLookup
+from squid.core.records.application.doors.range_ports import RangePublicationRepository, RangePublicationUnitOfWork
+from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.application.models import (
     ALL_RECORDS,
     CandidateBuild,
@@ -61,8 +63,6 @@ from squid.core.records.application.models import (
     ScopedCategory,
 )
 from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
-from squid.core.records.application.range_ports import RangePublicationRepository, RangePublicationUnitOfWork
-from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
     BuildKind,
@@ -76,9 +76,9 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordTagRole
-from squid.core.records.domain.regions import RegionAnalysisStatus
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
-from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
+from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from tests.support.catalogue import catalogue_name
 from tests.support.record_uow import RecordQueryScope, RecordScope
 

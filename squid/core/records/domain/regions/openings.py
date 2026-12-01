@@ -8,7 +8,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict
 
 from squid.core.records.domain.models import RecordResolution
-from squid.core.records.domain.regions import RegionAnalysisStatus
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 
 type Opening = tuple[int, int, int]
 

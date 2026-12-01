@@ -13,20 +13,20 @@ from squid.core.errors import ServiceUnavailableError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_REBUILD
-from squid.core.records.application.expansion_regions import DoorRangeQuery, DoorRangeResult
-from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.application.ports import DoorRangeAnalyzer, PublicBuildSummaryReader
-from squid.core.records.application.published_points import (
+from squid.core.records.application.doors.range_analysis import DoorRangeQuery, DoorRangeResult
+from squid.core.records.application.doors.range_points import (
     PublishedDoorPoint,
 )
-from squid.core.records.application.range_ports import RangeListFilters, RangePublicationUnitOfWork
-from squid.core.records.application.range_snapshots import (
+from squid.core.records.application.doors.range_ports import RangeListFilters, RangePublicationUnitOfWork
+from squid.core.records.application.doors.range_snapshots import (
     RangePublication,
     RangeRegistration,
     RangeSnapshotDocument,
     RangeSource,
 )
-from squid.core.records.domain.regions import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
+from squid.core.records.application.metrics import RecordHolderSummary
+from squid.core.records.application.ports import DoorRangeAnalyzer, PublicBuildSummaryReader
+from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.worker_context import worker_execution, worker_scope
 

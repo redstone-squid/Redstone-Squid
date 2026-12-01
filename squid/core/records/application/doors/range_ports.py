@@ -6,15 +6,15 @@ from typing import Protocol
 from uuid import UUID
 
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery, RangeLabels
-from squid.core.records.application.live import DoorRecordCategory
-from squid.core.records.application.ports import RecordUnitOfWork
-from squid.core.records.application.range_snapshots import (
+from squid.core.records.application.doors.live import DoorRecordCategory
+from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, RangeLabels
+from squid.core.records.application.doors.range_snapshots import (
     RangeAttempt,
     RangePublication,
     RangeRegistration,
     RangeSnapshotDocument,
 )
+from squid.core.records.application.ports import RecordUnitOfWork
 
 
 @dataclass(frozen=True, slots=True)

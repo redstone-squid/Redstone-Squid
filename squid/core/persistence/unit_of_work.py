@@ -46,9 +46,9 @@ from squid.core.persistence.catalogue_reports import CatalogueReportRepository
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.posts.infrastructure.repository import PostRepository
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
+from squid.core.records.infrastructure.doors.range_publications import PostgresRangePublicationRepository
+from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.preview import PostgresPreviewReader
-from squid.core.records.infrastructure.range_publications import PostgresRangePublicationRepository
-from squid.core.records.infrastructure.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.repository import PostgresRecordRepository
 from squid.core.schematics.infrastructure.jobs import PostgresSchematicJobRepository
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository

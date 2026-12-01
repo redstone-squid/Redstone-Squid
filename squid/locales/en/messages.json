@@ -19405,7 +19405,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/application/published_points.py:75"
+      "squid/core/records/application/doors/range_points.py:75"
     ]
   },
   "records-parameterized-record-restriction": {

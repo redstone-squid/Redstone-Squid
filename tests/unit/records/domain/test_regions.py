@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from squid.core.builds.domain.expansion_math import ExpressionParser
 from squid.core.records.domain.models import Candidate
-from squid.core.records.domain.regions import (
+from squid.core.records.domain.regions.widths import (
     IntegerProgression,
     RegionAnalysisStatus,
     RegionLimits,

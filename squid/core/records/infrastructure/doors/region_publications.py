@@ -13,16 +13,16 @@ from whenever import Instant
 
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.records.application.live import DoorRecordQuery
-from squid.core.records.application.region_publications import (
+from squid.core.records.application.doors.live import DoorRecordQuery
+from squid.core.records.application.doors.region_computation import ComputedDoorRegions
+from squid.core.records.application.doors.region_publications import (
     DoorRegionAttempt,
     DoorRegionPublication,
     PointPublication,
 )
-from squid.core.records.application.regional_records import ComputedDoorRegions
 from squid.core.records.domain import RecordResolution
-from squid.core.records.domain.opening_regions import DoorRegionResult
-from squid.core.records.domain.regions import RegionAnalysisStatus
+from squid.core.records.domain.regions.openings import DoorRegionResult
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.models import (
     ComputationRun,
     DoorRegionAttemptRow,
