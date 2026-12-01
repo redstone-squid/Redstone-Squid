@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from whenever import Instant
 
 from squid.core.records.application.release_history import ReleasePeriod
 from squid.core.records.domain import BuildKind, RecordCriterion
@@ -24,6 +25,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         first, middle, last = (version.id for version in versions)
         start = datetime(2020, 1, 1, tzinfo=UTC)
         switch = start + timedelta(days=1)
+        versions[0].released_at = Instant(switch)
         original = ReleasePeriod(
             edition="Java",
             category_key="category",
@@ -45,6 +47,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             criterion=RecordCriterion.SMALLEST,
         )
         await publish([original, successor, live])
+        assert await lookup(version_id=first, at=start) is None
         assert await lookup(version_id=last, at=start) == original.outcome
         assert await lookup(version_id=first, at=start - timedelta(seconds=1)) is None
         assert await lookup(version_id=middle, at=start) is None

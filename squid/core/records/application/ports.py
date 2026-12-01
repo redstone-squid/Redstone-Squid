@@ -136,6 +136,18 @@ class RecordRunRepository(Protocol):
 
     async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication: ...
 
+    async def release_outcome_at(
+        self,
+        *,
+        kind: BuildKind,
+        category_key: str,
+        criterion: RecordCriterion,
+        version_id: int,
+        at: datetime | None = None,
+    ) -> dict[str, object] | None:
+        """Look up a release result at a completion date, or its current standing when omitted."""
+        ...
+
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
         """Return every build with queued work for `kind`, claimed or not."""
         ...

@@ -33,6 +33,7 @@ from squid.core.versions.domain import Edition
 if TYPE_CHECKING:
     from squid.core.records.application.competition import ComputedDoorCompetition
     from squid.core.records.application.competition_publications import DoorRecordQuery
+    from squid.core.records.application.release_history import ReleasePeriod
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +184,7 @@ class ComputationBatch:
     full: bool = False
     door_competitions: tuple[ComputedDoorCompetition, ...] | None = None
     """Every active regional competition at this generation, or None when omitted from this batch."""
+    release_periods: tuple[ReleasePeriod, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)

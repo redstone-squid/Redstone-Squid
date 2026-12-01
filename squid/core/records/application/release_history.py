@@ -129,7 +129,9 @@ class _Entrants:
         membership_known = True
         if query is None:
             candidates = category.candidates
-            build_id = int
+
+            def build_id(i: int) -> int:
+                return i
         else:
             configurations = evaluate_door_record(
                 query, [sources[c.build_id] for c in category.candidates], evaluated_at=snapshot.captured_at

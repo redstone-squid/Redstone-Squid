@@ -1,5 +1,6 @@
 """Publication ordering and catch-up use captured inputs, not worker completion order."""
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
 from typing import override
@@ -7,7 +8,7 @@ from unittest.mock import create_autospec
 from uuid import uuid4
 
 import anyio
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -15,19 +16,20 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import BuildVersion, DoorBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.models import ComputationBatch, RebuildSummary
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.application.snapshots import RecordSnapshot
-from squid.core.records.domain import BuildKind
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.models import Record, RecordHolder, RecordInputGeneration, RecordRecomputeQueueItem
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
 from squid.core.tags.models import UnitDefinition
 from squid.core.versions.application.services import VersionService
+from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 
 
@@ -57,6 +59,20 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
     sessions = migrated_session_factory
     factory = partial(SqlAlchemyUnitOfWork, sessions)
     build_id = await seed_door(sessions)
+    completed = datetime(2021, 1, 1, tzinfo=UTC)
+    async with build_edit_session(sessions) as session:
+        release = Version(edition="Java", major_version=1, minor_version=20, patch_number=0)
+        latest = Version(edition="Java", major_version=1, minor_version=21, patch_number=0, breaks_compatibility=True)
+        session.add_all((release, latest))
+        await session.flush()
+        door = await session.get(DoorBuild, build_id)
+        assert door is not None
+        door.completion_at = Instant(completed)
+        session.add(BuildVersion(build=door, version_id=release.id))
+        await session.flush()
+        await session.execute(select(func.refresh_build_compatibility(build_id)))
+        release_id, latest_id = release.id, latest.id
+
     captured = anyio.Event()
     release = anyio.Event()
     old_results: list[RebuildSummary] = []
@@ -90,6 +106,22 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
             release.set()
 
     assert newer is not None
+    async with factory() as uow:
+
+        async def outcome(version: int, date: datetime | None) -> dict[str, object] | None:
+            return await uow.records.release_outcome_at(
+                kind=BuildKind.DOOR,
+                category_key="door:door|2x2|t[]|Door:r[]:p[]",
+                criterion=RecordCriterion.SMALLEST,
+                version_id=version,
+                at=date,
+            )
+
+        historical = await outcome(release_id, completed)
+        assert historical is not None
+        assert historical["holders"] == [{"build_id": build_id, "measurements": [{"volume": 50, "timing": None}]}]
+        assert await outcome(release_id, None) == historical
+        assert await outcome(latest_id, None) is None
     assert newer.changed > 0
     assert old_results[0].changed == 0
     async with sessions() as session:

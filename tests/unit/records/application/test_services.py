@@ -147,6 +147,17 @@ class FakeRuns:
     async def active_rules_revision_id(self) -> int:
         return 7
 
+    async def release_outcome_at(
+        self,
+        *,
+        kind: BuildKind,
+        category_key: str,
+        criterion: RecordCriterion,
+        version_id: int,
+        at: datetime | None = None,
+    ) -> dict[str, object] | None:
+        raise NotImplementedError
+
     async def active_current_version_id(self, edition: str = "Java") -> int | None:
         return self.current_version_id if edition == "Java" else None
 
@@ -981,8 +992,9 @@ def test_requested_door_category_rejects_incompatible_threshold_without_crashing
 class RangeScope[CandidatesT, RunsT](RecordScope[CandidatesT, RunsT]):
     def __init__(self, candidates: CandidatesT, runs: RunsT) -> None:
         super().__init__(candidates, runs)
-        self.record_ranges = create_autospec(RangePublicationRepository, instance=True)
-        self.record_ranges.labels.return_value = (RangeLabels(),)
+        ranges = create_autospec(RangePublicationRepository, instance=True)
+        ranges.labels.return_value = (RangeLabels(),)
+        self.record_ranges = ranges
 
 
 def _range_service(

@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from itertools import batched
 
-from sqlalchemy import DateTime, Integer, cast, delete, exists, func, insert, literal, select
+from sqlalchemy import DateTime, Integer, cast, delete, exists, func, insert, literal, or_, select
 from sqlalchemy.dialects.postgresql import MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -147,5 +147,9 @@ async def release_outcome_at(
         if at.utcoffset() is None:
             msg = "A record history lookup needs a timezone-aware instant."
             raise ValueError(msg)
-        query = query.where(TimelinePeriod.held_during.contains(literal(at, type_=DateTime(timezone=True))))
+        instant = literal(at, type_=DateTime(timezone=True))
+        query = query.where(
+            TimelinePeriod.held_during.contains(instant),
+            or_(Version.released_at.is_(None), Version.released_at <= instant),
+        )
     return (await session.execute(query)).scalar_one_or_none()

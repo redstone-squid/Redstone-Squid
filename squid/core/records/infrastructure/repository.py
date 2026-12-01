@@ -103,6 +103,7 @@ from squid.core.records.infrastructure.frontier import (
     FrontierPublication,
     build_frontier_history,
 )
+from squid.core.records.infrastructure.release_timelines import release_outcome_at, replace_release_timelines
 from squid.core.records.models import (
     ComputationRun,
     DoorTimingVariant,
@@ -368,6 +369,19 @@ class PostgresRecordRepository:
             live=frozenset((version_id, key) for version_id, key in live),
             door_competitions=await self.competitions.registered() if kind is BuildKind.DOOR else (),
             memberships={build_id: frozenset(categories) for build_id, categories in memberships.items()},
+        )
+
+    async def release_outcome_at(
+        self,
+        *,
+        kind: BuildKind,
+        category_key: str,
+        criterion: RecordCriterion,
+        version_id: int,
+        at: datetime | None = None,
+    ) -> dict[str, object] | None:
+        return await release_outcome_at(
+            self._session(), kind=kind, category_key=category_key, criterion=criterion, version_id=version_id, at=at
         )
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
@@ -644,6 +658,8 @@ class PostgresRecordRepository:
             BuildKind.DOOR
         ):
             await self.competitions.publish(run, batch.door_competitions, now)
+        if batch.release_periods is not None and batch.input_generation == await self.input_generation(batch.kind):
+            await replace_release_timelines(session, batch.kind, batch.release_periods)
         if batch.full and not frontier_baselined:
             await session.execute(
                 update(RecordInputGeneration)
@@ -1176,11 +1192,12 @@ class PostgresRecordRepository:
         Lost holders and new measurements of the same holders are left out.
         """
         entry = RecordLedgerEntry
-        window = {"partition_by": entry.record_id, "order_by": (entry.published_at, entry.id)}
         previous = (
             select(
                 entry.id,
-                func.lag(entry.holders).over(**window).label("holders"),
+                func.lag(entry.holders)
+                .over(partition_by=entry.record_id, order_by=(entry.published_at, entry.id))
+                .label("holders"),
             )
             .join(Record, Record.id == entry.record_id)
             .where(Record.retired_at.is_(None))
