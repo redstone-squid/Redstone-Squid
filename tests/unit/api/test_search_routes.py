@@ -11,7 +11,7 @@ from squid.api.v1.search import build_hit_id, search, suggest_terms
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
@@ -63,7 +63,7 @@ class BuildQueryFake(BuildQueryService):
 
 
 def indexed_build(build_id: int = 42) -> Build:
-    return DoorBuild(
+    return Door(
         id=build_id,
         submitter_account_id=123,
         submission_status=BuildStatus.APPROVED,

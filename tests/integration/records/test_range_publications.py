@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.errors import InvalidStateError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
@@ -162,7 +162,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
         account = Account()
         session.add(account)
         await session.flush()
-        door = DoorBuild(
+        door = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -171,7 +171,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
         session.add(door)
         await session.flush()
         build_id = door.id
-        fixed = DoorBuild(
+        fixed = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -196,7 +196,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
                 assert count >= 1
             if not self.edited:
                 async with build_edit_session(sessions) as session:
-                    door = await session.get(DoorBuild, build_id)
+                    door = await session.get(Door, build_id)
                     assert door is not None
                     door.parameterization = family(branch(volume="100n")).parameterization
                 self.edited = True
@@ -395,7 +395,7 @@ async def test_query_with_too_many_sources_saves_no_snapshot(
         session.add(account)
         await session.flush()
         session.add_all(
-            DoorBuild(
+            Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
                 orientation="Door",
@@ -514,7 +514,7 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
             )
         )
         await session.flush()
-        door = DoorBuild(
+        door = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -566,7 +566,7 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
         account = Account()
         session.add(account)
         await session.flush()
-        door = DoorBuild(
+        door = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -584,7 +584,7 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
     registrations = [await ranges.publish(query, context=ADMIN) for query in queries]
     await catalogue.process_queue(context=worker)
     async with build_edit_session(sessions) as session:
-        corrected = await session.get_one(DoorBuild, build_id)
+        corrected = await session.get_one(Door, build_id)
         corrected.door_width = corrected.door_height = 4
 
     await catalogue.process_queue(context=worker)

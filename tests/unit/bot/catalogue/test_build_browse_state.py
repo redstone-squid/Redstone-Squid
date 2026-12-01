@@ -24,7 +24,7 @@ from squid.core.accounts.models import CataloguePreference
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildListSort, BuildQueryService, BuildService
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.baseline import BaselineRestriction, display_baseline
 from squid.core.messages.domain import MessageRef
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
@@ -77,7 +77,7 @@ def _screen(
     credits: list[Credit] | None = None,
     accounts: AccountService | None = None,
 ) -> BuildBrowseScreen:
-    build = DoorBuild(id=7, submission_status=status, submitter_account_id=submitter_account_id)
+    build = Door(id=7, submission_status=status, submitter_account_id=submitter_account_id)
     build.credits = credits or []
     queries = AsyncMock(spec=BuildQueryService)
     queries.get.return_value = build
@@ -320,7 +320,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
 def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: int, editable: bool) -> None:
     screen = _screen(submitter_account_id=submitter_account_id)
 
-    actions = screen._build_actions(DoorBuild(id=7, submitter_account_id=submitter_account_id))
+    actions = screen._build_actions(Door(id=7, submitter_account_id=submitter_account_id))
 
     assert [action.key for action in actions] == (["edit"] if editable else [])
 
@@ -427,7 +427,7 @@ async def test_detail_navigation_uses_id_anchors_and_preserves_visibility(newer:
     screen = _screen()
     queries = cast(AsyncMock, screen._queries)
     queries.list_page.return_value = Page(
-        items=(DoorBuild(id=8 if newer else 6, submission_status=BuildStatus.APPROVED),),
+        items=(Door(id=8 if newer else 6, submission_status=BuildStatus.APPROVED),),
         total=20,
         next=None,
         prev=None,
@@ -910,22 +910,20 @@ async def test_catalogue_detail_crosses_a_service_keyset_boundary_using_its_offs
     queries.list_page.side_effect = (
         Page(
             items=tuple(
-                DoorBuild(id=identifier, submission_status=BuildStatus.APPROVED) for identifier in range(27, 12, -1)
+                Door(id=identifier, submission_status=BuildStatus.APPROVED) for identifier in range(27, 12, -1)
             ),
             total=16,
             next=PageAnchor(cursor=PageCursor(BuildListSort.ID, 13, 13)),
             prev=None,
         ),
         Page(
-            items=(DoorBuild(id=12, submission_status=BuildStatus.APPROVED),),
+            items=(Door(id=12, submission_status=BuildStatus.APPROVED),),
             total=16,
             next=None,
             prev=PageAnchor(offset=0),
         ),
     )
-    queries.get.side_effect = lambda identifier, *, context: DoorBuild(
-        id=identifier, submission_status=BuildStatus.APPROVED
-    )
+    queries.get.side_effect = lambda identifier, *, context: Door(id=identifier, submission_status=BuildStatus.APPROVED)
     async with stage(screen, owner=object()) as ui:
         await ui.select("builds.open", ["13"])
         assert "Build #13" in ui.texts()
@@ -995,7 +993,7 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
     screen = _screen(initial_id=None, records=record_service, initial_records=records)
     queries = cast(AsyncMock, screen._queries)
     queries.list_page.return_value = Page(
-        items=tuple(DoorBuild(id=index, submission_status=BuildStatus.APPROVED) for index in range(1, 26)),
+        items=tuple(Door(id=index, submission_status=BuildStatus.APPROVED) for index in range(1, 26)),
         total=25,
         next=None,
         prev=None,
@@ -1052,7 +1050,7 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page() -> None:
         offset = selector.offset or 0
         return Page(
             items=tuple(
-                DoorBuild(id=index + 1, submission_status=BuildStatus.APPROVED)
+                Door(id=index + 1, submission_status=BuildStatus.APPROVED)
                 for index in range(offset, offset + page_size)
             ),
             total=400,
@@ -1472,7 +1470,7 @@ async def test_examples_keep_help_and_editor_in_sync() -> None:
 async def test_expanded_search_filters_and_help_survive_expanding_a_build() -> None:
     screen = _screen(initial_id=None, schematics_available=True, video_enabled=True)
     screen._render_build = lambda build: render_build_card(build, MediaPreviewClient())
-    build = DoorBuild(
+    build = Door(
         id=7,
         submission_status=BuildStatus.APPROVED,
         width=10,

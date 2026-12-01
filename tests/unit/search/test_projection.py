@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild, OtherBuild
+from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.catalogue.domain.titles import StoredTitleTerm
 from squid.core.search.domain import FieldValue
 from squid.core.search.infrastructure.documents import SearchProjection
@@ -200,7 +200,7 @@ async def test_build_aliases_are_searchable_only_for_approved_assignments(
 @pytest.mark.parametrize("depth", [5, None])
 async def test_build_projection_keeps_opening_dimensions_separate(door: bool, depth: int | None) -> None:
     now = Instant.parse_iso("2026-11-16T12:00:00Z")
-    build = DoorBuild(door_width=3, door_height=4) if door else OtherBuild()
+    build = Door(door_width=3, door_height=4) if door else OtherBuild()
     build.id = 42
     build.width, build.height, build.depth = 10, 12, depth
     build.submission_status = BuildStatus.APPROVED
@@ -228,7 +228,7 @@ async def test_build_projection_keeps_opening_dimensions_separate(door: bool, de
 
 async def test_build_projection_indexes_its_name_orientation_and_extender_fields() -> None:
     now = Instant.parse_iso("2026-11-16T12:00:00Z")
-    build = ExtenderBuild(orientation="Horizontal", extension_length=4, extender_type="Double", extension_time=6)
+    build = Extender(orientation="Horizontal", extension_length=4, extender_type="Double", extension_time=6)
     build.id = 42
     build.display_name = "hidden piston extender"
     build.submission_status = BuildStatus.APPROVED

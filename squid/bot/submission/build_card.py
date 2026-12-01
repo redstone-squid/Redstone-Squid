@@ -29,7 +29,7 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
@@ -374,7 +374,7 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
         fields["Volume"] = str(build.width * build.height * build.depth)
 
     timings: dict[str, int | None] = {}
-    if isinstance(build, DoorBuild):
+    if isinstance(build, Door):
         if build.parameterization is not None:
             measured = fields.pop("Dimensions")
             if any(axis is not None for axis in build.dimensions):
@@ -408,7 +408,7 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
             "Visible Opening Time": build.visible_opening_time,
             "Visible Closing Time": build.visible_closing_time,
         }
-    if isinstance(build, ExtenderBuild):
+    if isinstance(build, Extender):
         timings = {"Extension Time": build.extension_time, "Retraction Time": build.retraction_time}
     unit = TimeUnit.for_timings(timings.values())
     fields |= {name: unit.text(ticks).resolve() for name, ticks in timings.items() if ticks}

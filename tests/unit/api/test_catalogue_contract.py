@@ -13,7 +13,7 @@ from squid.api.v1.schemas.builds import BuildDetail, DoorDetails, ExtenderDetail
 from squid.core.actors import ActingContext
 from squid.core.builds.application import PublicBuildPreview, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild, UtilityBuild
+from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.messages.domain.models import MessageRef
 from squid.core.records.application.models import PublicRecordDetail, PublishedRecordResult
 from squid.core.records.application.services import PublicRecordQueryService
@@ -44,7 +44,7 @@ def catalogue_build(build_id: int, **changes: Any) -> Build:
     }
     url_fields = {name: changes.pop(name) for name in ("image_urls", "video_urls", "render_urls") if name in changes}
     values.update(changes)
-    build = DoorBuild(**values)
+    build = Door(**values)
     media_types: dict[str, MediaTypeLiteral] = {
         "image_urls": "image",
         "video_urls": "video",
@@ -252,7 +252,7 @@ def test_detail_details_are_keyed_by_the_build_category() -> None:
     assert door.details.patterns == ["Regular"]
 
     extender = BuildDetail.from_domain(
-        ExtenderBuild(
+        Extender(
             id=2,
             submitter_account_id=1,
             submission_status=BuildStatus.APPROVED,
@@ -264,8 +264,6 @@ def test_detail_details_are_keyed_by_the_build_category() -> None:
     assert extender.details.category == "Extender"
     assert extender.details.extension_length == 6
 
-    utility = BuildDetail.from_domain(
-        UtilityBuild(id=3, submitter_account_id=1, submission_status=BuildStatus.APPROVED)
-    )
+    utility = BuildDetail.from_domain(Utility(id=3, submitter_account_id=1, submission_status=BuildStatus.APPROVED))
     assert isinstance(utility.details, GeneralDetails)
     assert utility.details.category == "Utility"

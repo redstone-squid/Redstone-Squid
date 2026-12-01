@@ -28,7 +28,7 @@ from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import ShowcaseTag, UnresolvedTags, read_showcase_tags
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
 from squid.core.submissions.domain import ChoiceOption, match_choice
 from squid.core.tags.domain import TagSemanticKind, assignment_value
@@ -102,7 +102,7 @@ def answers_from_build(build: Build, options: CatalogueOptions | None = None) ->
             else:
                 pattern_keys.append(key)
         answers["patterns"] = pattern_keys
-    if isinstance(build, DoorBuild):
+    if isinstance(build, Door):
         answers |= {
             "opening_width": build.door_width,
             "opening_height": build.door_height,
@@ -113,7 +113,7 @@ def answers_from_build(build: Build, options: CatalogueOptions | None = None) ->
             "closing_time": build.normal_closing_time,
             "visible_closing_time": build.visible_closing_time,
         }
-    if isinstance(build, ExtenderBuild):
+    if isinstance(build, Extender):
         answers |= {
             "movement_orientation": _EXTENDER_DIRECTIONS.get(build.orientation, build.orientation)
             if build.orientation is not None

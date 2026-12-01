@@ -4,7 +4,7 @@ from squid.bot.submission.ui.build_edit import BuildEditWorkspace
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.application.edits import build_values
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.edits.domain import (
     EditCommand,
     EditOutcome,
@@ -23,7 +23,7 @@ async def build_edit_actor() -> Actor:
 
 class BuildEditRecorder:
     def __init__(self, build: Build | None = None, *, error: Exception | None = None) -> None:
-        self.build = build or DoorBuild(id=1)
+        self.build = build or Door(id=1)
         self.error = error
         self.commands: list[EditCommand] = []
         self.actors: list[Actor] = []

@@ -2,7 +2,7 @@
 
 import re
 
-from squid.core.builds.models import Build, DoorBuild, EntranceBuild, ExtenderBuild, OtherBuild, UtilityBuild
+from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
 from squid.core.catalogue.domain import (
     DoorCategory,
     ExtenderCategory,
@@ -40,7 +40,7 @@ def format_build_category(build: Build) -> FormattedTitle:
         ),
     )
     match build:
-        case DoorBuild():
+        case Door():
             return formatter.format_door(
                 DoorCategory(
                     tags=tags,
@@ -59,7 +59,7 @@ def format_build_category(build: Build) -> FormattedTitle:
                     miscellaneous_restrictions=miscellaneous,
                 )
             )
-        case ExtenderBuild():
+        case Extender():
             return formatter.format_extender(
                 ExtenderCategory(
                     tags=tags,
@@ -77,7 +77,7 @@ def format_build_category(build: Build) -> FormattedTitle:
                     miscellaneous_restrictions=miscellaneous,
                 )
             )
-        case UtilityBuild() | EntranceBuild() | OtherBuild():
+        case Utility() | Entrance() | OtherBuild():
             return formatter.format_generic(
                 build.category.value,
                 tags=tags,
@@ -95,7 +95,7 @@ def format_build_category(build: Build) -> FormattedTitle:
             raise NotImplementedError(msg)
 
 
-def _door_size(build: DoorBuild) -> str:
+def _door_size(build: Door) -> str:
     width = str(build.door_width) if build.door_width is not None else "?"
     height = str(build.door_height) if build.door_height is not None else "?"
     if build.door_depth and build.door_depth > 1:

@@ -24,7 +24,7 @@ from squid.core.builds.application.edits import build_target
 from squid.core.builds.application.ports import BuildSchematicSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.models import Build, BuildLink, DoorBuild
+from squid.core.builds.models import Build, BuildLink, Door
 from squid.core.edits.domain import Revision, RevisionConflictError
 from squid.core.media.application.build_media import PublishedBuildMedia, PublishedMediaItem
 from squid.core.messages.domain import MessageRef, MessageSnapshot
@@ -82,7 +82,7 @@ class EditRecorder(BuildService):
 
 @pytest.fixture
 def display_build() -> Build:
-    return DoorBuild(
+    return Door(
         id=7,
         submission_status=BuildStatus.PENDING,
         width=5,
@@ -124,9 +124,9 @@ async def test_build_card_renders_composable_v2_card(display_build: Build) -> No
 def test_build_card_hides_source_content_behind_preview(draft: bool) -> None:
     content = "Original **source** " + "x" * 400
     if draft:
-        build = DoorBuild(source_messages=(MessageSnapshot(id=3, guild_id=1, channel_id=2, content=content),))
+        build = Door(source_messages=(MessageSnapshot(id=3, guild_id=1, channel_id=2, content=content),))
     else:
-        build = DoorBuild(
+        build = Door(
             id=7,
             source_messages=(MessageRef(id=3, guild_id=1, channel_id=2),),
             source_message_content=content,
@@ -521,7 +521,7 @@ def test_build_card_credits_the_sponsoring_server_and_website(display_build: Bui
 )
 def test_build_card_timings_share_one_unit(display_build: Build, closing: int, expected: tuple[str, str]) -> None:
     """A timing over three seconds switches the whole card to seconds, keeping opening and closing comparable."""
-    assert isinstance(display_build, DoorBuild)
+    assert isinstance(display_build, Door)
     display_build.normal_opening_time = 14
     display_build.normal_closing_time = closing
 
@@ -786,7 +786,7 @@ async def test_missing_schematic_summary_keeps_the_ordinary_card(display_build: 
 
 @pytest.mark.usefixtures("discord_screen_context")
 async def test_unsaved_build_skips_schematic_lookup(display_build: Build) -> None:
-    display_build = DoorBuild(submission_status=BuildStatus.APPROVED)
+    display_build = Door(submission_status=BuildStatus.APPROVED)
     display_build.submission_status = BuildStatus.APPROVED
     reader = SchematicSummaryReader(card_schematic())
     await render_build_card(display_build, MediaPreviewClient(), schematic_summaries=reader)

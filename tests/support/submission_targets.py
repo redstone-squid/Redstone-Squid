@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Door, Extender
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.domain import (
     GeneralSubmissionDetails,
@@ -64,9 +64,9 @@ def submission_build(
         "depth": 5,
     }
     if category is BuildCategory.DOOR:
-        return DoorBuild(**common, door_width=2, door_height=3, orientation="Door")
+        return Door(**common, door_width=2, door_height=3, orientation="Door")
     if category is BuildCategory.EXTENDER:
-        return ExtenderBuild(**common, orientation="Upward", extension_length=3, extender_type="Regular")
+        return Extender(**common, orientation="Upward", extension_length=3, extender_type="Regular")
     return BUILD_CLASS_BY_CATEGORY[category](**common)
 
 

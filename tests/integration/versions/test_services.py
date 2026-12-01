@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import BuildVersion, DoorBuild
+from squid.core.builds.models import BuildVersion, Door
 from squid.core.errors import InvalidStateError
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.versions.application.services import VersionService
@@ -96,7 +96,7 @@ async def test_a_correction_keeps_the_entry_that_builds_refer_to(
         session.add(account)
         await session.flush()
         session.add(
-            DoorBuild(
+            Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
                 orientation="Door",

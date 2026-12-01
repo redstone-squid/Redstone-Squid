@@ -16,14 +16,14 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import Build, DoorBuild, EntranceBuild, ExtenderBuild, OtherBuild, UtilityBuild
+from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
 from squid.core.errors import InvalidStateError, ValidationError
 
 
 @pytest.fixture
-def sample_build() -> DoorBuild:
+def sample_build() -> Door:
     """Sample Build instance for testing."""
-    build = DoorBuild(
+    build = Door(
         id=1,
         submission_status=BuildStatus.PENDING,
         width=5,
@@ -50,7 +50,7 @@ def sample_build() -> DoorBuild:
 
 
 class TestBuildValidation:
-    def test_dimensions_property(self, sample_build: DoorBuild):
+    def test_dimensions_property(self, sample_build: Door):
         sample_build.width = 2
         sample_build.height = 3
         sample_build.depth = 1
@@ -60,7 +60,7 @@ class TestBuildValidation:
         sample_build.dimensions = (4, 5, 6)
         assert (sample_build.width, sample_build.height, sample_build.depth) == (4, 5, 6)
 
-    def test_door_dimensions_property(self, sample_build: DoorBuild):
+    def test_door_dimensions_property(self, sample_build: Door):
         sample_build.door_width = 2
         sample_build.door_height = 3
         sample_build.door_depth = 1
@@ -71,11 +71,11 @@ class TestBuildValidation:
         with pytest.raises(InvalidStateError, match="category subclass"):
             Build()
 
-    def test_category_is_a_fact_of_the_type(self, sample_build: DoorBuild) -> None:
+    def test_category_is_a_fact_of_the_type(self, sample_build: Door) -> None:
         assert sample_build.category is BuildCategory.DOOR
-        assert ExtenderBuild().category is BuildCategory.EXTENDER
+        assert Extender().category is BuildCategory.EXTENDER
 
-    def test_link_helpers_round_trip(self, sample_build: DoorBuild) -> None:
+    def test_link_helpers_round_trip(self, sample_build: Door) -> None:
         assert sample_build.image_urls == ("https://example.com/image.png",)
         sample_build.add_link("image", "https://example.com/second.png")
         sample_build.add_link("image", "https://example.com/second.png")  # duplicate ignored
@@ -98,10 +98,10 @@ class TestBuildDraft:
     @pytest.mark.parametrize(
         ("category", "expected_type"),
         [
-            (BuildCategory.DOOR, DoorBuild),
-            (BuildCategory.EXTENDER, ExtenderBuild),
-            (BuildCategory.UTILITY, UtilityBuild),
-            (BuildCategory.ENTRANCE, EntranceBuild),
+            (BuildCategory.DOOR, Door),
+            (BuildCategory.EXTENDER, Extender),
+            (BuildCategory.UTILITY, Utility),
+            (BuildCategory.ENTRANCE, Entrance),
             (BuildCategory.OTHER, OtherBuild),
         ],
     )
@@ -115,13 +115,13 @@ class TestBuildDraft:
     def test_finalize_preserves_unknown_door_facts(self) -> None:
         draft = BuildInput(category=BuildCategory.DOOR)
         build = draft.finalize()
-        assert isinstance(build, DoorBuild)
+        assert isinstance(build, Door)
         assert (build.door_width, build.door_height) == (None, None)
         assert build.orientation is None
 
 
 class TestBuildTitle:
-    def test_get_title_basic(self, sample_build: DoorBuild):
+    def test_get_title_basic(self, sample_build: Door):
         sample_build.submission_status = BuildStatus.PENDING
         sample_build.door_width = 2
         sample_build.door_height = 3
@@ -133,7 +133,7 @@ class TestBuildTitle:
         sample_build.ai_generated = False
         assert sample_build.catalogue_name.inline == "No pistons 1-wide 2x3 Door"
 
-    def test_inline_name_keeps_unknown_terms(self, sample_build: DoorBuild) -> None:
+    def test_inline_name_keeps_unknown_terms(self, sample_build: Door) -> None:
         sample_build.ai_generated = True
         sample_build.animated_restrictions = ["Symmetrical"]
         sample_build.extra_info = {
@@ -150,7 +150,7 @@ class TestBuildTitle:
         )
 
     def test_extender_display_title(self) -> None:
-        extender = ExtenderBuild(
+        extender = Extender(
             submission_status=BuildStatus.APPROVED,
             orientation="Upward",
             extension_length=3,
@@ -163,15 +163,15 @@ class TestBuildTitle:
     @pytest.mark.parametrize(
         ("build", "expected"),
         [
-            (UtilityBuild(submission_status=BuildStatus.PENDING), "Utility"),
-            (EntranceBuild(submission_status=BuildStatus.PENDING), "Entrance"),
+            (Utility(submission_status=BuildStatus.PENDING), "Utility"),
+            (Entrance(submission_status=BuildStatus.PENDING), "Entrance"),
             (OtherBuild(submission_status=BuildStatus.PENDING), "Other"),
         ],
     )
     def test_generic_category_display_titles(self, build: Build, expected: str) -> None:
         assert build.catalogue_name.inline == expected
 
-    def test_search_display_title_is_plain_and_keeps_canonical_data(self, sample_build: DoorBuild) -> None:
+    def test_search_display_title_is_plain_and_keeps_canonical_data(self, sample_build: Door) -> None:
         sample_build.versions = ["Java 1.20.0"]
         sample_build.extra_info = {
             "unknown_restrictions": {
@@ -191,7 +191,7 @@ class TestBuildTitle:
 class TestBuildDiff:
     """Tests for the change summary the vote session persists."""
 
-    def test_diff_reports_only_real_fields(self, sample_build: DoorBuild) -> None:
+    def test_diff_reports_only_real_fields(self, sample_build: Door) -> None:
         other = replace_door(sample_build, door_width=9)
         names = [name for name, _left, _right in sample_build.diff(other)]
         assert names == ["door_width"]
@@ -201,7 +201,7 @@ class TestBuildDiff:
         assert "restrictions" not in names
         assert "title" not in names
 
-    def test_diff_renders_links_as_json_safe_url_lists(self, sample_build: DoorBuild) -> None:
+    def test_diff_renders_links_as_json_safe_url_lists(self, sample_build: Door) -> None:
         """The vote session stores the result in a JSONB column."""
         other = replace_door(sample_build)
         other.replace_links("image", ["https://example.com/new.png"])
@@ -211,15 +211,15 @@ class TestBuildDiff:
         assert changes["image_urls"] == (["https://example.com/image.png"], ["https://example.com/new.png"])
         assert json.dumps(sample_build.diff(other))
 
-    def test_diff_rejects_builds_of_different_categories(self, sample_build: DoorBuild) -> None:
+    def test_diff_rejects_builds_of_different_categories(self, sample_build: Door) -> None:
         with pytest.raises(InvalidBuildError, match="different categories"):
-            sample_build.diff(UtilityBuild(id=sample_build.id))
+            sample_build.diff(Utility(id=sample_build.id))
 
 
-def replace_door(build: DoorBuild, **changes: object) -> DoorBuild:
+def replace_door(build: Door, **changes: object) -> Door:
     """Copy a build for editing and apply the requested overrides."""
     copied = build.copy_for_edit()
-    assert isinstance(copied, DoorBuild)
+    assert isinstance(copied, Door)
     for name, value in changes.items():
         setattr(copied, name, value)
     return copied

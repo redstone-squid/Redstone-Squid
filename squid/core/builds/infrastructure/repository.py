@@ -69,8 +69,8 @@ from squid.core.builds.models import (
     BuildSourceMessage,
     BuildVersion,
     BuildVersionReport,
-    DoorBuild,
-    ExtenderBuild,
+    Door,
+    Extender,
 )
 from squid.core.errors import DataIntegrityError, InvalidStateError, PersistenceError
 from squid.core.events.infrastructure.repository import publish_domain_event
@@ -171,7 +171,7 @@ def _public_summary_from_selected_row(
         "ai_generated": row["ai_generated"],
     }
     if category is BuildCategory.DOOR:
-        build = DoorBuild(
+        build = Door(
             **common,
             orientation=row["door_orientation"],
             parameterization=row["door_expansion"],
@@ -182,7 +182,7 @@ def _public_summary_from_selected_row(
             normal_closing_time=row["normal_closing_time"],
         )
     elif category is BuildCategory.EXTENDER:
-        build = ExtenderBuild(
+        build = Extender(
             **common,
             orientation=row["extender_orientation"],
             extension_length=row["extension_length"],
@@ -265,8 +265,8 @@ class BuildRepository:
         # Core tables keep the joins explicit: subtype ORM columns resolve to their own table, so an ORM
         # projection would still have to name each table to outer-join it rather than cross-join it.
         builds = Build.__table__
-        door = DoorBuild.__table__
-        extender = ExtenderBuild.__table__
+        door = Door.__table__
+        extender = Extender.__table__
         session = self._session()
         rows = (
             (
@@ -694,9 +694,9 @@ class BuildRepository:
         )
         variant_type = (
             DoorTimingVariant
-            if isinstance(current, DoorBuild)
+            if isinstance(current, Door)
             else ExtenderTimingVariant
-            if isinstance(current, ExtenderBuild)
+            if isinstance(current, Extender)
             else None
         )
         if variant_type is not None:
@@ -1238,7 +1238,7 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
         case BuildListSort.UPDATED:
             return KeysetOrder(sort, Build.edited_time, Build.id, descending=True)
         case BuildListSort.FASTEST_OPEN:
-            doors = DoorBuild.__table__.c
+            doors = Door.__table__.c
             opening = select(doors.normal_opening_time).where(doors.build_id == Build.id).scalar_subquery()
             return KeysetOrder(sort, opening, Build.id, descending=False)
         case BuildListSort.SMALLEST_VOLUME:

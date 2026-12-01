@@ -14,7 +14,7 @@ from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus, Credit
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_VIEW_PENDING
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
@@ -31,7 +31,7 @@ NAVIGATION = "squid.bot.navigation.cog"
 
 class BuildQueries(BuildQueryService):
     def __init__(self, status: BuildStatus | None, credits: list[Credit] | None = None) -> None:
-        self.build = None if status is None else DoorBuild(id=12, submission_status=status)
+        self.build = None if status is None else Door(id=12, submission_status=status)
         if self.build is not None:
             self.build.credits = credits or []
 

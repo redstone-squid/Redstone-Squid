@@ -11,7 +11,7 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import NotificationMessage, SubscriptionKind
 from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
@@ -31,7 +31,7 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
         session.add(owner)
         await session.flush()
         builds = [
-            DoorBuild(
+            Door(
                 submitter_account_id=owner.id,
                 submission_status=BuildStatus.PENDING if volume == 85 else BuildStatus.APPROVED,
                 orientation="Door",
@@ -57,7 +57,7 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
         listed = (await uow.records.list_published_records(page_size=50)).items
         record_id = next(r.record_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
     async with build_edit_session(sessions) as session:
-        build = await session.get(DoorBuild, winner)
+        build = await session.get(Door, winner)
         assert build is not None
         build.submission_status = BuildStatus.APPROVED
         session.add_all(
@@ -127,7 +127,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         owner = Account()
         session.add(owner)
         await session.flush()
-        door = DoorBuild(
+        door = Door(
             submitter_account_id=owner.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -151,7 +151,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
     assert stored is not None
     assert stored.category_key.endswith(":bedrock")
     async with build_edit_session(sessions) as session:
-        door = await session.get(DoorBuild, build_id)
+        door = await session.get(Door, build_id)
         assert door is not None
         door.width = 9
     inspection = await service.inspect(stored, context=ctx)
@@ -164,7 +164,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
     await rebuild()
     for status in (BuildStatus.REJECTED, BuildStatus.APPROVED):
         async with build_edit_session(sessions) as session:
-            door = await session.get(DoorBuild, build_id)
+            door = await session.get(Door, build_id)
             assert door is not None
             door.submission_status = status
         await rebuild()

@@ -11,7 +11,7 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistorySnapshot
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind
 from squid.core.records.infrastructure.repository import PostgresRecordRepository
@@ -34,7 +34,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         await session.flush()
         account_id = account.id
     async with SqlAlchemyUnitOfWork(sessions) as uow, uow.builds.editing(actor="test", source="test"):
-        build = DoorBuild(
+        build = Door(
             submitter_account_id=account_id,
             submission_status=BuildStatus.APPROVED,
             parameterization=document,
@@ -49,7 +49,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         await uow.commit()
         build_id = build.id
     async with sessions() as session:
-        loaded = await session.get(DoorBuild, build_id)
+        loaded = await session.get(Door, build_id)
         assert loaded is not None
         assert loaded.parameterization == document
         snapshot = await session.scalar(select(BuildHistorySnapshot).where(BuildHistorySnapshot.build_id == build_id))
@@ -65,7 +65,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         assert candidate.door_opening is None
     async with SqlAlchemyUnitOfWork(sessions) as uow, uow.builds.editing(actor="test", source="test"):
         loaded = await uow.builds.get_for_update(build_id)
-        assert isinstance(loaded, DoorBuild)
+        assert isinstance(loaded, Door)
         loaded.parameterization = None
         await uow.commit()
     async with sessions() as session:
@@ -114,7 +114,7 @@ async def test_database_rejects_invalid_document_envelope(
         account = Account()
         session.add(account)
         await session.flush()
-        build = DoorBuild(submitter_account_id=account.id, submission_status=BuildStatus.PENDING)
+        build = Door(submitter_account_id=account.id, submission_status=BuildStatus.PENDING)
         session.add(build)
         await session.flush()
         build_id = build.id
@@ -134,7 +134,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         account = Account()
         session.add(account)
         await session.flush()
-        family = DoorBuild(
+        family = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             parameterization=expansion_document(),
@@ -144,7 +144,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
             normal_opening_time=1,
             completion_at=Instant.now(),
         )
-        fixed = DoorBuild(
+        fixed = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -154,7 +154,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
             height=6,
             depth=2,
         )
-        pending = DoorBuild(
+        pending = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.PENDING,
             parameterization=expansion_document(),

@@ -11,7 +11,7 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral, OpeningShape
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.i18n import localization_for
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
@@ -43,8 +43,8 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         session.add(account)
         await session.flush()
 
-        def door(size: int, year: int) -> DoorBuild:
-            return DoorBuild(
+        def door(size: int, year: int) -> Door:
+            return Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
                 orientation="Door",
@@ -247,8 +247,8 @@ async def test_exact_tags_and_orientation_select_one_category_per_size(
         session.add_all([regular, no_slime, no_observers])
         await session.flush()
 
-        def door(size: int, orientation: DoorOrientationLiteral, *tags: TagDefinition) -> DoorBuild:
-            build = DoorBuild(
+        def door(size: int, orientation: DoorOrientationLiteral, *tags: TagDefinition) -> Door:
+            build = Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
                 orientation=orientation,
@@ -314,7 +314,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
         session.add(account)
         await session.flush()
         doors = [
-            DoorBuild(
+            Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
                 orientation="Door",
@@ -339,7 +339,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
         assert original.holder_build_ids == (bedrock_id,)
 
     async with build_edit_session(migrated_session_factory) as session:
-        corrected = await session.get(DoorBuild, bedrock_id)
+        corrected = await session.get(Door, bedrock_id)
         assert corrected is not None
         corrected.version_spec = "Bedrock"
     await computation.process_queue(context=context)

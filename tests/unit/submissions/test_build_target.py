@@ -14,7 +14,7 @@ from squid.core.builds.domain import BuildCategory, BuildInput, BuildStatus, Sho
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, name_credits
 from squid.core.builds.domain.tags import RestrictionField
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import DataIntegrityError, JSONValue, ValidationError
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.application.build_target import SubmissionBuildPreparation, preview_build
@@ -302,7 +302,7 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
     ).prepare(submission, context=ActingContext.direct(AnonymousActor()))
 
     build = builds.calls[0][0]
-    assert isinstance(build, DoorBuild)
+    assert isinstance(build, Door)
     assert build.door_dimensions == (3, 4, 2)
     assert build.orientation == "Trapdoor"
     assert build.patterns == ["Regular"]
@@ -476,7 +476,7 @@ async def test_extender_timing_is_stored_on_the_extender_and_in_origin() -> None
     )
 
     build = builds.calls[0][0]
-    assert isinstance(build, ExtenderBuild)
+    assert isinstance(build, Extender)
     assert build.orientation == "Upward"
     assert build.extension_length == 5
     assert (build.extension_time, build.retraction_time) == (7, 9)
@@ -605,7 +605,7 @@ async def test_a_door_without_depth_build_size_or_exported_version_still_becomes
         submission, context=ActingContext.direct(AnonymousActor())
     )
 
-    assert isinstance(result, DoorBuild)
+    assert isinstance(result, Door)
     assert result.versions == []
     assert (result.width, result.height, result.depth) == (None, None, None)
     assert (result.door_width, result.door_height, result.door_depth) == (2, 3, None)
@@ -636,7 +636,7 @@ def test_preview_build_accepts_partial_answers_and_maps_known_tags() -> None:
         },
         {definition.stable_key: definition for definition in (restriction, pattern, speed, compact)},
     )
-    assert isinstance(build, DoorBuild)
+    assert isinstance(build, Door)
     assert build.id is None
     assert build.submission_status is BuildStatus.PENDING
     assert (build.door_width, build.door_height, build.door_depth) == (2, 2, None)
@@ -654,9 +654,9 @@ def test_preview_accepts_unknown_title_facts() -> None:
     extender = preview_build("extender", {"movement_orientation": "horizontal"}, {})
     other = preview_build("other", {}, {})
 
-    assert isinstance(door, DoorBuild)
+    assert isinstance(door, Door)
     assert door.door_depth is None
-    assert isinstance(extender, ExtenderBuild)
+    assert isinstance(extender, Extender)
     assert extender.extension_length is None
     assert isinstance(other, Build)
     assert other.category is BuildCategory.OTHER
@@ -681,7 +681,7 @@ async def test_unknown_metadata_survives_payload_build_and_title(category: Submi
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
         restored, context=ActingContext.direct(AnonymousActor())
     )
-    assert isinstance(build, DoorBuild | ExtenderBuild)
+    assert isinstance(build, Door | Extender)
     assert build.orientation is None
     assert build.creators_ign == []
     title = build.catalogue_name.inline
@@ -737,7 +737,7 @@ async def test_external_links_survive_payload_and_build_preparation_without_beco
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
         restored, context=ActingContext.direct(AnonymousActor())
     )
-    assert isinstance(build, DoorBuild)
+    assert isinstance(build, Door)
     assert [(link.url, link.media_type) for link in build.links] == [(link.url, link.media_type) for link in links]
     assert (build.normal_opening_time, build.visible_opening_time) == (27, 25)
     assert (build.normal_closing_time, build.visible_closing_time) == (27, 25)
@@ -759,7 +759,7 @@ async def test_expansion_survives_finalization_payload_and_build_preparation() -
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
         decoded, context=ActingContext.direct(AnonymousActor())
     )
-    assert isinstance(build, DoorBuild)
+    assert isinstance(build, Door)
     assert build.parameterization == document
 
 

@@ -21,7 +21,7 @@ from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.schematics.application import (
     RenderedSchematic,
@@ -77,7 +77,7 @@ class ConfirmedBuilds(BuildQueryService):
     async def get_public(self, build_id: int, *, context: ActingContext) -> Build:
         if build_id != 7:
             raise BuildNotFoundError(build_id)
-        return DoorBuild(
+        return Door(
             id=build_id,
             submitter_account_id=1,
             submission_status=BuildStatus.APPROVED,

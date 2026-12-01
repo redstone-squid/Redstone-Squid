@@ -12,7 +12,7 @@ from squid.api.v1.schemas.builds import BuildStatusFilter
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildListSort, BuildQueryService
 from squid.core.builds.domain import ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, BuildListFilters, BuildStatus
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.errors import AuthenticationError, AuthorizationError, ValidationError
 from squid.core.pagination import FIRST_PAGE, Page, PageCursor, PageSelector, offset_page
 from squid.core.pagination import PageAnchor as ResultPageAnchor
@@ -100,7 +100,7 @@ class Fakes(NamedTuple):
 
 
 def persisted_build(build_id: int, status: BuildStatus = BuildStatus.PENDING) -> Build:
-    return DoorBuild(
+    return Door(
         id=build_id,
         submitter_account_id=123,
         submission_status=status,

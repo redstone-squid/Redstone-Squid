@@ -1,7 +1,7 @@
 """Stored builds and their category-specific details.
 
 Build holds common fields, moderation status, and relationships such as creators,
-media, and tags. Each category subclass adds its own table of details: a DoorBuild,
+media, and tags. Each category subclass adds its own table of details: a Door,
 for example, has opening dimensions and timings alongside the common build row.
 BuildService prepares these entities; the build repository saves their relationships.
 """
@@ -409,7 +409,7 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
         raise InvalidBuildError(msg, context={"attribute": attribute})
 
 
-class DoorBuild(Build, kw_only=True):
+class Door(Build, kw_only=True):
     """A door build with specific dimensions and timing information."""
 
     __tablename__ = "doors"
@@ -450,7 +450,7 @@ class DoorBuild(Build, kw_only=True):
         return self.door_width, self.door_height, self.door_depth
 
 
-class ExtenderBuild(Build, kw_only=True):
+class Extender(Build, kw_only=True):
     """An extender build."""
 
     __tablename__ = "extenders"
@@ -474,7 +474,7 @@ class ExtenderBuild(Build, kw_only=True):
     retraction_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
 
 
-class UtilityBuild(Build, kw_only=True):
+class Utility(Build, kw_only=True):
     """A utility build."""
 
     __tablename__ = "utilities"
@@ -492,7 +492,7 @@ class UtilityBuild(Build, kw_only=True):
     )
 
 
-class EntranceBuild(Build, kw_only=True):
+class Entrance(Build, kw_only=True):
     """An entrance build."""
 
     __tablename__ = "entrances"
@@ -737,9 +737,9 @@ class BuildLink(Base):
 
 
 BUILD_CLASS_BY_CATEGORY: Mapping[BuildCategory, type[Build]] = {
-    BuildCategory.DOOR: DoorBuild,
-    BuildCategory.EXTENDER: ExtenderBuild,
-    BuildCategory.UTILITY: UtilityBuild,
-    BuildCategory.ENTRANCE: EntranceBuild,
+    BuildCategory.DOOR: Door,
+    BuildCategory.EXTENDER: Extender,
+    BuildCategory.UTILITY: Utility,
+    BuildCategory.ENTRANCE: Entrance,
     BuildCategory.OTHER: OtherBuild,
 }

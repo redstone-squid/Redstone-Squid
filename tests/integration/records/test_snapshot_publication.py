@@ -16,7 +16,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import BuildVersion, DoorBuild
+from squid.core.builds.models import BuildVersion, Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.models import ComputationBatch, RebuildSummary
 from squid.core.records.application.preview import RecordPreviews
@@ -44,7 +44,7 @@ async def seed_door(sessions: async_sessionmaker[AsyncSession]) -> int:
         account = Account()
         session.add(account)
         await session.flush()
-        door = DoorBuild(
+        door = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -74,7 +74,7 @@ async def test_membership_is_shared_and_follows_a_build_to_its_new_category(
         old_key = category.category_key
 
     async with build_edit_session(sessions) as session:
-        door = await session.get(DoorBuild, second)
+        door = await session.get(Door, second)
         assert door is not None
         door.door_width = 3
 
@@ -102,7 +102,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
         latest = Version(edition="Java", major_version=1, minor_version=21, patch_number=0, breaks_compatibility=True)
         session.add_all((release, latest))
         await session.flush()
-        door = await session.get(DoorBuild, build_id)
+        door = await session.get(Door, build_id)
         assert door is not None
         door.completion_at = Instant(completed)
         session.add(BuildVersion(build=door, version_id=release.id))
@@ -136,7 +136,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
             await captured.wait()
             assert inputs[0].sources[0].candidate.fixed_volume == 100
             async with build_edit_session(sessions) as session:
-                door = await session.get(DoorBuild, build_id)
+                door = await session.get(Door, build_id)
                 assert door is not None
                 door.width = 5
             newer = await new.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
@@ -195,7 +195,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         async def _compute(self, snapshot: RecordSnapshot) -> ComputationBatch:
             if not self.edited:
                 async with build_edit_session(sessions) as session:
-                    door = await session.get(DoorBuild, build_id)
+                    door = await session.get(Door, build_id)
                     assert door is not None
                     door.width = 5
                 self.edited = True
@@ -329,6 +329,6 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     assert edited.outcome == "holds"
     assert edited.current_holders == smallest.current_holders
     async with sessions() as session:
-        stored = await session.get(DoorBuild, incumbent)
+        stored = await session.get(Door, incumbent)
         assert stored is not None
         assert stored.width == 10

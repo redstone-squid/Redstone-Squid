@@ -9,7 +9,7 @@ from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.core.builds.application.category_edits import BuildCategoryChange
 from squid.core.builds.application.edit_schema import ExtenderPatch
 from squid.core.builds.domain import BuildCategory
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.edits.application import EditRunner
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, payload_texts
 from tests.support.build_edit_runner import build_edit_actor
@@ -17,7 +17,7 @@ from tests.support.build_edit_runner import build_edit_actor
 
 def test_category_preview_keeps_old_facts_visible_and_shows_destination_facts() -> None:
     screen = BuildCategoryEditor(
-        DoorBuild(id=7, width=8, door_width=3),
+        Door(id=7, width=8, door_width=3),
         cast(EditRunner, AsyncMock()),
         build_edit_actor,
         AsyncMock(),

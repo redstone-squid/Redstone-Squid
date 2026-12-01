@@ -11,7 +11,7 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import DoorBuild, OtherBuild
+from squid.core.builds.models import Door, OtherBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
@@ -243,7 +243,7 @@ async def test_title_rank_refreshes_the_existing_record_and_build_documents(
             )
             for name in ("Amber", "Woven")
         ]
-        door = DoorBuild(
+        door = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             door_width=2,

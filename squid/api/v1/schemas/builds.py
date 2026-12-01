@@ -21,7 +21,7 @@ from squid.core.builds.domain.compatibility import VersionCompatibility
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history import BuildLastEdit, HistoryActor
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.records.domain.build_records import BuildRecord
 
@@ -158,7 +158,7 @@ type BuildDetails = Annotated[DoorDetails | ExtenderDetails | GeneralDetails, Fi
 def _details(build: Build) -> BuildDetails:
     """Project the category-specific facts, keyed by the build's own category."""
     match build:
-        case DoorBuild():
+        case Door():
             parameterization = build.parameterization
             if parameterization is not None:
                 branches = tuple(
@@ -176,7 +176,7 @@ def _details(build: Build) -> BuildDetails:
                 visible_opening_time=build.visible_opening_time,
                 visible_closing_time=build.visible_closing_time,
             )
-        case ExtenderBuild():
+        case Extender():
             return ExtenderDetails(
                 orientation=build.orientation,
                 patterns=list(build.patterns),

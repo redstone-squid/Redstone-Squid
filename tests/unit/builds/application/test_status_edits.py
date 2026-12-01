@@ -7,7 +7,7 @@ import pytest
 from squid.core.actors import UserActor
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildEditUnitOfWork, BuildStatusEdit, build_target
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, InvalidStateError
 from squid.core.permissions.application.services import PermissionService
@@ -18,7 +18,7 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BU
 async def test_review_captures_status_and_checks_current_permission(status: BuildStatus) -> None:
     uow = AsyncMock(spec=BuildEditUnitOfWork)
     uow.builds = AsyncMock()
-    uow.builds.get_for_update.return_value = DoorBuild(id=7, revision=3, submission_status=BuildStatus.PENDING)
+    uow.builds.get_for_update.return_value = Door(id=7, revision=3, submission_status=BuildStatus.PENDING)
     permissions = AsyncMock(spec=PermissionService)
     permissions.require.return_value = None
     actor = UserActor(account_id=1)
@@ -39,7 +39,7 @@ async def test_review_captures_status_and_checks_current_permission(status: Buil
 async def test_review_rejects_stale_revision_and_already_decided_build() -> None:
     uow = AsyncMock(spec=BuildEditUnitOfWork)
     uow.builds = AsyncMock()
-    uow.builds.get_for_update.return_value = DoorBuild(id=7, revision=4, submission_status=BuildStatus.REJECTED)
+    uow.builds.get_for_update.return_value = Door(id=7, revision=4, submission_status=BuildStatus.REJECTED)
     handler = BuildStatusEdit(AsyncMock(spec=PermissionService))
     values = EditValues.of({"submission_status": BuildStatus.APPROVED})
     with pytest.raises(RevisionConflictError):
@@ -55,7 +55,7 @@ async def test_review_rejects_stale_revision_and_already_decided_build() -> None
 async def test_undo_requires_the_original_decision_permission() -> None:
     uow = AsyncMock(spec=BuildEditUnitOfWork)
     uow.builds = AsyncMock()
-    uow.builds.get_for_update.return_value = DoorBuild(id=7, revision=4, submission_status=BuildStatus.REJECTED)
+    uow.builds.get_for_update.return_value = Door(id=7, revision=4, submission_status=BuildStatus.REJECTED)
     permissions = AsyncMock(spec=PermissionService)
     permissions.require.side_effect = AuthorizationError
     actor = UserActor(account_id=1)

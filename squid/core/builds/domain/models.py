@@ -527,7 +527,7 @@ class BuildInput(StagedMedia, StagedTags, StagedCredits):
         Raises:
             InvalidBuildError: If no category has been set.
         """
-        from squid.core.builds.models import DoorBuild, EntranceBuild, ExtenderBuild, OtherBuild, UtilityBuild
+        from squid.core.builds.models import Door, Entrance, Extender, OtherBuild, Utility
 
         if self.category is None:
             msg = "A build draft cannot be finalized before its category is known."
@@ -565,7 +565,7 @@ class BuildInput(StagedMedia, StagedTags, StagedCredits):
         match self.category:
             case BuildCategory.DOOR:
                 assert isinstance(self.details, DoorDraftDetails)
-                return DoorBuild(
+                return Door(
                     **common,
                     orientation=self.details.door_orientation,
                     parameterization=self.details.door_expansion,
@@ -579,7 +579,7 @@ class BuildInput(StagedMedia, StagedTags, StagedCredits):
                 )
             case BuildCategory.EXTENDER:
                 assert isinstance(self.details, ExtenderDraftDetails)
-                return ExtenderBuild(
+                return Extender(
                     **common,
                     orientation=self.details.extender_orientation,
                     extension_length=self.details.extension_length,
@@ -588,9 +588,9 @@ class BuildInput(StagedMedia, StagedTags, StagedCredits):
                     retraction_time=self.details.retraction_time,
                 )
             case BuildCategory.UTILITY:
-                return UtilityBuild(**common)
+                return Utility(**common)
             case BuildCategory.ENTRANCE:
-                return EntranceBuild(**common)
+                return Entrance(**common)
             case BuildCategory.OTHER:
                 return OtherBuild(**common)
 

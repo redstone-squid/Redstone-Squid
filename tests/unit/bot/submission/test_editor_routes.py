@@ -20,7 +20,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, PermissionNode, Reason
@@ -160,8 +160,8 @@ def _component(view: Any) -> BuildEditScreen | None:
     return component if isinstance(component, BuildEditScreen) else None
 
 
-def _door() -> DoorBuild:
-    return DoorBuild(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=1)
+def _door() -> Door:
+    return Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=1)
 
 
 async def test_edit_route_opens_the_workspace() -> None:
@@ -207,7 +207,7 @@ async def test_a_missing_build_is_an_error_card() -> None:
 
 
 async def test_recovery_route_reloads_current_state_before_authorizing() -> None:
-    latest = DoorBuild(
+    latest = Door(
         id=1,
         revision=4,
         submission_status=BuildStatus.PENDING,
@@ -227,7 +227,7 @@ async def test_recovery_route_reloads_current_state_before_authorizing() -> None
 
 
 async def test_recovery_route_opens_the_creator_editor_for_a_confirmed_build() -> None:
-    latest = DoorBuild(id=1, revision=4, submission_status=BuildStatus.APPROVED, submitter_account_id=1)
+    latest = Door(id=1, revision=4, submission_status=BuildStatus.APPROVED, submitter_account_id=1)
     bot = _bot(latest, allowed=False, account_id=1)
     interaction = _interaction(bot)
 
@@ -242,7 +242,7 @@ async def test_recovery_route_opens_the_creator_editor_for_a_confirmed_build() -
 
 async def test_in_session_reload_reauthorizes_after_ownership_changes() -> None:
     original = _door()
-    latest = DoorBuild(id=1, revision=2, submission_status=BuildStatus.APPROVED, submitter_account_id=2)
+    latest = Door(id=1, revision=2, submission_status=BuildStatus.APPROVED, submitter_account_id=2)
     bot = _bot(latest, allowed=False, account_id=1)
     interaction = _interaction(bot)
     request = await sd.request(interaction)

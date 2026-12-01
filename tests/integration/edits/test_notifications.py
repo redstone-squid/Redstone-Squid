@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, Revision, RevisionConflictError
 from squid.core.events.models import DomainEvent
@@ -227,9 +227,7 @@ async def test_inbox_names_builds_by_their_current_title(
     async with factory() as uow:
         account = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
         await uow.commit()
-    door = DoorBuild(
-        submitter_account_id=account.id, submission_status=BuildStatus.APPROVED, door_width=3, door_height=4
-    )
+    door = Door(submitter_account_id=account.id, submission_status=BuildStatus.APPROVED, door_width=3, door_height=4)
     async with factory() as uow, uow.builds.editing(actor=account.id, source="test"):
         await uow.builds.save(door)
         await uow.commit()

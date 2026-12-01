@@ -5,7 +5,7 @@ from typing import Protocol
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain import UnresolvedTags
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import InvalidStateError
 from squid.core.events import DomainEvent, UnsupportedEventVersionError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -88,14 +88,14 @@ def _embedding_text(build: Build) -> str:
             field: [*(names or ()), *unresolved.restriction_names(field)] for field, names in build.restrictions.items()
         },
     }
-    if isinstance(build, DoorBuild):
+    if isinstance(build, Door):
         values.update(
             opening_dimensions=build.door_dimensions,
             orientation=build.orientation,
             opening_time=build.normal_opening_time,
             closing_time=build.normal_closing_time,
         )
-    elif isinstance(build, ExtenderBuild):
+    elif isinstance(build, Extender):
         values.update(orientation=build.orientation, extension_length=build.extension_length)
     return json.dumps(values, ensure_ascii=False)
 

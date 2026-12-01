@@ -11,7 +11,7 @@ from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import BuildCategory, BuildInput, DoorDraftDetails
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.errors import JSONValue, ValidationError
 
 
@@ -101,7 +101,7 @@ class RecalculationFacts:
                 values[name] = list(value) if isinstance(value, tuple) else value
         if self.description is not None:
             values["extra_user_info"] = self.description
-        if isinstance(build, DoorBuild):
+        if isinstance(build, Door):
             if any(value is not None for value in (self.door_width, self.door_height, self.door_depth)):
                 values["door_dimensions"] = tuple(
                     new if new is not None else old
@@ -176,7 +176,7 @@ def recalculation_values(build: Build) -> dict[str, JSONValue]:
         "component_restrictions": list(build.component_restrictions),
         "miscellaneous_restrictions": list(build.miscellaneous_restrictions),
     }
-    if isinstance(build, DoorBuild):
+    if isinstance(build, Door):
         values.update(
             {
                 "opening_dimensions": list(build.door_dimensions),

@@ -37,7 +37,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import BuildRepository
-from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, DoorBuild, ExtenderBuild, OtherBuild
+from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Extender, OtherBuild
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
@@ -192,7 +192,7 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
         "ai_generated": False,
     }
     if category is BuildCategory.DOOR:
-        return DoorBuild(
+        return Door(
             **common,
             patterns=["Full Lamp"],
             door_width=2,
@@ -205,7 +205,7 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
             visible_closing_time=13,
         )
     if category is BuildCategory.EXTENDER:
-        return ExtenderBuild(
+        return Extender(
             **common,
             patterns=["Full Lamp"],
             orientation="Upward",
@@ -404,10 +404,10 @@ async def test_update_round_trip_preserves_category_fields(
 
     build.description = "Edited description"
     build.width = 9
-    if isinstance(build, DoorBuild):
+    if isinstance(build, Door):
         build.door_width = 4
         build.normal_opening_time = 20
-    elif isinstance(build, ExtenderBuild):
+    elif isinstance(build, Extender):
         build.extension_length = 11
         build.extension_time = 30
     await _resolve_and_save(migrated_session_factory, repository, build)
@@ -889,7 +889,7 @@ async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
     account_id = await _seed_catalogue(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
 
-    build = DoorBuild(
+    build = Door(
         submission_status=BuildStatus.PENDING,
         submitter_account_id=account_id,
         versions=["Java 1.21.0"],
@@ -902,7 +902,7 @@ async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
     assert build.id is not None
 
     loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
-    assert isinstance(loaded, DoorBuild)
+    assert isinstance(loaded, Door)
     assert loaded.door_dimensions == (None, None, None)
     _assert_round_trip(build, loaded)
 
@@ -921,7 +921,7 @@ async def test_listing_filters_doors_by_opening(
         "unknown": (None, None, None),
     }.items():
         door = _make_build(BuildCategory.DOOR, account_id)
-        assert isinstance(door, DoorBuild)
+        assert isinstance(door, Door)
         door.door_width, door.door_height, door.door_depth = width, height, depth
         builds[name] = door
     builds["extender"] = _make_build(BuildCategory.EXTENDER, account_id)

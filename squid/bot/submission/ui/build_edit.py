@@ -39,7 +39,7 @@ from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import RevisionConflictError
 from squid.core.errors import JSONValue
@@ -114,7 +114,7 @@ class BuildEditWorkspace(sl.Reactive):
         self.can_nominate_accounts = build.submission_status is BuildStatus.PENDING
         self.reported_versions = build.reported_versions
         self.saved = answers_from_build(build, self.option_sets)
-        self.saved_expansion = build.parameterization if isinstance(build, DoorBuild) else None
+        self.saved_expansion = build.parameterization if isinstance(build, Door) else None
         self.expansion = self.saved_expansion
         self.staged = dict(self.saved.answers)
         self.unresolved = self.saved.unresolved

@@ -15,7 +15,7 @@ from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history_models import BuildHistorySnapshot
-from squid.core.builds.models import Build, BuildCompatibleVersion, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
 from squid.core.records.application.preview import PreviewInputs, RecordPreview
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import TimingVariant
@@ -73,7 +73,7 @@ class PostgresPreviewReader:
                         build.tags.extend(
                             TagAssignment(approved[key]) for key in keys if isinstance(key, str) and key in approved
                         )
-            if isinstance(build, DoorBuild):
+            if isinstance(build, Door):
                 build.parameterization = subject.door_expansion
             if build is not None:
                 if subject.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
@@ -114,7 +114,7 @@ class PostgresPreviewReader:
                     patch = BuildEditPatch.from_attributes(values)
                 if patch:
                     patch.apply(build)
-        if not isinstance(build, DoorBuild | ExtenderBuild):
+        if not isinstance(build, Door | Extender):
             return RecordPreview(revision, at, (), ())
         build.id = build_id
         build.compatible_versions = [
@@ -148,7 +148,7 @@ class PostgresPreviewReader:
         missing = []
         if build.extra_info.get("unknown_patterns"):
             missing.append("patterns")
-        if isinstance(build, DoorBuild):
+        if isinstance(build, Door):
             for field, value in (
                 ("door_orientation", build.orientation),
                 ("opening_width", build.door_width),
@@ -199,7 +199,7 @@ def _historical_build(
         attributes = dict(details)
         if (document := attributes.pop("expansion", None)) is not None:
             attributes["parameterization"] = DoorParameterization.model_validate(document)
-        build: Build = DoorBuild(**attributes)
+        build: Build = Door(**attributes)
         methods = (
             "opening_time",
             "visible_opening_time",
@@ -210,7 +210,7 @@ def _historical_build(
         )
         variants = history.get("door_timing_variants", ())
     elif details := history.get("extenders"):
-        build = ExtenderBuild(**details)
+        build = Extender(**details)
         methods = ("retraction_time", "extension_time", "retraction_reset_time", "extension_reset_time")
         variants = history.get("extender_timing_variants", ())
     else:

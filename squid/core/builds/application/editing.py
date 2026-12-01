@@ -18,7 +18,7 @@ from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
 from squid.core.sentinel import UNSET
 from squid.core.validation import (
@@ -239,7 +239,7 @@ class BuildEditPatch:
         )
         patched_door_fields = [name for name in door_fields if getattr(self, name) is not UNSET]
         if patched_door_fields:
-            if not isinstance(build, DoorBuild):
+            if not isinstance(build, Door):
                 msg = "Door fields can only be edited on door builds."
                 raise InvalidBuildError(
                     msg,
@@ -270,7 +270,7 @@ class BuildEditPatch:
         extender_fields = ("extender_orientation", "extension_length", "extension_time", "retraction_time")
         patched_extender_fields = [name for name in extender_fields if getattr(self, name) is not UNSET]
         if patched_extender_fields:
-            if not isinstance(build, ExtenderBuild):
+            if not isinstance(build, Extender):
                 msg_0 = "Extender fields can only be edited on extender builds."
                 raise InvalidBuildError(
                     msg_0,

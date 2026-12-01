@@ -10,7 +10,7 @@ from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history import HistoryActor
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
@@ -54,7 +54,7 @@ class PendingBuilds(BuildQueryService):
 
     @override
     async def get_many(self, build_ids: Sequence[int], *, context: ActingContext) -> list[Build]:
-        build = DoorBuild(
+        build = Door(
             id=42,
             submitter_account_id=5,
             submission_status=BuildStatus.PENDING,

@@ -26,7 +26,7 @@ from squid.core.builds.errors import (
     BuildRevisionMismatchError,
     InvalidBuildError,
 )
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild, OtherBuild, UtilityBuild
+from squid.core.builds.models import Build, Door, Extender, OtherBuild, Utility
 from squid.core.errors import AuthorizationError, InvalidStateError
 from squid.core.messages.domain import MessageRef
 from squid.core.permissions.application import PermissionService
@@ -292,8 +292,8 @@ def build_service(
 
 
 @pytest.fixture
-def existing_build() -> DoorBuild:
-    return DoorBuild(
+def existing_build() -> Door:
+    return Door(
         id=42,
         submitter_account_id=1,
         submission_status=BuildStatus.PENDING,
@@ -304,7 +304,7 @@ def existing_build() -> DoorBuild:
     )
 
 
-async def test_edit_prepares_a_detached_patch_then_commits(existing_build: DoorBuild) -> None:
+async def test_edit_prepares_a_detached_patch_then_commits(existing_build: Door) -> None:
     repository = FakeBuildRepository(existing_build)
     locks = FakeBuildLocks()
     service = build_service(repository, locks)
@@ -321,7 +321,7 @@ async def test_edit_prepares_a_detached_patch_then_commits(existing_build: DoorB
     assert locks.releases == [42]
 
 
-async def test_edit_can_carry_forward_an_unchanged_invalid_door_dimension(existing_build: DoorBuild) -> None:
+async def test_edit_can_carry_forward_an_unchanged_invalid_door_dimension(existing_build: Door) -> None:
     existing_build.door_width = -1
     existing_build.door_height = 3
     repository = FakeBuildRepository(existing_build)
@@ -333,7 +333,7 @@ async def test_edit_can_carry_forward_an_unchanged_invalid_door_dimension(existi
         source="test",
         context=ActingContext.worker("test"),
     )
-    assert isinstance(result, DoorBuild)
+    assert isinstance(result, Door)
     assert result.door_dimensions == (-1, 4, None)
 
     with pytest.raises(BuildEditValidationError) as error:
@@ -351,7 +351,7 @@ async def test_edit_can_carry_forward_an_unchanged_invalid_door_dimension(existi
         source="test",
         context=ActingContext.worker("test"),
     )
-    assert isinstance(fixed, DoorBuild)
+    assert isinstance(fixed, Door)
     assert fixed.door_dimensions == (2, 3, None)
     assert repository.saved == [result, fixed]
 
@@ -365,14 +365,14 @@ async def test_edit_can_carry_forward_an_unchanged_invalid_door_dimension(existi
     ],
 )
 async def test_edit_rejects_new_extender_issues(patch: BuildEditPatch, issues: dict[str, str]) -> None:
-    repository = FakeBuildRepository(ExtenderBuild(id=42))
+    repository = FakeBuildRepository(Extender(id=42))
     with pytest.raises(BuildEditValidationError) as error:
         await build_service(repository).edit(42, patch, source="test", context=ActingContext.worker("test"))
     assert error.value.issues == issues
     assert repository.saved == []
 
 
-async def test_invalid_patch_does_not_acquire_a_write_lock(existing_build: DoorBuild) -> None:
+async def test_invalid_patch_does_not_acquire_a_write_lock(existing_build: Door) -> None:
     repository = FakeBuildRepository(existing_build)
     locks = FakeBuildLocks()
     invalid_dimensions = cast(tuple[int | None, int | None, int | None], (1, 2))
@@ -388,7 +388,7 @@ async def test_invalid_patch_does_not_acquire_a_write_lock(existing_build: DoorB
     assert repository.saved == []
 
 
-async def test_cancellation_during_preparation_holds_no_write_lock(existing_build: DoorBuild) -> None:
+async def test_cancellation_during_preparation_holds_no_write_lock(existing_build: Door) -> None:
     loading = anyio.Event()
 
     class BlockingRepository(FakeBuildRepository):
@@ -410,7 +410,7 @@ async def test_cancellation_during_preparation_holds_no_write_lock(existing_buil
     assert locks.acquisitions == []
 
 
-async def test_edit_reports_missing_and_busy_builds(existing_build: DoorBuild) -> None:
+async def test_edit_reports_missing_and_busy_builds(existing_build: Door) -> None:
     with pytest.raises(BuildNotFoundError):
         await build_service(FakeBuildRepository()).edit(
             42, BuildEditPatch(), operation="edit", source="test", context=ActingContext.worker("test")
@@ -423,9 +423,7 @@ async def test_edit_reports_missing_and_busy_builds(existing_build: DoorBuild) -
         )
 
 
-async def test_edit_rechecks_revision_after_preparation(
-    existing_build: DoorBuild, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_edit_rechecks_revision_after_preparation(existing_build: Door, monkeypatch: pytest.MonkeyPatch) -> None:
     repository = FakeBuildRepository(existing_build)
     service = build_service(repository)
 
@@ -448,7 +446,7 @@ async def test_edit_rechecks_revision_after_preparation(
     assert repository.saved == []
 
 
-async def test_edit_rejects_a_stale_expected_revision(existing_build: DoorBuild) -> None:
+async def test_edit_rejects_a_stale_expected_revision(existing_build: Door) -> None:
     repository = FakeBuildRepository(existing_build)
     locks = FakeBuildLocks()
     with pytest.raises(BuildRevisionMismatchError) as error:
@@ -465,7 +463,7 @@ async def test_edit_rejects_a_stale_expected_revision(existing_build: DoorBuild)
     assert existing_build.dimensions == (None, None, None)
 
 
-async def test_status_changes_and_cleanup_use_lock_manager(existing_build: DoorBuild) -> None:
+async def test_status_changes_and_cleanup_use_lock_manager(existing_build: Door) -> None:
     repository = FakeBuildRepository(existing_build)
     locks = FakeBuildLocks()
     service = build_service(repository, locks)
@@ -489,7 +487,7 @@ async def test_status_changes_and_cleanup_use_lock_manager(existing_build: DoorB
 async def test_classify_restrictions_replaces_existing_values_without_persisting() -> None:
     repository = FakeBuildRepository()
     service = build_service(repository)
-    build = UtilityBuild(component_restrictions=["Old"], miscellaneous_restrictions=["Old"])
+    build = Utility(component_restrictions=["Old"], miscellaneous_restrictions=["Old"])
 
     result = await service.classify_restrictions(
         build, ["seamless", "unknown"], context=ActingContext.direct(AnonymousActor())
@@ -547,7 +545,7 @@ async def test_save_commits_without_waiting_for_an_embedding() -> None:
         FakeTagResolver(),
         uow_factory=lambda: BuildScope(repository),
     )
-    build = DoorBuild(id=42)
+    build = Door(id=42)
     repository.build = build.copy_for_edit()
 
     await service.save(build, operation="edit", source="test", context=ActingContext.worker("test"))
@@ -635,7 +633,7 @@ class TestAuthorizedEditing:
 
     @pytest.mark.parametrize("outcome", ["approve", "reject"])
     async def test_moderation_requires_its_grant_or_closed_vote_delivery(
-        self, existing_build: DoorBuild, outcome: str
+        self, existing_build: Door, outcome: str
     ) -> None:
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions())
@@ -648,7 +646,7 @@ class TestAuthorizedEditing:
         await getattr(granted, outcome)(42, source="moderator", context=ActingContext.direct(self.STRANGER))
         assert repository.confirmed or repository.denied
 
-    async def test_the_owner_may_edit_their_pending_build(self, existing_build: DoorBuild) -> None:
+    async def test_the_owner_may_edit_their_pending_build(self, existing_build: Door) -> None:
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions())
 
@@ -659,7 +657,7 @@ class TestAuthorizedEditing:
         assert build.description == "mine"
         assert len(repository.saved) == 1
 
-    async def test_a_non_owner_without_the_node_is_refused_without_committing(self, existing_build: DoorBuild) -> None:
+    async def test_a_non_owner_without_the_node_is_refused_without_committing(self, existing_build: Door) -> None:
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions())
 
@@ -670,7 +668,7 @@ class TestAuthorizedEditing:
 
         assert repository.saved == []
 
-    async def test_a_non_owner_holding_the_node_may_edit(self, existing_build: DoorBuild) -> None:
+    async def test_a_non_owner_holding_the_node_may_edit(self, existing_build: Door) -> None:
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions("build.submission.edit"))
 
@@ -680,7 +678,7 @@ class TestAuthorizedEditing:
 
         assert build.description == "moderated"
 
-    async def test_a_creator_can_edit_published_description(self, existing_build: DoorBuild) -> None:
+    async def test_a_creator_can_edit_published_description(self, existing_build: Door) -> None:
         existing_build.submission_status = BuildStatus.APPROVED
         existing_build.credited_creator_account_ids = frozenset({2})
         await apply_build_tags(existing_build, FakeTagResolver(), context=ActingContext.direct(AnonymousActor()))
@@ -692,7 +690,7 @@ class TestAuthorizedEditing:
         )
         assert build.description == "updated"
 
-    async def test_a_creator_cannot_directly_change_published_dimensions(self, existing_build: DoorBuild) -> None:
+    async def test_a_creator_cannot_directly_change_published_dimensions(self, existing_build: Door) -> None:
         existing_build.submission_status = BuildStatus.APPROVED
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions())
@@ -712,7 +710,7 @@ class TestAuthorizedEditing:
                 42, BuildEditPatch(extra_user_info="mine"), context=ActingContext.for_actor(self.OWNER)
             )
 
-    async def test_authorized_editing_requires_a_permission_service(self, existing_build: DoorBuild) -> None:
+    async def test_authorized_editing_requires_a_permission_service(self, existing_build: Door) -> None:
         """A missing permission service must not silently authorize edits."""
         service = build_service(FakeBuildRepository(existing_build))
 
@@ -723,7 +721,7 @@ class TestAuthorizedEditing:
 
 
 async def test_permission_revoked_during_preparation_prevents_commit(
-    existing_build: DoorBuild, monkeypatch: pytest.MonkeyPatch
+    existing_build: Door, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Permissions(EmptyPermissions):
         held = True
@@ -757,7 +755,7 @@ async def test_permission_revoked_during_preparation_prevents_commit(
 
 
 async def test_unresolved_names_are_kept_until_an_official_tag_matches_them() -> None:
-    build = DoorBuild(component_restrictions=["No Slime"], patterns=["Spiral"])
+    build = Door(component_restrictions=["No Slime"], patterns=["Spiral"])
 
     await apply_build_tags(build, FakeTagResolver(), context=ActingContext.direct(AnonymousActor()))
 
@@ -782,9 +780,7 @@ async def test_unresolved_names_are_kept_until_an_official_tag_matches_them() ->
 
 
 @pytest.mark.parametrize("status", [BuildStatus.APPROVED, BuildStatus.REJECTED])
-async def test_vote_outcome_leaves_an_existing_decision_unchanged(
-    existing_build: DoorBuild, status: BuildStatus
-) -> None:
+async def test_vote_outcome_leaves_an_existing_decision_unchanged(existing_build: Door, status: BuildStatus) -> None:
     existing_build.submission_status = status
     repository = FakeBuildRepository(existing_build)
     service = build_service(repository)
@@ -795,7 +791,7 @@ async def test_vote_outcome_leaves_an_existing_decision_unchanged(
     assert existing_build.submission_status is status
 
 
-async def test_showcase_tags_are_replaced_keeping_existing_assignments(existing_build: DoorBuild) -> None:
+async def test_showcase_tags_are_replaced_keeping_existing_assignments(existing_build: Door) -> None:
     existing_build.tags = [
         TagAssignment(SHOWCASE_TAGS["speed"], Decimal(3), display_unit="ticks"),
         TagAssignment(definition=SHOWCASE_TAGS["compact"], origin="submitted"),
@@ -818,7 +814,7 @@ async def test_showcase_tags_are_replaced_keeping_existing_assignments(existing_
     assert {tag.definition.display_name for tag in result.tags} >= {"Locational", "Directional with fixes"}
 
 
-async def test_showcase_tags_can_be_added_with_values_and_have_values_changed(existing_build: DoorBuild) -> None:
+async def test_showcase_tags_can_be_added_with_values_and_have_values_changed(existing_build: Door) -> None:
     existing_build.tags = [TagAssignment(SHOWCASE_TAGS["speed"], Decimal(3), origin="moderated")]
     repository = FakeBuildRepository(existing_build)
     service = build_service(repository)
@@ -848,7 +844,7 @@ async def test_showcase_tags_can_be_added_with_values_and_have_values_changed(ex
     ],
 )
 async def test_showcase_tags_need_an_approved_key_and_a_value_that_suits_it(
-    existing_build: DoorBuild, tag: ShowcaseTag, rejected: str
+    existing_build: Door, tag: ShowcaseTag, rejected: str
 ) -> None:
     repository = FakeBuildRepository(existing_build)
 

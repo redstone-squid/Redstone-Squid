@@ -5,7 +5,7 @@ from sqlalchemy import CheckConstraint
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.builds.models import DoorBuild, ExtenderBuild
+from squid.core.builds.models import Door, Extender
 from squid.core.pagination import PageSelector
 from squid.core.records.application.measurements import fixed_metric_snapshot
 from squid.core.records.application.models import RecordListFilters, RecordStatus
@@ -137,7 +137,7 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
 
 
 def test_an_extender_without_measured_variants_competes_on_its_own_timings() -> None:
-    extender = ExtenderBuild(id=1, orientation="Upward", extension_length=3, extension_time=4, retraction_time=6)
+    extender = Extender(id=1, orientation="Upward", extension_length=3, extension_time=4, retraction_time=6)
 
     candidate = extender_candidate(extender, (), bedrock=frozenset())
     measured = extender_candidate(extender, (TimingVariant((1, 2, None, None)),), bedrock=frozenset())
@@ -154,8 +154,8 @@ def test_an_extender_without_measured_variants_competes_on_its_own_timings() -> 
 def test_physical_depth_is_independent_of_opening_depth(
     width: int | None, depth: int | None, volume: int | None, minimum: int | None
 ) -> None:
-    door = DoorBuild(id=1, orientation="Door", door_width=3, door_height=3, width=width, height=7, depth=depth)
-    extender = ExtenderBuild(id=2, orientation="Upward", extension_length=3, width=width, height=7, depth=depth)
+    door = Door(id=1, orientation="Door", door_width=3, door_height=3, width=width, height=7, depth=depth)
+    extender = Extender(id=2, orientation="Upward", extension_length=3, width=width, height=7, depth=depth)
     source = door_candidate(door, (), bedrock=frozenset())
     extension = extender_candidate(extender, (), bedrock=frozenset())
 
@@ -167,5 +167,5 @@ def test_physical_depth_is_independent_of_opening_depth(
 
 
 def test_server_name_does_not_qualify_a_build_for_an_edition() -> None:
-    door = DoorBuild(id=1, orientation="Door", door_width=2, door_height=2, version_spec="server:bedrock-lab:Java 1.21")
+    door = Door(id=1, orientation="Door", door_width=2, door_height=2, version_spec="server:bedrock-lab:Java 1.21")
     assert door_candidate(door, (), bedrock=frozenset()).editions == {"Java"}

@@ -8,7 +8,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.door_queries import DoorPointQuery, DoorRecordQueryService
 from squid.core.records.application.live import DoorRecordQuery
@@ -31,7 +31,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         session.add(submitter)
         await session.flush()
         submitter_id = submitter.id
-        family = DoorBuild(
+        family = Door(
             submitter_account_id=submitter_id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -66,7 +66,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
     assert unseen.evaluation.resolution == region.resolution
 
     async with build_edit_session(sessions) as session:
-        fixed = DoorBuild(
+        fixed = Door(
             submitter_account_id=submitter_id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -91,7 +91,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
     challenger = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)), context=visitor)
     assert challenger.evaluation.resolution.holder_ids == at_eight[-1].holder_ids
     async with build_edit_session(sessions) as session:
-        family = await session.get_one(DoorBuild, family_id)
+        family = await session.get_one(Door, family_id)
         family.submission_status = BuildStatus.REJECTED
     await worker.process_queue(context=context)
     async with factory() as uow:
@@ -101,11 +101,11 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         assert [entry.holder_ids for entry in at_nine] == [(family_id,), ()]
 
     async with build_edit_session(sessions) as session:
-        fixed = await session.get_one(DoorBuild, fixed_id)
+        fixed = await session.get_one(Door, fixed_id)
         fixed.submission_status = BuildStatus.REJECTED
     await worker.process_queue(context=context)
     async with build_edit_session(sessions) as session:
-        fixed = await session.get_one(DoorBuild, fixed_id)
+        fixed = await session.get_one(Door, fixed_id)
         fixed.submission_status = BuildStatus.APPROVED
     await worker.process_queue(context=context)
     async with factory() as uow:

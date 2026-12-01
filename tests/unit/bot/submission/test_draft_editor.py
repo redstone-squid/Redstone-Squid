@@ -32,7 +32,7 @@ from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import (
     EditCommand,
@@ -615,7 +615,7 @@ async def test_preview_draws_partial_facts_and_updates_as_they_are_filled() -> N
     preview = BuildPreviewScreen(editor.workspace)
     await preview.card.reload()
     assert "card" in rendered_text(preview)
-    assert isinstance(drawn[-1], DoorBuild)
+    assert isinstance(drawn[-1], Door)
     assert drawn[-1].orientation is None
     assert drawn[-1].source_messages == (source,)
 

@@ -6,7 +6,7 @@ from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import BuildCategory, BuildInput, DoorDraftDetails
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionParameter
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import DoorBuild, OtherBuild
+from squid.core.builds.models import Door, OtherBuild
 from squid.core.submissions.infrastructure.inference_payloads import BuildDraftPayload
 from tests.support.expansion import expansion_document
 
@@ -43,7 +43,7 @@ def test_inference_payload_and_finalized_build_keep_expansion() -> None:
     adapter = TypeAdapter(BuildDraftPayload)
     payload = adapter.validate_json(adapter.dump_json(BuildDraftPayload.from_draft(draft)))
     build = payload.to_draft().finalize()
-    assert isinstance(build, DoorBuild)
+    assert isinstance(build, Door)
     assert build.parameterization == document
     assert build.door_dimensions == (None, None, None)
     assert adapter.validate_python({}).door_expansion is None
@@ -51,7 +51,7 @@ def test_inference_payload_and_finalized_build_keep_expansion() -> None:
 
 def test_expansion_patch_supports_omission_replacement_and_clear() -> None:
     document = expansion_document()
-    build = DoorBuild(parameterization=document)
+    build = Door(parameterization=document)
     BuildEditPatch().apply(build)
     assert build.parameterization == document
     patch = BuildPatch.model_validate({"door": {"parameterization": document.model_dump(mode="json")}})

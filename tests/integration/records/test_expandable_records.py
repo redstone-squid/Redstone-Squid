@@ -11,7 +11,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import ExpansionBuildDimensions
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.services import RecordComputationService, RecordService
@@ -34,7 +34,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         expansion = document()
         geometry = ExpansionBuildDimensions(width="ceil(n/2)", height=5, depth=2)
         branch = expansion.branches[0].model_copy(update={"volume": None, "build_dimensions": geometry})
-        family = DoorBuild(
+        family = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -47,7 +47,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             normal_opening_time=0,
             completion_at=Instant(datetime(2000, 1, 1, tzinfo=UTC)),
         )
-        fixed = DoorBuild(
+        fixed = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -105,7 +105,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         assert projection.document_data["holder_metrics"] == {str(family_id): holder.metric_snapshot}
 
     async with build_edit_session(sessions) as session:
-        family = await session.get(DoorBuild, family_id)
+        family = await session.get(Door, family_id)
         assert family is not None
         family.parameterization = document().model_copy(
             update={

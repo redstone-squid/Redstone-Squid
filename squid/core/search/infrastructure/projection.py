@@ -36,8 +36,8 @@ from squid.core.builds.models import (
     Build,
     BuildCompatibleVersion,
     BuildCredit,
-    DoorBuild,
-    ExtenderBuild,
+    Door,
+    Extender,
 )
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
 from squid.core.diagnostics.log_capture import work_lost
@@ -473,7 +473,7 @@ class SearchProjectionLoader:
         ]
         if len(dimensions) == 3:
             values.append(FieldValue("volume", Decimal(prod(dimensions.values()))))
-        if isinstance(build, DoorBuild):
+        if isinstance(build, Door):
             values.extend(
                 FieldValue(name, Decimal(value))
                 for name, value in (
@@ -483,9 +483,9 @@ class SearchProjectionLoader:
                 )
                 if value is not None
             )
-        if isinstance(build, DoorBuild | ExtenderBuild) and build.orientation:
+        if isinstance(build, Door | Extender) and build.orientation:
             values.append(FieldValue("orientation", build.orientation))
-        if isinstance(build, ExtenderBuild):
+        if isinstance(build, Extender):
             if build.extension_length is not None:
                 values.append(FieldValue("extender_length", Decimal(build.extension_length)))
             if build.extender_type:

@@ -5,7 +5,7 @@ import json
 from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import Info, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.edits.domain import EditValues
 from squid.core.errors import JSONValue
 from squid.core.sentinel import UNSET
@@ -56,7 +56,7 @@ def build_values(build: Build) -> EditValues:
         command_to_get_to_build=build.server_command,
         completion_time=build.completion_time,
     )
-    if isinstance(build, DoorBuild):
+    if isinstance(build, Door):
         patch = BuildEditPatch.combine(
             (
                 patch,
@@ -73,7 +73,7 @@ def build_values(build: Build) -> EditValues:
                 ),
             )
         )
-    if isinstance(build, ExtenderBuild):
+    if isinstance(build, Extender):
         patch = BuildEditPatch.combine(
             (
                 patch,

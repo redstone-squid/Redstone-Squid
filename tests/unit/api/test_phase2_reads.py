@@ -34,7 +34,7 @@ from squid.core.builds.application.queries import CreatorStats, PublicBuildMenti
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.history import BuildPublication
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain.jobs import MediaArtifactRole
@@ -212,8 +212,8 @@ class ConfirmedBuildFake(BuildQueryService):
         return door(build_id, BuildStatus.APPROVED if build_id == 7 else BuildStatus.PENDING)
 
 
-def door(build_id: int, status: BuildStatus) -> DoorBuild:
-    return DoorBuild(
+def door(build_id: int, status: BuildStatus) -> Door:
+    return Door(
         id=build_id,
         submitter_account_id=1,
         submission_status=status,

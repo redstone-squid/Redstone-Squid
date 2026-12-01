@@ -14,7 +14,7 @@ from squid.api.v1.schemas.builds import BuildPatch, DoorPatch, ExtenderPatch
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildEditPatch, BuildService
 from squid.core.builds.domain import BuildStatus, ShowcaseTag
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.edits.domain import RevisionConflictError
 from squid.core.errors import AuthorizationError
 from squid.core.submissions.application.forms import build_edit_manifest
@@ -32,7 +32,7 @@ ACCOUNT = Caller(
 
 
 def persisted_build(*, submitter_account_id: int = 1, status: BuildStatus = BuildStatus.PENDING) -> Build:
-    return DoorBuild(
+    return Door(
         id=42,
         submitter_account_id=submitter_account_id,
         submission_status=status,

@@ -37,7 +37,7 @@ from whenever import Instant
 from squid.core.builds.domain import ANY_DOOR_OPENING, BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.infrastructure.listing import door_opening_conditions
-from squid.core.builds.models import DoorBuild, ExtenderBuild
+from squid.core.builds.models import Door, Extender
 from squid.core.errors import ServiceUnavailableError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
@@ -221,29 +221,29 @@ class PostgresRecordRepository:
         # Related facts use separate SELECTs, so pin their view before reading.
         await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
         fixed_domain = and_(
-            DoorBuild.door_width >= minimum,
-            DoorBuild.door_height == height,
-            func.coalesce(DoorBuild.door_depth, 1) == depth,
+            Door.door_width >= minimum,
+            Door.door_height == height,
+            func.coalesce(Door.door_depth, 1) == depth,
         )
         if maximum is not None:
-            fixed_domain = and_(fixed_domain, DoorBuild.door_width <= maximum)
+            fixed_domain = and_(fixed_domain, Door.door_width <= maximum)
         statement = (
-            select(DoorBuild)
+            select(Door)
             .where(
-                DoorBuild.submission_status == BuildStatus.APPROVED,
-                DoorBuild.extra_info["unknown_patterns"][0].is_(None),
-                DoorBuild.orientation == orientation,
-                or_(DoorBuild.parameterization.is_not(None), fixed_domain),
+                Door.submission_status == BuildStatus.APPROVED,
+                Door.extra_info["unknown_patterns"][0].is_(None),
+                Door.orientation == orientation,
+                or_(Door.parameterization.is_not(None), fixed_domain),
             )
             .options(
-                selectinload(DoorBuild.tags).options(*assignment_display_options()),
-                selectinload(DoorBuild.compatible_versions),
+                selectinload(Door.tags).options(*assignment_display_options()),
+                selectinload(Door.compatible_versions),
             )
-            .order_by(DoorBuild.id)
+            .order_by(Door.id)
         )
         if version_id is not None:
             statement = statement.where(
-                DoorBuild.compatible_versions.any(version_id=version_id),
+                Door.compatible_versions.any(version_id=version_id),
                 select(Version.id).where(Version.id == version_id, Version.edition == edition).exists(),
             )
         doors = tuple((await session.execute(statement)).unique().scalars())
@@ -1582,19 +1582,19 @@ class PostgresRecordRepository:
 
     async def _list_doors(self, session: AsyncSession) -> Sequence[CandidateBuild]:
         statement = (
-            select(DoorBuild)
+            select(Door)
             .where(
-                DoorBuild.submission_status == BuildStatus.APPROVED,
-                DoorBuild.extra_info["unknown_patterns"][0].is_(None),
+                Door.submission_status == BuildStatus.APPROVED,
+                Door.extra_info["unknown_patterns"][0].is_(None),
                 or_(
-                    DoorBuild.parameterization.is_not(None),
-                    and_(DoorBuild.door_width.is_not(None), DoorBuild.door_height.is_not(None)),
+                    Door.parameterization.is_not(None),
+                    and_(Door.door_width.is_not(None), Door.door_height.is_not(None)),
                 ),
-                DoorBuild.orientation.is_not(None),
+                Door.orientation.is_not(None),
             )
             .options(
-                selectinload(DoorBuild.tags).options(*assignment_display_options()),
-                selectinload(DoorBuild.compatible_versions),
+                selectinload(Door.tags).options(*assignment_display_options()),
+                selectinload(Door.compatible_versions),
             )
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
@@ -1612,14 +1612,14 @@ class PostgresRecordRepository:
 
     async def _list_extenders(self, session: AsyncSession) -> Sequence[CandidateBuild]:
         statement = (
-            select(ExtenderBuild)
+            select(Extender)
             .where(
-                ExtenderBuild.submission_status == BuildStatus.APPROVED,
-                ExtenderBuild.extra_info["unknown_patterns"][0].is_(None),
+                Extender.submission_status == BuildStatus.APPROVED,
+                Extender.extra_info["unknown_patterns"][0].is_(None),
             )
             .options(
-                selectinload(ExtenderBuild.tags).options(*assignment_display_options()),
-                selectinload(ExtenderBuild.compatible_versions),
+                selectinload(Extender.tags).options(*assignment_display_options()),
+                selectinload(Extender.compatible_versions),
             )
         )
         extenders = tuple((await session.execute(statement)).unique().scalars())
@@ -1794,7 +1794,7 @@ class PostgresRecordRepository:
         return {build_id: tuple(variants) for build_id, variants in grouped.items()}
 
 
-def _editions(build: DoorBuild | ExtenderBuild, bedrock: frozenset[int]) -> frozenset[Edition]:
+def _editions(build: Door | Extender, bedrock: frozenset[int]) -> frozenset[Edition]:
     versions = {row.version_id for row in build.compatible_versions}
     release = CompatibilityChoice.parse(build.version_spec or "").version.lower()
     editions: set[Edition] = set()
@@ -1806,7 +1806,7 @@ def _editions(build: DoorBuild | ExtenderBuild, bedrock: frozenset[int]) -> froz
 
 
 def door_candidate(
-    door: DoorBuild, timing: tuple[TimingVariant, ...], *, bedrock: frozenset[int], size: str | None = None
+    door: Door, timing: tuple[TimingVariant, ...], *, bedrock: frozenset[int], size: str | None = None
 ) -> CandidateBuild:
     # Incomplete builds can be saved, but cannot establish a comparable door category.
     assert door.orientation is not None
@@ -1853,7 +1853,7 @@ def door_candidate(
 
 
 def extender_candidate(
-    extender: ExtenderBuild,
+    extender: Extender,
     timing: tuple[TimingVariant, ...],
     *,
     bedrock: frozenset[int],
@@ -1957,7 +1957,7 @@ def _assignment_value(assignment: TagAssignment) -> Decimal | str | bool | None:
     return None
 
 
-def _door_size(door: DoorBuild) -> str:
+def _door_size(door: Door) -> str:
     if door.door_depth is not None and door.door_depth > 1:
         return f"{door.door_width}x{door.door_height}x{door.door_depth}"
     return f"{door.door_width}x{door.door_height}"

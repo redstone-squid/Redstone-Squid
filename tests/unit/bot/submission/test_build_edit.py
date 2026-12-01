@@ -23,7 +23,7 @@ from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.expandable_size import ExpandableSize
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild, OtherBuild
+from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.sentinel import UNSET
 from squid.core.submissions.domain import ChoiceOption, FormManifest
 from squid.core.submissions.domain.forms import VisibilityOperator, VisibilityRule
@@ -54,13 +54,13 @@ def rendered(screen: BuildEditScreen) -> str:
     return "\n".join(texts(screen.render()))
 
 
-def _door(**values: Any) -> DoorBuild:
+def _door(**values: Any) -> Door:
     if "creators_ign" in values:
         values["credits"] = name_credits(values.pop("creators_ign"), legacy=True)
-    return DoorBuild(id=1, submission_status=BuildStatus.APPROVED, submitter_account_id=1, **values)
+    return Door(id=1, submission_status=BuildStatus.APPROVED, submitter_account_id=1, **values)
 
 
-@pytest.mark.parametrize("build_type", [DoorBuild, ExtenderBuild, OtherBuild])
+@pytest.mark.parametrize("build_type", [Door, Extender, OtherBuild])
 async def test_every_category_renders_its_form_sections_within_discord_limits(build_type: Any) -> None:
     screen = editor(build_type(id=1, submission_status=BuildStatus.APPROVED, submitter_account_id=1))
     await screen.projection.reload()
@@ -109,7 +109,7 @@ async def test_changes_stay_staged_and_undo_steps_back_through_them() -> None:
 async def test_profile_nomination_preserves_the_separately_entered_credit_name() -> None:
     profile_id = "12345678-1234-4321-8765-123456789abc"
     profile = SuggestionSource("creator_profiles", StaticProvider.labelled(((profile_id, "Alice"),)))
-    workspace = editor(DoorBuild(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=1)).workspace
+    workspace = editor(Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=1)).workspace
     async with stage(CreditEditor(workspace, "credits"), owner=object()) as ui:
         ui.interaction.client.services = SimpleNamespace(
             suggestions=SuggestionService(SuggestionRegistry.of((profile,)))

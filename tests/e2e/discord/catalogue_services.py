@@ -3,7 +3,7 @@ from typing import override
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.records.domain import RecordCriterion, VersionScope
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
@@ -42,7 +42,7 @@ class CatalogueSearch(SearchService):
 
 class CatalogueQueries(BuildQueryService):
     def __init__(self) -> None:
-        self.pending_build = DoorBuild(id=73, submission_status=BuildStatus.PENDING)
+        self.pending_build = Door(id=73, submission_status=BuildStatus.PENDING)
 
     @override
     async def get(self, build_id: int, *, context: ActingContext) -> Build | None:

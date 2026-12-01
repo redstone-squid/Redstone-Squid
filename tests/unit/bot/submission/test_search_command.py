@@ -17,7 +17,7 @@ from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import PublicBuildCreator
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import Build, DoorBuild
+from squid.core.builds.models import Build, Door
 from squid.core.errors import ValidationError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application import RecordService
@@ -514,7 +514,7 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
 
     async def load(build_id: int, *, context: ActingContext) -> Build:
         loaded.append(build_id)
-        return DoorBuild(id=build_id, submission_status=BuildStatus.APPROVED)
+        return Door(id=build_id, submission_status=BuildStatus.APPROVED)
 
     async def render(build: Build) -> sl.LayoutNode:
         return sl.paragraph(f"Build card #{build.id}")

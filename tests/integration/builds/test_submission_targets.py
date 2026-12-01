@@ -26,7 +26,7 @@ from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import BuildRepository
-from squid.core.builds.models import Build, BuildLink, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, BuildLink, Door, Extender
 from squid.core.errors import DataIntegrityError
 from squid.core.events.models import DomainEvent
 from squid.core.media.models import BuildImageMirror
@@ -1154,7 +1154,7 @@ async def test_imported_door_with_unknown_facts_commits_and_reloads(
 
     assert isinstance(result, FinalizedBuild)
     loaded = await transact(factory, lambda uow: uow.builds.get_by_id(result.build_id))
-    assert isinstance(loaded, DoorBuild)
+    assert isinstance(loaded, Door)
     assert loaded.door_dimensions == (None, 3, None)
     assert loaded.orientation is None
     assert loaded.creators_ign == []
@@ -1191,7 +1191,7 @@ async def test_external_links_and_separate_timings_survive_durable_finalization(
     )
     assert isinstance(result, FinalizedBuild)
     loaded = await transact(factory, lambda uow: uow.builds.get_by_id(result.build_id))
-    assert isinstance(loaded, DoorBuild)
+    assert isinstance(loaded, Door)
     assert set(loaded.image_urls) == {"https://imgur.com/a/example"}
     assert set(loaded.video_urls) == {"https://youtu.be/example"}
     assert (loaded.normal_opening_time, loaded.visible_opening_time) == (50400, 25)
@@ -1256,11 +1256,11 @@ async def test_ingested_versions_and_restriction_categories_survive_durable_fina
         "component_restrictions": ["Unlisted component"],
     }
     if category is SubmissionCategory.EXTENDER:
-        assert isinstance(loaded, ExtenderBuild)
+        assert isinstance(loaded, Extender)
         assert loaded.orientation == "Upward"
         assert (loaded.extension_length, loaded.extension_time, loaded.retraction_time) == (2, 0, 5)
     else:
-        assert isinstance(loaded, DoorBuild)
+        assert isinstance(loaded, Door)
         assert loaded.parameterization == expansion_document()
         assert loaded.door_width is None
     async with migrated_session_factory() as session:

@@ -6,7 +6,7 @@ from sqlalchemy import ColumnElement, Select, SQLColumnExpression, func, select
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningShape
-from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, DoorBuild
+from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door
 from squid.core.tags.models import TagAssignment, TagSlug
 
 
@@ -51,7 +51,7 @@ def filter_build_listing[S: Select[Any]](
             )
             .exists()
         )
-    door = DoorBuild.__table__.c
+    door = Door.__table__.c
     if conditions := door_opening_conditions(
         filters.door_opening, door.door_width, door.door_height, func.coalesce(door.door_depth, 1)
     ):

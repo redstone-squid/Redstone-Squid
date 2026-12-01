@@ -11,7 +11,7 @@ from sqlalchemy.orm import make_transient_to_detached
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application import BuildEmbeddingService
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.models import Build, DoorBuild, OtherBuild
+from squid.core.builds.models import Build, Door, OtherBuild
 from squid.core.errors import InvalidStateError
 from squid.core.events import DomainEvent
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -97,7 +97,7 @@ async def test_prepare_embeds_build_facts_without_rendering_unloaded_tag_relatio
     )
     make_transient_to_detached(definition)
     assert "canonical_unit_definition" in inspect(definition).unloaded
-    build = DoorBuild(
+    build = Door(
         id=7,
         door_width=6,
         door_height=6,

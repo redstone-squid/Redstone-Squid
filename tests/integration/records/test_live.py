@@ -16,7 +16,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionParameter,
     ExpansionTiming,
 )
-from squid.core.builds.models import BuildVersion, DoorBuild, ExtenderBuild
+from squid.core.builds.models import BuildVersion, Door, Extender
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.expansion_regions import DoorRangeQuery
@@ -71,7 +71,7 @@ async def test_unknown_patterns_exclude_builds_from_record_candidates(
         account = Account()
         session.add(account)
         await session.flush()
-        door = DoorBuild(
+        door = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -79,14 +79,14 @@ async def test_unknown_patterns_exclude_builds_from_record_candidates(
             door_height=3,
             extra_info={"unknown_patterns": []},
         )
-        family = DoorBuild(
+        family = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
             parameterization=document(),
             extra_info={"unknown_patterns": ["Spiral"]},
         )
-        extender = ExtenderBuild(
+        extender = Extender(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Horizontal",
@@ -118,7 +118,7 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
         account = Account()
         session.add(account)
         await session.flush()
-        fixed = DoorBuild(
+        fixed = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -142,7 +142,7 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
         assert await session.scalar(text("SHOW transaction_isolation")) == "repeatable read"
         assert await session.scalar(text("SHOW transaction_read_only")) == ("off" if publication else "on")
         async with build_edit_session(sessions) as editor:
-            build = await editor.get(DoorBuild, build_id)
+            build = await editor.get(Door, build_id)
             assert build is not None
             build.width = 20
             editor.add(DoorTimingVariant(build_id=build_id, label="new", opening_time=1))
@@ -176,14 +176,14 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
         version = Version(edition="Java", major_version=1, minor_version=21, patch_number=0)
         session.add_all([account, version])
         await session.flush()
-        family = DoorBuild(
+        family = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
             parameterization=document(),
             build_versions=[BuildVersion(version_id=version.id)],
         )
-        fixed = DoorBuild(
+        fixed = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -194,7 +194,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             depth=1,
             build_versions=[BuildVersion(version_id=version.id)],
         )
-        other_version = DoorBuild(
+        other_version = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
@@ -204,7 +204,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             height=1,
             depth=1,
         )
-        pending = DoorBuild(
+        pending = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.PENDING,
             orientation="Door",

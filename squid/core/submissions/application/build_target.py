@@ -18,7 +18,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, DoorBuild, ExtenderBuild
+from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Extender
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.submissions.domain.finalization import (
@@ -280,7 +280,7 @@ def _to_build(
     }
     if isinstance(submission.details, DoorSubmissionDetails):
         opening = submission.details.opening
-        return DoorBuild(
+        return Door(
             **common,
             parameterization=submission.details.expansion,
             door_width=opening.width,
@@ -298,7 +298,7 @@ def _to_build(
             visible_closing_time=submission.details.timing.visible_closing,
         )
     if isinstance(submission.details, ExtenderSubmissionDetails):
-        return ExtenderBuild(
+        return Extender(
             **common,
             orientation=(
                 _EXTENDER_ORIENTATION[submission.details.orientation]
@@ -452,7 +452,7 @@ def preview_build(
     }
     build: Build
     if category == SubmissionCategory.DOOR:
-        build = DoorBuild(
+        build = Door(
             **common,
             door_width=integer("opening_width"),
             door_height=integer("opening_height"),
@@ -468,7 +468,7 @@ def preview_build(
         )
     elif category == SubmissionCategory.EXTENDER:
         orientation = text("movement_orientation")
-        build = ExtenderBuild(
+        build = Extender(
             **common,
             orientation=_EXTENDER_ORIENTATION.get(ExtenderOrientation(orientation))
             if orientation is not None

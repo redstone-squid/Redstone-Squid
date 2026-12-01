@@ -12,7 +12,7 @@ from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, Bu
 from squid.core.builds.application.edit_schema import DoorPatch, ExtenderPatch
 from squid.core.builds.application.edits import build_target
 from squid.core.builds.domain import BuildCategory
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.i18n import tr
@@ -96,13 +96,13 @@ class BuildCategoryEditor(sd.Screen[int]):
                 )
             )
             controls = []
-            if isinstance(staged, DoorBuild | ExtenderBuild):
+            if isinstance(staged, Door | Extender):
                 controls.append(
                     sl.action_control(
                         tr(t"build-category-edit-details = Edit new details"), sd.on_press(self._details), key="details"
                     )
                 )
-            if isinstance(staged, DoorBuild):
+            if isinstance(staged, Door):
                 controls.append(
                     sl.action_control(
                         tr(t"build-category-edit-timings = Edit door timings"),
@@ -259,7 +259,7 @@ def _tick_field(key: str, label: Text, value: int | None) -> sl.forms.IntField[L
 
 def _facts(build: Build) -> tuple[Text, ...]:
     details: Mapping[str, object]
-    if isinstance(build, DoorBuild):
+    if isinstance(build, Door):
         details = {
             "Door orientation": build.orientation,
             "Opening width": build.door_width,
@@ -270,7 +270,7 @@ def _facts(build: Build) -> tuple[Text, ...]:
             "Closing time (gt)": build.normal_closing_time,
             "Visible closing time (gt)": build.visible_closing_time,
         }
-    elif isinstance(build, ExtenderBuild):
+    elif isinstance(build, Extender):
         details = {
             "Direction": build.orientation,
             "Extension length": build.extension_length,
@@ -280,6 +280,6 @@ def _facts(build: Build) -> tuple[Text, ...]:
     else:
         return ()
     lines = tuple(Text(t"{label}: {value}") for label, value in details.items() if value is not None)
-    if isinstance(build, DoorBuild) and build.parameterization is not None:
+    if isinstance(build, Door) and build.parameterization is not None:
         return (*lines, expandable_size_text(build.parameterization))
     return lines

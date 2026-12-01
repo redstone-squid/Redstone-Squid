@@ -10,7 +10,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.infrastructure.loading import BuildLoader
-from squid.core.builds.models import DoorBuild
+from squid.core.builds.models import Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
@@ -26,8 +26,8 @@ async def test_publication_separates_holder_tied_builds_and_contenders(
         session.add(account)
         await session.flush()
 
-        def door(completed: int | None) -> DoorBuild:
-            return DoorBuild(
+        def door(completed: int | None) -> Door:
+            return Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
                 orientation="Door",

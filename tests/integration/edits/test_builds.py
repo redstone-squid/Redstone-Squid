@@ -34,7 +34,7 @@ from squid.core.builds.domain import BuildStatus, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history_models import BuildHistoryEntry
-from squid.core.builds.models import Build, DoorBuild, ExtenderBuild, OtherBuild
+from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, NotFoundError
@@ -104,7 +104,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timing_varia
     account_id = await seed_account_and_version(sessions)
     actor = UserActor(account_id=account_id)
     edits = EditExecutor(factory, {BUILD_CATEGORY_EDIT: BuildCategoryEdit(PermissionService(uow_factory=factory))})
-    door = DoorBuild(
+    door = Door(
         submitter_account_id=account_id,
         submission_status=BuildStatus.APPROVED,
         width=9,
@@ -139,7 +139,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timing_varia
         )
     async with factory() as uow:
         extender = await uow.builds.get_by_id(door.id)
-        assert isinstance(extender, ExtenderBuild)
+        assert isinstance(extender, Extender)
         assert extender.extension_length == 5
         assert extender.orientation is None
         assert extender.width == 9
