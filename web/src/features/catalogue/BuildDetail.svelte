@@ -66,15 +66,17 @@
       .filter((item) => item.value !== null)
       .map((item) => ({ label: item.label, value: timing(item.value, unit) }));
   });
-  const expansion = $derived("expansion" in details ? details.expansion : null);
-  const branches = $derived(expansion?.branches ?? []);
+  const parameterization = $derived(
+    "parameterization" in details ? details.parameterization : null,
+  );
+  const branches = $derived(parameterization?.branches ?? []);
   const volume = $derived(buildVolume(build.dimensions));
   const headline = $derived([
     ...timings,
-    ...(!expansion || Object.values(build.dimensions).some((axis) => axis !== null)
+    ...(!parameterization || Object.values(build.dimensions).some((axis) => axis !== null)
       ? [
           {
-            label: expansion ? m.buildSampleDimensions() : m.buildDimensions(),
+            label: parameterization ? m.buildSampleDimensions() : m.buildDimensions(),
             value: buildSize(build.dimensions),
           },
         ]
@@ -83,7 +85,7 @@
       ? []
       : [
           {
-            label: expansion ? m.buildSampleVolume() : m.catalogueVolume(),
+            label: parameterization ? m.buildSampleVolume() : m.catalogueVolume(),
             value: m.buildBlocks({ count: volume }),
           },
         ]),
@@ -265,7 +267,7 @@
         {/if}
       {/each}
       {#if branches.some((branch) => branch.build_dimensions != null || branch.volume != null)}
-        {#each expansion?.parameters ?? [] as parameter (parameter.name)}
+        {#each parameterization?.parameters ?? [] as parameter (parameter.name)}
           {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
         {/each}
       {/if}

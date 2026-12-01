@@ -52,6 +52,9 @@ def record_fingerprint(record: ComputedRecordResult) -> str:
         del evaluation["evaluated_at"]
         if record.frontier is None:
             evaluation.pop("frontier_configurations", None)
+        # Version 6 digests use the original source field name.
+        for source in document["door_evidence"]["sources"]:
+            source["expansion"] = source.pop("parameterization")
         document["door_evidence"]["sources"].sort(key=lambda source: source["build_id"])
     value = {"fingerprint_version": 6, "record": document}
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

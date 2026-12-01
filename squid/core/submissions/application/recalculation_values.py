@@ -28,7 +28,7 @@ class RecalculationFacts:
     door_height: int | None = None
     door_depth: int | None = None
     door_orientation: str | None = None
-    door_expansion: DoorParameterization | None = None
+    door_parameterization: DoorParameterization | None = None
     normal_opening_time: int | None = None
     normal_closing_time: int | None = None
     patterns: tuple[str, ...] = ()
@@ -54,7 +54,7 @@ class RecalculationFacts:
             door_height=details.door_height,
             door_depth=details.door_depth,
             door_orientation=details.door_orientation,
-            door_expansion=details.door_expansion,
+            door_parameterization=details.door_expansion,
             normal_opening_time=details.normal_opening_time,
             normal_closing_time=details.normal_closing_time,
             patterns=tuple(draft.patterns),
@@ -115,8 +115,8 @@ class RecalculationFacts:
                 values["door_type"] = list(self.patterns)
             if self.door_orientation is not None:
                 values["door_orientation_type"] = self.door_orientation
-            if self.door_expansion is not None:
-                values["door_expansion"] = self.door_expansion
+            if self.door_parameterization is not None:
+                values["door_expansion"] = self.door_parameterization
             for name in ("normal_opening_time", "normal_closing_time"):
                 if (value := getattr(self, name)) is not None:
                     values[name] = value
@@ -189,5 +189,5 @@ def recalculation_values(build: Build) -> dict[str, JSONValue]:
         # Omitted when absent so proposals saved before this field existed still
         # match their recorded values.
         if build.parameterization is not None:
-            values["expansion"] = build.parameterization.model_dump(mode="json")
+            values["parameterization"] = build.parameterization.model_dump(mode="json")
     return values

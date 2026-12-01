@@ -118,10 +118,10 @@ async def test_database_rejects_invalid_document_envelope(
         session.add(build)
         await session.flush()
         build_id = build.id
-    with pytest.raises(IntegrityError, match="doors_expansion_version_check"):
+    with pytest.raises(IntegrityError, match="doors_parameterization_version_check"):
         async with build_edit_session(sessions) as session:
             await session.execute(
-                text("UPDATE doors SET expansion = CAST(:value AS jsonb) WHERE build_id = :id"),
+                text("UPDATE doors SET parameterization = CAST(:value AS jsonb) WHERE build_id = :id"),
                 {"value": document, "id": build_id},
             )
 

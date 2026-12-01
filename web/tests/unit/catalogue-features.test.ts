@@ -207,7 +207,7 @@ it("shows each family's physical dimensions independently of the sample and door
       details: {
         ...door.details,
         door_dimensions: { width: 8, height: 3, depth: 1 },
-        expansion: {
+        parameterization: {
           branches: [
             { domain: "6≤n≤13", build_dimensions: { width: "(n+1)", height: 5, depth: 10 } },
             { label: "Alternate", build_dimensions: { width: "n" }, volume: "24+24n" },

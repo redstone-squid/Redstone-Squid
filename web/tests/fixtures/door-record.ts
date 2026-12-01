@@ -23,7 +23,7 @@ export const doorEvidence: DoorRecordEvidence = {
   sources: [
     {
       build_id: 1,
-      expansion: {
+      parameterization: {
         parameters: [
           {
             name: "n",

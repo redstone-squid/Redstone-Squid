@@ -122,7 +122,7 @@ class DoorDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     category: Literal["Door"] = "Door"
-    expansion: DoorParameterization | None = None
+    parameterization: DoorParameterization | None = None
     door_dimensions: PublicBuildDimensions
     orientation: str | None
     patterns: list[str]
@@ -159,15 +159,15 @@ def _details(build: Build) -> BuildDetails:
     """Project the category-specific facts, keyed by the build's own category."""
     match build:
         case DoorBuild():
-            expansion = build.parameterization
-            if expansion is not None:
+            parameterization = build.parameterization
+            if parameterization is not None:
                 branches = tuple(
                     branch.model_copy(update={"build_dimensions": branch.reported_build_dimensions()})
-                    for branch in expansion.branches
+                    for branch in parameterization.branches
                 )
-                expansion = expansion.model_copy(update={"branches": branches})
+                parameterization = parameterization.model_copy(update={"branches": branches})
             return DoorDetails(
-                expansion=expansion,
+                parameterization=parameterization,
                 door_dimensions=PublicBuildDimensions(
                     width=build.door_width, height=build.door_height, depth=build.door_depth
                 ),

@@ -31,7 +31,7 @@ class SubmissionDraft(Base, kw_only=True):
 
     __tablename__ = "submission_drafts"
     edit_source: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-    door_expansion: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
+    door_parameterization: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
     source_messages: Mapped[list[dict[str, object]]] = mapped_column(
         JSONB, default_factory=list, server_default=text("'[]'::jsonb")
     )
@@ -42,9 +42,9 @@ class SubmissionDraft(Base, kw_only=True):
     inference_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None, index=True)
     __table_args__ = (
         CheckConstraint(
-            "door_expansion IS NULL OR (category = 'door' AND jsonb_typeof(door_expansion) = 'object' "
-            "AND door_expansion->'schema_version' = '1'::jsonb) IS TRUE",
-            name="submission_drafts_expansion_check",
+            "door_parameterization IS NULL OR (category = 'door' AND jsonb_typeof(door_parameterization) = 'object' "
+            "AND door_parameterization->'schema_version' = '1'::jsonb) IS TRUE",
+            name="submission_drafts_parameterization_check",
         ),
         CheckConstraint("schema_revision > 0", name="submission_drafts_schema_revision_positive"),
         CheckConstraint("revision >= 0", name="submission_drafts_revision_nonnegative"),

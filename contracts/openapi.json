@@ -40704,7 +40704,7 @@
             "const": "Door",
             "default": "Door"
           },
-          "expansion": {
+          "parameterization": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/DoorParameterization"
@@ -40918,20 +40918,20 @@
           "build_id": {
             "type": "integer"
           },
-          "expansion": {
+          "parameterization": {
             "$ref": "#/components/schemas/DoorParameterization"
           }
         },
         "type": "object",
         "required": [
           "build_id",
-          "expansion"
+          "parameterization"
         ],
         "title": "DoorParameterizationSource"
       },
       "DoorPatch": {
         "properties": {
-          "expansion": {
+          "parameterization": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/DoorParameterization"
@@ -49259,7 +49259,7 @@
               }
             ]
           },
-          "door_expansion": {
+          "door_parameterization": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/DoorParameterization"

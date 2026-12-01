@@ -337,7 +337,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
             sources=(
                 DoorParameterizationSource(
                     build_id=42,
-                    expansion=DoorParameterization(
+                    parameterization=DoorParameterization(
                         branches=(ExpansionBranch(volume="5n"),),
                     ),
                 ),

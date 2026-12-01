@@ -25,7 +25,7 @@ class DoorPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    expansion: DoorParameterization | None = None
+    parameterization: DoorParameterization | None = None
     door_dimensions: InputDimensions | None = None
     orientation: str | None = None
     patterns: list[str] | None = None
@@ -36,7 +36,7 @@ class DoorPatch(BaseModel):
 
     # Wire name -> BuildEditPatch field name.
     _EDIT_FIELDS: ClassVar[Mapping[str, str]] = {
-        "expansion": "door_expansion",
+        "parameterization": "door_expansion",
         "door_dimensions": "door_dimensions",
         "orientation": "door_orientation_type",
         "patterns": "door_type",
@@ -58,8 +58,8 @@ class DoorPatch(BaseModel):
     def edit_attributes(self) -> dict[str, object]:
         """Flatten the supplied fields onto the application patch's names."""
         supplied = self.model_dump(exclude_unset=True)
-        if "expansion" in supplied:
-            supplied["expansion"] = self.expansion
+        if "parameterization" in supplied:
+            supplied["parameterization"] = self.parameterization
         return {self._EDIT_FIELDS[name]: value for name, value in supplied.items()}
 
 

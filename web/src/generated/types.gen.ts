@@ -989,7 +989,7 @@ export type DoorCandidate = {
  */
 export type DoorDetails = {
     category?: 'Door';
-    expansion?: DoorParameterization | null;
+    parameterization?: DoorParameterization | null;
     door_dimensions: PublicBuildDimensions;
     orientation: string | null;
     patterns: Array<string>;
@@ -1049,14 +1049,14 @@ export type DoorParameterization = {
  */
 export type DoorParameterizationSource = {
     build_id: number;
-    expansion: DoorParameterization;
+    parameterization: DoorParameterization;
 };
 
 /**
  * DoorPatch
  */
 export type DoorPatch = {
-    expansion?: DoorParameterization | null;
+    parameterization?: DoorParameterization | null;
     door_dimensions?: [
         number | null,
         number | null,
@@ -3270,7 +3270,7 @@ export type RecalculationFacts = {
     door_height?: number | null;
     door_depth?: number | null;
     door_orientation?: string | null;
-    door_expansion?: DoorParameterization | null;
+    door_parameterization?: DoorParameterization | null;
     normal_opening_time?: number | null;
     normal_closing_time?: number | null;
     patterns?: Array<string>;

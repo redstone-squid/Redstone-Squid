@@ -427,15 +427,13 @@ class DoorBuild(Build, kw_only=True):
     )
     __table_args__ = (
         CheckConstraint(
-            "expansion IS NULL OR (jsonb_typeof(expansion) = 'object' "
-            "AND expansion->'schema_version' = '1'::jsonb) IS TRUE",
-            name="doors_expansion_version_check",
+            "parameterization IS NULL OR (jsonb_typeof(parameterization) = 'object' "
+            "AND parameterization->'schema_version' = '1'::jsonb) IS TRUE",
+            name="doors_parameterization_version_check",
         ),
     )
 
-    parameterization: Mapped[DoorParameterization | None] = mapped_column(
-        "expansion", DoorParameterizationJSON(), default=None
-    )
+    parameterization: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
     orientation: Mapped[DoorOrientationLiteral | None] = mapped_column(Text, default=None)
     door_width: Mapped[int | None] = mapped_column(Integer, default=None)
     door_height: Mapped[int | None] = mapped_column(Integer, default=None)

@@ -54,13 +54,13 @@ def test_expansion_patch_supports_omission_replacement_and_clear() -> None:
     build = DoorBuild(parameterization=document)
     BuildEditPatch().apply(build)
     assert build.parameterization == document
-    patch = BuildPatch.model_validate({"door": {"expansion": document.model_dump(mode="json")}})
+    patch = BuildPatch.model_validate({"door": {"parameterization": document.model_dump(mode="json")}})
     typed = BuildEditPatch.from_attributes(patch.edit_attributes())
     BuildEditPatch.combine([typed]).apply(build)
     assert build.parameterization == document
-    BuildEditPatch.from_attributes(BuildPatch.model_validate({"door": {"expansion": None}}).edit_attributes()).apply(
-        build
-    )
+    BuildEditPatch.from_attributes(
+        BuildPatch.model_validate({"door": {"parameterization": None}}).edit_attributes()
+    ).apply(build)
     assert build.parameterization is None
     with pytest.raises(InvalidBuildError):
         typed.apply(OtherBuild())

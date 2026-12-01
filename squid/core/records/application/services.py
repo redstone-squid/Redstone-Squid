@@ -312,7 +312,9 @@ class RecordComputationService:
                     evidence = DoorRecordEvidence(
                         evaluation=evaluation,
                         sources=tuple(
-                            DoorParameterizationSource(build_id=s.candidate.build_id, expansion=s.parameterization)
+                            DoorParameterizationSource(
+                                build_id=s.candidate.build_id, parameterization=s.parameterization
+                            )
                             for s in families
                             if s.parameterization is not None
                         ),

@@ -45,12 +45,12 @@ def test_recalculation_retains_original_inferred_note() -> None:
 def test_inferred_expansion_replaces_the_document_and_its_absence_keeps_it() -> None:
     document = DoorParameterization(raw_description="n x 3 expandable")
     build = DoorBuild(id=12)
-    assert "expansion" not in recalculation_values(build)
+    assert "parameterization" not in recalculation_values(build)
     facts = RecalculationFacts.from_draft(
         BuildInput(category=BuildCategory.DOOR, details=DoorDraftDetails(door_expansion=document))
     )
     facts.patch(build).apply(build)
     assert build.parameterization == document
-    assert recalculation_values(build)["expansion"] == document.model_dump(mode="json")
+    assert recalculation_values(build)["parameterization"] == document.model_dump(mode="json")
     RecalculationFacts(category=BuildCategory.DOOR, description="note").patch(build).apply(build)
     assert build.parameterization == document

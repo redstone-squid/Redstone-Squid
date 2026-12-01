@@ -287,7 +287,7 @@ class BuildRepository:
                         builds.c.extra_info["unknown_restrictions"].label("unknown_restrictions"),
                         builds.c.extra_info["unknown_patterns"].label("unknown_patterns"),
                         door.c.orientation.label("door_orientation"),
-                        door.c.expansion.label("door_expansion"),
+                        door.c.parameterization.label("door_expansion"),
                         door.c.door_width.label("door_width"),
                         door.c.door_height.label("door_height"),
                         door.c.door_depth.label("door_depth"),

@@ -68,7 +68,7 @@ class DoorParameterizationSource(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     build_id: int
-    expansion: DoorParameterization
+    parameterization: DoorParameterization = Field(validation_alias=AliasChoices("parameterization", "expansion"))
 
 
 class DoorRecordEvidence(BaseModel):
