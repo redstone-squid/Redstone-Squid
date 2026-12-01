@@ -50,7 +50,6 @@ from squid.core.records.application.models import (
     RecordLedgerState,
     RecordListFilters,
     RecordListSort,
-    RecordLookupRequest,
     RecordNameDiagnostic,
     RecordSibling,
     ScopedCategory,
@@ -70,7 +69,7 @@ from squid.core.records.domain import (
     TimingVariant,
     VersionScope,
 )
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.records.domain.regions import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
@@ -132,6 +131,7 @@ class FakeRuns:
     def __init__(self) -> None:
         self.batches: list[ComputationBatch] = []
         self.requested: dict[BuildKind, list[CategoryIdentity]] = {}
+        self.categories_by_record: dict[int, ScopedCategory] = {}
         self.requested_titles: dict[str, dict[RecordCriterion, FormattedTitle]] = {}
         self.record_requests: list[int] = []
         self.gap_rows: tuple[RecordGap, ...] = ()
@@ -174,7 +174,7 @@ class FakeRuns:
         return frozenset()
 
     async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]:
-        return frozenset()
+        return frozenset(self.categories_by_record[i] for i in record_ids if i in self.categories_by_record)
 
     async def publish(self, batch: ComputationBatch) -> RebuildSummary:
         self.batches.append(batch)
@@ -620,12 +620,10 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
         uow_factory=lambda: RecordScope(candidates, runs),
     )
 
-    queued = await service.lookup_or_materialize(
-        RecordLookupRequest(
-            kind=BuildKind.DOOR,
-            base_key="door|2x2|t[20]|Door",
-            restriction_ids=frozenset(range(1, 10)),
-        ),
+    runs.categories_by_record[42] = (None, "door:door|2x2|t[20]|Door:r[1]:p[]")
+    queued = await service.restrict_record(
+        42,
+        frozenset(range(2, 10)),
         context=ActingContext.direct(AnonymousActor()),
     )
     await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
@@ -636,7 +634,7 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
     titles = runs.requested_titles[identity.key]
     assert set(titles) == set(RecordCriterion)
     assert all("2x2" in text.catalogue_name.inline for text in titles.values())
-    assert all(identity.base_key not in text.catalogue_name.inline for text in titles.values())
+    assert all(identity.key not in text.catalogue_name.inline for text in titles.values())
     exact = [record for record in runs.batches[0].records if len(record.category.identity.restriction_ids) == 9]
     assert {record.criterion for record in exact} == set(RecordCriterion)
     assert all(record.category.source == "public_lookup" for record in exact)
@@ -654,11 +652,7 @@ async def test_lookup_rejects_category_without_confirmed_candidate() -> None:
 
     with pytest.raises(NoMatchingRecordCategoryError, match="No approved build"):
         await service.lookup_or_materialize(
-            RecordLookupRequest(
-                kind=BuildKind.DOOR,
-                base_key="door|3x3|t[20]|Door",
-                restriction_ids=frozenset(),
-            ),
+            CategoryIdentity(DoorShape("3x3", "Door", (20,))),
             context=ActingContext.direct(AnonymousActor()),
         )
 
@@ -920,8 +914,8 @@ async def test_a_build_lease_recomputes_only_the_categories_of_that_build() -> N
     await computation.process_queue(context=ActingContext.worker("test-worker"))
 
     (batch,) = runs.batches
-    assert {identity.base_key for identity in (record.category.identity for record in batch.records)} == {
-        "door|2x2|t[20]|Door"
+    assert {identity.shape for identity in (record.category.identity for record in batch.records)} == {
+        DoorShape("2x2", "Door", (20,))
     }
     assert {key for _version, key in batch.affected_categories} == {
         "door:door|2x2|t[20]|Door:r[]:p[]",
@@ -1153,14 +1147,14 @@ async def test_family_sample_never_seeds_categories_but_explicit_large_request_d
         uow_factory=lambda: RecordScope(candidates, runs),
     )
     await service.lookup_or_materialize(
-        RecordLookupRequest(kind=BuildKind.DOOR, base_key="door|9999x2|t[20]|Door", restriction_ids=frozenset()),
+        CategoryIdentity(DoorShape("9999x2", "Door", (20,))),
         context=ActingContext.direct(AnonymousActor()),
     )
     await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
     records = runs.batches[-1].records
     # A family has no completion date, so nothing competes for "first" and it has no result.
     assert {r.criterion for r in records} == set(RecordCriterion) - {RecordCriterion.FIRST}
-    assert {r.category.identity.base_key for r in records} == {"door|9999x2|t[20]|Door"}
+    assert {r.category.identity.shape for r in records} == {DoorShape("9999x2", "Door", (20,))}
     smallest = next(r for r in records if r.criterion is RecordCriterion.SMALLEST)
     assert smallest.resolution.holder_ids == (2,)
     assert smallest.door_evidence is not None
@@ -1282,7 +1276,5 @@ async def test_record_inspection_rejects_callers_outside_the_credential_ceiling_
     with pytest.raises(PermissionDeniedError):
         await service.inspect(1, context=context)
     with pytest.raises(PermissionDeniedError):
-        await service.lookup_or_materialize(
-            RecordLookupRequest(kind=BuildKind.DOOR, base_key="door", restriction_ids=frozenset()), context=context
-        )
+        await service.lookup_or_materialize(CategoryIdentity(DoorShape("2x2", "Door")), context=context)
     uow_factory.assert_not_called()

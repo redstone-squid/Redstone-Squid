@@ -41,7 +41,7 @@ class RecordSnapshot:
         """Partition inputs before deriving thresholds, projecting families or finding retirements."""
 
         def belongs(key: str) -> bool:
-            return key.endswith(":bedrock") == (edition == "Bedrock")
+            return CategoryIdentity.edition_from_key(key) == edition
 
         return replace(
             self,

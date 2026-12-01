@@ -16,11 +16,11 @@ from squid.core.records.application.models import (
     ScopedCategory,
 )
 from squid.core.records.application.restrictions import (
-    category_identity,
     matching_restrictions,
     observed_thresholds,
     restriction_choice_groups,
     restriction_combinations,
+    restriction_values,
     serialize_category_value,
 )
 from squid.core.records.application.snapshots import RecordSnapshot
@@ -30,7 +30,7 @@ from squid.core.records.domain import (
     ExtenderCategory,
     TitleFormatter,
 )
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
@@ -83,28 +83,22 @@ class RecordPlanner:
 
     def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
         """Find every category and its members in one version scope, without resolving records."""
-        kind = snapshot.kind
         scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
         # Only observed fixed openings seed eager categories. Explicit requests
         # add individual openings; a family's measured example never seeds one.
         fixed = tuple(c for c in scoped if c.expansion is None)
-        base_keys = {c.candidate.build_id: _base_key(c) for c in fixed}
-        requested_bases = frozenset(identity.base_key for identity in snapshot.requested)
-        concrete = set(base_keys.values()) | requested_bases
+        fixed_categories = {c.candidate.build_id: _identity(c, edition) for c in fixed}
+        requested_bases = frozenset(identity.without_restrictions() for identity in snapshot.requested)
+        concrete = set(fixed_categories.values()) | requested_bases
         projected = tuple(
             projection
             for candidate in scoped
             if candidate.expansion is not None
-            for base_key in sorted(concrete)
-            if (
-                projection := family_at_category(
-                    candidate, CategoryIdentity(kind, base_key, (), edition=edition), competing_only=True
-                )
-            )
-            is not None
+            for identity in sorted(concrete, key=lambda category: category.key)
+            if (projection := family_at_category(candidate, identity, competing_only=True)) is not None
         )
         contributors = (*fixed, *projected)
-        categories = self._eager_categories(kind, contributors, edition)
+        categories = self._eager_categories(contributors, edition)
         for identity in snapshot.requested:
             category = self.requested_category(identity, scoped, competing_only=True)
             if category is not None:
@@ -123,13 +117,12 @@ class RecordPlanner:
             version_id=version_id,
             categories=categories,
             thresholds=thresholds,
-            base_keys=base_keys,
+            fixed_categories=fixed_categories,
             requested_bases=requested_bases,
         )
 
     def _eager_categories(
         self,
-        kind: BuildKind,
         candidates: Sequence[CandidateBuild],
         edition: Edition,
     ) -> dict[str, CategoryCandidates]:
@@ -144,7 +137,7 @@ class RecordPlanner:
         for source in candidates:
             choices = restriction_choice_groups(source, thresholds)
             for selected in restriction_combinations(choices, max_size=self.category_limit):
-                identity = category_identity(kind, _base_key(source), selected, edition)
+                identity = _identity(source, edition, selected)
                 grouped[identity.key].append((source, selected))
         return {
             key: self._make_category(items, edition, source=MaterializationSource.EAGER)
@@ -165,6 +158,7 @@ class RecordPlanner:
         """
         items: list[tuple[CandidateBuild, tuple[CandidateTag, ...]]] = []
         requested_values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
+        unrestricted = identity.without_restrictions()
         for source in candidates:
             if identity.edition not in source.editions:
                 continue
@@ -174,7 +168,7 @@ class RecordPlanner:
                 if projected is None:
                     continue
                 source = projected
-            if _base_key(source) == identity.base_key:
+            if _identity(source, edition=identity.edition) == unrestricted:
                 selected = matching_restrictions(
                     {tag.id: tag for tag in source.restrictions}, identity.restriction_ids, requested_values
                 )
@@ -217,7 +211,7 @@ class RecordPlanner:
                 category_text,
                 subtitle_tokens=(*category_text.subtitle_tokens, TitleToken("Bedrock", TitleSection.MISCELLANEOUS)),
             )
-        identity = category_identity(first.kind, _base_key(first), restrictions, edition)
+        identity = _identity(first, edition, restrictions)
         dimensions: tuple[int, ...] = ()
         if isinstance(category, DoorCategory):
             axes = category.size.split("x")
@@ -235,26 +229,24 @@ class RecordPlanner:
         )
 
 
-def _base_key(source: CandidateBuild) -> str:
-    type_key = ",".join(str(tag.id) for tag in sorted(source.types, key=lambda tag: tag.id))
+def _identity(source: CandidateBuild, edition: Edition, restrictions: Sequence[CandidateTag] = ()) -> CategoryIdentity:
+    type_ids = tuple(sorted(tag.id for tag in source.types))
     if source.door is not None:
-        door = source.door
-        return "|".join(("door", door.size, f"t[{type_key}]", door.orientation))
-    if source.extender is not None:
+        shape = DoorShape(source.door.size, source.door.orientation, type_ids)
+    elif source.extender is not None:
         extender = source.extender
-        return "|".join(
-            (
-                "extender",
-                extender.orientation,
-                str(extender.length),
-                f"t[{type_key or ','.join(extender.types)}]",
+        shape = ExtenderShape(
+            extender.length, extender.orientation, type_ids, () if type_ids else tuple(extender.types)
+        )
+    else:
+        build_id = source.candidate.build_id
+        raise DataIntegrityError(
+            md_tr(
+                t"records-candidate-no-typed = Candidate {build_id!s} has no typed category facts.",
             )
         )
-    build_id = source.candidate.build_id
-    raise DataIntegrityError(
-        md_tr(
-            t"records-candidate-no-typed = Candidate {build_id!s} has no typed category facts.",
-        )
+    return CategoryIdentity(
+        shape, tuple(sorted(tag.id for tag in restrictions)), restriction_values(restrictions), edition
     )
 
 

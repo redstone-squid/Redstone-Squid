@@ -16,7 +16,7 @@ from squid.core.records.domain import (
     TimingVariant,
     VersionScope,
 )
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.infrastructure.repository import (
     CALCULATOR_VERSION,
     FORMATTER_VERSION,
@@ -40,14 +40,21 @@ def test_fastest_holder_snapshot_includes_volume_and_timing() -> None:
     assert fixed_metric_snapshot(RecordCriterion.FASTEST, holder) == {"volume": 80, "timing": [10, None]}
 
 
-def test_requested_category_key_round_trips() -> None:
-    category = CategoryIdentity(
-        kind=BuildKind.EXTENDER,
-        base_key="extender|upward|3|t[20]",
-        restriction_ids=(2, 4, 9),
-    )
-
+@pytest.mark.parametrize(
+    ("shape", "fields"),
+    [
+        (DoorShape("2x3", "Door", (20,)), "door:door|2x3|t[20]|Door"),
+        (DoorShape("2x3x4", "Skydoor"), "door:door|2x3x4|t[]|Skydoor"),
+        (DoorShape("Nonex3", "Door"), "door:door|Nonex3|t[]|Door"),
+        (ExtenderShape(3, "Upward", (20,)), "extender:extender|Upward|3|t[20]"),
+        (ExtenderShape(3, "Horizontal", type_names=("Regular",)), "extender:extender|Horizontal|3|t[Regular]"),
+    ],
+)
+def test_requested_category_key_round_trips(shape: DoorShape | ExtenderShape, fields: str) -> None:
+    category = CategoryIdentity(shape, (2, 4), ((4, "at_most", "3"),), "Bedrock")
+    assert category.key == f"{fields}:r[2,4]:p[4:at_most:3]:bedrock"
     assert CategoryIdentity.from_key(category.key) == category
+    assert category.without_restrictions() == CategoryIdentity(shape, edition="Bedrock")
 
 
 def test_requested_category_parser_ignores_malformed_legacy_key() -> None:

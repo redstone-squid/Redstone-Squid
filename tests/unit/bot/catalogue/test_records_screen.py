@@ -17,11 +17,12 @@ from squid.core.records.application import (
     RebuildSummary,
     RecordAdministrationService,
     RecordGap,
-    RecordLookupRequest,
     RecordNameDiagnostic,
     RecordService,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.suggestions.domain import Suggestion
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness
 from squid_ui.testing import RecordingResponder, labels, press, press_event, submit, submit_event
 from tests.support.catalogue import catalogue_name
@@ -32,6 +33,7 @@ pytestmark = pytest.mark.usefixtures("discord_screen_context")
 
 class RecordRecorder(RecordService):
     def __init__(self) -> None:
+        self.lookup: CategoryIdentity | None = None
         self.gap_reads = 0
         self.recompute_calls: list[int] = []
 
@@ -61,7 +63,8 @@ class RecordRecorder(RecordService):
         return True
 
     @override
-    async def lookup_or_materialize(self, request: RecordLookupRequest, *, context: ActingContext) -> int:
+    async def lookup_or_materialize(self, identity: CategoryIdentity, *, context: ActingContext) -> int:
+        self.lookup = identity
         return 5
 
 
@@ -131,22 +134,29 @@ async def test_records_use_tabs_and_browsers_for_diagnostics() -> None:
     assert {"Missing evidence", "Unrecognised titles", "Recompute"} <= set(labels(screen._tabs.render()))
 
 
-async def test_numeric_lookup_queues_the_selected_record() -> None:
+async def test_lookup_requests_a_structured_opening() -> None:
     harness = make_screen()
     screen = harness.screen
+    screen._restrictions = (Suggestion("7", "Flush"),)
     await screen.on_load()
     responder = RecordingResponder()
     assert screen._tabs is not None
     await press(screen._tabs, "records-tabs.maintenance")
 
+    root = make_layout_bot().ui.mount(screen, access=sd.Owner(7), timeout=300)
+    await root.send(delivered_to(message_harness()))
+    view = commit_render(root)
+    assert_within_limits(view)
+    assert "Apply to existing category" in str(view.to_components())
+
     await submit(
         screen._tabs,
         "lookup",
-        {"kind": BuildKind.DOOR, "base_key": "42", "restrictions": None},
+        {"edition": "Bedrock", "orientation": "Door", "size": "3x3x1", "patterns": "20"},
         responder=responder,
     )
 
-    assert harness.records.recompute_calls == [42]
+    assert harness.records.lookup == CategoryIdentity(DoorShape("3x3", "Door", (20,)), (7,), edition="Bedrock")
     assert len(responder.notices) == 1
 
 

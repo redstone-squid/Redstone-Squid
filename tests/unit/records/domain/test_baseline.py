@@ -4,8 +4,7 @@ from squid.core.builds.models import DoorBuild, UtilityBuild
 from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction, display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, RulesTitleFormatter
 from squid.core.i18n import localization_for
-from squid.core.records.domain import BuildKind
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.models import RecordDefinition
 from squid_i18n import localization_scope
@@ -30,8 +29,8 @@ def test_baseline_uses_build_restrictions_and_keeps_index_wording_canonical() ->
 
 
 def test_record_baseline_uses_the_category_and_preserves_the_criterion() -> None:
-    open_category = CategoryIdentity(BuildKind.DOOR, "3x3", ())
-    slimeless_category = CategoryIdentity(BuildKind.DOOR, "3x3", (21,))
+    open_category = CategoryIdentity(DoorShape("3x3", "Door"), ())
+    slimeless_category = CategoryIdentity(DoorShape("3x3", "Door"), (21,))
     general = CatalogueName(FormalHeading("Fastest 3x3 Door", None), "Fastest 3x3 Door")
     restricted = CatalogueName(FormalHeading("Fastest 3x3 Door", "No Slime Blocks"), "Fastest No Slime Blocks 3x3 Door")
     with display_baseline.set(SLIMELESS):
@@ -62,7 +61,7 @@ def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
         assert subtitle.endswith("Workshop A")
         assert definition.source_name == english
         with display_baseline.set(SLIMELESS):
-            key = CategoryIdentity(BuildKind.DOOR, "3x3", (21,)).key
+            key = CategoryIdentity(DoorShape("3x3", "Door"), (21,)).key
             assert definition.name_for_category(key, "smallest", omit_criterion=True) == door.catalogue_name
             assert door.catalogue_name.inline == "无侦测器3x3门（Workshop A）"  # noqa: RUF001
             door.component_restrictions = []

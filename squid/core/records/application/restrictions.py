@@ -9,9 +9,6 @@ from itertools import combinations, product
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.records.application.models import CandidateBuild, CandidateTag
-from squid.core.records.domain import BuildKind
-from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.versions.domain import Edition
 
 
 def observed_thresholds(
@@ -74,17 +71,6 @@ def _satisfies(tag: CandidateTag, threshold: Decimal | str | bool) -> bool:
     if tag.record_operator == "at_least":
         return assigned >= threshold
     return False
-
-
-def category_identity(
-    kind: BuildKind,
-    base_key: str,
-    restrictions: Sequence[CandidateTag],
-    edition: Edition,
-) -> CategoryIdentity:
-    return CategoryIdentity(
-        kind, base_key, tuple(sorted(tag.id for tag in restrictions)), restriction_values(restrictions), edition
-    )
 
 
 def restriction_values(restrictions: Sequence[CandidateTag]) -> tuple[tuple[int, str, str], ...]:

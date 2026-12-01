@@ -37,7 +37,7 @@
 - [ ] Consider dynamic `tag:<name>` search fields so new projected filters do not require a field-registry code change.
 - [ ] Add live PostgreSQL integration coverage for exact, full-text, close-spelling, and RRF behavior.
   - Pagination and sorting by indexed field values are covered by `tests/integration/search/test_repository_pagination.py`.
-- [x] Add autocomplete for field names, tag values, and canonical record base keys.
+- [x] Add autocomplete for field names, tag values, and record titles.
 - [ ] Replace raw showcase qualifiers with parameterized tags.
   - Store metric kind, value, unit, display order, and evidence.
   - Consider Pareto-frontier calculation for builds with multiple showcase metrics.
@@ -48,7 +48,7 @@
 - [ ] Improve co-holder history from a linear predecessor chain to an explicit set-based transition model.
 - [ ] Add moderation tooling for missing completion dates, timing evidence, volume evidence, and version support.
 - [x] Add a friendly category selector for `/records lookup` instead of requiring a canonical base key and numeric IDs.
-  - Autocomplete completes the base key, and restrictions are picked by name while still submitting IDs.
+  - Staff pick an existing record by title or enter an opening and choose restrictions by name.
 - [ ] Let record follows filter door sizes by range and shape, as listings do.
   - Follows still store exact `door_sizes` such as `3x3`; migrate them to `DoorOpeningFilter` bounds.
   - Decide how a range follow reads in its Discord filter summary.

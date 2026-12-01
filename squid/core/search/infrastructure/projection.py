@@ -48,7 +48,7 @@ from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.door_categories import door_category_lookup
 from squid.core.records.application.metrics import MetricUnit, snapshot_values
 from squid.core.records.domain import BuildKind
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape
 from squid.core.records.models import (
     Record,
     RecordDefinition,
@@ -634,24 +634,15 @@ class SearchProjectionLoader:
             pattern_ids = door.type_ids
             if not pattern_ids:
                 values.append(FieldValue("type", "Regular"))
-        elif identity.kind is BuildKind.EXTENDER:
-            parts = identity.base_key.split("|", maxsplit=3)
-            if len(parts) == 4 and parts[0] == "extender":
-                _, orientation, length, types = parts
-                if length.isdecimal():
-                    values.extend(
-                        (
-                            FieldValue("extender_length", Decimal(length)),
-                            FieldValue("orientation", orientation),
-                        )
-                    )
-                if types.startswith("t[") and types.endswith("]"):
-                    type_key = types[2:-1]
-                    if all(part.isdecimal() for part in type_key.split(",")):
-                        pattern_ids = frozenset(int(part) for part in type_key.split(","))
-                    elif type_key:
-                        # Extender categories without pattern tags use the stored type name.
-                        values.append(FieldValue("type", type_key))
+        elif isinstance(identity.shape, ExtenderShape):
+            shape = identity.shape
+            if shape.length is not None:
+                values.extend(
+                    (FieldValue("extender_length", Decimal(shape.length)), FieldValue("orientation", shape.orientation))
+                )
+            pattern_ids = frozenset(shape.type_ids)
+            if shape.type_names:
+                values.append(FieldValue("type", ",".join(shape.type_names)))
 
         restriction_ids = frozenset(identity.restriction_ids)
         tag_ids = pattern_ids | restriction_ids

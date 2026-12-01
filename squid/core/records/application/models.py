@@ -595,17 +595,6 @@ class PublicRecordDetail(PublishedRecordResult):
         )
 
 
-@dataclass(frozen=True, slots=True)
-class RecordLookupRequest:
-    """An exact category to keep in every maintained version scope."""
-
-    kind: BuildKind
-    base_key: str
-    restriction_ids: frozenset[int]
-    restriction_values: tuple[tuple[int, str, str], ...] = ()
-    edition: Edition = "Java"
-
-
 def _init_fields(result: PublishedRecordResult) -> dict[str, Any]:
     return {field.name: getattr(result, field.name) for field in fields(result) if field.init}
 

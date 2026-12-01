@@ -10,7 +10,7 @@ from squid.core.records.domain import (
     RecordResolution,
     VersionScope,
 )
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from tests.support.catalogue import formatted_title
@@ -18,7 +18,7 @@ from tests.support.catalogue import formatted_title
 
 def record() -> ComputedRecordResult:
     category = CategoryCandidates(
-        CategoryIdentity(BuildKind.DOOR, "door|2x2|t[]|Door", ()),
+        CategoryIdentity(DoorShape("2x2", "Door"), ()),
         (),
         formatted_title("2x2 Door"),
         (Candidate(1, fixed_volume=10), Candidate(2, fixed_volume=20)),

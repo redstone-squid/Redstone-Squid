@@ -20,10 +20,9 @@ from squid.core.builds.domain.expansion_evaluation import (
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.restrictions import matching_restrictions
 from squid.core.records.domain import (
-    BuildKind,
     RecordCriterion,
 )
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
@@ -81,12 +80,8 @@ class DoorRecordCategory(BaseModel):
         return tuple(matches)
 
     def identity_for_opening(self, opening: tuple[int, int, int]) -> CategoryIdentity:
-        width, height, depth = opening
-        size = f"{width}x{height}" + (f"x{depth}" if depth != 1 else "")
-        types = ",".join(map(str, sorted(self.type_ids)))
         return CategoryIdentity(
-            BuildKind.DOOR,
-            f"door|{size}|t[{types}]|{self.orientation}",
+            DoorShape.at_opening(opening, self.orientation, tuple(sorted(self.type_ids))),
             tuple(sorted(self.restriction_ids)),
             tuple(sorted(self.restriction_values)),
             self.edition,

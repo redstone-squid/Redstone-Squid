@@ -1,7 +1,6 @@
 """Inspect record diagnostics, queue recomputation, and request exact categories."""
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import replace
 from functools import partial
 from typing import Any, Literal, Protocol, override
 
@@ -14,9 +13,11 @@ from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import ActingContext
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
-from squid.core.records.application import RebuildSummary, RecordGap, RecordLookupRequest, RecordNameDiagnostic
+from squid.core.records.application import RebuildSummary, RecordGap, RecordNameDiagnostic
 from squid.core.records.domain import BuildKind
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.suggestions.domain import Suggestion
+from squid.core.versions.domain import Edition
 from squid.core.vocabulary import RECORD_FACTS
 from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -33,7 +34,9 @@ class RecordOperations(Protocol):
 
     async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool: ...
 
-    async def lookup_or_materialize(self, request: RecordLookupRequest, *, context: ActingContext) -> int: ...
+    async def lookup_or_materialize(self, identity: CategoryIdentity, *, context: ActingContext) -> int: ...
+
+    async def restrict_record(self, record_id: int, restrictions: frozenset[int], *, context: ActingContext) -> int: ...
 
 
 class RecordAdministration(Protocol):
@@ -257,8 +260,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     sl.heading(tr(t"records-exact-heading = Category without a record")),
                     sl.note(
                         tr(
-                            t"records-exact-purpose = Create and compute a record category by its exact key, "
-                            t"optionally narrowed by restrictions."
+                            t"records-category-purpose = Choose restrictions, then apply them to an existing category or enter a new opening."
                         )
                     ),
                     sl.action_controls(
@@ -267,9 +269,15 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                             self._choose_restriction,
                             key="restriction",
                         ),
+                        bool(self._restrictions)
+                        and sl.action_control(
+                            tr(t"records-apply-restrictions = Apply to existing category"),
+                            self._choose_restricted_record,
+                            key="restrict-record",
+                        ),
                         sl.form(
                             tr(t"records-exact-category = Look up exact category"),
-                            self._lookup_form(),
+                            _LookupForm().spec(),
                             key="lookup",
                             on_submit=self._lookup,
                         ),
@@ -301,16 +309,6 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             options=tuple(sl.forms.ChoiceOption(kind.value, kind.value.title(), kind) for kind in BuildKind),
         )
 
-    @classmethod
-    def _lookup_form(cls) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
-        form = _LookupForm().spec()
-        return replace(
-            form,
-            items=tuple(
-                item for item in form.items if not isinstance(item, sl.forms.FormField) or item.key != "restrictions"
-            ),
-        )
-
     async def _choose_restriction(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         await pick(
             event,
@@ -339,35 +337,49 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             confirm=tr(t"records-recompute-category = Recompute category"),
         )
 
+    async def _choose_restricted_record(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+        await pick(
+            event,
+            "record_titles",
+            tr(t"records-apply-restrictions = Apply to existing category"),
+            self._restrict_record,
+        )
+
+    @requires_grant(RECORD_ENTRY_INSPECT)
+    async def _restrict_record(self, event: sd.ActionEvent, item: Suggestion) -> None:
+        count = await self._records.restrict_record(
+            int(item.value), frozenset(int(tag.value) for tag in self._restrictions), context=ActingContext.current()
+        )
+        await event.notice(tr(t"records-lookup-queued = Saved the category and queued {count} records."))
+
     @requires_grant(RECORD_ENTRY_INSPECT)
     async def _lookup[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
         form = _LookupForm.from_submission(event)
-        kind = form.kind
-        selected = form.base_key.strip()
-        raw_restrictions = form.restrictions or ""
-        try:
-            restrictions = frozenset(
-                int(value.strip()) for value in raw_restrictions.split(",") if value.strip()
-            ) | frozenset(int(item.value) for item in self._restrictions)
-        except ValueError:
-            await event.notice(
-                tr(t"records-restriction-ids-invalid = Restriction IDs must be whole numbers separated by commas.")
-            )
-            return
-        if selected.isdigit():
-            if restrictions:
-                await event.notice(
-                    tr(
-                        t"records-restriction-base-key-required = Restrictions can "
-                        t"only be combined with a hand-typed base key."
-                    )
-                )
+        patterns = tuple(value.strip() for value in (form.patterns or "").split(",") if value.strip())
+        ids = tuple(sorted({int(value) for value in patterns if value.isascii() and value.isdecimal()}))
+        size = form.size.strip().lower().replace("\N{MULTIPLICATION SIGN}", "x")
+        if form.orientation in ("Door", "Trapdoor", "Skydoor"):
+            if not all(value.isascii() and value.isdecimal() for value in patterns):
+                await event.notice(tr(t"records-door-pattern-ids = Enter door pattern IDs as whole numbers."))
                 return
-            await self._queue_category(int(selected), event)
-            return
-        count = await self._records.lookup_or_materialize(
-            RecordLookupRequest(kind, selected, restrictions), context=ActingContext.current()
+            door = DoorShape(size, form.orientation, ids)
+            opening = door.opening
+            if opening is None or min(opening) < 1:
+                await event.notice(tr(t"records-invalid-opening = Enter a positive opening such as 3x3 or 3x3x2."))
+                return
+            shape = DoorShape.at_opening(opening, form.orientation, ids)
+        else:
+            if not size.isdecimal() or int(size) < 1:
+                await event.notice(tr(t"records-invalid-length = Enter the positive extension length in blocks."))
+                return
+            if ids and not all(value.isascii() and value.isdecimal() for value in patterns):
+                await event.notice(tr(t"records-extender-patterns = Enter either pattern IDs or extender type names."))
+                return
+            shape = ExtenderShape(int(size), form.orientation, ids, () if ids else patterns or ("Regular",))
+        identity = CategoryIdentity(
+            shape, tuple(sorted(int(tag.value) for tag in self._restrictions)), edition=form.edition
         )
+        count = await self._records.lookup_or_materialize(identity, context=ActingContext.current())
         await event.notice(tr(t"records-lookup-queued = Saved the category and queued {count} records."))
 
     @requires_grant(RECORD_ENTRY_REBUILD)
@@ -415,12 +427,31 @@ def _remove_label(label: sl.TextLike) -> sl.TextLike:
 class _LookupForm(sl.forms.Form[sd.Request[Any, Any]]):
     title = tr(t"bot-submission-records-lookup-record-category = Lookup record category")
 
-    kind = RecordsScreen._kind_field()
-    base_key = sl.forms.TextField(label=tr(t"records-exact-category-key = Exact category key"), maximum=300)
-    restrictions = sl.forms.TextField(
-        label=tr(t"records-restriction-ids-help = Restriction IDs, comma separated"),
-        required=False,
-        maximum=300,
+    edition = sl.forms.ChoiceField[Edition](
+        label=tr(t"bot-version-tracking-edition = Edition"),
+        default="Java",
+        options=(
+            sl.forms.ChoiceOption("java", tr(t"bot-version-tracking-java = Java"), "Java"),
+            sl.forms.ChoiceOption("bedrock", tr(t"bot-version-tracking-bedrock = Bedrock"), "Bedrock"),
+        ),
+    )
+    orientation = sl.forms.ChoiceField[str](
+        label=tr(t"records-kind-orientation = Build kind and orientation"),
+        options=tuple(
+            sl.forms.ChoiceOption(value, label, value)
+            for value, label in (
+                ("Door", tr(t"records-form-door = Door")),
+                ("Trapdoor", tr(t"records-form-trapdoor = Trapdoor")),
+                ("Skydoor", tr(t"records-form-skydoor = Skydoor")),
+                ("Upward", tr(t"records-form-upward = Upward extender")),
+                ("Downward", tr(t"records-form-downward = Downward extender")),
+                ("Horizontal", tr(t"records-form-horizontal = Horizontal extender")),
+            )
+        ),
+    )
+    size = sl.forms.TextField(label=tr(t"records-opening-length = Door opening or extender length"), maximum=100)
+    patterns = sl.forms.TextField(
+        label=tr(t"records-patterns = Pattern IDs or extender type names"), required=False, maximum=300
     )
 
 

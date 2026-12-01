@@ -5,7 +5,6 @@ from squid.core.records.application.models import (
     QueueProcessSummary,
     RebuildSummary,
     RecordGap,
-    RecordLookupRequest,
     RecordNameDiagnostic,
 )
 from squid.core.records.application.services import (
@@ -23,7 +22,6 @@ __all__ = [
     "RecordAdministrationService",
     "RecordComputationService",
     "RecordGap",
-    "RecordLookupRequest",
     "RecordNameDiagnostic",
     "RecordService",
 ]

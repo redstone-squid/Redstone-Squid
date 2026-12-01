@@ -33,7 +33,7 @@ from squid.core.records.domain import (
     RecordResolution,
     VersionScope,
 )
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.records.models import (
     MaterializationSource,
@@ -65,7 +65,7 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
         for index, build_id in enumerate(build_ids)
     )
     record_title = CategoryCandidates(
-        identity=CategoryIdentity(BuildKind.DOOR, "door|2x3|t[20]|Door", ()),
+        identity=CategoryIdentity(DoorShape("2x3", "Door", (20,)), ()),
         tags=(),
         category_text=formatted_title("2x3 Door"),
         candidates=candidates,
@@ -395,7 +395,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
                 ),
                 category=replace(
                     template.category,
-                    identity=CategoryIdentity(BuildKind.DOOR, f"door|{size}x3|t[20]|Door", (1,)),
+                    identity=CategoryIdentity(DoorShape(f"{size}x3", "Door", (20,)), (1,)),
                     tags=(
                         CandidateTag(id=2, kind=RecordTagRole.PATTERN, name="Spiral"),
                         CandidateTag(id=2, kind=RecordTagRole.TYPE, name="Door"),
@@ -430,7 +430,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
         await transact(records, lambda uow: uow.records.publish(batch), commit=True)
     assert identity in await transact(records, lambda uow: uow.records.list_requested_categories(BuildKind.DOOR))
 
-    requested = CategoryIdentity(BuildKind.DOOR, "door|999x3|t[20]|Door", (1, 2))
+    requested = CategoryIdentity(DoorShape("999x3", "Door", (20,)), (1, 2))
 
     async def request_category() -> None:
         await transact(

@@ -14,9 +14,9 @@ from squid.core.builds.domain.expansion import ExpansionBuildDimensions
 from squid.core.builds.models import DoorBuild
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.models import RecordLookupRequest
 from squid.core.records.application.services import RecordComputationService, RecordService
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.models import RecordHolder, RecordResult
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
 from tests.integration.records.test_live import document
@@ -127,7 +127,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     # Explicitly requesting a large size creates only that category, using the new source facts.
     service = RecordService(computation, permissions=PermissionService(uow_factory=factory), uow_factory=factory)
     await service.lookup_or_materialize(
-        RecordLookupRequest(kind=BuildKind.DOOR, base_key="door|9999x3|t[]|Door", restriction_ids=frozenset()),
+        CategoryIdentity(DoorShape("9999x3", "Door")),
         context=ActingContext.direct(UserActor(account_id=1, is_bot_owner=True)),
     )
     await computation.process_queue(context=ActingContext.worker("test-worker"))

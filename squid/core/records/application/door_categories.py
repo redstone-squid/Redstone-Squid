@@ -10,28 +10,23 @@ from squid.core.builds.domain.expansion_evaluation import (
 )
 from squid.core.records.application.live import DoorRecordLookup
 from squid.core.records.application.models import CandidateBuild
-from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain import RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 
 
 def door_category_lookup(
     identity: CategoryIdentity, *, criterion: RecordCriterion = RecordCriterion.SMALLEST, version_id: int | None = None
 ) -> DoorRecordLookup | None:
-    if identity.kind is not BuildKind.DOOR:
+    shape = identity.shape
+    if not isinstance(shape, DoorShape) or shape.opening is None:
         return None
     try:
-        kind, size, types, orientation = identity.base_key.split("|")
-        if kind != "door" or not types.startswith("t[") or not types.endswith("]"):
-            return None
-        axes = tuple(int(axis) for axis in size.split("x"))
-        if len(axes) == 2:
-            axes = (*axes, 1)
         return DoorRecordLookup.model_validate(
             {
-                "opening": axes,
+                "opening": shape.opening,
                 "edition": identity.edition,
-                "orientation": orientation,
-                "type_ids": tuple(int(value) for value in types[2:-1].split(",") if value),
+                "orientation": shape.orientation,
+                "type_ids": shape.type_ids,
                 "restriction_ids": identity.restriction_ids,
                 "restriction_values": identity.restriction_values,
                 "criterion": criterion,
@@ -65,5 +60,6 @@ def family_at_category(
         point = NormalizedExpansion.from_source(source.expansion).evaluate(query.opening)
         if not any(c.status in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in point.configurations):
             return None
-    size = identity.base_key.split("|")[1]
+    assert isinstance(identity.shape, DoorShape)
+    size = identity.shape.size
     return replace(source, door=replace(source.door, size=size))

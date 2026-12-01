@@ -43,7 +43,6 @@ from squid.core.records.application.models import (
     RecordInspection,
     RecordListFilters,
     RecordListSort,
-    RecordLookupRequest,
     RecordNameDiagnostic,
 )
 from squid.core.records.application.planning import RecordPlanner
@@ -69,7 +68,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
-from squid.core.records.errors import NoMatchingRecordCategoryError
+from squid.core.records.errors import NoMatchingRecordCategoryError, RecordNotFoundError
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 from squid.core.worker_context import worker_execution, worker_scope
@@ -494,7 +493,21 @@ class RecordService:
         return queued
 
     @application_operation
-    async def lookup_or_materialize(self, request: RecordLookupRequest, *, context: ActingContext) -> int:
+    async def restrict_record(self, record_id: int, restrictions: frozenset[int], *, context: ActingContext) -> int:
+        """Request the selected record's category with additional restrictions in every maintained scope."""
+        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        async with self._uow_factory() as uow:
+            categories = await uow.records.record_categories(frozenset({record_id}))
+        for _, key in categories:
+            if (identity := CategoryIdentity.from_key(key)) is not None:
+                narrowed = replace(
+                    identity, restriction_ids=tuple(sorted(restrictions.union(identity.restriction_ids)))
+                )
+                return await self.lookup_or_materialize(narrowed, context=context)
+        raise RecordNotFoundError(record_id)
+
+    @application_operation
+    async def lookup_or_materialize(self, identity: CategoryIdentity, *, context: ActingContext) -> int:
         """Save a valid exact category and queue its records; return how many were queued.
 
         A saved category is kept in every maintained version scope, so it needs a
@@ -503,17 +516,10 @@ class RecordService:
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             await uow.record_candidates.begin_computation()
-            source = tuple(await uow.record_candidates.list_confirmed(request.kind))
-            identity = CategoryIdentity(
-                request.kind,
-                request.base_key,
-                tuple(sorted(request.restriction_ids)),
-                tuple(sorted(request.restriction_values)),
-                request.edition,
-            )
+            source = tuple(await uow.record_candidates.list_confirmed(identity.kind))
             category = self._computation.planner.requested_category(identity, source, competing_only=True)
             if category is None:
-                raise NoMatchingRecordCategoryError(kind=request.kind.value, base_key=request.base_key)
+                raise NoMatchingRecordCategoryError(kind=identity.kind.value, category_key=identity.key)
             rules_revision_id = await uow.records.active_rules_revision_id()
             queued = await uow.records.save_requested_category(
                 rules_revision_id, identity, self._computation.format_record_titles(category)

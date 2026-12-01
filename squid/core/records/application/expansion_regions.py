@@ -38,8 +38,8 @@ from squid.core.builds.domain.expansion_math import (
 from squid.core.records.application.live import DoorRecordCategory, LookupDimension
 from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import CandidateBuild
-from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.models import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.models import RecordCriterion, VersionScope
 from squid.core.records.domain.opening_regions import Opening
 from squid.core.records.domain.region_math import (
     ArithmeticBudget,
@@ -112,10 +112,9 @@ class DoorRangeQuery(DoorRecordCategory):
         that follows the current version or fixes the record's version.
         """
         identity = CategoryIdentity.from_key(category_key)
-        if identity is None or identity.kind is not BuildKind.DOOR:
+        if identity is None or not isinstance(identity.shape, DoorShape) or identity.shape.opening is None:
             return False
-        width, height, *deeper = (int(part) for part in identity.base_key.split("|")[1].split("x"))
-        depth = deeper[0] if deeper else 1
+        width, height, depth = identity.shape.opening
         if version_scope is VersionScope.ALL_TIME:
             versions_match = self.version_id is None and not self.follow_current_version
         else:

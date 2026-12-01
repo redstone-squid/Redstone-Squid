@@ -35,14 +35,14 @@ class ScopeCategories:
 
     `thresholds` maps each build that contributes thresholds to the values it
     contributes. Families contribute only when they project onto some size.
-    `base_keys` maps each fixed build to the base key it makes concrete.
+    `fixed_categories` maps each fixed build to its unrestricted category.
     """
 
     version_id: int | None
     categories: Mapping[str, CategoryCandidates]
     thresholds: Mapping[int, frozenset[Threshold]]
-    base_keys: Mapping[int, str]
-    requested_bases: frozenset[str]
+    fixed_categories: Mapping[int, CategoryIdentity]
+    requested_bases: frozenset[CategoryIdentity]
 
     def affected(self, changed: frozenset[int], prior: PriorPublication) -> frozenset[str]:
         """Return the category keys in this scope that changes to `changed` can affect.
@@ -72,16 +72,16 @@ class ScopeCategories:
         }
         touched_thresholds = thresholds_now ^ thresholds_before
 
-        bases_now = set(self.base_keys.values()) | self.requested_bases
-        bases_before = {key for build_id, key in self.base_keys.items() if build_id not in changed}
-        bases_before |= self.requested_bases | {identity.base_key for identity in live_identities}
+        bases_now = set(self.fixed_categories.values()) | self.requested_bases
+        bases_before = {key for build_id, key in self.fixed_categories.items() if build_id not in changed}
+        bases_before |= self.requested_bases | {identity.without_restrictions() for identity in live_identities}
         touched_bases = bases_now ^ bases_before
 
         if touched_thresholds or touched_bases:
             for key in self.categories.keys() | live:
                 identity = CategoryIdentity.from_key(key)
                 if identity is not None and (
-                    identity.base_key in touched_bases
+                    identity.without_restrictions() in touched_bases
                     or any(_threshold(value) in touched_thresholds for value in identity.restriction_values)
                 ):
                     affected.add(key)
