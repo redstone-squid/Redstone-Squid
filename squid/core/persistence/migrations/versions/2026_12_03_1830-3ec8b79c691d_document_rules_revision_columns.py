@@ -1,4 +1,4 @@
-"""Expose the meaning of catalogue rules versions in the database schema."""
+"""Document catalogue rules versions and published category membership."""
 
 from alembic import op
 
@@ -17,8 +17,13 @@ _DESCRIPTIONS = {
 def upgrade() -> None:
     for column, description in _DESCRIPTIONS.items():
         op.alter_column("rules_revisions", column, comment=description)
+    op.create_table_comment(
+        "record_category_memberships",
+        "Build IDs at the last publication of a scoped category, including deleted builds awaiting recomputation.",
+    )
 
 
 def downgrade() -> None:
+    op.drop_table_comment("record_category_memberships")
     for column in _DESCRIPTIONS:
         op.alter_column("rules_revisions", column, comment=None)

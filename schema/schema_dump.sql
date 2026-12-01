@@ -5180,6 +5180,13 @@ CREATE TABLE public.record_category_memberships (
 
 
 --
+-- Name: TABLE record_category_memberships; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.record_category_memberships IS 'Build IDs at the last publication of a scoped category, including deleted builds awaiting recomputation.';
+
+
+--
 -- Name: record_category_memberships_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 

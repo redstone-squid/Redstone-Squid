@@ -6,6 +6,8 @@ CREATE TABLE public.record_category_memberships (
     build_ids bigint[] NOT NULL
 );
 
+COMMENT ON TABLE public.record_category_memberships IS 'Build IDs at the last publication of a scoped category, including deleted builds awaiting recomputation.';
+
 ALTER TABLE ONLY public.record_category_memberships
     ADD CONSTRAINT record_category_memberships_pkey PRIMARY KEY (id);
 
