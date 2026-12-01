@@ -171,6 +171,7 @@ class RecordComputationService:
                 rules_revision_id=revision,
                 kind=kind,
                 version_ids=tuple(dict.fromkeys((None, pin))),
+                bedrock_version_ids=await uow.record_candidates.bedrock_version_ids(),
                 bedrock_pin=await uow.records.active_current_version_id("Bedrock"),
                 sources=tuple(await uow.record_candidates.list_confirmed(kind)),
                 requested=tuple(await uow.records.list_requested_categories(kind)),

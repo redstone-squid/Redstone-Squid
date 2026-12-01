@@ -246,7 +246,7 @@ class PostgresRecordRepository:
                 select(Version.id).where(Version.id == version_id, Version.edition == edition).exists(),
             )
         doors = tuple((await session.execute(statement)).unique().scalars())
-        bedrock = await self._bedrock_versions(session)
+        bedrock = await self.bedrock_version_ids()
         timings = await self._door_timings(tuple(door.id for door in doors if door.expansion is None))
         return tuple(
             door_candidate(
@@ -1550,9 +1550,8 @@ class PostgresRecordRepository:
             ),
         )
 
-    @staticmethod
-    async def _bedrock_versions(session: AsyncSession) -> frozenset[int]:
-        return frozenset(await session.scalars(select(Version.id).where(Version.edition == "Bedrock")))
+    async def bedrock_version_ids(self) -> frozenset[int]:
+        return frozenset(await self._session().scalars(select(Version.id).where(Version.edition == "Bedrock")))
 
     async def _list_doors(self, session: AsyncSession) -> Sequence[CandidateBuild]:
         statement = (
@@ -1572,7 +1571,7 @@ class PostgresRecordRepository:
             )
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
-        bedrock = await self._bedrock_versions(session)
+        bedrock = await self.bedrock_version_ids()
         timing_by_build = await self._door_timings(tuple(door.id for door in doors if door.expansion is None))
         return tuple(
             door_candidate(
@@ -1597,7 +1596,7 @@ class PostgresRecordRepository:
             )
         )
         extenders = tuple((await session.execute(statement)).unique().scalars())
-        bedrock = await self._bedrock_versions(session)
+        bedrock = await self.bedrock_version_ids()
         timing_by_build = await self._extender_timings(tuple(extender.id for extender in extenders))
         return tuple(
             candidate

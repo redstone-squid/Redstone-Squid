@@ -34,6 +34,7 @@ class RecordSnapshot:
     targets: frozenset[ScopedCategory] = frozenset()
     prior: PriorPublication = field(default_factory=PriorPublication)
     expected_builds: frozenset[int] | None = None
+    bedrock_version_ids: frozenset[int] = frozenset()
     bedrock_pin: int | None = None
 
     def for_edition(self, edition: Edition) -> RecordSnapshot:

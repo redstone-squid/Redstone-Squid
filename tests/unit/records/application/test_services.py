@@ -83,6 +83,9 @@ class FakeCandidates:
     def __init__(self, candidates: Sequence[CandidateBuild]) -> None:
         self.candidates = tuple(candidates)
 
+    async def bedrock_version_ids(self) -> frozenset[int]:
+        return frozenset()
+
     async def begin_computation(self) -> None:
         pass
 
