@@ -120,7 +120,7 @@
     ]
       .toSorted((a, b) => {
         const byCriterion = criteria.indexOf(a.criterion) - criteria.indexOf(b.criterion);
-        return byCriterion || (a.version_id ?? 0) - (b.version_id ?? 0);
+        return byCriterion === 0 ? (a.version_id ?? 0) - (b.version_id ?? 0) : byCriterion;
       })
       .map((sibling) => ({
         label: tabLabel(sibling),

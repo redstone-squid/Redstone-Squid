@@ -65,8 +65,7 @@ export function readRecordsState(params: URLSearchParams): RecordsState {
   const kind = pick(BUILD_KINDS, params.get("kind"), "door");
   return {
     kind,
-    scope:
-      /^(?:[a-z][a-z0-9_-]{0,63}|[0-9]{1,5})$/.exec(params.get("scope") ?? "")?.[0] ?? "all_time",
+    scope: /^(?:[a-z][a-z0-9_-]{0,63}|\d{1,5})$/.exec(params.get("scope") ?? "")?.[0] ?? "all_time",
     criteria: CRITERION_COLUMNS.filter((criterion) =>
       params.getAll("criterion").includes(criterion),
     ),
