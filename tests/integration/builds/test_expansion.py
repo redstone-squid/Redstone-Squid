@@ -14,7 +14,7 @@ from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind
-from squid.core.records.infrastructure.repository import PostgresRecordRepository
+from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
 from squid.core.submissions.infrastructure.repository import _to_model, _to_stored
@@ -58,7 +58,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         assert isinstance(door, dict)
         assert door["expansion"] == document.model_dump(mode="json")
         # The loader keeps the family but none of its sample measurements.
-        [candidate] = await PostgresRecordRepository(lambda: session).list_confirmed(BuildKind.DOOR)
+        [candidate] = await PostgresRecordCandidateRepository(lambda: session).list_confirmed(BuildKind.DOOR)
         assert candidate.parameterization == document
         assert candidate.candidate.fixed_volume is None
         assert candidate.candidate.timing_variants == ()
@@ -74,7 +74,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         last_door = snapshots[-1].snapshot["doors"]
         assert isinstance(last_door, dict)
         assert last_door["expansion"] is None
-        candidates = await PostgresRecordRepository(lambda: session).list_confirmed(BuildKind.DOOR)
+        candidates = await PostgresRecordCandidateRepository(lambda: session).list_confirmed(BuildKind.DOOR)
         assert len(candidates) == 1
         assert candidates[0].candidate.fixed_volume == 108
 

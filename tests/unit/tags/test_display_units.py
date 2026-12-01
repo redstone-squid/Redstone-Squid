@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from squid.core.records.infrastructure.repository import _restriction_tags
+from squid.core.records.infrastructure.candidates import _restriction_tags
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, UnitDefinition, convert_display_value
 

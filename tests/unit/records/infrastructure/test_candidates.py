@@ -1,0 +1,40 @@
+import pytest
+
+from squid.core.builds.models import Door, Extender
+from squid.core.records.domain import TimingVariant
+from squid.core.records.infrastructure.candidates import door_candidate, extender_candidate
+
+
+def test_an_extender_without_measured_variants_competes_on_its_own_timings() -> None:
+    extender = Extender(id=1, orientation="Upward", extension_length=3, extension_time=4, retraction_time=6)
+
+    candidate = extender_candidate(extender, (), bedrock=frozenset())
+    measured = extender_candidate(extender, (TimingVariant((1, 2, None, None)),), bedrock=frozenset())
+
+    assert candidate is not None
+    assert measured is not None
+    assert candidate.candidate.timing_variants == (TimingVariant((6, 4, None, None)),)
+    assert measured.candidate.timing_variants == (TimingVariant((1, 2, None, None)),)
+
+
+@pytest.mark.parametrize(
+    ("width", "depth", "volume", "minimum"), [(1, None, None, 7), (None, 1, None, None), (1, 2, 14, None)]
+)
+def test_physical_depth_is_independent_of_opening_depth(
+    width: int | None, depth: int | None, volume: int | None, minimum: int | None
+) -> None:
+    door = Door(id=1, orientation="Door", door_width=3, door_height=3, width=width, height=7, depth=depth)
+    extender = Extender(id=2, orientation="Upward", extension_length=3, width=width, height=7, depth=depth)
+    source = door_candidate(door, (), bedrock=frozenset())
+    extension = extender_candidate(extender, (), bedrock=frozenset())
+
+    assert source.door_opening == (3, 3, 1)
+    assert extension is not None
+    for candidate in (source.candidate, extension.candidate):
+        assert candidate.fixed_volume == volume
+        assert candidate.minimum_volume == minimum
+
+
+def test_server_name_does_not_qualify_a_build_for_an_edition() -> None:
+    door = Door(id=1, orientation="Door", door_width=2, door_height=2, version_spec="server:bedrock-lab:Java 1.21")
+    assert door_candidate(door, (), bedrock=frozenset()).editions == {"Java"}

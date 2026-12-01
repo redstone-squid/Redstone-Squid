@@ -19,7 +19,12 @@ from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extend
 from squid.core.records.application.preview import PreviewInputs, RecordPreview
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import TimingVariant
-from squid.core.records.infrastructure.repository import PostgresRecordRepository, door_candidate, extender_candidate
+from squid.core.records.infrastructure.candidates import (
+    PostgresRecordCandidateRepository,
+    door_candidate,
+    extender_candidate,
+)
+from squid.core.records.infrastructure.repository import PostgresRecordRepository
 from squid.core.records.models import Record
 from squid.core.submissions.application.build_answers import BuildAnswers, patch_from_answers
 from squid.core.submissions.application.build_target import preview_build
@@ -49,8 +54,8 @@ class PostgresPreviewReader:
         else:
             build_id, base = subject.submission.build_id, subject.review_revision
         session = self._session()
-        records = PostgresRecordRepository(self._session)
-        await records.begin_computation()
+        candidates = PostgresRecordCandidateRepository(self._session)
+        await candidates.begin_computation()
         definitions = {
             d.id: d for d in await session.scalars(select(TagDefinition).options(*definition_display_options()))
         }
@@ -170,12 +175,13 @@ class PostgresPreviewReader:
         if candidate is None:
             return RecordPreview(revision, at, tuple(missing), ())
         kind = candidate.kind
+        records = PostgresRecordRepository(self._session)
         pin = await records.active_current_version_id()
         snapshot = RecordSnapshot(
             rules_revision_id=await records.active_rules_revision_id(),
             kind=kind,
             version_ids=tuple(dict.fromkeys((None, pin))),
-            sources=tuple(await records.list_confirmed(kind)),
+            sources=tuple(await candidates.list_confirmed(kind)),
             bedrock_pin=await records.active_current_version_id("Bedrock"),
             requested=tuple(await records.list_requested_categories(kind)),
             captured_at=at,

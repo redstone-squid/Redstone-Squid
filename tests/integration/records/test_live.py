@@ -24,8 +24,8 @@ from squid.core.records.application.live import DoorRecordLookup, evaluate_door_
 from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.domain import BuildKind, TimingVariant
 from squid.core.records.domain.regions import RegionAnalysisStatus
+from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer
-from squid.core.records.infrastructure.repository import PostgresRecordRepository
 from squid.core.records.models import (
     ComputationRun,
     DoorTimingVariant,
@@ -97,12 +97,12 @@ async def test_unknown_patterns_exclude_builds_from_record_candidates(
         session.add_all([door, family, extender])
 
     async with sessions() as session:
-        repository = PostgresRecordRepository(lambda: session)
+        repository = PostgresRecordCandidateRepository(lambda: session)
         assert [row.candidate.build_id for row in await repository.list_confirmed(BuildKind.DOOR)] == [door.id]
         assert not await repository.list_confirmed(BuildKind.EXTENDER)
 
     async with sessions() as session:
-        repository = PostgresRecordRepository(lambda: session)
+        repository = PostgresRecordCandidateRepository(lambda: session)
         candidates = await repository.list_for_door_widths(3, 1, "Door", None, minimum=6, maximum=6)
         assert [row.candidate.build_id for row in candidates] == [door.id]
 
@@ -132,10 +132,10 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
         session.add(fixed)
         await session.flush()
         build_id = fixed.id
-    original_timings = PostgresRecordRepository._door_timings
+    original_timings = PostgresRecordCandidateRepository._door_timings
 
     async def edit_before_timing_read(
-        self: PostgresRecordRepository,
+        self: PostgresRecordCandidateRepository,
         build_ids: tuple[int, ...],
     ) -> dict[int, tuple[TimingVariant, ...]]:
         session = self._session()
@@ -148,9 +148,9 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
             editor.add(DoorTimingVariant(build_id=build_id, label="new", opening_time=1))
         return await original_timings(self, build_ids)
 
-    monkeypatch.setattr(PostgresRecordRepository, "_door_timings", edit_before_timing_read)
+    monkeypatch.setattr(PostgresRecordCandidateRepository, "_door_timings", edit_before_timing_read)
     async with sessions() as session:
-        records = PostgresRecordRepository(lambda: session)
+        records = PostgresRecordCandidateRepository(lambda: session)
         if publication:
             await records.begin_computation()
             sources = await records.list_confirmed(BuildKind.DOOR)
@@ -158,9 +158,9 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
             sources = await records.list_for_door_widths(3, 1, "Door", None, minimum=6, maximum=6)
     assert sources[0].candidate.fixed_volume == 100
     assert sources[0].candidate.timing_variants[0].values[0] == 10
-    monkeypatch.setattr(PostgresRecordRepository, "_door_timings", original_timings)
+    monkeypatch.setattr(PostgresRecordCandidateRepository, "_door_timings", original_timings)
     async with sessions() as session:
-        sources = await PostgresRecordRepository(lambda: session).list_for_door_widths(
+        sources = await PostgresRecordCandidateRepository(lambda: session).list_for_door_widths(
             3, 1, "Door", None, minimum=6, maximum=6
         )
     assert sources[0].candidate.fixed_volume == 200

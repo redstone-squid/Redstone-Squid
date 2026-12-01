@@ -1,0 +1,386 @@
+"""Read approved builds and project them into record candidates."""
+
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from decimal import Decimal
+
+from sqlalchemy import (
+    and_,
+    func,
+    or_,
+    select,
+    text,
+)
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.compatibility import CompatibilityChoice
+from squid.core.builds.models import Door, Extender
+from squid.core.records.application.models import (
+    CandidateBuild,
+    CandidateTag,
+)
+from squid.core.records.domain import (
+    BuildKind,
+    Candidate,
+    DoorCategory,
+    ExtenderCategory,
+    TimingVariant,
+)
+from squid.core.records.models import (
+    DoorTimingVariant,
+    ExtenderTimingVariant,
+    RecordTagRole,
+)
+from squid.core.tags.infrastructure.loading import assignment_display_options
+from squid.core.tags.models import TagAssignment, TagDefinition, display_conversion_scale
+from squid.core.versions.domain import Edition
+from squid.core.versions.models import Version
+
+
+class PostgresRecordCandidateRepository:
+    def __init__(self, session: Callable[[], AsyncSession]) -> None:
+        self._session = session
+
+    async def begin_computation(self) -> None:
+        await self._session().execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
+
+    async def list_confirmed(self, kind: BuildKind) -> Sequence[CandidateBuild]:
+        """Load confirmed doors or extenders; return no candidates for unsupported kinds."""
+        session = self._session()
+        if kind is BuildKind.DOOR:
+            return await self._list_doors(session)
+        if kind is BuildKind.EXTENDER:
+            return await self._list_extenders(session)
+        return ()
+
+    async def list_for_door_widths(
+        self,
+        height: int,
+        depth: int,
+        orientation: str,
+        version_id: int | None,
+        *,
+        edition: Edition = "Java",
+        minimum: int,
+        maximum: int | None,
+    ) -> Sequence[CandidateBuild]:
+        """Read fixed doors in a width interval and all potentially matching families."""
+        session = self._session()
+        # Related facts use separate SELECTs, so pin their view before reading.
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+        fixed_domain = and_(
+            Door.door_width >= minimum,
+            Door.door_height == height,
+            func.coalesce(Door.door_depth, 1) == depth,
+        )
+        if maximum is not None:
+            fixed_domain = and_(fixed_domain, Door.door_width <= maximum)
+        statement = (
+            select(Door)
+            .where(
+                Door.submission_status == BuildStatus.APPROVED,
+                Door.extra_info["unknown_patterns"][0].is_(None),
+                Door.orientation == orientation,
+                or_(Door.parameterization.is_not(None), fixed_domain),
+            )
+            .options(
+                selectinload(Door.tags).options(*assignment_display_options()),
+                selectinload(Door.compatible_versions),
+            )
+            .order_by(Door.id)
+        )
+        if version_id is not None:
+            statement = statement.where(
+                Door.compatible_versions.any(version_id=version_id),
+                select(Version.id).where(Version.id == version_id, Version.edition == edition).exists(),
+            )
+        doors = tuple((await session.execute(statement)).unique().scalars())
+        bedrock = await self.bedrock_version_ids()
+        timings = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
+        return tuple(
+            door_candidate(
+                door,
+                timings.get(door.id, ()),
+                bedrock=bedrock,
+                size="variable" if door.parameterization is not None else None,
+            )
+            for door in doors
+        )
+
+    async def bedrock_version_ids(self) -> frozenset[int]:
+        return frozenset(await self._session().scalars(select(Version.id).where(Version.edition == "Bedrock")))
+
+    async def _list_doors(self, session: AsyncSession) -> Sequence[CandidateBuild]:
+        statement = (
+            select(Door)
+            .where(
+                Door.submission_status == BuildStatus.APPROVED,
+                Door.extra_info["unknown_patterns"][0].is_(None),
+                or_(
+                    Door.parameterization.is_not(None),
+                    and_(Door.door_width.is_not(None), Door.door_height.is_not(None)),
+                ),
+                Door.orientation.is_not(None),
+            )
+            .options(
+                selectinload(Door.tags).options(*assignment_display_options()),
+                selectinload(Door.compatible_versions),
+            )
+        )
+        doors = tuple((await session.execute(statement)).unique().scalars())
+        bedrock = await self.bedrock_version_ids()
+        timing_by_build = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
+        return tuple(
+            door_candidate(
+                door,
+                timing_by_build.get(door.id, ()),
+                bedrock=bedrock,
+                size="variable" if door.parameterization is not None else None,
+            )
+            for door in doors
+        )
+
+    async def _list_extenders(self, session: AsyncSession) -> Sequence[CandidateBuild]:
+        statement = (
+            select(Extender)
+            .where(
+                Extender.submission_status == BuildStatus.APPROVED,
+                Extender.extra_info["unknown_patterns"][0].is_(None),
+            )
+            .options(
+                selectinload(Extender.tags).options(*assignment_display_options()),
+                selectinload(Extender.compatible_versions),
+            )
+        )
+        extenders = tuple((await session.execute(statement)).unique().scalars())
+        bedrock = await self.bedrock_version_ids()
+        timing_by_build = await self._extender_timings(tuple(extender.id for extender in extenders))
+        return tuple(
+            candidate
+            for extender in extenders
+            if (candidate := extender_candidate(extender, timing_by_build.get(extender.id, ()), bedrock=bedrock))
+            is not None
+        )
+
+    async def _door_timings(
+        self,
+        build_ids: tuple[int, ...],
+    ) -> dict[int, tuple[TimingVariant, ...]]:
+        session = self._session()
+        if not build_ids:
+            return {}
+        rows = (
+            await session.execute(select(DoorTimingVariant).where(DoorTimingVariant.build_id.in_(build_ids)))
+        ).scalars()
+        grouped: dict[int, list[TimingVariant]] = defaultdict(list)
+        for row in rows:
+            grouped[row.build_id].append(
+                TimingVariant(
+                    (
+                        row.opening_time,
+                        row.visible_opening_time,
+                        row.closing_time,
+                        row.visible_closing_time,
+                        row.opening_reset_time,
+                        row.closing_reset_time,
+                    )
+                )
+            )
+        return {build_id: tuple(variants) for build_id, variants in grouped.items()}
+
+    async def _extender_timings(
+        self,
+        build_ids: tuple[int, ...],
+    ) -> dict[int, tuple[TimingVariant, ...]]:
+        session = self._session()
+        if not build_ids:
+            return {}
+        rows = (
+            await session.execute(select(ExtenderTimingVariant).where(ExtenderTimingVariant.build_id.in_(build_ids)))
+        ).scalars()
+        grouped: dict[int, list[TimingVariant]] = defaultdict(list)
+        for row in rows:
+            grouped[row.build_id].append(
+                TimingVariant(
+                    (
+                        row.retraction_time,
+                        row.extension_time,
+                        row.retraction_reset_time,
+                        row.extension_reset_time,
+                    )
+                )
+            )
+        return {build_id: tuple(variants) for build_id, variants in grouped.items()}
+
+
+def _editions(build: Door | Extender, bedrock: frozenset[int]) -> frozenset[Edition]:
+    versions = {row.version_id for row in build.compatible_versions}
+    release = CompatibilityChoice.parse(build.version_spec or "").version.lower()
+    editions: set[Edition] = set()
+    if versions & bedrock or "bedrock" in release:
+        editions.add("Bedrock")
+    if versions - bedrock or "java" in release or not editions:
+        editions.add("Java")
+    return frozenset(editions)
+
+
+def door_candidate(
+    door: Door, timing: tuple[TimingVariant, ...], *, bedrock: frozenset[int], size: str | None = None
+) -> CandidateBuild:
+    # Incomplete builds can be saved, but cannot establish a comparable door category.
+    assert door.orientation is not None
+    assert size is not None or (door.door_width is not None and door.door_height is not None)
+    fallback_timing = TimingVariant(
+        (
+            door.normal_opening_time,
+            door.visible_opening_time,
+            door.normal_closing_time,
+            door.visible_closing_time,
+            door.opening_reset_time,
+            door.closing_reset_time,
+        )
+    )
+    restrictions = _restriction_tags(door.tags)
+    patterns = _pattern_tags(door.tags)
+    is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
+    candidate = Candidate(
+        build_id=door.id,
+        completion_at=door.completion_at.to_stdlib()
+        if door.completion_at is not None and door.parameterization is None
+        else None,
+        timing_variants=(timing or (fallback_timing,)) if door.parameterization is None else (),
+    )
+    if not is_expandable and door.parameterization is None:
+        candidate = candidate.with_dimensions(door.width, door.height, door.depth)
+    return CandidateBuild(
+        kind=BuildKind.DOOR,
+        candidate=candidate,
+        parameterization=door.parameterization,
+        door_opening=(door.door_width, door.door_height, door.door_depth or 1)
+        if door.parameterization is None and door.door_width is not None and door.door_height is not None
+        else None,
+        editions=_editions(door, bedrock),
+        version_ids=frozenset(version.version_id for version in door.compatible_versions),
+        restrictions=restrictions,
+        types=patterns,
+        door=DoorCategory(
+            wiring_restrictions=(),
+            animated_restrictions=(),
+            size=size if size is not None else _door_size(door),
+            types=tuple(pattern.category_name for pattern in patterns) or ("Regular",),
+            orientation=door.orientation,
+        ),
+    )
+
+
+def extender_candidate(
+    extender: Extender,
+    timing: tuple[TimingVariant, ...],
+    *,
+    bedrock: frozenset[int],
+) -> CandidateBuild | None:
+    if extender.orientation is None or extender.extension_length is None:
+        return None
+    # As for doors, measured variants take precedence over the submitted timing.
+    fallback_timing = TimingVariant((extender.retraction_time, extender.extension_time, None, None))
+    restrictions = _restriction_tags(extender.tags)
+    patterns = _pattern_tags(extender.tags)
+    is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
+    type_names = tuple(pattern.category_name for pattern in patterns)
+    if not type_names and extender.extender_type is not None:
+        type_names = (extender.extender_type,)
+    candidate = Candidate(
+        build_id=extender.id,
+        completion_at=extender.completion_at.to_stdlib() if extender.completion_at is not None else None,
+        timing_variants=timing or (fallback_timing,),
+    )
+    if not is_expandable:
+        candidate = candidate.with_dimensions(extender.width, extender.height, extender.depth)
+    return CandidateBuild(
+        kind=BuildKind.EXTENDER,
+        candidate=candidate,
+        editions=_editions(extender, bedrock),
+        version_ids=frozenset(version.version_id for version in extender.compatible_versions),
+        restrictions=restrictions,
+        types=patterns,
+        extender=ExtenderCategory(
+            wiring_restrictions=(),
+            orientation=extender.orientation,
+            length=extender.extension_length,
+            types=type_names or ("Regular",),
+        ),
+    )
+
+
+def _restriction_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTag, ...]:
+    return tuple(
+        CandidateTag(
+            id=assignment.tag_id,
+            kind=RecordTagRole.RESTRICTION,
+            name=assignment.definition.display_name,
+            translations=tuple(sorted((row.locale, row.label) for row in assignment.definition.translations)),
+            title_rank=assignment.definition.title_rank,
+            edition=assignment.definition.edition,
+            restriction_type=assignment.definition.restriction_type,
+            stable_key=assignment.definition.stable_key,
+            value_type=assignment.value_type,
+            assigned_value=_assignment_value(assignment),
+            record_operator=assignment.definition.record_operator,
+            render_template=assignment.definition.render_template,
+            display_unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
+            display_scale=display_conversion_scale(
+                assignment.definition.canonical_unit_definition, assignment.presentation_unit
+            ),
+        )
+        for assignment in assignments
+        if _is_record_tag(assignment.definition, "restriction")
+    )
+
+
+def _pattern_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTag, ...]:
+    return tuple(
+        CandidateTag(
+            id=assignment.tag_id,
+            kind=RecordTagRole.PATTERN,
+            name=assignment.definition.display_name,
+            translations=tuple(sorted((row.locale, row.label) for row in assignment.definition.translations)),
+            title_rank=assignment.definition.title_rank,
+            edition=assignment.definition.edition,
+            stable_key=assignment.definition.stable_key,
+            value_type=assignment.value_type,
+            assigned_value=_assignment_value(assignment),
+            render_template=assignment.definition.render_template,
+            display_unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
+            display_scale=display_conversion_scale(
+                assignment.definition.canonical_unit_definition, assignment.presentation_unit
+            ),
+        )
+        for assignment in assignments
+        if _is_record_tag(assignment.definition, "pattern")
+    )
+
+
+def _is_record_tag(definition: TagDefinition, semantic_kind: str) -> bool:
+    return (
+        definition.authority == "official"
+        and definition.moderation_status == "approved"
+        and definition.semantic_kind == semantic_kind
+    )
+
+
+def _assignment_value(assignment: TagAssignment) -> Decimal | str | bool | None:
+    if assignment.value_type == "numeric":
+        return assignment.numeric_value
+    if assignment.value_type == "text":
+        return assignment.text_value
+    if assignment.value_type == "boolean":
+        return assignment.boolean_value
+    return None
+
+
+def _door_size(door: Door) -> str:
+    if door.door_depth is not None and door.door_depth > 1:
+        return f"{door.door_width}x{door.door_height}x{door.door_depth}"
+    return f"{door.door_width}x{door.door_height}"

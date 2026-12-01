@@ -45,6 +45,7 @@ from squid.core.permissions.infrastructure.repository import (
 from squid.core.persistence.catalogue_reports import CatalogueReportRepository
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.posts.infrastructure.repository import PostRepository
+from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.records.infrastructure.preview import PostgresPreviewReader
 from squid.core.records.infrastructure.range_publications import PostgresRangePublicationRepository
 from squid.core.records.infrastructure.region_publications import PostgresDoorRecordRegions
@@ -104,6 +105,7 @@ class SqlAlchemyUnitOfWork:
         self._notifications = PostgresNotificationRepository(self._active_session)
         self._votes = VoteRepository(self._active_session)
         self._records = PostgresRecordRepository(self._active_session)
+        self._record_candidates = PostgresRecordCandidateRepository(self._active_session)
         self._record_ranges = PostgresRangePublicationRepository(self._active_session)
         self._idempotency = PostgresIdempotencyRepository(self._active_session, idempotency_cipher)
         self._builds = BuildRepository(self._active_session, media_base_url=media_base_url)
@@ -278,9 +280,9 @@ class SqlAlchemyUnitOfWork:
         return self._record_ranges
 
     @property
-    def record_candidates(self) -> PostgresRecordRepository:
+    def record_candidates(self) -> PostgresRecordCandidateRepository:
         self._active_session()
-        return self._records
+        return self._record_candidates
 
     @property
     def idempotency(self) -> PostgresIdempotencyRepository:
