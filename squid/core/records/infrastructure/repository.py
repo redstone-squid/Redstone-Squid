@@ -131,9 +131,10 @@ from squid.core.tags.models import TagAssignment, TagDefinition, TagSlug, displa
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
-RULES_REVISION_DOCUMENT_HASH = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
-CALCULATOR_VERSION = "13"
-FORMATTER_VERSION = "4"
+# Adopted with the original catalogue rules. Editing the guide does not activate a revision.
+RULES_SOURCE_DIGEST = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
+RANKING_VERSION = "13"
+TITLE_FORMAT_VERSION = "4"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
 """The build kinds that have records."""
@@ -270,9 +271,9 @@ class PostgresRecordRepository:
         rules_revision = (
             await session.execute(
                 select(RulesRevision).where(
-                    RulesRevision.document_hash == RULES_REVISION_DOCUMENT_HASH,
-                    RulesRevision.calculator_version == CALCULATOR_VERSION,
-                    RulesRevision.formatter_version == FORMATTER_VERSION,
+                    RulesRevision.rules_source_digest == RULES_SOURCE_DIGEST,
+                    RulesRevision.ranking_version == RANKING_VERSION,
+                    RulesRevision.title_format_version == TITLE_FORMAT_VERSION,
                 )
             )
         ).scalar_one_or_none()
@@ -282,9 +283,9 @@ class PostgresRecordRepository:
         now = Instant.now()
         if rules_revision is None:
             rules_revision = RulesRevision(
-                document_hash=RULES_REVISION_DOCUMENT_HASH,
-                calculator_version=CALCULATOR_VERSION,
-                formatter_version=FORMATTER_VERSION,
+                rules_source_digest=RULES_SOURCE_DIGEST,
+                ranking_version=RANKING_VERSION,
+                title_format_version=TITLE_FORMAT_VERSION,
                 activated_at=now,
             )
             session.add(rules_revision)

@@ -291,7 +291,9 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
     async with migrated_session_factory.begin() as session:
         pattern_id = await session.scalar(select(TagDefinition.id).where(TagDefinition.stable_key == "search-1"))
         assert pattern_id is not None
-        rules = RulesRevision(document_hash="search-record-categories", calculator_version="1", formatter_version="1")
+        rules = RulesRevision(
+            rules_source_digest="search-record-categories", ranking_version="1", title_format_version="1"
+        )
         session.add(rules)
         await session.flush()
         result_ids: list[str] = []

@@ -77,22 +77,25 @@ class RecordSettings(Base, kw_only=True):
 
 
 class RulesRevision(Base, kw_only=True):
-    """Calculator and formatter versions with a mutable activation timestamp."""
+    """The rules source, ranking implementation and title format used for a catalogue publication."""
 
     __tablename__ = "rules_revisions"
     __table_args__ = (
         UniqueConstraint(
-            "document_hash",
-            "calculator_version",
-            "formatter_version",
+            "rules_source_digest",
+            "ranking_version",
+            "title_format_version",
             name="rules_revisions_content_key",
         ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    document_hash: Mapped[str] = mapped_column(Text, nullable=False)
-    calculator_version: Mapped[str] = mapped_column(Text, nullable=False)
-    formatter_version: Mapped[str] = mapped_column(Text, nullable=False)
+    rules_source_digest: Mapped[str] = mapped_column(Text, nullable=False)
+    """Pinned digest identifying the rules source adopted for this revision."""
+    ranking_version: Mapped[str] = mapped_column(Text, nullable=False)
+    """Manually advanced when eligibility or ranking changes."""
+    title_format_version: Mapped[str] = mapped_column(Text, nullable=False)
+    """Manually advanced when catalogue title generation changes."""
     activated_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     created_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now

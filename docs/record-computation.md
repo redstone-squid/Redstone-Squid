@@ -49,6 +49,22 @@ but resolves and publishes only the affected ones. Only all-time and the
 pinned version are maintained. A full recompute retires records in any other
 version, so a pin change retires the old pin's records.
 
+## Which rules produced a record?
+
+Each computation run references one row in `rules_revisions`. Its three fields
+answer different questions:
+
+| Field | What it identifies | When to change it |
+| --- | --- | --- |
+| `rules_source_digest` | The rules source adopted for the catalogue | When adopting a new source. The original digest is pinned in code, independently of edits to [the rules guide](door-rules.md). |
+| `ranking_version` | The implementation of eligibility and winner selection | When the same builds can produce different standings. |
+| `title_format_version` | The implementation that names records | When the same category and criterion can produce different catalogue wording. |
+
+Activating a different combination queues a full rebuild for each build kind.
+A build edit advances the input generation under the same rules revision.
+Door point evidence and registered width-range snapshots also carry calculator
+versions local to those evidence formats.
+
 ## Publication
 
 `title_results` holds one current result per record, updated in place, so a

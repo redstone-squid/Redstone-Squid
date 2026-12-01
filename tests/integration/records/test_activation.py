@@ -469,9 +469,9 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
         # Publication accepts only the active revision.
         await session.execute(update(RulesRevision).values(activated_at=None))
         next_rules_revision = RulesRevision(
-            document_hash="next-test-rules_revision",
-            calculator_version="next",
-            formatter_version="same",
+            rules_source_digest="next-test-rules_revision",
+            ranking_version="next",
+            title_format_version="same",
             activated_at=Instant.now(),
         )
         session.add(next_rules_revision)

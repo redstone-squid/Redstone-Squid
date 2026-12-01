@@ -79,7 +79,7 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
             submission_time=Instant.now(),
             edited_time=Instant.now(),
         )
-        rules = RulesRevision(document_hash="record-requests", calculator_version="1", formatter_version="1")
+        rules = RulesRevision(rules_source_digest="record-requests", ranking_version="1", title_format_version="1")
         session.add_all([build, rules])
         await session.flush()
         run = ComputationRun(rules_revision_id=rules.id, build_kind=BuildKind.DOOR, input_generation=1)

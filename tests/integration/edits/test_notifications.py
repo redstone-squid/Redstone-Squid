@@ -64,7 +64,7 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
         await session.flush()
         for index, wording in enumerate(("Old wording", "Latest wording")):
             revision = RulesRevision(
-                document_hash=f"discovery-{index}", calculator_version="test", formatter_version="test"
+                rules_source_digest=f"discovery-{index}", ranking_version="test", title_format_version="test"
             )
             session.add(revision)
             await session.flush()
