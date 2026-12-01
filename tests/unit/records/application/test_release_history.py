@@ -19,6 +19,7 @@ def source(build: int, day: int | None, volume: int, *versions: int) -> Candidat
         (),
         (),
         door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+        door_opening=(2, 2, 1),
     )
 
 
@@ -105,7 +106,12 @@ def test_family_frontier_current_matches_live_configuration_standings() -> None:
 
 
 def test_undated_build_without_timings_leaves_frontier_history_complete() -> None:
-    dated = replace(fixed(), door=DoorCategory((), (), "2x2", ("Regular",), "Door"), version_ids=frozenset({1}))
+    dated = replace(
+        fixed(),
+        door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+        door_opening=(2, 2, 1),
+        version_ids=frozenset({1}),
+    )
     snapshot = RecordSnapshot(
         kind=BuildKind.DOOR,
         captured_at=datetime.now(UTC),
