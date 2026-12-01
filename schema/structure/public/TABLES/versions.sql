@@ -21,6 +21,9 @@ have one.';
 ALTER TABLE ONLY public.versions ALTER COLUMN id SET DEFAULT nextval('public.versions_id_seq'::regclass);
 
 ALTER TABLE ONLY public.versions
+    ADD CONSTRAINT versions_edition_id_key UNIQUE (edition, id);
+
+ALTER TABLE ONLY public.versions
     ADD CONSTRAINT versions_number_key UNIQUE (edition, major_version, minor_version, patch_number);
 
 ALTER TABLE ONLY public.versions

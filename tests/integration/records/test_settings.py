@@ -14,7 +14,7 @@ from squid.core.records.application.doors.range_publication import RangePublicat
 from squid.core.records.application.models import CandidateBuild, ComputationBatch
 from squid.core.records.domain import BuildKind
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
-from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordSettings
+from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordVersionAlias
 from squid.core.versions.models import Version
 from tests.support.public_builds import NoPublicBuilds
 
@@ -37,10 +37,9 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
         leases = [await uow.records.claim_recompute(limit=10)]
         await uow.commit()
     async with sessions() as session:
-        settings = await session.get(RecordSettings, 1)
-        assert settings is not None
-        assert settings.current_version_id == current_id
-        assert settings.revision == 1
+        alias = await session.get(RecordVersionAlias, ("Java", "up_to_date"))
+        assert alias is not None
+        assert alias.version_id == current_id
         kinds = set((await session.scalars(select(RecordRecomputeQueueItem.build_kind))).all())
         assert kinds == {BuildKind.DOOR, BuildKind.EXTENDER}
         assert await session.get(DoorRangeRecomputeQueueItem, query_id) is not None
@@ -60,9 +59,8 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
         await uow.commit()
     async with sessions() as session:
         assert (await session.scalars(select(RecordRecomputeQueueItem))).all() == []
-        settings = await session.get(RecordSettings, 1)
-        assert settings is not None
-        assert settings.revision == 1
+        alias = await session.get(RecordVersionAlias, ("Java", "up_to_date"))
+        assert alias is not None
 
 
 async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(

@@ -27,6 +27,7 @@ from sqlalchemy import (
     CheckConstraint,
     ColumnElement,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Index,
     Integer,
@@ -57,23 +58,28 @@ from squid.core.records.domain.models import MaterializationSource, RecomputeTar
 from squid.core.records.persistence_types import DoorRecordEvidenceJSON
 
 
-class RecordSettings(Base, kw_only=True):
-    """The shared current Minecraft version, independent of published runs."""
+class RecordVersionAlias(Base, kw_only=True):
+    """Edition-specific shortcuts to concrete releases."""
 
-    __tablename__ = "record_settings"
+    __tablename__ = "record_version_aliases"
     __table_args__ = (
-        CheckConstraint("id = 1", name="record_settings_singleton_check"),
-        CheckConstraint("revision >= 0", name="record_settings_revision_check"),
+        CheckConstraint("edition IN ('Java', 'Bedrock')", name="record_version_aliases_edition_check"),
+        CheckConstraint(
+            "name ~ '^[a-z][a-z0-9_-]{0,63}$' AND name <> 'all_time'",
+            name="record_version_aliases_name_check",
+        ),
+        CheckConstraint("version_id IS NOT NULL OR name = 'up_to_date'", name="record_version_aliases_target_check"),
+        ForeignKeyConstraint(
+            ("edition", "version_id"),
+            ("versions.edition", "versions.id"),
+            name="record_version_aliases_version_fkey",
+            ondelete="RESTRICT",
+        ),
     )
 
-    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False, default=1)
-    current_version_id: Mapped[int | None] = mapped_column(
-        SmallInteger, ForeignKey("versions.id", ondelete="RESTRICT"), default=None
-    )
-    bedrock_version_id: Mapped[int | None] = mapped_column(
-        SmallInteger, ForeignKey("versions.id", ondelete="RESTRICT"), default=None
-    )
-    revision: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"), default=0)
+    edition: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, primary_key=True)
+    version_id: Mapped[int | None] = mapped_column(SmallInteger, default=None)
 
 
 class RulesRevision(Base, kw_only=True):

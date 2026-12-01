@@ -179,7 +179,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/record_input_generations.sql
 \ir public/TABLES/record_recompute_queue.sql
 \ir public/SEQUENCES/record_recompute_queue_id_seq.sql
-\ir public/TABLES/record_settings.sql
 \ir public/TABLES/record_timeline_current.sql
 \ir public/SEQUENCES/record_timeline_current_id_seq.sql
 \ir public/TABLES/record_timeline_outcomes.sql
@@ -190,6 +189,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/record_timeline_titles_id_seq.sql
 \ir public/TABLES/record_titles.sql
 \ir public/SEQUENCES/record_titles_id_seq.sql
+\ir public/TABLES/record_version_aliases.sql
 \ir public/TABLES/rules_revisions.sql
 \ir public/SEQUENCES/rules_revisions_id_seq.sql
 \ir public/TABLES/runtime_setting_changes.sql

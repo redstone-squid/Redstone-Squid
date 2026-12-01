@@ -13,6 +13,7 @@ class Version(Base):
 
     __tablename__ = "versions"
     __table_args__ = (
+        UniqueConstraint("edition", "id", name="versions_edition_id_key"),
         UniqueConstraint("edition", "major_version", "minor_version", "patch_number", name="versions_number_key"),
         CheckConstraint("edition IN ('Java', 'Bedrock')", name="versions_edition_check"),
         CheckConstraint(

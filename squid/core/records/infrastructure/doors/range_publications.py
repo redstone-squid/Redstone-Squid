@@ -33,7 +33,7 @@ from squid.core.records.models import (
     DoorRangeRegistration,
     DoorRangeRun,
     DoorRangeSnapshot,
-    RecordSettings,
+    RecordVersionAlias,
     RulesRevision,
 )
 from squid.core.tags.models import TagDefinition
@@ -168,7 +168,17 @@ class PostgresRangePublicationRepository:
             select(func.pg_advisory_xact_lock(func.hashtextextended("record-rules-revision-activation", 0)))
         )
         run = (await session.execute(select(DoorRangeRun).where(DoorRangeRun.id == run_id))).scalar_one()
-        settings = await session.scalar(select(RecordSettings).where(RecordSettings.id == 1).with_for_update(read=True))
+        aliases = dict(
+            (
+                await session.execute(
+                    select(RecordVersionAlias.edition, RecordVersionAlias.version_id)
+                    .where(RecordVersionAlias.name == "up_to_date")
+                    .with_for_update(read=True)
+                )
+            )
+            .tuples()
+            .all()
+        )
         # All activation writers lock the registration first, including stale
         # workers. Finishing an older attempt cannot regress the active result.
         registration = (
@@ -192,11 +202,9 @@ class PostgresRangePublicationRepository:
             raise InvalidStateError(msg)
         document = None if snapshot is None else RangeSnapshotDocument.model_validate(snapshot.document)
         current_version_matches = not DoorRangeQuery.model_validate(registration.query).follow_current_version or (
-            settings is not None
-            and document is not None
+            document is not None
             and document.effective_version_id is not None
-            and document.effective_version_id
-            == (settings.bedrock_version_id if document.query.edition == "Bedrock" else settings.current_version_id)
+            and document.effective_version_id == aliases.get(document.query.edition)
         )
         run.result = None if result is None else _RESULT.dump_python(result, mode="json")
         run.error = error

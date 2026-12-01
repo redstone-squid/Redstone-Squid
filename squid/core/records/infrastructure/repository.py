@@ -108,9 +108,9 @@ from squid.core.records.models import (
     RecordLedgerEntry,
     RecordRecomputeQueueItem,
     RecordResult,
-    RecordSettings,
     RecordTagRole,
     RecordTiedBuild,
+    RecordVersionAlias,
     RulesRevision,
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
@@ -226,41 +226,40 @@ class PostgresRecordRepository:
             await _enqueue(session, kind, RecomputeTarget.KIND, "rules_revision_activation")
         return rules_revision.id
 
+    async def version_alias_id(self, edition: Edition, name: str) -> int | None:
+        return await self._session().scalar(
+            select(RecordVersionAlias.version_id).where(
+                RecordVersionAlias.edition == edition, RecordVersionAlias.name == name
+            )
+        )
+
     async def active_current_version_id(self, edition: Edition = "Java") -> int | None:
-        """Read the shared pin."""
-        pin = RecordSettings.bedrock_version_id if edition == "Bedrock" else RecordSettings.current_version_id
-        return await self._session().scalar(select(pin).where(RecordSettings.id == 1))
+        return await self.version_alias_id(edition, "up_to_date")
 
     async def refresh_current_version(self) -> None:
-        """Follow the newest catalogued release of each edition and queue both kinds on change."""
+        """Point each edition's up-to-date alias at its newest catalogued release."""
         session = self._session()
-
-        def latest(edition: Edition):
-            return (
-                select(Version.id)
-                .where(Version.edition == edition)
-                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
-                .limit(1)
-                .scalar_subquery()
+        releases = (
+            select(Version.id, Version.edition)
+            .distinct(Version.edition)
+            .order_by(
+                Version.edition, Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc()
             )
-
-        java, bedrock = latest("Java"), latest("Bedrock")
-        changed = await session.scalar(
-            update(RecordSettings)
-            .where(
-                RecordSettings.id == 1,
-                or_(
-                    RecordSettings.current_version_id.is_distinct_from(java),
-                    RecordSettings.bedrock_version_id.is_distinct_from(bedrock),
-                ),
-            )
-            .values(current_version_id=java, bedrock_version_id=bedrock, revision=RecordSettings.revision + 1)
-            .returning(RecordSettings.id)
+            .subquery()
         )
-        if changed is None:
-            return
-        for kind in RECORD_KINDS:
-            await _enqueue(session, kind, RecomputeTarget.KIND, "current_version_changed")
+        changed = await session.scalars(
+            update(RecordVersionAlias)
+            .where(
+                RecordVersionAlias.name == "up_to_date",
+                RecordVersionAlias.edition == releases.c.edition,
+                RecordVersionAlias.version_id.is_distinct_from(releases.c.id),
+            )
+            .values(version_id=releases.c.id)
+            .returning(RecordVersionAlias.edition)
+        )
+        if changed.all():
+            for kind in RECORD_KINDS:
+                await _enqueue(session, kind, RecomputeTarget.KIND, "current_version_changed")
 
     async def input_generation(self, kind: BuildKind) -> int:
         return (
