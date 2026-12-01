@@ -132,7 +132,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   4. A band chart (chart 1), beside the table on wide screens and below it on phones. Regions carry no size, so it shows who holds which widths, not a size curve. Above about 20 regions the chart moves into a disclosure.
 - *States:* an analysis that is not exact shows its status and diagnostic with no regions. Unresolved or candidate-less regions say so in words. A width outside the bounds says so.
 - *Actions:* look up a width, open a holder, share. Staff can refresh or register.
-- *Data:* item 15, `records/ranges/door/{id}`, `…/at/{width}`, `records/lookup/door/ranges`, option sources (item 16).
+- *Data:* item 15, `records/ranges/door/{id}`, `…/at/{width}`, `records/lookup`, option sources (item 16).
 
 **P11. Tags `/tags?kind=`**
 - *Goal:* look up what a restriction, type or showcase tag means.

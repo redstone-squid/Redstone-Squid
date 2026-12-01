@@ -38,14 +38,19 @@ multiple openings the calculator currently proves *smallest*. It reports
 unsupported proofs and exceeded limits explicitly. A failed check keeps the
 last exact regional publication available, alongside the latest attempt.
 
-For a live answer, post `{"opening":[8,8,2],"criterion":"smallest"}` to
-`/v1/records/lookup/door`. The same query's edition, orientation, tags,
-criterion, and version scope identify its regional publication at
-`/v1/records/regions/door/lookup`; omit `opening` there. The live answer
-reconstructs holder history from completion dates. Posting the point query to
-`/v1/records/lookup/door/history` returns the sequence of awards Squid actually
-published at that opening. A family can have published regions before any fixed
-door or explicit lookup causes an individual catalogue record to exist.
+Both lookup endpoints take the record filters directly. For example,
+`{"opening":[8,8,2],"criterion":"smallest"}` selects the smallest door
+at an 8×8 opening two blocks deep.
+
+| POST endpoint | Query | Answer |
+| --- | --- | --- |
+| `/v1/records/lookup` | `opening` | Live standings and holder history reconstructed from completion dates |
+| `/v1/records/lookup` | `height`, optional `depth`, `minimum` and `maximum` widths | Live smallest-record width ranges |
+| `/v1/records/lookup/published` | Record filters | Latest regional attempt and last publication, or `null` if unknown |
+| `/v1/records/lookup/published` | Record filters and `opening` | Awards Squid published at that opening, oldest first, or `[]` if none |
+
+A family can have published regions before any fixed door or explicit lookup
+causes an individual catalogue record to exist.
 
 ## From a build edit to published records
 

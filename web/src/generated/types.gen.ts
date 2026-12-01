@@ -2122,6 +2122,8 @@ export type LiveDoorRecord = {
     frontier_configurations?: FrontierResolution | null;
 };
 
+export type LiveRecordLookup = DoorPointQuery | DoorRangeQuery;
+
 /**
  * MediaKind
  *
@@ -3156,6 +3158,8 @@ export type PublishedPerformance = {
  * PublishedPointStatus
  */
 export type PublishedPointStatus = 'published' | 'not_published' | 'outside_query';
+
+export type PublishedRecordLookup = DoorPointQuery | DoorRecordQuery;
 
 /**
  * QueueLinks
@@ -11128,14 +11132,14 @@ export type RecordsChangesResponses = {
 
 export type RecordsChangesResponse = RecordsChangesResponses[keyof RecordsChangesResponses];
 
-export type RecordsLookupDoorData = {
-    body: DoorPointQuery;
+export type RecordsLookupData = {
+    body: LiveRecordLookup;
     path?: never;
     query?: never;
-    url: '/v1/records/lookup/door';
+    url: '/v1/records/lookup';
 };
 
-export type RecordsLookupDoorErrors = {
+export type RecordsLookupErrors = {
     /**
      * Bad Request
      */
@@ -11154,25 +11158,25 @@ export type RecordsLookupDoorErrors = {
     503: ProblemDetail;
 };
 
-export type RecordsLookupDoorError = RecordsLookupDoorErrors[keyof RecordsLookupDoorErrors];
+export type RecordsLookupError = RecordsLookupErrors[keyof RecordsLookupErrors];
 
-export type RecordsLookupDoorResponses = {
+export type RecordsLookupResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: DoorPointResult;
+    200: DoorPointResult | DoorRangeResult;
 };
 
-export type RecordsLookupDoorResponse = RecordsLookupDoorResponses[keyof RecordsLookupDoorResponses];
+export type RecordsLookupResponse = RecordsLookupResponses[keyof RecordsLookupResponses];
 
-export type RecordsDoorPublicationHistoryData = {
-    body: DoorPointQuery;
+export type RecordsLookupPublishedData = {
+    body: PublishedRecordLookup;
     path?: never;
     query?: never;
-    url: '/v1/records/lookup/door/history';
+    url: '/v1/records/lookup/published';
 };
 
-export type RecordsDoorPublicationHistoryErrors = {
+export type RecordsLookupPublishedErrors = {
     /**
      * Bad Request
      */
@@ -11191,16 +11195,16 @@ export type RecordsDoorPublicationHistoryErrors = {
     503: ProblemDetail;
 };
 
-export type RecordsDoorPublicationHistoryError = RecordsDoorPublicationHistoryErrors[keyof RecordsDoorPublicationHistoryErrors];
+export type RecordsLookupPublishedError = RecordsLookupPublishedErrors[keyof RecordsLookupPublishedErrors];
 
-export type RecordsDoorPublicationHistoryResponses = {
+export type RecordsLookupPublishedResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<PointPublication>;
+    200: DoorRegionPublication | Array<PointPublication> | null;
 };
 
-export type RecordsDoorPublicationHistoryResponse = RecordsDoorPublicationHistoryResponses[keyof RecordsDoorPublicationHistoryResponses];
+export type RecordsLookupPublishedResponse = RecordsLookupPublishedResponses[keyof RecordsLookupPublishedResponses];
 
 export type RecordsListDoorRegionsData = {
     body?: never;
@@ -11254,80 +11258,6 @@ export type RecordsListDoorRegionsResponses = {
 };
 
 export type RecordsListDoorRegionsResponse = RecordsListDoorRegionsResponses[keyof RecordsListDoorRegionsResponses];
-
-export type RecordsGetDoorRegionsData = {
-    body: DoorRecordQuery;
-    path?: never;
-    query?: never;
-    url: '/v1/records/regions/door/lookup';
-};
-
-export type RecordsGetDoorRegionsErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsGetDoorRegionsError = RecordsGetDoorRegionsErrors[keyof RecordsGetDoorRegionsErrors];
-
-export type RecordsGetDoorRegionsResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: DoorRegionPublication | null;
-};
-
-export type RecordsGetDoorRegionsResponse = RecordsGetDoorRegionsResponses[keyof RecordsGetDoorRegionsResponses];
-
-export type RecordsLookupDoorRangesData = {
-    body: DoorRangeQuery;
-    path?: never;
-    query?: never;
-    url: '/v1/records/lookup/door/ranges';
-};
-
-export type RecordsLookupDoorRangesErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsLookupDoorRangesError = RecordsLookupDoorRangesErrors[keyof RecordsLookupDoorRangesErrors];
-
-export type RecordsLookupDoorRangesResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: DoorRangeResult;
-};
-
-export type RecordsLookupDoorRangesResponse = RecordsLookupDoorRangesResponses[keyof RecordsLookupDoorRangesResponses];
 
 export type RecordsListDoorRangesData = {
     body?: never;

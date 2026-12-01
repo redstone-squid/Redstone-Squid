@@ -85,10 +85,8 @@ def test_every_mutating_operation_accepts_an_idempotency_key() -> None:
                 continue
             # These reads accept structured queries and produce no writes to replay.
             if method == "post" and path in {
-                "/v1/records/lookup/door",
-                "/v1/records/lookup/door/ranges",
-                "/v1/records/lookup/door/history",
-                "/v1/records/regions/door/lookup",
+                "/v1/records/lookup",
+                "/v1/records/lookup/published",
             }:
                 continue
             parameters = [*path_item.get("parameters", []), *operation.get("parameters", [])]

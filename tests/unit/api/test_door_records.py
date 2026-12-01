@@ -15,6 +15,7 @@ from squid.core.records.application.door_queries import (
     DoorRecordQueryService,
     PointRecordStatus,
 )
+from squid.core.records.application.live import DoorRecordQuery
 from squid.core.records.domain import DoorCategory, RecordCriterion
 from tests.unit.api.fakes import build_app
 from tests.unit.records.application.test_live import NOW, branch, family, fixed
@@ -63,9 +64,10 @@ def test_exact_lookup_without_a_record_id_and_strict_3d_coordinates(criterion: R
     query = DoorPointQuery(opening=(5, 7, 2), criterion=criterion)
     reader.lookup.return_value = DoorPointResult.evaluate(query, None, (), NOW)
     reader.history.return_value = ()
+    reader.current.return_value = None
     app, _ = build_app(door_record_queries=reader)
     with TestClient(app) as client:
-        path = "/v1/records/lookup/door"
+        path = "/v1/records/lookup"
         body = {"opening": [5, 7, 2], "criterion": criterion.value}
         response = client.post(path, json=body)
         assert response.status_code == 200
@@ -73,6 +75,11 @@ def test_exact_lookup_without_a_record_id_and_strict_3d_coordinates(criterion: R
         assert response.json()["status"] == "no_matching_configuration"
         assert response.json()["history"] == {"periods": [], "complete": True, "frontier_periods": []}
         reader.lookup.assert_awaited_once_with(query, context=ANONYMOUS.context())
-        assert client.post(f"{path}/history", json=body).json() == []
+        assert client.post(f"{path}/published", json=body).json() == []
         reader.history.assert_awaited_once_with(query, context=ANONYMOUS.context())
         assert client.post(path, json={"opening": [5, 7, True]}).status_code == 422
+        published = client.post(f"{path}/published", json={"criterion": criterion.value})
+        assert published.status_code == 200
+        assert published.json() is None
+        reader.current.assert_awaited_once_with(DoorRecordQuery(criterion=criterion), context=ANONYMOUS.context())
+        assert client.post(f"{path}/published", json={"height": 3}).status_code == 422

@@ -7,6 +7,7 @@ from litestar import Response, Router, get, post
 from litestar.di import Provide
 from litestar.params import FromPath, FromQuery, JSONBody, PathParameter, QueryParameter
 from msgspec import Meta
+from pydantic import RootModel
 
 from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import (
@@ -324,34 +325,46 @@ async def list_holder_changes(
     )
 
 
+class LiveRecordLookup(RootModel[DoorPointQuery | DoorRangeQuery]):
+    """An opening selects point standings. A height selects a width range."""
+
+
+class PublishedRecordLookup(RootModel[DoorPointQuery | DoorRecordQuery]):
+    """An opening selects award history. Filters alone select the regional publication."""
+
+
 @post(
-    "/lookup/door",
+    "/lookup",
     status_code=200,
-    operation_id="records_lookup_door",
+    operation_id="records_lookup",
     responses=responses(400, 422, 503),
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
 )
-async def lookup_door_record(
-    data: JSONBody[DoorPointQuery], services: Services, caller: CurrentCaller
-) -> DoorPointResult:
-    """Rank approved doors at an exact width, height, and depth and reconstruct their dated holder history."""
-    return await services.door_record_queries.lookup(data, context=caller.context())
+async def lookup_record(
+    data: JSONBody[LiveRecordLookup], services: Services, caller: CurrentCaller
+) -> DoorPointResult | DoorRangeResult:
+    """Calculate live door records. Supply an opening for one record or a height and optional width bounds for a range."""
+    if isinstance(data.root, DoorPointQuery):
+        return await services.door_record_queries.lookup(data.root, context=caller.context())
+    return await services.range_publication.lookup(data.root, context=caller.context())
 
 
 @post(
-    "/lookup/door/history",
+    "/lookup/published",
     status_code=200,
-    operation_id="records_door_publication_history",
+    operation_id="records_lookup_published",
     responses=responses(400, 422, 503),
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
 )
-async def door_publication_history(
-    data: JSONBody[DoorPointQuery], services: Services, caller: CurrentCaller
-) -> tuple[PointPublication, ...]:
-    """Read changes in published regional results at an opening, oldest first. An empty list means no publications."""
-    return await services.door_record_queries.history(data, context=caller.context())
+async def lookup_published_record(
+    data: JSONBody[PublishedRecordLookup], services: Services, caller: CurrentCaller
+) -> DoorRegionPublication | tuple[PointPublication, ...] | None:
+    """Read the regional publication, or supply an opening for its published award history, oldest first."""
+    if isinstance(data.root, DoorPointQuery):
+        return await services.door_record_queries.history(data.root, context=caller.context())
+    return await services.door_record_queries.current(data.root, context=caller.context())
 
 
 @get(
@@ -374,41 +387,6 @@ async def list_door_regions(
         selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size, context=caller.context()
     )
     return Page[DoorRegionPublication].from_domain(page)
-
-
-@post(
-    "/regions/door/lookup",
-    status_code=200,
-    operation_id="records_get_door_regions",
-    responses=responses(400, 422, 503),
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def get_door_regions(
-    data: JSONBody[DoorRecordQuery], services: Services, caller: CurrentCaller
-) -> DoorRegionPublication | None:
-    """Read the regional publication for an exact category and criterion. Null means none has been computed."""
-    return await services.door_record_queries.current(data, context=caller.context())
-
-
-@post(
-    "/lookup/door/ranges",
-    status_code=200,
-    responses=responses(400, 422, 503),
-    operation_id="records_lookup_door_ranges",
-    dependencies={"publications": Provide(get_range_publication, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def lookup_door_ranges(
-    data: JSONBody[DoorRangeQuery], publications: RangePublications, caller: CurrentCaller
-) -> DoorRangeResult:
-    """Find smallest-record width ranges at fixed height and depth.
-
-    Results are live and never published. Unsupported inputs, exhausted limits,
-    and timeouts return an analysis status with no awarded ranges.
-    """
-    return await publications.lookup(data, context=caller.context())
 
 
 @get(
@@ -649,11 +627,9 @@ router = Router(
         list_records,
         list_record_categories,
         list_holder_changes,
-        lookup_door_record,
-        door_publication_history,
+        lookup_record,
+        lookup_published_record,
         list_door_regions,
-        get_door_regions,
-        lookup_door_ranges,
         list_door_ranges,
         get_door_ranges,
         register_door_ranges,

@@ -18,7 +18,7 @@ from squid.api.v1.records import (
     list_holder_changes,
     list_record_categories,
     list_records,
-    lookup_door_ranges,
+    lookup_record,
 )
 from squid.api.v1.schemas.builds import door_opening_filter
 from squid.core.builds.application import PublicBuildDimensions, PublicBuildPreview, PublicBuildSummary, PublicBuildTag
@@ -430,15 +430,16 @@ async def test_range_lookup_serializes_live_analysis_and_validates_dimensions(st
         (),
         labels=RangeLabels(restrictions=(RangeTag(7, "Width", "width", "at_most", "4"),), version="Java 1.21.5"),
     )
+    services = build_services(range_publication=publications)
     handler = post(
-        "/records/lookup/door/ranges",
+        "/records/lookup",
         status_code=200,
-        dependencies={"publications": Provide(lambda: publications, sync_to_thread=False)},
-    )(lookup_door_ranges.fn)
+        dependencies={"services": Provide(lambda: services, sync_to_thread=False)},
+    )(lookup_record.fn)
     app = Litestar([handler], dependencies=_DEPENDENCIES)
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
-        response = await client.post("/records/lookup/door/ranges", json={"height": 3})
+        response = await client.post("/records/lookup", json={"height": 3})
         assert response.status_code == 200
         body = response.json()
         assert body["query"]["axis"] == "width"
@@ -457,6 +458,7 @@ async def test_range_lookup_serializes_live_analysis_and_validates_dimensions(st
         publications.lookup.assert_awaited_once_with(query, context=ANONYMOUS.context())
         publications.lookup.reset_mock()
         for invalid in (
+            {"height": 3, "opening": [1, 3, 1]},
             {"height": 0},
             {"height": True},
             {"height": 1.5},
@@ -468,7 +470,7 @@ async def test_range_lookup_serializes_live_analysis_and_validates_dimensions(st
             {"height": 3, "criterion": "fastest"},
             {"height": 3, "unexpected": True},
         ):
-            response = await client.post("/records/lookup/door/ranges", json=invalid)
+            response = await client.post("/records/lookup", json=invalid)
             assert response.status_code == 400, invalid
         publications.lookup.assert_not_called()
     schemas = app.openapi_schema.to_schema()["components"]["schemas"]

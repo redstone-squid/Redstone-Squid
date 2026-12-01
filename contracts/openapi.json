@@ -20285,19 +20285,19 @@
         }
       }
     },
-    "/v1/records/lookup/door": {
+    "/v1/records/lookup": {
       "post": {
         "tags": [
           "records"
         ],
-        "summary": "LookupDoorRecord",
-        "description": "Rank approved doors at an exact width, height, and depth and reconstruct their dated holder history.",
-        "operationId": "records_lookup_door",
+        "summary": "LookupRecord",
+        "description": "Calculate live door records. Supply an opening for one record or a height and optional width bounds for a range.",
+        "operationId": "records_lookup",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DoorPointQuery"
+                "$ref": "#/components/schemas/LiveRecordLookup"
               }
             }
           },
@@ -20314,7 +20314,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DoorPointResult"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DoorPointResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DoorRangeResult"
+                    }
+                  ]
                 }
               }
             }
@@ -20389,19 +20396,19 @@
         }
       }
     },
-    "/v1/records/lookup/door/history": {
+    "/v1/records/lookup/published": {
       "post": {
         "tags": [
           "records"
         ],
-        "summary": "DoorPublicationHistory",
-        "description": "Read changes in published regional results at an opening, oldest first. An empty list means no publications.",
-        "operationId": "records_door_publication_history",
+        "summary": "LookupPublishedRecord",
+        "description": "Read the regional publication, or supply an opening for its published award history, oldest first.",
+        "operationId": "records_lookup_published",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DoorPointQuery"
+                "$ref": "#/components/schemas/PublishedRecordLookup"
               }
             }
           },
@@ -20418,10 +20425,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PointPublication"
-                  },
-                  "type": "array"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DoorRegionPublication"
+                    },
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/PointPublication"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -20655,221 +20672,6 @@
           },
           "304": {
             "description": "The cached page is current.",
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [
-          {}
-        ],
-        "x-squid-cli": {
-          "classification": "transport-only"
-        }
-      }
-    },
-    "/v1/records/regions/door/lookup": {
-      "post": {
-        "tags": [
-          "records"
-        ],
-        "summary": "GetDoorRegions",
-        "description": "Read the regional publication for an exact category and criterion. Null means none has been computed.",
-        "operationId": "records_get_door_regions",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DoorRecordQuery"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/DoorRegionPublication"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [
-          {}
-        ],
-        "x-squid-cli": {
-          "classification": "transport-only"
-        }
-      }
-    },
-    "/v1/records/lookup/door/ranges": {
-      "post": {
-        "tags": [
-          "records"
-        ],
-        "summary": "LookupDoorRanges",
-        "description": "Find smallest-record width ranges at fixed height and depth.\n\nResults are live and never published. Unsupported inputs, exhausted limits,\nand timeouts return an analysis status with no awarded ranges.",
-        "operationId": "records_lookup_door_ranges",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DoorRangeQuery"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DoorRangeResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
             "headers": {
               "Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -41348,7 +41150,8 @@
         "required": [
           "opening"
         ],
-        "title": "DoorPointQuery"
+        "title": "DoorPointQuery",
+        "additionalProperties": false
       },
       "DoorPointResult": {
         "properties": {
@@ -41519,7 +41322,8 @@
         "required": [
           "height"
         ],
-        "title": "DoorRangeQuery"
+        "title": "DoorRangeQuery",
+        "additionalProperties": false
       },
       "DoorRangeReference": {
         "properties": {
@@ -41688,7 +41492,8 @@
         },
         "type": "object",
         "required": [],
-        "title": "DoorRecordQuery"
+        "title": "DoorRecordQuery",
+        "additionalProperties": false
       },
       "DoorRegionAttempt": {
         "properties": {
@@ -45005,6 +44810,16 @@
           "version_id"
         ],
         "title": "LiveDoorRecord"
+      },
+      "LiveRecordLookup": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DoorPointQuery"
+          },
+          {
+            "$ref": "#/components/schemas/DoorRangeQuery"
+          }
+        ]
       },
       "MediaKind": {
         "type": "string",
@@ -48922,6 +48737,16 @@
           "outside_query"
         ],
         "title": "PublishedPointStatus"
+      },
+      "PublishedRecordLookup": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DoorPointQuery"
+          },
+          {
+            "$ref": "#/components/schemas/DoorRecordQuery"
+          }
+        ]
       },
       "QueueLinks": {
         "properties": {
