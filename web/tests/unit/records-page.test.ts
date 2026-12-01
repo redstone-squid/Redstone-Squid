@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
 import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
+import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import {
   ANY_DOOR_SIZE,
@@ -200,6 +201,25 @@ describe("records page", () => {
       url,
       state: readRecordsState(url.searchParams),
       listing: listing([]),
+      pagination: {},
+    });
+
+    expect(screen.getByRole("link", { name: versionScopeLabel("up_to_date") })).toHaveAttribute(
+      "href",
+      `/records?${threeByThree}&tag=flush&scope=up_to_date`,
+    );
+    expect(
+      screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }) }),
+    ).toHaveAttribute("href", `/records?${threeByThree}`);
+    expect(screen.getByText(m.recordsNoMatch())).toBeVisible();
+    expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
+      "href",
+      "/records",
+    );
+  });
+
+  it("links a recent change to its record and shows the previous measurement", () => {
+    render(RecentHolderChanges, {
       changes: [
         {
           record_id: 7,
@@ -219,16 +239,7 @@ describe("records page", () => {
           previous_holders: [],
         },
       ],
-      pagination: {},
     });
-
-    expect(screen.getByRole("link", { name: versionScopeLabel("up_to_date") })).toHaveAttribute(
-      "href",
-      `/records?${threeByThree}&tag=flush&scope=up_to_date`,
-    );
-    expect(
-      screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }) }),
-    ).toHaveAttribute("href", `/records?${threeByThree}`);
     const recent = screen.getByRole("list", { name: m.recordsRecentChanges() });
     expect(within(recent).getByRole("link", { name: "Fastest 3×3 door" })).toHaveAttribute(
       "href",
@@ -238,11 +249,6 @@ describe("records page", () => {
       within(recent).getByText(m.recordsChangeValue({ value: "8 gt", previous: "10 gt" })),
     ).toBeVisible();
     expect(within(recent).getByText(m.recordsChangeReplacing())).toBeVisible();
-    expect(screen.getByText(m.recordsNoMatch())).toBeVisible();
-    expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
-      "href",
-      "/records",
-    );
   });
 
   it("shows a size outside the common picks as current and opens the panel on it", () => {
@@ -305,7 +311,6 @@ describe("records page", () => {
       url,
       state: readRecordsState(url.searchParams),
       listing: { ...page, choices: { ...page.choices, criteria: { smallest: 3, fastest: 2 } } },
-      changes: [],
       pagination: {},
     });
 
@@ -343,7 +348,6 @@ describe("records page", () => {
       url,
       state: readRecordsState(url.searchParams),
       listing: { ...listing([]), choices: { kinds: {}, criteria: {}, door_sizes: [], tags: [] } },
-      changes: [],
       pagination: {},
     });
 
