@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 import anyio
 
 from squid.core.actors import ActingContext, application_operation
-from squid.core.errors import InvalidStateError
 from squid.core.records.application.door_categories import door_category_lookup
 from squid.core.records.application.frontier import compute_frontier_record
 from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
@@ -46,12 +45,11 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
-from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
+from squid.core.records.domain.rules import record_criteria, timing_methods
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 from squid.core.worker_context import worker_execution, worker_scope
-from squid_i18n import md_tr
 
 _BATCH_SIZE = 200
 """How many queued items of one kind a worker claims and publishes together."""
@@ -239,7 +237,7 @@ class RecordComputationService:
         families = tuple(source for source in sources if source.parameterization is not None)
         evaluation: LiveDoorRecord | None = None
         records: list[ComputedRecordResult] = []
-        for criterion in _record_criteria(kind):
+        for criterion in record_criteria(kind):
             evidence = None
             query = door_category_lookup(category.identity, criterion=criterion, version_id=version_id)
             if query is not None:
@@ -265,7 +263,7 @@ class RecordComputationService:
                 if not category.dimensions or (kind is BuildKind.DOOR and evidence is None):
                     continue
                 record = compute_frontier_record(
-                    category, scope, version_id, self._formatter, evidence, _timing_methods(kind)
+                    category, scope, version_id, self._formatter, evidence, timing_methods(kind)
                 )
                 if record.resolution or include_empty:
                     records.append(record)
@@ -273,7 +271,7 @@ class RecordComputationService:
             resolution = (
                 evaluation.resolution
                 if query is not None and evaluation is not None
-                else resolve_record(criterion, category.candidates, _timing_methods(kind))
+                else resolve_record(criterion, category.candidates, timing_methods(kind))
             )
             if not resolution and not include_empty:
                 continue
@@ -281,7 +279,7 @@ class RecordComputationService:
                 chronology = DoorHolderHistory.reconstruct(evidence.evaluation)
                 history, history_complete = chronology.periods, chronology.complete
             else:
-                history = reconstruct_history(criterion, _timing_methods(kind), category.candidates)
+                history = reconstruct_history(criterion, timing_methods(kind), category.candidates)
                 history_complete = all(candidate.completion_at is not None for candidate in category.candidates)
             records.append(
                 ComputedRecordResult(
@@ -382,34 +380,5 @@ class RecordComputationService:
         """Format a record name for each criterion in this category."""
         return {
             criterion: self._formatter.format_record(criterion, category.category_text)
-            for criterion in _record_criteria(category.identity.kind)
+            for criterion in record_criteria(category.identity.kind)
         }
-
-
-def _timing_methods(kind: BuildKind) -> tuple[str, ...]:
-    if kind is BuildKind.DOOR:
-        return tuple(DOOR_TIMING_METHODS)
-    if kind is BuildKind.EXTENDER:
-        return tuple(EXTENDER_TIMING_METHODS)
-    kind_name = kind.value
-    raise InvalidStateError(
-        md_tr(
-            t"records-fastest-records-unsupported = Fastest records are not supported for {kind_name}.",
-        )
-    )
-
-
-def _record_criteria(kind: BuildKind) -> tuple[RecordCriterion, ...]:
-    shared = (
-        RecordCriterion.FASTEST,
-        RecordCriterion.SMALLEST,
-        RecordCriterion.FASTEST_SMALLEST,
-        RecordCriterion.SMALLEST_FASTEST,
-        RecordCriterion.FRONTIER,
-    )
-    if kind is BuildKind.DOOR:
-        return (RecordCriterion.FIRST, *shared)
-    if kind is BuildKind.EXTENDER:
-        return shared
-    kind_name = kind.value
-    raise InvalidStateError(md_tr(t"records-records-not-supported = Records are not supported for {kind_name}."))

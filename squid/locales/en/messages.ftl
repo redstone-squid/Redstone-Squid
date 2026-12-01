@@ -1407,28 +1407,28 @@ bot-submission-submit-the-whole-build-e-g-x-x = Build dimensions as width x heig
 # squid/bot/submission/ui/opening.py:105
 bot-submission-ui-opening-cannot-edit-this-build = Cannot edit this build
 
-# squid/bot/submission/ui/build_edit.py:495
+# squid/bot/submission/ui/build_edit.py:491
 bot-submission-ui-views-apply-changes = Apply changes
 
-# squid/bot/submission/ui/build_edit.py:500
+# squid/bot/submission/ui/build_edit.py:496
 bot-submission-ui-views-back = Back
 
-# squid/bot/submission/ui/build_edit.py:531
+# squid/bot/submission/ui/build_edit.py:527
 bot-submission-ui-views-cancel = Cancel
 
-# squid/bot/submission/ui/build_edit.py:394
+# squid/bot/submission/ui/build_edit.py:390
 bot-submission-ui-views-edit-build = Edit build
 
-# squid/bot/submission/ui/build_edit.py:361
+# squid/bot/submission/ui/build_edit.py:357
 bot-submission-ui-views-loading-build = Loading build.
 
-# squid/bot/submission/ui/build_edit.py:598
+# squid/bot/submission/ui/build_edit.py:594
 bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.
 
-# squid/bot/submission/ui/build_edit.py:527
+# squid/bot/submission/ui/build_edit.py:523
 bot-submission-ui-views-reload-latest = Reload latest
 
-# squid/bot/submission/ui/build_edit.py:506
+# squid/bot/submission/ui/build_edit.py:502
 bot-submission-ui-views-review-changes = Review changes
 
 # squid/bot/tags_view.py:281
@@ -1840,7 +1840,7 @@ build-browser-edit-search = Edit search
 # squid/bot/submission/ui/category_change.py:73
 build-category-choose = Choose the new category
 
-# squid/bot/submission/ui/category_change.py:219
+# squid/bot/submission/ui/category_change.py:217
 build-category-closing-ticks = Closing (game ticks)
 
 # squid/bot/submission/ui/category_change.py:115
@@ -1855,7 +1855,7 @@ build-category-current = Current category: { $current }
 # squid/bot/submission/ui/category_change.py:84
 build-category-destination = New category: { $destination }
 
-# squid/bot/submission/ui/category_change.py:233
+# squid/bot/submission/ui/category_change.py:231
 build-category-door-timings = Door timings
 
 # squid/bot/submission/ui/category_change.py:102
@@ -1864,34 +1864,34 @@ build-category-edit-details = Edit new details
 # squid/bot/submission/ui/category_change.py:108
 build-category-edit-timings = Edit door timings
 
-# squid/bot/submission/ui/category_change.py:188
+# squid/bot/submission/ui/category_change.py:186
 build-category-extension-ticks = Extension (game ticks)
 
 # squid/bot/submission/ui/category_change.py:49
 build-category-heading = Change category for build #{ $build_id }
 
-# squid/bot/submission/ui/category_change.py:246
+# squid/bot/submission/ui/category_change.py:244
 build-category-history = Change build category
 
-# squid/bot/submission/ui/category_change.py:207
+# squid/bot/submission/ui/category_change.py:205
 build-category-new-details = New category details
 
-# squid/bot/submission/ui/category_change.py:218
+# squid/bot/submission/ui/category_change.py:216
 build-category-opening-ticks = Opening (game ticks)
 
 # squid/bot/submission/ui/category_change.py:92
 build-category-preserved = The build ID, credits, links, overall dimensions, and tags carry over. Facts specific to the old category stay in edit history.
 
-# squid/bot/submission/ui/category_change.py:193
+# squid/bot/submission/ui/category_change.py:191
 build-category-retraction-ticks = Retraction (game ticks)
 
 # squid/bot/submission/ui/category_change.py:43
 build-category-saved = Build category changed.
 
-# squid/bot/submission/ui/category_change.py:221
+# squid/bot/submission/ui/category_change.py:219
 build-category-visible-closing-ticks = Visible closing (game ticks)
 
-# squid/bot/submission/ui/category_change.py:220
+# squid/bot/submission/ui/category_change.py:218
 build-category-visible-opening-ticks = Visible opening (game ticks)
 
 # squid/bot/submission/cog.py:441
@@ -1981,28 +1981,28 @@ build-edit-form-world-downloads = World download links
 # squid/bot/submission/ui/build_edit.py:194
 build-edit-history-fields = Edit build fields
 
-# squid/bot/submission/ui/build_edit.py:623
+# squid/bot/submission/ui/build_edit.py:619
 build-edit-history-save = Save build changes
 
 # squid/bot/submission/ui/build_edit.py:229
 build-edit-history-unlisted = Remove names not in the catalogue
 
-# squid/bot/submission/ui/build_edit.py:575
+# squid/bot/submission/ui/build_edit.py:571
 build-edit-pattern-edition = This pattern does not apply to the selected Minecraft edition.
 
-# squid/bot/submission/ui/build_edit.py:637
+# squid/bot/submission/ui/build_edit.py:633
 build-edit-review-queued = Submitted for review as vote #{ $vote_id }.
 
-# squid/bot/submission/ui/build_edit.py:559
+# squid/bot/submission/ui/build_edit.py:555
 build-edit-search-destination = Add a pattern to build #{ $build_id }
 
-# squid/bot/submission/ui/build_edit.py:516
+# squid/bot/submission/ui/build_edit.py:512
 build-edit-search-patterns = Search patterns
 
-# squid/bot/submission/ui/build_edit.py:568
+# squid/bot/submission/ui/build_edit.py:564
 build-edit-search-unavailable = Return to the editor before adding a pattern.
 
-# squid/bot/submission/ui/build_edit.py:493
+# squid/bot/submission/ui/build_edit.py:489
 build-edit-submit-for-review = Submit for review
 
 # squid/bot/posts/vote_renderer.py:110
@@ -2014,43 +2014,43 @@ build-editor-build-deleted = That build no longer exists.
 # squid/bot/submission/ui/build_edit.py:62
 build-editor-category-changed = This build's category changed. Open a new editor.
 
-# squid/bot/submission/ui/build_edit.py:377
+# squid/bot/submission/ui/build_edit.py:373
 build-editor-concurrent-change = This build changed while you were editing. Reload the latest version; your staged changes will be discarded.
 
 # squid/bot/submission/ui/opening.py:106
 build-editor-edit-access-required = Only the build's submitter or a trusted staff member can edit it.
 
-# squid/bot/submission/ui/build_edit.py:680
+# squid/bot/submission/ui/build_edit.py:676
 build-editor-edit-access-required-views = Only the build's submitter or a trusted staff member can edit it.
 
-# squid/bot/submission/ui/build_edit.py:392
+# squid/bot/submission/ui/build_edit.py:388
 build-editor-edit-tags = Edit tags
 
-# squid/bot/submission/ui/build_edit.py:358
+# squid/bot/submission/ui/build_edit.py:354
 build-editor-expired = This editor expired. Unsaved changes were discarded.
 
-# squid/bot/submission/ui/build_edit.py:434
+# squid/bot/submission/ui/build_edit.py:430
 build-editor-open-new-editor = Open new editor
 
-# squid/bot/submission/ui/build_edit.py:369
+# squid/bot/submission/ui/build_edit.py:365
 build-editor-reloaded-discarded-changes = Fresh editor loaded. Unsaved changes from the previous editor were discarded.
 
-# squid/bot/submission/ui/build_edit.py:410
+# squid/bot/submission/ui/build_edit.py:406
 build-editor-remove-unlisted = Remove names not in the catalogue…
 
-# squid/bot/submission/ui/build_edit.py:480
+# squid/bot/submission/ui/build_edit.py:476
 build-editor-removed-unlisted = Removed: { $names }
 
-# squid/bot/submission/ui/build_edit.py:385
+# squid/bot/submission/ui/build_edit.py:381
 build-editor-review-hint = Review the changed values below, then apply them.
 
-# squid/bot/submission/ui/build_edit.py:387
+# squid/bot/submission/ui/build_edit.py:383
 build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet.
 
-# squid/bot/submission/ui/build_edit.py:186, squid/bot/submission/ui/build_edit.py:258, squid/bot/submission/ui/expandable_size.py:274, squid/bot/submission/ui/expandable_size.py:300, squid/bot/submission/ui/expandable_size.py:334
+# squid/bot/submission/ui/build_edit.py:186, squid/bot/submission/ui/build_edit.py:254, squid/bot/submission/ui/expandable_size.py:274, squid/bot/submission/ui/expandable_size.py:300, squid/bot/submission/ui/expandable_size.py:334
 build-editor-stale-form = These answers changed while the form was open. Open it again.
 
-# squid/bot/submission/ui/build_edit.py:456
+# squid/bot/submission/ui/build_edit.py:452
 build-editor-unlisted = Not in the catalogue: { $names }
 
 # squid/bot/catalogue/browse.py:738, squid/bot/catalogue/browse.py:910
@@ -2134,7 +2134,7 @@ builds-attribute-immutable = Attribute `{ $name }` is immutable!
 # squid/core/builds/errors.py:12
 builds-build-data-invalid = The build data is invalid.
 
-# squid/core/builds/models.py:250
+# squid/core/builds/models.py:251
 builds-build-instantiated-directly = Build cannot be instantiated directly; construct a category subclass or a BuildInput.
 
 # squid/core/builds/errors.py:35
@@ -3620,7 +3620,7 @@ draft-editor-choose = Choose…
 # squid/bot/submission/ui/drafts.py:833
 draft-editor-choose-file = Choose a file to manage…
 
-# squid/bot/submission/ui/build_edit.py:702, squid/bot/submission/ui/expandable_size.py:244, squid/bot/submission/ui/sections.py:385
+# squid/bot/submission/ui/build_edit.py:698, squid/bot/submission/ui/expandable_size.py:244, squid/bot/submission/ui/sections.py:385
 draft-editor-done = Done
 
 # squid/bot/submission/ui/sections.py:91
@@ -3749,7 +3749,7 @@ draft-editor-picker-other-pages = Choices on other pages are kept.
 # squid/bot/submission/ui/sections.py:247
 draft-editor-picker-required = **{ $label }** · Required
 
-# squid/bot/submission/ui/build_edit.py:522, squid/bot/submission/ui/drafts.py:687
+# squid/bot/submission/ui/build_edit.py:518, squid/bot/submission/ui/drafts.py:687
 draft-editor-preview = Preview
 
 # squid/bot/submission/ui/drafts.py:1074, squid/bot/submission/ui/drafts.py:1076
@@ -4094,7 +4094,7 @@ expandable-size-branches = Branches
 # squid/bot/submission/ui/expandable_size.py:128
 expandable-size-clear = Clear expandable size
 
-# squid/bot/submission/ui/category_change.py:150, squid/bot/submission/ui/expandable_size.py:28
+# squid/bot/submission/ui/category_change.py:148, squid/bot/submission/ui/expandable_size.py:28
 expandable-size-depth = Opening depth
 
 # squid/bot/submission/ui/expandable_size.py:218, squid/bot/submission/ui/expandable_size.py:322
@@ -4121,10 +4121,10 @@ expandable-size-form = Expandable size
 # squid/bot/submission/ui/expandable_size.py:317
 expandable-size-fragment-too-long = This item is too long for a Discord input. Use the build API to edit it.
 
-# squid/bot/submission/ui/category_change.py:149, squid/bot/submission/ui/expandable_size.py:27
+# squid/bot/submission/ui/category_change.py:147, squid/bot/submission/ui/expandable_size.py:27
 expandable-size-height = Opening height
 
-# squid/bot/submission/ui/build_edit.py:264
+# squid/bot/submission/ui/build_edit.py:260
 expandable-size-history = Edit expandable size
 
 # squid/bot/submission/ui/expandable_size.py:227
@@ -4181,7 +4181,7 @@ expandable-size-unknown = Unknown
 # squid/bot/submission/ui/expandable_size.py:46
 expandable-size-unset = Expandable size: Not set
 
-# squid/bot/submission/ui/category_change.py:148, squid/bot/submission/ui/expandable_size.py:26
+# squid/bot/submission/ui/category_change.py:146, squid/bot/submission/ui/expandable_size.py:26
 expandable-size-width = Opening width
 
 # squid/bot/give_redstoner_cog.py:240
@@ -5833,7 +5833,7 @@ records-exact-heading = Category without a record
 # squid/bot/catalogue/records.py:376
 records-extender-patterns = Enter either pattern IDs or extender type names.
 
-# squid/core/records/application/release_history.py:211, squid/core/records/application/services.py:703
+# squid/core/records/domain/rules.py:22
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
 # squid/core/records/domain/models.py:164
@@ -5929,7 +5929,7 @@ records-recompute-queued = Queued the record for recomputation.
 # squid/core/records/errors.py:11
 records-record-not-found-title = Record not found
 
-# squid/core/records/application/release_history.py:230, squid/core/records/application/services.py:722
+# squid/core/records/domain/rules.py:42
 records-records-not-supported = Records are not supported for { $kind_name }.
 
 # squid/bot/catalogue/records.py:424
@@ -6611,7 +6611,7 @@ submissions-application-forms-door = Door
 # squid/core/submissions/application/forms.py:562
 submissions-application-forms-door-geometry = Opening size and door type
 
-# squid/bot/submission/ui/category_change.py:141, squid/core/submissions/application/forms.py:587
+# squid/bot/submission/ui/category_change.py:139, squid/core/submissions/application/forms.py:587
 submissions-application-forms-door-orientation = Door type
 
 # squid/core/submissions/application/forms.py:528
@@ -6623,7 +6623,7 @@ submissions-application-forms-extender = Extender
 # squid/core/submissions/application/forms.py:636
 submissions-application-forms-extender-movement = Extender size and direction
 
-# squid/bot/submission/ui/category_change.py:183, squid/core/submissions/application/forms.py:661
+# squid/bot/submission/ui/category_change.py:181, squid/core/submissions/application/forms.py:661
 submissions-application-forms-extension-length = Extension length
 
 # squid/core/submissions/application/forms.py:674
@@ -6641,7 +6641,7 @@ submissions-application-forms-known-restrictions = Restrictions
 # squid/core/submissions/application/forms.py:746
 submissions-application-forms-mechanism-patterns = Patterns
 
-# squid/bot/submission/ui/category_change.py:174, squid/core/submissions/application/forms.py:640
+# squid/bot/submission/ui/category_change.py:172, squid/core/submissions/application/forms.py:640
 submissions-application-forms-movement-orientation = Direction
 
 # squid/core/submissions/application/forms.py:552

@@ -4708,7 +4708,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:495"
+      "squid/bot/submission/ui/build_edit.py:491"
     ]
   },
   "bot-submission-ui-views-back": {
@@ -4717,7 +4717,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:500"
+      "squid/bot/submission/ui/build_edit.py:496"
     ]
   },
   "bot-submission-ui-views-cancel": {
@@ -4726,7 +4726,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:531"
+      "squid/bot/submission/ui/build_edit.py:527"
     ]
   },
   "bot-submission-ui-views-edit-build": {
@@ -4735,7 +4735,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:394"
+      "squid/bot/submission/ui/build_edit.py:390"
     ]
   },
   "bot-submission-ui-views-loading-build": {
@@ -4744,7 +4744,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:361"
+      "squid/bot/submission/ui/build_edit.py:357"
     ]
   },
   "bot-submission-ui-views-no-changes-to-review-yet": {
@@ -4753,7 +4753,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:598"
+      "squid/bot/submission/ui/build_edit.py:594"
     ]
   },
   "bot-submission-ui-views-reload-latest": {
@@ -4762,7 +4762,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:527"
+      "squid/bot/submission/ui/build_edit.py:523"
     ]
   },
   "bot-submission-ui-views-review-changes": {
@@ -4771,7 +4771,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:506"
+      "squid/bot/submission/ui/build_edit.py:502"
     ]
   },
   "bot-tags-view-add-restriction-alias": {
@@ -6079,7 +6079,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:219"
+      "squid/bot/submission/ui/category_change.py:217"
     ]
   },
   "build-category-confirm": {
@@ -6136,7 +6136,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:233"
+      "squid/bot/submission/ui/category_change.py:231"
     ]
   },
   "build-category-edit-details": {
@@ -6163,7 +6163,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:188"
+      "squid/bot/submission/ui/category_change.py:186"
     ]
   },
   "build-category-heading": {
@@ -6187,7 +6187,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:246"
+      "squid/bot/submission/ui/category_change.py:244"
     ]
   },
   "build-category-new-details": {
@@ -6196,7 +6196,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:207"
+      "squid/bot/submission/ui/category_change.py:205"
     ]
   },
   "build-category-opening-ticks": {
@@ -6205,7 +6205,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:218"
+      "squid/bot/submission/ui/category_change.py:216"
     ]
   },
   "build-category-preserved": {
@@ -6223,7 +6223,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:193"
+      "squid/bot/submission/ui/category_change.py:191"
     ]
   },
   "build-category-saved": {
@@ -6241,7 +6241,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:221"
+      "squid/bot/submission/ui/category_change.py:219"
     ]
   },
   "build-category-visible-opening-ticks": {
@@ -6250,7 +6250,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:220"
+      "squid/bot/submission/ui/category_change.py:218"
     ]
   },
   "build-compatibility-fails": {
@@ -6550,7 +6550,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:623"
+      "squid/bot/submission/ui/build_edit.py:619"
     ]
   },
   "build-edit-history-unlisted": {
@@ -6568,7 +6568,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:575"
+      "squid/bot/submission/ui/build_edit.py:571"
     ]
   },
   "build-edit-review-queued": {
@@ -6583,7 +6583,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:637"
+      "squid/bot/submission/ui/build_edit.py:633"
     ]
   },
   "build-edit-search-destination": {
@@ -6598,7 +6598,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:559"
+      "squid/bot/submission/ui/build_edit.py:555"
     ]
   },
   "build-edit-search-patterns": {
@@ -6607,7 +6607,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:516"
+      "squid/bot/submission/ui/build_edit.py:512"
     ]
   },
   "build-edit-search-unavailable": {
@@ -6616,7 +6616,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:568"
+      "squid/bot/submission/ui/build_edit.py:564"
     ]
   },
   "build-edit-submit-for-review": {
@@ -6625,7 +6625,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:493"
+      "squid/bot/submission/ui/build_edit.py:489"
     ]
   },
   "build-edit-vote-title": {
@@ -6661,7 +6661,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:377"
+      "squid/bot/submission/ui/build_edit.py:373"
     ]
   },
   "build-editor-edit-access-required": {
@@ -6679,7 +6679,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:680"
+      "squid/bot/submission/ui/build_edit.py:676"
     ]
   },
   "build-editor-edit-tags": {
@@ -6688,7 +6688,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:392"
+      "squid/bot/submission/ui/build_edit.py:388"
     ]
   },
   "build-editor-expired": {
@@ -6697,7 +6697,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:358"
+      "squid/bot/submission/ui/build_edit.py:354"
     ]
   },
   "build-editor-open-new-editor": {
@@ -6706,7 +6706,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:434"
+      "squid/bot/submission/ui/build_edit.py:430"
     ]
   },
   "build-editor-reloaded-discarded-changes": {
@@ -6715,7 +6715,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:369"
+      "squid/bot/submission/ui/build_edit.py:365"
     ]
   },
   "build-editor-remove-unlisted": {
@@ -6724,7 +6724,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:410"
+      "squid/bot/submission/ui/build_edit.py:406"
     ]
   },
   "build-editor-removed-unlisted": {
@@ -6739,7 +6739,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:480"
+      "squid/bot/submission/ui/build_edit.py:476"
     ]
   },
   "build-editor-review-hint": {
@@ -6748,7 +6748,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:385"
+      "squid/bot/submission/ui/build_edit.py:381"
     ]
   },
   "build-editor-staging-hint": {
@@ -6757,7 +6757,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:387"
+      "squid/bot/submission/ui/build_edit.py:383"
     ]
   },
   "build-editor-stale-form": {
@@ -6767,7 +6767,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/build_edit.py:186",
-      "squid/bot/submission/ui/build_edit.py:258",
+      "squid/bot/submission/ui/build_edit.py:254",
       "squid/bot/submission/ui/expandable_size.py:274",
       "squid/bot/submission/ui/expandable_size.py:300",
       "squid/bot/submission/ui/expandable_size.py:334"
@@ -6785,7 +6785,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:456"
+      "squid/bot/submission/ui/build_edit.py:452"
     ]
   },
   "build-id-not-visible": {
@@ -7060,7 +7060,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/models.py:250"
+      "squid/core/builds/models.py:251"
     ]
   },
   "builds-check-id-action": {
@@ -11832,7 +11832,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:702",
+      "squid/bot/submission/ui/build_edit.py:698",
       "squid/bot/submission/ui/expandable_size.py:244",
       "squid/bot/submission/ui/sections.py:385"
     ]
@@ -12238,7 +12238,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:522",
+      "squid/bot/submission/ui/build_edit.py:518",
       "squid/bot/submission/ui/drafts.py:687"
     ]
   },
@@ -13380,7 +13380,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:150",
+      "squid/bot/submission/ui/category_change.py:148",
       "squid/bot/submission/ui/expandable_size.py:28"
     ]
   },
@@ -13484,7 +13484,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:149",
+      "squid/bot/submission/ui/category_change.py:147",
       "squid/bot/submission/ui/expandable_size.py:27"
     ]
   },
@@ -13494,7 +13494,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:264"
+      "squid/bot/submission/ui/build_edit.py:260"
     ]
   },
   "expandable-size-item-count": {
@@ -13730,7 +13730,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:148",
+      "squid/bot/submission/ui/category_change.py:146",
       "squid/bot/submission/ui/expandable_size.py:26"
     ]
   },
@@ -19129,8 +19129,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/release_history.py:211",
-      "squid/core/records/application/services.py:703"
+      "squid/core/records/domain/rules.py:22"
     ]
   },
   "records-fixed-volume-positive": {
@@ -19498,8 +19497,7 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/release_history.py:230",
-      "squid/core/records/application/services.py:722"
+      "squid/core/records/domain/rules.py:42"
     ]
   },
   "records-remove-restriction": {
@@ -21967,7 +21965,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:141",
+      "squid/bot/submission/ui/category_change.py:139",
       "squid/core/submissions/application/forms.py:587"
     ]
   },
@@ -22004,7 +22002,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:183",
+      "squid/bot/submission/ui/category_change.py:181",
       "squid/core/submissions/application/forms.py:661"
     ]
   },
@@ -22059,7 +22057,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/category_change.py:174",
+      "squid/bot/submission/ui/category_change.py:172",
       "squid/core/submissions/application/forms.py:640"
     ]
   },

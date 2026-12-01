@@ -8,7 +8,6 @@ from datetime import datetime
 from typing import Protocol
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
-from squid.core.errors import InvalidStateError
 from squid.core.records.application.door_categories import door_category_lookup
 from squid.core.records.application.live import evaluate_door_record
 from squid.core.records.application.measurements import fixed_metric_snapshot
@@ -19,15 +18,12 @@ from squid.core.records.domain.comparison import ranked_timings
 from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import (
-    DOOR_TIMING_METHODS,
-    EXTENDER_TIMING_METHODS,
-    BuildKind,
     Candidate,
     RecordCriterion,
 )
 from squid.core.records.domain.resolution import resolve_record
+from squid.core.records.domain.rules import record_criteria, timing_methods
 from squid.core.versions.domain import Edition
-from squid_i18n import md_tr
 
 
 class CategoryCalculator(Protocol):
@@ -199,32 +195,3 @@ class _Entrants:
             ]
         key = json.dumps(result, sort_keys=True, separators=(",", ":"))
         return coverage.setdefault(key, _Coverage(result))
-
-
-def timing_methods(kind: BuildKind) -> tuple[str, ...]:
-    if kind is BuildKind.DOOR:
-        return tuple(DOOR_TIMING_METHODS)
-    if kind is BuildKind.EXTENDER:
-        return tuple(EXTENDER_TIMING_METHODS)
-    kind_name = kind.value
-    raise InvalidStateError(
-        md_tr(
-            t"records-fastest-records-unsupported = Fastest records are not supported for {kind_name}.",
-        )
-    )
-
-
-def record_criteria(kind: BuildKind) -> tuple[RecordCriterion, ...]:
-    shared = (
-        RecordCriterion.FASTEST,
-        RecordCriterion.SMALLEST,
-        RecordCriterion.FASTEST_SMALLEST,
-        RecordCriterion.SMALLEST_FASTEST,
-        RecordCriterion.FRONTIER,
-    )
-    if kind is BuildKind.DOOR:
-        return (RecordCriterion.FIRST, *shared)
-    if kind is BuildKind.EXTENDER:
-        return shared
-    kind_name = kind.value
-    raise InvalidStateError(md_tr(t"records-records-not-supported = Records are not supported for {kind_name}."))
