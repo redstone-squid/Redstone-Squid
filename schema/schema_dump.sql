@@ -5597,6 +5597,27 @@ COMMENT ON TABLE public.rules_revisions IS 'The rules source, ranking implementa
 
 
 --
+-- Name: COLUMN rules_revisions.rules_source_digest; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.rules_revisions.rules_source_digest IS 'Pinned digest identifying the rules source adopted for this revision.';
+
+
+--
+-- Name: COLUMN rules_revisions.ranking_version; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.rules_revisions.ranking_version IS 'Manually advanced when eligibility or ranking changes.';
+
+
+--
+-- Name: COLUMN rules_revisions.title_format_version; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.rules_revisions.title_format_version IS 'Manually advanced when catalogue title generation changes.';
+
+
+--
 -- Name: rules_revisions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
