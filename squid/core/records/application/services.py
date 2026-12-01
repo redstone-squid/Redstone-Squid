@@ -55,6 +55,7 @@ from squid.core.records.application.ports import (
     StoredRecord,
 )
 from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
+from squid.core.records.application.release_history import compute_release_periods
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
     BuildKind,
@@ -190,9 +191,13 @@ class RecordComputationService:
 
     async def _compute(self, snapshot: RecordSnapshot) -> ComputationBatch:
         """Run `compute_snapshot` in a worker thread, one computation at a time."""
+
         # Non-abandoning cancellation keeps the capacity token until arithmetic
         # finishes, so repeated cancelled requests cannot spawn unbounded work.
-        return await anyio.to_thread.run_sync(self.compute_snapshot, snapshot, limiter=self._compute_limiter)
+        def compute_publication() -> ComputationBatch:
+            return replace(self.compute_snapshot(snapshot), release_periods=compute_release_periods(snapshot, self))
+
+        return await anyio.to_thread.run_sync(compute_publication, limiter=self._compute_limiter)
 
     async def preview(
         self,
@@ -392,7 +397,7 @@ class RecordComputationService:
         record_id = stored.record_id
         lease = RecomputeLease(kind=stored.kind, records=frozenset({record_id}))
         snapshot = await self._capture(stored.kind, lease)
-        batch = await self._compute(snapshot)
+        batch = await anyio.to_thread.run_sync(self.compute_snapshot, snapshot, limiter=self._compute_limiter)
         category = (stored.version_id, stored.category_key)
         computed = next(
             (
