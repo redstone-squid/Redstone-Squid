@@ -24851,6 +24851,15 @@
       "squid/bot/version_tracking_cog.py:90"
     ]
   },
+  "versions-record-alias-edition-conflict": {
+    "fingerprint": "768cd7293ebab1d8204ac4122c10e51f78722701e3630d0cee9a8b4472422985",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/versions/infrastructure/repository.py:86"
+    ]
+  },
   "versions-use-supported-minecraft": {
     "fingerprint": "52d356fa838bd7f6af3941cce97ede5ed7199175ef6e4f2cd997ce0a2d98bac5",
     "attributes": [],
@@ -25555,6 +25564,15 @@
       "squid/core/vocabulary.py:138"
     ]
   },
+  "vocabulary-search-field-description-record-version": {
+    "fingerprint": "9c6faaf926bd76c531e0e61d070458240dc0c26b0c6c4ebbe77dae7f95e55e91",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/vocabulary.py:139"
+    ]
+  },
   "vocabulary-search-field-description-restriction": {
     "fingerprint": "d51d5afdfa486e206da0515d12043130b2127062684260db5e8cef1e3185ced2",
     "attributes": [],
@@ -25791,6 +25809,15 @@
   },
   "vocabulary-search-field-record-state": {
     "fingerprint": "9446a6fe8330c29b10f50536edcf3f78edd1947888f1e495b41f1dcccff3b61e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/vocabulary.py:90"
+    ]
+  },
+  "vocabulary-search-field-record-version": {
+    "fingerprint": "eba44885f367d2f07da9117bbd6dee42c7f8d198616db07da8b46036add38dd4",
     "attributes": [],
     "has_value": true,
     "arguments": [],

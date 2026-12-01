@@ -1,6 +1,7 @@
 """Current records follow the latest Java release in the catalogue."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from functools import partial
 
 import pytest
@@ -11,7 +12,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildVersion, Door
-from squid.core.errors import NotFoundError
+from squid.core.errors import ConflictError, NotFoundError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
@@ -195,6 +196,11 @@ async def test_moving_a_server_alias_preserves_the_original_release_record(
     async with factory() as uow:
         with pytest.raises(NotFoundError):
             await uow.records.set_version_alias("Bedrock", "example-server", older_id)
+    async with factory() as uow:
+        release = await uow.versions.get(older_id)
+        assert release is not None
+        with pytest.raises(ConflictError):
+            await uow.versions.update(replace(release, version=replace(release.version, edition="Bedrock")))
 
     service = RecordComputationService(uow_factory=factory)
     context = ActingContext.direct(AnonymousActor())

@@ -7418,6 +7418,9 @@ versions-none-recognized = No Minecraft versions are recognized yet.
 # squid/bot/version_tracking_cog.py:90
 versions-recognized-list-title = Recognized Minecraft versions
 
+# squid/core/versions/infrastructure/repository.py:86
+versions-record-alias-edition-conflict = Move this release's record aliases before changing its edition.
+
 # squid/core/versions/errors.py:13
 versions-use-supported-minecraft = Use a supported Minecraft version format and try again.
 
@@ -7652,6 +7655,9 @@ vocabulary-search-field-description-pattern = The door's opening pattern.
 # squid/core/vocabulary.py:138
 vocabulary-search-field-description-record-state = Whether a record is current or retired. Retired records only appear when asked for.
 
+# squid/core/vocabulary.py:139
+vocabulary-search-field-description-record-version = All time, a release ID, or an alias such as up_to_date.
+
 # squid/core/vocabulary.py:123
 vocabulary-search-field-description-restriction = A component or design restriction the build follows.
 
@@ -7732,6 +7738,9 @@ vocabulary-search-field-pattern = Pattern
 
 # squid/core/vocabulary.py:90
 vocabulary-search-field-record-state = Record state
+
+# squid/core/vocabulary.py:90
+vocabulary-search-field-record-version = Record version
 
 # squid/core/vocabulary.py:81
 vocabulary-search-field-restriction = Restriction

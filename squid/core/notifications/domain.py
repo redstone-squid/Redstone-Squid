@@ -390,6 +390,9 @@ class RecordSubscriptionFilter:
         if invalid := sorted(size for size in self.door_sizes if not re.fullmatch(DOOR_SIZE_PATTERN, size)):
             name, value = "door size", invalid[0]
             raise ValidationError(md_tr(t"notifications-domain-unsupported = unsupported {name}: {value}"))
+        object.__setattr__(
+            self, "version_scopes", frozenset(str(int(key)) if key.isdecimal() else key for key in self.version_scopes)
+        )
         if self.door_sizes and self.build_kinds - {"door"}:
             raise ValidationError(
                 tr(t"notifications-record-filter-door-sizes = door sizes can only be combined with doors")

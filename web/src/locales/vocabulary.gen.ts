@@ -187,6 +187,7 @@ const searchFieldLabels: Record<Locale, Partial<Record<string, string>>> = {
     kind: "Kind",
     criterion: "Record criterion",
     version_scope: "Version scope",
+    record_version: "Record version",
     record_state: "Record state",
     former_holder: "Former holder",
     tied: "Tied build",
@@ -228,6 +229,7 @@ const searchFieldLabels: Record<Locale, Partial<Record<string, string>>> = {
     kind: "Kind",
     criterion: "Record criterion",
     version_scope: "Version scope",
+    record_version: "纪录版本",
     record_state: "Record state",
     former_holder: "Former holder",
     tied: "Tied build",
@@ -269,6 +271,7 @@ const searchFieldLabels: Record<Locale, Partial<Record<string, string>>> = {
     kind: "[Ķîñđ··]",
     criterion: "[Ŕéçöŕđ çŕîţéŕîöñ·······]",
     version_scope: "[Ṽéŕšîöñ šçöþé······]",
+    record_version: "[Ŕéçöŕđ ṽéŕšîöñ······]",
     record_state: "[Ŕéçöŕđ šţåţé·····]",
     former_holder: "[Ƒöŕɱéŕ ĥöļđéŕ······]",
     tied: "[Ţîéđ ƀûîļđ····]",
@@ -317,6 +320,7 @@ const searchFieldDescriptionLabels: Record<Locale, Partial<Record<string, string
     criterion: "What the record measures, such as fastest or smallest.",
     version_scope:
       "Whether the record compares builds from every version or only those that work today.",
+    record_version: "All time, a release ID, or an alias such as up_to_date.",
     record_state:
       "Whether a record is current or retired. Retired records only appear when asked for.",
     former_holder: "The ID of a build that used to hold the record.",
@@ -360,6 +364,7 @@ const searchFieldDescriptionLabels: Record<Locale, Partial<Record<string, string
     criterion: "What the record measures, such as fastest or smallest.",
     version_scope:
       "Whether the record compares builds from every version or only those that work today.",
+    record_version: "可指定所有版本、版本编号，或 up_to_date 等别名。",
     record_state:
       "Whether a record is current or retired. Retired records only appear when asked for.",
     former_holder: "The ID of a build that used to hold the record.",
@@ -403,6 +408,8 @@ const searchFieldDescriptionLabels: Record<Locale, Partial<Record<string, string
     criterion: "[Ŵĥåţ ţĥé ŕéçöŕđ ɱéåšûŕéš, šûçĥ åš ƒåšţéšţ öŕ šɱåļļéšţ.······················]",
     version_scope:
       "[Ŵĥéţĥéŕ ţĥé ŕéçöŕđ çöɱþåŕéš ƀûîļđš ƒŕöɱ éṽéŕý ṽéŕšîöñ öŕ öñļý ţĥöšé ţĥåţ ŵöŕķ ţöđåý.··································]",
+    record_version:
+      "[Åļļ ţîɱé, å ŕéļéåšé ÎĐ, öŕ åñ åļîåš šûçĥ åš ûþ_ţö_đåţé.······················]",
     record_state:
       "[Ŵĥéţĥéŕ å ŕéçöŕđ îš çûŕŕéñţ öŕ ŕéţîŕéđ. Ŕéţîŕéđ ŕéçöŕđš öñļý åþþéåŕ ŵĥéñ åšķéđ ƒöŕ.··································]",
     former_holder: "[Ţĥé ÎĐ öƒ å ƀûîļđ ţĥåţ ûšéđ ţö ĥöļđ ţĥé ŕéçöŕđ.···················]",

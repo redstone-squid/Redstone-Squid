@@ -2,12 +2,14 @@
 
 from collections.abc import Callable
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.errors import DataIntegrityError
+from squid.core.errors import ConflictError, DataIntegrityError
+from squid.core.i18n import tr
+from squid.core.records.models import Record, RecordVersionAlias
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry, parse_version_string
 from squid.core.versions.errors import InvalidVersionError, VersionExistsError, VersionInUseError
 from squid.core.versions.models import Version
@@ -52,8 +54,8 @@ class VersionRepository:
     async def update(self, entry: VersionEntry) -> VersionEntry | None:
         """Overwrite an entry in place, so builds and records that use it follow the correction.
 
-        Returns None when the entry does not exist. Raises VersionExistsError when
-        the corrected release duplicates another entry.
+        Returns None for an unknown entry. Raises VersionExistsError for a duplicate,
+        or ConflictError when a custom record alias prevents changing editions.
         """
         row = await self._session().get(Version, entry.id)
         if row is None:
@@ -61,6 +63,15 @@ class VersionRepository:
         await self._session().execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
         )
+        previous_label = row.name
+        edition_changed = row.edition != entry.version.edition
+        if edition_changed:
+            # The automatic shortcut can be recalculated; staff must retarget a custom alias.
+            await self._session().execute(
+                update(RecordVersionAlias)
+                .where(RecordVersionAlias.version_id == row.id, RecordVersionAlias.name == "up_to_date")
+                .values(version_id=None)
+            )
         row.edition = entry.version.edition
         row.major_version = entry.version.major
         row.minor_version = entry.version.minor
@@ -68,8 +79,26 @@ class VersionRepository:
         row.data_version = entry.data_version
         row.released_at = entry.released_at
         row.breaks_compatibility = entry.breaks_compatibility
-        await self._flush(entry.version)
+        try:
+            await self._flush(entry.version)
+        except IntegrityError as error:
+            if edition_changed and getattr(error.orig, "sqlstate", None) == _FOREIGN_KEY_VIOLATION:
+                raise ConflictError(
+                    tr(
+                        t"versions-record-alias-edition-conflict = Move this release's record aliases before changing its edition."
+                    ),
+                    context={"version_id": entry.id},
+                ) from error
+            raise
         await self._session().execute(select(func.refresh_build_compatibility(None)))
+        if row.name != previous_label:
+            await self._session().execute(
+                select(
+                    func.upsert_search_projection_requests(
+                        "record", func.array_agg(func.concat("record:", Record.id)), "upsert"
+                    )
+                ).where(Record.version_id == entry.id)
+            )
         return self._to_entry(row)
 
     async def delete(self, version_id: int) -> bool:

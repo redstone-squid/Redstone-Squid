@@ -87,6 +87,7 @@ SEARCH_FIELDS: Mapping[str, Text] = {
     "kind": tr(t"vocabulary-search-field-kind = Kind"),
     "criterion": tr(t"vocabulary-search-field-criterion = Record criterion"),
     "version_scope": tr(t"vocabulary-search-field-version-scope = Version scope"),
+    "record_version": tr(t"vocabulary-search-field-record-version = Record version"),
     "record_state": tr(t"vocabulary-search-field-record-state = Record state"),
     "former_holder": tr(t"vocabulary-search-field-former-holder = Former holder"),
     "tied": tr(t"vocabulary-search-field-tied = Tied build"),
@@ -134,6 +135,9 @@ SEARCH_FIELD_DESCRIPTIONS: Mapping[str, Text] = {
     ),
     "version_scope": tr(
         t"vocabulary-search-field-description-version-scope = Whether the record compares builds from every version or only those that work today."
+    ),
+    "record_version": tr(
+        t"vocabulary-search-field-description-record-version = All time, a release ID, or an alias such as up_to_date."
     ),
     "record_state": tr(
         t"vocabulary-search-field-description-record-state = Whether a record is current or retired. Retired records only appear when asked for."

@@ -269,7 +269,11 @@ class PostgresRecordRepository:
         if fullmatch(r"[a-z][a-z0-9_-]{0,63}", name) is None or name in {"all_time", "up_to_date"}:
             raise ValidationError(context={"reason": "invalid_record_alias", "alias": name})
         session = self._session()
-        release = await session.scalar(select(Version).where(Version.id == version_id, Version.edition == edition))
+        release = await session.scalar(
+            select(Version)
+            .where(Version.id == version_id, Version.edition == edition)
+            .with_for_update(read=True, key_share=True)
+        )
         if release is None:
             raise NotFoundError(context={"version_id": version_id, "edition": edition})
         statement = insert(RecordVersionAlias).values(edition=edition, name=name, version_id=version_id)
