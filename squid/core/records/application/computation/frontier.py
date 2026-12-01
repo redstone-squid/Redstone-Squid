@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.models import CategoryCandidates, ComputedRecordResult, FrontierEntrant
-from squid.core.records.domain import RecordCriterion, TitleFormatter, VersionScope
+from squid.core.records.domain import RecordCriterion, TitleFormatter
 from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.frontier import ranked_timings, reconstruct_frontier_history, resolve_frontier
@@ -12,7 +12,6 @@ from squid.core.records.domain.frontier import ranked_timings, reconstruct_front
 
 def compute_frontier_record(
     category: CategoryCandidates,
-    scope: VersionScope,
     version_id: int | None,
     formatter: TitleFormatter,
     evidence: DoorRecordEvidence | None,
@@ -47,7 +46,6 @@ def compute_frontier_record(
     )
     return ComputedRecordResult(
         RecordCriterion.FRONTIER,
-        scope,
         version_id,
         category,
         formatter.format_record(RecordCriterion.FRONTIER, category.category_text),

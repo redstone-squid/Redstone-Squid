@@ -73,7 +73,6 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
     )
     computed = ComputedRecordResult(
         criterion=RecordCriterion.SMALLEST,
-        scope=VersionScope.ALL_TIME,
         version_id=None,
         category=record_title,
         title=formatted_title("Smallest 2x3 Door"),
@@ -487,9 +486,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     )
     next_batch = _with_records(next_batch, next_batch.records)
     await transact(records, lambda uow: uow.records.publish(next_batch), commit=True)
-    current = tuple(
-        replace(record, scope=VersionScope.UP_TO_DATE, version_id=version_id) for record in next_batch.records
-    )
+    current = tuple(replace(record, version_id=version_id) for record in next_batch.records)
     await transact(
         records,
         lambda uow: uow.records.publish(_with_records(replace(next_batch, affected_categories=frozenset()), current)),

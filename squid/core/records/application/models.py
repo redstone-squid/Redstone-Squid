@@ -186,7 +186,6 @@ class ComputedRecordResult:
     """One record definition and its calculated outcome."""
 
     criterion: RecordCriterion
-    scope: VersionScope
     version_id: int | None
     category: CategoryCandidates
     title: FormattedTitle

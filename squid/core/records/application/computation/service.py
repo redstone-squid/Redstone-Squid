@@ -41,7 +41,6 @@ from squid.core.records.domain import (
     RecordCriterion,
     RulesTitleFormatter,
     TitleFormatter,
-    VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
@@ -227,7 +226,6 @@ class RecordComputationService:
     ) -> list[ComputedRecordResult]:
         """Resolve each criterion of a category, leaving out criteria without competitors."""
         kind = snapshot.kind
-        scope = VersionScope.ALL_TIME if version_id is None else VersionScope.UP_TO_DATE
         ids = {candidate.build_id for candidate in category.candidates}
         sources = tuple(
             source
@@ -262,9 +260,7 @@ class RecordComputationService:
             if criterion is RecordCriterion.FRONTIER:
                 if not category.dimensions or (kind is BuildKind.DOOR and evidence is None):
                     continue
-                record = compute_frontier_record(
-                    category, scope, version_id, self._formatter, evidence, timing_methods(kind)
-                )
+                record = compute_frontier_record(category, version_id, self._formatter, evidence, timing_methods(kind))
                 if record.resolution or include_empty:
                     records.append(record)
                 continue
@@ -284,7 +280,6 @@ class RecordComputationService:
             records.append(
                 ComputedRecordResult(
                     criterion=criterion,
-                    scope=scope,
                     version_id=version_id,
                     category=category,
                     title=self._formatter.format_record(criterion, category.category_text),

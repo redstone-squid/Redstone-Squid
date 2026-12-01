@@ -8,7 +8,6 @@ from squid.core.records.domain import (
     Candidate,
     RecordCriterion,
     RecordResolution,
-    VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
@@ -26,7 +25,6 @@ def record() -> ComputedRecordResult:
     )
     return ComputedRecordResult(
         RecordCriterion.SMALLEST,
-        VersionScope.ALL_TIME,
         None,
         category,
         formatted_title("Smallest 2x2 Door"),

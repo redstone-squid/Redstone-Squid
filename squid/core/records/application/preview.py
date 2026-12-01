@@ -174,7 +174,7 @@ def preview_record(
         proposed.category.identity.key,
         proposed.title.catalogue_name,
         proposed.criterion,
-        proposed.scope,
+        VersionScope.ALL_TIME if proposed.version_id is None else VersionScope.UP_TO_DATE,
         proposed.version_id,
         outcome,
         tuple(
