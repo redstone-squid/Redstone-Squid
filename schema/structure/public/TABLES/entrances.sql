@@ -3,10 +3,12 @@ CREATE TABLE public.entrances (
     door_width integer,
     door_height integer,
     door_depth integer,
-    normal_opening_time bigint,
-    normal_closing_time bigint,
-    visible_opening_time bigint,
-    visible_closing_time bigint
+    opening_time bigint,
+    closing_time bigint,
+    opening_visible_time bigint,
+    closing_visible_time bigint,
+    opening_reset_time bigint,
+    closing_reset_time bigint
 );
 
 COMMENT ON TABLE public.entrances IS 'An entrance build.';

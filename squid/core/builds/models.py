@@ -429,10 +429,21 @@ class Entrance(Build, kw_only=True):
     door_height: Mapped[int | None] = mapped_column(Integer, default=None)
     door_depth: Mapped[int | None] = mapped_column(Integer, default=None)
     # Timings are game ticks; None means the timing has not been supplied.
-    normal_opening_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    normal_closing_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    visible_opening_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    visible_closing_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    normal_opening_time: Mapped[int | None] = mapped_column(
+        "opening_time", BigInteger, key="normal_opening_time", default=None
+    )
+    normal_closing_time: Mapped[int | None] = mapped_column(
+        "closing_time", BigInteger, key="normal_closing_time", default=None
+    )
+    visible_opening_time: Mapped[int | None] = mapped_column(
+        "opening_visible_time", BigInteger, key="visible_opening_time", default=None
+    )
+    visible_closing_time: Mapped[int | None] = mapped_column(
+        "closing_visible_time", BigInteger, key="visible_closing_time", default=None
+    )
+
+    opening_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    closing_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
 
     @property
     def door_dimensions(self) -> tuple[int | None, int | None, int | None]:

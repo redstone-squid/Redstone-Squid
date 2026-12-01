@@ -3309,12 +3309,33 @@ def test_door_measurements_and_history_survive_entrance_migration(
             """),
                 params,
             )
+            connection.execute(
+                text("""
+                INSERT INTO door_timing_variants (build_id, label, opening_reset_time, closing_reset_time)
+                VALUES (:id, 'default', 8, 9), (:id, 'alternate', 10, 11)
+                """),
+                params,
+            )
             before = connection.execute(snapshot, params).scalar_one()
 
         command.upgrade(config, "0a6d9fc182be")
         with engine.connect() as connection:
             assert connection.execute(snapshot, params).scalar_one() == before
             assert connection.execute(text("SELECT door_width, visible_closing_time FROM entrances")).one() == (1, 7)
+
+        command.upgrade(config, "7b6dc92e4fa1")
+        with engine.connect() as connection:
+            assert connection.execute(
+                text("""
+                SELECT opening_time, closing_time, opening_visible_time, closing_visible_time,
+                       opening_reset_time, closing_reset_time
+                FROM entrances WHERE build_id = :id
+                """),
+                params,
+            ).one() == (4, 5, 6, 7, 8, 9)
+            after = connection.execute(snapshot, params).scalar_one()
+            assert after["doors"] == {**before["doors"], "opening_reset_time": 8, "closing_reset_time": 9}
+            assert after["door_timing_variants"] == before["door_timing_variants"]
 
         command.downgrade(config, parent)
         with engine.connect() as connection:

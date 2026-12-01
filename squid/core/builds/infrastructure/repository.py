@@ -724,7 +724,7 @@ class BuildRepository:
         tables = (cast(Table, Entrance.__table__), target_type) if isinstance(target, Door) else (target_type,)
         for table in tables:
             values = {
-                column.name: current.id if column.name == "build_id" else getattr(target, column.name)
+                column.key: current.id if column.key == "build_id" else getattr(target, column.key)
                 for column in table.columns
             }
             await session.execute(table.insert().values(values))

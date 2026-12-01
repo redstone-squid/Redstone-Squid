@@ -167,7 +167,13 @@ async def test_reclassifying_an_entrance_preserves_shared_measurements(
     sessions = migrated_session_factory
     factory = partial(SqlAlchemyUnitOfWork, sessions)
     account_id = await seed_account_and_version(sessions)
-    entrance = Entrance(submitter_account_id=account_id, door_height=4, visible_closing_time=8)
+    entrance = Entrance(
+        submitter_account_id=account_id,
+        door_height=4,
+        visible_closing_time=8,
+        opening_reset_time=11,
+        closing_reset_time=12,
+    )
     async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
         await uow.builds.save(entrance)
         await uow.commit()
@@ -189,6 +195,7 @@ async def test_reclassifying_an_entrance_preserves_shared_measurements(
             assert isinstance(build, Entrance)
             assert build.category.value == category
             assert (build.door_height, build.visible_closing_time) == (4, 8)
+            assert (build.opening_reset_time, build.closing_reset_time) == (11, 12)
 
 
 async def test_credited_creator_proposes_published_changes_and_vote_applies_the_exact_patch(

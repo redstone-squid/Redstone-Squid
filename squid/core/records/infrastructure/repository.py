@@ -1817,8 +1817,8 @@ def door_candidate(
             door.visible_opening_time,
             door.normal_closing_time,
             door.visible_closing_time,
-            None,
-            None,
+            door.opening_reset_time,
+            door.closing_reset_time,
         )
     )
     restrictions = _restriction_tags(door.tags)

@@ -60,6 +60,8 @@ class BuildCategoryChange(BaseModel):
             target.normal_closing_time = current.normal_closing_time
             target.visible_opening_time = current.visible_opening_time
             target.visible_closing_time = current.visible_closing_time
+            target.opening_reset_time = current.opening_reset_time
+            target.closing_reset_time = current.closing_reset_time
         details = self.door if self.door is not None else self.extender
         if details is not None:
             BuildEditPatch.from_attributes(details.edit_attributes()).apply(target)
