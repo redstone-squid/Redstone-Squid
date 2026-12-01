@@ -19,9 +19,9 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
+from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.models import ComputationBatch, RebuildSummary
 from squid.core.records.application.preview import RecordPreviews
-from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.models import (
     Record,

@@ -7,7 +7,8 @@ from dataclasses import dataclass, replace
 from squid.core.catalogue.domain import TitleTag
 from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError
-from squid.core.records.application.affected import ScopeCategories, Threshold
+from squid.core.records.application.computation.affected import ScopeCategories, Threshold
+from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.models import (
     CandidateBuild,
@@ -23,7 +24,6 @@ from squid.core.records.application.restrictions import (
     restriction_values,
     serialize_category_value,
 )
-from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
     BuildKind,
     DoorCategory,

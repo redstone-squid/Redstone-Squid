@@ -7,6 +7,10 @@ from datetime import UTC, datetime
 import anyio
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.records.application.computation.frontier import compute_frontier_record
+from squid.core.records.application.computation.planning import RecordPlanner
+from squid.core.records.application.computation.release_history import compute_release_periods
+from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import (
     LiveDoorRecord,
@@ -14,7 +18,6 @@ from squid.core.records.application.doors.live import (
     resolve_door_configurations,
 )
 from squid.core.records.application.doors.region_computation import compute_door_regions
-from squid.core.records.application.frontier import compute_frontier_record
 from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
 from squid.core.records.application.models import (
     CandidateBuild,
@@ -26,15 +29,12 @@ from squid.core.records.application.models import (
     RecomputeTarget,
     RecordInspection,
 )
-from squid.core.records.application.planning import RecordPlanner
 from squid.core.records.application.ports import (
     RecomputeLease,
     RecordUnitOfWork,
     StoredRecord,
 )
 from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
-from squid.core.records.application.release_history import compute_release_periods
-from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
     BuildKind,
     FormattedTitle,

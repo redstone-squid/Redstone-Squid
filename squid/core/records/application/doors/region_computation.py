@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 
+from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import DoorRegionResult, analyze_door_regions
 from squid.core.records.application.doors.range_snapshots import RangeSource
@@ -14,7 +15,6 @@ from squid.core.records.application.restrictions import (
     restriction_combinations,
     restriction_values,
 )
-from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import VersionScope
 from squid.core.versions.domain import Edition
 

@@ -11,7 +11,7 @@ from sqlalchemy import DateTime, Integer, cast, delete, exists, func, insert, li
 from sqlalchemy.dialects.postgresql import MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.records.application.release_history import ReleasePeriod
+from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelinePeriod, TimelineTitle
 from squid.core.versions.models import Version

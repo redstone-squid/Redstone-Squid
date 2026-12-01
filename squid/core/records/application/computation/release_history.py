@@ -8,12 +8,12 @@ from datetime import datetime
 from typing import Protocol
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
+from squid.core.records.application.computation.planning import RecordPlanner
+from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import evaluate_door_record
 from squid.core.records.application.measurements import fixed_metric_snapshot
 from squid.core.records.application.models import CandidateBuild, CategoryCandidates
-from squid.core.records.application.planning import RecordPlanner
-from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain.comparison import ranked_timings
 from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.frontier import resolve_frontier

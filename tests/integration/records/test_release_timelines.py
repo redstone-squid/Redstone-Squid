@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
-from squid.core.records.application.release_history import ReleasePeriod
+from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.infrastructure.release_timelines import release_outcome_at, replace_release_timelines
 from squid.core.records.timeline_models import TimelineOutcome, TimelinePeriod
