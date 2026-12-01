@@ -19,6 +19,7 @@ from squid.core.persistence import catalogue_reports
 from squid.core.persistence import provenance as provenance_models
 from squid.core.posts import models as post_models
 from squid.core.records import models as record_models
+from squid.core.records import timeline_models
 from squid.core.schematics import models as schematic_models
 from squid.core.search import models as search_models
 from squid.core.settings import models as setting_models
@@ -67,6 +68,7 @@ __all__ = [
     "submission_schematic_models",
     "sync_models",
     "tag_models",
+    "timeline_models",
     "version_models",
     "voting_models",
 ]

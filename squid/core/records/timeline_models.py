@@ -1,0 +1,73 @@
+"""Store release-specific record results and their reconstructed history."""
+
+from datetime import datetime
+
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity, Index, LargeBinary, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
+from sqlalchemy.orm import Mapped, mapped_column
+
+from squid.core.persistence.base import Base
+
+
+class TimelineTitle(Base, kw_only=True):
+    """One criterion and category shared by an edition's release timelines."""
+
+    __tablename__ = "record_timeline_titles"
+    __table_args__ = (
+        UniqueConstraint("build_kind", "edition", "category_key", "base_title", name="record_timeline_titles_identity"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    build_kind: Mapped[str] = mapped_column(Text)
+    edition: Mapped[str] = mapped_column(Text)
+    category_key: Mapped[str] = mapped_column(Text)
+    base_title: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class TimelineOutcome(Base, kw_only=True):
+    """One distinct record result shared across periods and releases."""
+
+    __tablename__ = "record_timeline_outcomes"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    digest: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSONB)
+
+
+class TimelinePeriod(Base, kw_only=True):
+    """An outcome during a holder period for a set of exact version IDs."""
+
+    __tablename__ = "record_timeline_periods"
+    __table_args__ = (
+        Index("record_timeline_periods_outcome_idx", "outcome_id"),
+        ExcludeConstraint(
+            ("title_id", "="), ("releases", "&&"), ("held_during", "&&"), name="record_timeline_periods_no_overlap"
+        ),
+        CheckConstraint(
+            "NOT isempty(releases) AND NOT isempty(held_during) AND lower_inc(held_during) AND NOT upper_inc(held_during)",
+            name="record_timeline_periods_bounds",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="CASCADE"))
+    outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
+    held_during: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
+    releases: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE)
+
+
+class TimelineCurrent(Base, kw_only=True):
+    """Current outcomes include builds whose completion date is unknown."""
+
+    __tablename__ = "record_timeline_current"
+    __table_args__ = (
+        Index("record_timeline_current_outcome_idx", "outcome_id"),
+        ExcludeConstraint(("title_id", "="), ("releases", "&&"), name="record_timeline_current_no_overlap"),
+        CheckConstraint("NOT isempty(releases)", name="record_timeline_current_releases"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="CASCADE"))
+    outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
+    releases: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE)

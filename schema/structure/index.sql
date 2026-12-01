@@ -6,6 +6,7 @@ SET check_function_bodies = false;
 
 SELECT pg_catalog.set_config('search_path', '', false);
 
+\ir EXTENSIONS/btree_gist.sql
 \ir EXTENSIONS/fuzzystrmatch.sql
 \ir EXTENSIONS/pg_trgm.sql
 \ir EXTENSIONS/unaccent.sql
@@ -178,6 +179,14 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/record_recompute_queue.sql
 \ir public/SEQUENCES/record_recompute_queue_id_seq.sql
 \ir public/TABLES/record_settings.sql
+\ir public/TABLES/record_timeline_current.sql
+\ir public/SEQUENCES/record_timeline_current_id_seq.sql
+\ir public/TABLES/record_timeline_outcomes.sql
+\ir public/SEQUENCES/record_timeline_outcomes_id_seq.sql
+\ir public/TABLES/record_timeline_periods.sql
+\ir public/SEQUENCES/record_timeline_periods_id_seq.sql
+\ir public/TABLES/record_timeline_titles.sql
+\ir public/SEQUENCES/record_timeline_titles_id_seq.sql
 \ir public/TABLES/record_titles.sql
 \ir public/SEQUENCES/record_titles_id_seq.sql
 \ir public/TABLES/rules_revisions.sql
