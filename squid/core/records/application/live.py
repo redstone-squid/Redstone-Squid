@@ -23,6 +23,7 @@ from squid.core.records.domain import (
     RecordCriterion,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
@@ -195,11 +196,8 @@ def resolve_door_configurations(
     frontier = resolve_frontier(eligible, methods) if request.criterion is RecordCriterion.FRONTIER else None
     result = frontier.as_record() if frontier is not None else resolve_record(request.criterion, eligible, methods)
 
-    build_result = (
-        frontier.by_build(lambda i: configurations[i].build_id).as_record()
-        if frontier is not None
-        else result.by_build(lambda i: configurations[i].build_id)
-    )
+    credit = BuildCredit(eligible)
+    build_result = credit.record(result) if frontier is None else credit.frontier(frontier).as_record()
     return LiveDoorRecord(
         request.opening,
         request.criterion,

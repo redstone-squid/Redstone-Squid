@@ -2,7 +2,7 @@
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from operator import attrgetter
@@ -26,10 +26,6 @@ class FrontierPoint:
     holder_ids: tuple[int, ...]
     tied_ids: tuple[int, ...]
 
-    def by_build(self, build_of: Callable[[int], int]) -> FrontierPoint:
-        resolution = RecordResolution(self.holder_ids, self.tied_ids).by_build(build_of)
-        return replace(self, holder_ids=resolution.holder_ids, tied_ids=resolution.tied_ids)
-
 
 @dataclass(frozen=True, slots=True)
 class FrontierResolution:
@@ -46,13 +42,6 @@ class FrontierResolution:
         ties = {id for point in self.points for id in point.tied_ids}
         return RecordResolution(tuple(sorted(holders)), tuple(sorted(ties - holders)), self.gaps)
 
-    def by_build(self, build_of: Callable[[int], int]) -> FrontierResolution:
-        gaps = {CandidateGap(build_of(gap.build_id), gap.field) for gap in self.gaps}
-        return FrontierResolution(
-            tuple(point.by_build(build_of) for point in self.points),
-            tuple(sorted(gaps, key=attrgetter("build_id", "field"))),
-        )
-
 
 def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) -> FrontierResolution:
     """Sweep volume budgets, keeping each strict improvement in ranked speed."""
@@ -63,7 +52,7 @@ def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) ->
         values = ranked_timings(candidate, methods)
         if values is None:
             continue
-        timings[candidate.build_id] = values
+        timings[candidate.entrant_id] = values
         if candidate.fixed_volume is not None:
             measured[candidate.fixed_volume].append(candidate)
         else:
@@ -82,10 +71,10 @@ def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) ->
         previous = point_candidates[-1] if point_candidates else []
         contest = fastest(previous + newcomers)
         gaps.update(contest.gaps)
-        if previous and timings[previous[0].build_id] == timings[contest.active[0].build_id]:
+        if previous and timings[previous[0].entrant_id] == timings[contest.active[0].entrant_id]:
             continue
         point_candidates.append(contest.active)
-        values = timings[contest.active[0].build_id]
+        values = timings[contest.active[0].entrant_id]
         result = contest.finish()
         gaps.update(result.gaps)
         points.append(FrontierPoint(volume, values, result.holder_ids, result.tied_ids))
@@ -98,14 +87,14 @@ def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) ->
         index = bisect_right(volumes, minimum) - 1
         previous = point_candidates[index] if index >= 0 else []
         contest = fastest([*previous, candidate])
-        missing = {gap for gap in contest.gaps if gap.build_id == candidate.build_id}
+        missing = {gap for gap in contest.gaps if gap.build_id == candidate.entrant_id}
         if candidate in contest.active and previous and volumes[index] < minimum:
             # An equal time at a larger volume cannot set a point.
-            competitive = timings[candidate.build_id] != points[index].timings
+            competitive = timings[candidate.entrant_id] != points[index].timings
         else:
             competitive = candidate in contest.active
         if competitive or missing:
-            gaps.add(CandidateGap(candidate.build_id, RecordFact.FIXED_VOLUME))
+            gaps.add(CandidateGap(candidate.entrant_id, RecordFact.FIXED_VOLUME))
             gaps.update(missing)
 
     return FrontierResolution(tuple(points), tuple(sorted(gaps, key=attrgetter("build_id", "field"))))
@@ -121,9 +110,6 @@ class FrontierPeriod:
     held_from: datetime
     held_until: datetime | None = None
 
-    def by_build(self, build_of: Callable[[int], int]) -> FrontierPeriod:
-        return replace(self, holder_ids=tuple(sorted({build_of(id) for id in self.holder_ids})))
-
 
 def reconstruct_frontier_history(candidates: Iterable[Candidate], methods: Sequence[str]) -> tuple[FrontierPeriod, ...]:
     """Insert dated performances in batches, closing only the points each batch beats."""
@@ -135,6 +121,7 @@ def reconstruct_frontier_history(candidates: Iterable[Candidate], methods: Seque
     volumes: list[int] = []
     active: dict[int, int] = {}
     for date, batch in sorted(by_date.items()):
+        owners = {c.entrant_id: c.build_id for c in batch}
         for point in resolve_frontier(batch, methods).points:
             start = bisect_left(volumes, point.volume)
             rank = timing_rank(point.timings)
@@ -153,5 +140,6 @@ def reconstruct_frontier_history(candidates: Iterable[Candidate], methods: Seque
                 end += 1
             volumes[start:end] = [point.volume]
             active[point.volume] = len(periods)
-            periods.append(FrontierPeriod(point.volume, point.timings, point.holder_ids, date))
+            holders = tuple(sorted({owners[id] for id in point.holder_ids}))
+            periods.append(FrontierPeriod(point.volume, point.timings, holders, date))
     return tuple(periods)

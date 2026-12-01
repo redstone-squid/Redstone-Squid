@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.models import CategoryCandidates, ComputedRecordResult, FrontierEntrant
 from squid.core.records.domain import RecordCriterion, TitleFormatter, VersionScope
+from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.frontier import ranked_timings, reconstruct_frontier_history, resolve_frontier
 
@@ -26,18 +27,16 @@ def compute_frontier_record(
         candidates = tuple(c.as_candidate() for c in configs if c.membership is PointStatus.SUPPORTED)
         configuration_points = evidence.evaluation.frontier_configurations
         assert configuration_points is not None
-        points = configuration_points.by_build(lambda i: configs[i].build_id)
+        points = BuildCredit(candidates).frontier(configuration_points)
 
     history = reconstruct_frontier_history(candidates, methods)
-    if configs:
-        history = tuple(period.by_build(lambda i: configs[i].build_id) for period in history)
     entrants = tuple(
         FrontierEntrant(
-            configs[c.build_id].build_id if configs else c.build_id,
+            c.build_id,
             c.fixed_volume,
             timings,
-            configs[c.build_id].branch_index if configs else None,
-            configs[c.build_id].parameters if configs else (),
+            configs[c.entrant_id].branch_index if configs else None,
+            configs[c.entrant_id].parameters if configs else (),
             c.completion_at,
         )
         for c in candidates

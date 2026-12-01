@@ -4,8 +4,9 @@ from datetime import UTC, datetime
 from hypothesis import given
 from hypothesis import strategies as st
 
+from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.frontier import reconstruct_frontier_history, resolve_frontier
-from squid.core.records.domain.models import Candidate, CandidateGap, RecordFact, TimingVariant
+from squid.core.records.domain.models import Candidate, CandidateGap, ConfigurationCandidate, RecordFact, TimingVariant
 from squid.core.records.domain.resolution import resolve_fastest_smallest, resolve_smallest_fastest
 
 METHODS = ("opening", "closing")
@@ -43,7 +44,11 @@ def test_history_closes_only_points_displaced_by_a_new_performance() -> None:
 
 def test_branch_credit_is_collapsed_per_performance() -> None:
     candidates = [entrant(1, 6, 3, 2), entrant(2, 6, 3, 2, year=2021), entrant(3, 10, 2, 2)]
-    result = resolve_frontier(candidates, METHODS).by_build(lambda _: 9)
+    configurations = [
+        ConfigurationCandidate(9, c.completion_at, c.fixed_volume, c.timing_variants, configuration_id=c.build_id)
+        for c in candidates
+    ]
+    result = BuildCredit(configurations).frontier(resolve_frontier(configurations, METHODS))
     assert [point.holder_ids for point in result.points] == [(9,), (9,)]
     assert all(not point.tied_ids for point in result.points)
     assert result.as_record().holder_ids == (9,)

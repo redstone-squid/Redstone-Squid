@@ -4,7 +4,7 @@ from itertools import zip_longest
 from typing import cast
 
 from squid.core.records.application.models import ComputedRecordResult
-from squid.core.records.domain import Candidate, RecordCriterion, TimingVariant, reduce_timing_variants
+from squid.core.records.domain import Candidate, RecordCriterion, reduce_timing_variants
 
 
 def metric_snapshot(
@@ -23,13 +23,7 @@ def metric_snapshot(
             if c.build_id == candidate.build_id
             and (c.id in winners or (include_competitor and candidate.build_id not in computed.resolution.holder_ids))
         )
-        metrics = tuple(
-            fixed_metric_snapshot(
-                computed.criterion,
-                Candidate(c.build_id, c.completion_at, c.volume, tuple(TimingVariant(v) for v in c.timing_variants)),
-            )
-            for c in configurations
-        )
+        metrics = tuple(fixed_metric_snapshot(computed.criterion, c.as_candidate()) for c in configurations)
         snapshot: dict[str, object] = {
             "opening": list(computed.door_evidence.evaluation.opening),
             "configuration_ids": [c.id for c in configurations],

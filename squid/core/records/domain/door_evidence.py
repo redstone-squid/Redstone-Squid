@@ -8,8 +8,9 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from squid.core.builds.domain.expansion import DoorExpansion
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, PointStatus
-from squid.core.records.domain import Candidate, RecordCriterion, RecordResolution, TimingVariant
+from squid.core.records.domain import RecordCriterion, RecordResolution, TimingVariant
 from squid.core.records.domain.frontier import FrontierResolution
+from squid.core.records.domain.models import ConfigurationCandidate
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,9 +34,10 @@ class LiveDoorConfiguration:
     diagnostics: tuple[ExpansionDiagnostic, ...] = ()
     minimum_volume: int | None = None
 
-    def as_candidate(self) -> Candidate:
-        return Candidate(
-            self.id,
+    def as_candidate(self) -> ConfigurationCandidate:
+        return ConfigurationCandidate(
+            self.build_id,
+            configuration_id=self.id,
             completion_at=self.completion_at,
             fixed_volume=self.volume,
             minimum_volume=self.minimum_volume,

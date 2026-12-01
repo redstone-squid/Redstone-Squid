@@ -86,15 +86,15 @@ def _resolve_volume(
         # unmeasured builds can be deeper. Use the title's normal tiebreaks.
         trial = replace(candidate, fixed_volume=candidate.minimum_volume, minimum_volume=None)
         possible = rank(RecordContest([*confirmed, trial], report_shared_gaps=False))
-        missing = [gap for gap in possible.gaps if gap.build_id == trial.build_id]
-        if trial.build_id in possible.holder_ids or missing:
-            gaps.append(CandidateGap(trial.build_id, RecordFact.FIXED_VOLUME))
+        missing = [gap for gap in possible.gaps if gap.build_id == trial.entrant_id]
+        if trial.entrant_id in possible.holder_ids or missing:
+            gaps.append(CandidateGap(trial.entrant_id, RecordFact.FIXED_VOLUME))
             gaps.extend(missing)
     return replace(result, gaps=tuple(sorted(set(gaps), key=lambda gap: (gap.build_id, gap.field))))
 
 
 def _fastest(contest: RecordContest, methods: Sequence[str]) -> RecordContest:
-    timings = {c.build_id: values for c in contest.active if (values := ranked_timings(c, methods)) is not None}
+    timings = {c.entrant_id: values for c in contest.active if (values := ranked_timings(c, methods)) is not None}
     contest.keep_fastest(timings, methods)
     return contest
 

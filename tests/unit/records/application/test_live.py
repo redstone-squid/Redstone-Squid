@@ -16,9 +16,11 @@ from squid.core.builds.domain.expansion import (
 )
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.expansion_regions import analyze_door_widths
+from squid.core.records.application.history import DoorHolderHistory
 from squid.core.records.application.live import DoorRecordLookup, LiveDoorRecord, evaluate_door_record
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain import BuildKind, Candidate, RecordCriterion, TimingVariant
+from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -118,6 +120,24 @@ def test_same_build_alternatives_do_not_require_completion_to_identify_holder() 
     assert result.resolution.holder_ids == (2,)
     assert result.resolution.gaps == ()
     assert result.holder_configuration_ids == (0, 1)
+
+
+def test_changing_winning_configurations_keeps_the_builds_holder_period_open() -> None:
+    def dated(volume: str, year: int) -> ExpansionBranch:
+        completion = ExpansionCompletion(
+            opening=(6, 3, 1),
+            completed_at=NOW.replace(year=year),
+            evidence=ExpansionEvidence(source_message_id=42, text="6x3 completed"),
+        )
+        return branch(volume).model_copy(update={"completions": (completion,)})
+
+    result = lookup(family(dated("30", 2024), dated("10", 2025), dated("10", 2025)))
+    assert result.holder_configuration_ids == (1, 2)
+    assert result.resolution.holder_ids == (2,)
+    (period,) = DoorHolderHistory.reconstruct(result).periods
+    assert (period.build_ids, period.configuration_ids) == ((2,), (0,))
+    assert period.held_from == NOW.replace(year=2024)
+    assert period.held_until is None
 
 
 @pytest.mark.parametrize("title", list(RecordCriterion))
@@ -269,7 +289,9 @@ def test_family_can_hold_two_points_and_tie_a_third_at_one_opening() -> None:
     earlier = replace(earlier, candidate=replace(earlier.candidate, completion_at=NOW.replace(year=2025)))
     result = lookup(earlier, source, title=RecordCriterion.FRONTIER)
     assert result.frontier_configurations is not None
-    points = result.frontier_configurations.by_build(lambda i: result.configurations[i].build_id).points
+    points = (
+        BuildCredit(c.as_candidate() for c in result.configurations).frontier(result.frontier_configurations).points
+    )
     assert [(p.volume, p.holder_ids, p.tied_ids) for p in points] == [
         (20, (2,), ()),
         (40, (2,), ()),

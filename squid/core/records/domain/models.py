@@ -1,10 +1,9 @@
 """Value objects used by record calculators."""
 
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from typing import Self
+from typing import override
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -147,6 +146,11 @@ class Candidate:
     minimum_volume: int | None = None
     """Width times height for a fixed build whose physical depth is unknown."""
 
+    @property
+    def entrant_id(self) -> int:
+        """A fixed build enters once, under its own ID."""
+        return self.build_id
+
     def with_dimensions(self, width: int | None, height: int | None, depth: int | None) -> Candidate:
         if width is None or height is None:
             return replace(self, fixed_volume=None, minimum_volume=None)
@@ -159,6 +163,18 @@ class Candidate:
         if any(volume is not None and volume <= 0 for volume in (self.fixed_volume, self.minimum_volume)):
             msg = tr(t"records-fixed-volume-positive = Fixed volume must be positive.")
             raise ValidationError(msg)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ConfigurationCandidate(Candidate):
+    """One configuration competing independently on behalf of its build."""
+
+    configuration_id: int
+
+    @property
+    @override
+    def entrant_id(self) -> int:
+        return self.configuration_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,25 +210,6 @@ class RecordResolution:
 
     def __bool__(self) -> bool:
         return bool(self.holder_ids)
-
-    def by_build(self, build_of: Callable[[int], int]) -> Self:
-        """Translate configuration IDs into build IDs.
-
-        Alternatives of one build do not compete with each other, so a gap that
-        could only choose between a sole holder's own configurations is dropped.
-        """
-        holders = tuple(sorted({build_of(id) for id in self.holder_ids}))
-        gaps = dict.fromkeys(CandidateGap(build_of(gap.build_id), gap.field) for gap in self.gaps)
-        # With one configuration per build this is only an ID translation.
-        # Keep the same ties and missing comparisons as ordinary fixed records.
-        ids = {*self.holder_ids, *self.tied_ids, *(gap.build_id for gap in self.gaps)}
-        if len({build_of(id) for id in ids}) == len(ids):
-            return type(self)(holders, tuple(sorted(build_of(id) for id in self.tied_ids)), tuple(gaps))
-        if len(holders) == 1:
-            gaps = {gap: None for gap in gaps if gap.build_id != holders[0]}
-        excluded = {*holders, *(gap.build_id for gap in gaps)}
-        tied = tuple(sorted({build_of(id) for id in self.tied_ids} - excluded))
-        return type(self)(holders, tied, tuple(gaps))
 
 
 class MaterializationSource(StrEnum):

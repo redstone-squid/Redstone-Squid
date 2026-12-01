@@ -5836,7 +5836,7 @@ records-extender-patterns = Enter either pattern IDs or extender type names.
 # squid/core/records/application/services.py:695
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
-# squid/core/records/domain/models.py:160
+# squid/core/records/domain/models.py:164
 records-fixed-volume-positive = Fixed volume must be positive.
 
 # squid/bot/catalogue/records.py:443
@@ -5935,10 +5935,10 @@ records-records-not-supported = Records are not supported for { $kind_name }.
 # squid/bot/catalogue/records.py:424
 records-remove-restriction = Remove { $label }
 
-# squid/core/records/domain/models.py:120
+# squid/core/records/domain/models.py:119
 records-timing-variant-minimum-items = A timing variant must contain at least its primary timing method.
 
-# squid/core/records/domain/models.py:192
+# squid/core/records/domain/models.py:208
 records-title-holders-forbidden = Only a record with holders can have tied builds or gaps.
 
 # squid/bot/catalogue/records.py:201

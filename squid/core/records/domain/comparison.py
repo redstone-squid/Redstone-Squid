@@ -72,17 +72,17 @@ class RecordContest:
         known = [(candidate, metric) for candidate in self.active if (metric := value(candidate)) is not None]
         if not known:
             if self.report_shared_gaps and len(self.active) > 1:
-                self.gaps.extend(CandidateGap(candidate.build_id, name) for candidate in self.active)
+                self.gaps.extend(CandidateGap(candidate.entrant_id, name) for candidate in self.active)
             return
-        self.gaps.extend(CandidateGap(c.build_id, name) for c in self.active if value(c) is None)
+        self.gaps.extend(CandidateGap(c.entrant_id, name) for c in self.active if value(c) is None)
         best = min(metric for _, metric in known)
         self.active = [candidate for candidate, metric in known if metric == best]
 
     def keep_fastest(self, timings: Mapping[int, tuple[int | None, ...]], methods: Sequence[str]) -> None:
         """Compare pre-reduced timings in priority order, retaining the fastest candidates."""
-        self.active = [c for c in self.active if c.build_id in timings]
+        self.active = [c for c in self.active if c.entrant_id in timings]
         for index, method in enumerate(methods):
-            self.keep_best(RecordFact(method), lambda c, index=index: timings[c.build_id][index])
+            self.keep_best(RecordFact(method), lambda c, index=index: timings[c.entrant_id][index])
 
     def finish(self) -> RecordResolution:
         """Award the record to the earliest completion; later completions are tied."""
@@ -90,8 +90,8 @@ class RecordContest:
             return RecordResolution()
         level = self.active
         self.keep_best(RecordFact.COMPLETION_AT, lambda candidate: candidate.completion_at)
-        holders = {candidate.build_id for candidate in self.active}
-        tied = (c.build_id for c in level if c.build_id not in holders and c.completion_at is not None)
+        holders = {candidate.entrant_id for candidate in self.active}
+        tied = (c.entrant_id for c in level if c.entrant_id not in holders and c.completion_at is not None)
         return RecordResolution(
             holder_ids=tuple(sorted(holders)),
             tied_ids=tuple(sorted(tied)),

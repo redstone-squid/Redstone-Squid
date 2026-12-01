@@ -15,7 +15,8 @@ from itertools import combinations, pairwise
 from math import lcm
 
 from squid.core.builds.domain.expansion_math import ExpressionError, Formula, Polynomial
-from squid.core.records.domain.models import Candidate, RecordResolution
+from squid.core.records.domain.credit import BuildCredit
+from squid.core.records.domain.models import ConfigurationCandidate, RecordResolution
 from squid.core.records.domain.region_math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -240,7 +241,7 @@ def _resolve_region(
     budget: ArithmeticBudget,
 ) -> SmallestRecordRegion:
     witness = domain.minimum
-    candidates: list[Candidate] = []
+    candidates: list[ConfigurationCandidate] = []
     for source, formula in zip(sources, formulas, strict=True):
         if not any(domain.contains(witness) for domain in source.domain):
             continue
@@ -251,7 +252,12 @@ def _resolve_region(
         if formula is None:
             if source.minimum_volume is not None:
                 candidates.append(
-                    Candidate(source.configuration_id, completion_at, minimum_volume=source.minimum_volume)
+                    ConfigurationCandidate(
+                        source.build_id,
+                        completion_at,
+                        minimum_volume=source.minimum_volume,
+                        configuration_id=source.configuration_id,
+                    )
                 )
             continue
         value = formula.evaluate((k,))
@@ -262,8 +268,11 @@ def _resolve_region(
             raise RegionArithmeticError(msg)
         if value <= 0 or value.denominator != 1:
             continue
-        candidates.append(Candidate(source.configuration_id, completion_at, value.numerator))
+        candidates.append(
+            ConfigurationCandidate(
+                source.build_id, completion_at, value.numerator, configuration_id=source.configuration_id
+            )
+        )
     result = resolve_smallest(candidates)
-    sources_by_id = {source.configuration_id: source for source in sources}
-    resolution = result.by_build(lambda id: sources_by_id[id].build_id)
+    resolution = BuildCredit(candidates).record(result)
     return SmallestRecordRegion(domain, resolution, result.holder_ids)
