@@ -2,11 +2,13 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import Mock
 
+from squid.core.builds.domain.expansion import ExpansionParameter
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.release_history import ReleasePeriod, compute_release_periods
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
+from tests.unit.records.application.test_live import branch, family, fixed
 
 
 def source(build: int, day: int | None, volume: int, *versions: int) -> CandidateBuild:
@@ -62,3 +64,57 @@ def test_undated_winners_only_appear_in_current_standings_and_ties_split_history
 def test_dual_edition_build_only_competes_in_matching_release_ids() -> None:
     rows = smallest(replace(source(1, 1, 40, 1, 8), editions=frozenset({"Java", "Bedrock"})))
     assert {(r.edition, r.releases) for r in rows} == {("Java", ((1, 2),)), ("Bedrock", ((8, 9),))}
+
+
+def test_family_frontier_current_matches_live_configuration_standings() -> None:
+    base = replace(fixed(), door=DoorCategory((), (), "6x3", ("Regular",), "Door"), version_ids=frozenset({1}))
+    expandable = replace(
+        family(branch("10", "1"), branch("10", "1")),
+        door=DoorCategory((), (), "variable", ("Regular",), "Door"),
+        version_ids=frozenset({1}),
+    )
+    unresolved = replace(
+        family(parameter=ExpansionParameter(name="n", minimum=1, initial_steps=(), repeating_steps=(1,))),
+        candidate=Candidate(3),
+        door=expandable.door,
+        version_ids=frozenset({1}),
+    )
+    snapshot = RecordSnapshot(
+        kind=BuildKind.DOOR,
+        captured_at=datetime.now(UTC),
+        version_ids=(None, 1),
+        rules_revision_id=1,
+        requested=(),
+        sources=(base, expandable, unresolved),
+        full=True,
+    )
+    service = RecordComputationService(uow_factory=Mock())
+    records = {record.criterion: record for record in service.compute_snapshot(snapshot).records if record.version_id}
+    for period in compute_release_periods(snapshot, service):
+        if not period.current:
+            continue
+        record = records[period.criterion]
+        assert period.outcome["gaps"] == sorted((gap.build_id, gap.field.value) for gap in record.resolution.gaps)
+        assert period.outcome["ties"] == list(record.resolution.tied_ids)
+        assert period.outcome["history_complete"] is record.history_complete
+        if record.frontier is not None:
+            assert period.outcome["points"] == [
+                {"volume": p.volume, "timings": p.timings, "holders": p.holder_ids, "ties": p.tied_ids}
+                for p in record.frontier.points
+            ]
+
+
+def test_undated_build_without_timings_leaves_frontier_history_complete() -> None:
+    dated = replace(fixed(), door=DoorCategory((), (), "2x2", ("Regular",), "Door"), version_ids=frozenset({1}))
+    snapshot = RecordSnapshot(
+        kind=BuildKind.DOOR,
+        captured_at=datetime.now(UTC),
+        version_ids=(None, 1),
+        rules_revision_id=1,
+        requested=(),
+        sources=(dated, source(2, None, 10, 1)),
+        full=True,
+    )
+    periods = compute_release_periods(snapshot, RecordComputationService(uow_factory=Mock()))
+    frontier = next(period for period in periods if period.criterion is RecordCriterion.FRONTIER and period.current)
+    assert frontier.outcome["history_complete"] is True

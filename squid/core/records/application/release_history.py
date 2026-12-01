@@ -15,6 +15,7 @@ from squid.core.records.application.live import evaluate_door_record
 from squid.core.records.application.measurements import fixed_metric_snapshot
 from squid.core.records.application.models import CandidateBuild, CategoryCandidates
 from squid.core.records.application.snapshots import RecordSnapshot
+from squid.core.records.domain.comparison import ranked_timings
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import (
     DOOR_TIMING_METHODS,
@@ -117,6 +118,7 @@ class _Entrants:
     build_id: Callable[[int], int]
     methods: tuple[str, ...]
     complete: bool
+    frontier_complete: bool
 
     @classmethod
     def from_category(
@@ -124,17 +126,27 @@ class _Entrants:
     ) -> _Entrants:
         methods = timing_methods(snapshot.kind)
         query = door_category_lookup(category.identity, version_id=version)
+        membership_known = True
         if query is None:
             candidates = category.candidates
-            return cls(candidates, int, methods, all(c.completion_at is not None for c in candidates))
-        configurations = evaluate_door_record(
-            query, [sources[c.build_id] for c in category.candidates], evaluated_at=snapshot.captured_at
-        ).configurations
-        candidates = tuple(c.as_candidate() for c in configurations if c.membership is PointStatus.SUPPORTED)
-        complete = all(c.completion_at is not None for c in candidates) and all(
-            c.membership is not PointStatus.UNRESOLVED for c in configurations
+            build_id = int
+        else:
+            configurations = evaluate_door_record(
+                query, [sources[c.build_id] for c in category.candidates], evaluated_at=snapshot.captured_at
+            ).configurations
+            candidates = tuple(c.as_candidate() for c in configurations if c.membership is PointStatus.SUPPORTED)
+            membership_known = all(c.membership is not PointStatus.UNRESOLVED for c in configurations)
+
+            def build_id(i: int) -> int:
+                return configurations[i].build_id
+
+        complete = membership_known and all(c.completion_at is not None for c in candidates)
+        frontier_complete = membership_known and all(
+            c.completion_at is not None
+            for c in candidates
+            if c.fixed_volume is not None and ranked_timings(c, methods) is not None
         )
-        return cls(candidates, lambda i: configurations[i].build_id, methods, complete)
+        return cls(candidates, build_id, methods, complete, frontier_complete)
 
     def accumulate(self, criterion: RecordCriterion, releases: set[int], coverage: dict[str, _Coverage]) -> None:
         dated: dict[datetime, list[Candidate]] = defaultdict(list)
@@ -169,7 +181,8 @@ class _Entrants:
         )
         if not resolution:
             return None
-        builds = resolution.by_build(self.build_id)
+        points = frontier.by_build(self.build_id) if frontier is not None else None
+        builds = points.as_record() if points is not None else resolution.by_build(self.build_id)
         holders = set(resolution.holder_ids)
         metrics: dict[int, list[dict[str, object]]] = defaultdict(list)
         for candidate in candidates:
@@ -182,12 +195,12 @@ class _Entrants:
             "holders": [{"build_id": build, "measurements": metrics[build]} for build in builds.holder_ids],
             "ties": list(builds.tied_ids),
             "gaps": sorted((gap.build_id, gap.field.value) for gap in builds.gaps),
-            "history_complete": self.complete,
+            "history_complete": self.frontier_complete if points is not None else self.complete,
         }
-        if frontier is not None:
+        if points is not None:
             result["points"] = [
                 {"volume": p.volume, "timings": p.timings, "holders": p.holder_ids, "ties": p.tied_ids}
-                for p in frontier.by_build(self.build_id).points
+                for p in points.points
             ]
         key = json.dumps(result, sort_keys=True, separators=(",", ":"))
         return coverage.setdefault(key, _Coverage(result))
