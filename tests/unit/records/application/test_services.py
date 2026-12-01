@@ -163,6 +163,12 @@ class FakeRuns:
     ) -> dict[str, object] | None:
         raise NotImplementedError
 
+    async def catalogue_release_ids(self, kind: BuildKind) -> tuple[int, ...]:
+        return () if self.current_version_id is None else (self.current_version_id,)
+
+    async def version_alias_id(self, edition: str, name: str) -> int | None:
+        return await self.active_current_version_id(edition) if name == "up_to_date" else None
+
     async def active_current_version_id(self, edition: str = "Java") -> int | None:
         return self.current_version_id if edition == "Java" else None
 

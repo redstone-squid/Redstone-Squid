@@ -105,11 +105,11 @@ class RecordComputationService:
         async with self._uow_factory() as uow:
             await uow.record_candidates.begin_computation()
             revision = await uow.records.active_rules_revision_id()
-            pin = await uow.records.active_current_version_id()
             snapshot = RecordSnapshot(
                 rules_revision_id=revision,
                 kind=kind,
-                version_ids=tuple(dict.fromkeys((None, pin))),
+                version_ids=(None, *await uow.records.catalogue_release_ids(kind)),
+                java_pin=await uow.records.active_current_version_id(),
                 bedrock_version_ids=await uow.record_candidates.bedrock_version_ids(),
                 bedrock_pin=await uow.records.active_current_version_id("Bedrock"),
                 sources=tuple(await uow.record_candidates.list_confirmed(kind)),

@@ -41,7 +41,7 @@ from squid.core.permissions.models import (
 )
 from squid.core.persistence.base import Base
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.models import Record
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import record_queries
@@ -350,7 +350,6 @@ async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
             Record(
                 criterion=RecordCriterion.FASTEST,
                 build_kind=BuildKind.DOOR,
-                version_scope=VersionScope.ALL_TIME,
                 category_key=f"unfollow-test-{index}",
             )
             for index in (1, 2)

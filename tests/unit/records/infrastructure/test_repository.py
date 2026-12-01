@@ -70,7 +70,6 @@ def test_gap_rows_carry_the_definition_title() -> None:
     definition.record = Record(
         criterion=RecordCriterion.FASTEST,
         build_kind=BuildKind.DOOR,
-        version_scope=VersionScope.ALL_TIME,
         category_key="door:door|2x2|t[20]|Door:r[]:p[]",
     )
     definition.id = 5
@@ -126,7 +125,7 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
 
     for statement in (session.execute.call_args.args[0], session.scalar.call_args.args[0]):
         sql = str(statement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
-        assert "record_titles.version_scope = 'up_to_date'" in sql
+        assert "record_version_aliases.name = 'up_to_date'" in sql
         assert "record_titles.build_kind = 'door'" in sql
         assert "jsonb_array_length" in sql
         assert "title_definition_tags.tag_id = 17" in sql

@@ -226,6 +226,16 @@ class PostgresRecordRepository:
             await _enqueue(session, kind, RecomputeTarget.KIND, "rules_revision_activation")
         return rules_revision.id
 
+    async def catalogue_release_ids(self, kind: BuildKind) -> tuple[int, ...]:
+        """Include alias targets and releases that have already received public record IDs."""
+        release_ids = union(
+            select(RecordVersionAlias.version_id).where(RecordVersionAlias.version_id.is_not(None)),
+            select(Record.version_id).where(Record.build_kind == kind, Record.version_id.is_not(None)),
+        ).subquery()
+        return tuple(
+            sorted(id_ for id_ in await self._session().scalars(select(release_ids.c.version_id)) if id_ is not None)
+        )
+
     async def version_alias_id(self, edition: Edition, name: str) -> int | None:
         return await self._session().scalar(
             select(RecordVersionAlias.version_id).where(
@@ -621,6 +631,7 @@ class PostgresRecordRepository:
                 delete(PublishedCategory)
                 .where(PublishedCategory.category_key.in_(chunk))
                 .returning(
+                    PublishedCategory.version_id,
                     PublishedCategory.category_key,
                     PublishedCategory.door_width,
                     PublishedCategory.door_height,
@@ -629,23 +640,26 @@ class PostgresRecordRepository:
                 )
             )
             # A retirement can leave a different scope live without computing any new result.
-            fields = {key: ((width, height, depth), order) for key, width, height, depth, order in previous}
+            fields = {
+                (version, key): ((width, height, depth), order)
+                for version, key, width, height, depth, order in previous
+            }
             rows = await session.execute(
                 select(
-                    Record.version_scope,
+                    Record.version_id,
                     Record.category_key,
                     func.array_agg(Record.criterion.distinct()),
                     func.max(RecordResult.computed_at),
                 )
                 .join(RecordResult, RecordResult.record_id == Record.id)
                 .where(Record.build_kind == kind, Record.category_key.in_(chunk))
-                .group_by(Record.version_scope, Record.category_key)
+                .group_by(Record.version_id, Record.category_key)
             )
             categories = []
-            for scope, key, criteria, changed_at in rows:
+            for version, key, criteria, changed_at in rows:
                 computed = updated[key]
                 if computed is None:
-                    opening, order = fields[key]
+                    opening, order = fields[version, key]
                 else:
                     axes = computed.dimensions
                     opening = (
@@ -661,7 +675,7 @@ class PostgresRecordRepository:
                     ]
                 categories.append(
                     PublishedCategory(
-                        version_scope=scope,
+                        version_id=version,
                         category_key=key,
                         build_kind=kind,
                         door_width=opening[0],
@@ -898,8 +912,8 @@ class PostgresRecordRepository:
             .join(record, (record.build_kind == Record.build_kind) & (record.category_key == Record.category_key))
             .options(selectinload(RecordDefinition.record))
             .where(record.id == record_id, Record.id != record_id)
-            .distinct(Record.criterion, Record.version_scope, Record.version_id, Record.id)
-            .order_by(Record.criterion, Record.version_scope, Record.version_id, Record.id, RecordDefinition.id.desc())
+            .distinct(Record.criterion, Record.version_id, Record.id)
+            .order_by(Record.criterion, Record.version_id, Record.id, RecordDefinition.id.desc())
         )
         return tuple(
             RecordSibling(
@@ -973,10 +987,7 @@ class PostgresRecordRepository:
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
     ) -> Page[tuple[PublishedRecordResult, ...]]:
-        """List one offset-addressed page of categories, each as its current results in criterion order.
-
-        Results group by category key alone, so callers filter to one version scope.
-        """
+        """List one offset-addressed page of categories, each as its current results in criterion order."""
         session = self._session()
         categories = await self._category_rows(filters)
         total = await session.scalar(select(func.count()).select_from(categories.subquery())) or 0
@@ -987,26 +998,30 @@ class PostgresRecordRepository:
         )
         offset = selector.offset or 0
         page_rows = await session.execute(
-            categories.order_by(order, PublishedCategory.category_key).offset(offset).limit(page_size)
+            categories.order_by(order, PublishedCategory.category_key, PublishedCategory.version_id)
+            .offset(offset)
+            .limit(page_size)
         )
         openings = {
-            key: DoorOpeningSize(width, height, depth)
+            (version, key): DoorOpeningSize(width, height, depth)
             if width is not None and height is not None and depth is not None
             else None
-            for key, _, width, height, depth, *_ in page_rows
+            for key, _, width, height, depth, _, _, version in page_rows
         }
         keys = list(openings)
-        listing = self._published_statement(include_evidence=False).where(Record.category_key.in_(keys))
+        listing = self._published_statement(include_evidence=False).where(
+            Record.category_key.in_({key for _, key in keys})
+        )
         rows = (
             await session.execute(await self._filtered(listing, replace(filters, door_opening=ANY_DOOR_OPENING)))
         ).all()
-        by_key: dict[str, list[PublishedRecordResult]] = defaultdict(list)
+        by_key: dict[ScopedCategory, list[PublishedRecordResult]] = defaultdict(list)
         records = await self._published(rows, include_evidence=False)
         for record, (_, definition, _) in zip(records, rows, strict=True):
             category_name = definition.name_for_category(record.category_key, record.criterion, omit_criterion=True)
-            by_key[record.category_key].append(
-                GroupedRecordResult.of(record, category_name, door_opening=openings[record.category_key])
-            )
+            key = (record.version_id, record.category_key)
+            if key in openings:
+                by_key[key].append(GroupedRecordResult.of(record, category_name, door_opening=openings[key]))
         criteria = list(RecordCriterion)
         items = tuple(
             tuple(sorted(by_key[key], key=lambda record: criteria.index(record.criterion)))
@@ -1017,16 +1032,23 @@ class PostgresRecordRepository:
 
     async def _category_rows(
         self, filters: RecordListFilters
-    ) -> Select[str, BuildKind, int | None, int | None, int | None, list[str], Instant]:
+    ) -> Select[str, BuildKind, int | None, int | None, int | None, list[str], Instant, int | None]:
         category = PublishedCategory
         opening = (category.door_width, category.door_height, category.door_depth)
-        statement = select(category.category_key, category.build_kind, *opening, category.criteria, category.changed_at)
+        statement = select(
+            category.category_key,
+            category.build_kind,
+            *opening,
+            category.criteria,
+            category.changed_at,
+            category.version_id,
+        )
         if filters.edition is not None:
             statement = statement.where(category.category_key.endswith(":bedrock") == (filters.edition == "Bedrock"))
         for kind in filters.build_kinds:
             statement = statement.where(category.build_kind == kind)
         for scope in filters.version_scopes:
-            statement = statement.where(category.version_scope == scope)
+            statement = statement.where(_shortcut_condition(category.version_id, scope))
         statement = statement.where(*door_opening_conditions(filters.door_opening, *opening))
         if (
             filters.criteria
@@ -1041,12 +1063,12 @@ class PostgresRecordRepository:
                 await self._filtered(
                     select(
                         Record.category_key,
-                        Record.version_scope,
+                        Record.version_id,
                         func.array_agg(Record.criterion.distinct()).label("criteria"),
                         func.max(RecordResult.computed_at).label("changed_at"),
                     )
                     .join(RecordResult, RecordResult.record_id == Record.id)
-                    .group_by(Record.category_key, Record.version_scope),
+                    .group_by(Record.category_key, Record.version_id),
                     replace(filters, door_opening=ANY_DOOR_OPENING),
                 )
             ).subquery()
@@ -1056,10 +1078,12 @@ class PostgresRecordRepository:
                 *opening,
                 matching.c.criteria,
                 matching.c.changed_at,
+                category.version_id,
             ).join(
                 matching,
                 and_(
-                    matching.c.category_key == category.category_key, matching.c.version_scope == category.version_scope
+                    matching.c.category_key == category.category_key,
+                    category.version_id.is_not_distinct_from(matching.c.version_id),
                 ),
             )
         return statement
@@ -1188,7 +1212,7 @@ class PostgresRecordRepository:
         for criterion in filters.criteria:
             statement = statement.where(Record.criterion == criterion)
         for version_scope in filters.version_scopes:
-            statement = statement.where(Record.version_scope == version_scope)
+            statement = statement.where(_shortcut_condition(Record.version_id, version_scope))
         if conditions := door_opening_conditions(
             filters.door_opening,
             PublishedCategory.door_width,
@@ -1198,7 +1222,7 @@ class PostgresRecordRepository:
             statement = statement.where(
                 select(PublishedCategory.category_key)
                 .where(
-                    PublishedCategory.version_scope == Record.version_scope,
+                    PublishedCategory.version_id.is_not_distinct_from(Record.version_id),
                     PublishedCategory.category_key == Record.category_key,
                     *conditions,
                 )
@@ -1358,14 +1382,16 @@ class PostgresRecordRepository:
     ) -> int:
         """Persist an accepted category in every maintained scope and queue its records."""
         session = self._session()
-        pin = await self.active_current_version_id(category.edition)
+        releases = await self.catalogue_release_ids(category.kind)
+        edition_releases = await session.scalars(
+            select(Version.id).where(Version.edition == category.edition, Version.id.in_(releases)).order_by(Version.id)
+        )
         queued = 0
-        for version_id in dict.fromkeys((None, pin)):
+        for version_id in (None, *edition_releases):
             definitions = await self._write_definitions(
                 session,
                 rules_revision_id=rules_revision_id,
                 kind=category.kind,
-                scope=VersionScope.ALL_TIME if version_id is None else VersionScope.UP_TO_DATE,
                 version_id=version_id,
                 writes=tuple(
                     _DefinitionWrite(
@@ -1509,7 +1535,6 @@ class PostgresRecordRepository:
                 session,
                 rules_revision_id=batch.rules_revision_id,
                 kind=batch.kind,
-                scope=VersionScope.ALL_TIME if version_id is None else VersionScope.UP_TO_DATE,
                 version_id=version_id,
                 writes=tuple(
                     _DefinitionWrite(
@@ -1535,7 +1560,6 @@ class PostgresRecordRepository:
         *,
         rules_revision_id: int,
         kind: BuildKind,
-        scope: VersionScope,
         version_id: int | None,
         writes: Sequence[_DefinitionWrite],
     ) -> tuple[RecordDefinition, ...]:
@@ -1544,7 +1568,7 @@ class PostgresRecordRepository:
             return ()
         # Sort conflict keys consistently so concurrent lookups acquire row locks in the same order.
         ordered = sorted({write.key: write for write in writes}.values(), key=lambda write: write.key)
-        scope_values: dict[str, object] = {"build_kind": kind, "version_scope": scope, "version_id": version_id}
+        scope_values: dict[str, object] = {"build_kind": kind, "version_id": version_id}
         identities = [
             dict(scope_values, criterion=write.criterion, category_key=write.category_key) for write in ordered
         ]
@@ -1557,7 +1581,6 @@ class PostgresRecordRepository:
         categories = await session.scalars(
             select(Record).where(
                 Record.build_kind == kind,
-                Record.version_scope == scope,
                 Record.version_id.is_not_distinct_from(version_id),
                 Record.criterion.in_({write.criterion for write in ordered}),
                 Record.category_key.in_({write.category_key for write in ordered}),
@@ -1692,6 +1715,12 @@ async def _enqueue(
             },
         )
     )
+
+
+def _shortcut_condition(version_id: ColumnElement[int | None], scope: VersionScope) -> ColumnElement[bool]:
+    if scope is VersionScope.ALL_TIME:
+        return version_id.is_(None)
+    return version_id.in_(select(RecordVersionAlias.version_id).where(RecordVersionAlias.name == scope.value))
 
 
 def _record_order(sort: RecordListSort) -> KeysetOrder:

@@ -37,7 +37,8 @@ def compute_door_regions(
     family leaves. Keep comparing those doors until there are no candidates.
     """
     computations: list[ComputedDoorRegions] = []
-    for version_id in snapshot.version_ids:
+    pin = snapshot.bedrock_pin if edition == "Bedrock" else snapshot.java_pin
+    for version_id in (None,) if pin is None else (None, pin):
         scope = VersionScope.ALL_TIME if version_id is None else VersionScope.UP_TO_DATE
         queries = {query.key: query for query in snapshot.prior.region_queries if query.scope == scope}
         sources = tuple(s for s in snapshot.sources if version_id is None or version_id in s.version_ids)

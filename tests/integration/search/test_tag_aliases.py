@@ -16,7 +16,7 @@ from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import OtherBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,
@@ -314,7 +314,6 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
                 record = Record(
                     criterion=RecordCriterion.SMALLEST,
                     build_kind=kind,
-                    version_scope=VersionScope.ALL_TIME,
                     category_key=key,
                 )
                 session.add(record)

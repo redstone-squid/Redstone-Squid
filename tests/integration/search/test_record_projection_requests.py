@@ -14,7 +14,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door, OtherBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,
@@ -91,7 +91,6 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
             record = Record(
                 criterion=RecordCriterion.SMALLEST,
                 build_kind=BuildKind.DOOR,
-                version_scope=VersionScope.ALL_TIME,
                 category_key=key,
             )
             session.add(record)
@@ -266,9 +265,7 @@ async def test_title_rank_refreshes_the_existing_record_and_build_documents(
     async with sessions() as session:
         record_id = (
             await session.scalars(
-                select(Record.id).where(
-                    Record.criterion == RecordCriterion.SMALLEST, Record.version_scope == VersionScope.ALL_TIME
-                )
+                select(Record.id).where(Record.criterion == RecordCriterion.SMALLEST, Record.version_id.is_(None))
             )
         ).one()
 

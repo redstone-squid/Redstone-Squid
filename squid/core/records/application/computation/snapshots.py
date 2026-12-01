@@ -36,6 +36,7 @@ class RecordSnapshot:
     expected_builds: frozenset[int] | None = None
     bedrock_version_ids: frozenset[int] = frozenset()
     bedrock_pin: int | None = None
+    java_pin: int | None = None
 
     def for_edition(self, edition: Edition) -> RecordSnapshot:
         """Partition inputs before deriving thresholds, projecting families or finding retirements."""
@@ -45,7 +46,11 @@ class RecordSnapshot:
 
         return replace(
             self,
-            version_ids=self.version_ids if edition == "Java" else tuple(dict.fromkeys((None, self.bedrock_pin))),
+            version_ids=tuple(
+                version
+                for version in self.version_ids
+                if version is None or (version in self.bedrock_version_ids) == (edition == "Bedrock")
+            ),
             sources=tuple(s.for_edition(edition) for s in self.sources if edition in s.editions),
             requested=tuple(c for c in self.requested if c.edition == edition),
             targets=frozenset(c for c in self.targets if belongs(c[1])),

@@ -65,7 +65,7 @@ def test_editions_keep_independent_all_time_and_current_holders() -> None:
     snapshot = RecordSnapshot(
         rules_revision_id=1,
         kind=BuildKind.DOOR,
-        version_ids=(None, 1),
+        version_ids=(None, 1, 2),
         bedrock_pin=2,
         sources=(java, bedrock),
         requested=(),

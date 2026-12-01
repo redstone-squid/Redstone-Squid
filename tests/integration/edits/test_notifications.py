@@ -37,7 +37,7 @@ from squid.core.notifications.errors import NotificationNotFoundError
 from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.models import Record, RecordDefinition, RulesRevision
 from tests.support.creator_credits import publish_credits
@@ -57,7 +57,6 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
         title = Record(
             criterion=RecordCriterion.SMALLEST,
             build_kind=BuildKind.DOOR,
-            version_scope=VersionScope.ALL_TIME,
             category_key="discovery-test",
         )
         session.add(title)

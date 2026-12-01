@@ -27,7 +27,7 @@ from squid.core.notifications.models import (
     NotificationSubscription,
 )
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.models import Record
 from squid.core.settings.models import RuntimeSettingChange, ServerSetting
 from squid.core.submissions.domain import SubmissionOrigin
@@ -239,7 +239,6 @@ async def test_record_key_merge_replay_and_stale_delivery_completion_are_idempot
         record = Record(
             criterion=RecordCriterion.FASTEST,
             build_kind=BuildKind.DOOR,
-            version_scope=VersionScope.ALL_TIME,
             category_key="account-merge-test",
         )
         session.add(record)

@@ -35,6 +35,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
+    case,
     cast,
     func,
     literal,
@@ -43,6 +44,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relationship
 from whenever import Instant
 
@@ -223,17 +225,12 @@ class Record(Base, kw_only=True):
             name="record_titles_base_title_check",
         ),
         CheckConstraint(
-            "version_scope IN ('all_time', 'up_to_date')",
-            name="record_titles_version_scope_check",
-        ),
-        CheckConstraint(
             "build_kind IN ('door', 'entrance', 'extender', 'utility')",
             name="record_titles_build_kind_check",
         ),
         UniqueConstraint(
             "base_title",
             "build_kind",
-            "version_scope",
             "version_id",
             "category_key",
             name="record_titles_identity_key",
@@ -245,7 +242,6 @@ class Record(Base, kw_only=True):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     criterion: Mapped[RecordCriterion] = mapped_column("base_title", StrEnumText(RecordCriterion), nullable=False)
     build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind), nullable=False)
-    version_scope: Mapped[VersionScope] = mapped_column(StrEnumText(VersionScope), nullable=False)
     version_id: Mapped[int | None] = mapped_column(
         SmallInteger,
         ForeignKey("versions.id", name="record_titles_version_id_fkey", ondelete="RESTRICT"),
@@ -266,6 +262,18 @@ class Record(Base, kw_only=True):
 
     frontier_history: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB(none_as_null=True), default=None)
 
+    @hybrid_property
+    def version_scope(self) -> VersionScope:
+        return VersionScope.ALL_TIME if self.version_id is None else VersionScope.UP_TO_DATE
+
+    @version_scope.inplace.expression
+    @classmethod
+    def _version_scope_expression(cls) -> ColumnElement[VersionScope]:
+        return case(
+            (cls.version_id.is_(None), literal(VersionScope.ALL_TIME, StrEnumText(VersionScope))),
+            else_=literal(VersionScope.UP_TO_DATE, StrEnumText(VersionScope)),
+        )
+
     @classmethod
     def door_orientation_in(cls, orientations: Sequence[str]) -> ColumnElement[bool]:
         """Whether the record is a door with one of `orientations`."""
@@ -281,11 +289,18 @@ class PublishedCategory(Base, kw_only=True):
 
     __tablename__ = "published_record_categories"
     __table_args__ = (
-        Index("published_categories_catalogue_idx", "version_scope", "build_kind", "catalogue_order", "category_key"),
+        Index("published_categories_catalogue_idx", "version_id", "build_kind", "catalogue_order", "category_key"),
+        UniqueConstraint(
+            "version_id",
+            "category_key",
+            name="published_record_categories_identity_key",
+            postgresql_nulls_not_distinct=True,
+        ),
     )
 
-    version_scope: Mapped[VersionScope] = mapped_column(StrEnumText(VersionScope), primary_key=True)
-    category_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    version_id: Mapped[int | None] = mapped_column(SmallInteger, ForeignKey("versions.id", ondelete="RESTRICT"))
+    category_key: Mapped[str] = mapped_column(Text)
     build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind))
     door_width: Mapped[int | None] = mapped_column(Integer)
     door_height: Mapped[int | None] = mapped_column(Integer)
