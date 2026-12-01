@@ -19315,15 +19315,6 @@
       "squid/bot/catalogue/records.py:214"
     ]
   },
-  "records-maximum-category-size": {
-    "fingerprint": "bcf41727305f7bc3b1ecc730695f5fe5d9e0eac56d6a471d67123bbaa6f341b2",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/core/records/domain/categories.py:169"
-    ]
-  },
   "records-metric-blocks": {
     "fingerprint": "e6b0123ee18ae966dc20075a0e9492896c721d0254b3d41ec2e5985fb7de78fc",
     "attributes": [],

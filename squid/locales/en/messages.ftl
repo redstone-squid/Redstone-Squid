@@ -5887,9 +5887,6 @@ records-maintenance-purpose = Recalculate records after fixing builds or record 
 # squid/bot/catalogue/records.py:214
 records-maintenance-tools = Recompute
 
-# squid/core/records/domain/categories.py:169
-records-maximum-category-size = Maximum category size cannot be negative.
-
 # squid/core/records/application/metrics.py:48
 records-metric-blocks = { NUMBER($value) } blocks
 

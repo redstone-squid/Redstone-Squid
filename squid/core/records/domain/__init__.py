@@ -1,6 +1,5 @@
 """Rule-driven record domain primitives."""
 
-from squid.core.records.domain.categories import CategorySemantics, generate_category_subsets
 from squid.core.records.domain.formatting import (
     DoorCategory,
     ExtenderCategory,
@@ -32,7 +31,6 @@ __all__ = [
     "BuildKind",
     "Candidate",
     "CandidateGap",
-    "CategorySemantics",
     "DoorCategory",
     "ExtenderCategory",
     "FormattedTitle",
@@ -44,7 +42,6 @@ __all__ = [
     "TimingVariant",
     "TitleFormatter",
     "VersionScope",
-    "generate_category_subsets",
     "reduce_timing_variants",
     "resolve_fastest",
     "resolve_fastest_smallest",
