@@ -70,6 +70,7 @@ from squid.core.builds.models import (
     BuildVersion,
     BuildVersionReport,
     Door,
+    Entrance,
     Extender,
 )
 from squid.core.errors import DataIntegrityError, InvalidStateError, PersistenceError
@@ -170,17 +171,16 @@ def _public_summary_from_selected_row(
         "edited_time": row["edited_time"],
         "ai_generated": row["ai_generated"],
     }
-    if category is BuildCategory.DOOR:
-        build = Door(
-            **common,
-            orientation=row["door_orientation"],
-            parameterization=row["door_expansion"],
+    if category in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
+        common.update(
             door_width=row["door_width"],
             door_height=row["door_height"],
             door_depth=row["door_depth"],
             normal_opening_time=row["normal_opening_time"],
             normal_closing_time=row["normal_closing_time"],
         )
+    if category is BuildCategory.DOOR:
+        build = Door(**common, orientation=row["door_orientation"], parameterization=row["door_expansion"])
     elif category is BuildCategory.EXTENDER:
         build = Extender(
             **common,
@@ -265,6 +265,7 @@ class BuildRepository:
         # Core tables keep the joins explicit: subtype ORM columns resolve to their own table, so an ORM
         # projection would still have to name each table to outer-join it rather than cross-join it.
         builds = Build.__table__
+        entrance = Entrance.__table__
         door = Door.__table__
         extender = Extender.__table__
         session = self._session()
@@ -288,16 +289,17 @@ class BuildRepository:
                         builds.c.extra_info["unknown_patterns"].label("unknown_patterns"),
                         door.c.orientation.label("door_orientation"),
                         door.c.parameterization.label("door_expansion"),
-                        door.c.door_width.label("door_width"),
-                        door.c.door_height.label("door_height"),
-                        door.c.door_depth.label("door_depth"),
-                        door.c.normal_opening_time.label("normal_opening_time"),
-                        door.c.normal_closing_time.label("normal_closing_time"),
+                        entrance.c.door_width.label("door_width"),
+                        entrance.c.door_height.label("door_height"),
+                        entrance.c.door_depth.label("door_depth"),
+                        entrance.c.normal_opening_time.label("normal_opening_time"),
+                        entrance.c.normal_closing_time.label("normal_closing_time"),
                         extender.c.orientation.label("extender_orientation"),
                         extender.c.extension_length.label("extension_length"),
                         extender.c.extender_type.label("extender_type"),
                     )
                     .select_from(builds)
+                    .outerjoin(entrance, entrance.c.build_id == builds.c.id)
                     .outerjoin(door, door.c.build_id == builds.c.id)
                     .outerjoin(extender, extender.c.build_id == builds.c.id)
                     .where(builds.c.id.in_(build_ids), builds.c.submission_status == BuildStatus.APPROVED)
@@ -716,12 +718,16 @@ class BuildRepository:
             raise BuildRevisionMismatchError(current.id, expected=current.revision)
         # The deferred subtype constraint permits the short interval while the
         # parent has its new discriminator but still has the old subtype row.
-        await session.execute(delete(current_type).where(current_type.c.build_id == current.id))
-        subtype_values = {
-            column.name: current.id if column.name == "build_id" else getattr(target, column.name)
-            for column in target_type.columns
-        }
-        await session.execute(target_type.insert().values(subtype_values))
+        # Delete through the highest subtype row so the door FK cascades.
+        source = cast(Table, Entrance.__table__) if isinstance(current, Entrance) else current_type
+        await session.execute(delete(source).where(source.c.build_id == current.id))
+        tables = (cast(Table, Entrance.__table__), target_type) if isinstance(target, Door) else (target_type,)
+        for table in tables:
+            values = {
+                column.name: current.id if column.name == "build_id" else getattr(target, column.name)
+                for column in table.columns
+            }
+            await session.execute(table.insert().values(values))
         session.expunge(current)
         await publish_domain_event(session, BuildEdited(current.id, revision))
         return revision
@@ -1238,8 +1244,8 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
         case BuildListSort.UPDATED:
             return KeysetOrder(sort, Build.edited_time, Build.id, descending=True)
         case BuildListSort.FASTEST_OPEN:
-            doors = Door.__table__.c
-            opening = select(doors.normal_opening_time).where(doors.build_id == Build.id).scalar_subquery()
+            entrances = Entrance.__table__.c
+            opening = select(entrances.normal_opening_time).where(entrances.build_id == Build.id).scalar_subquery()
             return KeysetOrder(sort, opening, Build.id, descending=False)
         case BuildListSort.SMALLEST_VOLUME:
             return KeysetOrder(

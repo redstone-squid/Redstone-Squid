@@ -37,7 +37,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import BuildRepository
-from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Extender, OtherBuild
+from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Entrance, Extender, OtherBuild
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
@@ -204,6 +204,8 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
             visible_opening_time=10,
             visible_closing_time=13,
         )
+    if category is BuildCategory.ENTRANCE:
+        return Entrance(**common, door_height=3, normal_opening_time=5, visible_closing_time=12)
     if category is BuildCategory.EXTENDER:
         return Extender(
             **common,
@@ -924,6 +926,7 @@ async def test_listing_filters_doors_by_opening(
         assert isinstance(door, Door)
         door.door_width, door.door_height, door.door_depth = width, height, depth
         builds[name] = door
+    builds["entrance"] = Entrance(submitter_account_id=account_id, door_width=3, door_height=3)
     builds["extender"] = _make_build(BuildCategory.EXTENDER, account_id)
     for build in builds.values():
         build.submission_status = BuildStatus.APPROVED

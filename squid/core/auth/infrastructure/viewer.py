@@ -173,7 +173,7 @@ class PostgresViewerRepository:
                     for key in ("display_name", "description", "category", "width", "height", "depth", "version_spec")
                     if build.get(key) is not None
                 }
-            for key in ("doors", "extenders"):
+            for key in ("doors", "entrances", "extenders"):
                 if reviewed.get(key):
                     reviewed_facts[key] = reviewed[key]
         return SubmissionDetail(

@@ -3278,3 +3278,47 @@ def test_category_membership_backfill_collapses_titles(migration_database_url: s
             ).all() == [("door", None, "shared", [3, 7])]
     finally:
         engine.dispose()
+
+
+def test_door_measurements_and_history_survive_entrance_migration(
+    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    parent = "8d3c51a079be"
+    command.upgrade(config, parent)
+    engine = create_engine(migration_database_url)
+    snapshot = text("SELECT build_history_snapshot_v1(:id)")
+    try:
+        with engine.begin() as connection:
+            _begin_build_edit(connection)
+            account = connection.scalar(text("INSERT INTO accounts DEFAULT VALUES RETURNING id"))
+            build_id = connection.scalar(
+                text(
+                    "INSERT INTO builds (submission_status, category, submitter_account_id, ai_generated) "
+                    "VALUES (1, 'Door', :account, false) RETURNING id"
+                ),
+                {"account": account},
+            )
+            params = {"id": build_id}
+            connection.execute(
+                text("""
+                INSERT INTO doors (build_id, orientation, door_width, door_height, door_depth,
+                    normal_opening_time, normal_closing_time, visible_opening_time, visible_closing_time)
+                VALUES (:id, 'Trapdoor', 1, 2, 3, 4, 5, 6, 7)
+            """),
+                params,
+            )
+            before = connection.execute(snapshot, params).scalar_one()
+
+        command.upgrade(config, "0a6d9fc182be")
+        with engine.connect() as connection:
+            assert connection.execute(snapshot, params).scalar_one() == before
+            assert connection.execute(text("SELECT door_width, visible_closing_time FROM entrances")).one() == (1, 7)
+
+        command.downgrade(config, parent)
+        with engine.connect() as connection:
+            assert connection.execute(snapshot, params).scalar_one() == before
+            assert connection.scalar(text("SELECT count(*) FROM entrances")) == 0
+    finally:
+        engine.dispose()

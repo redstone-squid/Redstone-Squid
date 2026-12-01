@@ -18,7 +18,7 @@ from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import Build, Door, Extender
+from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.errors import JSONValue
 from squid.core.sentinel import UNSET
 from squid.core.validation import (
@@ -228,44 +228,35 @@ class BuildEditPatch:
         if self.dimensions is not UNSET:
             build.dimensions = self.dimensions
 
-        door_fields = (
-            "door_expansion",
-            "door_dimensions",
-            "door_orientation_type",
+        timing_fields = (
             "normal_closing_time",
             "normal_opening_time",
             "visible_opening_time",
             "visible_closing_time",
         )
-        patched_door_fields = [name for name in door_fields if getattr(self, name) is not UNSET]
-        if patched_door_fields:
-            if not isinstance(build, Door):
-                msg = "Door fields can only be edited on door builds."
+        for model, names in (
+            (Entrance, ("door_dimensions", *timing_fields)),
+            (Door, ("door_expansion", "door_orientation_type")),
+        ):
+            if not isinstance(build, model) and (invalid := [key for key in names if getattr(self, key) is not UNSET]):
+                msg = f"{model.__name__} fields are incompatible with this category."
                 raise InvalidBuildError(
                     msg,
-                    context={"build_id": build.id, "category": build.category, "fields": patched_door_fields},
-                    issues=tuple(
-                        SimpleIssue(field=key, code=FieldErrorCode.INCOMPATIBLE_FIELDS) for key in patched_door_fields
-                    ),
+                    context={"build_id": build.id, "category": build.category, "fields": invalid},
+                    issues=tuple(SimpleIssue(field=key, code=FieldErrorCode.INCOMPATIBLE_FIELDS) for key in invalid),
                 )
+        if isinstance(build, Entrance):
+            if self.door_dimensions is not UNSET:
+                build.door_width, build.door_height, build.door_depth = self.door_dimensions
+            for name in timing_fields:
+                value = getattr(self, name)
+                if value is not UNSET:
+                    setattr(build, name, value)
+        if isinstance(build, Door):
             if self.door_expansion is not UNSET:
                 build.parameterization = self.door_expansion
-            if self.door_dimensions is not UNSET:
-                width, height, depth = self.door_dimensions
-                build.door_width = width
-                build.door_height = height
-                build.door_depth = depth
             if self.door_orientation_type is not UNSET:
                 build.orientation = cast(DoorOrientationLiteral | None, self.door_orientation_type)
-            if self.normal_closing_time is not UNSET:
-                build.normal_closing_time = self.normal_closing_time
-            if self.normal_opening_time is not UNSET:
-                build.normal_opening_time = self.normal_opening_time
-
-            if self.visible_opening_time is not UNSET:
-                build.visible_opening_time = self.visible_opening_time
-            if self.visible_closing_time is not UNSET:
-                build.visible_closing_time = self.visible_closing_time
 
         extender_fields = ("extender_orientation", "extension_length", "extension_time", "retraction_time")
         patched_extender_fields = [name for name in extender_fields if getattr(self, name) is not UNSET]

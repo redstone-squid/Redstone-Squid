@@ -171,9 +171,8 @@ class BuildHistoryQueries:
                 },
             ),
             (
-                "doors",
+                "doors" if build.get("category") == "Door" else "entrances",
                 {
-                    "orientation": "door_orientation",
                     "door_width": "opening_width",
                     "door_height": "opening_height",
                     "door_depth": "opening_depth",
@@ -183,6 +182,7 @@ class BuildHistoryQueries:
                     "visible_closing_time": "visible_closing_time",
                 },
             ),
+            ("doors", {"orientation": "door_orientation"}),
             (
                 "extenders",
                 {

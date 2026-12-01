@@ -1,13 +1,6 @@
 CREATE TABLE public.doors (
     build_id bigint NOT NULL,
     orientation text,
-    door_width integer,
-    door_height integer,
-    door_depth integer,
-    normal_opening_time bigint,
-    normal_closing_time bigint,
-    visible_opening_time bigint,
-    visible_closing_time bigint,
     parameterization jsonb,
     CONSTRAINT doors_parameterization_version_check CHECK (((parameterization IS NULL) OR (((jsonb_typeof(parameterization) = 'object'::text) AND ((parameterization -> 'schema_version'::text) = '1'::jsonb)) IS TRUE)))
 );
@@ -26,5 +19,5 @@ CREATE TRIGGER doors_enqueue_build_change AFTER INSERT OR DELETE OR UPDATE ON pu
 CREATE TRIGGER doors_reject_truncate BEFORE TRUNCATE ON public.doors FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
 
 ALTER TABLE ONLY public.doors
-    ADD CONSTRAINT doors_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+    ADD CONSTRAINT doors_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.entrances(build_id) ON DELETE CASCADE;
 

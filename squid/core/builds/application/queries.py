@@ -15,7 +15,7 @@ from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPre
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
-from squid.core.builds.models import Build, Door
+from squid.core.builds.models import Build, Entrance
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -233,8 +233,8 @@ class PublicBuildSummary:
             preview=_public_preview(build),
             version_spec=build.version_spec,
             versions=tuple(build.versions if build.effective_version_names is None else build.effective_version_names),
-            opening_time=build.normal_opening_time if isinstance(build, Door) else None,
-            closing_time=build.normal_closing_time if isinstance(build, Door) else None,
+            opening_time=build.normal_opening_time if isinstance(build, Entrance) else None,
+            closing_time=build.normal_closing_time if isinstance(build, Entrance) else None,
             created_at=build.submission_time.to_stdlib() if build.submission_time is not None else None,
             updated_at=build.edited_time.to_stdlib() if build.edited_time is not None else None,
         )

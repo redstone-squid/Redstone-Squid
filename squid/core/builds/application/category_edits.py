@@ -15,7 +15,7 @@ from squid.core.builds.application.edits import build_target
 from squid.core.builds.application.ports import BuildRepository, BuildUnitOfWork
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
-from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build
+from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Entrance
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision, require_revision
 from squid.core.errors import ValidationError
@@ -51,9 +51,15 @@ class BuildCategoryChange(BaseModel):
             raise PydanticCustomError(_INVALID_VALUE, msg)
         return self
 
-    def target(self, build_id: int) -> Build:
+    def target(self, current: Build) -> Build:
         """Build a validated subtype from the supplied facts. Unknown facts stay empty."""
-        target = BUILD_CLASS_BY_CATEGORY[self.category](id=build_id)
+        target = BUILD_CLASS_BY_CATEGORY[self.category](id=current.id)
+        if isinstance(current, Entrance) and isinstance(target, Entrance):
+            target.door_width, target.door_height, target.door_depth = current.door_dimensions
+            target.normal_opening_time = current.normal_opening_time
+            target.normal_closing_time = current.normal_closing_time
+            target.visible_opening_time = current.visible_opening_time
+            target.visible_closing_time = current.visible_closing_time
         details = self.door if self.door is not None else self.extender
         if details is not None:
             BuildEditPatch.from_attributes(details.edit_attributes()).apply(target)
@@ -102,7 +108,7 @@ class BuildCategoryEdit:
         if current.category is change.category:
             msg = "Choose a different category."
             raise ValidationError(msg)
-        target = change.target(build_id)
+        target = change.target(current)
         # The shared facts are untouched. A category change is recorded in database
         # history but cannot be replayed by the generic editor's undo button.
         return PreparedCategoryChange(

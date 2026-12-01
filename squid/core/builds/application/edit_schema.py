@@ -17,11 +17,7 @@ type InputDimensions = tuple[int | None, int | None, int | None]
 
 
 class DoorPatch(BaseModel):
-    """A partial edit of the facts only a door has.
-
-    Sending this for a build of another category is rejected: the category is
-    structural, so there is no field to set.
-    """
+    """Opening dimensions and timings for entrances, plus door orientation and patterns."""
 
     model_config = ConfigDict(extra="forbid")
 

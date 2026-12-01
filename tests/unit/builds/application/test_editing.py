@@ -10,7 +10,7 @@ from squid.core.builds.application.edits import build_values, patch_values
 from squid.core.builds.domain import ShowcaseTag
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import Door, Extender, Utility
+from squid.core.builds.models import Door, Entrance, Extender, Utility
 from squid.core.sentinel import UNSET
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
@@ -93,9 +93,15 @@ def test_server_directions_preserve_omissions_and_allow_clears() -> None:
     assert build.extra_info == {}
 
 
-def test_visible_timings_reject_non_door_builds() -> None:
+def test_visible_timings_require_an_entrance() -> None:
+    patch = BuildEditPatch(visible_closing_time=3)
+    entrance = Entrance()
+    patch.apply(entrance)
+    assert build_values(entrance).unpack()["visible_closing_time"] == 3
+    with pytest.raises(InvalidBuildError, match="Entrance fields"):
+        patch.apply(Utility())
     with pytest.raises(InvalidBuildError, match="Door fields"):
-        BuildEditPatch(visible_closing_time=3).apply(Utility())
+        BuildEditPatch(door_orientation_type="Trapdoor").apply(entrance)
 
 
 def test_tags_replacements_remove_only_the_replaced_fields_proposals() -> None:

@@ -1,9 +1,8 @@
 """Stored builds and their category-specific details.
 
 Build holds common fields, moderation status, and relationships such as creators,
-media, and tags. Each category subclass adds its own table of details: a Door,
-for example, has opening dimensions and timings alongside the common build row.
-BuildService prepares these entities; the build repository saves their relationships.
+media, and tags. Entrance stores opening dimensions and timings for both entrances
+and doors. Door adds orientation and parameterization.
 """
 
 import typing
@@ -409,7 +408,39 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
         raise InvalidBuildError(msg, context={"attribute": attribute})
 
 
-class Door(Build, kw_only=True):
+class Entrance(Build, kw_only=True):
+    """An entrance build."""
+
+    __tablename__ = "entrances"
+    __mapper_args__ = {
+        "polymorphic_load": "selectin",
+        "polymorphic_identity": BuildCategory.ENTRANCE,
+    }
+
+    build_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("builds.id", name="entrances_build_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+        init=False,
+        compare=False,
+    )
+
+    door_width: Mapped[int | None] = mapped_column(Integer, default=None)
+    door_height: Mapped[int | None] = mapped_column(Integer, default=None)
+    door_depth: Mapped[int | None] = mapped_column(Integer, default=None)
+    # Timings are game ticks; None means the timing has not been supplied.
+    normal_opening_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    normal_closing_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    visible_opening_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    visible_closing_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+
+    @property
+    def door_dimensions(self) -> tuple[int | None, int | None, int | None]:
+        """Width, height, and depth in blocks; None means that part is unknown."""
+        return self.door_width, self.door_height, self.door_depth
+
+
+class Door(Entrance, kw_only=True):
     """A door build with specific dimensions and timing information."""
 
     __tablename__ = "doors"
@@ -420,7 +451,7 @@ class Door(Build, kw_only=True):
 
     build_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("builds.id", name="doors_build_id_fkey", ondelete="CASCADE"),
+        ForeignKey("entrances.build_id", name="doors_build_id_fkey", ondelete="CASCADE"),
         primary_key=True,
         init=False,
         compare=False,
@@ -435,19 +466,6 @@ class Door(Build, kw_only=True):
 
     parameterization: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
     orientation: Mapped[DoorOrientationLiteral | None] = mapped_column(Text, default=None)
-    door_width: Mapped[int | None] = mapped_column(Integer, default=None)
-    door_height: Mapped[int | None] = mapped_column(Integer, default=None)
-    door_depth: Mapped[int | None] = mapped_column(Integer, default=None)
-    # Timings are game ticks; None means the timing has not been supplied.
-    normal_opening_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    normal_closing_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    visible_opening_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    visible_closing_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-
-    @property
-    def door_dimensions(self) -> tuple[int | None, int | None, int | None]:
-        """Width, height, and depth in blocks; None means that part is unknown."""
-        return self.door_width, self.door_height, self.door_depth
 
 
 class Extender(Build, kw_only=True):
@@ -486,24 +504,6 @@ class Utility(Build, kw_only=True):
     build_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("builds.id", name="utilities_build_id_fkey", ondelete="CASCADE"),
-        primary_key=True,
-        init=False,
-        compare=False,
-    )
-
-
-class Entrance(Build, kw_only=True):
-    """An entrance build."""
-
-    __tablename__ = "entrances"
-    __mapper_args__ = {
-        "polymorphic_load": "selectin",
-        "polymorphic_identity": BuildCategory.ENTRANCE,
-    }
-
-    build_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("builds.id", name="entrances_build_id_fkey", ondelete="CASCADE"),
         primary_key=True,
         init=False,
         compare=False,

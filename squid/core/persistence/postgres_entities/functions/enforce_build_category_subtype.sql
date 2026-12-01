@@ -51,7 +51,7 @@ BEGIN
         END;
 
         IF NOT (
-            door_count + extender_count + utility_count + entrance_count + other_count = 1
+            door_count + extender_count + utility_count + entrance_count + other_count = CASE WHEN build_category = 'Door' THEN 2 ELSE 1 END
             AND CASE expected_table
                 WHEN 'doors' THEN door_count
                 WHEN 'extenders' THEN extender_count

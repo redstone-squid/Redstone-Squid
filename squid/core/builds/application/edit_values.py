@@ -5,7 +5,7 @@ import json
 from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import Info, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.models import Build, Door, Extender
+from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.edits.domain import EditValues
 from squid.core.errors import JSONValue
 from squid.core.sentinel import UNSET
@@ -56,7 +56,7 @@ def build_values(build: Build) -> EditValues:
         command_to_get_to_build=build.server_command,
         completion_time=build.completion_time,
     )
-    if isinstance(build, Door):
+    if isinstance(build, Entrance):
         patch = BuildEditPatch.combine(
             (
                 patch,
@@ -64,8 +64,8 @@ def build_values(build: Build) -> EditValues:
                     door_dimensions=build.door_dimensions,
                     # Without this an expansion-only edit compares equal before
                     # and after, is skipped, and cannot be undone.
-                    door_expansion=build.parameterization,
-                    door_orientation_type=build.orientation,
+                    door_expansion=build.parameterization if isinstance(build, Door) else UNSET,
+                    door_orientation_type=build.orientation if isinstance(build, Door) else UNSET,
                     visible_opening_time=build.visible_opening_time,
                     visible_closing_time=build.visible_closing_time,
                     normal_opening_time=build.normal_opening_time,

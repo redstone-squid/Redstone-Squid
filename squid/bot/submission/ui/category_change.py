@@ -12,7 +12,7 @@ from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, Bu
 from squid.core.builds.application.edit_schema import DoorPatch, ExtenderPatch
 from squid.core.builds.application.edits import build_target
 from squid.core.builds.domain import BuildCategory
-from squid.core.builds.models import Build, Door, Extender
+from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.i18n import tr
@@ -75,7 +75,7 @@ class BuildCategoryEditor(sd.Screen[int]):
         )
         if change is not None:
             destination = change.category.value
-            staged = change.target(build_id)
+            staged = change.target(self.build)
             nodes.append(
                 sl.paragraph(
                     Text.join(
@@ -132,7 +132,9 @@ class BuildCategoryEditor(sd.Screen[int]):
             return
         if base.category is BuildCategory.DOOR:
             door = base.door or DoorPatch()
-            width, height, depth = door.door_dimensions or (None, None, None)
+            staged = base.target(self.build)
+            assert isinstance(staged, Door)
+            width, height, depth = staged.door_dimensions
             fields = (
                 sl.forms.ChoiceField(
                     key="orientation",
@@ -259,9 +261,9 @@ def _tick_field(key: str, label: Text, value: int | None) -> sl.forms.IntField[L
 
 def _facts(build: Build) -> tuple[Text, ...]:
     details: Mapping[str, object]
-    if isinstance(build, Door):
+    if isinstance(build, Entrance):
         details = {
-            "Door orientation": build.orientation,
+            "Door orientation": build.orientation if isinstance(build, Door) else None,
             "Opening width": build.door_width,
             "Opening height": build.door_height,
             "Opening depth": build.door_depth,

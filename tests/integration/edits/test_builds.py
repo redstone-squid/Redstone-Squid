@@ -34,7 +34,7 @@ from squid.core.builds.domain import BuildStatus, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history_models import BuildHistoryEntry
-from squid.core.builds.models import Build, Door, Extender, OtherBuild
+from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, NotFoundError
@@ -159,6 +159,36 @@ async def test_moderator_changes_category_in_place_and_archives_old_timing_varia
         assert isinstance(variants[0], dict)
         assert variants[0]["opening_time"] == 12
         assert "door_timing_variants" not in entry.after.payload
+
+
+async def test_reclassifying_an_entrance_preserves_shared_measurements(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    account_id = await seed_account_and_version(sessions)
+    entrance = Entrance(submitter_account_id=account_id, door_height=4, visible_closing_time=8)
+    async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
+        await uow.builds.save(entrance)
+        await uow.commit()
+    async with sessions.begin() as session:
+        session.add(PermissionGrant(pattern=BUILD_SUBMISSION_RECLASSIFY.name, effect=1, subject_account_id=account_id))
+    edits = EditExecutor(factory, {BUILD_CATEGORY_EDIT: BuildCategoryEdit(PermissionService(uow_factory=factory))})
+    target = build_target(entrance.id)
+    revision = Revision(target, entrance.revision)
+    for category, expected_type in (("Door", Door), ("Entrance", Entrance)):
+        request = EditValues.of({"category": category})
+        result = await edits.execute(
+            EditCommand(BUILD_CATEGORY_EDIT, (revision,), request),
+            context=ActingContext.direct(UserActor(account_id=account_id)),
+        )
+        (revision,) = result.outcome.revisions
+        async with factory() as uow:
+            build = await uow.builds.get_by_id(entrance.id)
+            assert type(build) is expected_type
+            assert isinstance(build, Entrance)
+            assert build.category.value == category
+            assert (build.door_height, build.visible_closing_time) == (4, 8)
 
 
 async def test_credited_creator_proposes_published_changes_and_vote_applies_the_exact_patch(

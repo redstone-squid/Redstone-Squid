@@ -5,8 +5,8 @@ from typing import Any
 from sqlalchemy import ColumnElement, Select, SQLColumnExpression, func, select
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
-from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningShape
-from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door
+from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningShape
+from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Entrance
 from squid.core.tags.models import TagAssignment, TagSlug
 
 
@@ -51,11 +51,14 @@ def filter_build_listing[S: Select[Any]](
             )
             .exists()
         )
-    door = Door.__table__.c
+    entrance = Entrance.__table__.c
     if conditions := door_opening_conditions(
-        filters.door_opening, door.door_width, door.door_height, func.coalesce(door.door_depth, 1)
+        filters.door_opening, entrance.door_width, entrance.door_height, func.coalesce(entrance.door_depth, 1)
     ):
-        statement = statement.where(select(door.build_id).where(door.build_id == Build.id, *conditions).exists())
+        statement = statement.where(
+            Build.category == BuildCategory.DOOR,
+            select(entrance.build_id).where(entrance.build_id == Build.id, *conditions).exists(),
+        )
     predicates = [TagAssignment.tag_id == tag_id for tag_id in filters.tag_ids]
     predicates += [
         TagAssignment.tag_id.in_(select(TagSlug.tag_id).where(TagSlug.slug == slug)) for slug in filters.tag_slugs
