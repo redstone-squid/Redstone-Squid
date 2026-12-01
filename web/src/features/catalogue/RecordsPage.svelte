@@ -7,7 +7,6 @@
     RecordCategoryPage,
     RecordCategorySort,
     RecordCriterion,
-    RecordHolderChange,
     VersionScope,
   } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
@@ -27,7 +26,6 @@
   import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
-  import RecentHolderChanges from "./RecentHolderChanges.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import { ANY_DOOR_SIZE, isAnyDoorSize } from "./door-size";
   import { BUILD_KINDS, CRITERION_COLUMNS, recordsRoute, type RecordsState } from "./records-route";
@@ -44,14 +42,12 @@
     url: URL;
     state: RecordsState;
     listing: RecordCategoryPage;
-    /** Recent holder changes in the same view; empty after the first page. */
-    changes: RecordHolderChange[];
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
     filters?: Snippet;
   };
-  let { url, state, listing, changes, pagination, lastPage = null, filters }: Props = $props();
+  let { url, state, listing, pagination, lastPage = null, filters }: Props = $props();
 
   const nav = $derived(recordsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -150,9 +146,6 @@
           >
         {/each}
       </Layout>
-    {/if}
-    {#if changes.length > 0}
-      <RecentHolderChanges {changes} />
     {/if}
     {#if listing.items.length > 0}
       <ResultsToolbar count={m.recordsCategoryCount({ count: listing.total })} {sort}>

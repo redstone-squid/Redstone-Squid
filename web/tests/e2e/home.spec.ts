@@ -38,3 +38,11 @@ test("home shows the showcase in the visitor's locale", async ({ page }) => {
     page.getByRole("heading", { level: 3, name: m.homeShowcaseDoorsNoSlime("zh-CN") }),
   ).toBeVisible();
 });
+
+test("home shows recent record changes independently of records filters", async ({ page }) => {
+  await page.goto("/?kind=trapdoor");
+  const recent = page.getByRole("list", { name: m.recordsRecentChanges("en") });
+  await expect(
+    recent.getByText(m.recordsChangeValue({ value: "12 gt", previous: "15 gt" }, "en")),
+  ).toBeVisible();
+});

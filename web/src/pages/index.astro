@@ -1,7 +1,8 @@
 ---
+import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { SHOWCASE_ROWS } from "@/features/catalogue/showcase";
-import { recordsCategories } from "@/generated/sdk.gen";
+import { recordsCategories, recordsChanges } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
@@ -11,12 +12,16 @@ import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import Section from "@/ui/patterns/Section.svelte";
 
-const rows = await Promise.all(
-  SHOWCASE_ROWS.map(async ({ title, query }) => ({
-    title: title(),
-    categories: (await load(recordsCategories({ client: Astro.locals.api, query }))).items,
-  })),
-);
+const client = Astro.locals.api;
+const [rows, changes] = await Promise.all([
+  Promise.all(
+    SHOWCASE_ROWS.map(async ({ title, query }) => ({
+      title: title(),
+      categories: (await load(recordsCategories({ client, query }))).items,
+    })),
+  ),
+  load(recordsChanges({ client })),
+]);
 ---
 
 <CatalogueLayout title={m.homeTitle()} canonicalPath="/">
@@ -31,5 +36,6 @@ const rows = await Promise.all(
     <Section title={m.homeShowcaseTitle()}>
       <RecordShowcase client:visible {rows} />
     </Section>
+    {changes.length > 0 && <RecentHolderChanges {changes} />}
   </Layout>
 </CatalogueLayout>

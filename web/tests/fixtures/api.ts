@@ -453,7 +453,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
 
 /** Doors list one change: Copper Bolt took the 5×5 record from the extender fixture's build. */
 function holderChanges(url: URL): RecordHolderChange[] {
-  if (url.searchParams.get("build_kind") !== "door") return [];
+  if (url.searchParams.size > 0) return [];
   const [door] = records;
   return [
     {

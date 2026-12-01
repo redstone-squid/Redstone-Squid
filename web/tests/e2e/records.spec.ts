@@ -72,10 +72,7 @@ test("answers 404 for a record that does not exist", async ({ request }) => {
 
 test("lists record categories with a cell per criterion", async ({ page }) => {
   await page.goto("/records");
-  const recent = page.getByRole("list", { name: m.recordsRecentChanges("en") });
-  await expect(
-    recent.getByText(m.recordsChangeValue({ value: "12 gt", previous: "15 gt" }, "en")),
-  ).toBeVisible();
+  await expect(page.getByRole("list", { name: m.recordsRecentChanges("en") })).toHaveCount(0);
   const table = page.getByRole("table");
   await expect(
     table.getByRole("columnheader", { name: recordCriterionLabel("fastest_smallest", "en") }),
