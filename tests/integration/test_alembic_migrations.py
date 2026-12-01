@@ -7,7 +7,6 @@ from uuid import uuid4
 
 import psycopg2
 import pytest
-from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -17,6 +16,7 @@ from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError
 from testcontainers.postgres import PostgresContainer
 
+from alembic import command
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.migration_history import (
     HISTORY_TABLE,
@@ -3247,5 +3247,34 @@ def test_title_rank_backfill_uses_heading_precedence(
                 )
                 == 0
             )
+    finally:
+        engine.dispose()
+
+
+def test_category_membership_backfill_collapses_titles(migration_database_url: str, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "40eed131cb03")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                WITH titles AS (
+                    INSERT INTO record_titles (base_title, build_kind, version_scope, category_key)
+                    VALUES ('smallest', 'door', 'all_time', 'shared'), ('fastest', 'door', 'all_time', 'shared')
+                    RETURNING id
+                )
+                INSERT INTO record_members (title_id, build_id)
+                SELECT id, build_id FROM titles CROSS JOIN (VALUES (7), (3)) builds(build_id)
+            """)
+            )
+        command.upgrade(config, "520fd4913d86")
+        with engine.connect() as connection:
+            assert connection.execute(
+                text("""
+                SELECT build_kind, version_id, category_key, build_ids FROM record_category_memberships
+            """)
+            ).all() == [("door", None, "shared", [3, 7])]
     finally:
         engine.dispose()

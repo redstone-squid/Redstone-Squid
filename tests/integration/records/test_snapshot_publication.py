@@ -23,7 +23,13 @@ from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.services import RecordComputationService
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.models import Record, RecordHolder, RecordInputGeneration, RecordRecomputeQueueItem
+from squid.core.records.models import (
+    Record,
+    RecordCategoryMembership,
+    RecordHolder,
+    RecordInputGeneration,
+    RecordRecomputeQueueItem,
+)
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
@@ -51,6 +57,37 @@ async def seed_door(sessions: async_sessionmaker[AsyncSession]) -> int:
         session.add(door)
         await session.flush()
         return door.id
+
+
+async def test_membership_is_shared_and_follows_a_build_to_its_new_category(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    worker = RecordComputationService(uow_factory=factory)
+    first, second = await seed_door(sessions), await seed_door(sessions)
+    context = ActingContext.worker("test-membership")
+    await worker.process_queue(context=context)
+    async with sessions() as session:
+        category = (await session.scalars(select(RecordCategoryMembership))).one()
+        assert category.build_ids == [first, second]
+        old_key = category.category_key
+
+    async with build_edit_session(sessions) as session:
+        door = await session.get(DoorBuild, second)
+        assert door is not None
+        door.door_width = 3
+
+    async with factory() as uow:
+        prior = await uow.records.prior_publication(BuildKind.DOOR, frozenset({second}))
+        assert prior.memberships == {second: frozenset({(None, old_key)})}
+
+    await worker.process_queue(context=context)
+    async with sessions() as session:
+        rows = (await session.scalars(select(RecordCategoryMembership))).all()
+        assert len(rows) == 2
+        assert {row.category_key: row.build_ids for row in rows}[old_key] == [first]
+        assert [row.build_ids for row in rows if row.category_key != old_key] == [[second]]
 
 
 async def test_older_snapshot_cannot_replace_a_newer_publication(
