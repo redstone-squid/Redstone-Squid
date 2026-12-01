@@ -7,7 +7,7 @@ from uuid import UUID
 
 from squid.core.builds.domain import RESTRICTION_FIELDS, RestrictionField, ShowcaseTag
 from squid.core.builds.domain.credits import Credit, creator_names
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.sponsors import PublicSponsor
@@ -268,7 +268,7 @@ class DoorSubmissionDetails:
     orientation: DoorOrientation | None
     pattern_keys: tuple[str, ...] = ()
     pattern_proposals: tuple[str, ...] = ()
-    expansion: DoorExpansion | None = None
+    expansion: DoorParameterization | None = None
     timing: DoorTiming = field(default_factory=DoorTiming)
 
     def __post_init__(self) -> None:

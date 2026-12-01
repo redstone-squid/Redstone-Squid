@@ -9,7 +9,7 @@ from pydantic_core import PydanticCustomError
 from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import ShowcaseTag
 from squid.core.builds.domain.credits import Credit
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 
 _INVALID_VALUE = "value_error"
 
@@ -25,7 +25,7 @@ class DoorPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    expansion: DoorExpansion | None = None
+    expansion: DoorParameterization | None = None
     door_dimensions: InputDimensions | None = None
     orientation: str | None = None
     patterns: list[str] | None = None

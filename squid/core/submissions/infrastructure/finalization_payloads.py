@@ -8,7 +8,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.domain import RestrictionField, ShowcaseTag
 from squid.core.builds.domain.credits import Credit
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.errors import DataIntegrityError, JSONValue
 from squid.core.errors import ValidationError as DomainValidationError
 from squid.core.sponsors import PublicSponsor
@@ -116,14 +116,14 @@ class _DoorDetailsPayload(_StrictPayloadModel):
     orientation: str | None
     pattern_keys: list[str]
     pattern_proposals: list[str]
-    expansion: DoorExpansion | None = None
+    expansion: DoorParameterization | None = None
     timing: _DoorTimingPayload
 
     @field_validator("expansion", mode="before")
     @classmethod
-    def read_expansion(cls, value: object) -> DoorExpansion | None:
+    def read_expansion(cls, value: object) -> DoorParameterization | None:
         # The outer wire contract is strict, but JSON arrays represent immutable tuples here.
-        return DoorExpansion.model_validate(value) if value is not None else None
+        return DoorParameterization.model_validate(value) if value is not None else None
 
     def to_domain(self) -> DoorSubmissionDetails:
         return DoorSubmissionDetails(

@@ -65,7 +65,7 @@ from squid.core.records.domain import (
     VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
+from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordNotFoundError
@@ -294,7 +294,7 @@ class RecordComputationService:
             for source in snapshot.sources
             if source.candidate.build_id in ids and (version_id is None or version_id in source.version_ids)
         )
-        families = tuple(source for source in sources if source.expansion is not None)
+        families = tuple(source for source in sources if source.parameterization is not None)
         evaluation: LiveDoorRecord | None = None
         records: list[ComputedRecordResult] = []
         for criterion in _record_criteria(kind):
@@ -312,9 +312,9 @@ class RecordComputationService:
                     evidence = DoorRecordEvidence(
                         evaluation=evaluation,
                         sources=tuple(
-                            DoorExpansionSource(build_id=s.candidate.build_id, expansion=s.expansion)
+                            DoorParameterizationSource(build_id=s.candidate.build_id, expansion=s.parameterization)
                             for s in families
-                            if s.expansion is not None
+                            if s.parameterization is not None
                         ),
                     )
             if criterion is RecordCriterion.FRONTIER:

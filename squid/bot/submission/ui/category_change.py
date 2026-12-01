@@ -280,6 +280,6 @@ def _facts(build: Build) -> tuple[Text, ...]:
     else:
         return ()
     lines = tuple(Text(t"{label}: {value}") for label, value in details.items() if value is not None)
-    if isinstance(build, DoorBuild) and build.expansion is not None:
-        return (*lines, expandable_size_text(build.expansion))
+    if isinstance(build, DoorBuild) and build.parameterization is not None:
+        return (*lines, expandable_size_text(build.parameterization))
     return lines

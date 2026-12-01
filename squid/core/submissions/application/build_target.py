@@ -282,7 +282,7 @@ def _to_build(
         opening = submission.details.opening
         return DoorBuild(
             **common,
-            expansion=submission.details.expansion,
+            parameterization=submission.details.expansion,
             door_width=opening.width,
             door_height=opening.height,
             door_depth=opening.depth,

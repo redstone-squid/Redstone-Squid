@@ -37,7 +37,7 @@ from squid.core.builds.application.edits import BUILD_EDIT, build_target, patch_
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.models import Build, DoorBuild
 from squid.core.edits.application import EditRunner
@@ -76,7 +76,7 @@ class BuildEditWorkspace(sl.Reactive):
 
     staged: Mapping[str, JSONValue] = sl.state({})
     """Edited answers keyed by field ID; a field the build has no value for holds None or []."""
-    expansion: DoorExpansion | None = sl.state(None)
+    expansion: DoorParameterization | None = sl.state(None)
     unresolved: UnresolvedTags = sl.state(UnresolvedTags())
     """Names on the build that match no catalogue entry and that the user has not removed."""
     notice: sl.TextLike = sl.state("")
@@ -114,7 +114,7 @@ class BuildEditWorkspace(sl.Reactive):
         self.can_nominate_accounts = build.submission_status is BuildStatus.PENDING
         self.reported_versions = build.reported_versions
         self.saved = answers_from_build(build, self.option_sets)
-        self.saved_expansion = build.expansion if isinstance(build, DoorBuild) else None
+        self.saved_expansion = build.parameterization if isinstance(build, DoorBuild) else None
         self.expansion = self.saved_expansion
         self.staged = dict(self.saved.answers)
         self.unresolved = self.saved.unresolved
@@ -248,7 +248,11 @@ class BuildEditWorkspace(sl.Reactive):
         return patch
 
     def stage_expansion(
-        self, transaction: sl.runtime.Transaction, expansion: DoorExpansion | None, *, base_revision: int | None = None
+        self,
+        transaction: sl.runtime.Transaction,
+        expansion: DoorParameterization | None,
+        *,
+        base_revision: int | None = None,
     ) -> None:
         if base_revision is not None and base_revision != self.revision:
             self.notice = tr(t"build-editor-stale-form = These answers changed while the form was open. Open it again.")

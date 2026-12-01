@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionFact, ExpansionParameter
+from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionFact, ExpansionParameter
 
 type OpeningAxis = Literal["width", "height", "depth"]
 type MaximumKind = Literal["unknown", "finite", "unbounded"]
@@ -34,10 +34,10 @@ class ExpandableSize(ExpansionFact):
             raise PydanticCustomError(_INVALID_VALUE, msg)
         return self
 
-    def to_expansion(self) -> DoorExpansion:
+    def to_expansion(self) -> DoorParameterization:
         formulas = {"opening_width": None, "opening_height": None, "opening_depth": None}
         formulas[f"opening_{self.axis}"] = _PARAMETER
-        return DoorExpansion(
+        return DoorParameterization(
             parameters=(
                 ExpansionParameter(
                     name=_PARAMETER,
@@ -52,7 +52,7 @@ class ExpandableSize(ExpansionFact):
         )
 
     @classmethod
-    def from_expansion(cls, expansion: DoorExpansion | None) -> Self | None:
+    def from_expansion(cls, expansion: DoorParameterization | None) -> Self | None:
         """Recognize a simple size only when it round-trips without losing facts."""
         if expansion is None or len(expansion.parameters) != 1 or len(expansion.branches) != 1:
             return None

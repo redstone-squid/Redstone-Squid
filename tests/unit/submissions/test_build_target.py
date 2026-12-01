@@ -760,7 +760,7 @@ async def test_expansion_survives_finalization_payload_and_build_preparation() -
         decoded, context=ActingContext.direct(AnonymousActor())
     )
     assert isinstance(build, DoorBuild)
-    assert build.expansion == document
+    assert build.parameterization == document
 
 
 async def test_discord_compatibility_survives_durable_payload_without_a_capture_version() -> None:

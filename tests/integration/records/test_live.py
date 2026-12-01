@@ -10,7 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter, ExpansionTiming
+from squid.core.builds.domain.expansion import (
+    DoorParameterization,
+    ExpansionBranch,
+    ExpansionParameter,
+    ExpansionTiming,
+)
 from squid.core.builds.models import BuildVersion, DoorBuild, ExtenderBuild
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
@@ -35,8 +40,8 @@ from tests.support.database import record_queries
 from tests.support.public_builds import public_builds
 
 
-def document() -> DoorExpansion:
-    return DoorExpansion(
+def document() -> DoorParameterization:
+    return DoorParameterization(
         parameters=(
             ExpansionParameter(
                 name="n",
@@ -78,7 +83,7 @@ async def test_unknown_patterns_exclude_builds_from_record_candidates(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            expansion=document(),
+            parameterization=document(),
             extra_info={"unknown_patterns": ["Spiral"]},
         )
         extender = ExtenderBuild(
@@ -175,7 +180,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            expansion=document(),
+            parameterization=document(),
             build_versions=[BuildVersion(version_id=version.id)],
         )
         fixed = DoorBuild(
@@ -203,7 +208,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             submitter_account_id=account.id,
             submission_status=BuildStatus.PENDING,
             orientation="Door",
-            expansion=DoorExpansion(raw_description="not reviewed"),
+            parameterization=DoorParameterization(raw_description="not reviewed"),
             build_versions=[BuildVersion(version_id=version.id)],
         )
         session.add_all([family, fixed, other_version, pending])

@@ -7,7 +7,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.schematics.application.services import SchematicService
 from squid.core.submissions.application import (
@@ -74,7 +74,7 @@ class Drafts(SubmissionDraftService):
         now: Instant | None = None,
         draft_id: UUID | None = None,
         inferred: bool = False,
-        door_expansion: DoorExpansion | None = None,
+        door_expansion: DoorParameterization | None = None,
         source_messages: tuple[MessageSnapshot, ...] = (),
         source_files: tuple[SubmissionSourceFile, ...] = (),
         source_issues: tuple[str, ...] = (),

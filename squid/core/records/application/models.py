@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Self
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import (
@@ -85,7 +85,7 @@ class CandidateBuild:
     types: tuple[CandidateTag, ...]
     door: DoorCategory | None = None
     extender: ExtenderCategory | None = None
-    expansion: DoorExpansion | None = None
+    parameterization: DoorParameterization | None = None
     door_opening: tuple[int, int, int] | None = None
     editions: frozenset[Edition] = frozenset({"Java"})
 

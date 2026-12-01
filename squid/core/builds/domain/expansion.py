@@ -127,7 +127,7 @@ class ExpansionBranch(ExpansionBranchFacts):
     completions: tuple[ExpansionCompletion, ...] = Field(default=(), max_length=64)
 
 
-class DoorExpansion(ExpansionFact):
+class DoorParameterization(ExpansionFact):
     """Versioned source facts retained even when too incomplete for computation.
 
     A null document means no structured expansion facts, not proof that the door

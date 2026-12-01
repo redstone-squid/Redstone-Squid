@@ -38,7 +38,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            expansion=expansion.model_copy(update={"branches": (branch,)}),
+            parameterization=expansion.model_copy(update={"branches": (branch,)}),
             door_width=99,
             door_height=3,
             width=1,
@@ -107,7 +107,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     async with build_edit_session(sessions) as session:
         family = await session.get(DoorBuild, family_id)
         assert family is not None
-        family.expansion = document().model_copy(
+        family.parameterization = document().model_copy(
             update={
                 "branches": (document().branches[0].model_copy(update={"volume": "100n"}),),
             }

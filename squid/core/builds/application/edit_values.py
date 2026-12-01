@@ -4,7 +4,7 @@ import json
 
 from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import Info, ShowcaseTag, UnresolvedTags
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
 from squid.core.edits.domain import EditValues
 from squid.core.errors import JSONValue
@@ -18,7 +18,7 @@ def _patch_document(patch: BuildEditPatch) -> dict[str, object]:
         values["credits"] = [credit.to_json() for credit in patch.credits]
     if patch.showcase_tags is not UNSET:
         values["showcase_tags"] = [tag.to_json() for tag in patch.showcase_tags]
-    if isinstance(patch.door_expansion, DoorExpansion):
+    if isinstance(patch.door_expansion, DoorParameterization):
         values["door_expansion"] = patch.door_expansion.model_dump(mode="json")
     return values
 
@@ -64,7 +64,7 @@ def build_values(build: Build) -> EditValues:
                     door_dimensions=build.door_dimensions,
                     # Without this an expansion-only edit compares equal before
                     # and after, is skipped, and cannot be undone.
-                    door_expansion=build.expansion,
+                    door_expansion=build.parameterization,
                     door_orientation_type=build.orientation,
                     visible_opening_time=build.visible_opening_time,
                     visible_closing_time=build.visible_closing_time,

@@ -4,7 +4,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter, ExpansionTiming
+from squid.core.builds.domain.expansion import (
+    DoorParameterization,
+    ExpansionBranch,
+    ExpansionParameter,
+    ExpansionTiming,
+)
 from squid.core.builds.domain.expansion_evaluation import (
     NormalizedExpansion,
     PointStatus,
@@ -26,11 +31,11 @@ def parameter(name: str = "n", /, **changes: object) -> ExpansionParameter:
     )
 
 
-def family(parameters: tuple[ExpansionParameter, ...] | None = None, /, **changes: object) -> DoorExpansion:
+def family(parameters: tuple[ExpansionParameter, ...] | None = None, /, **changes: object) -> DoorParameterization:
     branch = ExpansionBranch.model_validate(
         {"opening_width": "n", "opening_height": "3", "opening_depth": "1", "volume": "40+20n", **changes}
     )
-    return DoorExpansion(parameters=parameters if parameters is not None else (parameter(),), branches=(branch,))
+    return DoorParameterization(parameters=parameters if parameters is not None else (parameter(),), branches=(branch,))
 
 
 def test_multidirectional_configuration_retains_source_and_ignores_record_claims() -> None:
@@ -114,13 +119,13 @@ def test_branches_keep_their_own_metrics_and_phase_guards() -> None:
         opening_width="n", opening_height="3", opening_depth="1", volume="60+10n", domain="n % 2 = 1"
     )
     normalized = NormalizedExpansion.from_source(
-        DoorExpansion(parameters=source.parameters, branches=(*source.branches, alternate))
+        DoorParameterization(parameters=source.parameters, branches=(*source.branches, alternate))
     )
     results = normalized.evaluate((7, 3, 1)).configurations
     assert results[0].status is PointStatus.OUTSIDE_DOMAIN
     assert results[1].volume == 130
     overlapping = NormalizedExpansion.from_source(
-        DoorExpansion(
+        DoorParameterization(
             parameters=source.parameters, branches=(source.branches[0], alternate.model_copy(update={"domain": None}))
         )
     )
@@ -147,7 +152,7 @@ def test_branch_without_an_opening_expression_makes_no_claim() -> None:
 
 
 def test_missing_branches_and_unsupported_names_have_diagnostics() -> None:
-    assert NormalizedExpansion.from_source(DoorExpansion()).diagnostics[0].path == "branches"
+    assert NormalizedExpansion.from_source(DoorParameterization()).diagnostics[0].path == "branches"
     result = NormalizedExpansion.from_source(family((ExpansionParameter(name="not"),)))
     assert result.diagnostics[0].path == "parameters"
 

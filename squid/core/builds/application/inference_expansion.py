@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from squid.core.builds.domain.expansion import (
-    DoorExpansion,
+    DoorParameterization,
     ExpansionBranch,
     ExpansionBranchFacts,
     ExpansionBuildDimensions,
@@ -54,7 +54,7 @@ class InferredDoorExpansion(BaseModel):
     branches: list[ExpansionBranchFacts] = Field(default_factory=list, max_length=64)
     evidence: list[ExpansionEvidence] = Field(default_factory=list, max_length=64)
 
-    def to_domain(self, sources: Mapping[int, str]) -> DoorExpansion | None:
+    def to_domain(self, sources: Mapping[int, str]) -> DoorParameterization | None:
         """Keep partial facts without guessing bounds or trusting invented quotations.
 
         Sources contain only this candidate's selected primary messages, with
@@ -134,7 +134,7 @@ class InferredDoorExpansion(BaseModel):
             raw_description = "\n".join(excerpts) or None
         if not (raw_description or parameters or branches or evidence):
             return None
-        return DoorExpansion(
+        return DoorParameterization(
             raw_description=raw_description,
             parameters=tuple(parameters.values()),
             branches=tuple(branches),

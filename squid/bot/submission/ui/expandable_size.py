@@ -12,7 +12,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.sections import SectionEditorScreen, closed_detail
 from squid.core.builds.domain.expandable_size import ExpandableSize
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.i18n import tr
 from squid.core.submissions.application.forms import DOOR_GEOMETRY_SECTION_ID
 from squid_i18n import Text
@@ -40,7 +40,7 @@ _GROUPS = {
 type Group = Literal["parameters", "branches", "evidence"]
 
 
-def expandable_size_text(expansion: DoorExpansion | None) -> Text:
+def expandable_size_text(expansion: DoorParameterization | None) -> Text:
     """Describe the declared size independently of the measured opening."""
     if expansion is None:
         return tr(t"expandable-size-unset = Expandable size: Not set")
@@ -206,7 +206,7 @@ class AdvancedExpandableSize(sd.Screen[None]):
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        current = self.workspace.expansion or DoorExpansion()
+        current = self.workspace.expansion or DoorParameterization()
         rows: list[Any] = [
             sl.heading(tr(t"expandable-size-advanced-title = Advanced expandable size")),
             sl.paragraph(self.workspace.notice) if self.workspace.notice else None,
@@ -248,11 +248,11 @@ class AdvancedExpandableSize(sd.Screen[None]):
         return (sd.v2.panel(*rows),)
 
     async def _description(self, event: sd.PressEvent) -> None:
-        current = self.workspace.expansion or DoorExpansion()
+        current = self.workspace.expansion or DoorParameterization()
         await self._edit_fragment(event, current.raw_description or "", "raw_description")
 
     async def _pick(self, group: Group, event: sd.PressEvent) -> None:
-        current = self.workspace.expansion or DoorExpansion()
+        current = self.workspace.expansion or DoorParameterization()
         items: Sequence[Any] = getattr(current, group)
         revision = self.workspace.revision
         labels = [
@@ -300,7 +300,7 @@ class AdvancedExpandableSize(sd.Screen[None]):
                 tr(t"build-editor-stale-form = These answers changed while the form was open. Open it again.")
             )
             return
-        items: Sequence[Any] = getattr(self.workspace.expansion or DoorExpansion(), group)
+        items: Sequence[Any] = getattr(self.workspace.expansion or DoorParameterization(), group)
         if index > len(items):
             return
         value = items[index].model_dump(exclude_defaults=True, mode="json") if index < len(items) else None
@@ -335,7 +335,7 @@ class AdvancedExpandableSize(sd.Screen[None]):
                 )
                 return
             raw = cast(str | None, event.values.get("value"))
-            document = (ws.expansion or DoorExpansion()).model_dump(mode="json")
+            document = (ws.expansion or DoorParameterization()).model_dump(mode="json")
             if field == "raw_description":
                 document[field] = raw
             else:
@@ -359,13 +359,13 @@ class AdvancedExpandableSize(sd.Screen[None]):
                 elif parsed is not None:
                     rows.append(parsed)
             try:
-                updated = DoorExpansion.model_validate(document)
+                updated = DoorParameterization.model_validate(document)
             except ValidationError as error:
                 ws.notice = error.errors(include_url=False)[0]["msg"]
                 return
             self.fragment = None
             ws.stage_expansion(
-                event.transaction, updated if updated != DoorExpansion() else None, base_revision=revision
+                event.transaction, updated if updated != DoorParameterization() else None, base_revision=revision
             )
 
         field_input = sl.forms.TextAreaField(

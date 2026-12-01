@@ -989,7 +989,7 @@ export type DoorCandidate = {
  */
 export type DoorDetails = {
     category?: 'Door';
-    expansion?: DoorExpansion | null;
+    expansion?: DoorParameterization | null;
     door_dimensions: PublicBuildDimensions;
     orientation: string | null;
     patterns: Array<string>;
@@ -1003,25 +1003,6 @@ export type DoorDetails = {
 export type DoorDetection = {
     candidates?: Array<DoorCandidate>;
     reason?: string;
-};
-
-/**
- * DoorExpansion
- */
-export type DoorExpansion = {
-    schema_version?: 1;
-    raw_description?: string | null;
-    parameters?: Array<ExpansionParameter>;
-    branches?: Array<ExpansionBranch>;
-    evidence?: Array<ExpansionEvidence>;
-};
-
-/**
- * DoorExpansionSource
- */
-export type DoorExpansionSource = {
-    build_id: number;
-    expansion: DoorExpansion;
 };
 
 /**
@@ -1053,10 +1034,29 @@ export type DoorOpeningSize = {
 };
 
 /**
+ * DoorParameterization
+ */
+export type DoorParameterization = {
+    schema_version?: 1;
+    raw_description?: string | null;
+    parameters?: Array<ExpansionParameter>;
+    branches?: Array<ExpansionBranch>;
+    evidence?: Array<ExpansionEvidence>;
+};
+
+/**
+ * DoorParameterizationSource
+ */
+export type DoorParameterizationSource = {
+    build_id: number;
+    expansion: DoorParameterization;
+};
+
+/**
  * DoorPatch
  */
 export type DoorPatch = {
-    expansion?: DoorExpansion | null;
+    expansion?: DoorParameterization | null;
     door_dimensions?: [
         number | null,
         number | null,
@@ -1161,7 +1161,7 @@ export type DoorRecordEvidence = {
     schema_version?: 1;
     calculator_version?: 'door-point-1' | 'door-point-2' | 'door-point-3' | 'door-point-4';
     evaluation: LiveDoorRecord;
-    sources: Array<DoorExpansionSource>;
+    sources: Array<DoorParameterizationSource>;
 };
 
 /**
@@ -3270,7 +3270,7 @@ export type RecalculationFacts = {
     door_height?: number | null;
     door_depth?: number | null;
     door_orientation?: string | null;
-    door_expansion?: DoorExpansion | null;
+    door_expansion?: DoorParameterization | null;
     normal_opening_time?: number | null;
     normal_closing_time?: number | null;
     patterns?: Array<string>;

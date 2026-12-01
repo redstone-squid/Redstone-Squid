@@ -16,7 +16,7 @@ from unittest.mock import Mock
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.records.application.models import (
     CandidateBuild,
     CandidateTag,
@@ -34,7 +34,7 @@ _PIN = 2
 _TYPE = CandidateTag(id=20, kind=RecordTagRole.PATTERN, name="Regular")
 _FLUSH = CandidateTag(id=1, kind=RecordTagRole.RESTRICTION, name="Flush", restriction_type="wiring-placement")
 _SILENT = CandidateTag(id=2, kind=RecordTagRole.RESTRICTION, name="Silent", restriction_type="miscellaneous")
-_FAMILY = DoorExpansion(
+_FAMILY = DoorParameterization(
     parameters=(
         ExpansionParameter(name="n", minimum=2, maximum_kind="unbounded", initial_steps=(), repeating_steps=(1,)),
     ),
@@ -83,7 +83,7 @@ def _builds(draw: st.DrawFn, build_id: int) -> CandidateBuild:
             restrictions=restrictions,
             types=(_TYPE,),
             door=door,
-            expansion=_FAMILY,
+            parameterization=_FAMILY,
         )
     day = draw(st.none() | st.integers(1, 5))
     return CandidateBuild(

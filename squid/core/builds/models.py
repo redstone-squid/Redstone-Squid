@@ -46,10 +46,10 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, StagedCredits
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.persistence_types import DoorExpansionJSON
+from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import InvalidStateError
@@ -433,7 +433,9 @@ class DoorBuild(Build, kw_only=True):
         ),
     )
 
-    expansion: Mapped[DoorExpansion | None] = mapped_column(DoorExpansionJSON(), default=None)
+    parameterization: Mapped[DoorParameterization | None] = mapped_column(
+        "expansion", DoorParameterizationJSON(), default=None
+    )
     orientation: Mapped[DoorOrientationLiteral | None] = mapped_column(Text, default=None)
     door_width: Mapped[int | None] = mapped_column(Integer, default=None)
     door_height: Mapped[int | None] = mapped_column(Integer, default=None)

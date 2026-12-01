@@ -13,7 +13,7 @@ from whenever import Instant
 from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.compatibility import CompatibilityChoice
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildCompatibleVersion, DoorBuild, ExtenderBuild
 from squid.core.records.application.preview import PreviewInputs, RecordPreview
@@ -74,7 +74,7 @@ class PostgresPreviewReader:
                             TagAssignment(approved[key]) for key in keys if isinstance(key, str) and key in approved
                         )
             if isinstance(build, DoorBuild):
-                build.expansion = subject.door_expansion
+                build.parameterization = subject.door_expansion
             if build is not None:
                 if subject.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
                     choice = CompatibilityChoice.parse(build.version_spec) if build.version_spec else None
@@ -110,7 +110,7 @@ class PostgresPreviewReader:
                         if k in BuildEditPatch.__dataclass_fields__ and k not in {"credits", "showcase_tags"}
                     }
                     if isinstance(values.get("door_expansion"), dict):
-                        values["door_expansion"] = DoorExpansion.model_validate(values["door_expansion"])
+                        values["door_expansion"] = DoorParameterization.model_validate(values["door_expansion"])
                     patch = BuildEditPatch.from_attributes(values)
                 if patch:
                     patch.apply(build)
@@ -154,12 +154,12 @@ class PostgresPreviewReader:
                 ("opening_width", build.door_width),
                 ("opening_height", build.door_height),
             ):
-                if value is None and (field == "door_orientation" or build.expansion is None):
+                if value is None and (field == "door_orientation" or build.parameterization is None):
                     missing.append(field)
             candidate = (
                 None
                 if missing
-                else door_candidate(build, timing, bedrock=bedrock, size="variable" if build.expansion else None)
+                else door_candidate(build, timing, bedrock=bedrock, size="variable" if build.parameterization else None)
             )
         else:
             if not build.orientation:
@@ -197,8 +197,8 @@ def _historical_build(
     common = history["build"]
     if details := history.get("doors"):
         attributes = dict(details)
-        if attributes.get("expansion"):
-            attributes["expansion"] = DoorExpansion.model_validate(attributes["expansion"])
+        if (document := attributes.pop("expansion", None)) is not None:
+            attributes["parameterization"] = DoorParameterization.model_validate(document)
         build: Build = DoorBuild(**attributes)
         methods = (
             "opening_time",

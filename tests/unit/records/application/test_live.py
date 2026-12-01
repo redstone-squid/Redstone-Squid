@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from squid.core.builds.domain.expansion import (
-    DoorExpansion,
+    DoorParameterization,
     ExpansionBranch,
     ExpansionCompletion,
     ExpansionEvidence,
@@ -52,7 +52,7 @@ def branch(volume: str = "10n", opening_time: str = "n") -> ExpansionBranch:
 def family(*branches: ExpansionBranch, parameter: ExpansionParameter | None = None) -> CandidateBuild:
     return replace(
         fixed(2, volume=1, opening_time=1),
-        expansion=DoorExpansion(
+        parameterization=DoorParameterization(
             parameters=(
                 parameter
                 or ExpansionParameter(
@@ -163,7 +163,7 @@ def test_unknown_membership_alone_cannot_claim_record() -> None:
 def test_document_without_branches_is_reported_but_does_not_block() -> None:
     # Ingestion keeps partial documents. One that names no opening size must not
     # unresolve every record in its category.
-    source = replace(family(), expansion=DoorExpansion(raw_description="unclear"))
+    source = replace(family(), parameterization=DoorParameterization(raw_description="unclear"))
     result = lookup(fixed(), source)
     assert result.resolution
     assert result.resolution.holder_ids == (1,)

@@ -24,7 +24,7 @@ from squid.api.v1.schemas.builds import door_opening_filter
 from squid.core.builds.application import PublicBuildDimensions, PublicBuildPreview, PublicBuildSummary, PublicBuildTag
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildStatus
 from squid.core.builds.domain import BuildCategory, DoorOpeningFilter, OpeningShape
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch
+from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.records.application import PublicRecordQueryService
@@ -62,7 +62,7 @@ from squid.core.records.domain import (
     RecordResolution,
     VersionScope,
 )
-from squid.core.records.domain.door_evidence import DoorExpansionSource, DoorRecordEvidence
+from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.regions import RegionAnalysisStatus, SmallestRegionAnalysis
 from tests.support.catalogue import catalogue_name
 from tests.unit.api.fakes import build_services
@@ -335,9 +335,9 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
                 ),
             ),
             sources=(
-                DoorExpansionSource(
+                DoorParameterizationSource(
                     build_id=42,
-                    expansion=DoorExpansion(
+                    expansion=DoorParameterization(
                         branches=(ExpansionBranch(volume="5n"),),
                     ),
                 ),

@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from squid.core.builds.domain.expansion import (
-    DoorExpansion,
+    DoorParameterization,
     ExpansionBranch,
     ExpansionBuildDimensions,
     ExpansionParameter,
@@ -42,7 +42,9 @@ def family(
         version_ids=frozenset(),
         restrictions=(),
         types=(),
-        expansion=DoorExpansion(parameters=parameters or (parameter(),), branches=branches or (branch(),)),
+        parameterization=DoorParameterization(
+            parameters=parameters or (parameter(),), branches=branches or (branch(),)
+        ),
     )
 
 
@@ -80,7 +82,7 @@ def assert_points(
         active = [
             source
             for source in sources
-            if source.expansion is not None or source.door_opening == (width, height, depth)
+            if source.parameterization is not None or source.door_opening == (width, height, depth)
         ]
         expected = evaluate_door_record(DoorRecordLookup(opening=(width, height, depth)), active, evaluated_at=NOW)
         assert regions[0].resolution == expected.resolution
@@ -230,7 +232,7 @@ def test_untranslatable_sources_never_disappear(source: CandidateBuild) -> None:
 
 
 def test_document_without_branches_is_listed_but_does_not_compete() -> None:
-    unclear = replace(family(), expansion=DoorExpansion(raw_description="unclear"))
+    unclear = replace(family(), parameterization=DoorParameterization(raw_description="unclear"))
     result = analyze_door_widths([unclear, fixed(6)], height=3)
     assert result.analysis.status is RegionAnalysisStatus.EXACT
     assert_points([unclear, fixed(6)], result)

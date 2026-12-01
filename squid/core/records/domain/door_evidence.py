@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, PointStatus
 from squid.core.records.domain import RecordCriterion, RecordResolution, TimingVariant
 from squid.core.records.domain.frontier import FrontierResolution
@@ -64,11 +64,11 @@ class LiveDoorRecord:
     frontier_configurations: FrontierResolution | None = None
 
 
-class DoorExpansionSource(BaseModel):
+class DoorParameterizationSource(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     build_id: int
-    expansion: DoorExpansion
+    expansion: DoorParameterization
 
 
 class DoorRecordEvidence(BaseModel):
@@ -79,4 +79,4 @@ class DoorRecordEvidence(BaseModel):
     schema_version: Literal[1] = 1
     calculator_version: Literal["door-point-1", "door-point-2", "door-point-3", "door-point-4"] = "door-point-4"
     evaluation: LiveDoorRecord
-    sources: tuple[DoorExpansionSource, ...]
+    sources: tuple[DoorParameterizationSource, ...]

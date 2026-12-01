@@ -18,7 +18,7 @@ from squid.core.builds.domain import (
     MediaTypeLiteral,
 )
 from squid.core.builds.domain.credits import Credit, name_credits
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.models import BuildLink
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.sponsors import PublicSponsor
@@ -121,7 +121,7 @@ class BuildDraftPayload:
 
     # The durable wire shape remains flat; conversion owns category discrimination.
     door_orientation: DoorOrientationLiteral | None = None
-    door_expansion: DoorExpansion | None = None
+    door_expansion: DoorParameterization | None = None
     door_width: int | None = None
     door_height: int | None = None
     door_depth: int | None = None

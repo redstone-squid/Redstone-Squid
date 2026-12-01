@@ -6,7 +6,7 @@ from itertools import product
 import pytest
 
 from squid.core.builds.domain.expansion import (
-    DoorExpansion,
+    DoorParameterization,
     ExpansionBranch,
     ExpansionCompletion,
     ExpansionEvidence,
@@ -32,7 +32,7 @@ def family(
 ) -> CandidateBuild:
     return replace(
         fixed(id),
-        expansion=DoorExpansion(
+        parameterization=DoorParameterization(
             parameters=tuple(
                 ExpansionParameter(
                     name=name,
@@ -60,7 +60,7 @@ def compare(sources: tuple[CandidateBuild, ...], openings: list[Opening]) -> Doo
     for opening in openings:
         exact = evaluate_door_record(
             DoorRecordLookup(opening=opening),
-            tuple(s for s in sources if s.expansion is not None or s.door_opening == opening),
+            tuple(s for s in sources if s.parameterization is not None or s.door_opening == opening),
             evaluated_at=NOW,
         )
         pieces = [r for r in result.regions if r.contains(opening)]
@@ -116,13 +116,16 @@ def test_unsupported_mapping_cannot_publish_an_empty_result() -> None:
 def test_dated_configuration_breaks_xyz_tie_only_at_demonstrated_opening() -> None:
     xyz = ("x", "y", "z")
     a, b = (family(i, xyz, xyz, "x+y+z") for i in (1, 2))
-    assert a.expansion is not None
-    branch = a.expansion.branches[0]
+    assert a.parameterization is not None
+    branch = a.parameterization.branches[0]
     date = ExpansionCompletion(
         opening=(2, 3, 4), completed_at=NOW, evidence=ExpansionEvidence(source_message_id=9, text="Completed at 2x3x4")
     )
     a = replace(
-        a, expansion=a.expansion.model_copy(update={"branches": (branch.model_copy(update={"completions": (date,)}),)})
+        a,
+        parameterization=a.parameterization.model_copy(
+            update={"branches": (branch.model_copy(update={"completions": (date,)}),)}
+        ),
     )
     result = compare((a, b), [(2, 3, 4), (3, 3, 4), (5, 6, 7)])
     dated, undated = result.at((2, 3, 4)), result.at((3, 3, 4))

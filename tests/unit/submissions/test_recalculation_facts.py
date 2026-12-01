@@ -3,7 +3,7 @@
 import pytest
 
 from squid.core.builds.domain import BuildCategory, BuildInput, BuildStatus, DoorDraftDetails
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.models import DoorBuild
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.recalculation_values import RecalculationFacts, recalculation_values
@@ -43,14 +43,14 @@ def test_recalculation_retains_original_inferred_note() -> None:
 
 
 def test_inferred_expansion_replaces_the_document_and_its_absence_keeps_it() -> None:
-    document = DoorExpansion(raw_description="n x 3 expandable")
+    document = DoorParameterization(raw_description="n x 3 expandable")
     build = DoorBuild(id=12)
     assert "expansion" not in recalculation_values(build)
     facts = RecalculationFacts.from_draft(
         BuildInput(category=BuildCategory.DOOR, details=DoorDraftDetails(door_expansion=document))
     )
     facts.patch(build).apply(build)
-    assert build.expansion == document
+    assert build.parameterization == document
     assert recalculation_values(build)["expansion"] == document.model_dump(mode="json")
     RecalculationFacts(category=BuildCategory.DOOR, description="note").patch(build).apply(build)
-    assert build.expansion == document
+    assert build.parameterization == document

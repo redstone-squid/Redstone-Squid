@@ -56,8 +56,8 @@ def family_at_category(
         or frozenset(f.id for f in source.types) != query.type_ids
     ):
         return None
-    if competing_only and source.expansion is not None:
-        point = NormalizedExpansion.from_source(source.expansion).evaluate(query.opening)
+    if competing_only and source.parameterization is not None:
+        point = NormalizedExpansion.from_source(source.parameterization).evaluate(query.opening)
         if not any(c.status in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in point.configurations):
             return None
     assert isinstance(identity.shape, DoorShape)

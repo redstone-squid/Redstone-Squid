@@ -233,7 +233,7 @@ class PostgresRecordRepository:
                 DoorBuild.submission_status == BuildStatus.APPROVED,
                 DoorBuild.extra_info["unknown_patterns"][0].is_(None),
                 DoorBuild.orientation == orientation,
-                or_(DoorBuild.expansion.is_not(None), fixed_domain),
+                or_(DoorBuild.parameterization.is_not(None), fixed_domain),
             )
             .options(
                 selectinload(DoorBuild.tags).options(*assignment_display_options()),
@@ -248,10 +248,13 @@ class PostgresRecordRepository:
             )
         doors = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
-        timings = await self._door_timings(tuple(door.id for door in doors if door.expansion is None))
+        timings = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
         return tuple(
             door_candidate(
-                door, timings.get(door.id, ()), bedrock=bedrock, size="variable" if door.expansion is not None else None
+                door,
+                timings.get(door.id, ()),
+                bedrock=bedrock,
+                size="variable" if door.parameterization is not None else None,
             )
             for door in doors
         )
@@ -1584,7 +1587,7 @@ class PostgresRecordRepository:
                 DoorBuild.submission_status == BuildStatus.APPROVED,
                 DoorBuild.extra_info["unknown_patterns"][0].is_(None),
                 or_(
-                    DoorBuild.expansion.is_not(None),
+                    DoorBuild.parameterization.is_not(None),
                     and_(DoorBuild.door_width.is_not(None), DoorBuild.door_height.is_not(None)),
                 ),
                 DoorBuild.orientation.is_not(None),
@@ -1596,13 +1599,13 @@ class PostgresRecordRepository:
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
-        timing_by_build = await self._door_timings(tuple(door.id for door in doors if door.expansion is None))
+        timing_by_build = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
         return tuple(
             door_candidate(
                 door,
                 timing_by_build.get(door.id, ()),
                 bedrock=bedrock,
-                size="variable" if door.expansion is not None else None,
+                size="variable" if door.parameterization is not None else None,
             )
             for door in doors
         )
@@ -1823,17 +1826,17 @@ def door_candidate(
     is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
     candidate = Candidate(
         build_id=door.id,
-        completion_at=_as_datetime(door.completion_at) if door.expansion is None else None,
-        timing_variants=(timing or (fallback_timing,)) if door.expansion is None else (),
+        completion_at=_as_datetime(door.completion_at) if door.parameterization is None else None,
+        timing_variants=(timing or (fallback_timing,)) if door.parameterization is None else (),
     )
-    if not is_expandable and door.expansion is None:
+    if not is_expandable and door.parameterization is None:
         candidate = candidate.with_dimensions(door.width, door.height, door.depth)
     return CandidateBuild(
         kind=BuildKind.DOOR,
         candidate=candidate,
-        expansion=door.expansion,
+        parameterization=door.parameterization,
         door_opening=(door.door_width, door.door_height, door.door_depth or 1)
-        if door.expansion is None and door.door_width is not None and door.door_height is not None
+        if door.parameterization is None and door.door_width is not None and door.door_height is not None
         else None,
         editions=_editions(door, bedrock),
         version_ids=frozenset(version.version_id for version in door.compatible_versions),

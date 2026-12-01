@@ -15,7 +15,7 @@ from squid.core.builds.domain import (
     read_showcase_tags,
 )
 from squid.core.builds.domain.credits import Credit
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
@@ -58,7 +58,7 @@ class BuildEditPatch:
     versions: PatchValue[list[str]] = UNSET
     showcase_tags: PatchValue[list[ShowcaseTag]] = UNSET
     dimensions: PatchValue[Dimensions] = UNSET
-    door_expansion: PatchValue[DoorExpansion | None] = UNSET
+    door_expansion: PatchValue[DoorParameterization | None] = UNSET
     door_dimensions: PatchValue[Dimensions] = UNSET
     door_type: PatchValue[list[str]] = UNSET
     door_orientation_type: PatchValue[str | None] = UNSET
@@ -160,7 +160,7 @@ class BuildEditPatch:
             if name == "showcase_tags" and isinstance(value, list) and all(isinstance(item, dict) for item in value):
                 value = list(read_showcase_tags(cast(JSONValue, value)))
             if name == "door_expansion" and value is not None:
-                value = DoorExpansion.model_validate(value)
+                value = DoorParameterization.model_validate(value)
             object.__setattr__(patch, name, value)
         return patch
 
@@ -249,7 +249,7 @@ class BuildEditPatch:
                     ),
                 )
             if self.door_expansion is not UNSET:
-                build.expansion = self.door_expansion
+                build.parameterization = self.door_expansion
             if self.door_dimensions is not UNSET:
                 width, height, depth = self.door_dimensions
                 build.door_width = width

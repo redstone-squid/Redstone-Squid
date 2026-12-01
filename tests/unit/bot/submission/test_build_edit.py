@@ -276,7 +276,7 @@ async def test_basic_expandable_size_stages_a_range_alongside_the_measured_size(
     size = ExpandableSize(axis="width", minimum=3, maximum_kind="finite", maximum=15)
     assert workspace.patch().attributes() == {"door_expansion": size.to_expansion()}
     assert build.door_dimensions == (3, 3, None)
-    assert build.expansion is None
+    assert build.parameterization is None
     assert ExpandableSize.from_expansion(workspace.expansion) == size
     assert (
         ExpandableSize.from_expansion(size.to_expansion().model_copy(update={"raw_description": "Original evidence"}))

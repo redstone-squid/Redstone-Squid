@@ -86,14 +86,14 @@ class RecordPlanner:
         scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
         # Only observed fixed openings seed eager categories. Explicit requests
         # add individual openings; a family's measured example never seeds one.
-        fixed = tuple(c for c in scoped if c.expansion is None)
+        fixed = tuple(c for c in scoped if c.parameterization is None)
         fixed_categories = {c.candidate.build_id: _identity(c, edition) for c in fixed}
         requested_bases = frozenset(identity.without_restrictions() for identity in snapshot.requested)
         concrete = set(fixed_categories.values()) | requested_bases
         projected = tuple(
             projection
             for candidate in scoped
-            if candidate.expansion is not None
+            if candidate.parameterization is not None
             for identity in sorted(concrete, key=lambda category: category.key)
             if (projection := family_at_category(candidate, identity, competing_only=True)) is not None
         )
@@ -163,7 +163,7 @@ class RecordPlanner:
             if identity.edition not in source.editions:
                 continue
             source = source.for_edition(identity.edition)
-            if source.expansion is not None:
+            if source.parameterization is not None:
                 projected = family_at_category(source, identity, competing_only=competing_only)
                 if projected is None:
                     continue

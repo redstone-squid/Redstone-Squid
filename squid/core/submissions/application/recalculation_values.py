@@ -10,7 +10,7 @@ from whenever import Instant
 from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import BuildCategory, BuildInput, DoorDraftDetails
 from squid.core.builds.domain.credits import Credit
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.models import Build, DoorBuild
 from squid.core.errors import JSONValue, ValidationError
 
@@ -28,7 +28,7 @@ class RecalculationFacts:
     door_height: int | None = None
     door_depth: int | None = None
     door_orientation: str | None = None
-    door_expansion: DoorExpansion | None = None
+    door_expansion: DoorParameterization | None = None
     normal_opening_time: int | None = None
     normal_closing_time: int | None = None
     patterns: tuple[str, ...] = ()
@@ -188,6 +188,6 @@ def recalculation_values(build: Build) -> dict[str, JSONValue]:
         )
         # Omitted when absent so proposals saved before this field existed still
         # match their recorded values.
-        if build.expansion is not None:
-            values["expansion"] = build.expansion.model_dump(mode="json")
+        if build.parameterization is not None:
+            values["expansion"] = build.parameterization.model_dump(mode="json")
     return values

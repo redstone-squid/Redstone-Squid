@@ -240,7 +240,7 @@ def _translate_sources(
         raise RegionArithmeticError(msg)
     for source in sorted(sources, key=lambda item: item.candidate.build_id):
         build = source.candidate
-        if source.expansion is None:
+        if source.parameterization is None:
             id = len(configurations)
             configurations.append(DoorRegionConfiguration(id, build.build_id, None))
             if source.door_opening is None:
@@ -262,7 +262,7 @@ def _translate_sources(
                 )
             )
             continue
-        expansion = NormalizedExpansion.from_source(source.expansion)
+        expansion = NormalizedExpansion.from_source(source.parameterization)
         if not expansion.branches:
             configurations.append(
                 DoorRegionConfiguration(len(configurations), build.build_id, None, expansion.diagnostics)

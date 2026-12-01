@@ -19,8 +19,8 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
-from squid.core.builds.domain.expansion import DoorExpansion
-from squid.core.builds.persistence_types import DoorExpansionJSON
+from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.submissions.domain import DraftStatus, SubmissionOrigin
@@ -31,7 +31,7 @@ class SubmissionDraft(Base, kw_only=True):
 
     __tablename__ = "submission_drafts"
     edit_source: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-    door_expansion: Mapped[DoorExpansion | None] = mapped_column(DoorExpansionJSON(), default=None)
+    door_expansion: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
     source_messages: Mapped[list[dict[str, object]]] = mapped_column(
         JSONB, default_factory=list, server_default=text("'[]'::jsonb")
     )

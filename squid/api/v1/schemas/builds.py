@@ -19,7 +19,7 @@ from squid.core.builds.application.queries import PublicBuildDimensions, PublicB
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, OpeningShape
 from squid.core.builds.domain.compatibility import VersionCompatibility
 from squid.core.builds.domain.edit_policy import BuildEditMode
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, DoorBuild, ExtenderBuild
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -122,7 +122,7 @@ class DoorDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     category: Literal["Door"] = "Door"
-    expansion: DoorExpansion | None = None
+    expansion: DoorParameterization | None = None
     door_dimensions: PublicBuildDimensions
     orientation: str | None
     patterns: list[str]
@@ -159,7 +159,7 @@ def _details(build: Build) -> BuildDetails:
     """Project the category-specific facts, keyed by the build's own category."""
     match build:
         case DoorBuild():
-            expansion = build.expansion
+            expansion = build.parameterization
             if expansion is not None:
                 branches = tuple(
                     branch.model_copy(update={"build_dimensions": branch.reported_build_dimensions()})

@@ -154,7 +154,7 @@ def evaluate_door_record(
     configurations: list[LiveDoorConfiguration] = []
     for source in sorted(sources, key=lambda source: source.candidate.build_id):
         build = source.candidate
-        if source.expansion is None:
+        if source.parameterization is None:
             configurations.append(
                 LiveDoorConfiguration(
                     len(configurations),
@@ -168,7 +168,7 @@ def evaluate_door_record(
                 )
             )
             continue
-        point = NormalizedExpansion.from_source(source.expansion).evaluate(request.opening)
+        point = NormalizedExpansion.from_source(source.parameterization).evaluate(request.opening)
         if not point.configurations:
             # A document without usable branches describes no opening size. Report
             # it, but do not let it block records it makes no claim about.
@@ -182,7 +182,7 @@ def evaluate_door_record(
                 )
             )
         for configuration in point.configurations:
-            branch = source.expansion.branches[configuration.branch_index]
+            branch = source.parameterization.branches[configuration.branch_index]
             date = min((c.completed_at for c in branch.completions if c.opening == request.opening), default=None)
             diagnostics = point.diagnostics + configuration.diagnostics
             if date is None:

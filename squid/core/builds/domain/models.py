@@ -20,7 +20,7 @@ from typing import (
 from whenever import Instant
 
 from squid.core.builds.domain.credits import Credit, StagedCredits
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import DataIntegrityError, ErrorCode, InvalidStateError, ValidationError
 from squid.core.messages.domain import MessageSnapshot
@@ -397,7 +397,7 @@ class DoorDraftDetails:
     """Door facts retained while a category is selected or inferred."""
 
     door_orientation: DoorOrientationLiteral | None = None
-    door_expansion: DoorExpansion | None = None
+    door_expansion: DoorParameterization | None = None
     door_width: int | None = None
     door_height: int | None = None
     door_depth: int | None = None
@@ -568,7 +568,7 @@ class BuildInput(StagedMedia, StagedTags, StagedCredits):
                 return DoorBuild(
                     **common,
                     orientation=self.details.door_orientation,
-                    expansion=self.details.door_expansion,
+                    parameterization=self.details.door_expansion,
                     door_width=self.details.door_width,
                     door_height=self.details.door_height,
                     door_depth=self.details.door_depth,

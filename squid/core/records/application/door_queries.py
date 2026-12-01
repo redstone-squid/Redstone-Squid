@@ -67,7 +67,7 @@ class DoorPointResult:
         matches = tuple(
             source
             for source in query.matching_sources(sources, version_id)
-            if source.expansion is not None or source.door_opening == query.opening
+            if source.parameterization is not None or source.door_opening == query.opening
         )
         evaluation = evaluate_door_record(point, matches, evaluated_at=at)
         if evaluation.resolution:

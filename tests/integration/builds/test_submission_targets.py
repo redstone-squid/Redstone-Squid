@@ -1261,7 +1261,7 @@ async def test_ingested_versions_and_restriction_categories_survive_durable_fina
         assert (loaded.extension_length, loaded.extension_time, loaded.retraction_time) == (2, 0, 5)
     else:
         assert isinstance(loaded, DoorBuild)
-        assert loaded.expansion == expansion_document()
+        assert loaded.parameterization == expansion_document()
         assert loaded.door_width is None
     async with migrated_session_factory() as session:
         record = await session.scalar(

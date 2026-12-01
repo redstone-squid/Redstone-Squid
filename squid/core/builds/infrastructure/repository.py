@@ -174,7 +174,7 @@ def _public_summary_from_selected_row(
         build = DoorBuild(
             **common,
             orientation=row["door_orientation"],
-            expansion=row["door_expansion"],
+            parameterization=row["door_expansion"],
             door_width=row["door_width"],
             door_height=row["door_height"],
             door_depth=row["door_depth"],

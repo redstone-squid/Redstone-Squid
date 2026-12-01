@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.records.application.expansion_regions import DoorRangeAnalysis, DoorRangeQuery, RangeLabels
 from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import CandidateBuild
@@ -28,7 +28,7 @@ class RangeSource(BaseModel):
     volume: int | None
     minimum_volume: int | None = None
     opening: tuple[int, int, int] | None
-    expansion: DoorExpansion | None
+    expansion: DoorParameterization | None
 
     @classmethod
     def from_candidate(cls, source: CandidateBuild) -> RangeSource:
@@ -38,7 +38,7 @@ class RangeSource(BaseModel):
             volume=source.candidate.fixed_volume,
             minimum_volume=source.candidate.minimum_volume,
             opening=source.door_opening,
-            expansion=source.expansion,
+            expansion=source.parameterization,
         )
 
     def to_candidate(self) -> CandidateBuild:
@@ -48,7 +48,7 @@ class RangeSource(BaseModel):
             frozenset(),
             (),
             (),
-            expansion=self.expansion,
+            parameterization=self.expansion,
             door_opening=self.opening,
         )
 

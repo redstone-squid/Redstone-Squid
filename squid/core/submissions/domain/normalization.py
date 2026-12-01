@@ -6,7 +6,7 @@ from uuid import UUID
 
 from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
 from squid.core.builds.domain.credits import name_credits, read_credits
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
@@ -40,7 +40,7 @@ def normalize_submission(
     *,
     origin: SubmissionOrigin,
     source_installation_id: UUID | None = None,
-    door_expansion: DoorExpansion | None = None,
+    door_expansion: DoorParameterization | None = None,
 ) -> NormalizedSubmission:
     """Convert validated form answers and resolved facts to a finalization payload.
 

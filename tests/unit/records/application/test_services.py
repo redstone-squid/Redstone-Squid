@@ -17,7 +17,12 @@ from squid.core.builds.application.queries import (
     PublicBuildSummary,
 )
 from squid.core.builds.domain import BuildCategory
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter, ExpansionTiming
+from squid.core.builds.domain.expansion import (
+    DoorParameterization,
+    ExpansionBranch,
+    ExpansionParameter,
+    ExpansionTiming,
+)
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.errors import DataIntegrityError, ServiceUnavailableError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
@@ -109,7 +114,7 @@ class FakeCandidates:
             and candidate.door.orientation == orientation
             and (version_id is None or version_id in candidate.version_ids)
             and (
-                candidate.expansion is not None
+                candidate.parameterization is not None
                 or (
                     candidate.door_opening is not None
                     and candidate.door_opening[1:] == (height, depth)
@@ -937,7 +942,7 @@ def test_requested_door_category_applies_types_restrictions_and_thresholds() -> 
     family = replace(
         source,
         candidate=replace(source.candidate, build_id=2),
-        expansion=DoorExpansion(
+        parameterization=DoorParameterization(
             parameters=(
                 ExpansionParameter(
                     name="n", minimum=1, maximum_kind="unbounded", initial_steps=(), repeating_steps=(1,)
@@ -1011,7 +1016,7 @@ async def test_width_lookup_filters_tags_and_versions_without_writes() -> None:
     family = replace(
         fixed,
         candidate=replace(fixed.candidate, build_id=2),
-        expansion=DoorExpansion(
+        parameterization=DoorParameterization(
             parameters=(
                 ExpansionParameter(
                     name="n", minimum=1, maximum_kind="unbounded", initial_steps=(), repeating_steps=(1,)
@@ -1085,7 +1090,7 @@ async def test_concrete_queue_completes_without_range_work() -> None:
 def _expanding_door(*, steps: tuple[int, ...] = (1,), maximum_kind: str = "unbounded") -> CandidateBuild:
     return replace(
         _door(2, volume=1, opening=0, restrictions=()),
-        expansion=DoorExpansion.model_validate(
+        parameterization=DoorParameterization.model_validate(
             {
                 "parameters": [
                     {
@@ -1120,7 +1125,7 @@ async def test_ordinary_records_evaluate_families_and_keep_the_source_evidence()
     assert len(runs.batches[0].records) == len(RecordCriterion)
     for record in runs.batches[0].records:
         assert record.door_evidence is not None
-        assert record.door_evidence.sources[0].expansion == family.expansion
+        assert record.door_evidence.sources[0].expansion == family.parameterization
         configuration = next(c for c in record.door_evidence.evaluation.configurations if c.build_id == 2)
         assert configuration.parameters == (("n", 2),)
         assert configuration.volume == 10
@@ -1211,7 +1216,7 @@ async def test_family_absent_from_a_size_leaves_that_category_alone() -> None:
     # Widths start at six, so this family cannot be a 2x2 door.
     family = replace(
         _door(2, volume=1, opening=0, restrictions=(flush,)),
-        expansion=DoorExpansion.model_validate(
+        parameterization=DoorParameterization.model_validate(
             {
                 "parameters": [
                     {

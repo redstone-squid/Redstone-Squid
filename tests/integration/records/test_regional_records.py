@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.builds.models import DoorBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.door_queries import DoorPointQuery, DoorRecordQueryService
@@ -35,7 +35,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
             submitter_account_id=submitter_id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            expansion=DoorExpansion(
+            parameterization=DoorParameterization(
                 parameters=(
                     ExpansionParameter(
                         name="n", minimum=3, maximum=20, maximum_kind="finite", initial_steps=(), repeating_steps=(1,)

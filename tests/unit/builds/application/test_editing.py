@@ -8,7 +8,7 @@ import pytest
 from squid.core.builds.application import BuildEditPatch
 from squid.core.builds.application.edits import build_values, patch_values
 from squid.core.builds.domain import ShowcaseTag
-from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch
+from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import DoorBuild, ExtenderBuild, UtilityBuild
 from squid.core.sentinel import UNSET
@@ -148,15 +148,15 @@ def test_extender_geometry_rejects_other_categories() -> None:
 
 
 def test_expansion_survives_edit_values_and_is_captured_from_the_build() -> None:
-    expansion = DoorExpansion(raw_description="n x 3", branches=(ExpansionBranch(opening_width="n"),))
+    expansion = DoorParameterization(raw_description="n x 3", branches=(ExpansionBranch(opening_width="n"),))
     stored = patch_values(BuildEditPatch(door_expansion=expansion)).unpack()
     assert BuildEditPatch.from_attributes(stored) == BuildEditPatch(door_expansion=expansion)
     assert patch_values(BuildEditPatch(door_expansion=None)).unpack() == {"door_expansion": None}
 
-    build = DoorBuild(expansion=expansion)
+    build = DoorBuild(parameterization=expansion)
     captured = build_values(build).unpack()
     assert captured["door_expansion"] == expansion.model_dump(mode="json")
-    build.expansion = None
+    build.parameterization = None
     assert build_values(build).unpack()["door_expansion"] is None
 
 

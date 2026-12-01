@@ -166,7 +166,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            expansion=family(branch(volume="10n")).expansion,
+            parameterization=family(branch(volume="10n")).parameterization,
         )
         session.add(door)
         await session.flush()
@@ -198,7 +198,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
                 async with build_edit_session(sessions) as session:
                     door = await session.get(DoorBuild, build_id)
                     assert door is not None
-                    door.expansion = family(branch(volume="100n")).expansion
+                    door.parameterization = family(branch(volume="100n")).parameterization
                 self.edited = True
             return await SubprocessRangeAnalyzer().analyze(sources, query)
 
@@ -518,7 +518,7 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            expansion=family(branch(volume="10n")).expansion,
+            parameterization=family(branch(volume="10n")).parameterization,
         )
         session.add(door)
         await session.flush()

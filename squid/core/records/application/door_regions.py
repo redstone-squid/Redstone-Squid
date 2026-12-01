@@ -76,14 +76,14 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
     budget = ArithmeticBudget(limits.arithmetic_steps)
     family_configurations = 0
     for source in sorted(sources, key=lambda s: s.candidate.build_id):
-        if source.expansion is None:
+        if source.parameterization is None:
             if source.door_opening is None:
                 msg = f"Fixed build {source.candidate.build_id} has no verified opening."
                 raise RegionArithmeticError(msg)
             fixed[source.door_opening].append(source)
             points.add(source.door_opening)
             continue
-        family = NormalizedExpansion.from_source(source.expansion)
+        family = NormalizedExpansion.from_source(source.parameterization)
         families.append(source)
         family_configurations += max(1, len(family.branches))
         parameters = family.source.parameters
@@ -670,7 +670,7 @@ def _grid_result(opening: Opening, grid: OpeningGrid, participants: Iterable[_Br
         source = participant.source
         if source.candidate.build_id in sources:
             continue
-        document = source.expansion
+        document = source.parameterization
         assert document is not None
         keep = branches_at_grid[source.candidate.build_id]
         branches = tuple(
@@ -678,7 +678,7 @@ def _grid_result(opening: Opening, grid: OpeningGrid, participants: Iterable[_Br
             for i, b in enumerate(document.branches)
         )
         sources[source.candidate.build_id] = replace(
-            source, expansion=document.model_copy(update={"branches": branches})
+            source, parameterization=document.model_copy(update={"branches": branches})
         )
     winner = _at(opening, tuple(sources.values()))
     return winner.model_copy(update={"domain": grid}) if winner else None

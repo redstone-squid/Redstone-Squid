@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, application_operation
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.domain.expansion import DoorExpansion
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.domain import MessageSnapshot
@@ -119,7 +119,7 @@ class StoredDraft:
     preparation_retry_at: Instant | None = None
     inferred: bool = False
     submission_actor_account_id: int | None = None
-    door_expansion: DoorExpansion | None = None
+    door_expansion: DoorParameterization | None = None
     source_messages: tuple[MessageSnapshot, ...] = ()
     source_files: tuple[SubmissionSourceFile, ...] = ()
     source_issues: tuple[str, ...] = ()
@@ -379,7 +379,7 @@ class SubmissionDraftService:
         now: Instant | None = None,
         draft_id: UUID | None = None,
         inferred: bool = False,
-        door_expansion: DoorExpansion | None = None,
+        door_expansion: DoorParameterization | None = None,
         source_messages: tuple[MessageSnapshot, ...] = (),
         source_files: tuple[SubmissionSourceFile, ...] = (),
         source_issues: tuple[str, ...] = (),

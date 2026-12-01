@@ -1,7 +1,7 @@
 """Expandable source facts shared by persistence and ingestion regression tests."""
 
 from squid.core.builds.domain.expansion import (
-    DoorExpansion,
+    DoorParameterization,
     ExpansionBranch,
     ExpansionBuildDimensions,
     ExpansionEvidence,
@@ -10,8 +10,8 @@ from squid.core.builds.domain.expansion import (
 )
 
 
-def expansion_document() -> DoorExpansion:
-    return DoorExpansion(
+def expansion_document() -> DoorParameterization:
+    return DoorParameterization(
         raw_description="XYZ expandable; x alternates 1 then 2 layers; y starts with 1 then repeats 2.",
         parameters=(
             ExpansionParameter(

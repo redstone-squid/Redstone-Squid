@@ -40707,7 +40707,7 @@
           "expansion": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorExpansion"
+                "$ref": "#/components/schemas/DoorParameterization"
               },
               {
                 "type": "null"
@@ -40781,68 +40781,6 @@
         "type": "object",
         "required": [],
         "title": "DoorDetection"
-      },
-      "DoorExpansion": {
-        "properties": {
-          "schema_version": {
-            "type": "integer",
-            "const": 1,
-            "default": 1
-          },
-          "raw_description": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "parameters": {
-            "items": {
-              "$ref": "#/components/schemas/ExpansionParameter"
-            },
-            "type": "array",
-            "maxItems": 16,
-            "default": []
-          },
-          "branches": {
-            "items": {
-              "$ref": "#/components/schemas/ExpansionBranch"
-            },
-            "type": "array",
-            "maxItems": 64,
-            "default": []
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/ExpansionEvidence"
-            },
-            "type": "array",
-            "maxItems": 64,
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "DoorExpansion"
-      },
-      "DoorExpansionSource": {
-        "properties": {
-          "build_id": {
-            "type": "integer"
-          },
-          "expansion": {
-            "$ref": "#/components/schemas/DoorExpansion"
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_id",
-          "expansion"
-        ],
-        "title": "DoorExpansionSource"
       },
       "DoorHolderHistory": {
         "properties": {
@@ -40929,12 +40867,74 @@
         ],
         "title": "DoorOpeningSize"
       },
+      "DoorParameterization": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "default": 1
+          },
+          "raw_description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionParameter"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "default": []
+          },
+          "branches": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionBranch"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionEvidence"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "DoorParameterization"
+      },
+      "DoorParameterizationSource": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "expansion": {
+            "$ref": "#/components/schemas/DoorParameterization"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "expansion"
+        ],
+        "title": "DoorParameterizationSource"
+      },
       "DoorPatch": {
         "properties": {
           "expansion": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorExpansion"
+                "$ref": "#/components/schemas/DoorParameterization"
               },
               {
                 "type": "null"
@@ -41397,7 +41397,7 @@
           },
           "sources": {
             "items": {
-              "$ref": "#/components/schemas/DoorExpansionSource"
+              "$ref": "#/components/schemas/DoorParameterizationSource"
             },
             "type": "array"
           }
@@ -49262,7 +49262,7 @@
           "door_expansion": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorExpansion"
+                "$ref": "#/components/schemas/DoorParameterization"
               },
               {
                 "type": "null"

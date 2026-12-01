@@ -37,7 +37,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         build = DoorBuild(
             submitter_account_id=account_id,
             submission_status=BuildStatus.APPROVED,
-            expansion=document,
+            parameterization=document,
             orientation="Door",
             door_width=6,
             door_height=3,
@@ -51,7 +51,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
     async with sessions() as session:
         loaded = await session.get(DoorBuild, build_id)
         assert loaded is not None
-        assert loaded.expansion == document
+        assert loaded.parameterization == document
         snapshot = await session.scalar(select(BuildHistorySnapshot).where(BuildHistorySnapshot.build_id == build_id))
         assert snapshot is not None
         door = snapshot.snapshot["doors"]
@@ -59,14 +59,14 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         assert door["expansion"] == document.model_dump(mode="json")
         # The loader keeps the family but none of its sample measurements.
         [candidate] = await PostgresRecordRepository(lambda: session).list_confirmed(BuildKind.DOOR)
-        assert candidate.expansion == document
+        assert candidate.parameterization == document
         assert candidate.candidate.fixed_volume is None
         assert candidate.candidate.timing_variants == ()
         assert candidate.door_opening is None
     async with SqlAlchemyUnitOfWork(sessions) as uow, uow.builds.editing(actor="test", source="test"):
         loaded = await uow.builds.get_for_update(build_id)
         assert isinstance(loaded, DoorBuild)
-        loaded.expansion = None
+        loaded.parameterization = None
         await uow.commit()
     async with sessions() as session:
         snapshots = list(await session.scalars(select(BuildHistorySnapshot).order_by(BuildHistorySnapshot.id)))
@@ -137,7 +137,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         family = DoorBuild(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
-            expansion=expansion_document(),
+            parameterization=expansion_document(),
             orientation="Door",
             width=1,
             height=1,
@@ -157,7 +157,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         pending = DoorBuild(
             submitter_account_id=account.id,
             submission_status=BuildStatus.PENDING,
-            expansion=expansion_document(),
+            parameterization=expansion_document(),
             orientation="Door",
         )
         session.add_all([family, fixed, pending])
@@ -167,7 +167,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         candidates = await uow.record_candidates.list_for_door_widths(3, 1, "Door", None, minimum=6, maximum=6)
         assert {candidate.candidate.build_id for candidate in candidates} == {family_id, fixed_id}
         loaded = next(candidate for candidate in candidates if candidate.candidate.build_id == family_id)
-        assert loaded.expansion == expansion_document()
+        assert loaded.parameterization == expansion_document()
         assert loaded.candidate.fixed_volume is None
         assert loaded.candidate.timing_variants == ()
         assert loaded.candidate.completion_at is None
