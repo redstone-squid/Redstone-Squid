@@ -13,7 +13,7 @@ from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door, OtherBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.services import RecordComputationService
+from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.models import (
     ComputationRun,

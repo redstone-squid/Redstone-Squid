@@ -1,0 +1,161 @@
+"""Public catalogue queries for published and retired records."""
+
+from collections.abc import Sequence
+from dataclasses import replace
+
+from squid.core.actors import ActingContext
+from squid.core.errors import DataIntegrityError
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
+from squid.core.records.application.expansion_regions import DoorRangeQuery
+from squid.core.records.application.models import (
+    ALL_RECORDS,
+    PublicRecordDetail,
+    PublicRecordSummary,
+    PublishedRecordResult,
+    RecordCategoryChoices,
+    RecordCategorySort,
+    RecordCategorySummary,
+    RecordHolderChange,
+    RecordListFilters,
+    RecordListSort,
+)
+from squid.core.records.application.ports import (
+    PublicRecordUnitOfWork,
+    RecordBuildReader,
+)
+from squid.core.records.domain import (
+    BuildKind,
+    VersionScope,
+)
+from squid.core.unit_of_work import UnitOfWorkFactory
+
+
+class PublicRecordQueryService:
+    """Combine records with their holders' public build summaries."""
+
+    def __init__(self, builds: RecordBuildReader, *, uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork]) -> None:
+        self._uow_factory = uow_factory
+        self._builds = builds
+
+    async def list_page(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordListSort = RecordListSort.ID,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int = 20,
+        context: ActingContext,
+    ) -> Page[PublicRecordSummary]:
+        """Return one page of current results in display order, with one summary load for the page."""
+        async with self._uow_factory() as uow:
+            page = await uow.records.list_published_records(
+                selector=selector, sort=sort, filters=filters, page_size=page_size
+            )
+        holder_ids = tuple(dict.fromkeys(build_id for record in page.items for build_id in record.holder_build_ids))
+        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
+        items = tuple(PublicRecordSummary.with_builds(record, builds) for record in page.items)
+        return Page(items, page.total, page.next, page.prev)
+
+    async def list_categories(
+        self,
+        *,
+        version_scope: VersionScope,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int = 20,
+        context: ActingContext,
+    ) -> tuple[Page[RecordCategorySummary], RecordCategoryChoices]:
+        """Return one page of categories in a version scope, and what the listing could be narrowed to.
+
+        `filters.version_scopes` is replaced by `version_scope`. Other filters apply to the
+        records shown, so a criterion filter leaves the other criteria out of each category.
+        """
+        filters = replace(filters, version_scopes=(version_scope,))
+        async with self._uow_factory() as uow:
+            page = await uow.records.list_record_categories(
+                selector=selector, sort=sort, filters=filters, page_size=page_size
+            )
+            choices = await uow.records.record_category_choices(filters=filters)
+            door = any(records[0].build_kind is BuildKind.DOOR for records in page.items)
+            ranges = await uow.record_ranges.list_registered() if door else ()
+        holder_ids = tuple(
+            dict.fromkeys(
+                build_id for records in page.items for record in records for build_id in record.holder_build_ids
+            )
+        )
+        mentions = {
+            mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids, context=context)
+        }
+        items = tuple(
+            replace(
+                RecordCategorySummary.of(records, mentions),
+                range_query_id=_covering_range(ranges, records[0]),
+            )
+            for records in page.items
+        )
+        return Page(items, page.total, page.next, page.prev), choices
+
+    async def holder_changes(
+        self,
+        *,
+        version_scope: VersionScope,
+        filters: RecordListFilters = ALL_RECORDS,
+        limit: int = 5,
+        context: ActingContext,
+    ) -> tuple[RecordHolderChange, ...]:
+        """Return the latest new, tied, or broken records in a version scope, newest first."""
+        async with self._uow_factory() as uow:
+            changes = await uow.records.list_holder_changes(
+                filters=replace(filters, version_scopes=(version_scope,)), limit=limit
+            )
+        ids = tuple(
+            dict.fromkeys(
+                id for change in changes for id in (*change.holder_build_ids, *change.previous_holder_build_ids)
+            )
+        )
+        builds = {build.id: build for build in await self._builds.get_public_summaries(ids, context=context)}
+        return tuple(change.with_builds(builds) for change in changes)
+
+    async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
+        """Return a record's current result, or its retired state, with the builds it names.
+
+        Raise `DataIntegrityError` when a current result has no holders or any
+        holder is unavailable in the public catalogue.
+        """
+        async with self._uow_factory() as uow:
+            result = await uow.records.get_latest_record(record_id)
+            if result is None:
+                return None
+            history = await uow.records.get_record_history(record_id)
+            siblings = await uow.records.list_siblings(record_id)
+            ranges = await uow.record_ranges.list_registered() if result.build_kind is BuildKind.DOOR else ()
+        if result.result_id is not None and not result.holder_build_ids:
+            msg = "A current record result has no holders."
+            raise DataIntegrityError(msg, context={"record_id": record_id, "result_id": result.result_id})
+        gap_ids = dict.fromkeys(gap.build_id for gap in result.gaps)
+        history_ids = dict.fromkeys(build_id for period in history for build_id in period.build_ids)
+        named_ids = tuple(dict.fromkeys((*result.holder_build_ids, *result.tied_build_ids, *gap_ids, *history_ids)))
+        found = await self._builds.get_public_summaries(named_ids, context=context)
+        by_id = {build.id: build for build in found}
+        unavailable_ids = [build_id for build_id in result.holder_build_ids if build_id not in by_id]
+        if unavailable_ids:
+            msg = "A published record references holder builds that are unavailable to the public catalogue."
+            raise DataIntegrityError(
+                msg,
+                context={"record_id": record_id, "unavailable_holder_build_ids": unavailable_ids},
+            )
+        detail = PublicRecordDetail.with_builds(result, by_id, history, siblings)
+        return replace(detail, range_query_id=_covering_range(ranges, result))
+
+
+def _covering_range(ranges: Sequence[tuple[int, DoorRangeQuery]], record: PublishedRecordResult) -> int | None:
+    """Return the newest registered range query whose widths include a door record's opening."""
+    return max(
+        (
+            query_id
+            for query_id, query in ranges
+            if query.covers(record.category_key, record.version_scope, record.version_id)
+        ),
+        default=None,
+    )

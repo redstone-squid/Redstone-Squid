@@ -14,7 +14,7 @@ from squid.core.builds.domain.expansion import ExpansionBuildDimensions
 from squid.core.builds.models import Door
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.services import RecordComputationService, RecordService
+from squid.core.records.application import RecordComputationService, RecordService
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.models import RecordHolder, RecordResult

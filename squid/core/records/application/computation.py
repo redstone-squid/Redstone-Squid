@@ -1,4 +1,4 @@
-"""Record computation orchestration."""
+"""Recompute and publish records from approved builds."""
 
 from collections.abc import Sequence
 from dataclasses import replace
@@ -7,12 +7,8 @@ from datetime import UTC, datetime
 import anyio
 
 from squid.core.actors import ActingContext, application_operation
-from squid.core.errors import DataIntegrityError, InvalidStateError
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector
-from squid.core.permissions.application.services import PermissionService
-from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
+from squid.core.errors import InvalidStateError
 from squid.core.records.application.door_categories import door_category_lookup
-from squid.core.records.application.expansion_regions import DoorRangeQuery
 from squid.core.records.application.frontier import compute_frontier_record
 from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
 from squid.core.records.application.live import (
@@ -21,34 +17,18 @@ from squid.core.records.application.live import (
     resolve_door_configurations,
 )
 from squid.core.records.application.models import (
-    ALL_RECORDS,
     CandidateBuild,
     CategoryCandidates,
     ComputationBatch,
     ComputedRecordResult,
-    PublicRecordDetail,
-    PublicRecordSummary,
-    PublishedRecordResult,
     QueueProcessSummary,
     RebuildSummary,
-    RecomputeItem,
     RecomputeTarget,
-    RecordCategoryChoices,
-    RecordCategorySort,
-    RecordCategorySummary,
-    RecordDrift,
-    RecordGap,
-    RecordHolderChange,
     RecordInspection,
-    RecordListFilters,
-    RecordListSort,
-    RecordNameDiagnostic,
 )
 from squid.core.records.application.planning import RecordPlanner
 from squid.core.records.application.ports import (
-    PublicRecordUnitOfWork,
     RecomputeLease,
-    RecordBuildReader,
     RecordUnitOfWork,
     StoredRecord,
 )
@@ -68,7 +48,6 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
-from squid.core.records.errors import NoMatchingRecordCategoryError, RecordNotFoundError
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 from squid.core.worker_context import worker_execution, worker_scope
@@ -76,43 +55,6 @@ from squid_i18n import md_tr
 
 _BATCH_SIZE = 200
 """How many queued items of one kind a worker claims and publishes together."""
-
-
-class RecordAdministrationService:
-    """Authorize staff record maintenance: the version pin, rebuilds and the backstop."""
-
-    def __init__(
-        self,
-        computation: RecordComputationService,
-        permissions: PermissionService,
-        *,
-        uow_factory: UnitOfWorkFactory[RecordUnitOfWork],
-    ) -> None:
-        self._computation = computation
-        self._permissions = permissions
-        self._uow_factory = uow_factory
-
-    async def rebuild(
-        self,
-        *,
-        context: ActingContext,
-        kinds: Sequence[BuildKind],
-    ) -> RebuildSummary:
-        """Refresh the current release and recompute every record of `kinds`."""
-        with context.scope():
-            await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
-            async with self._uow_factory() as uow:
-                await uow.records.refresh_current_version()
-                await uow.commit()
-            return await self._computation.rebuild(kinds=kinds, context=context)
-
-    async def request_backstop(self, *, kinds: Sequence[BuildKind], context: ActingContext) -> None:
-        """Queue a full recompute of `kinds` that reports every unexplained difference as drift."""
-        with context.scope():
-            await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
-            async with self._uow_factory() as uow:
-                await uow.records.request_full_recompute(kinds, target=RecomputeTarget.BACKSTOP)
-                await uow.commit()
 
 
 class RecordComputationService:
@@ -442,255 +384,6 @@ class RecordComputationService:
             criterion: self._formatter.format_record(criterion, category.category_text)
             for criterion in _record_criteria(category.identity.kind)
         }
-
-
-class RecordService:
-    """Query published records, add exact categories, and inspect or requeue records.
-
-    Automatic computation bounds the number of restriction combinations it
-    generates. A lookup can request a more specific category; if a confirmed
-    build qualifies, the service saves it and queues its records.
-    """
-
-    def __init__(
-        self,
-        computation: RecordComputationService,
-        *,
-        permissions: PermissionService,
-        uow_factory: UnitOfWorkFactory[RecordUnitOfWork],
-    ) -> None:
-        self._uow_factory = uow_factory
-        self._computation = computation
-        self._permissions = permissions
-
-    @application_operation
-    async def gaps(self, *, kind: BuildKind | None = None, context: ActingContext) -> Sequence[RecordGap]:
-        """Return decisive facts missing from current record results."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            return await uow.records.list_gaps(kind=kind)
-
-    @application_operation
-    async def title_gaps(
-        self, *, kind: BuildKind | None = None, context: ActingContext
-    ) -> Sequence[RecordNameDiagnostic]:
-        """Return current record names requiring tag review."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            return await uow.records.list_title_gaps(kind=kind)
-
-    @application_operation
-    async def get(self, result_id: int, *, context: ActingContext) -> PublishedRecordResult | None:
-        """Return one current record result."""
-        async with self._uow_factory() as uow:
-            return await uow.records.get_published_record(result_id)
-
-    @application_operation
-    async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool:
-        """Queue every criterion of a record's category; return False for an unknown record."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            queued = await uow.records.request_record_recompute(record_id)
-            await uow.commit()
-        return queued
-
-    @application_operation
-    async def restrict_record(self, record_id: int, restrictions: frozenset[int], *, context: ActingContext) -> int:
-        """Request the selected record's category with additional restrictions in every maintained scope."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            categories = await uow.records.record_categories(frozenset({record_id}))
-        for _, key in categories:
-            if (identity := CategoryIdentity.from_key(key)) is not None:
-                narrowed = replace(
-                    identity, restriction_ids=tuple(sorted(restrictions.union(identity.restriction_ids)))
-                )
-                return await self.lookup_or_materialize(narrowed, context=context)
-        raise RecordNotFoundError(record_id)
-
-    @application_operation
-    async def lookup_or_materialize(self, identity: CategoryIdentity, *, context: ActingContext) -> int:
-        """Save a valid exact category and queue its records; return how many were queued.
-
-        A saved category is kept in every maintained version scope, so it needs a
-        qualifying build in some version but not in each one.
-        """
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            await uow.record_candidates.begin_computation()
-            source = tuple(await uow.record_candidates.list_confirmed(identity.kind))
-            category = self._computation.planner.requested_category(identity, source, competing_only=True)
-            if category is None:
-                raise NoMatchingRecordCategoryError(kind=identity.kind.value, category_key=identity.key)
-            rules_revision_id = await uow.records.active_rules_revision_id()
-            queued = await uow.records.save_requested_category(
-                rules_revision_id, identity, self._computation.format_record_titles(category)
-            )
-            await uow.commit()
-        return queued
-
-    @application_operation
-    async def inspect(self, record_id: int, *, context: ActingContext) -> RecordInspection | None:
-        """Compute one record from current builds and compare it with what is published.
-
-        Nothing is published. The comparison covers holders, gaps and the members
-        of the record's category.
-        """
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            stored = await uow.records.stored_record(record_id)
-        if stored is None:
-            return None
-        return await self._computation.inspect(stored, context=context)
-
-    @application_operation
-    async def recompute_queue(
-        self, *, selector: PageSelector, page_size: int, context: ActingContext
-    ) -> Page[RecomputeItem]:
-        """Return pending and failed recompute requests, oldest first."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            return await uow.records.list_recompute_queue(selector=selector, page_size=page_size)
-
-    @application_operation
-    async def drift(
-        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, context: ActingContext
-    ) -> Page[RecordDrift]:
-        """Return backstop differences, newest first."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
-        async with self._uow_factory() as uow:
-            return await uow.records.list_drift(selector=selector, page_size=page_size)
-
-
-class PublicRecordQueryService:
-    """Combine records with their holders' public build summaries."""
-
-    def __init__(self, builds: RecordBuildReader, *, uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork]) -> None:
-        self._uow_factory = uow_factory
-        self._builds = builds
-
-    async def list_page(
-        self,
-        *,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordListSort = RecordListSort.ID,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int = 20,
-        context: ActingContext,
-    ) -> Page[PublicRecordSummary]:
-        """Return one page of current results in display order, with one summary load for the page."""
-        async with self._uow_factory() as uow:
-            page = await uow.records.list_published_records(
-                selector=selector, sort=sort, filters=filters, page_size=page_size
-            )
-        holder_ids = tuple(dict.fromkeys(build_id for record in page.items for build_id in record.holder_build_ids))
-        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
-        items = tuple(PublicRecordSummary.with_builds(record, builds) for record in page.items)
-        return Page(items, page.total, page.next, page.prev)
-
-    async def list_categories(
-        self,
-        *,
-        version_scope: VersionScope,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int = 20,
-        context: ActingContext,
-    ) -> tuple[Page[RecordCategorySummary], RecordCategoryChoices]:
-        """Return one page of categories in a version scope, and what the listing could be narrowed to.
-
-        `filters.version_scopes` is replaced by `version_scope`. Other filters apply to the
-        records shown, so a criterion filter leaves the other criteria out of each category.
-        """
-        filters = replace(filters, version_scopes=(version_scope,))
-        async with self._uow_factory() as uow:
-            page = await uow.records.list_record_categories(
-                selector=selector, sort=sort, filters=filters, page_size=page_size
-            )
-            choices = await uow.records.record_category_choices(filters=filters)
-            door = any(records[0].build_kind is BuildKind.DOOR for records in page.items)
-            ranges = await uow.record_ranges.list_registered() if door else ()
-        holder_ids = tuple(
-            dict.fromkeys(
-                build_id for records in page.items for record in records for build_id in record.holder_build_ids
-            )
-        )
-        mentions = {
-            mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids, context=context)
-        }
-        items = tuple(
-            replace(
-                RecordCategorySummary.of(records, mentions),
-                range_query_id=_covering_range(ranges, records[0]),
-            )
-            for records in page.items
-        )
-        return Page(items, page.total, page.next, page.prev), choices
-
-    async def holder_changes(
-        self,
-        *,
-        version_scope: VersionScope,
-        filters: RecordListFilters = ALL_RECORDS,
-        limit: int = 5,
-        context: ActingContext,
-    ) -> tuple[RecordHolderChange, ...]:
-        """Return the latest new, tied, or broken records in a version scope, newest first."""
-        async with self._uow_factory() as uow:
-            changes = await uow.records.list_holder_changes(
-                filters=replace(filters, version_scopes=(version_scope,)), limit=limit
-            )
-        ids = tuple(
-            dict.fromkeys(
-                id for change in changes for id in (*change.holder_build_ids, *change.previous_holder_build_ids)
-            )
-        )
-        builds = {build.id: build for build in await self._builds.get_public_summaries(ids, context=context)}
-        return tuple(change.with_builds(builds) for change in changes)
-
-    async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
-        """Return a record's current result, or its retired state, with the builds it names.
-
-        Raise `DataIntegrityError` when a current result has no holders or any
-        holder is unavailable in the public catalogue.
-        """
-        async with self._uow_factory() as uow:
-            result = await uow.records.get_latest_record(record_id)
-            if result is None:
-                return None
-            history = await uow.records.get_record_history(record_id)
-            siblings = await uow.records.list_siblings(record_id)
-            ranges = await uow.record_ranges.list_registered() if result.build_kind is BuildKind.DOOR else ()
-        if result.result_id is not None and not result.holder_build_ids:
-            msg = "A current record result has no holders."
-            raise DataIntegrityError(msg, context={"record_id": record_id, "result_id": result.result_id})
-        gap_ids = dict.fromkeys(gap.build_id for gap in result.gaps)
-        history_ids = dict.fromkeys(build_id for period in history for build_id in period.build_ids)
-        named_ids = tuple(dict.fromkeys((*result.holder_build_ids, *result.tied_build_ids, *gap_ids, *history_ids)))
-        found = await self._builds.get_public_summaries(named_ids, context=context)
-        by_id = {build.id: build for build in found}
-        unavailable_ids = [build_id for build_id in result.holder_build_ids if build_id not in by_id]
-        if unavailable_ids:
-            msg = "A published record references holder builds that are unavailable to the public catalogue."
-            raise DataIntegrityError(
-                msg,
-                context={"record_id": record_id, "unavailable_holder_build_ids": unavailable_ids},
-            )
-        detail = PublicRecordDetail.with_builds(result, by_id, history, siblings)
-        return replace(detail, range_query_id=_covering_range(ranges, result))
-
-
-def _covering_range(ranges: Sequence[tuple[int, DoorRangeQuery]], record: PublishedRecordResult) -> int | None:
-    """Return the newest registered range query whose widths include a door record's opening."""
-    return max(
-        (
-            query_id
-            for query_id, query in ranges
-            if query.covers(record.category_key, record.version_scope, record.version_id)
-        ),
-        default=None,
-    )
 
 
 def _timing_methods(kind: BuildKind) -> tuple[str, ...]:

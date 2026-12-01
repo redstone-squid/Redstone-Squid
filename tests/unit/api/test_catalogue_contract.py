@@ -15,8 +15,8 @@ from squid.core.builds.application import PublicBuildPreview, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.messages.domain.models import MessageRef
+from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.models import PublicRecordDetail, PublishedRecordResult
-from squid.core.records.application.services import PublicRecordQueryService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType

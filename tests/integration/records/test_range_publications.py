@@ -19,6 +19,7 @@ from squid.core.errors import InvalidStateError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.application import RecordComputationService
 from squid.core.records.application.expansion_regions import (
     DoorRangeAnalysis,
     DoorRangeQuery,
@@ -30,7 +31,6 @@ from squid.core.records.application.ports import DoorRangeAnalyzer
 from squid.core.records.application.range_ports import RangeListFilters
 from squid.core.records.application.range_publication import RangePublicationService
 from squid.core.records.application.range_snapshots import RangeSnapshotDocument, RangeSource
-from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.domain.regions import RegionAnalysisStatus
 from squid.core.records.infrastructure.range_analyzer import SubprocessRangeAnalyzer

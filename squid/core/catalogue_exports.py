@@ -17,8 +17,8 @@ from squid.core.exports import Download, ExportFormat, ExportTable, encode_expor
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
 from squid.core.persistence.unit_of_work import ExportSnapshots
+from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.models import RecordListFilters, RecordListSort
-from squid.core.records.application.services import PublicRecordQueryService
 from squid.core.search.application.services import SearchService
 from squid.core.search.domain import SearchRequest, SearchScope
 

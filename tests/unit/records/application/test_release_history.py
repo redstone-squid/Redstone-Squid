@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 from unittest.mock import Mock
 
 from squid.core.builds.domain.expansion import ExpansionParameter
+from squid.core.records.application import RecordComputationService
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.release_history import ReleasePeriod, compute_release_periods
-from squid.core.records.application.services import RecordComputationService
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
 from tests.unit.records.application.test_live import branch, family, fixed

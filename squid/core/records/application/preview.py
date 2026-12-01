@@ -21,7 +21,7 @@ from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 if TYPE_CHECKING:
     from squid.core.auth.application.viewer import ViewerQueries
-    from squid.core.records.application.services import RecordComputationService
+    from squid.core.records.application.computation import RecordComputationService
     from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
     from squid.core.submissions.application.reviews import SubmissionDetail
     from squid.core.versions.application.services import VersionService

@@ -10,9 +10,9 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.builds.models import Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.application import RecordComputationService
 from squid.core.records.application.door_queries import DoorPointQuery, DoorRecordQueryService
 from squid.core.records.application.live import DoorRecordQuery
-from squid.core.records.application.services import RecordComputationService
 from tests.support.build_edits import build_edit_session
 
 

@@ -28,6 +28,7 @@ from squid.core.errors import DataIntegrityError, ServiceUnavailableError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
+from squid.core.records.application import PublicRecordQueryService, RecordComputationService, RecordService
 from squid.core.records.application.expansion_regions import (
     DoorRangeAnalysis,
     DoorRangeQuery,
@@ -62,7 +63,6 @@ from squid.core.records.application.models import (
 from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
 from squid.core.records.application.range_ports import RangePublicationRepository, RangePublicationUnitOfWork
 from squid.core.records.application.range_publication import RangePublicationService
-from squid.core.records.application.services import PublicRecordQueryService, RecordComputationService, RecordService
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
     BuildKind,

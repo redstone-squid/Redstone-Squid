@@ -14,6 +14,7 @@ from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrienta
 from squid.core.builds.models import Door
 from squid.core.i18n import localization_for
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
     DoorOpeningSize,
@@ -25,7 +26,6 @@ from squid.core.records.application.models import (
     RecordStatus,
     TagCount,
 )
-from squid.core.records.application.services import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion, VersionScope
 from squid.core.records.models import RecordResult
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
