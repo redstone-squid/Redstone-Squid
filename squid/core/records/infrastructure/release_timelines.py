@@ -95,7 +95,7 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
     history: list[dict[str, object]] = []
     for title, entries in changed:
         for period, digest in entries:
-            values = {
+            values: dict[str, object] = {
                 "title_id": title.id,
                 "outcome_id": outcome_ids[digest],
                 "releases": MultiRange(Range(start, stop) for start, stop in period.releases),
