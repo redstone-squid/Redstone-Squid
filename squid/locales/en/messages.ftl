@@ -5827,7 +5827,7 @@ records-exact-heading = Category without a record
 # squid/bot/catalogue/records.py:259
 records-exact-purpose = Create and compute a record category by its exact key, optionally narrowed by restrictions.
 
-# squid/core/records/application/services.py:689
+# squid/core/records/application/release_history.py:216, squid/core/records/application/services.py:695
 records-fastest-records-unsupported = Fastest records are not supported for { $kind_name }.
 
 # squid/core/records/domain/models.py:160
@@ -5893,7 +5893,7 @@ records-recompute-queued = Queued the record for recomputation.
 # squid/core/records/errors.py:11
 records-record-not-found-title = Record not found
 
-# squid/core/records/application/services.py:708
+# squid/core/records/application/release_history.py:235, squid/core/records/application/services.py:714
 records-records-not-supported = Records are not supported for { $kind_name }.
 
 # squid/bot/catalogue/records.py:412

@@ -19107,7 +19107,8 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:689"
+      "squid/core/records/application/release_history.py:216",
+      "squid/core/records/application/services.py:695"
     ]
   },
   "records-fixed-volume-positive": {
@@ -19384,7 +19385,8 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/services.py:708"
+      "squid/core/records/application/release_history.py:235",
+      "squid/core/records/application/services.py:714"
     ]
   },
   "records-remove-restriction": {
