@@ -454,7 +454,7 @@ class PostgresRecordRepository:
             else {}
         )
         holders = await _holder_snapshots_of(session, tuple(result.id for result in existing.values()))
-        populations = await _category_memberships(session, batch.kind, batch.categories)
+        populations = await _category_memberships(session, batch.kind, batch.affected_categories)
         previous_sets = {key: frozenset(row.build_ids) for key, row in populations.items()}
         revivals = [
             record.id

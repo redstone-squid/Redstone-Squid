@@ -9,11 +9,11 @@ from typing import Protocol
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.errors import InvalidStateError
-from squid.core.records.application.affected import ScopeCategories
 from squid.core.records.application.door_categories import door_category_lookup
 from squid.core.records.application.live import evaluate_door_record
 from squid.core.records.application.measurements import fixed_metric_snapshot
 from squid.core.records.application.models import CandidateBuild, CategoryCandidates
+from squid.core.records.application.planning import RecordPlanner
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain.comparison import ranked_timings
 from squid.core.records.domain.frontier import resolve_frontier
@@ -30,9 +30,7 @@ from squid_i18n import md_tr
 
 
 class CategoryCalculator(Protocol):
-    def scope_categories(
-        self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition
-    ) -> ScopeCategories: ...
+    planner: RecordPlanner
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,7 +96,7 @@ def compute_release_periods(snapshot: RecordSnapshot, calculator: CategoryCalcul
         titles: dict[tuple[str, RecordCriterion], dict[str, _Coverage]] = defaultdict(dict)
         for releases in by_population.values():
             version = min(releases)
-            categories = calculator.scope_categories(scoped, version, edition).categories
+            categories = calculator.planner.scope_categories(scoped, version, edition).categories
             sources = {s.candidate.build_id: s for s in scoped.sources if version in s.version_ids}
             for key, category in categories.items():
                 entrants = _Entrants.from_category(category, sources, scoped, version)
