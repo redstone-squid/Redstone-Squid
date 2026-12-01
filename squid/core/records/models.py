@@ -7,8 +7,8 @@ versions. RecordDefinitionTag stores the tags a definition requires.
 
 RecordResult is a record's current outcome: one row per record that some build
 competes for, updated in place while the record lives. RecordHolder stores each
-holder and RecordTiedBuild each build tied with them. RecordMember indexes every
-build in a live record's category, so a build change can find the records it
+holder and RecordTiedBuild each build tied with them. RecordCategoryMembership indexes the builds
+in each live category, so a build change can find the records it
 used to affect. RecordHolderHistory keeps reconstructed holder periods per
 record, and survives the record's retirement. RecordLedgerEntry is the
 append-only log of what was actually published.
@@ -433,23 +433,26 @@ class RecordResult(Base, kw_only=True):
         return and_(types.contained_by(literal([str(tag_id) for tag_id in tag_ids], ARRAY(Text))), ~other_restriction)
 
 
-class RecordMember(Base, kw_only=True):
-    """A build in a live record's category, whether or not it competes.
+class RecordCategoryMembership(Base, kw_only=True):
+    """Build IDs at the last publication of a scoped category, including deleted builds awaiting recomputation."""
 
-    There is no foreign key to builds: a deleted build's rows must survive until
-    a worker recomputes the records it leaves.
-    """
-
-    __tablename__ = "record_members"
-    __table_args__ = (Index("record_members_build_idx", "build_id"),)
-
-    record_id: Mapped[int] = mapped_column(
-        "title_id",
-        BigInteger,
-        ForeignKey("record_titles.id", name="record_members_title_id_fkey", ondelete="CASCADE"),
-        primary_key=True,
+    __tablename__ = "record_category_memberships"
+    __table_args__ = (
+        UniqueConstraint(
+            "build_kind",
+            "version_id",
+            "category_key",
+            postgresql_nulls_not_distinct=True,
+            name="record_category_memberships_scope_key",
+        ),
+        Index("record_category_memberships_builds_idx", "build_ids", postgresql_using="gin"),
     )
-    build_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind))
+    version_id: Mapped[int | None] = mapped_column(SmallInteger, ForeignKey("versions.id"))
+    category_key: Mapped[str] = mapped_column(Text)
+    build_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
 
 
 class RecordHolder(Base, kw_only=True):

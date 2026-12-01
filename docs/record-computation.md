@@ -31,9 +31,8 @@ prevents them from competing. A record retires when it has no result.
 keys a batch of changed builds can affect:
 
 - **Old memberships.** Live categories the build was in, read from
-  `record_members`. That table indexes every member of every live record and
-  has no foreign key to builds, so a deleted build's rows survive until a
-  worker processes the deletion.
+  `record_category_memberships`. Each scoped category stores its build IDs
+  once. A deleted build stays indexed until the worker processes the deletion.
 - **New memberships.** Categories the build is in now, including requested
   categories.
 - **Thresholds and sizes.** Thresholds come from values that builds actually

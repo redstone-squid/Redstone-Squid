@@ -26,7 +26,6 @@ from sqlalchemy import (
     or_,
     select,
     text,
-    tuple_,
     union,
     update,
 )
@@ -111,13 +110,13 @@ from squid.core.records.models import (
     MaterializationSource,
     PublishedCategory,
     Record,
+    RecordCategoryMembership,
     RecordDefinition,
     RecordDefinitionTag,
     RecordHolder,
     RecordHolderHistory,
     RecordInputGeneration,
     RecordLedgerEntry,
-    RecordMember,
     RecordRecomputeQueueItem,
     RecordResult,
     RecordSettings,
@@ -357,14 +356,15 @@ class PostgresRecordRepository:
         ).all()
         memberships: dict[int, set[ScopedCategory]] = defaultdict(set)
         if build_ids:
-            rows = await session.execute(
-                select(RecordMember.build_id, Record.version_id, Record.category_key)
-                .join(Record, Record.id == RecordMember.record_id)
-                .where(Record.build_kind == kind, RecordMember.build_id.in_(build_ids))
-                .distinct()
+            rows = await session.scalars(
+                select(RecordCategoryMembership).where(
+                    RecordCategoryMembership.build_kind == kind,
+                    RecordCategoryMembership.build_ids.overlap(sorted(build_ids)),
+                )
             )
-            for build_id, version_id, key in rows:
-                memberships[build_id].add((version_id, key))
+            for row in rows:
+                for build_id in build_ids.intersection(row.build_ids):
+                    memberships[build_id].add((row.version_id, row.category_key))
         return PriorPublication(
             live=frozenset((version_id, key) for version_id, key in live),
             door_competitions=await self.competitions.registered() if kind is BuildKind.DOOR else (),
@@ -454,7 +454,8 @@ class PostgresRecordRepository:
             else {}
         )
         holders = await _holder_snapshots_of(session, tuple(result.id for result in existing.values()))
-        members = await _members_of(session, tuple(record_ids))
+        populations = await _category_memberships(session, batch.kind, batch.categories)
+        previous_sets = {key: frozenset(row.build_ids) for key, row in populations.items()}
         revivals = [
             record.id
             for record in records.values()
@@ -476,18 +477,19 @@ class PostgresRecordRepository:
         ledger: list[RecordLedgerEntry] = []
         updated_categories: dict[str, CategoryCandidates | None] = {}
         changed = retired = 0
-        member_writes: list[dict[str, object]] = []
-        member_deletes: list[tuple[int, int]] = []
+        next_sets: dict[ScopedCategory, frozenset[int]] = {}
+        newer_categories: set[ScopedCategory] = set()
         for record_id in sorted(record_ids):
             record = records[record_id]
+            category = (record.version_id, record.category_key)
             if record.input_generation is not None and record.input_generation > batch.input_generation:
+                newer_categories.add(category)
                 continue
             record.input_generation = batch.input_generation
             result = existing.get(record_id)
             previous_snapshots = holders.get(result.id, {}) if result is not None else {}
             previous = tuple(previous_snapshots)
-            previous_members = members.get(record_id, frozenset())
-            category = (record.version_id, record.category_key)
+            previous_members = previous_sets.get(category, frozenset()) if result is not None else frozenset()
             expected = batch.expected_changes is None or category in batch.expected_changes
             old_frontier = FRONTIER.validate_python(result.frontier) if result is not None and result.frontier else None
             previous_points = old_frontier.standings if old_frontier else None
@@ -503,7 +505,7 @@ class PostgresRecordRepository:
                         )
                     )
                 await session.delete(result)
-                member_deletes.extend((record_id, build_id) for build_id in previous_members)
+                next_sets.setdefault(category, frozenset())
                 await session.execute(
                     update(RecordHolderHistory)
                     .where(RecordHolderHistory.record_id == record_id, RecordHolderHistory.held_until.is_(None))
@@ -534,10 +536,7 @@ class PostgresRecordRepository:
 
             computed_record, definition = computed[record_id]
             new_members = frozenset(candidate.build_id for candidate in computed_record.category.candidates)
-            member_writes.extend(
-                {"record_id": record_id, "build_id": b} for b in sorted(new_members - previous_members)
-            )
-            member_deletes.extend((record_id, b) for b in previous_members - new_members)
+            next_sets[category] = new_members
             fingerprint = record_fingerprint(computed_record)
             if result is not None and result.fingerprint == fingerprint:
                 result.definition_id = definition.id
@@ -642,14 +641,21 @@ class PostgresRecordRepository:
             await session.execute(delete(RecordHolderHistory).where(RecordHolderHistory.record_id == record_id))
             await self._write_history(session, record_id, definition.id, computed_record)
 
-        if member_deletes:
-            await session.execute(
-                delete(RecordMember).where(tuple_(RecordMember.record_id, RecordMember.build_id).in_(member_deletes))
-            )
-        if member_writes:
-            await session.execute(
-                insert(RecordMember).on_conflict_do_nothing().returning(RecordMember.build_id), member_writes
-            )
+        for category, build_ids in next_sets.items():
+            if category in newer_categories or build_ids == previous_sets.get(category, frozenset()):
+                continue
+            row = populations.get(category)
+            if row is None:
+                version_id, key = category
+                session.add(
+                    RecordCategoryMembership(
+                        build_kind=batch.kind, version_id=version_id, category_key=key, build_ids=sorted(build_ids)
+                    )
+                )
+            elif build_ids:
+                row.build_ids = sorted(build_ids)
+            else:
+                await session.delete(row)
         session.add_all(drift)
         session.add_all(ledger)
         await session.flush()
@@ -997,7 +1003,9 @@ class PostgresRecordRepository:
         )
         result = await session.scalar(select(RecordResult).where(RecordResult.record_id == record_id))
         holders = await _holders_of(session, (result.id,)) if result is not None else {}
-        members = await _members_of(session, (record_id,))
+        category = (record.version_id, record.category_key)
+        populations = await _category_memberships(session, record.build_kind, frozenset({category})) if result else {}
+        membership = populations.get(category)
         return StoredRecord(
             record_id=record_id,
             catalogue_name=definition.catalogue_name if definition else None,
@@ -1007,7 +1015,7 @@ class PostgresRecordRepository:
             category_key=record.category_key,
             holder_build_ids=holders.get(result.id, ()) if result is not None else (),
             gaps=_stored_gaps(result) if result is not None else (),
-            member_build_ids=tuple(sorted(members.get(record_id, ()))),
+            member_build_ids=tuple(membership.build_ids) if membership else (),
             frontier=FRONTIER.validate_python(result.frontier).standings
             if result is not None and result.frontier
             else None,
@@ -2112,15 +2120,25 @@ async def _holder_snapshots_of(
     return holders
 
 
-async def _members_of(session: AsyncSession, record_ids: Sequence[int]) -> dict[int, frozenset[int]]:
-    members: dict[int, set[int]] = defaultdict(set)
-    for chunk in batched(record_ids, _CATEGORY_FILTER_LIMIT, strict=False):
-        rows = await session.execute(
-            select(RecordMember.record_id, RecordMember.build_id).where(RecordMember.record_id.in_(chunk))
-        )
-        for record_id, build_id in rows:
-            members[record_id].add(build_id)
-    return {record_id: frozenset(build_ids) for record_id, build_ids in members.items()}
+async def _category_memberships(
+    session: AsyncSession, kind: BuildKind, categories: frozenset[ScopedCategory]
+) -> dict[ScopedCategory, RecordCategoryMembership]:
+    model = RecordCategoryMembership
+    by_version: dict[int | None, list[str]] = defaultdict(list)
+    for version_id, key in categories:
+        by_version[version_id].append(key)
+    populations = {}
+    for version_id, keys in by_version.items():
+        for chunk in batched(keys, _CATEGORY_FILTER_LIMIT, strict=False):
+            rows = await session.scalars(
+                select(model).where(
+                    model.build_kind == kind,
+                    model.version_id.is_not_distinct_from(version_id),
+                    model.category_key.in_(chunk),
+                )
+            )
+            populations.update(((row.version_id, row.category_key), row) for row in rows)
+    return populations
 
 
 def _drift_facts(
