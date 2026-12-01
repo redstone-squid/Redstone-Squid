@@ -1,0 +1,317 @@
+"""Door patterns in frame-local coordinates (across, up, depth from the reference plane)."""
+
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+
+type Point = tuple[int, int]
+type Cell = tuple[int, int, int]
+
+
+@dataclass(frozen=True, slots=True)
+class Opening:
+    """The measured or proposed cross-section, with its lower left corner at (0, 0)."""
+
+    width: int
+    height: int
+    outline: frozenset[Point]
+    depth: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.depth is not None and self.depth < 1:
+            msg = "Opening depth must be positive when known."
+            raise ValueError(msg)
+        if not self.outline:
+            msg = "An opening needs a nonempty outline."
+            raise ValueError(msg)
+        xs, ys = zip(*self.outline, strict=True)
+        if (min(xs), min(ys), max(xs) + 1, max(ys) + 1) != (0, 0, self.width, self.height):
+            msg = "The opening dimensions must bound the local outline."
+            raise ValueError(msg)
+
+    @classmethod
+    def rectangle(cls, width: int, height: int, depth: int | None = None) -> Opening:
+        return cls(width, height, frozenset((x, y) for x in range(width) for y in range(height)), depth)
+
+
+class Phase(StrEnum):
+    OPEN = "open"
+    CLOSED = "closed"
+
+
+class Region(StrEnum):
+    DOOR_BLOCKS = "door_blocks"
+    PASSAGE = "passage"
+    FRAME = "frame"
+    FLOOR = "floor"
+
+
+type HallwayLayout = Mapping[Region, frozenset[Cell]]
+
+
+@dataclass(frozen=True, slots=True)
+class ContentRule:
+    """Restrict a material on a region, optionally within selected face columns."""
+
+    region: Region
+    phase: Phase
+    material: str
+    columns: frozenset[Point] | None = None
+    hallway_default: bool = False
+
+    def __post_init__(self) -> None:
+        if self.hallway_default and (self.region == Region.DOOR_BLOCKS or self.material not in {"air", "quartz_like"}):
+            msg = "Only ordinary hallway air and quartz-like expectations can be defaults."
+            raise ValueError(msg)
+
+
+@dataclass(frozen=True, slots=True)
+class PatternRules:
+    door_blocks: frozenset[Cell] = frozenset()
+    clear: frozenset[Cell] = frozenset()
+    contents: tuple[ContentRule, ...] = ()
+    passage_outline: frozenset[Point] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CellRequirement:
+    phase: Phase
+    cell: Cell
+    material: str
+
+
+@dataclass(frozen=True, slots=True)
+class DoorTemplate:
+    door_blocks: frozenset[Cell]
+    requirements: frozenset[CellRequirement]
+    unresolved: frozenset[Region]
+    fits_opening: bool
+    hallway_defaults: frozenset[CellRequirement]
+    unresolved_defaults: frozenset[Region]
+
+    def match(self, observe: Callable[[Phase, Cell, str], bool | None]) -> TemplateMatch:
+        """Ask about each requirement. None means the observation cannot settle it."""
+        contradicted = set[CellRequirement]()
+        unknown = set[CellRequirement]()
+        for requirement in self.requirements:
+            result = observe(requirement.phase, requirement.cell, requirement.material)
+            if result is None:
+                unknown.add(requirement)
+            elif not result:
+                contradicted.add(requirement)
+        return TemplateMatch(self, frozenset(contradicted), frozenset(unknown))
+
+
+@dataclass(frozen=True, slots=True)
+class TemplateMatch:
+    template: DoorTemplate
+    contradicted: frozenset[CellRequirement]
+    unknown: frozenset[CellRequirement]
+
+    @property
+    def supported(self) -> bool:
+        return self.template.fits_opening and not (self.contradicted or self.unknown or self.template.unresolved)
+
+
+@dataclass(frozen=True, slots=True)
+class Pattern:
+    """Contributors run at one opening. Region references bind after composition."""
+
+    rules_for: Callable[[Opening], Iterable[PatternRules]]
+
+    def compose(self, *others: Pattern) -> Pattern:
+        def contributions(opening: Opening) -> Iterable[PatternRules]:
+            for part in (self, *others):
+                yield from part.rules_for(opening)
+
+        return Pattern(contributions)
+
+    def template_for(self, opening: Opening, layout: HallwayLayout) -> DoorTemplate:
+        parts = tuple(self.rules_for(opening))
+        blocks = frozenset(cell for part in parts for cell in part.door_blocks)
+        requirements = {CellRequirement(Phase.OPEN, cell, "air") for cell in blocks}
+        requirements.update(CellRequirement(Phase.CLOSED, cell, "occupied") for cell in blocks)
+        unresolved = set[Region]()
+        defaults = set[CellRequirement]()
+        missing_defaults = set[Region]()
+        specified = set[Cell]()
+        has_door_material = False
+        for part in parts:
+            requirements.update(CellRequirement(Phase.CLOSED, cell, "air") for cell in part.clear)
+            for rule in part.contents:
+                if rule.region == Region.DOOR_BLOCKS:
+                    cells = blocks
+                    has_door_material |= rule.phase == Phase.CLOSED
+                else:
+                    cells = layout.get(rule.region)
+                if cells is None or (rule.region == Region.DOOR_BLOCKS and not blocks):
+                    (missing_defaults if rule.hallway_default else unresolved).add(rule.region)
+                    continue
+                for cell in cells:
+                    if rule.columns is None or (cell[0], cell[1]) in rule.columns:
+                        target = defaults if rule.hallway_default else requirements
+                        target.add(CellRequirement(rule.phase, cell, rule.material))
+                        if rule.region == Region.DOOR_BLOCKS and rule.phase == Phase.CLOSED:
+                            specified.add(cell)
+        # A geometry-only query can recognize the arrangement before material classification.
+        if has_door_material:
+            requirements.update(CellRequirement(Phase.CLOSED, cell, "quartz_like") for cell in blocks - specified)
+        # Explicit hallway contents (for example Carpet) replace the ordinary default there.
+        explicit_contents = {(r.phase, r.cell) for r in requirements if r.material != "occupied"}
+        defaults = {r for r in defaults if (r.phase, r.cell) not in explicit_contents}
+        fits_opening = all(part.passage_outline is None or part.passage_outline == opening.outline for part in parts)
+        return DoorTemplate(
+            blocks,
+            frozenset(requirements),
+            frozenset(unresolved),
+            fits_opening,
+            frozenset(defaults),
+            frozenset(missing_defaults),
+        )
+
+    def transformed(self, transform: FrameTransform) -> Pattern:
+        def contributions(opening: Opening) -> Iterable[PatternRules]:
+            if transform == FrameTransform.VERTICAL:
+                source = Opening(
+                    opening.height,
+                    opening.width,
+                    frozenset((y, opening.width - 1 - x) for x, y in opening.outline),
+                    opening.depth,
+                )
+            elif transform == FrameTransform.REVERSED:
+                source = Opening(
+                    opening.width,
+                    opening.height,
+                    frozenset((opening.width - 1 - x, opening.height - 1 - y) for x, y in opening.outline),
+                    opening.depth,
+                )
+            else:
+                source = opening
+
+            def point(x: int, y: int) -> Point:
+                if transform == FrameTransform.VERTICAL:
+                    return opening.width - 1 - y, x
+                if transform == FrameTransform.REVERSED:
+                    return opening.width - 1 - x, opening.height - 1 - y
+                return x, y
+
+            def cells(region: frozenset[Cell]) -> frozenset[Cell]:
+                return frozenset(
+                    (*point(x, y), -z if transform == FrameTransform.INVERTED else z) for x, y, z in region
+                )
+
+            for part in self.rules_for(source):
+                yield PatternRules(
+                    cells(part.door_blocks),
+                    cells(part.clear),
+                    tuple(
+                        ContentRule(
+                            rule.region,
+                            rule.phase,
+                            rule.material,
+                            None if rule.columns is None else frozenset(point(x, y) for x, y in rule.columns),
+                            rule.hallway_default,
+                        )
+                        for rule in part.contents
+                    ),
+                    None if part.passage_outline is None else frozenset(point(x, y) for x, y in part.passage_outline),
+                )
+
+        return Pattern(contributions)
+
+
+class FrameTransform(StrEnum):
+    VERTICAL = "vertical"
+    REVERSED = "reversed"
+    INVERTED = "inverted"
+
+
+def _panel(opening: Opening) -> Iterable[PatternRules]:
+    yield PatternRules(frozenset((x, y, 0) for x, y in opening.outline))
+
+
+def _funnel(opening: Opening) -> Iterable[PatternRules]:
+    yield PatternRules(
+        frozenset((x, y, min(x, y, opening.width - 1 - x, opening.height - 1 - y)) for x, y in opening.outline)
+    )
+
+
+def _bar(opening: Opening) -> Iterable[PatternRules]:
+    middle = opening.height // 2
+    yield PatternRules(
+        frozenset((x, y, 0) for x, y in opening.outline if y == middle),
+        frozenset((x, y, 0) for x, y in opening.outline if y != middle),
+    )
+
+
+PANEL = Pattern(_panel)
+FUNNEL = Pattern(_funnel)
+BAR = Pattern(_bar)
+_INVERTED_FUNNEL = FUNNEL.transformed(FrameTransform.INVERTED)
+_VERTICAL_BAR = BAR.transformed(FrameTransform.VERTICAL)
+
+
+def arrangements(opening: Opening) -> Iterable[tuple[str, int, Pattern]]:
+    """Suggest the existing schematic arrangements at this opening."""
+    yield "flat", 0, PANEL
+    if len(opening.outline) == opening.width * opening.height and min(opening.width, opening.height) >= 3:
+        yield "stepped_funnel", 1, FUNNEL
+        yield "stepped_funnel", -1, _INVERTED_FUNNEL
+    if opening.width >= 3 and opening.width % 2:
+        yield "center_bar", 0, _VERTICAL_BAR
+    if opening.height >= 3 and opening.height % 2:
+        yield "horizontal_bar", 0, BAR
+
+
+class SeamlessCheck(StrEnum):
+    CLOSED_FRONT_FACE = "closed_front_face"
+    OPEN_HALLWAY = "open_hallway"
+    CLOSED_HALLWAY = "closed_hallway"
+    DURING_OPENING = "during_opening"
+    DURING_CLOSING = "during_closing"
+
+
+class SeamlessTier(StrEnum):
+    QUART = "quart"
+    SEMI = "semi"
+    FULL = "full"
+    SUPER = "super"
+
+    @property
+    def checks(self) -> tuple[SeamlessCheck, ...]:
+        match self:
+            case SeamlessTier.QUART:
+                return (SeamlessCheck.CLOSED_FRONT_FACE,)
+            case SeamlessTier.SEMI:
+                return (*SeamlessTier.QUART.checks, SeamlessCheck.OPEN_HALLWAY)
+            case SeamlessTier.FULL:
+                return (*SeamlessTier.SEMI.checks, SeamlessCheck.CLOSED_HALLWAY)
+            case SeamlessTier.SUPER:
+                return (*SeamlessTier.FULL.checks, SeamlessCheck.DURING_OPENING, SeamlessCheck.DURING_CLOSING)
+
+    def assess(
+        self,
+        match: TemplateMatch,
+        observe: Callable[[Phase, Cell, str], bool | None],
+        inspect: Callable[[SeamlessCheck, DoorTemplate], bool | None],
+    ) -> bool | None:
+        """Combine pattern evidence, applicable hallway defaults and visibility inspections.
+
+        Inspectors need coverage of the entire requested view or transition to confirm it.
+        """
+        if match.contradicted or not match.template.fits_opening:
+            return False
+        unknown = bool(match.unknown or match.template.unresolved)
+        if self in (SeamlessTier.SUPER, SeamlessTier.FULL):
+            unknown |= bool(match.template.unresolved_defaults)
+            for requirement in match.template.hallway_defaults:
+                result = observe(requirement.phase, requirement.cell, requirement.material)
+                if result is False:
+                    return False
+                unknown |= result is None
+        for check in self.checks:
+            result = inspect(check, match.template)
+            if result is False:
+                return False
+            unknown |= result is None
+        return None if unknown else True
