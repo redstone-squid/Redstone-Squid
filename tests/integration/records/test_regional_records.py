@@ -1,4 +1,4 @@
-"""Publish and maintain family-only competitions through the ordinary records worker."""
+"""Publish and maintain records for expandable doors through the ordinary records worker."""
 
 from functools import partial
 
@@ -10,8 +10,8 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import DoorExpansion, ExpansionBranch, ExpansionParameter
 from squid.core.builds.models import DoorBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.competition_publications import DoorRecordQuery
 from squid.core.records.application.door_queries import DoorPointQuery, DoorRecordQueryService
+from squid.core.records.application.live import DoorRecordQuery
 from squid.core.records.application.services import RecordComputationService
 from tests.support.build_edits import build_edit_session
 
@@ -23,7 +23,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
     factory = partial(SqlAlchemyUnitOfWork, sessions)
     worker = RecordComputationService(uow_factory=factory)
     context = ActingContext.worker("test-worker")
-    competition = DoorRecordQuery()
+    query = DoorRecordQuery()
     queries = DoorRecordQueryService(uow_factory=factory)
     visitor = ActingContext.direct(AnonymousActor())
     async with build_edit_session(sessions) as session:
@@ -50,7 +50,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
 
     await worker.process_queue(context=context)
     async with factory() as uow:
-        publication = await uow.record_competitions.current(competition)
+        publication = await uow.record_regions.current(query)
         assert publication is not None
         assert publication.published is not None
         assert publication.published.result is not None
@@ -62,7 +62,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         assert first.at((8, 8, 1)) is None
         assert not (await uow.records.list_published_records(page_size=1)).items
 
-    unseen = await queries.lookup(DoorPointQuery(opening=(8, 8, 2), competition=competition), context=visitor)
+    unseen = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)), context=visitor)
     assert unseen.evaluation.resolution == region.resolution
 
     async with build_edit_session(sessions) as session:
@@ -83,20 +83,20 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
 
     await worker.process_queue(context=context)
     async with factory() as uow:
-        at_eight = await uow.record_competitions.history(competition, (8, 8, 2))
-        at_nine = await uow.record_competitions.history(competition, (9, 9, 2))
+        at_eight = await uow.record_regions.history(query, (8, 8, 2))
+        at_nine = await uow.record_regions.history(query, (9, 9, 2))
         assert [entry.holder_ids for entry in at_eight] == [(family_id,), (fixed_id,)]
         assert [entry.holder_ids for entry in at_nine] == [(family_id,)]
 
-    challenger = await queries.lookup(DoorPointQuery(opening=(8, 8, 2), competition=competition), context=visitor)
+    challenger = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)), context=visitor)
     assert challenger.evaluation.resolution.holder_ids == at_eight[-1].holder_ids
     async with build_edit_session(sessions) as session:
         family = await session.get_one(DoorBuild, family_id)
         family.submission_status = BuildStatus.REJECTED
     await worker.process_queue(context=context)
     async with factory() as uow:
-        at_eight = await uow.record_competitions.history(competition, (8, 8, 2))
-        at_nine = await uow.record_competitions.history(competition, (9, 9, 2))
+        at_eight = await uow.record_regions.history(query, (8, 8, 2))
+        at_nine = await uow.record_regions.history(query, (9, 9, 2))
         assert [entry.holder_ids for entry in at_eight] == [(family_id,), (fixed_id,)]
         assert [entry.holder_ids for entry in at_nine] == [(family_id,), ()]
 
@@ -109,6 +109,6 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         fixed.submission_status = BuildStatus.APPROVED
     await worker.process_queue(context=context)
     async with factory() as uow:
-        revived = await uow.record_competitions.history(competition, (8, 8, 2))
+        revived = await uow.record_regions.history(query, (8, 8, 2))
         assert [entry.holder_ids for entry in revived] == [(family_id,), (fixed_id,), (), (fixed_id,)]
         assert revived[-2].retired

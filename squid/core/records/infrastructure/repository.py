@@ -94,7 +94,6 @@ from squid.core.records.domain.events import FrontierGain, RecordChange, RecordC
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.infrastructure.catalogue_order import category_order_key
-from squid.core.records.infrastructure.competition_publications import PostgresDoorCompetitions
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from squid.core.records.infrastructure.frontier import (
     FRONTIER,
@@ -102,6 +101,7 @@ from squid.core.records.infrastructure.frontier import (
     FrontierPublication,
     build_frontier_history,
 )
+from squid.core.records.infrastructure.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.release_timelines import release_outcome_at, replace_release_timelines
 from squid.core.records.models import (
     ComputationRun,
@@ -191,7 +191,7 @@ class PostgresRecordRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
         self._recompute_queue = ClaimedRowQueue(RECORD_RECOMPUTE_QUEUE_SPEC)
-        self.competitions = PostgresDoorCompetitions(session)
+        self.regions = PostgresDoorRecordRegions(session)
 
     async def begin_computation(self) -> None:
         await self._session().execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
@@ -368,7 +368,7 @@ class PostgresRecordRepository:
                     memberships[build_id].add((row.version_id, row.category_key))
         return PriorPublication(
             live=frozenset((version_id, key) for version_id, key in live),
-            door_competitions=await self.competitions.registered() if kind is BuildKind.DOOR else (),
+            region_queries=await self.regions.registered() if kind is BuildKind.DOOR else (),
             memberships={build_id: frozenset(categories) for build_id, categories in memberships.items()},
         )
 
@@ -661,10 +661,8 @@ class PostgresRecordRepository:
         session.add_all(ledger)
         await session.flush()
         await self._publish_categories(session, batch.kind, updated_categories)
-        if batch.door_competitions is not None and batch.input_generation == await self.input_generation(
-            BuildKind.DOOR
-        ):
-            await self.competitions.publish(run, batch.door_competitions, now)
+        if batch.door_regions is not None and batch.input_generation == await self.input_generation(BuildKind.DOOR):
+            await self.regions.publish(run, batch.door_regions, now)
         if batch.release_periods is not None and batch.input_generation == await self.input_generation(batch.kind):
             await replace_release_timelines(session, batch.kind, batch.release_periods)
         if batch.full and not frontier_baselined:

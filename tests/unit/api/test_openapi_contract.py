@@ -88,7 +88,7 @@ def test_every_mutating_operation_accepts_an_idempotency_key() -> None:
                 "/v1/records/lookup/door",
                 "/v1/records/lookup/door/ranges",
                 "/v1/records/lookup/door/history",
-                "/v1/records/competitions/door/lookup",
+                "/v1/records/regions/door/lookup",
             }:
                 continue
             parameters = [*path_item.get("parameters", []), *operation.get("parameters", [])]

@@ -27,7 +27,7 @@ from squid.core.builds.domain.expansion_math import (
     RoundedFormula,
     substitute_formula,
 )
-from squid.core.records.application.expansion_regions import OpeningLine, analyze_door_line
+from squid.core.records.application.expansion_regions import analyze_door_line
 from squid.core.records.application.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.opening_regions import (
@@ -36,6 +36,7 @@ from squid.core.records.domain.opening_regions import (
     Opening,
     OpeningCondition,
     OpeningGrid,
+    OpeningLine,
     OpeningStep,
 )
 from squid.core.records.domain.region_math import (
@@ -56,7 +57,7 @@ class _Branch:
 def analyze_door_regions(
     sources: Sequence[CandidateBuild], *, limits: RegionLimits = DEFAULT_REGION_LIMITS
 ) -> DoorRegionResult:
-    """Analyze sources already filtered to one competition's edition, version and tags."""
+    """Analyze sources already filtered to one query's edition, version and tags."""
     try:
         return _analyze(sources, limits)
     except (RegionLimitError, ExpressionError) as error:
@@ -130,13 +131,10 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
                 msg = "The result exceeds the region count limit."
                 raise RegionLimitError(msg)
             span = piece.domain
-            last = None if span.maximum is None else (span.maximum - span.minimum) // span.period
-            a, b, c = line.direction
-            step = OpeningStep(delta=(a * span.period, b * span.period, c * span.period), last=last)
             configurations = tuple(result.configurations[index] for index in piece.holder_configuration_ids)
             regions.append(
                 DoorWinningRegion(
-                    domain=OpeningGrid(origin=line.opening(span.minimum), steps=(step,) if last != 0 else ()),
+                    domain=line.grid(span.minimum, span.maximum, span.period),
                     resolution=piece.resolution,
                     configurations=tuple((item.build_id, item.branch_index) for item in configurations),
                 )
@@ -145,8 +143,7 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> DoorReg
         if (intersection := _intersection(left, right)) is not None:
             points.add(intersection)
     line_domains = tuple(
-        OpeningGrid(origin=line.opening(1), steps=(OpeningStep(delta=line.direction, last=None),))
-        for line in sorted(lines, key=lambda item: (item.intercept, item.direction))
+        line.grid(1, None) for line in sorted(lines, key=lambda item: (item.intercept, item.direction))
     )
     budget.spend(len(points) * (family_configurations + 1) + sum(map(len, fixed.values())))
     for parent_grid, participants in _partition_grids(charts, limits):

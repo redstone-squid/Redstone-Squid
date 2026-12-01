@@ -10,6 +10,43 @@ A **title** names a record. A **result** identifies its holders, ties and gaps i
 the evidence. Members belong to the category even if a missing measurement
 prevents them from competing. A record retires when it has no result.
 
+## Door records across openings
+
+An **opening** is the doorway's width, height, and depth in blocks. A flat 3×3
+opening is `(3, 3, 1)`. The door's physical build volume is a separate
+measurement used to rank it for *smallest*.
+
+A fixed door supplies one opening. An **expandable door** is one build whose
+expansion describes a **family** of configurations. Each branch gives the
+openings it supports and the measurements it can establish there. Several
+branches of the same build can enter at one opening. Squid ranks those
+configurations independently and credits their owning build.
+
+Consider a family that supports square openings from 3×3 through 20×20, all
+two blocks deep. A single record question, such as *smallest Java door*, can
+be asked over different sets of openings:
+
+| Term | Meaning in this example |
+| --- | --- |
+| Point lookup | Ask who holds the record at `(8, 8, 2)`. A fixed 8×8 door and each supported family configuration can enter. |
+| Width range | Hold height at 8 and depth at 2 while varying width. The square family intersects that range only at width 8. |
+| Winning region | A set of openings with the same resolution and winning configurations. If a smaller fixed door wins only at 8×8, that point is its own region within the square family's span. |
+
+A region can be one opening, a stepped line, or a multidimensional grid
+subject to conditions. A point lookup supports every criterion. Across
+multiple openings the calculator currently proves *smallest*. It reports
+unsupported proofs and exceeded limits explicitly. A failed check keeps the
+last exact regional publication available, alongside the latest attempt.
+
+For a live answer, post `{"opening":[8,8,2],"criterion":"smallest"}` to
+`/v1/records/lookup/door`. The same query's edition, orientation, tags,
+criterion, and version scope identify its regional publication at
+`/v1/records/regions/door/lookup`; omit `opening` there. The live answer
+reconstructs holder history from completion dates. Posting the point query to
+`/v1/records/lookup/door/history` returns the sequence of awards Squid actually
+published at that opening. A family can have published regions before any fixed
+door or explicit lookup causes an individual catalogue record to exist.
+
 ## From a build edit to published records
 
 1. The [worker](../squid/core/records/application/services.py) claims queued changes for one build kind. It captures the approved

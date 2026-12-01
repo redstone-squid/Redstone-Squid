@@ -716,31 +716,6 @@ export type CompatibilityReportRequest = {
 };
 
 /**
- * CompetitionAttempt
- */
-export type CompetitionAttempt = {
-    run_id: number;
-    rules_revision_id: number;
-    input_generation: number;
-    version_id: number | null;
-    captured_at: string | null;
-    checked_at: string;
-    snapshot_digest: string | null;
-    result: DoorRegionResult | null;
-    retired: boolean;
-};
-
-/**
- * CompetitionPublication
- */
-export type CompetitionPublication = {
-    competition: DoorRecordQuery;
-    latest: CompetitionAttempt;
-    published: CompetitionAttempt | null;
-    last_checked_at: string;
-};
-
-/**
  * ControlKind
  *
  * Control types a submission client may render.
@@ -1099,12 +1074,23 @@ export type DoorPatch = {
  * DoorPointQuery
  */
 export type DoorPointQuery = {
+    edition?: 'Java' | 'Bedrock';
+    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+    type_ids?: Array<number>;
+    restriction_ids?: Array<number>;
+    restriction_values?: Array<[
+        number,
+        'exact' | 'at_most' | 'at_least',
+        string
+    ] | unknown>;
+    version_id?: number | null;
+    scope?: VersionScope;
+    criterion?: RecordCriterion;
     opening: [
         number,
         number,
         number
     ];
-    competition?: DoorRecordQuery;
 };
 
 /**
@@ -1197,6 +1183,21 @@ export type DoorRecordQuery = {
 };
 
 /**
+ * DoorRegionAttempt
+ */
+export type DoorRegionAttempt = {
+    run_id: number;
+    rules_revision_id: number;
+    input_generation: number;
+    version_id: number | null;
+    captured_at: string | null;
+    checked_at: string;
+    snapshot_digest: string | null;
+    result: DoorRegionResult | null;
+    retired: boolean;
+};
+
+/**
  * DoorRegionConfiguration
  */
 export type DoorRegionConfiguration = {
@@ -1204,6 +1205,16 @@ export type DoorRegionConfiguration = {
     build_id: number;
     branch_index: number | null;
     diagnostics?: Array<ExpansionDiagnostic>;
+};
+
+/**
+ * DoorRegionPublication
+ */
+export type DoorRegionPublication = {
+    query: DoorRecordQuery;
+    latest: DoorRegionAttempt;
+    published: DoorRegionAttempt | null;
+    last_checked_at: string;
 };
 
 /**
@@ -2629,16 +2640,6 @@ export type PageSquidCoreBuildsHistoryPublicBuildRevision = {
 };
 
 /**
- * Page[CompetitionPublication]
- */
-export type PageSquidCoreRecordsApplicationCompetitionPublicationsCompetitionPublication = {
-    items: Array<CompetitionPublication>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
  * Page[PublicRecordSummary]
  */
 export type PageSquidCoreRecordsApplicationModelsPublicRecordSummary = {
@@ -2673,6 +2674,16 @@ export type PageSquidCoreRecordsApplicationModelsRecordDrift = {
  */
 export type PageSquidCoreRecordsApplicationRangeSnapshotsRangeRegistration = {
     items: Array<RangeRegistration>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
+ * Page[DoorRegionPublication]
+ */
+export type PageSquidCoreRecordsApplicationRegionPublicationsDoorRegionPublication = {
+    items: Array<DoorRegionPublication>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -11191,7 +11202,7 @@ export type RecordsDoorPublicationHistoryResponses = {
 
 export type RecordsDoorPublicationHistoryResponse = RecordsDoorPublicationHistoryResponses[keyof RecordsDoorPublicationHistoryResponses];
 
-export type RecordsListDoorCompetitionsData = {
+export type RecordsListDoorRegionsData = {
     body?: never;
     headers?: {
         'If-None-Match'?: string;
@@ -11211,10 +11222,10 @@ export type RecordsListDoorCompetitionsData = {
          */
         cursor?: string | null;
     };
-    url: '/v1/records/competitions/door';
+    url: '/v1/records/regions/door';
 };
 
-export type RecordsListDoorCompetitionsErrors = {
+export type RecordsListDoorRegionsErrors = {
     /**
      * Bad Request
      */
@@ -11233,25 +11244,25 @@ export type RecordsListDoorCompetitionsErrors = {
     503: ProblemDetail;
 };
 
-export type RecordsListDoorCompetitionsError = RecordsListDoorCompetitionsErrors[keyof RecordsListDoorCompetitionsErrors];
+export type RecordsListDoorRegionsError = RecordsListDoorRegionsErrors[keyof RecordsListDoorRegionsErrors];
 
-export type RecordsListDoorCompetitionsResponses = {
+export type RecordsListDoorRegionsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationCompetitionPublicationsCompetitionPublication;
+    200: PageSquidCoreRecordsApplicationRegionPublicationsDoorRegionPublication;
 };
 
-export type RecordsListDoorCompetitionsResponse = RecordsListDoorCompetitionsResponses[keyof RecordsListDoorCompetitionsResponses];
+export type RecordsListDoorRegionsResponse = RecordsListDoorRegionsResponses[keyof RecordsListDoorRegionsResponses];
 
-export type RecordsGetDoorCompetitionData = {
+export type RecordsGetDoorRegionsData = {
     body: DoorRecordQuery;
     path?: never;
     query?: never;
-    url: '/v1/records/competitions/door/lookup';
+    url: '/v1/records/regions/door/lookup';
 };
 
-export type RecordsGetDoorCompetitionErrors = {
+export type RecordsGetDoorRegionsErrors = {
     /**
      * Bad Request
      */
@@ -11270,16 +11281,16 @@ export type RecordsGetDoorCompetitionErrors = {
     503: ProblemDetail;
 };
 
-export type RecordsGetDoorCompetitionError = RecordsGetDoorCompetitionErrors[keyof RecordsGetDoorCompetitionErrors];
+export type RecordsGetDoorRegionsError = RecordsGetDoorRegionsErrors[keyof RecordsGetDoorRegionsErrors];
 
-export type RecordsGetDoorCompetitionResponses = {
+export type RecordsGetDoorRegionsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: CompetitionPublication | null;
+    200: DoorRegionPublication | null;
 };
 
-export type RecordsGetDoorCompetitionResponse = RecordsGetDoorCompetitionResponses[keyof RecordsGetDoorCompetitionResponses];
+export type RecordsGetDoorRegionsResponse = RecordsGetDoorRegionsResponses[keyof RecordsGetDoorRegionsResponses];
 
 export type RecordsLookupDoorRangesData = {
     body: DoorRangeQuery;

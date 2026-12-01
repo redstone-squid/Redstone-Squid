@@ -31,8 +31,8 @@ from squid.core.records.domain.models import MaterializationSource, RecomputeTar
 from squid.core.versions.domain import Edition
 
 if TYPE_CHECKING:
-    from squid.core.records.application.competition import ComputedDoorCompetition
-    from squid.core.records.application.competition_publications import DoorRecordQuery
+    from squid.core.records.application.live import DoorRecordQuery
+    from squid.core.records.application.regional_records import ComputedDoorRegions
     from squid.core.records.application.release_history import ReleasePeriod
 
 
@@ -182,8 +182,8 @@ class ComputationBatch:
     records: tuple[ComputedRecordResult, ...]
     expected_changes: frozenset[ScopedCategory] | None = None
     full: bool = False
-    door_competitions: tuple[ComputedDoorCompetition, ...] | None = None
-    """Every active regional competition at this generation, or None when omitted from this batch."""
+    door_regions: tuple[ComputedDoorRegions, ...] | None = None
+    """Every active regional record query at this generation, or None when omitted from this batch."""
     release_periods: tuple[ReleasePeriod, ...] | None = None
 
 
@@ -652,7 +652,7 @@ class PriorPublication:
 
     live: frozenset[ScopedCategory] = frozenset()
     memberships: Mapping[int, frozenset[ScopedCategory]] = field(default_factory=dict)
-    door_competitions: tuple[DoorRecordQuery, ...] = ()
+    region_queries: tuple[DoorRecordQuery, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

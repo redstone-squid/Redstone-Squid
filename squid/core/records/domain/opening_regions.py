@@ -1,6 +1,7 @@
 """Winning regions in integer opening coordinates. Bounds are inclusive."""
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 from math import prod
 from typing import Literal, Self
 
@@ -73,6 +74,33 @@ class OpeningGrid(BaseModel):
             grid = grid.slice(0, index, index)
 
 
+@dataclass(frozen=True, slots=True)
+class OpeningLine:
+    """Integer opening coordinates at index n are intercept + n * direction."""
+
+    intercept: Opening
+    direction: Opening
+
+    def opening(self, index: int) -> Opening:
+        x, y, z = self.intercept
+        a, b, c = self.direction
+        return x + index * a, y + index * b, z + index * c
+
+    def index(self, opening: Opening) -> int | None:
+        axis = next(i for i, delta in enumerate(self.direction) if delta)
+        index, remainder = divmod(opening[axis] - self.intercept[axis], self.direction[axis])
+        return index if not remainder and self.opening(index) == opening else None
+
+    def grid(self, first: int, last: int | None, stride: int = 1) -> OpeningGrid:
+        """Represent consecutive solution indices as a region in opening coordinates."""
+        origin = self.opening(first)
+        steps = None if last is None else (last - first) // stride
+        if steps == 0:
+            return OpeningGrid(origin=origin)
+        a, b, c = self.direction
+        return OpeningGrid(origin=origin, steps=(OpeningStep(delta=(a * stride, b * stride, c * stride), last=steps),))
+
+
 class OpeningCondition(BaseModel):
     """Sign of an integer polynomial in opening width, height, and depth."""
 
@@ -90,6 +118,8 @@ class OpeningCondition(BaseModel):
 
 
 class DoorWinningRegion(BaseModel):
+    """Openings sharing a record resolution and the configurations that earned it."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     domain: OpeningGrid

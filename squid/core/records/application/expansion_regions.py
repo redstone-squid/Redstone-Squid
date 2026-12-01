@@ -40,7 +40,7 @@ from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordCriterion, VersionScope
-from squid.core.records.domain.opening_regions import Opening
+from squid.core.records.domain.opening_regions import OpeningGrid, OpeningLine
 from squid.core.records.domain.region_math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -60,24 +60,6 @@ from squid.core.records.domain.regions import (
 )
 
 _VARIABLES = ("width",)
-
-
-@dataclass(frozen=True, slots=True)
-class OpeningLine:
-    """Integer opening coordinates at index n are intercept + n * direction."""
-
-    intercept: Opening
-    direction: Opening
-
-    def opening(self, index: int) -> Opening:
-        x, y, z = self.intercept
-        a, b, c = self.direction
-        return x + index * a, y + index * b, z + index * c
-
-    def index(self, opening: Opening) -> int | None:
-        axis = next(i for i, delta in enumerate(self.direction) if delta)
-        index, remainder = divmod(opening[axis] - self.intercept[axis], self.direction[axis])
-        return index if not remainder and self.opening(index) == opening else None
 
 
 class DoorRangeQuery(DoorRecordCategory):
@@ -105,6 +87,11 @@ class DoorRangeQuery(DoorRecordCategory):
             raise ValueError(msg)
         return value
 
+    @property
+    def domain(self) -> OpeningGrid:
+        """The requested openings, with width varying and height and depth fixed."""
+        return OpeningLine((0, self.height, self.depth), (1, 0, 0)).grid(self.minimum, self.maximum)
+
     def covers(self, category_key: str, version_scope: VersionScope, version_id: int | None) -> bool:
         """Whether this query's widths include a door record category's opening.
 
@@ -123,8 +110,7 @@ class DoorRangeQuery(DoorRecordCategory):
             )
         return (
             versions_match
-            and (height, depth) == (self.height, self.depth)
-            and self.minimum <= width <= (self.maximum or width)
+            and self.domain.contains((width, height, depth))
             and self.identity_for_opening((width, height, depth)).key == category_key
         )
 

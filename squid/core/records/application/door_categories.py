@@ -42,7 +42,7 @@ def family_at_category(
 ) -> CandidateBuild | None:
     """Give a family the category's size if its orientation and pattern set match.
 
-    Sample measurements never become competition facts. With competing_only, a
+    Sample measurements never become ranking evidence. With competing_only, a
     family is also left out unless some branch is supported or unresolved at the
     category's opening. Published categories use this so that a family proven
     absent from a size neither creates that category nor changes how it is

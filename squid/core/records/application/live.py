@@ -5,11 +5,14 @@ lookup so alternatives cannot overwrite each other or combine their metrics.
 The public result maps those IDs back to builds and retains branch evidence.
 """
 
+import hashlib
+import json
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.builds.domain.expansion_evaluation import (
@@ -21,6 +24,7 @@ from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.restrictions import matching_restrictions
 from squid.core.records.domain import (
     RecordCriterion,
+    VersionScope,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.credit import BuildCredit
@@ -29,6 +33,8 @@ from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
 from squid.core.records.domain.resolution import resolve_record
 from squid.core.versions.domain import Edition
+
+_INVALID_VALUE = "invalid_value"
 
 type LookupDimension = Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
 type LookupTagId = Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)]
@@ -87,6 +93,34 @@ class DoorRecordCategory(BaseModel):
             tuple(sorted(self.restriction_values)),
             self.edition,
         )
+
+
+class DoorRecordQuery(DoorRecordCategory):
+    """Door record filters, version scope and criterion shared across opening sizes."""
+
+    # These identities also come from approved builds. Persisted pattern sets and
+    # text-valued tags can exceed the legacy width-range form's input limits.
+    type_ids: frozenset[LookupTagId] = frozenset()
+    restriction_values: Annotated[
+        tuple[tuple[LookupTagId, Literal["exact", "at_most", "at_least"], str], ...], Field(max_length=64)
+    ] = ()
+    scope: VersionScope = VersionScope.ALL_TIME
+    criterion: RecordCriterion = RecordCriterion.SMALLEST
+
+    @model_validator(mode="after")
+    def scoped_version(self) -> Self:
+        if self.version_id is not None:
+            msg = "A regional record follows its version scope. Set the version on the snapshot."
+            raise PydanticCustomError(_INVALID_VALUE, msg)
+        return self
+
+    @property
+    def key(self) -> str:
+        # Point lookups use this same publication regardless of which opening they read.
+        value = self.model_dump(mode="json", include=set(DoorRecordQuery.model_fields))
+        for field in ("type_ids", "restriction_ids", "restriction_values"):
+            value[field] = sorted(value[field])
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def _validate_opening(value: object) -> object:

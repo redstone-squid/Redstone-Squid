@@ -1,4 +1,4 @@
-"""Restriction subsets and value thresholds shared by point and regional competitions."""
+"""Restriction subsets and value thresholds shared by point and regional record querys."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence

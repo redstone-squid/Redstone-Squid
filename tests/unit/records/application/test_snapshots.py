@@ -3,7 +3,6 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import Mock
 
-from squid.core.records.application.competition_publications import DoorRecordQuery
 from squid.core.records.application.door_queries import DoorPointQuery, DoorPointResult
 from squid.core.records.application.models import CandidateBuild, CandidateTag
 from squid.core.records.application.services import RecordComputationService
@@ -142,7 +141,7 @@ def test_fixed_publication_preserves_the_existing_rank_for_every_door_criterion(
     for record in batch.records:
         expected = resolve_record(record.criterion, [s.candidate for s in candidates], DOOR_TIMING_METHODS)
         assert record.resolution == expected
-        point = DoorPointQuery(opening=opening, competition=DoorRecordQuery(criterion=record.criterion))
+        point = DoorPointQuery(opening=opening, criterion=record.criterion)
         assert DoorPointResult.evaluate(point, None, candidates, snapshot.captured_at).evaluation.resolution == expected
 
 
@@ -163,10 +162,12 @@ def test_discovery_and_lookup_preserve_stored_text_thresholds() -> None:
         sources=(source,),
     )
     batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot)
-    assert batch.door_competitions is not None
-    restricted = next(row for row in batch.door_competitions if row.competition.restriction_ids)
-    assert restricted.competition.restriction_values == ((5, "exact", text),)
-    query = DoorPointQuery(opening=(6, 3, 1), competition=restricted.competition)
+    assert batch.door_regions is not None
+    restricted = next(row for row in batch.door_regions if row.query.restriction_ids)
+    assert restricted.query.restriction_values == ((5, "exact", text),)
+    query = DoorPointQuery.model_validate({**restricted.query.model_dump(), "opening": (6, 3, 1)})
+    assert query.key == restricted.query.key
+    assert query.model_copy(update={"opening": (7, 3, 1)}).key == query.key
     assert DoorPointResult.evaluate(query, None, (source,), snapshot.captured_at).evaluation.resolution.holder_ids == (
         2,
     )

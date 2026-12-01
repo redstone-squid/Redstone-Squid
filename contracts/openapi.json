@@ -20496,14 +20496,14 @@
         }
       }
     },
-    "/v1/records/competitions/door": {
+    "/v1/records/regions/door": {
       "get": {
         "tags": [
           "records"
         ],
-        "summary": "ListDoorCompetitions",
-        "description": "List door competitions with their latest attempt and published regions.",
-        "operationId": "records_list_door_competitions",
+        "summary": "ListDoorRegions",
+        "description": "List regional door records with their latest attempt and published regions.",
+        "operationId": "records_list_door_regions",
         "parameters": [
           {
             "name": "page_size",
@@ -20588,7 +20588,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.records.application.competition_publications.CompetitionPublication_"
+                  "$ref": "#/components/schemas/Page_squid.core.records.application.region_publications.DoorRegionPublication_"
                 }
               }
             }
@@ -20671,14 +20671,14 @@
         }
       }
     },
-    "/v1/records/competitions/door/lookup": {
+    "/v1/records/regions/door/lookup": {
       "post": {
         "tags": [
           "records"
         ],
-        "summary": "GetDoorCompetition",
+        "summary": "GetDoorRegions",
         "description": "Read the regional publication for an exact category and criterion. Null means none has been computed.",
-        "operationId": "records_get_door_competition",
+        "operationId": "records_get_door_regions",
         "requestBody": {
           "content": {
             "application/json": {
@@ -20702,7 +20702,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/CompetitionPublication"
+                      "$ref": "#/components/schemas/DoorRegionPublication"
                     },
                     {
                       "type": "null"
@@ -40114,112 +40114,6 @@
         ],
         "title": "CompatibilityReportRequest"
       },
-      "CompetitionAttempt": {
-        "properties": {
-          "run_id": {
-            "type": "integer"
-          },
-          "rules_revision_id": {
-            "type": "integer"
-          },
-          "input_generation": {
-            "type": "integer"
-          },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "captured_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "checked_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "snapshot_digest": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "result": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DoorRegionResult"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "retired": {
-            "type": "boolean"
-          }
-        },
-        "type": "object",
-        "required": [
-          "captured_at",
-          "checked_at",
-          "input_generation",
-          "result",
-          "retired",
-          "rules_revision_id",
-          "run_id",
-          "snapshot_digest",
-          "version_id"
-        ],
-        "title": "CompetitionAttempt"
-      },
-      "CompetitionPublication": {
-        "properties": {
-          "competition": {
-            "$ref": "#/components/schemas/DoorRecordQuery"
-          },
-          "latest": {
-            "$ref": "#/components/schemas/CompetitionAttempt"
-          },
-          "published": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompetitionAttempt"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "last_checked_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "type": "object",
-        "required": [
-          "competition",
-          "last_checked_at",
-          "latest",
-          "published"
-        ],
-        "title": "CompetitionPublication"
-      },
       "ControlKind": {
         "type": "string",
         "enum": [
@@ -41357,6 +41251,84 @@
       },
       "DoorPointQuery": {
         "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ],
+            "default": "Java"
+          },
+          "orientation": {
+            "type": "string",
+            "enum": [
+              "Door",
+              "Skydoor",
+              "Trapdoor"
+            ],
+            "default": "Door"
+          },
+          "type_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "restriction_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "default": []
+          },
+          "restriction_values": {
+            "items": {
+              "oneOf": [
+                {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "exact",
+                        "at_most",
+                        "at_least"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {}
+              ]
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/VersionScope"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
           "opening": {
             "prefixItems": [
               {
@@ -41370,9 +41342,6 @@
               }
             ],
             "type": "array"
-          },
-          "competition": {
-            "$ref": "#/components/schemas/DoorRecordQuery"
           }
         },
         "type": "object",
@@ -41721,6 +41690,80 @@
         "required": [],
         "title": "DoorRecordQuery"
       },
+      "DoorRegionAttempt": {
+        "properties": {
+          "run_id": {
+            "type": "integer"
+          },
+          "rules_revision_id": {
+            "type": "integer"
+          },
+          "input_generation": {
+            "type": "integer"
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "captured_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshot_digest": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorRegionResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "captured_at",
+          "checked_at",
+          "input_generation",
+          "result",
+          "retired",
+          "rules_revision_id",
+          "run_id",
+          "snapshot_digest",
+          "version_id"
+        ],
+        "title": "DoorRegionAttempt"
+      },
       "DoorRegionConfiguration": {
         "properties": {
           "id": {
@@ -41754,6 +41797,38 @@
           "id"
         ],
         "title": "DoorRegionConfiguration"
+      },
+      "DoorRegionPublication": {
+        "properties": {
+          "query": {
+            "$ref": "#/components/schemas/DoorRecordQuery"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/DoorRegionAttempt"
+          },
+          "published": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorRegionAttempt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_checked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "last_checked_at",
+          "latest",
+          "published",
+          "query"
+        ],
+        "title": "DoorRegionPublication"
       },
       "DoorRegionResult": {
         "properties": {
@@ -46745,47 +46820,6 @@
         ],
         "title": "Page[PublicBuildRevision]"
       },
-      "Page_squid.core.records.application.competition_publications.CompetitionPublication_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CompetitionPublication"
-            },
-            "type": "array"
-          },
-          "total": {
-            "type": "integer"
-          },
-          "next": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PageAnchor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "prev": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PageAnchor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "next",
-          "prev",
-          "total"
-        ],
-        "title": "Page[CompetitionPublication]"
-      },
       "Page_squid.core.records.application.models.PublicRecordSummary_": {
         "properties": {
           "items": {
@@ -46949,6 +46983,47 @@
           "total"
         ],
         "title": "Page[RangeRegistration]"
+      },
+      "Page_squid.core.records.application.region_publications.DoorRegionPublication_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DoorRegionPublication"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "Page[DoorRegionPublication]"
       },
       "Page_squid.core.submissions.application.reviews.CreditedBuild_": {
         "properties": {

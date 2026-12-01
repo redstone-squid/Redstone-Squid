@@ -1,4 +1,4 @@
-"""Publish complete door competitions within the record worker's transaction."""
+"""Publish complete regional door records within the record worker's transaction."""
 
 import hashlib
 import json
@@ -13,21 +13,21 @@ from whenever import Instant
 
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.records.application.competition import ComputedDoorCompetition
-from squid.core.records.application.competition_publications import (
-    CompetitionAttempt,
-    CompetitionPublication,
-    DoorRecordQuery,
+from squid.core.records.application.live import DoorRecordQuery
+from squid.core.records.application.region_publications import (
+    DoorRegionAttempt,
+    DoorRegionPublication,
     PointPublication,
 )
+from squid.core.records.application.regional_records import ComputedDoorRegions
 from squid.core.records.domain import RecordResolution
 from squid.core.records.domain.opening_regions import DoorRegionResult
 from squid.core.records.domain.regions import RegionAnalysisStatus
 from squid.core.records.models import (
     ComputationRun,
-    DoorCompetitionAttempt,
-    DoorCompetitionSnapshot,
-    DoorRecordCompetition,
+    DoorRegionAttemptRow,
+    DoorRegionQuery,
+    DoorRegionSnapshot,
 )
 
 
@@ -44,7 +44,7 @@ class _Proof:
     publication_digest: str
 
     @classmethod
-    def capture(cls, item: ComputedDoorCompetition) -> _Proof:
+    def capture(cls, item: ComputedDoorRegions) -> _Proof:
         entrants = [s.model_dump(mode="json") for s in sorted(item.sources, key=lambda s: s.build_id)]
         sources: dict[str, object] = {"schema_version": 1, "sources": entrants}
         source_digest = _digest(sources)
@@ -63,35 +63,33 @@ class _Proof:
         )
 
 
-class PostgresDoorCompetitions:
+class PostgresDoorRecordRegions:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
 
     async def registered(self) -> tuple[DoorRecordQuery, ...]:
-        """Include retired competitions so a new eligible fixed build can revive one."""
-        rows = await self._session().scalars(
-            select(DoorRecordCompetition.identity_document).order_by(DoorRecordCompetition.id)
-        )
+        """Include retired queries so a new eligible fixed build can revive one."""
+        rows = await self._session().scalars(select(DoorRegionQuery.identity_document).order_by(DoorRegionQuery.id))
         return tuple(DoorRecordQuery.model_validate(row) for row in rows)
 
     async def publish(
         self,
         run: ComputationRun,
-        computed: Sequence[ComputedDoorCompetition],
+        computed: Sequence[ComputedDoorRegions],
         now: Instant,
     ) -> None:
-        """Replace every regional competition while the caller holds the door publication lock."""
+        """Replace every regional record query while the caller holds the door publication lock."""
         session = self._session()
-        by_key = {item.competition.key: item for item in computed}
-        existing = {r.identity_key: r for r in await session.scalars(select(DoorRecordCompetition))}
+        by_key = {item.query.key: item for item in computed}
+        existing = {r.identity_key: r for r in await session.scalars(select(DoorRegionQuery))}
         new_keys = sorted(by_key.keys() - existing.keys())
         if new_keys:
             added = await session.scalars(
-                insert(DoorRecordCompetition).returning(DoorRecordCompetition),
+                insert(DoorRegionQuery).returning(DoorRegionQuery),
                 [
                     {
                         "identity_key": key,
-                        "identity_document": by_key[key].competition.model_dump(mode="json"),
+                        "identity_document": by_key[key].query.model_dump(mode="json"),
                         "latest_run_id": run.id,
                         "checked_at": now,
                     }
@@ -100,7 +98,7 @@ class PostgresDoorCompetitions:
             )
             existing.update((r.identity_key, r) for r in added)
         snapshots: dict[str, dict[str, object]] = {}
-        attempts: list[DoorCompetitionAttempt] = []
+        attempts: list[DoorRegionAttemptRow] = []
         proofs: dict[tuple[int, int], _Proof] = {}
         for key, item in by_key.items():
             # Discovery shares these objects when different restrictions select identical entrants.
@@ -123,8 +121,8 @@ class PostgresDoorCompetitions:
                 row.published_run_id = run.id
                 row.published_fingerprint = fingerprint
             attempts.append(
-                DoorCompetitionAttempt(
-                    competition_id=row.id,
+                DoorRegionAttemptRow(
+                    query_id=row.id,
                     run_id=run.id,
                     checked_at=now,
                     captured_at=Instant(item.captured_at),
@@ -145,8 +143,8 @@ class PostgresDoorCompetitions:
             row.published_run_id = row.latest_run_id = run.id
             row.latest_fingerprint = row.published_fingerprint = None
             attempts.append(
-                DoorCompetitionAttempt(
-                    competition_id=row.id,
+                DoorRegionAttemptRow(
+                    query_id=row.id,
                     run_id=run.id,
                     checked_at=now,
                     captured_at=None,
@@ -160,7 +158,7 @@ class PostgresDoorCompetitions:
 
         if snapshots:
             await session.execute(
-                insert(DoorCompetitionSnapshot).on_conflict_do_nothing(index_elements=[DoorCompetitionSnapshot.digest]),
+                insert(DoorRegionSnapshot).on_conflict_do_nothing(index_elements=[DoorRegionSnapshot.digest]),
                 [{"digest": key, "document": value} for key, value in snapshots.items()],
             )
         session.add_all(attempts)
@@ -168,63 +166,57 @@ class PostgresDoorCompetitions:
 
     @staticmethod
     def _listing() -> Select[
-        DoorRecordCompetition, DoorCompetitionAttempt, ComputationRun, DoorCompetitionAttempt, ComputationRun
+        DoorRegionQuery, DoorRegionAttemptRow, ComputationRun, DoorRegionAttemptRow, ComputationRun
     ]:
-        latest = aliased(DoorCompetitionAttempt)
-        publication = aliased(DoorCompetitionAttempt)
+        latest = aliased(DoorRegionAttemptRow)
+        publication = aliased(DoorRegionAttemptRow)
         latest_run = aliased(ComputationRun)
         published_run = aliased(ComputationRun)
         return (
-            select(DoorRecordCompetition, latest, latest_run, publication, published_run)
-            .select_from(DoorRecordCompetition)
+            select(DoorRegionQuery, latest, latest_run, publication, published_run)
+            .select_from(DoorRegionQuery)
             .join(
                 latest,
                 and_(
-                    latest.competition_id == DoorRecordCompetition.id,
-                    latest.run_id == DoorRecordCompetition.latest_run_id,
+                    latest.query_id == DoorRegionQuery.id,
+                    latest.run_id == DoorRegionQuery.latest_run_id,
                 ),
             )
             .join(latest_run, latest_run.id == latest.run_id)
             .outerjoin(
                 publication,
                 and_(
-                    publication.competition_id == DoorRecordCompetition.id,
-                    publication.run_id == DoorRecordCompetition.published_run_id,
+                    publication.query_id == DoorRegionQuery.id,
+                    publication.run_id == DoorRegionQuery.published_run_id,
                 ),
             )
             .outerjoin(published_run, published_run.id == publication.run_id)
         )
 
-    async def current(self, competition: DoorRecordQuery) -> CompetitionPublication | None:
-        rows = await self._session().execute(
-            self._listing().where(DoorRecordCompetition.identity_key == competition.key)
-        )
+    async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
+        rows = await self._session().execute(self._listing().where(DoorRegionQuery.identity_key == query.key))
         row = rows.one_or_none()
         return None if row is None else _publication(*row)
 
-    async def list_current(self, *, selector: PageSelector, page_size: int) -> Page[CompetitionPublication]:
+    async def list_current(self, *, selector: PageSelector, page_size: int) -> Page[DoorRegionPublication]:
         session = self._session()
-        total = await session.scalar(
-            select(func.count()).select_from(DoorRecordCompetition).where(~DoorRecordCompetition.retired)
-        )
-        page = await KeysetOrder("id", DoorRecordCompetition.id, DoorRecordCompetition.id, descending=False).page(
+        total = await session.scalar(select(func.count()).select_from(DoorRegionQuery).where(~DoorRegionQuery.retired))
+        page = await KeysetOrder("id", DoorRegionQuery.id, DoorRegionQuery.id, descending=False).page(
             session,
-            self._listing().where(~DoorRecordCompetition.retired),
+            self._listing().where(~DoorRegionQuery.retired),
             selector,
             page_size=page_size,
             total=total or 0,
         )
         return replace(page, items=tuple(_publication(*row) for row in page.items))
 
-    async def history(
-        self, competition: DoorRecordQuery, opening: tuple[int, int, int]
-    ) -> tuple[PointPublication, ...]:
+    async def history(self, query: DoorRecordQuery, opening: tuple[int, int, int]) -> tuple[PointPublication, ...]:
         rows = await self._session().stream(
-            select(DoorCompetitionAttempt, ComputationRun)
-            .join(ComputationRun, ComputationRun.id == DoorCompetitionAttempt.run_id)
-            .join(DoorRecordCompetition, DoorRecordCompetition.id == DoorCompetitionAttempt.competition_id)
-            .where(DoorRecordCompetition.identity_key == competition.key, DoorCompetitionAttempt.published)
-            .order_by(DoorCompetitionAttempt.run_id)
+            select(DoorRegionAttemptRow, ComputationRun)
+            .join(ComputationRun, ComputationRun.id == DoorRegionAttemptRow.run_id)
+            .join(DoorRegionQuery, DoorRegionQuery.id == DoorRegionAttemptRow.query_id)
+            .where(DoorRegionQuery.identity_key == query.key, DoorRegionAttemptRow.published)
+            .order_by(DoorRegionAttemptRow.run_id)
         )
         history: list[PointPublication] = []
         previous = None
@@ -252,22 +244,22 @@ class PostgresDoorCompetitions:
 
 
 def _publication(
-    competition: DoorRecordCompetition,
-    latest: DoorCompetitionAttempt,
+    query: DoorRegionQuery,
+    latest: DoorRegionAttemptRow,
     run: ComputationRun,
-    published: DoorCompetitionAttempt | None,
+    published: DoorRegionAttemptRow | None,
     published_run: ComputationRun | None,
-) -> CompetitionPublication:
-    return CompetitionPublication(
-        DoorRecordQuery.model_validate(competition.identity_document),
+) -> DoorRegionPublication:
+    return DoorRegionPublication(
+        DoorRecordQuery.model_validate(query.identity_document),
         _attempt(latest, run),
         _attempt(published, published_run) if published is not None and published_run is not None else None,
-        competition.checked_at.to_stdlib(),
+        query.checked_at.to_stdlib(),
     )
 
 
-def _attempt(row: DoorCompetitionAttempt, run: ComputationRun) -> CompetitionAttempt:
-    return CompetitionAttempt(
+def _attempt(row: DoorRegionAttemptRow, run: ComputationRun) -> DoorRegionAttempt:
+    return DoorRegionAttempt(
         row.run_id,
         run.rules_revision_id,
         run.input_generation,

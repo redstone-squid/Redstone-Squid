@@ -7,34 +7,34 @@ from enum import StrEnum
 from typing import Protocol
 
 import anyio
-from pydantic import BaseModel, ConfigDict, Field
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.errors import ServiceUnavailableError
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.application.competition_publications import (
-    CompetitionPublication,
-    CompetitionReader,
-    DoorRecordQuery,
-    PointPublication,
-)
 from squid.core.records.application.history import DoorHolderHistory
-from squid.core.records.application.live import DoorOpeningCoordinates, DoorRecordLookup, evaluate_door_record
+from squid.core.records.application.live import (
+    DoorOpeningCoordinates,
+    DoorRecordLookup,
+    DoorRecordQuery,
+    evaluate_door_record,
+)
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.ports import RecordUnitOfWork
+from squid.core.records.application.region_publications import (
+    DoorRegionPublication,
+    DoorRegionReader,
+    PointPublication,
+)
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, VersionScope
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 
-class DoorPointQuery(BaseModel):
-    """An opening and the competition to evaluate there. The default is all-time smallest."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
+class DoorPointQuery(DoorRecordQuery):
+    """Evaluate the selected door record at one opening."""
 
     opening: DoorOpeningCoordinates
-    competition: DoorRecordQuery = Field(default_factory=DoorRecordQuery)
 
 
 class PointRecordStatus(StrEnum):
@@ -63,11 +63,10 @@ class DoorPointResult:
     def evaluate(
         cls, query: DoorPointQuery, version_id: int | None, sources: Sequence[CandidateBuild], at: datetime
     ) -> DoorPointResult:
-        competition = query.competition
-        point = DoorRecordLookup(opening=query.opening, criterion=competition.criterion, version_id=version_id)
+        point = DoorRecordLookup(opening=query.opening, criterion=query.criterion, version_id=version_id)
         matches = tuple(
             source
-            for source in competition.matching_sources(sources, version_id)
+            for source in query.matching_sources(sources, version_id)
             if source.expansion is not None or source.door_opening == query.opening
         )
         evaluation = evaluate_door_record(point, matches, evaluated_at=at)
@@ -77,7 +76,7 @@ class DoorPointResult:
             status = PointRecordStatus.INSUFFICIENT_EVIDENCE
         else:
             status = PointRecordStatus.NO_MATCHING_CONFIGURATION
-        primary = competition.criterion.comparison_fields(BuildKind.DOOR)[0]
+        primary = query.criterion.comparison_fields(BuildKind.DOOR)[0]
         missing = tuple(
             c.id
             for c in evaluation.configurations
@@ -86,7 +85,7 @@ class DoorPointResult:
                 (primary is RecordFact.FIXED_VOLUME and c.volume is None)
                 or (primary is RecordFact.COMPLETION_AT and c.completion_at is None)
                 or (
-                    (primary is RecordFact.OPENING or competition.criterion is RecordCriterion.FRONTIER)
+                    (primary is RecordFact.OPENING or query.criterion is RecordCriterion.FRONTIER)
                     and not any(v[0] is not None for v in c.timing_variants)
                 )
             )
@@ -97,7 +96,7 @@ class DoorPointResult:
 
 class DoorQueryUnitOfWork(RecordUnitOfWork, Protocol):
     @property
-    def record_competitions(self) -> CompetitionReader: ...
+    def record_regions(self) -> DoorRegionReader: ...
 
 
 class DoorRecordQueryService:
@@ -120,15 +119,15 @@ class DoorRecordQueryService:
                 sources = await uow.record_candidates.list_for_door_widths(
                     height,
                     depth,
-                    query.competition.orientation,
+                    query.orientation,
                     None,
-                    edition=query.competition.edition,
+                    edition=query.edition,
                     minimum=width,
                     maximum=width,
                 )
                 version_id = None
-                if query.competition.scope is VersionScope.UP_TO_DATE:
-                    version_id = await uow.records.active_current_version_id(query.competition.edition)
+                if query.scope is VersionScope.UP_TO_DATE:
+                    version_id = await uow.records.active_current_version_id(query.edition)
                     if version_id is None:
                         raise ServiceUnavailableError(context={"reason": "current_version_unset"})
                 at = datetime.now(UTC)
@@ -140,17 +139,17 @@ class DoorRecordQueryService:
     async def history(self, query: DoorPointQuery, *, context: ActingContext) -> tuple[PointPublication, ...]:
         """Return changes that Squid published at this opening in chronological order."""
         async with self._uow_factory() as uow:
-            return await uow.record_competitions.history(query.competition, query.opening)
+            return await uow.record_regions.history(query, query.opening)
 
     @application_operation
     async def list_current(
         self, *, selector: PageSelector, page_size: int, context: ActingContext
-    ) -> Page[CompetitionPublication]:
+    ) -> Page[DoorRegionPublication]:
         async with self._uow_factory() as uow:
-            return await uow.record_competitions.list_current(selector=selector, page_size=page_size)
+            return await uow.record_regions.list_current(selector=selector, page_size=page_size)
 
     @application_operation
-    async def current(self, competition: DoorRecordQuery, *, context: ActingContext) -> CompetitionPublication | None:
-        """Return the latest attempt and last published regions for this competition."""
+    async def current(self, query: DoorRecordQuery, *, context: ActingContext) -> DoorRegionPublication | None:
+        """Return the latest attempt and last published regions for this query."""
         async with self._uow_factory() as uow:
-            return await uow.record_competitions.current(competition)
+            return await uow.record_regions.current(query)

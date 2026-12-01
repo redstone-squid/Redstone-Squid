@@ -11,7 +11,6 @@ from squid.core.errors import DataIntegrityError, InvalidStateError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
-from squid.core.records.application.competition import compute_door_competitions
 from squid.core.records.application.door_categories import door_category_lookup
 from squid.core.records.application.expansion_regions import DoorRangeQuery
 from squid.core.records.application.frontier import compute_frontier_record
@@ -54,6 +53,7 @@ from squid.core.records.application.ports import (
     StoredRecord,
 )
 from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
+from squid.core.records.application.regional_records import compute_door_regions
 from squid.core.records.application.release_history import compute_release_periods
 from squid.core.records.application.snapshots import RecordSnapshot
 from squid.core.records.domain import (
@@ -265,11 +265,11 @@ class RecordComputationService:
             if snapshot.expected_builds is not None
             else None,
             full=snapshot.full,
-            door_competitions=tuple(
+            door_regions=tuple(
                 result
                 for plan in plans
                 if plan.refresh_door_regions
-                for result in compute_door_competitions(
+                for result in compute_door_regions(
                     plan.snapshot, plan.edition, category_limit=self.planner.category_limit
                 )
             )
