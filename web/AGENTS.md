@@ -33,7 +33,7 @@ move the code to the right layer rather than working around the rule.
 Middleware (`src/middleware.ts`) runs first and sets the request locals:
 
 - `Astro.locals.locale`: `en` or `zh-CN`. Every route exists once, without a locale prefix.
-  Middleware rewrites `/zh-cn/records` to `/records`, so never add a `zh-cn` directory or read
+  Middleware rewrites `/zh-cn/builds` to `/builds`, so never add a `zh-cn` directory or read
   the locale from the URL. Messages, labels, and `localizePath(path)` default to the current
   page's locale (the request on the server, `<html lang>` in the browser), so code passes a
   locale only to render another one, such as language links or tests. `Astro.url` is the
@@ -54,6 +54,7 @@ or read `Astro.locals`. `src/pages/records/` is the reference: copy it for a new
 ```astro
 ---
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
+import { recordPath } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { load } from "@/server/api";
@@ -63,10 +64,7 @@ const record = await load(
 );
 ---
 
-<CatalogueLayout
-  title={record.catalogue_name.inline}
-  canonicalPath={`/records/${record.record_id}`}
->
+<CatalogueLayout title={record.catalogue_name.inline} canonicalPath={recordPath(record)}>
   <RecordDetail {record} />
 </CatalogueLayout>
 ```

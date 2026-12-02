@@ -1083,6 +1083,42 @@ export function recordsTitle(locale: Locale = getLocale()): string {
   }
 }
 
+/** Edition */
+export function recordsEdition(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Edition";
+    case "zh-CN":
+      return "游戏版本";
+    case "en-XA":
+      return "[" + "Éđîţîöñ" + "···]";
+  }
+}
+
+/** Java */
+export function recordsEditionJava(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Java";
+    case "zh-CN":
+      return "Java版";
+    case "en-XA":
+      return "[" + "Ĵåṽå" + "··]";
+  }
+}
+
+/** Bedrock */
+export function recordsEditionBedrock(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Bedrock";
+    case "zh-CN":
+      return "基岩版";
+    case "en-XA":
+      return "[" + "Ɓéđŕöçķ" + "···]";
+  }
+}
+
 /** Computed { DATETIME($date, dateStyle: "medium") } */
 export function recordComputed(
   args: { date: Date | string },

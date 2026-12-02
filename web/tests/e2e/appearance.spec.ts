@@ -37,7 +37,7 @@ test("switches in place and keeps the theme on the next page", async ({ page, co
   await expect(page).toHaveURL("/zh-cn/builds");
   const saved = async () => (await context.cookies()).find(({ name }) => name === "theme")?.value;
   await expect.poll(saved).toBe("light");
-  await page.goto("/zh-cn/records");
+  await page.goto("/zh-cn/records/java");
   await expect(html(page)).toHaveAttribute("data-theme", "light");
 });
 

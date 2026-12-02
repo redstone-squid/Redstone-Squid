@@ -193,6 +193,7 @@ const records = [
     },
     criterion: "fastest_smallest",
     build_kind: "door",
+    edition: "Java",
     category_key: "door:door|5x5|t[]|Door:r[]:p[]",
     status: "resolved",
     holder_build_ids: [1],
@@ -215,6 +216,7 @@ const records = [
     catalogue_name: fixtureName("Smallest piston extender", null),
     criterion: "smallest",
     build_kind: "extender",
+    edition: "Java",
     release: "Java 1.21.7",
     version_id: 7,
     category_key: "extender:extender|Upward|3|t[]:r[]:p[]",
@@ -405,6 +407,7 @@ function showcasePage(url: URL): RecordCategoryPage {
   });
   const category = {
     build_kind: door.build_kind,
+    edition: door.edition,
     category_key: door.category_key,
     catalogue_name: fixtureName("5×5 seamless door"),
     changed_at: frozenDate,
@@ -432,6 +435,15 @@ function showcasePage(url: URL): RecordCategoryPage {
 /** Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state. */
 function recordCategoryPage(url: URL): RecordCategoryPage {
   if (url.searchParams.get("exact_tags") === "true") return showcasePage(url);
+  // Every fixture record is Java, so the Bedrock catalogue shows its empty state.
+  if (url.searchParams.get("edition") === "Bedrock")
+    return {
+      items: [],
+      total: 0,
+      next: null,
+      prev: null,
+      choices: { kinds: {}, criteria: {}, door_sizes: [], tags: [] },
+    };
   const kind = url.searchParams.get("build_kind");
   const [door, extender] = records;
   const cell = (record: PublicRecordSummary) => ({
@@ -446,6 +458,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
     kind === "extender"
       ? {
           build_kind: extender.build_kind,
+          edition: extender.edition,
           category_key: extender.category_key,
           catalogue_name: fixtureName("Piston extender"),
           changed_at: frozenDate,
@@ -453,6 +466,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
         }
       : {
           build_kind: door.build_kind,
+          edition: door.edition,
           category_key: door.category_key,
           catalogue_name: fixtureName("5×5 seamless door", "Observerless Directional"),
           changed_at: frozenDate,
@@ -507,6 +521,7 @@ function holderChanges(url: URL): RecordHolderChange[] {
       catalogue_name: door.catalogue_name,
       criterion: door.criterion,
       build_kind: door.build_kind,
+      edition: door.edition,
       published_at: frozenDate,
       holder_build_ids: [1],
       previous_holder_build_ids: [3],
@@ -693,6 +708,7 @@ async function routeRequest(request: Request): Promise<Response> {
       records_held: Array.from({ length: 8 }, (_, index) => ({
         id: records[0].record_id + index,
         catalogue_name: records[0].catalogue_name,
+        edition: records[0].edition,
       })),
       records_ever: 10,
       collaborators: [
@@ -789,6 +805,7 @@ async function routeRequest(request: Request): Promise<Response> {
         {
           record_id: null,
           category_key: "door:2x2",
+          edition: "Java",
           catalogue_name: fixtureName("First 2×2 door"),
           criterion: "first",
           scope: "all_time",
@@ -950,11 +967,15 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/v1/records/regions/door") return json(doorRegions);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
   if (url.pathname === "/v1/records/versions")
-    return json([
-      { key: "up_to_date", version_id: 7, release: "Java 1.21.7" },
-      { key: "example-server", version_id: 6, release: "Java 1.21.6" },
-      { key: "6", version_id: 6, release: "Java 1.21.6" },
-    ]);
+    return json(
+      url.searchParams.get("edition") === "Bedrock"
+        ? []
+        : [
+            { key: "up_to_date", version_id: 7, release: "Java 1.21.7" },
+            { key: "example-server", version_id: 6, release: "Java 1.21.6" },
+            { key: "6", version_id: 6, release: "Java 1.21.6" },
+          ],
+    );
   if (url.pathname === "/v1/records/changes") return json(holderChanges(url));
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
     return json(recordDetail satisfies RecordView);
@@ -1010,6 +1031,7 @@ async function routeRequest(request: Request): Promise<Response> {
           record: {
             record_id: records[0].record_id,
             catalogue_name: records[0].catalogue_name,
+            edition: records[0].edition,
             build_id: 1,
             criterion: records[0].criterion,
             release: null,

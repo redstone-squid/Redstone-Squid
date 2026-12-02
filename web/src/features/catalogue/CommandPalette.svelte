@@ -151,6 +151,7 @@
                 record={{
                   record_id: hit.record.record_id,
                   catalogue_name: hit.record.catalogue_name,
+                  edition: hit.record.edition,
                   holders: hit.record.holders,
                 }}
               />

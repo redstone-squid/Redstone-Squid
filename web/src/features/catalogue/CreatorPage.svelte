@@ -118,7 +118,7 @@
         as="li"
         padding="sm"
         title={record.catalogue_name.formal.first_line}
-        href={recordHref({ record_id: record.id, catalogue_name: record.catalogue_name })}
+        href={recordHref({ ...record, record_id: record.id })}
       >
         {#if record.catalogue_name.formal.second_line}
           <Text size="sm" tone="muted">{record.catalogue_name.formal.second_line}</Text>

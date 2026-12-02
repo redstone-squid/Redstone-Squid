@@ -106,7 +106,11 @@
   // release and the version menu stays on its criterion, so each switch changes one thing.
   const related = $derived([
     { ...record, retired: retiredAt !== null, published: true, current: true },
-    ...(record.siblings ?? []).map((sibling) => ({ ...sibling, current: false })),
+    ...(record.siblings ?? []).map((sibling) => ({
+      ...sibling,
+      edition: record.edition,
+      current: false,
+    })),
   ]);
   const criterionTabs = $derived(
     related

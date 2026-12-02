@@ -10,6 +10,7 @@
     RecordVersionOption,
   } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
+  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import {
     buildKindLabel,
@@ -21,13 +22,22 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
+  import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import { ANY_DOOR_SIZE, isAnyDoorSize } from "./door-size";
-  import { BUILD_KINDS, CRITERION_COLUMNS, recordsRoute, type RecordsState } from "./records-route";
+  import {
+    BUILD_KINDS,
+    CRITERION_COLUMNS,
+    EDITIONS,
+    editionPath,
+    recordsRoute,
+    type Edition,
+    type RecordsState,
+  } from "./records-route";
 
   /**
    * The records page: who holds each record, one row per category. Kind tabs, the version
@@ -57,10 +67,29 @@
     filters,
   }: Props = $props();
 
-  const nav = $derived(recordsRoute.at(url));
+  const nav = $derived(recordsRoute(state.edition).at(url));
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
 
+  const editionLabels = {
+    Java: m.recordsEditionJava,
+    Bedrock: m.recordsEditionBedrock,
+  } satisfies Record<Edition, () => string>;
+  // Each edition has its own releases, so switching keeps the filters but starts from all time.
+  const editionQuery = $derived(
+    new URLSearchParams(
+      [...url.searchParams].filter(([key]) => key !== "scope" && key !== "page"),
+    ).toString(),
+  );
+  const editions = $derived(
+    EDITIONS.map((edition) => ({
+      label: editionLabels[edition](),
+      href: localizePath(
+        editionQuery === "" ? editionPath(edition) : `${editionPath(edition)}?${editionQuery}`,
+      ),
+      current: edition === state.edition,
+    })),
+  );
   const kinds = $derived(
     BUILD_KINDS.map((kind) => ({
       label: buildKindLabel(kind),
@@ -147,7 +176,11 @@
 </script>
 
 <Layout pattern="stack" gap="lg">
-  <PageHeader title={m.recordsTitle()} />
+  <PageHeader title={m.recordsTitle()}>
+    {#snippet actions()}
+      <SegmentedControl label={m.recordsEdition()} size="sm" items={editions} />
+    {/snippet}
+  </PageHeader>
   <Layout pattern="stack" gap="md">
     <Layout pattern="cluster" gap="sm" justify="between" align="center">
       <Tabs label={m.recordBuildKind()} items={kinds} />

@@ -5,6 +5,7 @@ import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import type { ComponentProps } from "astro/types";
 import AccountMenu from "./AccountMenu.astro";
 import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
+import { editionPath } from "@/features/catalogue/records-route";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
@@ -25,10 +26,11 @@ const apiOrigin = new URL(config.apiBaseUrl).origin;
 // `Astro.csp` is undefined under `astro dev`, which applies no policy.
 if (apiOrigin !== Astro.url.origin) Astro.csp?.insertDirective(`connect-src ${apiOrigin}`);
 const activePath = unprefixedPath(Astro.url.pathname);
+// Each link marks the section under its path as current; Records opens on the Java catalogue.
 const nav = [
-  [m.navBuilds, "/builds"],
-  [m.navRecords, "/records"],
-  [m.navAbout, "/about"],
+  [m.navBuilds, "/builds", "/builds"],
+  [m.navRecords, editionPath("Java"), "/records"],
+  [m.navAbout, "/about", "/about"],
 ] as const;
 const palette = {
   apiBaseUrl: config.apiBaseUrl,
@@ -65,10 +67,10 @@ const palette = {
           label={m.navPrimary()}
           menuLabel={m.navMenu()}
           home={{ label: m.siteName(), href: localizePath("/") }}
-          links={nav.map(([label, href]) => ({
+          links={nav.map(([label, href, section]) => ({
             label: label(),
             href: localizePath(href),
-            current: activePath === href || activePath.startsWith(`${href}/`),
+            current: activePath === section || activePath.startsWith(`${section}/`),
           }))}
         >
           <Logo class="size-8" width="32" height="32" aria-hidden="true" />

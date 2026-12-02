@@ -14,8 +14,13 @@ const choices = {
 };
 
 it("removes a selected tag while keeping other form filters", async () => {
-  const url = new URL("https://catalogue.test/records?tag=flush&scope=all_time");
-  const { container } = render(TagFilter, { url, tags: ["flush"], counts: choices.tags });
+  const url = new URL("https://catalogue.test/records/java?tag=flush&scope=all_time");
+  const { container } = render(TagFilter, {
+    url,
+    edition: "Java",
+    tags: ["flush"],
+    counts: choices.tags,
+  });
   const remove = screen.getByRole("button", {
     name: m.recordsRemoveTag({ tag: m.recordsTagChoice({ name: "Flush", count: 5 }) }),
   });
@@ -28,10 +33,10 @@ it("removes a selected tag while keeping other form filters", async () => {
 });
 
 it("drags across the opening grid, clamps to its edge and submits open-ended bounds once", async () => {
-  const url = new URL("https://catalogue.test/records?min_height=1");
+  const url = new URL("https://catalogue.test/records/java?min_height=1");
   const { container } = render(DoorSizeFilter, {
     url,
-    size: readRecordsState(url.searchParams).size,
+    size: readRecordsState("Java", url.searchParams).size,
     counts: choices.door_sizes,
   });
   const grid = container.querySelector<HTMLElement>("[data-heat]");

@@ -276,6 +276,7 @@
       <RecordRow
         record={{
           record_id: 907,
+          edition: "Java",
           catalogue_name: {
             formal: { first_line: m.storyFirstIris(), second_line: null },
             inline: m.storyFirstIris(),
@@ -290,7 +291,7 @@
   <Variant label={m.storyTitleOnly()}>
     <List>
       {#each creator.stats.records_held as record (record.id)}
-        <RecordRow record={{ record_id: record.id, catalogue_name: record.catalogue_name }} />
+        <RecordRow record={{ ...record, record_id: record.id }} />
       {/each}
     </List>
   </Variant>

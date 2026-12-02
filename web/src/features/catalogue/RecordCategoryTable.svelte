@@ -79,7 +79,7 @@
       {#if record !== undefined}
         {@const shown = value(record)}
         <Layout pattern="stack" gap="2xs">
-          <Link href={recordHref(record)} variant="standalone"
+          <Link href={recordHref({ ...record, edition: category.edition })} variant="standalone"
             >{#if shown !== null && typeof shown === "object"}<Timestamp
                 {...shown}
               />{:else}{shown ?? recordCriterionLabel(record.criterion)}{/if}</Link

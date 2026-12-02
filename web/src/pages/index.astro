@@ -11,6 +11,7 @@ import Button from "@/ui/actions/Button.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import Section from "@/ui/patterns/Section.svelte";
+import { editionPath } from "@/features/catalogue/records-route";
 
 const client = Astro.locals.api;
 const [rows, changes] = await Promise.all([
@@ -28,7 +29,7 @@ const [rows, changes] = await Promise.all([
   <Layout pattern="stack" gap="xl">
     <PageHeader title={m.homeTitle()} size="display">
       <Fragment slot="actions">
-        <Button variant="primary" href={localizePath("/records")}>
+        <Button variant="primary" href={localizePath(editionPath("Java"))}>
           {m.navRecords()}
         </Button>
       </Fragment>

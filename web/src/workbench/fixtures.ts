@@ -143,6 +143,7 @@ function record(
     catalogue_name: fixtureName(title),
     criterion: "fastest",
     build_kind: "door",
+    edition: "Java",
     category_key: `door:story-${id}`,
     status: "resolved",
     holder_build_ids: holderIds,
@@ -383,8 +384,8 @@ export function creatorFixtures() {
       { year: 2024, count: 1 },
     ],
     records_held: [
-      { id: 901, catalogue_name: fixtureName(m.storyFastestFlushDoor()) },
-      { id: 902, catalogue_name: fixtureName(m.storySmallestIris()) },
+      { id: 901, catalogue_name: fixtureName(m.storyFastestFlushDoor()), edition: "Java" },
+      { id: 902, catalogue_name: fixtureName(m.storySmallestIris()), edition: "Java" },
     ],
     records_ever: 4,
     collaborators: [{ name: "红石猫", account_id: null, shared_builds: 1 }],
@@ -497,6 +498,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         {
           record_id: 901,
           catalogue_name: fixtureName(m.storyFastestFlushDoor()),
+          edition: "Java",
           criterion: "fastest",
           since: "2026-01-12T00:00:00Z",
         },
@@ -505,6 +507,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         {
           record_id: 902,
           catalogue_name: fixtureName(m.storySmallestIris()),
+          edition: "Java",
           criterion: "smallest",
           release: "Java 1.21.7",
           version_id: 7,

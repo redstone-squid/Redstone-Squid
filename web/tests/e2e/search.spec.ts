@@ -80,7 +80,7 @@ test("shortcut opens a separate palette and returns focus to the header field", 
   // as an access control failure, and the test API is on another origin.
   await expect(palette.getByRole("list", { name: m.searchTitle("zh-CN") })).toBeVisible();
   await filter.press("Enter");
-  await expect(page).toHaveURL("/zh-cn/records");
+  await expect(page).toHaveURL("/zh-cn/records/java");
 });
 
 test("palette lists matching builds and records as the visitor types", async ({ page }) => {

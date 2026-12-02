@@ -1,0 +1,85 @@
+---
+import { doorSizeQuery } from "@/features/catalogue/door-size";
+import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
+import TagFilter from "@/features/catalogue/TagFilter.svelte";
+import Disclosure from "@/ui/data/Disclosure.svelte";
+import Link from "@/ui/content/Link.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import { editionPath, readEdition, readRecordsState } from "@/features/catalogue/records-route";
+import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
+import { recordsCategories, recordsVersions } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { pageLinks, readPageAddress } from "@/server/pagination";
+import { ApiError } from "@/api-client/api-error";
+
+const edition = readEdition(Astro.params.edition);
+if (edition === undefined) throw new ApiError(404);
+const path = editionPath(edition);
+// The size form submits its blank fields; drop them so each view has one address.
+const filled = new URLSearchParams([...Astro.url.searchParams].filter(([, value]) => value !== ""));
+if (filled.size !== Astro.url.searchParams.size) {
+  return Astro.redirect(localizePath(filled.size > 0 ? `${path}?${filled}` : path), 301);
+}
+const state = readRecordsState(edition, Astro.url.searchParams);
+const address = readPageAddress(Astro.url.searchParams);
+const filters = {
+  edition,
+  version: state.scope,
+  build_kind: [state.kind],
+  criterion: state.criteria.length > 0 ? state.criteria : undefined,
+  ...doorSizeQuery(state.size),
+  tag_slug: state.tags.length > 0 ? state.tags : undefined,
+};
+const [listing, versionOptions] = await Promise.all([
+  load(
+    recordsCategories({
+      client: Astro.locals.api,
+      query: { ...filters, sort: state.sort, ...address },
+    }),
+  ),
+  load(recordsVersions({ client: Astro.locals.api, query: { edition: filters.edition } })),
+]);
+const { last, ...pagination } = pageLinks(Astro.url, address, listing);
+// An old link, or a listing that shrank, can ask for a page past the end.
+const pastEnd = listing.items.length === 0 && last !== null;
+if (pastEnd) Astro.response.status = 404;
+---
+
+<CatalogueLayout title={m.recordsTitle()} canonicalPath={path} noindex={address.offset > 0}>
+  <RecordsPage
+    url={Astro.url}
+    {state}
+    {listing}
+    {pagination}
+    {versionOptions}
+    lastPage={pastEnd ? last : null}
+  >
+    <Layout slot="filters" pattern="stack" gap="sm">
+      {state.kind === "door" && (
+        <Link href={localizePath(`${path}/regions`)}>{m.recordsAcrossOpenings()}</Link>
+      )}
+      {state.kind === "door" && listing.choices.door_sizes.length > 0 && (
+        <DoorSizeFilter
+          client:idle
+          url={Astro.url}
+          size={state.size}
+          counts={listing.choices.door_sizes}
+        />
+      )}
+      {(listing.choices.tags.length > 0 || state.tags.length > 0) && (
+        <Disclosure summary={m.recordsTagsFilter()}>
+          <TagFilter
+            client:visible
+            url={Astro.url}
+            {edition}
+            tags={state.tags}
+            counts={listing.choices.tags}
+          />
+        </Disclosure>
+      )}
+    </Layout>
+  </RecordsPage>
+</CatalogueLayout>

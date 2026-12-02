@@ -15,8 +15,9 @@ const id = Number(/^(\d+)(?:-|$)/.exec(Astro.params.id ?? "")?.[1]);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 const record = await load(recordsGet({ client: Astro.locals.api, path: { record_id: id } }));
 const path = recordPath(record);
-// Names change with rules revisions, so a slug may go stale; send readers to the current one.
-if (`/records/${Astro.params.id ?? ""}` !== path) {
+// Names change with rules revisions, so a slug may go stale, and a link may name the wrong
+// edition; send readers to the current path.
+if (`/records/${Astro.params.edition ?? ""}/${Astro.params.id ?? ""}` !== path) {
   return new Response(null, {
     status: 302,
     headers: { Location: localizePath(`${path}${Astro.url.search}`), "Cache-Control": "no-store" },

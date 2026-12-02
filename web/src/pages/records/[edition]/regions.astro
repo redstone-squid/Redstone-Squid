@@ -6,14 +6,21 @@ import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { pageLinks, readPageAddress } from "@/server/pagination";
+import { ApiError } from "@/api-client/api-error";
+import { editionPath, readEdition } from "@/features/catalogue/records-route";
 import Link from "@/ui/content/Link.svelte";
 import Text from "@/ui/content/Text.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import Pagination from "@/ui/navigation/Pagination.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
+const edition = readEdition(Astro.params.edition);
+if (edition === undefined) throw new ApiError(404);
+const catalogue = editionPath(edition);
 const address = readPageAddress(Astro.url.searchParams);
-const listing = await load(recordsListDoorRegions({ client: Astro.locals.api, query: address }));
+const listing = await load(
+  recordsListDoorRegions({ client: Astro.locals.api, query: { ...address, edition } }),
+);
 const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 const pastEnd = listing.items.length === 0 && last !== null;
 if (pastEnd) Astro.response.status = 404;
@@ -21,12 +28,12 @@ if (pastEnd) Astro.response.status = 404;
 
 <CatalogueLayout
   title={m.recordsAcrossOpenings()}
-  canonicalPath="/records/regions"
+  canonicalPath={`${catalogue}/regions`}
   noindex={address.offset > 0}
 >
   <Layout pattern="stack" gap="md">
     <PageHeader title={m.recordsAcrossOpenings()} />
-    <Link href={localizePath("/records")}>{m.navRecords()}</Link>
+    <Link href={localizePath(catalogue)}>{m.navRecords()}</Link>
     {listing.items.length > 0 ? (
       <>
         <DoorRegions {listing} />

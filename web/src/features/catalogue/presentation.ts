@@ -18,6 +18,7 @@ import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/local
 import type { TimeText } from "@/ui/content/types";
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, buildStatusLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+import { editionPath, type Edition } from "./records-route";
 
 /**
  * What every build presentation needs. A build summary, a build detail, and a record holder
@@ -63,11 +64,12 @@ export function buildName(build: NamedBuild): string {
 
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);
 
-type RecordLink = { record_id: number; catalogue_name: CatalogueName };
+type RecordLink = { record_id: number; catalogue_name: CatalogueName; edition: Edition };
 
 /**
- * A record's unlocalized path: its ID, then its name as a slug for people reading the URL. Only
- * the ID identifies the record; the record page redirects a stale or missing slug to this path.
+ * A record's unlocalized path: its edition's catalogue, its ID, then its name as a slug for people
+ * reading the URL. Only the ID identifies the record; the record page redirects a stale slug or
+ * the wrong edition to this path.
  */
 export function recordPath(record: RecordLink): string {
   const slug = record.catalogue_name.inline
@@ -76,7 +78,7 @@ export function recordPath(record: RecordLink): string {
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "");
-  return `/records/${[String(record.record_id), slug].filter(Boolean).join("-")}`;
+  return `${editionPath(record.edition)}/${[String(record.record_id), slug].filter(Boolean).join("-")}`;
 }
 
 export const recordHref = (record: RecordLink): string => localizePath(recordPath(record));

@@ -12,16 +12,16 @@ test.describe("with JavaScript disabled", () => {
   test.use({ javaScriptEnabled: false });
 
   test("starts sign-in from the header and keeps the localized destination", async ({ page }) => {
-    await page.goto("/zh-cn/records?page_size=3");
+    await page.goto("/zh-cn/records/java?page_size=3");
     await openHeader(page, "zh-CN");
     await page.getByRole("link", { name: m.navSignIn("zh-CN") }).click();
     await expect(page).toHaveURL(
-      `/zh-cn/sign-in?redirect_to=${encodeURIComponent("/zh-cn/records?page_size=3")}`,
+      `/zh-cn/sign-in?redirect_to=${encodeURIComponent("/zh-cn/records/java?page_size=3")}`,
     );
     const provider = page.getByRole("link", {
       name: m.signInContinue({ provider: "Discord" }, "zh-CN"),
     });
-    const destination = "/zh-cn/records?page_size=3";
+    const destination = "/zh-cn/records/java?page_size=3";
     await expect(provider).toHaveAttribute(
       "href",
       `http://127.0.0.2:${API_PORT}/v1/auth/discord?locale=zh-CN&redirect_to=${encodeURIComponent(destination)}`,

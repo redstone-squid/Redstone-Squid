@@ -18,6 +18,7 @@
     recordHref,
     recordMeasurements,
   } from "./presentation";
+  import type { Edition } from "./records-route";
 
   /**
    * A record as one row of a `List`, for the records a build or creator holds. It shows what
@@ -28,6 +29,7 @@
     record: {
       record_id: number;
       catalogue_name: CatalogueName;
+      edition: Edition;
       criterion?: RecordCriterion;
       metrics?: Record<string, RecordMetric>;
       holders?: RecordHolderSummary[];

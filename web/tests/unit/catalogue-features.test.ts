@@ -15,13 +15,14 @@ describe("catalogue", () => {
   it.each([
     [
       "Fastest Smallest 5×5 Piston Door (Directional)",
-      "/records/7-fastest-smallest-5-5-piston-door-directional",
+      "Java",
+      "/records/java/7-fastest-smallest-5-5-piston-door-directional",
     ],
-    ["Plus Sign Façade", "/records/7-plus-sign-facade"],
-    ["最小的门", "/records/7"],
-  ])("addresses the record named %s", (inline, path) => {
+    ["Plus Sign Façade", "Java", "/records/java/7-plus-sign-facade"],
+    ["最小的门", "Bedrock", "/records/bedrock/7"],
+  ] as const)("addresses the record named %s under its edition", (inline, edition, path) => {
     const catalogue_name = { formal: { first_line: inline, second_line: null }, inline };
-    expect(recordPath({ record_id: 7, catalogue_name })).toBe(path);
+    expect(recordPath({ record_id: 7, catalogue_name, edition })).toBe(path);
   });
 
   it("announces the review prefix and AI marker on the build link", () => {
@@ -69,7 +70,7 @@ describe("catalogue", () => {
     const heading = screen.getByRole("heading", { level: 2, name: m.storySmallestIris() });
     expect(within(heading).getByRole("link")).toHaveAttribute(
       "href",
-      "/records/902-smallest-iris-door",
+      "/records/java/902-smallest-iris-door",
     );
     expect(screen.getByText(m.recordRefreshPending(), { exact: false })).toBeVisible();
   });
@@ -176,7 +177,7 @@ describe("catalogue", () => {
     const criteria = screen.getByRole("navigation", { name: m.recordCriteria() });
     expect(within(criteria).getByRole("link", { name: "Smallest" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/records\/8(-|$)/),
+      expect.stringMatching(/^\/records\/java\/8(-|$)/),
     );
     // The menu's popover is closed, which hides its list from role queries.
     const versions = screen.getByLabelText(m.recordVersionScope(), { selector: "ul" });
@@ -425,6 +426,7 @@ describe("record showcase", () => {
   });
   const category = (size: number, records: RecordCategorySummary["records"]) => ({
     build_kind: "door" as const,
+    edition: "Java" as const,
     category_key: `door:door|${String(size)}x${String(size)}|t[1]|Door:r[]:p[]`,
     catalogue_name: name(`${String(size)}×${String(size)} door`),
     changed_at: "2026-01-01T00:00:00Z",
@@ -455,7 +457,7 @@ describe("record showcase", () => {
     const row = screen.getByRole("list", { name: "Seamless doors" });
     expect(within(row).getByRole("link", { name: "3×3" })).toHaveAttribute(
       "href",
-      "/records/3-smallest-door-3",
+      "/records/java/3-smallest-door-3",
     );
     expect(
       within(row).getByText(m.homeShowcaseHolders({ name: "Copper Bolt", others: 1 })),

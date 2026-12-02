@@ -21,9 +21,9 @@
     rows
       .map(({ title, categories }) => ({
         title,
-        items: categories.flatMap(({ door_opening: opening, records }) => {
+        items: categories.flatMap(({ door_opening: opening, records, edition }) => {
           const record = records.find((candidate) => candidate.criterion === "smallest");
-          return opening == null || record === undefined ? [] : [{ opening, record }];
+          return opening == null || record === undefined ? [] : [{ opening, record, edition }];
         }),
       }))
       .filter((row) => row.items.length > 0),
@@ -35,12 +35,12 @@
   key={({ record }) => record.record_id}
   labels={{ pause: m.homeShowcasePause(), play: m.homeShowcasePlay() }}
 >
-  {#snippet item({ opening, record })}
+  {#snippet item({ opening, record, edition })}
     {@const [holder] = record.holders}
     <Card
       as="div"
       title={doorOpeningName(opening.width, opening.height, opening.depth)}
-      href={recordHref(record)}
+      href={recordHref({ ...record, edition })}
       headingLevel={4}
       padding="sm"
     >

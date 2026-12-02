@@ -3,7 +3,7 @@
   import * as m from "@/locales/messages.gen";
   import Combobox from "@/ui/forms/Combobox.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
-  import { recordsRoute } from "./records-route";
+  import { recordsRoute, type Edition } from "./records-route";
 
   /**
    * Narrows the records listing to categories with every chosen tag. Each tag shows how many
@@ -11,13 +11,14 @@
    */
   type Props = {
     url: URL;
+    edition: Edition;
     /** Slugs of the chosen tags. */
     tags: string[];
     counts: TagCount[];
   };
-  let { url, tags, counts }: Props = $props();
+  let { url, edition, tags, counts }: Props = $props();
 
-  const form = $derived(recordsRoute.at(url).form(["tag"], { page: null }));
+  const form = $derived(recordsRoute(edition).at(url).form(["tag"], { page: null }));
   const options = $derived(
     counts.map((tag) => ({
       value: tag.slug,

@@ -27,7 +27,7 @@ test("introduces a creator, then their records and builds", async ({ page }) => 
   await expect(about.getByRole("link", { name: "Space Builder" })).toHaveCount(0);
 
   const records = main.getByRole("region", { name: m.creatorRecordsHeld("en") });
-  await expect(records.getByRole("link").first()).toHaveAttribute("href", /^\/records\/11/);
+  await expect(records.getByRole("link").first()).toHaveAttribute("href", /^\/records\/java\/11/);
   await expect(records.getByText(m.creatorRecordsPast({ count: 2 }, "en"))).toBeVisible();
   // Six records show; the rest wait behind a disclosure so the list stays short.
   await expect(

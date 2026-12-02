@@ -18,7 +18,7 @@ for (const [route, status] of [
 }
 
 test("rate-limited pages preserve the retry delay and locale", async ({ request }) => {
-  const response = await request.get("/zh-cn/records/429");
+  const response = await request.get("/zh-cn/records/java/429");
   expect(response.status()).toBe(429);
   expect(response.headers()["retry-after"]).toBe("45");
   expect(await response.text()).toContain(m.errorRateLimited("zh-CN"));
@@ -123,7 +123,7 @@ test("hovering a link prefetches its page", async ({ page, browserName, isMobile
   // eslint-disable-next-line playwright/no-wait-for-timeout
   await page.waitForTimeout(1000);
   await link.click();
-  await expect(page).toHaveURL("/records");
+  await expect(page).toHaveURL("/records/java");
   // TypeScript's DOM types do not have deliveryType yet, so read it from the entry's JSON.
   const entry: unknown = await page.evaluate((): unknown =>
     performance.getEntriesByType("navigation")[0]?.toJSON(),
@@ -140,7 +140,7 @@ test("shared links show the featured build and credit its creators", async ({ pa
     ["/builds/1", preview, "Created by CircuitSage, 红石猫, and miki._,0826"],
     ["/builds/2", "https://media.fixture.invalid/broken.png", "Created by Space Builder"],
     [
-      "/zh-cn/records/11",
+      "/zh-cn/records/java/11",
       preview,
       "由CircuitSage、红石猫和miki._,0826保持 · Observerless Directional",
     ],

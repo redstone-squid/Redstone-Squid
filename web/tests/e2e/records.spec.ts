@@ -11,7 +11,7 @@ import { expect, test } from "@tests/support/test";
 const fastestDoor = "Fastest Smallest 5×5 seamless door";
 
 test("shows a record's classification and holders", async ({ page }) => {
-  await page.goto("/records/11-fastest-smallest-observerless-5-5-seamless-door-directional");
+  await page.goto("/records/java/11-fastest-smallest-observerless-5-5-seamless-door-directional");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(fastestDoor);
   await expect(page.getByText(versionScopeLabel("all_time", "en"))).toBeVisible();
   await expect(page.getByText("Observerless Directional", { exact: true })).toBeVisible();
@@ -25,13 +25,13 @@ test("shows a record's classification and holders", async ({ page }) => {
 });
 
 test("shows the holder's only image when the build summary has no preview", async ({ page }) => {
-  await page.goto("/records/33");
+  await page.goto("/records/java/33");
   await expect(page.getByRole("img", { name: "Door open" })).toBeVisible();
 });
 
 // Record 11's sole holder is build 1, which has two displayable images.
 test("pages through the holder's images in the lightbox", async ({ page }) => {
-  await page.goto("/records/11");
+  await page.goto("/records/java/11");
   const open = page.getByRole("link", { name: m.catalogueGalleryOpen("en") });
   await open.scrollIntoViewIfNeeded();
   await expect(page.locator("astro-island[ssr]").filter({ has: open })).toHaveCount(0);
@@ -46,7 +46,7 @@ test("pages through the holder's images in the lightbox", async ({ page }) => {
 });
 
 test("renders records in the visitor's locale", async ({ page }) => {
-  await page.goto("/zh-cn/records/11");
+  await page.goto("/zh-cn/records/java/11");
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
   await expect(page.getByText(versionScopeLabel("all_time", "zh-CN"))).toBeVisible();
   await expect(
@@ -55,23 +55,40 @@ test("renders records in the visitor's locale", async ({ page }) => {
   await expect(page).toPassAxe();
 });
 
-test("corrects a missing or stale slug, keeping the locale and query", async ({ page }) => {
-  for (const path of ["/zh-cn/records/11", "/zh-cn/records/11-old-name"]) {
+test("corrects a missing or stale slug or edition, keeping the locale and query", async ({
+  page,
+}) => {
+  for (const path of [
+    "/zh-cn/records/java/11",
+    "/zh-cn/records/java/11-old-name",
+    "/zh-cn/records/bedrock/11",
+  ]) {
     await page.goto(`${path}?ref=x`);
     await expect(page).toHaveURL(
-      /\/zh-cn\/records\/11-fastest-smallest-observerless-5-5-seamless-door-directional\?ref=x$/,
+      /\/zh-cn\/records\/java\/11-fastest-smallest-observerless-5-5-seamless-door-directional\?ref=x$/,
     );
   }
 });
 
-test("answers 404 for a record that does not exist", async ({ request }) => {
-  for (const path of ["/records/9999", "/records/11abc"]) {
+test("answers 404 for a record or edition that does not exist", async ({ request }) => {
+  for (const path of ["/records/java/9999", "/records/java/11abc", "/records/pocket"]) {
     expect((await request.get(path)).status()).toBe(404);
   }
 });
 
+test("opens the records section on Java and switches to Bedrock with the filters kept", async ({
+  page,
+}) => {
+  await page.goto("/zh-cn/records");
+  await expect(page).toHaveURL("/zh-cn/records/java");
+  await page.getByRole("link", { name: new RegExp(buildKindLabel("extender", "zh-CN")) }).click();
+  await page.getByRole("link", { name: m.recordsEditionBedrock("zh-CN") }).click();
+  await expect(page).toHaveURL("/zh-cn/records/bedrock?kind=extender");
+  await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
+});
+
 test("lists record categories with a cell per criterion", async ({ page }) => {
-  await page.goto("/records");
+  await page.goto("/records/java");
   await expect(page.getByRole("list", { name: m.recordsRecentChanges("en") })).toHaveCount(0);
   const table = page.getByRole("table");
   await expect(
@@ -81,12 +98,12 @@ test("lists record categories with a cell per criterion", async ({ page }) => {
   // Category names are not links; the cell links to its record and holder.
   await expect(row.getByRole("link", { name: /5×5 seamless door/ })).toHaveCount(0);
   await row.getByRole("link", { name: "12 gt", exact: true }).click();
-  await expect(page).toHaveURL(/\/records\/11-fastest-smallest/);
+  await expect(page).toHaveURL(/\/records\/java\/11-fastest-smallest/);
 });
 
 test("keeps tied-holder labels within the scrolling table on narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/records");
+  await page.goto("/records/java");
   const region = page.getByRole("region", { name: m.recordsTitle("en") });
   await expect(
     region.getByText(m.recordOtherHolders({ count: 1 }, "en"), { exact: true }),
@@ -105,45 +122,47 @@ test("keeps tied-holder labels within the scrolling table on narrow screens", as
 
 // Fetched rather than visited: browsers log a 404 document as a console error.
 test("answers 404 past the last page and links back to it", async ({ request }) => {
-  const response = await request.get("/records?kind=extender&page=3");
+  const response = await request.get("/records/java?kind=extender&page=3");
   expect(response.status()).toBe(404);
   const html = await response.text();
   expect(html).toContain(m.recordsPastEnd("en"));
   expect(html).toMatch(
     // Svelte puts hydration comments between the link and its text.
     new RegExp(
-      `href="/records\\?kind=extender"[^>]*>(<!--[^>]*-->)*${m.recordsLastPage({ last: 1 }, "en")}<`,
+      `href="/records/java\\?kind=extender"[^>]*>(<!--[^>]*-->)*${m.recordsLastPage({ last: 1 }, "en")}<`,
     ),
   );
 });
 
 test("narrows records by kind, door size and version scope through links", async ({ page }) => {
-  await page.goto("/zh-cn/records");
+  await page.goto("/zh-cn/records/java");
   await page.getByRole("link", { name: "9×9", exact: true }).click();
-  await expect(page).toHaveURL("/zh-cn/records?min_width=9&max_width=9&min_height=9&max_height=9");
+  await expect(page).toHaveURL(
+    "/zh-cn/records/java?min_width=9&max_width=9&min_height=9&max_height=9",
+  );
   await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
   await page.getByRole("link", { name: m.recordsClearFilters("zh-CN") }).click();
-  await expect(page).toHaveURL("/zh-cn/records");
+  await expect(page).toHaveURL("/zh-cn/records/java");
 
   await page.getByRole("link", { name: new RegExp(buildKindLabel("extender", "zh-CN")) }).click();
-  await expect(page).toHaveURL("/zh-cn/records?kind=extender");
+  await expect(page).toHaveURL("/zh-cn/records/java?kind=extender");
   await expect(page.getByRole("link", { name: "9×9", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: versionScopeLabel("all_time", "zh-CN") }).click();
   await page.getByRole("link", { name: versionScopeLabel("up_to_date", "zh-CN") }).click();
-  await expect(page).toHaveURL("/zh-cn/records?kind=extender&scope=up_to_date");
+  await expect(page).toHaveURL("/zh-cn/records/java?kind=extender&scope=up_to_date");
   await expect(page).toPassAxe();
 });
 
 test("opens a server alias or a fixed release from the versions menu", async ({ page }) => {
-  await page.goto("/records");
+  await page.goto("/records/java");
   await page
     .getByRole("button", { name: versionScopeLabel("all_time", "en"), exact: true })
     .click();
   await page.getByRole("link", { name: /example-server/ }).click();
-  await expect(page).toHaveURL("/records?scope=example-server");
+  await expect(page).toHaveURL("/records/java?scope=example-server");
   await page.getByRole("button", { name: "example-server", exact: true }).click();
   await page.getByRole("link", { name: "Java 1.21.6", exact: true }).click();
-  await expect(page).toHaveURL("/records?scope=6");
+  await expect(page).toHaveURL("/records/java?scope=6");
 });
 
 test("narrows doors to a custom size range through the size panel", async ({ page }) => {
@@ -152,7 +171,7 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
     await hydration.promise;
     await route.continue();
   });
-  await page.goto("/records?tag=flush", { waitUntil: "commit" });
+  await page.goto("/records/java?tag=flush", { waitUntil: "commit" });
   const sizes = page.getByText(m.doorSizeMore("en"));
   await sizes.click();
   hydration.resolve(undefined);
@@ -163,7 +182,7 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   await panel.getByRole("button", { name: m.doorSizeApply("en") }).click();
 
   // The blank bounds are dropped from the submitted address.
-  await expect(page).toHaveURL("/records?tag=flush&min_width=6&shape=square");
+  await expect(page).toHaveURL("/records/java?tag=flush&min_width=6&shape=square");
   await expect(page.getByText(m.recordsNoMatch("en"))).toBeVisible();
   const picks = page.getByRole("navigation", { name: m.doorSizeLabel("en") });
   await expect(picks.locator("[aria-current=true]")).toHaveText(
@@ -180,19 +199,19 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
 
 test("picks a door size by tapping the grid", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Touch grids select one cell and leave dragging to page scrolling.");
-  await page.goto("/records");
+  await page.goto("/records/java");
   await page.getByText(m.doorSizeMore("en")).click();
   await page
     .getByRole("link", {
       name: m.doorSizeCell({ width: "5", height: "5", count: 1 }, "en"),
     })
     .tap();
-  await expect(page).toHaveURL("/records?min_width=5&max_width=5&min_height=5&max_height=5");
+  await expect(page).toHaveURL("/records/java?min_width=5&max_width=5&min_height=5&max_height=5");
 });
 
 test("picks a range of door sizes by dragging across the grid", async ({ page, isMobile }) => {
   test.skip(isMobile, "Touch dragging scrolls the page.");
-  await page.goto("/records");
+  await page.goto("/records/java");
   // The size filter hydrates when the browser is idle; until then a drag follows a link.
   const sizes = page.getByText(m.doorSizeMore("en"));
   await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
@@ -211,11 +230,11 @@ test("picks a range of door sizes by dragging across the grid", async ({ page, i
   await expect(page.getByText(m.doorSizeSelection({ size: range, count: 2 }, "en"))).toBeVisible();
   await page.mouse.up();
 
-  await expect(page).toHaveURL("/records?min_width=5&max_width=9&min_height=5&max_height=9");
+  await expect(page).toHaveURL("/records/java?min_width=5&max_width=9&min_height=5&max_height=9");
 });
 
 test("narrows records to a tag picked from the tag filter", async ({ page }) => {
-  await page.goto("/records");
+  await page.goto("/records/java");
   await page.getByText(m.recordsTagsFilter("en")).click();
   const panel = page.getByRole("form", { name: m.recordsTagsTitle("en") });
   await panel.getByRole("combobox", { name: m.recordsTags("en") }).pressSequentially("Flu");
@@ -226,10 +245,10 @@ test("narrows records to a tag picked from the tag filter", async ({ page }) => 
   await page.keyboard.press("Escape");
   await panel.getByRole("button", { name: m.recordsTagsApply("en") }).click();
 
-  await expect(page).toHaveURL("/records?tag=flush");
+  await expect(page).toHaveURL("/records/java?tag=flush");
   // The chosen tag shows by name, and removing it lists every category again.
   await page.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }, "en") }).click();
-  await expect(page).toHaveURL("/records");
+  await expect(page).toHaveURL("/records/java");
 });
 
 test("loads the holder preview on hover or focus and keeps the thumbnail link", async ({
@@ -240,7 +259,7 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
   const medium = "https://media.fixture.invalid/medium.webp";
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
-  await page.goto("/records");
+  await page.goto("/records/java");
   const thumbnail = page
     .getByRole("table")
     .locator('a[href="/builds/1"]')
@@ -285,7 +304,7 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
 
 test("opens a build with one tap on its holder thumbnail", async ({ page, hasTouch }) => {
   test.skip(!hasTouch, "Uses touch input.");
-  await page.goto("/records");
+  await page.goto("/records/java");
   const thumbnail = page
     .getByRole("table")
     .locator('a[href="/builds/1"]')
@@ -298,7 +317,7 @@ test("opens a build with one tap on its holder thumbnail", async ({ page, hasTou
 });
 
 test("browses a published winning region from the default door catalogue", async ({ page }) => {
-  await page.goto("/records");
+  await page.goto("/records/java");
   await page.getByRole("link", { name: m.recordsAcrossOpenings("en") }).click();
   await expect(page.getByRole("heading", { name: m.recordsAcrossOpenings("en") })).toBeVisible();
   await expect(page.getByText("Door (Expandable; Not Locational)", { exact: true })).toBeVisible();

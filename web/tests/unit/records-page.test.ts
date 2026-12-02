@@ -29,12 +29,14 @@ describe("records page", () => {
   it("falls back to all-time doors of any size for missing or unknown query values", () => {
     expect(
       readRecordsState(
+        "Java",
         new URLSearchParams(
           "kind=lamp&scope=%2Fsoon&sort=x&min_width=0&max_height=3.5&shape=round&tag=&tag=flush" +
             "&criterion=first&criterion=most&criterion=smallest",
         ),
       ),
     ).toEqual({
+      edition: "Java",
       kind: "door",
       scope: "all_time",
       criteria: ["smallest", "first"],
@@ -45,11 +47,11 @@ describe("records page", () => {
   });
 
   it("ignores a door size outside the door tab and swaps an inverted range", () => {
-    expect(readRecordsState(new URLSearchParams("kind=extender&min_width=3")).size).toEqual(
+    expect(readRecordsState("Java", new URLSearchParams("kind=extender&min_width=3")).size).toEqual(
       ANY_DOOR_SIZE,
     );
     expect(
-      readRecordsState(new URLSearchParams("min_depth=4&max_depth=2&shape=tall")).size,
+      readRecordsState("Java", new URLSearchParams("min_depth=4&max_depth=2&shape=tall")).size,
     ).toEqual({
       ...ANY_DOOR_SIZE,
       min_depth: 2,
@@ -112,6 +114,7 @@ describe("records page", () => {
     if (!record) throw new Error("The workbench needs a record fixture.");
     const category: RecordCategorySummary = {
       build_kind: "door",
+      edition: "Java",
       category_key: "door:door|3x3|t[]|Door:r[]:p[]",
       catalogue_name: { formal: { first_line: "3×3 door", second_line: null }, inline: "3×3 door" },
       changed_at: record.computed_at,
@@ -134,7 +137,7 @@ describe("records page", () => {
     expect(smallest.textContent.trim()).toBe("");
     expect(within(fastest).getAllByRole("link")[0]).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/records\/\d+-/),
+      expect.stringMatching(/^\/records\/java\/\d+-/),
     );
   });
 
@@ -147,6 +150,7 @@ describe("records page", () => {
       categories: [
         {
           build_kind: "door",
+          edition: "Java",
           category_key: "door:door|3x3|t[]|Door:r[]:p[]",
           catalogue_name: {
             formal: { first_line: "3×3 door", second_line: null },
@@ -196,10 +200,10 @@ describe("records page", () => {
   });
 
   it("keeps the chosen filters in every link and starts again from the first page", () => {
-    const url = new URL(`https://catalogue.invalid/records?${threeByThree}&tag=flush&page=2`);
+    const url = new URL(`https://catalogue.invalid/records/java?${threeByThree}&tag=flush&page=2`);
     render(RecordsPage, {
       url,
-      state: readRecordsState(url.searchParams),
+      state: readRecordsState("Java", url.searchParams),
       listing: listing([]),
       versionOptions: [{ key: "up_to_date", version_id: 7, release: "Java 1.21.7" }],
       pagination: {},
@@ -211,14 +215,30 @@ describe("records page", () => {
         name: new RegExp(`^${versionScopeLabel("up_to_date")}`),
         hidden: true,
       }),
-    ).toHaveAttribute("href", `/records?${threeByThree}&tag=flush&scope=up_to_date`);
+    ).toHaveAttribute("href", `/records/java?${threeByThree}&tag=flush&scope=up_to_date`);
     expect(
       screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }) }),
-    ).toHaveAttribute("href", `/records?${threeByThree}`);
+    ).toHaveAttribute("href", `/records/java?${threeByThree}`);
     expect(screen.getByText(m.recordsNoMatch())).toBeVisible();
     expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
       "href",
-      "/records",
+      "/records/java",
+    );
+  });
+
+  it("switches edition with the filters kept and the other edition's release dropped", () => {
+    const url = new URL("https://catalogue.invalid/records/java?kind=extender&scope=7&page=2");
+    render(RecordsPage, {
+      url,
+      state: readRecordsState("Java", url.searchParams),
+      listing: listing([]),
+      pagination: {},
+    });
+
+    const editions = screen.getByRole("navigation", { name: m.recordsEdition() });
+    expect(within(editions).getByRole("link", { name: m.recordsEditionBedrock() })).toHaveAttribute(
+      "href",
+      "/records/bedrock?kind=extender",
     );
   });
 
@@ -231,6 +251,7 @@ describe("records page", () => {
             formal: { first_line: "Fastest 3×3 door", second_line: null },
             inline: "Fastest 3×3 door",
           },
+          edition: "Java",
           criterion: "fastest",
           build_kind: "door",
           published_at: "2026-09-01T00:00:00Z",
@@ -247,7 +268,7 @@ describe("records page", () => {
     const recent = screen.getByRole("list", { name: m.recordsRecentChanges() });
     expect(within(recent).getByRole("link", { name: "Fastest 3×3 door" })).toHaveAttribute(
       "href",
-      "/records/7-fastest-3-3-door",
+      "/records/java/7-fastest-3-3-door",
     );
     expect(
       within(recent).getByText(m.recordsChangeValue({ value: "8 gt", previous: "10 gt" })),
@@ -257,11 +278,11 @@ describe("records page", () => {
 
   it("shows a size outside the common picks as current and opens the panel on it", () => {
     const url = new URL(
-      "https://catalogue.invalid/records?min_width=4&shape=square&tag=flush&page=3",
+      "https://catalogue.invalid/records/java?min_width=4&shape=square&tag=flush&page=3",
     );
     render(DoorSizeFilter, {
       url,
-      size: readRecordsState(url.searchParams).size,
+      size: readRecordsState("Java", url.searchParams).size,
       counts: listing([]).choices.door_sizes,
     });
 
@@ -273,7 +294,7 @@ describe("records page", () => {
     );
     expect(within(picks).getByRole("link", { name: "3×3" })).toHaveAttribute(
       "href",
-      "/records?min_width=3&tag=flush&max_width=3&min_height=3&max_height=3",
+      "/records/java?min_width=3&tag=flush&max_width=3&min_height=3&max_height=3",
     );
     const panel = screen.getByRole("form", { name: m.doorSizeAll() });
     expect(panel).toBeVisible();
@@ -285,23 +306,24 @@ describe("records page", () => {
     });
     expect(within(panel).getByRole("link", { name: m.doorSizeReset() })).toHaveAttribute(
       "href",
-      "/records?tag=flush",
+      "/records/java?tag=flush",
     );
     // Widths past 20 share the grid's last column.
     const wide = m.doorSizeCell({ width: m.doorSizeAtLeast({ min: 21 }), height: "5", count: 1 });
     expect(within(panel).getByRole("link", { name: wide })).toHaveAttribute(
       "href",
-      "/records?min_width=21&tag=flush&min_height=5&max_height=5",
+      "/records/java?min_width=21&tag=flush&min_height=5&max_height=5",
     );
   });
 
   it("toggles criteria from the toolbar and lists only the chosen ones", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");
-    const url = new URL("https://catalogue.invalid/records?criterion=fastest&page=2");
+    const url = new URL("https://catalogue.invalid/records/java?criterion=fastest&page=2");
     const page = listing([
       {
         build_kind: "door",
+        edition: "Java",
         category_key: "door:door|3x3|t[]|Door:r[]:p[]",
         catalogue_name: {
           formal: { first_line: "3×3 door", second_line: null },
@@ -313,7 +335,7 @@ describe("records page", () => {
     ]);
     render(RecordsPage, {
       url,
-      state: readRecordsState(url.searchParams),
+      state: readRecordsState("Java", url.searchParams),
       listing: { ...page, choices: { ...page.choices, criteria: { smallest: 3, fastest: 2 } } },
       pagination: {},
     });
@@ -330,15 +352,15 @@ describe("records page", () => {
         link.getAttribute("aria-current"),
       ]),
     ).toEqual([
-      [m.recordsCriteriaAll(), "/records", null],
+      [m.recordsCriteriaAll(), "/records/java", null],
       [
         `${recordCriterionLabel("smallest")} ${m.recordsCategoryCount({ count: 3 })}`,
-        "/records?criterion=smallest&criterion=fastest",
+        "/records/java?criterion=smallest&criterion=fastest",
         null,
       ],
       [
         `${recordCriterionLabel("fastest")} ${m.recordsCategoryCount({ count: 2 })}`,
-        "/records",
+        "/records/java",
         "true",
       ],
     ]);
@@ -347,10 +369,10 @@ describe("records page", () => {
   });
 
   it("offers no clearing outside the filtered door tab", () => {
-    const url = new URL("https://catalogue.invalid/records?kind=utility");
+    const url = new URL("https://catalogue.invalid/records/java?kind=utility");
     render(RecordsPage, {
       url,
-      state: readRecordsState(url.searchParams),
+      state: readRecordsState("Java", url.searchParams),
       listing: { ...listing([]), choices: { kinds: {}, criteria: {}, door_sizes: [], tags: [] } },
       pagination: {},
     });

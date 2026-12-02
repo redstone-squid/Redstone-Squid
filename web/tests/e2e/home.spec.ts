@@ -14,7 +14,7 @@ test("home shows the smallest door at each size, with a pause control", async ({
   const row = showcase.getByRole("list", { name: m.homeShowcaseDoorsNoSlime("en"), exact: true });
   await expect(row.getByRole("link", { name: "5×5", exact: true })).toHaveAttribute(
     "href",
-    "/records/33-smallest-5-5-seamless-door",
+    "/records/java/33-smallest-5-5-seamless-door",
   );
   await expect(row.getByText(/ \+1$/)).toBeVisible();
   await showcase.getByRole("button", { name: m.homeShowcasePause("en") }).click();
