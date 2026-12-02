@@ -95,7 +95,7 @@ async def test_a_field_value_is_read_from_the_index() -> None:
 @pytest.mark.parametrize(
     ("query", "expected"),
     [
-        ("criterion:", ["fastest", "fastest_smallest", "first", "smallest", "smallest_fastest"]),
+        ("criterion:", ["fastest", "fastest_smallest", "first", "frontier", "smallest", "smallest_fastest"]),
         ("criterion:FAST", ["fastest", "fastest_smallest"]),
         ('criterion:"small', ['"smallest"', '"smallest_fastest"']),
         ("criterion:unknown", []),
