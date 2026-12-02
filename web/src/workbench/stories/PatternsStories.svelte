@@ -16,6 +16,7 @@
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import ActiveFilters from "@/ui/patterns/ActiveFilters.svelte";
+  import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Table from "@lucide/svelte/icons/table";
@@ -324,6 +325,33 @@
         children={filterFields}
       />
     </Variant>
+  </Layout>
+</Story>
+
+<Story
+  name="FilterButton"
+  source="patterns/FilterButton"
+  description={m.storyFilterbuttonDescription()}
+>
+  <Layout pattern="cluster" gap="xs">
+    <FilterButton label={m.trialCategory()} value={m.workbenchPistonDoor()}>
+      <FilterPanel
+        {...forms.scopedFilter}
+        title={m.trialCategory()}
+        applyLabel={m.storyApplyFilters()}
+        resetLabel={m.storyReset()}
+        children={filterFields}
+      />
+    </FilterButton>
+    <FilterButton
+      label={m.storyWidth()}
+      value={m.storyAtLeast5()}
+      active
+      clearHref="#filterbutton-width"
+      labels={{ clear: m.storyRemoveWidthAtLeast5() }}
+    >
+      {m.storyFilterbuttonPanel()}
+    </FilterButton>
   </Layout>
 </Story>
 

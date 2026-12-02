@@ -1,14 +1,11 @@
 ---
-import { doorSizeQuery } from "@/features/catalogue/door-size";
-import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
-import TagFilter from "@/features/catalogue/TagFilter.svelte";
-import Disclosure from "@/ui/data/Disclosure.svelte";
-import Layout from "@/ui/layout/Layout.svelte";
+import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
 import {
   CRITERION_COLUMNS,
   editionPath,
   readEdition,
   readRecordsState,
+  recordsFilterQuery,
 } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import { recordsCategories, recordsSeries, recordsVersions } from "@/generated/sdk.gen";
@@ -29,14 +26,7 @@ if (filled.size !== Astro.url.searchParams.size) {
 }
 let state = readRecordsState(edition, Astro.url.searchParams);
 const address = readPageAddress(Astro.url.searchParams);
-const filters = {
-  edition,
-  version: state.scope,
-  build_kind: [state.kind],
-  ...doorSizeQuery(state.size),
-  tag_slug: state.tags.length > 0 ? state.tags : undefined,
-};
-const query = { ...filters, sort: state.sort, ...address };
+const query = { ...recordsFilterQuery(state), sort: state.sort, ...address };
 const series = (criterion: (typeof state.criteria)[number]) =>
   load(recordsSeries({ client: Astro.locals.api, query: { ...query, criterion } }));
 const [loaded, versionOptions] = await Promise.all([
@@ -48,7 +38,7 @@ const [loaded, versionOptions] = await Promise.all([
           query: { ...query, criterion: state.criteria.length > 0 ? state.criteria : undefined },
         }),
       ).then((page) => ({ ...page, view: "grid" as const })),
-  load(recordsVersions({ client: Astro.locals.api, query: { edition: filters.edition } })),
+  load(recordsVersions({ client: Astro.locals.api, query: { edition } })),
 ]);
 let listing = loaded;
 // Series default to smallest; a kind without smallest records opens on its first criterion.
@@ -77,26 +67,6 @@ if (pastEnd) Astro.response.status = 404;
     {versionOptions}
     lastPage={pastEnd ? last : null}
   >
-    <Layout slot="filters" pattern="stack" gap="sm">
-      {state.kind === "door" && listing.choices.door_sizes.length > 0 && (
-        <DoorSizeFilter
-          client:idle
-          url={Astro.url}
-          size={state.size}
-          counts={listing.choices.door_sizes}
-        />
-      )}
-      {(listing.choices.tags.length > 0 || state.tags.length > 0) && (
-        <Disclosure summary={m.recordsTagsFilter()}>
-          <TagFilter
-            client:visible
-            url={Astro.url}
-            {edition}
-            tags={state.tags}
-            counts={listing.choices.tags}
-          />
-        </Disclosure>
-      )}
-    </Layout>
+    <RecordFilters slot="filters" client:idle url={Astro.url} {state} choices={listing.choices} />
   </RecordsPage>
 </CatalogueLayout>

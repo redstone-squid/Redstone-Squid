@@ -274,6 +274,46 @@ export function storyRecordHoldersOnly(locale: Locale = getLocale()): string {
   }
 }
 
+/** Open a filter to change it; nothing applies until you press Apply. */
+export function storyFilterbuttonDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Open a filter to change it; nothing applies until you press Apply.";
+    case "zh-CN":
+      return "打开筛选进行修改，按下“应用”后才会生效。";
+    case "en-XA":
+      return (
+        "[" +
+        "Öþéñ å ƒîļţéŕ ţö çĥåñĝé îţ; ñöţĥîñĝ åþþļîéš ûñţîļ ýöû þŕéšš Åþþļý." +
+        "···························]"
+      );
+  }
+}
+
+/** ≥ 5 */
+export function storyAtLeast5(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "≥ 5";
+    case "zh-CN":
+      return "≥ 5";
+    case "en-XA":
+      return "[" + "≥ 5" + "··]";
+  }
+}
+
+/** Panel content goes here. */
+export function storyFilterbuttonPanel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Panel content goes here.";
+    case "zh-CN":
+      return "这里是面板内容。";
+    case "en-XA":
+      return "[" + "Þåñéļ çöñţéñţ ĝöéš ĥéŕé." + "··········]";
+  }
+}
+
 /** Filter fields for a listing. */
 export function storyFilterpanelDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1770,6 +1810,7 @@ export {
   storyTable,
   storyTryAgain,
   storyUploadFailed,
+  storyWidth,
   trialCategory,
   trialDoor,
   workbenchPistonDoor,

@@ -57,7 +57,7 @@ test("links a build to the Discord message it was submitted from", async ({ page
   );
 });
 
-test("lists builds with their filters as removable chips", async ({ page }) => {
+test("lists builds with their filters as pills that clear one filter", async ({ page }) => {
   await page.goto(
     "/builds?kind=door&min_width=3&max_width=3&min_height=3&max_height=3&tag=zero-tick",
   );
@@ -67,13 +67,13 @@ test("lists builds with their filters as removable chips", async ({ page }) => {
     "page",
   );
   await expect(page.getByText(m.buildHoldsRecords({ count: 2 }, "en"))).toBeVisible();
-  const filters = page.getByRole("group", { name: m.buildsActiveFilters("en") });
   await expect(page.getByRole("link", { name: m.buildsSearchThese("en") })).toHaveAttribute(
     "href",
     `/search?${new URLSearchParams({ q: 'kind:door door_width:3 door_height:3 tag:"Zero tick"', scope: "builds" })}`,
   );
-  await filters
-    .getByRole("link", { name: m.buildsRemoveFilter({ filter: "Zero tick" }, "en") })
+  await expect(page.getByRole("button", { name: `${m.buildsTags("en")} Zero tick` })).toBeVisible();
+  await page
+    .getByRole("link", { name: m.buildsRemoveFilter({ filter: m.buildsTags("en") }, "en") })
     .click();
   await expect(page).toHaveURL(
     /\/builds\?kind=door&min_width=3&max_width=3&min_height=3&max_height=3$/,

@@ -751,6 +751,15 @@ export type CreatorCollaborator = {
 };
 
 /**
+ * CreatorCount
+ */
+export type CreatorCount = {
+    id: number;
+    name: string;
+    categories: number;
+};
+
+/**
  * CreatorRecord
  */
 export type CreatorRecord = {
@@ -3374,7 +3383,11 @@ export type RecordCategoryChoices = {
         [key: string]: number;
     };
     door_sizes: Array<DoorSizeCount>;
+    door_orientations: {
+        [key: string]: number;
+    };
     tags: Array<TagCount>;
+    creators: Array<CreatorCount>;
 };
 
 /**
@@ -4709,6 +4722,8 @@ export type TagCount = {
     slug: string;
     name: string;
     categories: number;
+    role: TagSemanticKind;
+    restriction_type: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
 };
 
 /**
@@ -10888,6 +10903,9 @@ export type RecordsExportData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        any_pattern_slug?: Array<string> | null;
+        unrestricted?: boolean;
+        creator_name_id?: Array<number> | null;
         version?: string | null;
         /**
          * A named display order for record listings.
@@ -11015,6 +11033,9 @@ export type RecordsListData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        any_pattern_slug?: Array<string> | null;
+        unrestricted?: boolean;
+        creator_name_id?: Array<number> | null;
         version?: string | null;
         /**
          * A named display order for record listings.
@@ -11094,6 +11115,9 @@ export type RecordsCategoriesData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        any_pattern_slug?: Array<string> | null;
+        unrestricted?: boolean;
+        creator_name_id?: Array<number> | null;
         version?: string | null;
         /**
          * Display orders for record categories.
@@ -11172,6 +11196,9 @@ export type RecordsSeriesData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        any_pattern_slug?: Array<string> | null;
+        unrestricted?: boolean;
+        creator_name_id?: Array<number> | null;
         version?: string | null;
         /**
          * Display orders for record categories.
@@ -11244,6 +11271,9 @@ export type RecordsChangesData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
+        any_pattern_slug?: Array<string> | null;
+        unrestricted?: boolean;
+        creator_name_id?: Array<number> | null;
         version?: string | null;
         /**
          * Maximum number of changes to return.

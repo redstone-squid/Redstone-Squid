@@ -49,9 +49,9 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 **P4. Builds `/builds?q=&kind=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&min_time=&max_time=&min_build_width=&max_build_width=&version=&creator=&sort=&page=`**
 - *Goal:* find builds without learning the query language. P4 covers most of what P2's Builds tab can ask; P2's search bar is a quicker way to ask it.
-- *Layout:* kind tabs as on P7, then the filters beside the results in a sidebar (a "Filters" sheet on phones): too many for P7's row. The results column holds a chip per active filter, `ResultsToolbar` with the count and sort, `BuildCard`s and numbered `Pagination`. The header's Builds link goes here.
+- *Layout:* kind tabs as on P7, then P7's row of filter pills, `ResultsToolbar` with the count and sort, `BuildCard`s and numbered `Pagination`. The header's Builds link goes here.
 - *Needs:*
-  - Filters, each a disclosure: words, opening size (doors, P7's picker), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
+  - Filters, each a pill with its value, the less common ones under "More filters": words, opening size (doors, P7's picker), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
   - Sorts: newest (default), fastest opening, smallest volume, recently updated, and relevance while words are entered.
   - A card names its record when the build holds one; most builds don't.
   - Only the unfiltered first page is indexed.
@@ -91,7 +91,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
   1. Build-kind tabs with category counts.
-  2. A filter row of plain GET controls: version scope (all-time default, since too few builds list supported versions), opening size (doors), tags, and sort. The size row links the six most common openings; a "More sizes" panel lists every opening with its count and takes width, height and depth ranges and a shape. P4 reuses it.
+  2. The version scope (all-time default, since too few builds list supported versions), then a row of filter pills, one per question, each showing its value and opening a GET form that applies only on Apply: opening (doors: the six most common openings, then every opening on a grid with width, height and depth ranges and a shape), door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), and the current holder's creator. Tags (showcase labels), build size and speed wait under "More filters". P4 reuses the row.
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. Pagination.
 - *Needs:*

@@ -1,35 +1,123 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
 import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
-import TagFilter from "@/features/catalogue/TagFilter.svelte";
-import { readRecordsState } from "@/features/catalogue/records-route";
+import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
+import { readRecordsState, recordsFilterQuery } from "@/features/catalogue/records-route";
+import type { RecordCategoryChoices } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
-const choices = {
+const choices: RecordCategoryChoices = {
+  kinds: { door: 2 },
+  criteria: {},
   door_sizes: [
     { width: 1, height: 1, depth: 1, categories: 3 },
     { width: 24, height: 2, depth: 1, categories: 1 },
   ],
-  tags: [{ slug: "flush", name: "Flush", categories: 5 }],
+  door_orientations: { Door: 3 },
+  tags: [
+    { slug: "regular", name: "Regular", categories: 3, role: "pattern", restriction_type: null },
+    { slug: "funnel", name: "Funnel", categories: 1, role: "pattern", restriction_type: null },
+    {
+      slug: "flush",
+      name: "Flush",
+      categories: 2,
+      role: "restriction",
+      restriction_type: "wiring-placement",
+    },
+  ],
+  creators: [
+    { id: 1, name: "Alice", categories: 2 },
+    { id: 2, name: "Bob", categories: 1 },
+  ],
 };
 
-it("removes a selected tag while keeping other form filters", async () => {
-  const url = new URL("https://catalogue.test/records/java?tag=flush&scope=all_time");
-  const { container } = render(TagFilter, {
+const query = (search: string) =>
+  recordsFilterQuery(readRecordsState("Java", new URLSearchParams(search)));
+
+it("asks the API for any chosen pattern unless the visitor wants all of them", () => {
+  expect(query("pattern=regular&pattern=funnel")).toMatchObject({
+    any_pattern_slug: ["regular", "funnel"],
+    tag_slug: undefined,
+  });
+  expect(query("pattern=regular&pattern=funnel&pattern_match=all&tag=silent")).toMatchObject({
+    any_pattern_slug: undefined,
+    tag_slug: ["regular", "funnel", "silent"],
+  });
+});
+
+it("lets chosen restrictions override unrestricted and ignores a malformed creator", () => {
+  expect(query("restrictions=none")).toMatchObject({ unrestricted: true });
+  expect(query("restrictions=none&restriction=flush&creator=2x")).toMatchObject({
+    unrestricted: undefined,
+    tag_slug: ["flush"],
+    creator_name_id: undefined,
+  });
+  // Door types only narrow doors.
+  expect(query("kind=extender&door_type=Skydoor").door_orientation).toBeUndefined();
+});
+
+it("shows each chosen filter on its pill, with a link that clears only that filter", () => {
+  const url = new URL(
+    "https://catalogue.test/records/java?pattern=regular&pattern_match=all&creator=2&view=grid&page=2",
+  );
+  render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), choices });
+
+  expect(screen.getByRole("button", { name: `${m.recordsFilterPattern()} Regular` })).toBeVisible();
+  expect(screen.getByRole("button", { name: `${m.recordsFilterCreator()} Bob` })).toBeVisible();
+  expect(
+    screen.getByRole("link", {
+      name: m.recordsFilterClear({ filter: m.recordsFilterPattern() }),
+    }),
+  ).toHaveAttribute("href", "/records/java?creator=2&view=grid");
+  expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
+    "href",
+    "/records/java?view=grid",
+  );
+  // One door type has nothing to choose between.
+  expect(
+    screen.queryByRole("button", { name: new RegExp(`^${m.recordsFilterDoorType()}`) }),
+  ).toBeNull();
+});
+
+it.each([
+  [
+    "restrictions=none&door_type=Trapdoor&min_width=3&max_width=3&min_height=3&max_height=3",
+    () => [
+      `${m.recordsFilterRestrictions()} ${m.recordsFilterUnrestricted()}`,
+      `${m.recordsFilterDoorType()} Trapdoor`,
+      `${m.recordsFilterOpening()} 3×3`,
+    ],
+  ],
+  [
+    "restriction=flush&tag=a&tag=b&tag=c&creator=9&pattern=regular&pattern=funnel&pattern=x",
+    () => [
+      `${m.recordsFilterRestrictions()} Flush`,
+      `${m.recordsTags()} ${m.recordsFilterTagCount({ count: 3 })}`,
+      `${m.recordsFilterCreator()} ${m.recordsFilterUnknownCreator()}`,
+      `${m.recordsFilterPattern()} ${m.recordsFilterPatternCount({ count: 3 })}`,
+    ],
+  ],
+])("names the chosen values on each pill for %s", (search, pills) => {
+  const url = new URL(`https://catalogue.test/records/java?${search}`);
+  render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), choices });
+  // Messages need the page locale, which the test setup provides only while a test runs.
+  for (const name of pills()) expect(screen.getByRole("button", { name })).toBeVisible();
+});
+
+it("offers extender speeds and no door filters on the extender tab", () => {
+  const url = new URL("https://catalogue.test/records/java?kind=extender");
+  render(RecordFilters, {
     url,
-    edition: "Java",
-    tags: ["flush"],
-    counts: choices.tags,
+    state: readRecordsState("Java", url.searchParams),
+    choices: { ...choices, door_sizes: [], door_orientations: {} },
   });
-  const remove = screen.getByRole("button", {
-    name: m.recordsRemoveTag({ tag: m.recordsTagChoice({ name: "Flush", count: 5 }) }),
-  });
-  await fireEvent.click(remove);
-  const form = container.querySelector("form");
-  if (!form) throw new Error("Missing tag filter form");
-  const fields = new FormData(form);
-  expect(fields.has("tag")).toBe(false);
-  expect(fields.get("scope")).toBe("all_time");
+  expect(
+    screen.getByRole("group", { name: m.recordsFilterExtensionTime(), hidden: true }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: new RegExp(`^${m.recordsFilterOpening()}`) }),
+  ).toBeNull();
+  expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
 });
 
 it("drags across the opening grid, clamps to its edge and submits open-ended bounds once", async () => {

@@ -6,7 +6,13 @@ import type {
   RecordView,
 } from "@/generated/types.gen";
 import { Route } from "@/navigation/route";
-import { ANY_DOOR_SIZE, readDoorSize, type DoorSize } from "./door-size";
+import {
+  ANY_DOOR_SIZE,
+  doorSizeQuery,
+  isAnyDoorSize,
+  readDoorSize,
+  type DoorSize,
+} from "./door-size";
 
 export type Edition = RecordView["edition"];
 
@@ -38,6 +44,10 @@ export const CRITERION_COLUMNS = [
   "frontier",
 ] as const satisfies readonly RecordCriterion[];
 
+/** Door types in choice order. */
+export const DOOR_TYPES = ["Door", "Skydoor", "Trapdoor"] as const;
+export type DoorType = (typeof DOOR_TYPES)[number];
+
 const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly RecordCategorySort[];
 
 /**
@@ -59,9 +69,46 @@ export type RecordsState = {
   criteria: RecordCriterion[];
   /** Door openings to list; any size for other kinds. */
   size: DoorSize;
+  /** The door type to list; null for any, and always null for other kinds. */
+  doorType: DoorType | null;
   sort: RecordCategorySort;
+  /** Pattern slugs; `patternMatch` says whether a record needs any or all of them. */
+  patterns: string[];
+  patternMatch: "any" | "all";
+  /** Lists only records without restrictions. Ignored when `restrictions` names any. */
+  unrestricted: boolean;
+  /** Restriction slugs, every one of which a record must have. */
+  restrictions: string[];
+  /** Other tag slugs, such as showcase labels, every one of which a record must have. */
   tags: string[];
+  /** The creator name ID credited on the current holder; null for anyone. */
+  creator: number | null;
 };
+
+/** A query update that removes every filter, keeping the kind, scope, view and sort. */
+export const NO_FILTERS = {
+  ...ANY_DOOR_SIZE,
+  door_type: null,
+  pattern: null,
+  pattern_match: null,
+  restrictions: null,
+  restriction: null,
+  tag: null,
+  creator: null,
+} as const;
+
+/** Whether `state` narrows the listing beyond its kind and scope. */
+export function hasFilters(state: RecordsState): boolean {
+  return (
+    !isAnyDoorSize(state.size) ||
+    state.doorType !== null ||
+    state.patterns.length > 0 ||
+    state.unrestricted ||
+    state.restrictions.length > 0 ||
+    state.tags.length > 0 ||
+    state.creator !== null
+  );
+}
 
 /** The records listing of one edition. */
 export const recordsRoute = (edition: Edition) =>
@@ -77,8 +124,14 @@ export const recordsRoute = (edition: Edition) =>
     min_depth: number;
     max_depth: number;
     shape: OpeningShape;
+    door_type: DoorType;
     sort: RecordCategorySort;
+    pattern: readonly string[];
+    pattern_match: "all";
+    restrictions: "none";
+    restriction: readonly string[];
     tag: readonly string[];
+    creator: number;
     page: number;
   }>(editionPath(edition));
 
@@ -95,6 +148,9 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
   const criteria = CRITERION_COLUMNS.filter((criterion) =>
     params.getAll("criterion").includes(criterion),
   );
+  const slugs = (key: string) => [...new Set(params.getAll(key).filter((slug) => slug !== ""))];
+  const restrictions = slugs("restriction");
+  const creator = /^[1-9]\d{0,8}$/.exec(params.get("creator") ?? "")?.[0];
   return {
     edition,
     kind,
@@ -102,7 +158,34 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
     view,
     criteria: view === "series" ? [criteria[0] ?? "smallest"] : criteria,
     size: kind === "door" ? readDoorSize(params) : ANY_DOOR_SIZE,
+    doorType:
+      kind === "door"
+        ? (DOOR_TYPES.find((type) => type === params.get("door_type")) ?? null)
+        : null,
     sort: pick(SORTS, params.get("sort"), "catalogue"),
-    tags: params.getAll("tag").filter((tag) => tag !== ""),
+    patterns: slugs("pattern"),
+    patternMatch: params.get("pattern_match") === "all" ? "all" : "any",
+    unrestricted: restrictions.length === 0 && params.get("restrictions") === "none",
+    restrictions,
+    tags: slugs("tag"),
+    creator: creator === undefined ? null : Number(creator),
+  };
+}
+
+/** The records API's filter parameters for `state`. */
+export function recordsFilterQuery(state: RecordsState) {
+  const all = state.patternMatch === "all" ? state.patterns : [];
+  const tags = [...all, ...state.restrictions, ...state.tags];
+  return {
+    edition: state.edition,
+    version: state.scope,
+    build_kind: [state.kind],
+    ...doorSizeQuery(state.size),
+    door_orientation: state.doorType === null ? undefined : [state.doorType],
+    tag_slug: tags.length > 0 ? tags : undefined,
+    any_pattern_slug:
+      state.patternMatch === "any" && state.patterns.length > 0 ? state.patterns : undefined,
+    unrestricted: state.unrestricted || undefined,
+    creator_name_id: state.creator === null ? undefined : [state.creator],
   };
 }

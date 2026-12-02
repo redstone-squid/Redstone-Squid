@@ -647,42 +647,6 @@ export function buildsSearchThese(locale: Locale = getLocale()): string {
   }
 }
 
-/** Active filters */
-export function buildsActiveFilters(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Active filters";
-    case "zh-CN":
-      return "当前筛选";
-    case "en-XA":
-      return "[" + "Åçţîṽé ƒîļţéŕš" + "······]";
-  }
-}
-
-/** Filters */
-export function buildsFilters(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Filters";
-    case "zh-CN":
-      return "筛选";
-    case "en-XA":
-      return "[" + "Ƒîļţéŕš" + "···]";
-  }
-}
-
-/** Close filters */
-export function buildsFiltersClose(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Close filters";
-    case "zh-CN":
-      return "关闭筛选";
-    case "en-XA":
-      return "[" + "Çļöšé ƒîļţéŕš" + "······]";
-  }
-}
-
 /** Clear filters */
 export function buildsClearFilters(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -769,6 +733,30 @@ export function buildsComingSoon(locale: Locale = getLocale()): string {
       return "即将推出";
     case "en-XA":
       return "[" + "Çöɱîñĝ šööñ" + "·····]";
+  }
+}
+
+/** Opening */
+export function buildsOpening(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Opening";
+    case "zh-CN":
+      return "门洞";
+    case "en-XA":
+      return "[" + "Öþéñîñĝ" + "···]";
+  }
+}
+
+/** More filters */
+export function buildsMoreFilters(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "More filters";
+    case "zh-CN":
+      return "更多筛选";
+    case "en-XA":
+      return "[" + "Ṁöŕé ƒîļţéŕš" + "·····]";
   }
 }
 
@@ -2533,18 +2521,6 @@ export function recordsCategoryCount(
   }
 }
 
-/** Opening size */
-export function doorSizeLabel(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Opening size";
-    case "zh-CN":
-      return "门洞尺寸";
-    case "en-XA":
-      return "[" + "Öþéñîñĝ šîžé" + "·····]";
-  }
-}
-
 /** Any size */
 export function doorSizeAny(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -2554,18 +2530,6 @@ export function doorSizeAny(locale: Locale = getLocale()): string {
       return "任意尺寸";
     case "en-XA":
       return "[" + "Åñý šîžé" + "····]";
-  }
-}
-
-/** More sizes */
-export function doorSizeMore(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "More sizes";
-    case "zh-CN":
-      return "更多尺寸";
-    case "en-XA":
-      return "[" + "Ṁöŕé šîžéš" + "····]";
   }
 }
 
@@ -2758,6 +2722,18 @@ export function doorSizeReset(locale: Locale = getLocale()): string {
       return "重置";
     case "en-XA":
       return "[" + "Ŕéšéţ" + "··]";
+  }
+}
+
+/** Common sizes */
+export function doorSizeCommon(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Common sizes";
+    case "zh-CN":
+      return "常见尺寸";
+    case "en-XA":
+      return "[" + "Çöɱɱöñ šîžéš" + "·····]";
   }
 }
 
@@ -3311,18 +3287,6 @@ export function recordsTags(locale: Locale = getLocale()): string {
   }
 }
 
-/** Filter by tag */
-export function recordsTagsFilter(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Filter by tag";
-    case "zh-CN":
-      return "按标签筛选";
-    case "en-XA":
-      return "[" + "Ƒîļţéŕ ƀý ţåĝ" + "······]";
-  }
-}
-
 /** Categories with all of these tags */
 export function recordsTagsTitle(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3332,95 +3296,6 @@ export function recordsTagsTitle(locale: Locale = getLocale()): string {
       return "同时带有这些标签的类别";
     case "en-XA":
       return "[" + "Çåţéĝöŕîéš ŵîţĥ åļļ öƒ ţĥéšé ţåĝš" + "··············]";
-  }
-}
-
-/** { $name } · { NUMBER($count) } */
-export function recordsTagChoice(
-  args: { count: number; name: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return formatValue(locale, args.name) + " · " + formatNumber(locale, args.count);
-    case "zh-CN":
-      return formatValue(locale, args.name) + " · " + formatNumber(locale, args.count);
-    case "en-XA":
-      return (
-        "[" + formatValue(locale, args.name) + " · " + formatNumber(locale, args.count) + "··]"
-      );
-  }
-}
-
-/** Show tags */
-export function recordsTagsShow(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Show tags";
-    case "zh-CN":
-      return "显示标签";
-    case "en-XA":
-      return "[" + "Šĥöŵ ţåĝš" + "····]";
-  }
-}
-
-/** No tags match */
-export function recordsTagsNone(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No tags match";
-    case "zh-CN":
-      return "没有匹配的标签";
-    case "en-XA":
-      return "[" + "Ñö ţåĝš ɱåţçĥ" + "······]";
-  }
-}
-
-/** Loading tags… */
-export function recordsTagsLoading(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Loading tags…";
-    case "zh-CN":
-      return "正在加载标签…";
-    case "en-XA":
-      return "[" + "Ļöåđîñĝ ţåĝš…" + "······]";
-  }
-}
-
-/** Tags could not be loaded. */
-export function recordsTagsError(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Tags could not be loaded.";
-    case "zh-CN":
-      return "无法加载标签。";
-    case "en-XA":
-      return "[" + "Ţåĝš çöûļđ ñöţ ƀé ļöåđéđ." + "··········]";
-  }
-}
-
-/** Apply */
-export function recordsTagsApply(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Apply";
-    case "zh-CN":
-      return "应用";
-    case "en-XA":
-      return "[" + "Åþþļý" + "··]";
-  }
-}
-
-/** Reset */
-export function recordsTagsReset(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Reset";
-    case "zh-CN":
-      return "重置";
-    case "en-XA":
-      return "[" + "Ŕéšéţ" + "··]";
   }
 }
 
@@ -3436,6 +3311,466 @@ export function recordsRemoveTag(
       return "移除 " + formatValue(locale, args.tag);
     case "en-XA":
       return "[" + "Ŕéɱöṽé " + formatValue(locale, args.tag) + "···]";
+  }
+}
+
+/** Opening */
+export function recordsFilterOpening(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Opening";
+    case "zh-CN":
+      return "门洞";
+    case "en-XA":
+      return "[" + "Öþéñîñĝ" + "···]";
+  }
+}
+
+/** Door type */
+export function recordsFilterDoorType(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Door type";
+    case "zh-CN":
+      return "门类型";
+    case "en-XA":
+      return "[" + "Đööŕ ţýþé" + "····]";
+  }
+}
+
+/** Any */
+export function recordsFilterAny(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Any";
+    case "zh-CN":
+      return "任意";
+    case "en-XA":
+      return "[" + "Åñý" + "··]";
+  }
+}
+
+/** Clear { $filter } */
+export function recordsFilterClear(
+  args: { filter: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Clear " + formatValue(locale, args.filter);
+    case "zh-CN":
+      return "清除" + formatValue(locale, args.filter);
+    case "en-XA":
+      return "[" + "Çļéåŕ " + formatValue(locale, args.filter) + "···]";
+  }
+}
+
+/** Apply */
+export function recordsFilterApply(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Apply";
+    case "zh-CN":
+      return "应用";
+    case "en-XA":
+      return "[" + "Åþþļý" + "··]";
+  }
+}
+
+/** Reset */
+export function recordsFilterReset(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reset";
+    case "zh-CN":
+      return "重置";
+    case "en-XA":
+      return "[" + "Ŕéšéţ" + "··]";
+  }
+}
+
+/** Pattern */
+export function recordsFilterPattern(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Pattern";
+    case "zh-CN":
+      return "样式";
+    case "en-XA":
+      return "[" + "Þåţţéŕñ" + "···]";
+  }
+}
+
+/** { NUMBER($count) } patterns */
+export function recordsFilterPatternCount(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count) + " patterns";
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 种样式";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + " þåţţéŕñš" + "····]";
+  }
+}
+
+/** Match */
+export function recordsFilterPatternMatch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Match";
+    case "zh-CN":
+      return "匹配方式";
+    case "en-XA":
+      return "[" + "Ṁåţçĥ" + "··]";
+  }
+}
+
+/** Any of these */
+export function recordsFilterMatchAny(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Any of these";
+    case "zh-CN":
+      return "满足任一";
+    case "en-XA":
+      return "[" + "Åñý öƒ ţĥéšé" + "·····]";
+  }
+}
+
+/** All of these */
+export function recordsFilterMatchAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All of these";
+    case "zh-CN":
+      return "全部满足";
+    case "en-XA":
+      return "[" + "Åļļ öƒ ţĥéšé" + "·····]";
+  }
+}
+
+/** Restrictions */
+export function recordsFilterRestrictions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Restrictions";
+    case "zh-CN":
+      return "限制";
+    case "en-XA":
+      return "[" + "Ŕéšţŕîçţîöñš" + "·····]";
+  }
+}
+
+/** Unrestricted only */
+export function recordsFilterUnrestricted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unrestricted only";
+    case "zh-CN":
+      return "仅无限制";
+    case "en-XA":
+      return "[" + "Ûñŕéšţŕîçţéđ öñļý" + "·······]";
+  }
+}
+
+/** { NUMBER($count) } restrictions */
+export function recordsFilterRestrictionCount(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count) + " restrictions";
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 项限制";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + " ŕéšţŕîçţîöñš" + "······]";
+  }
+}
+
+/** Required restrictions */
+export function recordsFilterRequiredRestrictions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Required restrictions";
+    case "zh-CN":
+      return "必需的限制";
+    case "en-XA":
+      return "[" + "Ŕéǫûîŕéđ ŕéšţŕîçţîöñš" + "·········]";
+  }
+}
+
+/** Records need every restriction chosen here. */
+export function recordsFilterRequiredRestrictionsHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Records need every restriction chosen here.";
+    case "zh-CN":
+      return "纪录须满足这里选择的每一项限制。";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđš ñééđ éṽéŕý ŕéšţŕîçţîöñ çĥöšéñ ĥéŕé." + "··················]";
+  }
+}
+
+/** Creator */
+export function recordsFilterCreator(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Creator";
+    case "zh-CN":
+      return "作者";
+    case "en-XA":
+      return "[" + "Çŕéåţöŕ" + "···]";
+  }
+}
+
+/** Records whose current holder credits this creator. */
+export function recordsFilterCreatorHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Records whose current holder credits this creator.";
+    case "zh-CN":
+      return "当前持有作品署名了此作者的纪录。";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđš ŵĥöšé çûŕŕéñţ ĥöļđéŕ çŕéđîţš ţĥîš çŕéåţöŕ." + "····················]";
+  }
+}
+
+/** Unknown creator */
+export function recordsFilterUnknownCreator(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unknown creator";
+    case "zh-CN":
+      return "未知作者";
+    case "en-XA":
+      return "[" + "Ûñķñöŵñ çŕéåţöŕ" + "······]";
+  }
+}
+
+/** { NUMBER($count) } tags */
+export function recordsFilterTagCount(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count) + " tags";
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个标签";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + " ţåĝš" + "··]";
+  }
+}
+
+/** More filters */
+export function recordsFilterMore(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "More filters";
+    case "zh-CN":
+      return "更多筛选";
+    case "en-XA":
+      return "[" + "Ṁöŕé ƒîļţéŕš" + "·····]";
+  }
+}
+
+/** Coming soon. These filters don't change the listing yet. */
+export function recordsFilterComingSoon(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Coming soon. These filters don't change the listing yet.";
+    case "zh-CN":
+      return "即将推出。这些筛选暂时不会改变列表。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çöɱîñĝ šööñ. Ţĥéšé ƒîļţéŕš đöñ'ţ çĥåñĝé ţĥé ļîšţîñĝ ýéţ." +
+        "·······················]"
+      );
+  }
+}
+
+/** Build width */
+export function recordsFilterBuildWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build width";
+    case "zh-CN":
+      return "作品宽度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ŵîđţĥ" + "·····]";
+  }
+}
+
+/** Build height */
+export function recordsFilterBuildHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build height";
+    case "zh-CN":
+      return "作品高度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ĥéîĝĥţ" + "·····]";
+  }
+}
+
+/** Build depth */
+export function recordsFilterBuildDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build depth";
+    case "zh-CN":
+      return "作品深度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ đéþţĥ" + "·····]";
+  }
+}
+
+/** Volume */
+export function recordsFilterVolume(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Volume";
+    case "zh-CN":
+      return "体积";
+    case "en-XA":
+      return "[" + "Ṽöļûɱé" + "···]";
+  }
+}
+
+/** Minimum */
+export function recordsFilterMinimum(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minimum";
+    case "zh-CN":
+      return "最小值";
+    case "en-XA":
+      return "[" + "Ṁîñîɱûɱ" + "···]";
+  }
+}
+
+/** Maximum */
+export function recordsFilterMaximum(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Maximum";
+    case "zh-CN":
+      return "最大值";
+    case "en-XA":
+      return "[" + "Ṁåẋîɱûɱ" + "···]";
+  }
+}
+
+/** Opening time */
+export function recordsFilterOpeningTime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Opening time";
+    case "zh-CN":
+      return "开启时间";
+    case "en-XA":
+      return "[" + "Öþéñîñĝ ţîɱé" + "·····]";
+  }
+}
+
+/** Closing time */
+export function recordsFilterClosingTime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Closing time";
+    case "zh-CN":
+      return "关闭时间";
+    case "en-XA":
+      return "[" + "Çļöšîñĝ ţîɱé" + "·····]";
+  }
+}
+
+/** Extension time */
+export function recordsFilterExtensionTime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Extension time";
+    case "zh-CN":
+      return "伸出时间";
+    case "en-XA":
+      return "[" + "Éẋţéñšîöñ ţîɱé" + "······]";
+  }
+}
+
+/** Retraction time */
+export function recordsFilterRetractionTime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Retraction time";
+    case "zh-CN":
+      return "收回时间";
+    case "en-XA":
+      return "[" + "Ŕéţŕåçţîöñ ţîɱé" + "······]";
+  }
+}
+
+/** ticks */
+export function recordsFilterTicks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "ticks";
+    case "zh-CN":
+      return "刻";
+    case "en-XA":
+      return "[" + "ţîçķš" + "··]";
+  }
+}
+
+/** Show choices */
+export function recordsFilterShowChoices(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Show choices";
+    case "zh-CN":
+      return "显示选项";
+    case "en-XA":
+      return "[" + "Šĥöŵ çĥöîçéš" + "·····]";
+  }
+}
+
+/** Nothing matches */
+export function recordsFilterNoChoices(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Nothing matches";
+    case "zh-CN":
+      return "没有匹配项";
+    case "en-XA":
+      return "[" + "Ñöţĥîñĝ ɱåţçĥéš" + "······]";
+  }
+}
+
+/** Loading… */
+export function recordsFilterLoading(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Loading…";
+    case "zh-CN":
+      return "加载中…";
+    case "en-XA":
+      return "[" + "Ļöåđîñĝ…" + "····]";
+  }
+}
+
+/** Choices could not be loaded. */
+export function recordsFilterError(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choices could not be loaded.";
+    case "zh-CN":
+      return "无法加载选项。";
+    case "en-XA":
+      return "[" + "Çĥöîçéš çöûļđ ñöţ ƀé ļöåđéđ." + "············]";
   }
 }
 

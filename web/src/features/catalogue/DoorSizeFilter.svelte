@@ -4,7 +4,6 @@
   import * as m from "@/locales/messages.gen";
   import { openingShapeLabel } from "@/locales/vocabulary.gen";
   import Text from "@/ui/content/Text.svelte";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import GridRangeField from "@/ui/forms/GridRangeField.svelte";
   import RangeField from "@/ui/forms/RangeField.svelte";
@@ -17,18 +16,17 @@
     DOOR_SIZE_FIELDS,
     doorOpenings,
     doorSizeLabel,
-    isAnyDoorSize,
     OPENING_SHAPES,
     type DoorSize,
   } from "./door-size";
   import { RouteNavigation } from "@/navigation/route";
 
   /**
-   * Narrows a door listing on the current page to openings: the most common sizes one click
-   * away, then a panel with every opening on a width by height grid and fields for ranges,
-   * depth and shape. The picks are links and the panel is a GET form, so it works without
-   * JavaScript; hydrated, dragging across the grid picks a range. Without `counts` there is
-   * nothing to pick from or grid, so only the fields show.
+   * Narrows a door listing on the current page to openings, as the panel of an "Opening"
+   * filter: the most common sizes one click away, then every opening on a width by height grid
+   * and fields for ranges, depth and shape. The picks are links and the panel is a GET form, so
+   * it works without JavaScript; hydrated, dragging across the grid picks a range. Without
+   * `counts` there is nothing to pick from or grid, so only the fields show.
    */
   type Props = {
     url: URL;
@@ -46,17 +44,13 @@
 
   const openings = $derived(doorOpenings(counts));
   const common = $derived(commonDoorSizes(openings));
-  const isCommon = $derived(isAnyDoorSize(size) || common.some((choice) => isEqual(choice, size)));
-  const picks = $derived([
-    { label: m.doorSizeAny(), href: href(ANY_DOOR_SIZE), current: isAnyDoorSize(size) },
-    ...common.map((choice) => ({
+  const picks = $derived(
+    common.map((choice) => ({
       label: doorSizeLabel(choice),
       href: href(choice),
       current: isEqual(choice, size),
     })),
-    // Any other size still shows as the current one.
-    ...(isCommon ? [] : [{ label: doorSizeLabel(size), href: href(size), current: true }]),
-  ]);
+  );
 
   const text = (bound: number | null) => (bound === null ? "" : String(bound));
   // Seeded from the URL; the grid writes the bounds it picks before submitting the form.
@@ -103,74 +97,72 @@
   />
 {/snippet}
 
-<Layout pattern="stack" gap="sm">
+<Layout pattern="stack" gap="md">
   {#if picks.length > 1}
-    <SegmentedControl label={m.doorSizeLabel()} items={picks} />
+    <SegmentedControl label={m.doorSizeCommon()} items={picks} />
   {/if}
-  <Disclosure summary={m.doorSizeMore()} open={!isCommon}>
-    <FilterPanel
-      action={form.action}
-      hidden={form.hidden}
-      resetHref={form.resetHref}
-      title={m.doorSizeAll()}
-      applyLabel={m.doorSizeApply()}
-      resetLabel={m.doorSizeReset()}
-    >
-      <Text size="sm" tone="muted">{m.doorSizeOpenEnded()}</Text>
+  <FilterPanel
+    action={form.action}
+    hidden={form.hidden}
+    resetHref={form.resetHref}
+    title={m.doorSizeAll()}
+    applyLabel={m.doorSizeApply()}
+    resetLabel={m.doorSizeReset()}
+  >
+    <Text size="sm" tone="muted">{m.doorSizeOpenEnded()}</Text>
 
-      {#if cells.length > 0}
-        <GridRangeField
-          label={m.doorSizeGrid()}
-          bind:x={fields.width}
-          bind:y={fields.height}
-          {cells}
-          href={(x, y) =>
-            href({
-              ...ANY_DOOR_SIZE,
-              min_width: x.min,
-              max_width: x.max,
-              min_height: y.min,
-              max_height: y.max,
-            })}
-          separator={m.doorSizeTo()}
-          unit={m.doorSizeBlocks()}
-          diagonal
-          labels={{
-            overflow: (min) => m.doorSizeAtLeast({ min }),
-            cell: (x, y, count) => m.doorSizeCell({ width: x, height: y, count }),
-            selection: (x, y, count) =>
-              m.doorSizeSelection({
-                size: doorSizeLabel({
-                  ...ANY_DOOR_SIZE,
-                  min_width: x.min,
-                  max_width: x.max,
-                  min_height: y.min,
-                  max_height: y.max,
-                }),
-                count,
+    {#if cells.length > 0}
+      <GridRangeField
+        label={m.doorSizeGrid()}
+        bind:x={fields.width}
+        bind:y={fields.height}
+        {cells}
+        href={(x, y) =>
+          href({
+            ...ANY_DOOR_SIZE,
+            min_width: x.min,
+            max_width: x.max,
+            min_height: y.min,
+            max_height: y.max,
+          })}
+        separator={m.doorSizeTo()}
+        unit={m.doorSizeBlocks()}
+        diagonal
+        labels={{
+          overflow: (min) => m.doorSizeAtLeast({ min }),
+          cell: (x, y, count) => m.doorSizeCell({ width: x, height: y, count }),
+          selection: (x, y, count) =>
+            m.doorSizeSelection({
+              size: doorSizeLabel({
+                ...ANY_DOOR_SIZE,
+                min_width: x.min,
+                max_width: x.max,
+                min_height: y.min,
+                max_height: y.max,
               }),
-            gesture: m.doorSizeGesture(),
-          }}
-        >
-          {@render depthAndShape()}
-        </GridRangeField>
-      {:else}
-        <RangeField
-          label={fields.width.label}
-          separator={m.doorSizeTo()}
-          unit={m.doorSizeBlocks()}
-          bind:min={fields.width.min}
-          bind:max={fields.width.max}
-        />
-        <RangeField
-          label={fields.height.label}
-          separator={m.doorSizeTo()}
-          unit={m.doorSizeBlocks()}
-          bind:min={fields.height.min}
-          bind:max={fields.height.max}
-        />
+              count,
+            }),
+          gesture: m.doorSizeGesture(),
+        }}
+      >
         {@render depthAndShape()}
-      {/if}
-    </FilterPanel>
-  </Disclosure>
+      </GridRangeField>
+    {:else}
+      <RangeField
+        label={fields.width.label}
+        separator={m.doorSizeTo()}
+        unit={m.doorSizeBlocks()}
+        bind:min={fields.width.min}
+        bind:max={fields.width.max}
+      />
+      <RangeField
+        label={fields.height.label}
+        separator={m.doorSizeTo()}
+        unit={m.doorSizeBlocks()}
+        bind:min={fields.height.min}
+        bind:max={fields.height.max}
+      />
+      {@render depthAndShape()}
+    {/if}
+  </FilterPanel>
 </Layout>

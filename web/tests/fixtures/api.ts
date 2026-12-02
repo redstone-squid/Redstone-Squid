@@ -393,8 +393,7 @@ function showcasePage(url: URL): RecordCategoryPage {
     (tags.size === 3 || (tags.size === 4 && tags.has("no-observers")));
   const items =
     url.searchParams.get("door_orientation") === "Door" && matchesTags ? [category] : [];
-  const choices = { kinds: {}, criteria: {}, door_sizes: [], tags: [] };
-  return { items, total: items.length, next: null, prev: null, choices };
+  return { items, total: items.length, next: null, prev: null, choices: noChoices };
 }
 
 /** Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state. */
@@ -407,7 +406,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
       total: 0,
       next: null,
       prev: null,
-      choices: { kinds: {}, criteria: {}, door_sizes: [], tags: [] },
+      choices: noChoices,
     };
   const kind = url.searchParams.get("build_kind");
   const [door, extender] = records;
@@ -471,10 +470,39 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
               { width: 9, height: 9, depth: 1, categories: 1 },
             ]
           : [],
-      tags: items.length > 0 ? [{ slug: "flush", name: "Flush", categories: 1 }] : [],
+      door_orientations: kind === "door" ? { Door: 1, Trapdoor: 1 } : {},
+      tags:
+        items.length > 0
+          ? [
+              { slug: "regular", name: "Regular", categories: 1, role: "pattern" as const },
+              { slug: "funnel", name: "Funnel", categories: 1, role: "pattern" as const },
+              { slug: "flush", name: "Flush", categories: 1, role: "restriction" as const },
+              { slug: "zero-tick", name: "Zero tick", categories: 1, role: "showcase" as const },
+            ].map((tag) => ({
+              ...tag,
+              restriction_type: tag.role === "restriction" ? ("wiring-placement" as const) : null,
+            }))
+          : [],
+      creators:
+        items.length > 0
+          ? [
+              { id: 1, name: "Alice", categories: 1 },
+              { id: 2, name: "Bob", categories: 1 },
+            ]
+          : [],
     },
   };
 }
+
+/** What an empty listing could be narrowed to. */
+const noChoices = {
+  kinds: {},
+  criteria: {},
+  door_sizes: [],
+  door_orientations: {},
+  tags: [],
+  creators: [],
+};
 
 /**
  * Series hold the category listing's records of the requested criterion. Doors have no smallest

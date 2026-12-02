@@ -49,8 +49,14 @@ describe("records page", () => {
       view: "series",
       criteria: ["smallest"],
       size: ANY_DOOR_SIZE,
+      doorType: null,
       sort: "catalogue",
+      patterns: [],
+      patternMatch: "any",
+      unrestricted: false,
+      restrictions: [],
       tags: ["flush"],
+      creator: null,
     });
   });
 
@@ -223,7 +229,17 @@ describe("records page", () => {
         { width: 3, height: 3, depth: 1, categories: 2 },
         { width: 30, height: 5, depth: 1, categories: 1 },
       ],
-      tags: [{ slug: "flush", name: "Flush", categories: 2 }],
+      door_orientations: { Door: 2 },
+      tags: [
+        {
+          slug: "flush",
+          name: "Flush",
+          categories: 2,
+          role: "restriction",
+          restriction_type: "wiring-placement",
+        },
+      ],
+      creators: [],
     },
   });
 
@@ -244,9 +260,6 @@ describe("records page", () => {
         hidden: true,
       }),
     ).toHaveAttribute("href", `/records/java?${threeByThree}&tag=flush&scope=up_to_date`);
-    expect(
-      screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }) }),
-    ).toHaveAttribute("href", `/records/java?${threeByThree}`);
     expect(screen.getByText(m.recordsNoMatch())).toBeVisible();
     expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
       "href",
@@ -304,7 +317,7 @@ describe("records page", () => {
     expect(within(recent).getByText(m.recordsChangeReplacing())).toBeVisible();
   });
 
-  it("shows a size outside the common picks as current and opens the panel on it", () => {
+  it("keeps a size outside the common picks in the panel's fields", () => {
     const url = new URL(
       "https://catalogue.invalid/records/java?min_width=4&shape=square&tag=flush&page=3",
     );
@@ -314,12 +327,7 @@ describe("records page", () => {
       counts: listing([]).choices.door_sizes,
     });
 
-    const picks = screen.getByRole("navigation", { name: m.doorSizeLabel() });
-    const label = doorSizeLabel({ ...ANY_DOOR_SIZE, min_width: 4, shape: "square" });
-    expect(within(picks).getByRole("link", { name: label })).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
+    const picks = screen.getByRole("navigation", { name: m.doorSizeCommon() });
     expect(within(picks).getByRole("link", { name: "3×3" })).toHaveAttribute(
       "href",
       "/records/java?min_width=3&tag=flush&max_width=3&min_height=3&max_height=3",
@@ -403,7 +411,17 @@ describe("records page", () => {
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: { ...listing([]), choices: { kinds: {}, criteria: {}, door_sizes: [], tags: [] } },
+      listing: {
+        ...listing([]),
+        choices: {
+          kinds: {},
+          criteria: {},
+          door_sizes: [],
+          door_orientations: {},
+          tags: [],
+          creators: [],
+        },
+      },
       pagination: {},
     });
 

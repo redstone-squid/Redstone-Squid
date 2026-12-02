@@ -10,6 +10,9 @@ import { expect, test } from "@tests/support/test";
 // Fixture records from tests/fixtures/api.ts.
 const fastestDoor = "Fastest Smallest 5×5 seamless door";
 
+/** The door opening filter's pill, whatever size it shows. */
+const opening = new RegExp(`^${m.recordsFilterOpening("en")}`);
+
 test("shows a record's classification and holders", async ({ page }) => {
   await page.goto("/records/java/11-fastest-smallest-observerless-5-5-seamless-door-directional");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(fastestDoor);
@@ -155,12 +158,19 @@ test("answers 404 past the last page and links back to it", async ({ request }) 
 
 test("narrows records by kind, door size and version scope through links", async ({ page }) => {
   await page.goto("/zh-cn/records/java");
+  await page
+    .getByRole("button", { name: new RegExp(`^${m.recordsFilterOpening("zh-CN")}`) })
+    .click();
   await page.getByRole("link", { name: "9×9", exact: true }).click();
   await expect(page).toHaveURL(
     "/zh-cn/records/java?min_width=9&max_width=9&min_height=9&max_height=9",
   );
   await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
-  await page.getByRole("link", { name: m.recordsClearFilters("zh-CN") }).click();
+  // The filter row and the empty state both offer it.
+  await page
+    .getByRole("link", { name: m.recordsClearFilters("zh-CN") })
+    .first()
+    .click();
   await expect(page).toHaveURL("/zh-cn/records/java");
 
   await page.getByRole("link", { name: new RegExp(buildKindLabel("extender", "zh-CN")) }).click();
@@ -186,12 +196,13 @@ test("opens a server alias or a fixed release from the versions menu", async ({ 
 
 test("narrows doors to a custom size range through the size panel", async ({ page }) => {
   const hydration = Promise.withResolvers<undefined>();
-  await page.route("**/DoorSizeFilter.*.js", async (route) => {
+  await page.route("**/RecordFilters.*.js", async (route) => {
     await hydration.promise;
     await route.continue();
   });
   await page.goto("/records/java?tag=flush", { waitUntil: "commit" });
-  const sizes = page.getByText(m.doorSizeMore("en"));
+  // The pill's panel is a native popover, so it opens before the filters hydrate.
+  const sizes = page.getByRole("button", { name: opening });
   await sizes.click();
   hydration.resolve(undefined);
   await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
@@ -203,23 +214,23 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   // The blank bounds are dropped from the submitted address.
   await expect(page).toHaveURL("/records/java?tag=flush&min_width=6&shape=square");
   await expect(page.getByText(m.recordsNoMatch("en"))).toBeVisible();
-  const picks = page.getByRole("navigation", { name: m.doorSizeLabel("en") });
-  await expect(picks.locator("[aria-current=true]")).toHaveText(
-    m.doorSizeWithShape(
-      {
-        size: m.doorSizeArea({ width: "6+", height: m.doorSizeAnyAxis("en") }, "en"),
-        shape: openingShapeLabel("square", "en"),
-      },
-      "en",
-    ),
+  const size = m.doorSizeWithShape(
+    {
+      size: m.doorSizeArea({ width: "6+", height: m.doorSizeAnyAxis("en") }, "en"),
+      shape: openingShapeLabel("square", "en"),
+    },
+    "en",
   );
+  await expect(
+    page.getByRole("button", { name: `${m.recordsFilterOpening("en")} ${size}` }),
+  ).toBeVisible();
   await expect(page).toPassAxe();
 });
 
 test("picks a door size by tapping the grid", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Touch grids select one cell and leave dragging to page scrolling.");
   await page.goto("/records/java");
-  await page.getByText(m.doorSizeMore("en")).click();
+  await page.getByRole("button", { name: opening }).click();
   await page
     .getByRole("link", {
       name: m.doorSizeCell({ width: "5", height: "5", count: 1 }, "en"),
@@ -232,7 +243,7 @@ test("picks a range of door sizes by dragging across the grid", async ({ page, i
   test.skip(isMobile, "Touch dragging scrolls the page.");
   await page.goto("/records/java");
   // The size filter hydrates when the browser is idle; until then a drag follows a link.
-  const sizes = page.getByText(m.doorSizeMore("en"));
+  const sizes = page.getByRole("button", { name: opening });
   await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
   await sizes.click();
   const cell = (size: number) =>
@@ -252,21 +263,30 @@ test("picks a range of door sizes by dragging across the grid", async ({ page, i
   await expect(page).toHaveURL("/records/java?min_width=5&max_width=9&min_height=5&max_height=9");
 });
 
-test("narrows records to a tag picked from the tag filter", async ({ page }) => {
+test("narrows records to any of the patterns picked in the pattern filter", async ({ page }) => {
   await page.goto("/records/java");
-  await page.getByText(m.recordsTagsFilter("en")).click();
-  const panel = page.getByRole("form", { name: m.recordsTagsTitle("en") });
-  await panel.getByRole("combobox", { name: m.recordsTags("en") }).pressSequentially("Flu");
-  await page
-    .getByRole("option", { name: m.recordsTagChoice({ name: "Flush", count: 1 }, "en") })
-    .click();
+  const patterns = page.getByRole("button", {
+    name: new RegExp(`^${m.recordsFilterPattern("en")}`),
+  });
+  // Until the filters hydrate, the pattern picker is a native multiple select.
+  await expect(page.locator("astro-island[ssr]").filter({ has: patterns })).toHaveCount(0);
+  await patterns.click();
+  const panel = page.getByRole("form", { name: m.recordsFilterPattern("en") });
+  await panel
+    .getByRole("combobox", { name: m.recordsFilterPattern("en") })
+    .pressSequentially("Fun");
+  await page.getByRole("option", { name: /^Funnel/ }).click();
   // A multiple combobox stays open for more picks.
   await page.keyboard.press("Escape");
-  await panel.getByRole("button", { name: m.recordsTagsApply("en") }).click();
+  await panel.getByRole("button", { name: m.recordsFilterApply("en") }).click();
 
-  await expect(page).toHaveURL("/records/java?tag=flush");
-  // The chosen tag shows by name, and removing it lists every category again.
-  await page.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }, "en") }).click();
+  await expect(page).toHaveURL("/records/java?pattern=funnel");
+  // The pill names the pattern, and its clear link lists every category again.
+  await page
+    .getByRole("link", {
+      name: m.recordsFilterClear({ filter: m.recordsFilterPattern("en") }, "en"),
+    })
+    .click();
   await expect(page).toHaveURL("/records/java");
 });
 

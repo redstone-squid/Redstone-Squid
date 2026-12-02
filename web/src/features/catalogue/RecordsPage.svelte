@@ -19,7 +19,6 @@
     versionScopeLabel,
   } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
-  import Chip from "@/ui/feedback/Chip.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
@@ -31,12 +30,14 @@
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordSeriesList from "./RecordSeriesList.svelte";
   import { editionLabel } from "./presentation";
-  import { ANY_DOOR_SIZE, isAnyDoorSize } from "./door-size";
+  import { ANY_DOOR_SIZE } from "./door-size";
   import {
     BUILD_KINDS,
     CRITERION_COLUMNS,
     EDITIONS,
     editionPath,
+    hasFilters,
+    NO_FILTERS,
     RECORD_VIEWS,
     recordsRoute,
     type RecordsState,
@@ -47,7 +48,7 @@
    * The records page: who holds each record, as series of one criterion's records by size, or
    * as a grid of categories with any criteria side by side. Kind tabs, the version scope, view,
    * filters, criteria and sort are links or GET forms, so every view has its own URL. The page
-   * passes the size and tag filters as `filters`, so only they hydrate.
+   * passes the filters as `filters`, so only they hydrate.
    *
    * `listing.view` must match `state.view`; it says which listing the page loaded.
    */
@@ -93,7 +94,7 @@
   const kinds = $derived(
     BUILD_KINDS.map((kind) => ({
       label: buildKindLabel(kind),
-      href: go({ kind: kind === "door" ? null : kind, ...ANY_DOOR_SIZE }),
+      href: go({ kind: kind === "door" ? null : kind, ...ANY_DOOR_SIZE, door_type: null }),
       current: kind === state.kind,
       count: m.recordsCount({ count: listing.choices.kinds[kind] ?? 0 }),
     })),
@@ -193,12 +194,8 @@
       (criterion) => state.criteria.length === 0 || state.criteria.includes(criterion),
     ),
   );
-  // Chosen tags by name; a tag no listed category carries keeps its slug.
-  const tagNames = $derived(new Map(listing.choices.tags.map((tag) => [tag.slug, tag.name])));
   const filtered = $derived(
-    !isAnyDoorSize(state.size) ||
-      state.tags.length > 0 ||
-      (state.view === "grid" && state.criteria.length > 0),
+    hasFilters(state) || (state.view === "grid" && state.criteria.length > 0),
   );
   const menu = $derived(state.view === "series" ? criterionMenu : criteriaMenu);
 </script>
@@ -225,17 +222,6 @@
       {/if}
     </Layout>
     {@render filters?.()}
-    {#if state.tags.length > 0}
-      <Layout pattern="cluster" gap="xs">
-        {#each state.tags as tag (tag)}
-          <Chip
-            removeLabel={m.recordsRemoveTag({ tag: tagNames.get(tag) ?? tag })}
-            removeHref={go({ tag: state.tags.filter((other) => other !== tag) })}
-            >{tagNames.get(tag) ?? tag}</Chip
-          >
-        {/each}
-      </Layout>
-    {/if}
     {#if listing.items.length > 0}
       <ResultsToolbar
         count={listing.view === "series"
@@ -284,9 +270,7 @@
       <EmptyState icon={Trophy} title={m.recordsNoMatch()}>
         {#snippet actions()}
           {#if filtered}
-            <Button href={go({ ...ANY_DOOR_SIZE, tag: null, criterion: null })}
-              >{m.recordsClearFilters()}</Button
-            >
+            <Button href={go({ ...NO_FILTERS, criterion: null })}>{m.recordsClearFilters()}</Button>
           {/if}
         {/snippet}
       </EmptyState>

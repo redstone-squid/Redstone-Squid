@@ -1909,9 +1909,11 @@ export const recordsGet = <ThrowOnError extends boolean = false>(options: Option
  *
  * List current record results with their visible holders.
  *
- * Every tag_id and tag_slug must be one of the record's types or restrictions; with exact_tags,
- * the record must also have no others. Door opening bounds, shape and orientation keep only
- * door records.
+ * Every tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase
+ * tag on a current holder's build; with exact_tags, the record must also have no other pattern or
+ * restriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted
+ * those without restrictions, and creator_name_id those whose current holders credit every name.
+ * Door opening bounds, shape and orientation keep only door records.
  * Retired records are not listed; search finds them with `record_state:retired`.
  * Door evidence is left out, so it is always null here; read it from the record.
  */
@@ -1923,8 +1925,8 @@ export const recordsList = <ThrowOnError extends boolean = false>(options?: Opti
  * List record categories with their current records in one release or across all releases, one per criterion.
  *
  * Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
- * filters, `choices.criteria` the criterion filter, and `choices.door_sizes` the door opening
- * filter, so a client can offer the alternatives.
+ * filters, and every other count ignores its own filter, so a client can offer the alternatives.
+ * Tag counts keep the tag filters, which stack, but pattern counts ignore any_pattern_slug.
  */
 export const recordsCategories = <ThrowOnError extends boolean = false>(options?: Options<RecordsCategoriesData, ThrowOnError>): RequestResult<RecordsCategoriesResponses, RecordsCategoriesErrors, ThrowOnError> => (options?.client ?? client).get<RecordsCategoriesResponses, RecordsCategoriesErrors, ThrowOnError>({ url: '/v1/records/categories', ...options });
 
