@@ -293,3 +293,18 @@ test("opens a build with one tap on its holder thumbnail", async ({ page, hasTou
   await thumbnail.tap();
   await expect(page).toHaveURL(/\/builds\/1$/);
 });
+
+test("browses a published winning region from the default door catalogue", async ({ page }) => {
+  await page.goto("/records");
+  await page.getByRole("link", { name: m.recordsAcrossOpenings("en") }).click();
+  await expect(page.getByRole("heading", { name: m.recordsAcrossOpenings("en") })).toBeVisible();
+  await expect(page.getByText("Door (Expandable; Not Locational)", { exact: true })).toBeVisible();
+  await page.getByText(m.recordsRegionCount({ count: 1 }, "en"), { exact: true }).click();
+  await expect(page.getByText("(3+2n) × 4 × 1", { exact: true })).toBeVisible();
+  await expect(page.getByText(m.recordsRegionUnbounded({ variable: "n" }, "en"))).toBeVisible();
+  await expect(page.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt" })).toHaveAttribute(
+    "href",
+    "/builds/1",
+  );
+  await expect(page).toPassAxe();
+});

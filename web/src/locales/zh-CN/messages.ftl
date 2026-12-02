@@ -1416,3 +1416,16 @@ creator-builds-filters = 作品筛选
 creator-name-filter = 署名为 { $name }
 creator-name-filter-remove = 取消按 { $name } 筛选
 creator-name-filter-clear = 显示全部作品
+
+records-across-openings = 跨开口尺寸
+records-regions-empty = 尚未发布开口范围纪录。
+records-region-all-time = { $edition } · 历史纪录
+records-region-count = { NUMBER($count) } 个开口范围
+records-region-unbounded = { $variable } ≥ 0
+records-region-bounded = 0 ≤ { $variable } ≤ { NUMBER($maximum) }
+records-region-conditions = 条件：{ $conditions }
+records-region-except = 排除 { $opening } { $bounds }
+records-region-no-holder = 无公开纪录保持者
+records-region-previous = 显示上次发布的范围。最新比较未能完成。
+records-region-unavailable = 未能验证此类别的开口范围。
+build-opening-formulas = 开口公式

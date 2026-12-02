@@ -1,0 +1,44 @@
+---
+import DoorRegions from "@/features/catalogue/DoorRegions.svelte";
+import { recordsListDoorRegions } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { pageLinks, readPageAddress } from "@/server/pagination";
+import Link from "@/ui/content/Link.svelte";
+import Text from "@/ui/content/Text.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const address = readPageAddress(Astro.url.searchParams);
+const listing = await load(recordsListDoorRegions({ client: Astro.locals.api, query: address }));
+const { last, ...pagination } = pageLinks(Astro.url, address, listing);
+const pastEnd = listing.items.length === 0 && last !== null;
+if (pastEnd) Astro.response.status = 404;
+---
+
+<CatalogueLayout
+  title={m.recordsAcrossOpenings()}
+  canonicalPath="/records/regions"
+  noindex={address.offset > 0}
+>
+  <Layout pattern="stack" gap="md">
+    <PageHeader title={m.recordsAcrossOpenings()} />
+    <Link href={localizePath("/records")}>{m.navRecords()}</Link>
+    {listing.items.length > 0 ? (
+      <>
+        <DoorRegions {listing} />
+        <Pagination
+          {...pagination}
+          labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+        />
+      </>
+    ) : pastEnd ? (
+      <Link href={last.href}>{m.recordsLastPage({ last: last.page })}</Link>
+    ) : (
+      <Text>{m.recordsRegionsEmpty()}</Text>
+    )}
+  </Layout>
+</CatalogueLayout>

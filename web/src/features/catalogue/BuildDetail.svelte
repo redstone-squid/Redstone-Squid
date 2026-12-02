@@ -244,7 +244,9 @@
     <Layout pattern="stack" gap="lg">
       <StatGroup layout="inline" items={headline} />
       {#each branches as branch, index (index)}
-        {#if branch.build_dimensions != null || branch.volume != null}
+        {@const axes = [branch.opening_width, branch.opening_height, branch.opening_depth]}
+        {@const hasOpening = axes.some((axis) => axis != null)}
+        {#if hasOpening || branch.build_dimensions != null || branch.volume != null}
           <Layout pattern="stack" gap="xs">
             {#if branch.label != null || branches.length > 1}
               <Text weight="semibold"
@@ -255,6 +257,20 @@
             <StatGroup
               layout="inline"
               items={[
+                ...(hasOpening
+                  ? [
+                      {
+                        label: m.buildOpeningFormulas(),
+                        value: axes
+                          .slice(
+                            0,
+                            branch.opening_depth == null || branch.opening_depth === "1" ? 2 : 3,
+                          )
+                          .map((axis) => axis ?? "?")
+                          .join(" × "),
+                      },
+                    ]
+                  : []),
                 ...(branch.build_dimensions
                   ? [{ label: m.buildDimensions(), value: buildSize(branch.build_dimensions) }]
                   : []),
@@ -266,11 +282,14 @@
           </Layout>
         {/if}
       {/each}
-      {#if branches.some((branch) => branch.build_dimensions != null || branch.volume != null)}
-        {#each parameterization?.parameters ?? [] as parameter (parameter.name)}
-          {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
-        {/each}
+      {#if parameterization?.raw_description != null && !branches.some((branch) => branch.opening_width != null || branch.opening_height != null || branch.opening_depth != null)}
+        <DescriptionList
+          items={[{ term: m.buildOpeningFormulas(), value: parameterization.raw_description }]}
+        />
       {/if}
+      {#each parameterization?.parameters ?? [] as parameter (parameter.name)}
+        {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
+      {/each}
       {#if build.description}<Text>{build.description}</Text>{/if}
       {#if build.tags.length > 0}
         <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildTags()}>

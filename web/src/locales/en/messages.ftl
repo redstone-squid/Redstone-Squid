@@ -1483,3 +1483,19 @@ creator-builds-filters = Build filters
 creator-name-filter = Credited as { $name }
 creator-name-filter-remove = Stop filtering by { $name }
 creator-name-filter-clear = Show all builds
+
+records-across-openings = Across opening sizes
+records-regions-empty = No opening regions have been published yet.
+records-region-all-time = { $edition } · All time
+records-region-count = { $count ->
+    [one] One opening region
+   *[other] { NUMBER($count) } opening regions
+  }
+records-region-unbounded = { $variable } ≥ 0
+records-region-bounded = 0 ≤ { $variable } ≤ { NUMBER($maximum) }
+records-region-conditions = When { $conditions }
+records-region-except = Except { $opening } { $bounds }
+records-region-no-holder = No public holder
+records-region-previous = Showing the last published regions. The latest comparison could not be completed.
+records-region-unavailable = No regions could be verified for this competition.
+build-opening-formulas = Opening formula

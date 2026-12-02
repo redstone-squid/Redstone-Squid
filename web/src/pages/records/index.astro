@@ -3,6 +3,7 @@ import { doorSizeQuery } from "@/features/catalogue/door-size";
 import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
 import TagFilter from "@/features/catalogue/TagFilter.svelte";
 import Disclosure from "@/ui/data/Disclosure.svelte";
+import Link from "@/ui/content/Link.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
@@ -53,6 +54,9 @@ if (pastEnd) Astro.response.status = 404;
     lastPage={pastEnd ? last : null}
   >
     <Layout slot="filters" pattern="stack" gap="sm">
+      {state.kind === "door" && (
+        <Link href={localizePath("/records/regions")}>{m.recordsAcrossOpenings()}</Link>
+      )}
       {state.kind === "door" && listing.choices.door_sizes.length > 0 && (
         <DoorSizeFilter
           client:idle

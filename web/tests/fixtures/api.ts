@@ -15,6 +15,7 @@ import type {
   RecordView,
   PublicRecordSummary,
   RecordCategoryPage,
+  DoorRegionPage,
   RecordHolderChange,
   BrowserProvider,
   PrivacyNoticeDetail,
@@ -265,6 +266,51 @@ const expandableRecord: RecordView = {
     },
   ],
 };
+
+const regionAttempt = {
+  run_id: 7,
+  rules_revision_id: 1,
+  input_generation: 1,
+  version_id: null,
+  captured_at: frozenDate,
+  checked_at: frozenDate,
+  snapshot_digest: null,
+  retired: false,
+  result: {
+    status: "exact",
+    regions: [
+      {
+        domain: { origin: [3, 4, 1], steps: [{ delta: [2, 0, 0], last: null }] },
+        resolution: { holder_ids: [1] },
+        configurations: [[1, 0]],
+      },
+    ],
+  },
+} satisfies DoorRegionPage["items"][number]["latest"];
+
+const doorRegions = {
+  items: [
+    {
+      category_name: fixtureName("Door", "Expandable; Not Locational"),
+      query: { edition: "Java", orientation: "Door", restriction_ids: [3, 4] },
+      latest: regionAttempt,
+      published: regionAttempt,
+      last_checked_at: frozenDate,
+    },
+  ],
+  holders: [
+    {
+      build_id: builds[0].id,
+      catalogue_name: builds[0].catalogue_name,
+      author_name: builds[0].author_name,
+      creators: builds[0].creators,
+      preview: builds[0].preview,
+    },
+  ],
+  next: null,
+  prev: null,
+  total: 1,
+} satisfies DoorRegionPage;
 
 function json(body: unknown, status = 200, contentType = "application/json"): Response {
   return Response.json(body, {
@@ -901,6 +947,7 @@ async function routeRequest(request: Request): Promise<Response> {
     return problem(request, 404, "not_found");
 
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
+  if (url.pathname === "/v1/records/regions/door") return json(doorRegions);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
   if (url.pathname === "/v1/records/versions")
     return json([

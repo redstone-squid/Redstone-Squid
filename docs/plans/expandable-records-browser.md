@@ -18,14 +18,12 @@ links working.
 
 ## 2. Browse published winning ranges
 
-Use the published regions from `GET /v1/records/competitions/door`. Start with
-smallest doors at a fixed height and depth. Show the holder and the widths
-where it wins, including ties, gaps, and steps between eligible widths. Link
-each selected width to the exact lookup for the same competition. Link back
-from the lookup to a published range when it covers that opening.
+The Doors catalogue links to **Across opening sizes**, which lists published
+competitions, opening formulas, bounds and holders from
+`GET /v1/records/regions/door`.
 
-Remove category totals from the build-kind tabs. Keep the filtered result count
-beside pagination.
+Once exact lookup is available on the web, link each selected opening to the
+lookup for the same competition. Link back when a published range covers it.
 
 ## Discover all competitions at an opening
 
