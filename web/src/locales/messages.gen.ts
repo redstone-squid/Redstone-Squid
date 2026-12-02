@@ -8478,6 +8478,156 @@ export function recordCriteria(locale: Locale = getLocale()): string {
   }
 }
 
+/** { $fact } by volume */
+export function recordFrontierChart(
+  args: { fact: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.fact) + " by volume";
+    case "zh-CN":
+      return "按体积的" + formatValue(locale, args.fact);
+    case "en-XA":
+      return "[" + formatValue(locale, args.fact) + " ƀý ṽöļûɱé" + "····]";
+  }
+}
+
+/** The fastest build at each size. Moving right trades size for speed. */
+export function recordFrontierChartDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The fastest build at each size. Moving right trades size for speed.";
+    case "zh-CN":
+      return "每种体积下最快的作品。越往右，用体积换速度。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé ƒåšţéšţ ƀûîļđ åţ éåçĥ šîžé. Ṁöṽîñĝ ŕîĝĥţ ţŕåđéš šîžé ƒöŕ šþééđ." +
+        "···························]"
+      );
+  }
+}
+
+/** Volume (blocks) */
+export function recordFrontierVolumeAxis(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Volume (blocks)";
+    case "zh-CN":
+      return "体积（方块）";
+    case "en-XA":
+      return "[" + "Ṽöļûɱé (ƀļöçķš)" + "······]";
+  }
+}
+
+/** Unknown volume */
+export function recordFrontierUnknownVolume(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unknown volume";
+    case "zh-CN":
+      return "体积未知";
+    case "en-XA":
+      return "[" + "Ûñķñöŵñ ṽöļûɱé" + "······]";
+  }
+}
+
+/** Faster */
+export function recordFrontierImproved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Faster";
+    case "zh-CN":
+      return "更快";
+    case "en-XA":
+      return "[" + "Ƒåšţéŕ" + "···]";
+  }
+}
+
+/** Same speed, better on a later timing */
+export function recordFrontierTiebreak(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Same speed, better on a later timing";
+    case "zh-CN":
+      return "速度相同，后续计时更快";
+    case "en-XA":
+      return "[" + "Šåɱé šþééđ, ƀéţţéŕ öñ å ļåţéŕ ţîɱîñĝ" + "···············]";
+  }
+}
+
+/** { $fact } { $amount } faster */
+export function recordFrontierSaved(
+  args: { amount: string | number; fact: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.fact) + " " + formatValue(locale, args.amount) + " faster";
+    case "zh-CN":
+      return formatValue(locale, args.fact) + "快 " + formatValue(locale, args.amount);
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.fact) +
+        " " +
+        formatValue(locale, args.amount) +
+        " ƒåšţéŕ" +
+        "····]"
+      );
+  }
+}
+
+/** { $fact } measured */
+export function recordFrontierMeasured(
+  args: { fact: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.fact) + " measured";
+    case "zh-CN":
+      return formatValue(locale, args.fact) + "已测得";
+    case "en-XA":
+      return "[" + formatValue(locale, args.fact) + " ɱéåšûŕéđ" + "····]";
+  }
+}
+
+/** { $count -> [one] Record holder *[other] Record holders } */
+export function recordFrontierHolders(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(locale, args.count, { one: "Record holder", other: "Record holders" }, "other");
+    case "zh-CN":
+      return select(locale, args.count, { other: "纪录保持者" }, "other");
+    case "en-XA":
+      return (
+        "[" +
+        select(locale, args.count, { one: "Ŕéçöŕđ ĥöļđéŕ", other: "Ŕéçöŕđ ĥöļđéŕš" }, "other") +
+        "······]"
+      );
+  }
+}
+
+/** { $count } more */
+export function recordFrontierMoreHolders(
+  args: { count: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.count) + " more";
+    case "zh-CN":
+      return "另外 " + formatValue(locale, args.count) + " 个";
+    case "en-XA":
+      return "[" + formatValue(locale, args.count) + " ɱöŕé" + "··]";
+  }
+}
+
 /** Add { $fields } to see every record. */
 export function submissionRecordsMissingFields(
   args: { fields: string | number },

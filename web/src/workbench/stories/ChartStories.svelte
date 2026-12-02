@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { durationText } from "@/locales/durations";
   import * as m from "@/locales/messages-chart.gen";
+  import { recordFactLabel } from "@/locales/vocabulary.gen";
   import Chart from "@/ui/chart/Chart.svelte";
   import DistributionBar from "@/ui/chart/DistributionBar.svelte";
+  import FrontierChart from "@/ui/chart/FrontierChart.svelte";
   import RangeChart from "@/ui/chart/RangeChart.svelte";
   import SeriesChart from "@/ui/chart/SeriesChart.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -34,6 +37,31 @@
     m.storySat(),
     m.storySun(),
   ];
+  const opening = recordFactLabel("opening");
+  // Lower is better on both axes. The ends have an unknown time and an unknown size.
+  const frontier = (
+    [
+      [96, null],
+      [120, 22],
+      [
+        150,
+        22,
+        m.recordFrontierSaved({ fact: recordFactLabel("closing"), amount: durationText(4) }),
+      ],
+      [240, 14],
+      [null, 9],
+    ] as const
+  ).map(([volume, ticks, tiebreak]) => ({
+    id: String(volume),
+    x: volume,
+    y: ticks,
+    tiebreak,
+    label: volume === null ? m.recordFrontierUnknownVolume() : m.buildBlocks({ count: volume }),
+    details: [
+      { label: opening, value: ticks === null ? m.buildTimingUnknown() : durationText(ticks) },
+    ],
+    href: "#frontierchart",
+  }));
   let width = $state(13);
   const segments = [
     {
@@ -186,6 +214,23 @@
     selected={width}
     onselect={(next) => (width = next)}
     labels={{ ...labels, selected: m.storyWidth() }}
+  />
+</Story>
+
+<Story name="FrontierChart" source="chart/FrontierChart">
+  <FrontierChart
+    title={m.recordFrontierChart({ fact: opening })}
+    description={m.recordFrontierChartDescription()}
+    marks={frontier}
+    x={{ label: m.recordFrontierVolumeAxis() }}
+    y={{ label: opening, format: (ticks) => durationText(ticks) }}
+    interactive
+    labels={{
+      ...labels,
+      unknown: m.buildTimingUnknown(),
+      improved: m.recordFrontierImproved(),
+      tiebreak: m.recordFrontierTiebreak(),
+    }}
   />
 </Story>
 

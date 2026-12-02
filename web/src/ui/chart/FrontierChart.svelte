@@ -1,0 +1,361 @@
+<script lang="ts">
+  import { scaleLinear } from "d3-scale";
+  import { Axis, ChartCore, Grid, Svg } from "layerchart";
+  import { IsMounted } from "runed";
+  import { cn } from "@/ui/cn";
+  import Chart from "./Chart.svelte";
+  import { axisClasses } from "./styles";
+  import type { ChartAxis, ChartTable, FrontierMark } from "./types";
+
+  /**
+   * A frontier where lower is better on both axes, drawn as a staircase: from each point the
+   * best `y` holds until the next point's `x`, then drops. Pass `marks` in frontier order.
+   *
+   * A point with a `tiebreak` keeps the previous point's `y`, so it sits on a flat stretch of
+   * the line; it is drawn hollow, captioned with its tiebreak when there is room, and keyed in
+   * the legend with `labels.tiebreak`. A point with an unknown coordinate sits in a lane past
+   * that axis, labelled `labels.unknown`, and the steps reaching it are dashed.
+   *
+   * Points with `href` are links. With `interactive`, the hydrated plot shows a point's
+   * details under the pointer, a tap picks the nearest point, and the plot takes focus: arrow
+   * keys step along the frontier, Home and End jump to either end, and Enter follows the link.
+   */
+  type Props = {
+    title: string;
+    description: string;
+    marks: FrontierMark[];
+    x: ChartAxis<number>;
+    y: ChartAxis<number>;
+    table?: ChartTable;
+    height?: "sm" | "md" | "lg";
+    interactive?: boolean;
+    labels: { showData: string; unknown: string; improved: string; tiebreak: string };
+    class?: string;
+  };
+  let {
+    title,
+    description,
+    marks,
+    x,
+    y,
+    table,
+    height = "lg",
+    interactive = false,
+    labels,
+    class: className,
+  }: Props = $props();
+
+  const formatX = (value: number) => x.format?.(value) ?? String(value);
+  const formatY = (value: number) => y.format?.(value) ?? String(value);
+
+  // Unknown lanes sit past the axes, apart from the scale so they never read as a value.
+  const X_LANE = { gap: 16, band: 48 };
+  const Y_LANE = { gap: 10, band: 24 };
+  const hasXLane = $derived(marks.some((mark) => mark.x === null));
+  const hasYLane = $derived(marks.some((mark) => mark.y === null));
+  const padding = $derived({
+    top: 28 + (hasYLane ? Y_LANE.gap + Y_LANE.band : 0),
+    right: 12 + (hasXLane ? X_LANE.gap + X_LANE.band : 0),
+    bottom: 44,
+    left: hasYLane ? 60 : 48,
+  });
+
+  const knownX = $derived(marks.flatMap((mark) => (mark.x === null ? [] : [mark.x])));
+  const knownY = $derived(marks.flatMap((mark) => (mark.y === null ? [] : [mark.y])));
+  // From zero, so distances read as sizes, with room past the last point for its step's tail.
+  const xDomain = $derived.by((): [number, number] => {
+    if (x.domain !== undefined) return x.domain;
+    const high = Math.max(1, ...knownX);
+    return [
+      0,
+      scaleLinear()
+        .domain([0, high * 1.1])
+        .nice()
+        .domain()[1] ?? high,
+    ];
+  });
+  const yDomain = $derived<[number, number]>(y.domain ?? [0, Math.max(1, ...knownY)]);
+
+  // The caption may not fit on the plot, so the tiebreak is always in the spoken name.
+  const describe = (mark: FrontierMark) =>
+    [
+      mark.label,
+      mark.tiebreak,
+      ...mark.details.map((detail) => `${detail.label} ${[detail.value].flat().join(", ")}`),
+    ]
+      .filter((part) => part !== undefined)
+      .join(", ");
+
+  let active = $state<number>();
+  const mounted = new IsMounted();
+  const activeMark = $derived(active === undefined ? undefined : marks[active]);
+
+  function onkeydown(event: KeyboardEvent) {
+    const last = marks.length - 1;
+    const moves: Record<string, number> = {
+      ArrowRight: Math.min(last, (active ?? -1) + 1),
+      ArrowDown: Math.min(last, (active ?? -1) + 1),
+      ArrowLeft: Math.max(0, (active ?? 1) - 1),
+      ArrowUp: Math.max(0, (active ?? 1) - 1),
+      Home: 0,
+      End: last,
+    };
+    if (event.key in moves) {
+      event.preventDefault();
+      active = moves[event.key];
+    } else if (event.key === "Enter" && activeMark?.href !== undefined) {
+      location.assign(activeMark.href);
+    } else if (event.key === "Escape") {
+      active = undefined;
+    }
+  }
+</script>
+
+<Chart
+  measurePlot
+  {title}
+  {description}
+  {table}
+  legend={marks.some((mark) => mark.tiebreak !== undefined)
+    ? [
+        { label: labels.improved, tone: "accent" },
+        { label: labels.tiebreak, tone: "accent", marker: "ring" },
+      ]
+    : []}
+  {height}
+  group={interactive || marks.some((mark) => mark.href !== undefined)}
+  {labels}
+  class={className}
+>
+  {#snippet plot({ width, height: plotHeight })}
+    {#if interactive && mounted.current}
+      <!-- The plot takes focus over the drawing; the live region says what is focused. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div
+        tabindex="0"
+        role="application"
+        aria-label={title}
+        class="pointer-events-none absolute inset-0 z-sticky rounded-sm"
+        {onkeydown}
+        onfocus={() => (active ??= 0)}
+        onblur={() => (active = undefined)}
+      ></div>
+      <p class="sr-only" role="status">
+        {#if activeMark !== undefined}{describe(activeMark)}{/if}
+      </p>
+    {/if}
+    <ChartCore
+      ssr
+      {width}
+      height={plotHeight}
+      data={marks}
+      xScale={scaleLinear()}
+      {xDomain}
+      {yDomain}
+      yNice
+      {padding}
+      tooltipContext={false}
+      class="w-full!"
+    >
+      {#snippet children({ context })}
+        {@const xLane = context.width + X_LANE.gap + X_LANE.band / 2}
+        {@const yLane = -Y_LANE.gap - Y_LANE.band / 2}
+        {@const px = (mark: FrontierMark) =>
+          mark.x === null ? xLane : (context.xScale(mark.x) as number)}
+        {@const py = (mark: FrontierMark) =>
+          mark.y === null ? yLane : (context.yScale(mark.y) as number)}
+        {@const unknown = (mark: FrontierMark) => mark.x === null || mark.y === null}
+        {@const last = marks.at(-1)}
+        {@const nearest = (event: PointerEvent | MouseEvent) => {
+          const svg = (event.currentTarget as SVGElement).ownerSVGElement;
+          const box = svg?.getBoundingClientRect();
+          if (box === undefined || box.width === 0) return undefined;
+          const scale = width / box.width;
+          const pointerX = (event.clientX - box.left) * scale - context.padding.left;
+          const pointerY = (event.clientY - box.top) * scale - context.padding.top;
+          const distances = marks.map((mark) =>
+            Math.hypot(px(mark) - pointerX, py(mark) - pointerY),
+          );
+          return distances.indexOf(Math.min(...distances));
+        }}
+        <Svg viewBox={`0 0 ${width} ${plotHeight}`} class="size-full overflow-visible">
+          <Grid y classes={{ line: "stroke-line" }} />
+          <Axis
+            placement="left"
+            ticks={Math.max(2, Math.round(plotHeight / 60))}
+            format={formatY}
+            label={y.label}
+            labelPlacement="start"
+            classes={axisClasses}
+          />
+          <Axis
+            placement="bottom"
+            ticks={(scale) =>
+              (scale.ticks?.(Math.max(2, Math.floor(width / 100))) ?? []).filter((tick: number) =>
+                Number.isInteger(tick),
+              )}
+            format={formatX}
+            label={x.label}
+            rule
+            tickOcclusion
+            classes={axisClasses}
+          />
+          {#if hasYLane}
+            <rect
+              x={0}
+              y={-Y_LANE.gap - Y_LANE.band}
+              width={context.width + (hasXLane ? X_LANE.gap + X_LANE.band : 0)}
+              height={Y_LANE.band}
+              rx={4}
+              class="fill-surface-muted"
+            />
+            <text x={-8} y={yLane} dy="0.32em" text-anchor="end" class="fill-fg-muted text-xs"
+              >{labels.unknown}</text
+            >
+          {/if}
+          {#if hasXLane}
+            <rect
+              x={context.width + X_LANE.gap}
+              y={hasYLane ? -Y_LANE.gap - Y_LANE.band : 0}
+              width={X_LANE.band}
+              height={context.height + (hasYLane ? Y_LANE.gap + Y_LANE.band : 0)}
+              rx={4}
+              class="fill-surface-muted"
+            />
+            <text
+              x={xLane}
+              y={context.height + 16}
+              dy="0.32em"
+              text-anchor="middle"
+              class="fill-fg-muted text-xs">{labels.unknown}</text
+            >
+          {/if}
+          {#if activeMark !== undefined}
+            <!-- Guides read the active point off both axes. -->
+            <g class="stroke-line-strong" stroke-dasharray="3 3">
+              {#if activeMark.y !== null}
+                <line x1={0} x2={px(activeMark)} y1={py(activeMark)} y2={py(activeMark)} />
+              {/if}
+              {#if activeMark.x !== null}
+                <line
+                  x1={px(activeMark)}
+                  x2={px(activeMark)}
+                  y1={py(activeMark)}
+                  y2={context.height}
+                />
+              {/if}
+            </g>
+          {/if}
+          <!-- The pointer picks the nearest point anywhere on the plot, lanes included. -->
+          <g
+            role="presentation"
+            onpointermove={(event) => {
+              if (interactive) active = nearest(event);
+            }}
+            onpointerleave={() => (active = undefined)}
+          >
+            {#if interactive && mounted.current}
+              <rect
+                role="presentation"
+                x={-context.padding.left}
+                y={-context.padding.top}
+                {width}
+                height={plotHeight}
+                class="fill-transparent"
+                onclick={(event) => (active = nearest(event))}
+              />
+            {/if}
+            {#each marks.slice(1) as mark, index (mark.id)}
+              {@const previous = marks[index]}
+              {#if previous !== undefined}
+                <path
+                  d={`M${px(previous)},${py(previous)}H${px(mark)}V${py(mark)}`}
+                  class="fill-none stroke-accent"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                  stroke-dasharray={unknown(previous) || unknown(mark) ? "4 4" : undefined}
+                />
+              {/if}
+            {/each}
+            {#if last !== undefined && last.x !== null}
+              <!-- Past the last size, its time is still the best there is. -->
+              <path
+                d={`M${px(last)},${py(last)}H${context.width}`}
+                class="fill-none stroke-accent"
+                stroke-width="2"
+                stroke-dasharray={last.y === null ? "4 4" : undefined}
+              />
+            {/if}
+            {#each marks as mark, index (mark.id)}
+              {@const isActive = active === index}
+              {@const hollow = mark.tiebreak !== undefined}
+              {@const caption = mark.tiebreak ?? ""}
+              {@const room = Math.min(
+                ...[marks[index - 1], marks[index + 1]].map((neighbour) =>
+                  neighbour === undefined ? Infinity : Math.abs(px(neighbour) - px(mark)),
+                ),
+              )}
+              {#snippet marker()}
+                <circle
+                  cx={px(mark)}
+                  cy={py(mark)}
+                  r={isActive ? 7 : 5}
+                  class={hollow ? "fill-surface stroke-accent" : "fill-accent stroke-surface"}
+                  stroke-width="2"
+                />
+              {/snippet}
+              {#if mark.href !== undefined}
+                <a href={mark.href} aria-label={describe(mark)}>{@render marker()}</a>
+              {:else}
+                {@render marker()}
+              {/if}
+              <!-- A rough width for xs text: caption only when the neighbours leave room. -->
+              {#if hollow && room > caption.length * 3.5 + 12}
+                <text
+                  x={px(mark)}
+                  y={py(mark) + 18}
+                  dy="0.32em"
+                  text-anchor="middle"
+                  class="pointer-events-none fill-fg-muted text-xs">{caption}</text
+                >
+              {/if}
+            {/each}
+          </g>
+        </Svg>
+        {#if interactive && mounted.current && activeMark !== undefined}
+          {@const left = px(activeMark) + context.padding.left}
+          {@const top = py(activeMark) + context.padding.top}
+          <!-- eslint-disable svelte/no-inline-styles -- the tooltip follows the active point -->
+          <div
+            class={cn(
+              "pointer-events-none absolute z-dropdown grid w-max max-w-72 gap-1 rounded-sm border border-line bg-surface-raised px-3 py-2 text-xs whitespace-nowrap shadow-overlay",
+              left > width * 0.6 ? "-ms-3 -translate-x-full" : "ms-3",
+              top > plotHeight / 2 ? "-mt-2 -translate-y-full" : "mt-2",
+            )}
+            style:left={`${left}px`}
+            style:top={`${top}px`}
+            aria-hidden="true"
+          >
+            <!-- eslint-enable svelte/no-inline-styles -->
+            <p class="font-semibold">{activeMark.label}</p>
+            {#each activeMark.details as detail (detail.label)}
+              <p class="flex items-start justify-between gap-4">
+                <span class={detail.changed === true ? "text-fg" : "text-fg-muted"}
+                  >{detail.label}</span
+                >
+                <span
+                  class={cn(
+                    "grid justify-items-end tabular-nums",
+                    detail.changed === true && "font-semibold",
+                  )}
+                >
+                  {#each [detail.value].flat() as line, index (index)}<span>{line}</span>{/each}
+                </span>
+              </p>
+            {/each}
+          </div>
+        {/if}
+      {/snippet}
+    </ChartCore>
+  {/snippet}
+</Chart>

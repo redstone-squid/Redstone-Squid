@@ -27,6 +27,7 @@
   import BuildRow from "./BuildRow.svelte";
   import FeaturedBuild from "./FeaturedBuild.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
+  import RecordFrontierChart from "./RecordFrontierChart.svelte";
   import {
     buildHref,
     buildName,
@@ -35,6 +36,7 @@
     recordHref,
     recordMeasurements,
     tableLabels,
+    timingMethods,
   } from "./presentation";
   import { CRITERION_COLUMNS } from "./records-route";
 
@@ -44,26 +46,20 @@
    * before. Shared records show the first missing tiebreaker. Retired records show their history.
    * Other criteria at the same release appear as tabs under the title, beside a menu of the
    * releases this criterion is ranked at. `media` replaces a sole holder's preview, such as
-   * with its hydrated gallery.
+   * with its hydrated gallery, and `frontierChart` replaces the static frontier chart, such as
+   * with its hydrated one.
    */
-  let { record, media }: { record: RecordView; media?: Snippet } = $props();
+  let {
+    record,
+    media,
+    frontierChart,
+  }: { record: RecordView; media?: Snippet; frontierChart?: Snippet } = $props();
   const kind = $derived(buildKindLabel(record.build_kind));
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
     (gapsByBuild[buildId] ?? []).map((gap) => recordFactLabel(gap.field));
   const measurements = $derived(recordMeasurements(record));
-  const methods = $derived(
-    record.build_kind === "extender"
-      ? (["retraction", "extension", "retraction_reset", "extension_reset"] as const)
-      : ([
-          "opening",
-          "opening_visible",
-          "closing",
-          "closing_visible",
-          "opening_reset",
-          "closing_reset",
-        ] as const),
-  );
+  const methods = $derived(timingMethods(record.build_kind));
   const frontierColumns: DataTableColumn<FrontierPoint>[] = $derived([
     {
       id: "volume",
@@ -72,15 +68,22 @@
         point.volume === null ? m.buildTimingUnknown() : metricValue(point.volume, "blocks"),
       numeric: true,
     },
-    ...methods.map((method, i) => ({
-      id: method,
-      header: recordFactLabel(method),
-      numeric: true,
-      value: (point: FrontierPoint) => {
-        const ticks = point.timings[i];
-        return ticks == null ? m.buildTimingUnknown() : metricValue(ticks, "game_ticks");
-      },
-    })),
+    // Most builds lack most timings, so a timing no point has gets no column.
+    ...methods
+      .flatMap((method, i) =>
+        record.frontier?.points?.some((point) => point.timings[i] != null) === true
+          ? [{ method, i }]
+          : [],
+      )
+      .map(({ method, i }) => ({
+        id: method,
+        header: recordFactLabel(method),
+        numeric: true,
+        value: (point: FrontierPoint) => {
+          const ticks = point.timings[i];
+          return ticks == null ? m.buildTimingUnknown() : metricValue(ticks, "game_ticks");
+        },
+      })),
     {
       id: "holders",
       header: m.storyRecordHolders(),
@@ -188,6 +191,7 @@
   {/if}
   {#if retiredAt === null}
     {#if record.frontier}
+      {#if frontierChart}{@render frontierChart()}{:else}<RecordFrontierChart {record} />{/if}
       <DataTable
         caption={recordCriterionLabel("frontier")}
         columns={frontierColumns}

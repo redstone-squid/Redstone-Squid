@@ -1,6 +1,7 @@
 ---
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
+import RecordFrontierChart from "@/features/catalogue/RecordFrontierChart.svelte";
 import { buildShareImage, galleryItem, recordPath } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -52,6 +53,7 @@ const mediaBuild =
 >
   {mediaBuild ? (
     <RecordDetail {record}>
+      {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
       <Fragment slot="media">
         {media.length > 1 ? (
           <BuildMedia build={mediaBuild} client:visible />
@@ -61,6 +63,8 @@ const mediaBuild =
       </Fragment>
     </RecordDetail>
   ) : (
-    <RecordDetail {record} />
+    <RecordDetail {record}>
+      {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
+    </RecordDetail>
   )}
 </CatalogueLayout>

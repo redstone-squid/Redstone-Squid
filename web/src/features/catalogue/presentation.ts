@@ -1,5 +1,6 @@
 import type {
   BuildCategory,
+  BuildKind,
   BuildMedia,
   CatalogueName,
   CreditRole,
@@ -205,6 +206,19 @@ export function timing(ticks: number | null, unit = timeUnit([ticks])): TimeText
     datetime: `PT${seconds}S`,
   };
 }
+
+/** The timings a build kind ranks by, in priority order: frontier points list theirs in it. */
+export const timingMethods = (kind: BuildKind) =>
+  kind === "extender"
+    ? (["retraction", "extension", "retraction_reset", "extension_reset"] as const)
+    : ([
+        "opening",
+        "opening_visible",
+        "closing",
+        "closing_visible",
+        "opening_reset",
+        "closing_reset",
+      ] as const);
 
 /** A value from `timing` or `recordMeasurements` as plain text, for messages and table sorting. */
 export const valueText = (value: TimeText | string): string =>

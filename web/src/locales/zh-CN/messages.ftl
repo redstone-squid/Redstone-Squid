@@ -1351,6 +1351,19 @@ record-held-range = 保持时间：{ DATETIME($from, dateStyle: "medium") } 至 
 record-history-range = { DATETIME($from, dateStyle: "medium") } 至 { DATETIME($until, dateStyle: "medium") }
 record-history-metric = { $label }：{ $value }
 record-criteria = 评比标准
+record-frontier-chart = 按体积的{ $fact }
+record-frontier-chart-description = 每种体积下最快的作品。越往右，用体积换速度。
+record-frontier-volume-axis = 体积（方块）
+record-frontier-unknown-volume = 体积未知
+record-frontier-improved = 更快
+record-frontier-tiebreak = 速度相同，后续计时更快
+record-frontier-saved = { $fact }快 { $amount }
+record-frontier-measured = { $fact }已测得
+record-frontier-holders =
+    { $count ->
+       *[other] 纪录保持者
+    }
+record-frontier-more-holders = 另外 { $count } 个
 submission-records-missing-fields = 补充{ $fields }后即可查看全部纪录。
 submission-records-missing-this = 此作品缺少：{ $fact }
 submission-records-missing-other = { $build } 缺少：{ $fact }

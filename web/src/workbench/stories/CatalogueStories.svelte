@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { CreditedNameSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages-catalogue.gen";
-  import { buildKindLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+  import { buildKindLabel, recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import BuildCard from "@/features/catalogue/BuildCard.svelte";
   import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
   import BuildFacts from "@/features/catalogue/BuildFacts.svelte";
@@ -377,6 +377,9 @@
   </Variant>
   <Variant label={m.storyNoHolders()}>
     <div class={pageFrame}><RecordDetail record={details.noHolders} /></div>
+  </Variant>
+  <Variant label={recordCriterionLabel("frontier")}>
+    <div class={pageFrame}><RecordDetail record={details.frontier} /></div>
   </Variant>
 </Story>
 

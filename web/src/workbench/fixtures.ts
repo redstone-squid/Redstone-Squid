@@ -408,6 +408,22 @@ export function recordDetailScenarios() {
     }),
     retired: detail(base(34), [], { retired_at: "2026-02-03T00:00:00Z", history: history() }),
     noHolders: detail(base(35), []),
+    // Both boundary points, and steps that only improve a later timing.
+    frontier: detail(base(36, { criterion: "frontier" }), [], {
+      frontier: {
+        points: [
+          { volume: 96, timings: [null, null, null, null], holder_ids: [101], tied_ids: [] },
+          { volume: 120, timings: [22, 20, 30, 28], holder_ids: [102], tied_ids: [] },
+          { volume: 150, timings: [22, 20, 26, 24], holder_ids: [103], tied_ids: [] },
+          { volume: 180, timings: [16, 14, 24, 22], holder_ids: [104, 105], tied_ids: [] },
+          { volume: 240, timings: [16, 14, 20, 20], holder_ids: [106], tied_ids: [] },
+          { volume: 252, timings: [16, 12, 20, 20], holder_ids: [107], tied_ids: [] },
+          { volume: 320, timings: [11, 10, 18, 18], holder_ids: [108], tied_ids: [110] },
+          { volume: 410, timings: [8, 8, 16, 16], holder_ids: [109], tied_ids: [] },
+          { volume: null, timings: [6, 6, 14, 14], holder_ids: [111], tied_ids: [] },
+        ],
+      },
+    }),
   };
 }
 

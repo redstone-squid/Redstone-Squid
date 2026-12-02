@@ -33,3 +33,19 @@ export type RangeSegment = {
   tone?: ChartTone;
   href?: string;
 };
+
+/**
+ * One point on a frontier where lower is better on both axes, such as the fastest build at
+ * each size. A `null` coordinate is unknown and drawn in a lane past that axis.
+ */
+export type FrontierMark = {
+  id: string;
+  x: number | null;
+  y: number | null;
+  /** Set when the point keeps the previous point's `y` and wins on something else: says what. */
+  tiebreak?: string;
+  label: string;
+  /** A list `value`, such as several names, stacks one item per line. */
+  details: { label: string; value: string | string[]; changed?: boolean }[];
+  href?: string;
+};

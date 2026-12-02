@@ -38,6 +38,17 @@ export const toneBackground: Record<ChartTone, string> = {
   muted: "bg-line-strong",
 };
 
+export const toneBorder: Record<ChartTone, string> = {
+  1: "border-chart-1",
+  2: "border-chart-2",
+  3: "border-chart-3",
+  4: "border-chart-4",
+  5: "border-chart-5",
+  6: "border-chart-6",
+  accent: "border-accent",
+  muted: "border-line-strong",
+};
+
 /** Axis text and rules, applied through LayerChart's `classes`. */
 export const axisClasses = {
   tickLabel: "fill-fg-muted text-xs",

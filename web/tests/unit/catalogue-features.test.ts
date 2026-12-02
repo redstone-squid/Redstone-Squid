@@ -9,7 +9,12 @@ import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { recordPath } from "@/features/catalogue/presentation";
 import type { RecordCategorySummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
-import { buildDetailScenarios, buildFixtures, recordFixtures } from "@/workbench/fixtures";
+import {
+  buildDetailScenarios,
+  buildFixtures,
+  recordDetailScenarios,
+  recordFixtures,
+} from "@/workbench/fixtures";
 
 describe("catalogue", () => {
   it.each([
@@ -229,6 +234,20 @@ describe("catalogue", () => {
         .map((link) => link.getAttribute("href")),
     ).toEqual(["/builds/2", "/builds/3"]);
     expect(screen.queryByText(m.recordCoHolders())).toBeNull();
+  });
+
+  it("charts the frontier, naming steps that only improve a later timing", () => {
+    render(RecordDetail, { record: recordDetailScenarios().frontier });
+    const chart = screen.getByRole("figure", { name: /Opening time/ });
+    // 150 blocks ties 120 blocks on opening and wins on closing, 30 to 26 ticks.
+    expect(
+      within(chart).getByRole("link", { name: /^150 blocks, Closing time 4 .* faster/ }),
+    ).toHaveAttribute("href", "/builds/103");
+    // The smallest point has no opening time and the fastest no volume.
+    expect(within(chart).getAllByText(m.buildTimingUnknown())).toHaveLength(2);
+    // No point has a reset time, so the table leaves those columns out.
+    const table = screen.getByRole("table");
+    expect(within(table).queryByRole("columnheader", { name: /reset/i })).toBeNull();
   });
 
   it("explains a shared record using the highest-priority missing holder fact", () => {

@@ -757,7 +757,16 @@ export function storyChartDate(
 }
 
 export {
+  buildBlocks,
+  buildTimingUnknown,
   navBuilds,
+  recordFrontierChart,
+  recordFrontierChartDescription,
+  recordFrontierImproved,
+  recordFrontierSaved,
+  recordFrontierTiebreak,
+  recordFrontierUnknownVolume,
+  recordFrontierVolumeAxis,
   storyConfirmed,
   storyCopperBolt,
   storyDate,

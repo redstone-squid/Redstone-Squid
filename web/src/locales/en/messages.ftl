@@ -1415,6 +1415,20 @@ record-held-range = Held from { DATETIME($from, dateStyle: "medium") } to { DATE
 record-history-range = { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }
 record-history-metric = { $label }: { $value }
 record-criteria = Criteria
+record-frontier-chart = { $fact } by volume
+record-frontier-chart-description = The fastest build at each size. Moving right trades size for speed.
+record-frontier-volume-axis = Volume (blocks)
+record-frontier-unknown-volume = Unknown volume
+record-frontier-improved = Faster
+record-frontier-tiebreak = Same speed, better on a later timing
+record-frontier-saved = { $fact } { $amount } faster
+record-frontier-measured = { $fact } measured
+record-frontier-holders =
+    { $count ->
+        [one] Record holder
+       *[other] Record holders
+    }
+record-frontier-more-holders = { $count } more
 submission-records-missing-fields = Add { $fields } to see every record.
 submission-records-missing-this = This build needs: { $fact }
 submission-records-missing-other = { $build } needs: { $fact }
