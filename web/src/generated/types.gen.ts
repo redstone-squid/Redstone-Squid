@@ -3636,6 +3636,31 @@ export type RecordSearchResult = {
 };
 
 /**
+ * RecordSeries
+ */
+export type RecordSeries = {
+    build_kind: BuildKind;
+    edition: 'Java' | 'Bedrock';
+    series_key: string;
+    catalogue_name: CatalogueName;
+    changed_at: string;
+    records: Array<SeriesRecord>;
+    version_id?: number | null;
+    release?: string | null;
+};
+
+/**
+ * RecordSeriesPage
+ */
+export type RecordSeriesPage = {
+    items: Array<RecordSeries>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+    choices: RecordCategoryChoices;
+};
+
+/**
  * RecordSibling
  */
 export type RecordSibling = {
@@ -4315,6 +4340,22 @@ export type SectionProgressResponse = {
     section_id: string;
     required: number;
     filled: number;
+};
+
+/**
+ * SeriesRecord
+ */
+export type SeriesRecord = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    criterion: RecordCriterion;
+    metrics: {
+        [key: string]: RecordMetric;
+    };
+    holders: Array<PublicBuildMention>;
+    holder_since: string | null;
+    door_opening: DoorOpeningSize | null;
+    length: number | null;
 };
 
 /**
@@ -11107,6 +11148,84 @@ export type RecordsCategoriesResponses = {
 };
 
 export type RecordsCategoriesResponse = RecordsCategoriesResponses[keyof RecordsCategoriesResponses];
+
+export type RecordsSeriesData = {
+    body?: never;
+    headers?: {
+        'If-None-Match'?: string;
+    };
+    path?: never;
+    query?: {
+        door_width_min?: number | null;
+        door_width_max?: number | null;
+        door_height_min?: number | null;
+        door_height_max?: number | null;
+        door_depth_min?: number | null;
+        door_depth_max?: number | null;
+        door_shape?: OpeningShape | null;
+        /**
+         * Built-in version selectors used by catalogue shortcuts.
+         */
+        version_scope?: RecordVersionShortcut;
+        /**
+         * A metric by which records are classified.
+         */
+        criterion?: RecordCriterion;
+        edition?: 'Java' | 'Bedrock' | null;
+        build_kind?: Array<BuildKind> | null;
+        tag_slug?: Array<string> | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        exact_tags?: boolean;
+        version?: string | null;
+        /**
+         * Display orders for record categories.
+         *
+         * `CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.
+         * `RECENTLY_CHANGED` orders by the latest change to any of the category's results.
+         *
+         */
+        sort?: RecordCategorySort;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+    };
+    url: '/v1/records/series';
+};
+
+export type RecordsSeriesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsSeriesError = RecordsSeriesErrors[keyof RecordsSeriesErrors];
+
+export type RecordsSeriesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: RecordSeriesPage;
+};
+
+export type RecordsSeriesResponse = RecordsSeriesResponses[keyof RecordsSeriesResponses];
 
 export type RecordsChangesData = {
     body?: never;

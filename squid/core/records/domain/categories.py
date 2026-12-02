@@ -53,6 +53,11 @@ class CategoryIdentity:
     def kind(self) -> BuildKind:
         return BuildKind.DOOR if isinstance(self.shape, DoorShape) else BuildKind.EXTENDER
 
+    @property
+    def length(self) -> int | None:
+        """An extender's length; null for doors and extenders of unknown length."""
+        return self.shape.length if isinstance(self.shape, ExtenderShape) else None
+
     def without_restrictions(self) -> Self:
         return replace(self, restriction_ids=(), restriction_values=())
 

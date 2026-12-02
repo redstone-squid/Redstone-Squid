@@ -414,14 +414,27 @@ class PublishedRecordResult:
 
 @dataclass(frozen=True, slots=True)
 class GroupedRecordResult(PublishedRecordResult):
+    """A result listed under its category, named without its criterion.
+
+    `series_name` also leaves out the door opening or extender length.
+    """
+
     category_name: CatalogueName = field(kw_only=True)
+    series_name: CatalogueName = field(kw_only=True)
     door_opening: DoorOpeningSize | None = field(kw_only=True, default=None)
 
     @classmethod
     def of(
-        cls, result: PublishedRecordResult, category_name: CatalogueName, *, door_opening: DoorOpeningSize | None
+        cls,
+        result: PublishedRecordResult,
+        category_name: CatalogueName,
+        series_name: CatalogueName,
+        *,
+        door_opening: DoorOpeningSize | None,
     ) -> Self:
-        return cls(**_init_fields(result), category_name=category_name, door_opening=door_opening)
+        return cls(
+            **_init_fields(result), category_name=category_name, series_name=series_name, door_opening=door_opening
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -489,6 +502,69 @@ class RecordCategorySummary:
                     record.criterion,
                     record.metrics,
                     tuple(mentions[id] for id in record.holder_build_ids if id in mentions),
+                )
+                for record in records
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SeriesRecord:
+    """One size's record in a series.
+
+    `door_opening` names a door's size and `length` an extender's; both are null for other kinds.
+    """
+
+    record_id: int
+    catalogue_name: CatalogueName
+    criterion: RecordCriterion
+    metrics: Mapping[str, RecordMetric]
+    holders: tuple[PublicBuildMention, ...]
+    holder_since: datetime | None
+    door_opening: DoorOpeningSize | None
+    length: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class RecordSeries:
+    """The current records of categories that differ only in size, smallest first.
+
+    `catalogue_name` names the series without its criterion or size, such as "Seamless Piston
+    Door". `changed_at` is the latest `computed_at` among its records.
+    """
+
+    build_kind: BuildKind
+    edition: Edition
+    series_key: str
+    catalogue_name: CatalogueName
+    changed_at: datetime
+    records: tuple[SeriesRecord, ...]
+    version_id: int | None = None
+    release: str | None = None
+
+    @classmethod
+    def of(
+        cls, series_key: str, records: tuple[GroupedRecordResult, ...], mentions: Mapping[int, PublicBuildMention]
+    ) -> Self:
+        first = records[0]
+        return cls(
+            build_kind=first.build_kind,
+            edition=first.edition,
+            series_key=series_key,
+            catalogue_name=first.series_name,
+            changed_at=max(record.computed_at for record in records),
+            version_id=first.version_id,
+            release=first.release,
+            records=tuple(
+                SeriesRecord(
+                    record.record_id,
+                    record.catalogue_name,
+                    record.criterion,
+                    record.metrics,
+                    tuple(mentions[id] for id in record.holder_build_ids if id in mentions),
+                    record.holder_since,
+                    record.door_opening,
+                    identity.length if (identity := CategoryIdentity.from_key(record.category_key)) else None,
                 )
                 for record in records
             ),

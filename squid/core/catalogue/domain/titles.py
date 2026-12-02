@@ -292,6 +292,16 @@ class FormattedTitle:
             tuple(filter(keep, self.title_tokens)), tuple(filter(keep, self.subtitle_tokens)), self.diagnostics
         )
 
+    def without_size(self) -> FormattedTitle:
+        """Drop the door opening and extender length, leaving the name its other sizes share."""
+
+        def keep(token: TitleToken) -> bool:
+            return token.section not in {TitleSection.SIZE, TitleSection.LENGTH}
+
+        return FormattedTitle(
+            tuple(filter(keep, self.title_tokens)), tuple(filter(keep, self.subtitle_tokens)), self.diagnostics
+        )
+
     @property
     def catalogue_name(self) -> CatalogueName:
         """English wording stored in record definitions and search projections."""

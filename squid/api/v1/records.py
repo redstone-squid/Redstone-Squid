@@ -63,6 +63,7 @@ from squid.core.records.application.models import (
     RecordInspection,
     RecordListFilters,
     RecordListSort,
+    RecordSeries,
     RecordStatus,
     RecordVersionOption,
 )
@@ -76,6 +77,17 @@ class RecordCategoryPage:
     """One page of record categories, with what the listing could be narrowed to."""
 
     items: list[RecordCategorySummary]
+    total: int
+    next: PageAnchor | None
+    prev: PageAnchor | None
+    choices: RecordCategoryChoices
+
+
+@dataclass
+class RecordSeriesPage:
+    """One page of record series, with what the listing could be narrowed to."""
+
+    items: list[RecordSeries]
     total: int
     next: PageAnchor | None
     prev: PageAnchor | None
@@ -289,6 +301,58 @@ async def list_record_categories(
     )
     listing = Page[RecordCategorySummary].from_domain(page)
     return RecordCategoryPage(listing.items, listing.total, listing.next, listing.prev, choices)
+
+
+@get(
+    "/series",
+    responses=responses(400, 422, 503),
+    response_class=ListResponse,
+    operation_id="records_series",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_record_series(
+    records: PublicRecords,
+    caller: CurrentCaller,
+    door_opening: DoorOpening,
+    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
+    criterion: FromQuery[RecordCriterion] = RecordCriterion.SMALLEST,
+    edition: FromQuery[Edition | None] = None,
+    build_kind: FromQuery[list[BuildKind] | None] = None,
+    tag_slug: FromQuery[list[str] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    exact_tags: FromQuery[bool] = False,
+    version: FromQuery[str | None] = None,
+    sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
+    page_size: PageSizeParam = 10,
+    offset: OffsetParam = None,
+) -> RecordSeriesPage:
+    """List one criterion's records as series: categories that differ only in size, smallest first.
+
+    A series heading names the pattern and restrictions its records share. Pages count series,
+    so a series never splits across pages. Filters and `choices` work as on `/categories`.
+    """
+    filters = RecordListFilters(
+        edition=edition,
+        build_kinds=tuple(dict.fromkeys(build_kind or ())),
+        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
+        door_opening=door_opening,
+        door_orientations=tuple(dict.fromkeys(door_orientation or ())),
+        exact_tags=exact_tags,
+        version=version,
+    )
+    page, choices = await records.list_series(
+        version_scope=version_scope,
+        criterion=criterion,
+        selector=PageSelector(offset=offset),
+        sort=sort,
+        filters=filters,
+        page_size=page_size,
+        context=caller.context(),
+    )
+    listing = Page[RecordSeries].from_domain(page)
+    return RecordSeriesPage(listing.items, listing.total, listing.next, listing.prev, choices)
 
 
 @get(
@@ -723,6 +787,7 @@ router = Router(
         get_record,
         list_records,
         list_record_categories,
+        list_record_series,
         list_holder_changes,
         list_record_versions,
         set_record_version_alias,

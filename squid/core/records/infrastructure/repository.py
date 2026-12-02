@@ -88,7 +88,7 @@ from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
-from squid.core.records.infrastructure.catalogue_order import category_order_key
+from squid.core.records.infrastructure.catalogue_order import category_order_key, category_series
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from squid.core.records.infrastructure.frontier import (
@@ -1070,27 +1070,122 @@ class PostgresRecordRepository:
             else None
             for key, _, width, height, depth, _, _, version in page_rows
         }
-        keys = list(openings)
+        by_key = await self._grouped_results(openings, filters)
+        items = tuple(tuple(by_key[key]) for key in openings if by_key[key])
+        return offset_page(items, offset=offset, page_size=page_size, total=total)
+
+    async def list_record_series(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int,
+    ) -> Page[tuple[str, tuple[GroupedRecordResult, ...]]]:
+        """List one offset-addressed page of series, each as its key and its categories' results by size.
+
+        A series is the categories that differ only in door opening or extender length. Catalogue
+        order puts fewer restrictions first, then larger series; within a series, smaller sizes
+        come first. Pass one criterion in `filters`, since a series compares one measurement.
+        """
+        session = self._session()
+        categories = (
+            (await self._category_rows(filters))
+            .add_columns(
+                category_series(PublishedCategory.category_key).label("series"), PublishedCategory.catalogue_order
+            )
+            .subquery()
+        )
+        grouped = select(
+            categories.c.version_id,
+            categories.c.series,
+            func.min(categories.c.catalogue_order[1]).label("restrictions"),
+            func.count().label("size"),
+            func.max(categories.c.changed_at).label("changed_at"),
+        ).group_by(categories.c.version_id, categories.c.series)
+        series = grouped.subquery()
+        total = await session.scalar(select(func.count()).select_from(series)) or 0
+        order = (
+            (series.c.restrictions, series.c.size.desc())
+            if sort is RecordCategorySort.CATALOGUE
+            else (series.c.changed_at.desc(),)
+        )
+        offset = selector.offset or 0
+        page = (
+            await session.execute(
+                select(series.c.version_id, series.c.series)
+                .order_by(*order, series.c.series, series.c.version_id)
+                .offset(offset)
+                .limit(page_size)
+            )
+        ).all()
+        if not page:
+            return offset_page((), offset=offset, page_size=page_size, total=total)
+        members = await session.execute(
+            select(
+                categories.c.version_id,
+                categories.c.series,
+                categories.c.category_key,
+                categories.c.door_width,
+                categories.c.door_height,
+                categories.c.door_depth,
+            )
+            .where(
+                or_(
+                    *(
+                        and_(categories.c.series == key, categories.c.version_id.is_not_distinct_from(version))
+                        for version, key in page
+                    )
+                )
+            )
+            .order_by(categories.c.catalogue_order, categories.c.category_key)
+        )
+        openings: dict[ScopedCategory, DoorOpeningSize | None] = {}
+        series_of: dict[ScopedCategory, tuple[int | None, str]] = {}
+        for version, key, category, width, height, depth in members:
+            openings[version, category] = (
+                DoorOpeningSize(width, height, depth)
+                if width is not None and height is not None and depth is not None
+                else None
+            )
+            series_of[version, category] = (version, key)
+        by_key = await self._grouped_results(openings, filters)
+        by_series: dict[tuple[int | None, str], list[GroupedRecordResult]] = defaultdict(list)
+        for category in openings:
+            by_series[series_of[category]].extend(by_key[category])
+        items = tuple((key, tuple(by_series[version, key])) for version, key in page if by_series[version, key])
+        return offset_page(items, offset=offset, page_size=page_size, total=total)
+
+    async def _grouped_results(
+        self, openings: Mapping[ScopedCategory, DoorOpeningSize | None], filters: RecordListFilters
+    ) -> dict[ScopedCategory, list[GroupedRecordResult]]:
+        """Load the current results in `openings`' categories that match `filters`, in criterion order."""
         listing = self._published_statement(include_evidence=False).where(
-            Record.category_key.in_({key for _, key in keys})
+            Record.category_key.in_({key for _, key in openings})
         )
         rows = (
-            await session.execute(await self._filtered(listing, replace(filters, door_opening=ANY_DOOR_OPENING)))
+            await self._session().execute(
+                await self._filtered(listing, replace(filters, door_opening=ANY_DOOR_OPENING))
+            )
         ).all()
-        by_key: dict[ScopedCategory, list[PublishedRecordResult]] = defaultdict(list)
+        by_key: dict[ScopedCategory, list[GroupedRecordResult]] = defaultdict(list)
         records = await self._published(rows, include_evidence=False)
         for record, (_, definition, _) in zip(records, rows, strict=True):
-            category_name = definition.name_for_category(record.category_key, record.criterion, omit_criterion=True)
             key = (record.version_id, record.category_key)
             if key in openings:
-                by_key[key].append(GroupedRecordResult.of(record, category_name, door_opening=openings[key]))
+                category = record.category_key
+                by_key[key].append(
+                    GroupedRecordResult.of(
+                        record,
+                        definition.name_for_category(category, record.criterion, omit_criterion=True),
+                        definition.name_for_category(category, record.criterion, omit_criterion=True, omit_size=True),
+                        door_opening=openings[key],
+                    )
+                )
         criteria = list(RecordCriterion)
-        items = tuple(
-            tuple(sorted(by_key[key], key=lambda record: criteria.index(record.criterion)))
-            for key in keys
-            if by_key[key]
-        )
-        return offset_page(items, offset=offset, page_size=page_size, total=total)
+        for results in by_key.values():
+            results.sort(key=lambda record: criteria.index(record.criterion))
+        return by_key
 
     async def _category_rows(
         self, filters: RecordListFilters

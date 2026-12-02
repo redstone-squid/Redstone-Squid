@@ -1,7 +1,7 @@
 """Catalogue order for published and indexed record identities."""
 
 from sqlalchemy import String, func
-from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 
 
 def door_opening(category: ColumnElement[str]) -> ColumnElement[str]:
@@ -29,3 +29,12 @@ def category_order_key(category: ColumnElement[str]) -> ColumnElement[str]:
         ),
         type_=String,
     )
+
+
+def category_series(category: SQLColumnExpression[str]) -> ColumnElement[str]:
+    """A category key without its door opening or extender length.
+
+    Categories sharing it form a series: the same pattern and restrictions at every size.
+    """
+    door = func.regexp_replace(category, r"^door:door\|[^|]*\|", "door:door|")
+    return func.regexp_replace(door, r"^(extender:extender\|[^|]*)\|[^|]*\|", r"\1|", type_=String)

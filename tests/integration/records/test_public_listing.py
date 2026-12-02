@@ -360,3 +360,61 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
         assert "Bedrock" in bedrock.catalogue_name.inline
         changes = await uow.records.list_holder_changes(filters=java, limit=10)
         assert {change.record_id for change in changes} == {original.record_id}
+
+
+async def test_series_group_sizes_under_one_heading(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        pattern = TagDefinition(
+            stable_key="woven",
+            display_name="Woven",
+            authority=TagAuthority.OFFICIAL,
+            semantic_kind=TagSemanticKind.PATTERN,
+            value_type=TagValueType.NONE,
+            moderation_status=TagModerationStatus.APPROVED,
+        )
+        session.add_all([account, pattern])
+        await session.flush()
+
+        def door(size: int) -> Door:
+            return Door(
+                submitter_account_id=account.id,
+                submission_status=BuildStatus.APPROVED,
+                orientation="Door",
+                door_width=size,
+                door_height=size,
+                width=4,
+                height=4,
+                depth=size,
+                normal_opening_time=10,
+                completion_at=Instant(datetime(2020, 1, 1, tzinfo=UTC)),
+            )
+
+        woven = door(3)
+        woven.tags.append(TagAssignment(pattern))
+        session.add_all([door(3), door(2), woven])
+
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    await RecordComputationService(uow_factory=factory).rebuild(
+        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
+    )
+
+    async with factory() as uow:
+        smallest = RecordListFilters(
+            criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
+        )
+        first = await uow.records.list_record_series(filters=smallest, page_size=1)
+        # The larger series leads, and a page never splits one.
+        assert first.total == 2
+        assert first.next is not None
+        ((key, plain),) = first.items
+        assert [record.door_opening for record in plain] == [DoorOpeningSize(2, 2, 1), DoorOpeningSize(3, 3, 1)]
+        assert {record.series_name for record in plain} == {plain[0].series_name}
+        assert "2x2" in plain[0].category_name.inline
+        assert "2x2" not in plain[0].series_name.inline
+        assert "|2x2|" not in key
+        ((_, (only,)),) = (
+            await uow.records.list_record_series(selector=first.next.selector(), filters=smallest, page_size=1)
+        ).items
+        assert "Woven" in only.series_name.inline

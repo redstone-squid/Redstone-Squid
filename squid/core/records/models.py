@@ -191,11 +191,20 @@ class RecordDefinition(Base, kw_only=True):
             return self.catalogue_name
         return self.name_for_category(self.category_key, self.criterion)
 
-    def name_for_category(self, key: str, criterion: str, *, omit_criterion: bool = False) -> CatalogueName:
+    def name_for_category(
+        self, key: str, criterion: str, *, omit_criterion: bool = False, omit_size: bool = False
+    ) -> CatalogueName:
+        """The record's name as `key`'s category shows it.
+
+        `omit_size` names the category's series, the categories differing only in door opening or
+        extender length. Definitions without title parts cannot drop it and keep their size.
+        """
         baseline = display_baseline.get()
         identity = CategoryIdentity.from_key(key) if baseline else None
         if self.title_parts:
             title = FormattedTitle.from_parts(self.title_parts)
+            if omit_size:
+                title = title.without_size()
             if identity and baseline and baseline.applies(identity.kind):
                 return baseline.render(
                     title, present=baseline.id in identity.restriction_ids, omit_criterion=omit_criterion

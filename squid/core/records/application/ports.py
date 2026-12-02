@@ -14,6 +14,7 @@ from squid.core.records.application.doors.range_analysis import DoorRangeAnalysi
 from squid.core.records.application.models import (
     CandidateBuild,
     ComputationBatch,
+    GroupedRecordResult,
     PriorPublication,
     PublishedRecordResult,
     RebuildSummary,
@@ -194,6 +195,10 @@ class RecordRunRepository(Protocol):
     async def list_record_categories(
         self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
     ) -> Page[tuple[PublishedRecordResult, ...]]: ...
+
+    async def list_record_series(
+        self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
+    ) -> Page[tuple[str, tuple[GroupedRecordResult, ...]]]: ...
 
     async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
 

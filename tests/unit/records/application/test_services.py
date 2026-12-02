@@ -44,6 +44,7 @@ from squid.core.records.application.models import (
     CandidateBuild,
     CandidateTag,
     ComputationBatch,
+    GroupedRecordResult,
     PriorPublication,
     PublishedRecordResult,
     RebuildSummary,
@@ -277,6 +278,16 @@ class FakeRuns:
         return offset_page(
             [tuple(categories[key]) for key in sorted(categories)], offset=selector.offset, page_size=page_size
         )
+
+    async def list_record_series(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int,
+    ) -> Page[tuple[str, tuple[GroupedRecordResult, ...]]]:
+        return offset_page((), offset=selector.offset, page_size=page_size)
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         return RecordCategoryChoices(kinds={}, criteria={}, door_sizes=(), tags=())
