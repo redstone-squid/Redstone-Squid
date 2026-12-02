@@ -1,10 +1,13 @@
 <script lang="ts">
   import * as m from "@/locales/messages-submissions.gen";
   import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
-  import DraftAttachments from "@/features/submissions/DraftAttachments.svelte";
+  import DraftEditor from "@/features/submissions/DraftEditor.svelte";
+  import DraftList from "@/features/submissions/DraftList.svelte";
+  import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
   import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
   import {
-    draftAttachmentScenarios,
+    draftEditorScenarios,
+    draftSummaries,
     previewScenarios,
     submissionScenarios,
   } from "@/workbench/submission-fixtures";
@@ -13,7 +16,8 @@
 
   const submissions = submissionScenarios();
   const previews = previewScenarios();
-  const attachments = draftAttachmentScenarios();
+  const editors = draftEditorScenarios();
+  const categories = { door: m.storyDoorCategory() };
   const pageFrame = "min-w-0 rounded-md border border-dashed border-line-strong p-4";
 </script>
 
@@ -38,15 +42,49 @@
 </Story>
 
 <Story
-  name="DraftAttachments"
-  source="features/submissions/DraftAttachments.svelte"
-  description={m.storyDraftattachmentsDescription()}
+  name="DraftEditor"
+  source="features/submissions/DraftEditor.svelte"
+  description={m.storyDraftEditorDescription()}
 >
-  {#each [[m.storyEmpty(), attachments.empty, true], [m.storyWithUploads(), attachments.uploaded, true], [m.storyReadOnly(), attachments.uploaded, false]] as const as [label, scenario, editable] (label)}
-    <Variant {label}>
-      <DraftAttachments baseUrl="" draftId="story-draft" {editable} {...scenario} />
-    </Variant>
-  {/each}
+  <Variant label={m.storyNewSubmission()}>
+    <div class={pageFrame}>
+      <DraftEditor baseUrl="" categoryLabel={m.storyDoorCategory()} {...editors.submission}>
+        {#snippet records()}<SubmissionRecords preview={previews.missingFacts} />{/snippet}
+      </DraftEditor>
+    </div>
+  </Variant>
+  <Variant label={m.storyEditOfPublishedBuild()}>
+    <div class={pageFrame}>
+      <DraftEditor baseUrl="" categoryLabel={m.storyDoorCategory()} {...editors.edit} />
+    </div>
+  </Variant>
+  <Variant label={m.storySharedReadOnly()}>
+    <div class={pageFrame}>
+      <DraftEditor baseUrl="" categoryLabel={m.storyDoorCategory()} {...editors.shared} />
+    </div>
+  </Variant>
+</Story>
+
+<Story name="DraftList" source="features/submissions/DraftList.svelte">
+  <Variant label={m.storyEveryKindOfDraft()}>
+    <DraftList drafts={draftSummaries()} {categories} label={m.storyDrafts()} />
+  </Variant>
+</Story>
+
+<Story name="FinalizationProgress" source="features/submissions/FinalizationProgress.svelte">
+  <Variant label={m.storyWaitingForFiles()}>
+    <div class={pageFrame}>
+      <FinalizationProgress
+        title={m.storyCopperBolt55()}
+        outcome={{
+          draft_id: "story-draft",
+          draft_revision: 3,
+          status: "waiting_for_artifacts",
+          issues: [],
+        }}
+      />
+    </div>
+  </Variant>
 </Story>
 
 <Story

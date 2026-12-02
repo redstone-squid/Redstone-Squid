@@ -2,6 +2,7 @@ import { text as readText } from "node:stream/consumers";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { doorEvidence } from "./door-record";
+import { routeDrafts } from "./drafts";
 
 import type {
   BuildDetail,
@@ -571,7 +572,10 @@ function holderChanges(url: URL): RecordHolderChange[] {
 const sessionUsers = { member: "Copper Fan", pending: "New Member", stale: "Slow Reader" };
 
 function cookie(request: Request, name: string): string | undefined {
-  for (const pair of (request.headers.get("Cookie") ?? "").split(";")) {
+  // Islands reach this API cross-site in tests, where browsers withhold the site's cookies, so
+  // `shareSessionWithIslands` forwards them in a header of their own.
+  const jar = `${request.headers.get("Cookie") ?? ""};${request.headers.get("X-Fixture-Cookie") ?? ""}`;
+  for (const pair of jar.split(";")) {
     const [key, ...value] = pair.trim().split("=");
     if (key === name) return value.join("=");
   }
@@ -611,6 +615,30 @@ function csrfMatches(request: Request): boolean {
 async function routeRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === "/livez") return new Response("ok");
+  if (url.pathname === "/v1/auth/csrf") return json({ csrf_token: "fixture-csrf" });
+  const signedIn =
+    session(request).user === null ? null : (cookie(request, "__Host-squid_session") ?? null);
+  // Islands may only write with the CSRF token the API issued.
+  if (
+    request.method !== "GET" &&
+    url.pathname.startsWith("/v1/submissions/drafts") &&
+    !csrfMatches(request)
+  )
+    return problem(request, 403, "FORBIDDEN");
+  const drafted = await routeDrafts(request, url, signedIn, (buildId) =>
+    buildId === 1
+      ? {
+          display_name: null,
+          description: "A seamless 5×5 piston door.",
+          opening_width: 5,
+          opening_height: 5,
+          door_orientation: "door",
+          opening_time: null,
+          closing_time: null,
+        }
+      : null,
+  );
+  if (drafted !== undefined) return drafted;
 
   const profileId = "00000000-0000-4000-8000-000000000007";
   const hiddenProfileId = "00000000-0000-4000-8000-000000000008";
@@ -979,7 +1007,22 @@ async function routeRequest(request: Request): Promise<Response> {
       prev: null,
     } satisfies BuildSchematicsListResponse);
   }
-  if (url.pathname === "/v1/builds/1") return json(detail satisfies BuildDetail);
+  if (url.pathname === "/v1/builds/1")
+    return json({
+      ...detail,
+      // Signed-in visitors may propose an edit, as members can.
+      viewer:
+        session(request).user === null
+          ? null
+          : {
+              edit_mode: "propose",
+              can_edit: false,
+              can_review: false,
+              can_download_private_schematics: false,
+              followed_account_subscription_ids: {},
+              ballot: null,
+            },
+    } satisfies BuildDetail);
   if (url.pathname === "/v1/builds/2") return json(schematicDetail);
   if (url.pathname === "/v1/builds/1/schematics") {
     return json({
@@ -1113,9 +1156,20 @@ async function handleIncoming(incoming: IncomingMessage, outgoing: ServerRespons
           ? undefined
           : await readText(incoming),
     });
-    const response = await routeRequest(request);
-    // The site's islands call the API from another loopback origin, as in development.
+    // The site's islands call the API from another loopback origin, as in development, so
+    // their writes are preflighted.
     const origin = incoming.headers.origin;
+    const response =
+      incoming.method === "OPTIONS"
+        ? new Response(null, {
+            status: 204,
+            headers: {
+              "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE",
+              "Access-Control-Allow-Headers":
+                incoming.headers["access-control-request-headers"] ?? "Content-Type",
+            },
+          })
+        : await routeRequest(request);
     if (origin !== undefined) {
       response.headers.set("Access-Control-Allow-Origin", origin);
       response.headers.set("Access-Control-Allow-Credentials", "true");

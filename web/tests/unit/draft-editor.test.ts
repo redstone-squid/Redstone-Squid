@@ -1,0 +1,763 @@
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import DraftAttachments from "@/features/submissions/DraftAttachments.svelte";
+import DraftEditor from "@/features/submissions/DraftEditor.svelte";
+import DraftField from "@/features/submissions/DraftField.svelte";
+import ShowcaseTagsField from "@/features/submissions/ShowcaseTagsField.svelte";
+import { DraftForm } from "@/features/submissions/draft-form";
+import { finalizedPath } from "@/features/submissions/finalization";
+import type {
+  DraftChangeRequest,
+  FormFieldResponse,
+  SchematicFieldSuggestion,
+  StoredDraftResponse,
+} from "@/generated/types.gen";
+import { draftEditorScenarios } from "@/workbench/submission-fixtures";
+
+const baseUrl = "https://test.invalid";
+
+/** A fixture value the test relies on, failing loudly if the fixture lost it. */
+function given<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("The fixture is missing a value this test needs.");
+  return value;
+}
+const server = setupServer(
+  http.get(`${baseUrl}/v1/auth/csrf`, () => HttpResponse.json({ csrf_token: "token" })),
+);
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+afterEach(() => {
+  server.resetHandlers();
+  sessionStorage.clear();
+  vi.useRealTimers();
+});
+afterAll(() => server.close());
+
+// Fixtures name things through messages, which read the locale the setup sets per test.
+let scenarios: ReturnType<typeof draftEditorScenarios>;
+beforeEach(() => {
+  scenarios = draftEditorScenarios();
+});
+const drafts = `${baseUrl}/v1/submissions/drafts/story-draft`;
+
+/** Answer draft changes by applying them, and record what was sent. */
+function acceptChanges(draft: StoredDraftResponse) {
+  const sent: DraftChangeRequest[] = [];
+  let answers = { ...draft.answers };
+  server.use(
+    http.post(`${drafts}/changes`, async ({ request }) => {
+      const body = (await request.json()) as DraftChangeRequest;
+      sent.push(body);
+      for (const op of body.operations) {
+        if (op.kind === "set") answers = { ...answers, [op.field_id]: op.value ?? null };
+        else
+          answers = Object.fromEntries(
+            Object.entries(answers).filter(([id]) => id !== op.field_id),
+          );
+      }
+      return HttpResponse.json({
+        draft: { ...draft, revision: body.base_revision + 1, answers },
+        replayed: false,
+      });
+    }),
+  );
+  return sent;
+}
+
+describe("DraftForm", () => {
+  const form = (editable?: StoredDraftResponse["answers"]) => {
+    const { manifest, options, draft } = scenarios.submission;
+    return new DraftForm(manifest, draft, options, editable);
+  };
+
+  it("shows a conditional field only while its rule holds", () => {
+    const license = given(form().field("schematic_license"));
+    expect(form().visible(license, {})).toBe(false);
+    expect(form().visible(license, { schematic_visibility: "public_download" })).toBe(true);
+  });
+
+  it("keeps an edit draft to the public answers it started from", () => {
+    const edit = form({ description: "x", opening_time: 8 });
+    expect(edit.sections.flatMap((s) => s.fields.map((f) => f.id))).toEqual([
+      "description",
+      "opening_time",
+    ]);
+  });
+
+  it("reports out-of-bounds values with the field's limits", () => {
+    expect(form().check(given(form().field("opening_width")), 600)).toBe("Must be at most 512.");
+    expect(form().check(given(form().field("display_name")), "x".repeat(121))).toBe(
+      "Must be at most 120 characters.",
+    );
+    expect(form().check(given(form().field("opening_width")), 4)).toBeNull();
+    expect(form().issue("below_minimum", form().field("opening_width"))).toBe(
+      "Must be at least 1.",
+    );
+  });
+
+  it("lists an edit's changes in words", () => {
+    expect(
+      form().changes(
+        { opening_time: 8, door_orientation: "door", credits: [] },
+        {
+          opening_time: 30,
+          door_orientation: "skydoor",
+          credits: [{ name: "Sam", role: "designer" }],
+        },
+      ),
+    ).toEqual([
+      { label: "Credits", before: null, after: "Sam (Designer)", kind: "added" },
+      { label: "Door type", before: "Door", after: "Skydoor", kind: "changed" },
+      { label: "Opening time", before: "8 gt", after: "30 gt", kind: "changed" },
+    ]);
+  });
+});
+
+it("follows a finalization to the submission or the published build", () => {
+  expect(finalizedPath({ build_id: 4, revision: 2, review_vote_id: null })).toBe("/builds/4");
+  expect(finalizedPath({ build_id: 4, revision: 2, review_vote_id: 9, submission_id: "s1" })).toBe(
+    "/submissions/s1",
+  );
+  expect(
+    finalizedPath({
+      draft_id: "d",
+      draft_revision: 1,
+      status: "waiting_for_artifacts",
+      issues: [],
+    }),
+  ).toBeNull();
+});
+
+describe("DraftEditor", () => {
+  it("lists missing answers on submit instead of submitting", async () => {
+    let started = false;
+    server.use(http.post(`${drafts}/attempts`, () => ((started = true), HttpResponse.json({}))));
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
+    await userEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    const summary = await screen.findByRole("alert");
+    expect(
+      within(summary).getByRole("link", { name: "Confirm the build works in: Required." }),
+    ).toHaveAttribute("href", "#field-version_compatibility");
+    expect(started).toBe(false);
+  });
+
+  it("keeps an out-of-bounds value out of the draft until it is fixed", async () => {
+    const sent = acceptChanges(scenarios.submission.draft);
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
+    const user = userEvent.setup();
+    const width = screen.getByRole("textbox", { name: /Clear opening width/ });
+    await user.clear(width);
+    await user.type(width, "600");
+    await user.tab();
+    expect(screen.getByText("Must be at most 512.")).toBeVisible();
+    expect(sent).toEqual([]);
+    await user.clear(width);
+    await user.type(width, "5");
+    await user.tab();
+    await vi.waitFor(() =>
+      expect(sent.at(-1)?.operations).toEqual([
+        expect.objectContaining({ field_id: "opening_width", kind: "set", value: 5 }),
+      ]),
+    );
+    expect(screen.queryByText("Must be at most 512.")).toBeNull();
+  });
+
+  it("shows the issues that stopped a submission on their fields", async () => {
+    const draft = { ...scenarios.submission.draft, progress: { sections: [], missing: [] } };
+    server.use(
+      http.post(`${drafts}/attempts`, () =>
+        HttpResponse.json(
+          {
+            draft_id: draft.id,
+            draft_revision: 3,
+            status: "needs_attention",
+            issues: [
+              { field_id: "opening_width", reason: "above_maximum" },
+              { field_id: "schematic", reason: "schematic_required" },
+            ],
+          },
+          { status: 202 },
+        ),
+      ),
+    );
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission, draft });
+    await userEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    const summary = await screen.findByRole("alert");
+    expect(
+      within(summary).getByRole("link", { name: "Clear opening width: Must be at most 512." }),
+    ).toBeVisible();
+    expect(within(summary).getByRole("link", { name: "Upload a schematic." })).toHaveAttribute(
+      "href",
+      "#draft-files",
+    );
+  });
+
+  it("shows an edit's changes against the published build", () => {
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.edit });
+    const changes = screen.getByRole("table", { name: /Changes to/ });
+    expect(within(changes).getByRole("row", { name: /Opening time/ })).toHaveTextContent(
+      /8 gt.*7 gt/,
+    );
+    expect(screen.getByRole("button", { name: "Submit changes for review" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Schematic and media" })).toBeNull();
+  });
+
+  it("lets only the owner submit a shared draft", () => {
+    const draft = {
+      ...scenarios.submission.draft,
+      viewer: { role: "editor" as const, can_edit: true, can_discard: false },
+    };
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission, draft });
+    expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
+    expect(screen.getByText("Only the person who started this draft can submit it.")).toBeVisible();
+  });
+});
+
+describe("DraftAttachments", () => {
+  const files = () => scenarios.submission.files;
+  const props = () => ({
+    baseUrl,
+    draftId: "story-draft",
+    ...files(),
+    describe: () => null,
+    onapply: () => undefined,
+  });
+  const lists = () => [
+    http.get(`${drafts}/schematics`, () => HttpResponse.json(files().schematics)),
+    http.get(`${drafts}/media`, () => HttpResponse.json(files().media)),
+  ];
+
+  it("uploads each file with its type and retries with the same key", async () => {
+    const requests: { type: string | null; key: string | null }[] = [];
+    let failNext = true;
+    server.use(
+      ...lists(),
+      http.put(`${drafts}/schematics/:upload`, ({ request }) => {
+        requests.push({
+          type: request.headers.get("Content-Type"),
+          key: request.headers.get("Idempotency-Key"),
+        });
+        return HttpResponse.json({});
+      }),
+      http.post(`${drafts}/media/:kind`, ({ request }) => {
+        requests.push({
+          type: request.headers.get("Content-Type"),
+          key: request.headers.get("Idempotency-Key"),
+        });
+        if (failNext) {
+          failNext = false;
+          return HttpResponse.error();
+        }
+        return HttpResponse.json({});
+      }),
+    );
+    render(DraftAttachments, props());
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText("Schematic"), new File(["s"], "door.schem"));
+    await user.upload(
+      screen.getByLabelText("Images and videos"),
+      new File(["v"], "door.mp4", { type: "video/mp4" }),
+    );
+    await user.click(await screen.findByRole("button", { name: /Try again/ }));
+    await vi.waitFor(() => expect(requests).toHaveLength(3));
+    expect(requests.map((request) => request.type)).toEqual([
+      "application/octet-stream",
+      "video/mp4",
+      "video/mp4",
+    ]);
+    expect(requests[2]?.key).toBe(requests[1]?.key);
+  });
+
+  it("discards a removed file only after its undo window", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const discarded: string[] = [];
+    server.use(
+      ...lists(),
+      http.delete(`${drafts}/media/:upload`, ({ params }) => {
+        discarded.push(String(params.upload));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    render(DraftAttachments, props());
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("button", { name: "Remove Image 1" }));
+    await user.click(screen.getByRole("button", { name: /Undo/ }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(discarded).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Remove Image 1" }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.waitFor(() => expect(discarded).toEqual(["front"]));
+  });
+
+  it("offers the main schematic's measurements for the form", async () => {
+    const schematics = [{ ...given(files().schematics[0]), primary: true }];
+    server.use(
+      http.get(`${drafts}/schematics/door/suggestions`, () =>
+        HttpResponse.json({
+          upload_id: "door",
+          state: "ready",
+          draft_revision: 3,
+          suggestions: [{ field_id: "capture_width", value: 9, evidence: "bounds" }],
+        }),
+      ),
+    );
+    const onapply = vi.fn();
+    render(DraftAttachments, {
+      ...props(),
+      schematics,
+      describe: (suggestion: SchematicFieldSuggestion) => ({
+        label: "Build width",
+        value: JSON.stringify(suggestion.value),
+      }),
+      onapply,
+    });
+    expect(await screen.findByText("Build width")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Use these values" }));
+    expect(onapply).toHaveBeenCalledWith([
+      { field_id: "capture_width", value: 9, evidence: "bounds" },
+    ]);
+  });
+});
+
+describe("draft fields", () => {
+  const field = (overrides: Partial<FormFieldResponse>): FormFieldResponse => ({
+    ...given(given(scenarios.submission.manifest.common_sections[0]).fields[0]),
+    ...overrides,
+  });
+  const renderField = (overrides: Partial<FormFieldResponse>, value: unknown = null) => {
+    const onedit = vi.fn();
+    const target = field(overrides);
+    const { manifest, draft } = scenarios.submission;
+    const form = new DraftForm(
+      {
+        ...manifest,
+        common_sections: [{ id: "only", title: "Only", fields: [target] }],
+        categories: [],
+      },
+      draft,
+      { tags: TAGS },
+    );
+    render(DraftField, {
+      form,
+      field: target,
+      value: value as never,
+      onedit,
+      onerror: () => undefined,
+    });
+    return onedit;
+  };
+  const TAGS = [
+    { value: "seamless", label: "Seamless", value_type: null },
+    { value: "ticks", label: "Tick count", value_type: "numeric" as const },
+  ];
+
+  it("saves a timing typed in seconds as game ticks, and refuses part of a tick", async () => {
+    const onedit = renderField({
+      id: "opening_time",
+      label: "Opening time",
+      control: "duration",
+      value_kind: "game_ticks",
+    });
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Unit" }), "s");
+    await user.type(screen.getByRole("textbox", { name: /Opening time/ }), "1.5");
+    expect(onedit).toHaveBeenLastCalledWith(30, "idle");
+    await user.type(screen.getByRole("textbox", { name: /Opening time/ }), "3");
+    expect(screen.getByText("Enter a whole number of game ticks.")).toBeVisible();
+  });
+
+  it("saves one link per line as a list", async () => {
+    const onedit = renderField({
+      id: "video_urls",
+      label: "Video links",
+      value_kind: "string_list",
+    });
+    await userEvent.type(screen.getByRole("textbox", { name: /Video links/ }), "a{Enter}{Enter}b");
+    expect(onedit).toHaveBeenLastCalledWith(["a", "b"], "idle");
+  });
+
+  it("saves a checkbox at once", async () => {
+    const onedit = renderField({
+      id: "ai_generated",
+      label: "AI-assisted",
+      control: "boolean",
+      value_kind: "boolean",
+    });
+    await userEvent.click(screen.getByRole("checkbox", { name: "AI-assisted" }));
+    expect(onedit).toHaveBeenLastCalledWith(true, "now");
+  });
+
+  it("keeps a credit's linked identity until its name changes", async () => {
+    const linked = { name: "Sam", role: "creator", kind: "discord", subject: "42" };
+    const onedit = renderField(
+      { id: "credits", label: "Credits", control: "credits", value_kind: "credit_list" },
+      [linked],
+    );
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Role" }), "designer");
+    expect(onedit).toHaveBeenLastCalledWith([{ ...linked, role: "designer" }], "idle");
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "my");
+    expect(onedit).toHaveBeenLastCalledWith([{ name: "Sammy", role: "designer" }], "idle");
+    await user.click(screen.getByRole("button", { name: "Add a person" }));
+    await user.type(given(screen.getAllByRole("textbox", { name: "Name" })[1]), "Alex");
+    expect(onedit).toHaveBeenLastCalledWith(
+      [
+        { name: "Sammy", role: "designer" },
+        { name: "Alex", role: "creator" },
+      ],
+      "idle",
+    );
+  });
+
+  it("asks for a tag's value once it is chosen, and sends only numbers for numeric tags", async () => {
+    const onedit = renderField(
+      {
+        id: "showcase_tags",
+        label: "Tags",
+        control: "showcase_tags",
+        value_kind: "showcase_tag_list",
+        option_source: "tags",
+      },
+      [{ key: "seamless" }, { key: "ticks" }],
+    );
+    const user = userEvent.setup();
+    const count = screen.getByRole("textbox", { name: "Value for Tick count" });
+    await user.type(count, "x");
+    expect(screen.getByText("Enter a number.")).toBeVisible();
+    expect(onedit).not.toHaveBeenCalled();
+    await user.clear(count);
+    await user.type(count, "4");
+    expect(onedit).toHaveBeenLastCalledWith(
+      [{ key: "seamless" }, { key: "ticks", value: 4 }],
+      "idle",
+    );
+    await user.click(screen.getByRole("button", { name: "Remove Seamless" }));
+    expect(onedit).toHaveBeenLastCalledWith([{ key: "ticks", value: 4 }], "now");
+  });
+});
+
+it("has a sentence for every attention reason, using the field's bound when it has one", () => {
+  const { manifest, options, draft } = scenarios.submission;
+  const form = new DraftForm(manifest, draft, options);
+  const width = given(form.field("opening_width"));
+  const reasons = [
+    "unknown_field",
+    "required",
+    "wrong_type",
+    "required_value",
+    "below_minimum",
+    "above_maximum",
+    "too_short",
+    "too_long",
+    "too_few_items",
+    "too_many_items",
+    "unknown_option",
+    "incompatible_edition",
+    "schema_unsupported",
+    "schematic_required",
+    "schematic_processing",
+    "schematic_rejected",
+    "schematic_primary_required",
+    "media_processing",
+    "media_rejected",
+    "sponsor_unavailable",
+    "target_rejected",
+    "retry_exhausted",
+    "permission_revoked",
+  ] as const;
+  for (const reason of reasons) expect(form.issue(reason)).not.toBe("");
+  expect(form.issue("above_maximum", width)).toBe("Must be at most 512.");
+  expect(form.issue("above_maximum")).toBe("This value isn't valid here.");
+  expect(form.target({ field_id: "", reason: "retry_exhausted" })).toBe("draft-submit");
+  expect(form.display(given(form.field("ai_generated")), false)).toBe("No");
+  expect(form.display(given(form.field("display_name")), "")).toBeNull();
+});
+
+describe("DraftEditor states", () => {
+  it("fills fields from the schematic's measurements", async () => {
+    const sent = acceptChanges(scenarios.submission.draft);
+    const files = scenarios.submission.files;
+    server.use(
+      http.get(`${drafts}/schematics/door/suggestions`, () =>
+        HttpResponse.json({
+          upload_id: "door",
+          state: "ready",
+          draft_revision: 3,
+          suggestions: [
+            { field_id: "capture_width", value: 9, evidence: "bounds" },
+            // Already the draft's answer, so not offered.
+            { field_id: "opening_width", value: 2, evidence: "opening" },
+          ],
+        }),
+      ),
+    );
+    render(DraftEditor, {
+      baseUrl,
+      categoryLabel: "Door",
+      ...scenarios.submission,
+      files: { ...files, schematics: [{ ...given(files.schematics[0]), primary: true }] },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Use these values" }));
+    await vi.waitFor(() =>
+      expect(sent.at(-1)?.operations).toEqual([
+        expect.objectContaining({ field_id: "capture_width", value: 9 }),
+      ]),
+    );
+    expect(screen.getByRole("textbox", { name: /Build width/ })).toHaveValue("9");
+  });
+
+  it("explains a draft the bot filled in from Discord", () => {
+    const draft = {
+      ...scenarios.submission.draft,
+      origin: "discord" as const,
+      inferred: true,
+      source_messages: [
+        { content: "2x2 door, 8gt", created_at: null, url: "https://discord.test/m/1" },
+      ],
+      unresolved_fields: ["version_compatibility"],
+      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    };
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission, draft });
+    expect(screen.getByText("2x2 door, 8gt")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open the post" })).toHaveAttribute(
+      "href",
+      "https://discord.test/m/1",
+    );
+    expect(screen.getByText("The bot couldn't read this from your post.")).toBeVisible();
+    expect(screen.getByText(/^Expires /)).toBeVisible();
+  });
+
+  it("restores edits a previous visit left unsent", () => {
+    const { draft } = scenarios.submission;
+    sessionStorage.setItem(
+      `squid:draft:${draft.id}`,
+      JSON.stringify({
+        revision: draft.revision,
+        answers: draft.answers,
+        inFlight: null,
+        pending: [{ operation_id: "o", field_id: "completion", kind: "set", value: "May 2026" }],
+      }),
+    );
+    acceptChanges(draft);
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
+    expect(
+      screen.getByText("Restored changes that hadn't been saved when you left."),
+    ).toBeVisible();
+    expect(screen.getByRole("textbox", { name: /When it was finished/ })).toHaveValue("May 2026");
+  });
+
+  it("offers to bring a stale edit up to date", async () => {
+    let rebasedFrom: unknown;
+    server.use(
+      http.post(`${drafts}/attempts`, () =>
+        HttpResponse.json(
+          { title: "Changed", status: 412, code: "REVISION_CONFLICT" },
+          { status: 412, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+      http.post(`${drafts}/rebase`, async ({ request }) => {
+        rebasedFrom = await request.json();
+        return HttpResponse.json(scenarios.edit.draft);
+      }),
+    );
+    const draft = { ...scenarios.edit.draft, progress: { sections: [], missing: [] } };
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.edit, draft });
+    await userEvent.click(screen.getByRole("button", { name: "Submit changes for review" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Update to the latest version" }),
+    );
+    await vi.waitFor(() => expect(rebasedFrom).toEqual({ base_revision: 3 }));
+  });
+
+  it("discards the draft after confirming", async () => {
+    let deleted = false;
+    server.use(
+      http.delete(drafts, () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
+    await userEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+    const dialog = await screen.findByRole("dialog", { name: "Discard this draft?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Discard draft" }));
+    await vi.waitFor(() => expect(deleted).toBe(true));
+  });
+});
+
+describe("DraftForm edge cases", () => {
+  const bounded = {
+    minimum: 1,
+    maximum: 9,
+    min_length: 2,
+    max_length: 5,
+    min_items: 1,
+    max_items: 2,
+    must_equal: null,
+  };
+  const make = (fields: Partial<FormFieldResponse>[], options = {}) => {
+    const { manifest, draft } = scenarios.submission;
+    const base = given(given(manifest.common_sections[0]).fields[0]);
+    return new DraftForm(
+      {
+        ...manifest,
+        common_sections: [
+          { id: "s", title: "S", fields: fields.map((field) => ({ ...base, ...field })) },
+        ],
+        categories: [],
+      },
+      draft,
+      options,
+    );
+  };
+
+  it("reads `in` and `not_equals` rules against defaults", () => {
+    const form = make([
+      { id: "kind", default: "a" },
+      { id: "one", visible_when: { field_id: "kind", operator: "in", value: ["a", "b"] } },
+      { id: "two", visible_when: { field_id: "kind", operator: "not_equals", value: "a" } },
+      { id: "three", visible_when: { field_id: "gone", operator: "equals", value: null } },
+    ]);
+    const visible = (id: string, values = {}) => form.visible(given(form.field(id)), values);
+    expect([visible("one"), visible("two"), visible("three")]).toEqual([true, false, true]);
+    expect([visible("one", { kind: "c" }), visible("two", { kind: "c" })]).toEqual([false, true]);
+  });
+
+  it("states each bound an issue refers to", () => {
+    const form = make([{ id: "x", constraints: bounded }]);
+    const x = given(form.field("x"));
+    expect(
+      (["below_minimum", "too_short", "too_long", "too_few_items", "too_many_items"] as const).map(
+        (reason) => [form.issue(reason, x), form.issue(reason)],
+      ),
+    ).toEqual([
+      ["Must be at least 1.", "This value isn't valid here."],
+      ["Must be at least 2 characters.", "This value isn't valid here."],
+      ["Must be at most 5 characters.", "This value isn't valid here."],
+      ["Add at least 1.", "Required."],
+      ["Choose at most 2.", "This value isn't valid here."],
+    ]);
+    expect(form.check(x, 0)).toBe("Must be at least 1.");
+    expect(form.check(x, ["a", "b", "c"])).toBe("Choose at most 2.");
+  });
+
+  it("shows choices, lists and tags by their labels", () => {
+    const tags = [
+      { value: "seamless", label: "Seamless", value_type: null },
+      { value: "ticks", label: "Tick count", value_type: "numeric" as const },
+    ];
+    const form = make(
+      [
+        { id: "tags", control: "showcase_tags", option_source: "tags" },
+        { id: "many", control: "multi_choice", option_source: "tags" },
+        { id: "size", control: "number" },
+      ],
+      { tags },
+    );
+    const show = (id: string, value: unknown) =>
+      form.display(given(form.field(id)), value as never);
+    expect(show("tags", [{ key: "seamless" }, { key: "ticks", value: 4 }, "junk"])).toBe(
+      "Seamless and Tick count: 4",
+    );
+    expect(show("many", ["seamless", "unknown"])).toBe("Seamless and unknown");
+    expect(show("size", 9)).toBe("9");
+    expect(show("many", [])).toBeNull();
+    expect(form.inline(given(form.field("many")))).toBe(false);
+  });
+});
+
+describe("DraftAttachments states", () => {
+  const limits = { max_upload_bytes: 10, max_images: 2, max_videos: 1, max_output_bytes: 10 };
+  const schematic = (id: string, state: "ready" | "failed" | "pending", primary = false) => ({
+    id,
+    filename: `${id}.schem`,
+    sha256: null,
+    byte_size: 1,
+    state,
+    primary,
+  });
+
+  it("shows each file's state and lets the main schematic be chosen", async () => {
+    let primary: string | undefined;
+    server.use(
+      http.post(`${drafts}/schematics/:upload/primary`, ({ params }) => {
+        primary = String(params.upload);
+        return HttpResponse.json({});
+      }),
+      http.get(`${drafts}/schematics`, () => HttpResponse.json([])),
+      http.get(`${drafts}/media`, () => HttpResponse.json({ media: [], limits })),
+      http.get(`${drafts}/schematics/a/suggestions`, () =>
+        HttpResponse.json({ upload_id: "a", state: "ready", draft_revision: 1 }),
+      ),
+    );
+    render(DraftAttachments, {
+      baseUrl,
+      draftId: "story-draft",
+      schematics: [
+        schematic("a", "ready", true),
+        schematic("b", "ready"),
+        schematic("c", "failed"),
+      ],
+      media: {
+        limits,
+        media: [
+          {
+            id: "v",
+            draft_id: "story-draft",
+            kind: "video",
+            status: "dead",
+            source_content_type: "video/mp4",
+            artifacts: [
+              {
+                role: "video_thumbnail",
+                content_type: "image/webp",
+                width: 4,
+                height: 3,
+                url: "/t.webp",
+              },
+            ],
+          },
+        ],
+      },
+      describe: () => null,
+      onapply: () => undefined,
+    });
+    expect(screen.getByText("This schematic couldn't be read.")).toBeVisible();
+    expect(screen.getByText("Video 1")).toBeVisible();
+    expect(screen.getByText("This file couldn't be processed.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Make b.schem the main schematic" }));
+    await vi.waitFor(() => expect(primary).toBe("b"));
+    const user = userEvent.setup({ applyAccept: false });
+    await user.upload(
+      screen.getByLabelText("Images and videos"),
+      new File(["more than ten bytes"], "big.png", { type: "image/png" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("within the size limit");
+  });
+});
+
+it("saves a yes-or-no tag value at once and a text value as typed", async () => {
+  const onedit = vi.fn();
+  render(ShowcaseTagsField, {
+    label: "Tags",
+    options: [
+      { value: "lit", label: "Lit", value_type: "boolean" },
+      { value: "note", label: "Note", value_type: "text" },
+    ],
+    labels: { toggle: "t", noResults: "n", loading: "l", error: "e", remove: (x: string) => x },
+    value: [{ key: "lit" }, { key: "note" }],
+    onedit,
+  });
+  await userEvent.click(screen.getByRole("checkbox", { name: "Lit" }));
+  expect(onedit).toHaveBeenLastCalledWith([{ key: "lit", value: true }, { key: "note" }], "now");
+  await userEvent.type(screen.getByRole("textbox", { name: "Value for Note" }), "hi");
+  expect(onedit).toHaveBeenLastCalledWith(
+    [
+      { key: "lit", value: true },
+      { key: "note", value: "hi" },
+    ],
+    "idle",
+  );
+});

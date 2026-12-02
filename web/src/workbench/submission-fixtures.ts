@@ -2,8 +2,12 @@ import * as m from "@/locales/messages.gen";
 import type {
   DraftMediaListResponse,
   DraftSchematicResponse,
+  DraftSummaryResponse,
+  FormFieldResponse,
+  FormManifestResponse,
   PreviewRecord,
   RecordPreview,
+  StoredDraftResponse,
   SubmissionDetail,
   VoteSessionDetail,
 } from "@/generated/types.gen";
@@ -190,7 +194,7 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
 }
 
 /** A draft's uploads: none yet, and a ready schematic beside media still processing. */
-export function draftAttachmentScenarios(): Record<
+function draftAttachmentScenarios(): Record<
   "empty" | "uploaded",
   { schematics: DraftSchematicResponse[]; media: DraftMediaListResponse }
 > {
@@ -219,7 +223,7 @@ export function draftAttachmentScenarios(): Record<
             id: "front",
             draft_id: "story-draft",
             kind: "image",
-            status: "processing",
+            status: "completed",
             source_content_type: "image/png",
             artifacts: [],
           },
@@ -227,4 +231,293 @@ export function draftAttachmentScenarios(): Record<
       },
     },
   };
+}
+
+// Form manifests come localized from the server, so this one is fixture data in English.
+const constraints = (overrides: Partial<FormFieldResponse["constraints"]> = {}) => ({
+  minimum: null,
+  maximum: null,
+  min_length: null,
+  max_length: null,
+  min_items: null,
+  max_items: null,
+  must_equal: null,
+  ...overrides,
+});
+
+function field(
+  id: string,
+  label: string,
+  control: FormFieldResponse["control"],
+  overrides: Partial<FormFieldResponse> = {},
+): FormFieldResponse {
+  const kinds = {
+    text: "string",
+    number: "integer",
+    choice: "string",
+    multi_choice: "string_list",
+    duration: "game_ticks",
+    boolean: "boolean",
+    credits: "credit_list",
+    showcase_tags: "showcase_tag_list",
+  } as const satisfies Record<FormFieldResponse["control"], FormFieldResponse["value_kind"]>;
+  return {
+    id,
+    label,
+    control,
+    value_kind: kinds[control],
+    required: false,
+    help_text: null,
+    constraints: constraints(),
+    options: [],
+    option_source: null,
+    visible_when: null,
+    default: null,
+    repeatable: false,
+    required_capability: null,
+    unit: null,
+    origins: ["discord", "web", "cli", "paper", "fabric"],
+    ...overrides,
+  };
+}
+
+const blocks = (id: string, label: string, required: boolean) =>
+  field(id, label, "number", {
+    required,
+    unit: "blocks",
+    constraints: constraints({ minimum: 1, maximum: 512 }),
+  });
+
+/** A door form like the server's, trimmed to one field of each kind. */
+export function doorManifest(): FormManifestResponse {
+  return {
+    schema_id: "squid.build-submission",
+    revision: 10,
+    minimum_protocol: 1,
+    maximum_protocol: 1,
+    common_sections: [
+      {
+        id: "identity",
+        title: "Name and credits",
+        fields: [
+          field("display_name", "Build name", "text", {
+            help_text: "Shown next to the title generated from the build's details.",
+            constraints: constraints({ max_length: 120 }),
+          }),
+          field("description", "Description", "text", {
+            constraints: constraints({ max_length: 4000 }),
+          }),
+          field("credits", "Credits", "credits", {
+            required: true,
+            constraints: constraints({ min_items: 1, max_items: 20 }),
+          }),
+        ],
+      },
+      {
+        id: "dimensions_versions",
+        title: "Size and version",
+        fields: [
+          blocks("capture_width", "Build width", false),
+          blocks("capture_height", "Build height", false),
+          blocks("capture_depth", "Build depth", false),
+          field("version_compatibility", "Confirm the build works in", "choice", {
+            required: true,
+            option_source: "build_compatibility_versions",
+          }),
+        ],
+      },
+      {
+        id: "rights_privacy",
+        title: "Schematic sharing",
+        fields: [
+          field("schematic_visibility", "Who can download the schematic", "choice", {
+            required: true,
+            help_text: "Nothing is published unless you choose Anyone.",
+            options: [
+              { value: "reviewer_only", label: "Staff reviewers only", value_type: null },
+              { value: "public_download", label: "Anyone", value_type: null },
+            ],
+          }),
+          field("schematic_license", "Schematic license", "choice", {
+            required: true,
+            options: [
+              { value: "cc0_1_0", label: "CC0 1.0", value_type: null },
+              { value: "cc_by_4_0", label: "CC BY 4.0", value_type: null },
+            ],
+            visible_when: {
+              field_id: "schematic_visibility",
+              operator: "equals",
+              value: "public_download",
+            },
+          }),
+        ],
+      },
+      {
+        id: "submission_context",
+        title: "About this submission",
+        fields: [
+          field("completion", "When it was finished", "text"),
+          field("ai_generated", "AI-generated or AI-assisted", "boolean", {
+            required: true,
+            default: false,
+          }),
+        ],
+      },
+    ],
+    categories: [
+      {
+        code: "door",
+        label: "Door",
+        sections: [
+          {
+            id: "door_geometry",
+            title: "Opening size and door type",
+            fields: [
+              blocks("opening_width", "Clear opening width", true),
+              blocks("opening_height", "Clear opening height", true),
+              field("door_orientation", "Door type", "choice", {
+                required: true,
+                options: [
+                  { value: "door", label: "Door", value_type: null },
+                  { value: "skydoor", label: "Skydoor", value_type: null },
+                  { value: "trapdoor", label: "Trapdoor", value_type: null },
+                ],
+              }),
+            ],
+          },
+          {
+            id: "door_timing",
+            title: "Timings",
+            fields: [
+              field("opening_time", "Opening time", "duration", {
+                unit: "game_ticks",
+                constraints: constraints({ minimum: 0 }),
+              }),
+              field("closing_time", "Closing time", "duration", {
+                unit: "game_ticks",
+                constraints: constraints({ minimum: 0 }),
+              }),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftResponse {
+  return {
+    viewer: { role: "owner", can_edit: true, can_discard: true },
+    id: "story-draft",
+    schema_id: "squid.build-submission",
+    schema_revision: 10,
+    category: "door",
+    revision: 3,
+    status: "editing",
+    answers: {
+      credits: [{ name: "CircuitSage", role: "creator" }],
+      opening_width: 2,
+      opening_height: 2,
+      door_orientation: "door",
+      opening_time: 8,
+    },
+    origin: "web",
+    created_at: "2026-11-30T12:00:00Z",
+    updated_at: "2026-12-01T09:30:00Z",
+    expires_at: "2099-12-30T12:00:00Z",
+    preparation_issues: [],
+    progress: {
+      sections: [
+        { section_id: "identity", required: 1, filled: 1 },
+        { section_id: "dimensions_versions", required: 1, filled: 0 },
+        { section_id: "rights_privacy", required: 1, filled: 0 },
+        { section_id: "submission_context", required: 1, filled: 1 },
+        { section_id: "door_geometry", required: 3, filled: 3 },
+      ],
+      missing: ["version_compatibility", "schematic_visibility"],
+    },
+    ...overrides,
+  };
+}
+
+/** The draft editor as a new submission, an edit of a published build, and a shared read-only draft. */
+export function draftEditorScenarios() {
+  const manifest = doorManifest();
+  const options = {
+    build_compatibility_versions: [
+      { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
+      { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
+    ],
+  };
+  const files = draftAttachmentScenarios().uploaded;
+  const published = {
+    display_name: null,
+    description: "A seamless 2×2 piston door.",
+    opening_width: 2,
+    opening_height: 2,
+    door_orientation: "door",
+    opening_time: 8,
+    closing_time: 10,
+  };
+  return {
+    submission: { manifest, options, files, draft: storedDraft() },
+    edit: {
+      manifest,
+      options,
+      draft: storedDraft({
+        source_build_id: 1,
+        source_revision: 4,
+        source_answers: published,
+        answers: { ...published, opening_time: 7 },
+        progress: null,
+      }),
+      edit: { name: m.storyCopperBolt55(), href: "#draft-editor", mode: "propose" as const },
+    },
+    shared: {
+      manifest,
+      options,
+      files,
+      draft: storedDraft({ viewer: { role: "editor", can_edit: false, can_discard: false } }),
+    },
+  };
+}
+
+/** Draft rows: one needing attention, one in progress, and an edit shared with the viewer. */
+export function draftSummaries(): DraftSummaryResponse[] {
+  const summary = (overrides: Partial<DraftSummaryResponse>): DraftSummaryResponse => ({
+    id: "story-draft",
+    role: "owner",
+    inferred: false,
+    schema_id: "squid.build-submission",
+    schema_revision: 10,
+    category: "door",
+    revision: 3,
+    status: "editing",
+    origin: "web",
+    display_name: null,
+    source_build_id: null,
+    issue_count: 0,
+    progress: storedDraft().progress ?? null,
+    created_at: "2026-11-30T12:00:00Z",
+    updated_at: "2026-12-01T09:30:00Z",
+    expires_at: "2099-12-30T12:00:00Z",
+    ...overrides,
+  });
+  return [
+    summary({
+      id: "attention",
+      status: "needs_attention",
+      origin: "discord",
+      inferred: true,
+      issue_count: 2,
+    }),
+    summary({ id: "open" }),
+    summary({
+      id: "edit",
+      role: "editor",
+      display_name: m.storyCopperBolt55(),
+      source_build_id: 1,
+      progress: null,
+    }),
+  ];
 }

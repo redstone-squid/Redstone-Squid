@@ -5179,18 +5179,6 @@ export function storySeamless33FlushDoor(locale: Locale = getLocale()): string {
   }
 }
 
-/** read-only */
-export function storyReadOnly(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "read-only";
-    case "zh-CN":
-      return "只读";
-    case "en-XA":
-      return "[" + "ŕéåđ-öñļý" + "····]";
-  }
-}
-
 /** Title */
 export function storyTitle(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6886,56 +6874,6 @@ export function commonNo(locale: Locale = getLocale()): string {
       return "否";
     case "en-XA":
       return "[" + "Ñö" + "·]";
-  }
-}
-
-/** Schematic */
-export function submissionSchematic(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Schematic";
-    case "zh-CN":
-      return "原理图";
-    case "en-XA":
-      return "[" + "Šçĥéɱåţîç" + "····]";
-  }
-}
-
-/** Images and videos */
-export function submissionMedia(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Images and videos";
-    case "zh-CN":
-      return "图片和视频";
-    case "en-XA":
-      return "[" + "Îɱåĝéš åñđ ṽîđéöš" + "·······]";
-  }
-}
-
-/** Choose a file */
-export function submissionChooseFile(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Choose a file";
-    case "zh-CN":
-      return "选择文件";
-    case "en-XA":
-      return "[" + "Çĥööšé å ƒîļé" + "······]";
-  }
-}
-
-/** Choose an image or video within the upload size limit. */
-export function submissionFileRejected(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Choose an image or video within the upload size limit.";
-    case "zh-CN":
-      return "请选择未超过上传大小限制的图片或视频。";
-    case "en-XA":
-      return (
-        "[" + "Çĥööšé åñ îɱåĝé öŕ ṽîđéö ŵîţĥîñ ţĥé ûþļöåđ šîžé ļîɱîţ." + "······················]"
-      );
   }
 }
 
@@ -9657,5 +9595,2121 @@ export function buildOpeningFormulas(locale: Locale = getLocale()): string {
       return "开口公式";
     case "en-XA":
       return "[" + "Öþéñîñĝ ƒöŕɱûļå" + "······]";
+  }
+}
+
+/** Needs your attention */
+export function draftsAttention(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Needs your attention";
+    case "zh-CN":
+      return "需要你处理";
+    case "en-XA":
+      return "[" + "Ñééđš ýöûŕ åţţéñţîöñ" + "········]";
+  }
+}
+
+/** These drafts couldn't be submitted on their own. Open one to see what's missing. */
+export function draftsAttentionDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "These drafts couldn't be submitted on their own. Open one to see what's missing.";
+    case "zh-CN":
+      return "这些草稿无法自动提交。打开草稿查看缺少的内容。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥéšé đŕåƒţš çöûļđñ'ţ ƀé šûƀɱîţţéđ öñ ţĥéîŕ öŵñ. Öþéñ öñé ţö šéé ŵĥåţ'š ɱîššîñĝ." +
+        "································]"
+      );
+  }
+}
+
+/** Continue */
+export function draftsContinue(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Continue";
+    case "zh-CN":
+      return "继续编辑";
+    case "en-XA":
+      return "[" + "Çöñţîñûé" + "····]";
+  }
+}
+
+/** Start a new submission */
+export function draftsStart(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Start a new submission";
+    case "zh-CN":
+      return "开始新的提交";
+    case "en-XA":
+      return "[" + "Šţåŕţ å ñéŵ šûƀɱîššîöñ" + "·········]";
+  }
+}
+
+/** Pick what you built. Drafts from Discord, the command line and the Minecraft plugins show up here too. */
+export function draftsStartDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Pick what you built. Drafts from Discord, the command line and the Minecraft plugins show up here too.";
+    case "zh-CN":
+      return "选择你建造的类型。来自 Discord、命令行和 Minecraft 插件的草稿也会显示在这里。";
+    case "en-XA":
+      return (
+        "[" +
+        "Þîçķ ŵĥåţ ýöû ƀûîļţ. Đŕåƒţš ƒŕöɱ Đîšçöŕđ, ţĥé çöɱɱåñđ ļîñé åñđ ţĥé Ṁîñéçŕåƒţ þļûĝîñš šĥöŵ ûþ ĥéŕé ţöö." +
+        "·········································]"
+      );
+  }
+}
+
+/** Untitled { $category } */
+export function draftUntitled(
+  args: { category: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Untitled " + formatValue(locale, args.category);
+    case "zh-CN":
+      return "未命名的" + formatValue(locale, args.category);
+    case "en-XA":
+      return "[" + "Ûñţîţļéđ " + formatValue(locale, args.category) + "····]";
+  }
+}
+
+/** Editing { $build } */
+export function draftEditingTitle(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Editing " + formatValue(locale, args.build);
+    case "zh-CN":
+      return "编辑 " + formatValue(locale, args.build);
+    case "en-XA":
+      return "[" + "Éđîţîñĝ " + formatValue(locale, args.build) + "····]";
+  }
+}
+
+/** Edit */
+export function draftEditBadge(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Edit";
+    case "zh-CN":
+      return "编辑";
+    case "en-XA":
+      return "[" + "Éđîţ" + "··]";
+  }
+}
+
+/** Shared with you */
+export function draftSharedWithYou(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shared with you";
+    case "zh-CN":
+      return "与你共享";
+    case "en-XA":
+      return "[" + "Šĥåŕéđ ŵîţĥ ýöû" + "······]";
+  }
+}
+
+/** { $count -> [one] { $count } problem *[other] { $count } problems } */
+export function draftIssueCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " problem",
+          other: formatNumber(locale, args.count) + " problems",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个问题";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " þŕöƀļéɱ",
+            other: formatNumber(locale, args.count) + " þŕöƀļéɱš",
+          },
+          "other",
+        ) +
+        "····]"
+      );
+  }
+}
+
+/** { $filled } of { $required } required answers */
+export function draftRequiredProgress(
+  args: { filled: string | number; required: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatValue(locale, args.filled) +
+        " of " +
+        formatValue(locale, args.required) +
+        " required answers"
+      );
+    case "zh-CN":
+      return (
+        "已填写 " +
+        formatValue(locale, args.filled) +
+        "/" +
+        formatValue(locale, args.required) +
+        " 项必填内容"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.filled) +
+        " öƒ " +
+        formatValue(locale, args.required) +
+        " ŕéǫûîŕéđ åñšŵéŕš" +
+        "·········]"
+      );
+  }
+}
+
+/** { $filled }/{ $required } */
+export function draftSectionProgress(
+  args: { filled: string | number; required: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.filled) + "/" + formatValue(locale, args.required);
+    case "zh-CN":
+      return formatValue(locale, args.filled) + "/" + formatValue(locale, args.required);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.filled) + "/" + formatValue(locale, args.required) + "·]"
+      );
+  }
+}
+
+/** Edited { DATETIME($date, dateStyle: "medium", timeStyle: "short") } */
+export function draftEdited(args: { date: Date | string }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Edited " + formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" })
+      );
+    case "zh-CN":
+      return (
+        "编辑于 " + formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" })
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Éđîţéđ " +
+        formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" }) +
+        "···]"
+      );
+  }
+}
+
+/** Expires { DATETIME($date, dateStyle: "medium", timeStyle: "short") } */
+export function draftExpiresSoon(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Expires " + formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" })
+      );
+    case "zh-CN":
+      return (
+        "将于 " +
+        formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" }) +
+        " 过期"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Éẋþîŕéš " +
+        formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" }) +
+        "····]"
+      );
+  }
+}
+
+/** The draft editor needs JavaScript. Turn it on to edit and submit this draft. */
+export function draftNeedsJavascript(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The draft editor needs JavaScript. Turn it on to edit and submit this draft.";
+    case "zh-CN":
+      return "草稿编辑器需要 JavaScript。请启用后再编辑和提交此草稿。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé đŕåƒţ éđîţöŕ ñééđš ĴåṽåŠçŕîþţ. Ţûŕñ îţ öñ ţö éđîţ åñđ šûƀɱîţ ţĥîš đŕåƒţ." +
+        "·······························]"
+      );
+  }
+}
+
+/** Jump to a section */
+export function draftJumpToSection(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Jump to a section";
+    case "zh-CN":
+      return "跳转到章节";
+    case "en-XA":
+      return "[" + "Ĵûɱþ ţö å šéçţîöñ" + "·······]";
+  }
+}
+
+/** Sections */
+export function draftSections(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sections";
+    case "zh-CN":
+      return "章节";
+    case "en-XA":
+      return "[" + "Šéçţîöñš" + "····]";
+  }
+}
+
+/** Close */
+export function draftClose(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Close";
+    case "zh-CN":
+      return "关闭";
+    case "en-XA":
+      return "[" + "Çļöšé" + "··]";
+  }
+}
+
+/** Cancel */
+export function draftCancel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Cancel";
+    case "zh-CN":
+      return "取消";
+    case "en-XA":
+      return "[" + "Çåñçéļ" + "···]";
+  }
+}
+
+/** optional */
+export function draftOptional(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "optional";
+    case "zh-CN":
+      return "可选";
+    case "en-XA":
+      return "[" + "öþţîöñåļ" + "····]";
+  }
+}
+
+/** View build */
+export function draftViewBuild(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "View build";
+    case "zh-CN":
+      return "查看作品";
+    case "en-XA":
+      return "[" + "Ṽîéŵ ƀûîļđ" + "····]";
+  }
+}
+
+/** Discard draft */
+export function draftDiscard(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discard draft";
+    case "zh-CN":
+      return "丢弃草稿";
+    case "en-XA":
+      return "[" + "Đîšçåŕđ đŕåƒţ" + "······]";
+  }
+}
+
+/** Discard this draft? */
+export function draftDiscardTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discard this draft?";
+    case "zh-CN":
+      return "丢弃此草稿？";
+    case "en-XA":
+      return "[" + "Đîšçåŕđ ţĥîš đŕåƒţ?" + "········]";
+  }
+}
+
+/** Its answers and files are deleted. This can't be undone. */
+export function draftDiscardDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Its answers and files are deleted. This can't be undone.";
+    case "zh-CN":
+      return "草稿的回答和文件都会被删除，且无法撤销。";
+    case "en-XA":
+      return (
+        "[" +
+        "Îţš åñšŵéŕš åñđ ƒîļéš åŕé đéļéţéđ. Ţĥîš çåñ'ţ ƀé ûñđöñé." +
+        "·······················]"
+      );
+  }
+}
+
+/** Discarding… */
+export function draftDiscarding(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discarding…";
+    case "zh-CN":
+      return "正在丢弃…";
+    case "en-XA":
+      return "[" + "Đîšçåŕđîñĝ…" + "·····]";
+  }
+}
+
+/** Restored changes that hadn't been saved when you left. */
+export function draftRestored(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Restored changes that hadn't been saved when you left.";
+    case "zh-CN":
+      return "已恢复你离开时尚未保存的更改。";
+    case "en-XA":
+      return (
+        "[" + "Ŕéšţöŕéđ çĥåñĝéš ţĥåţ ĥåđñ'ţ ƀééñ šåṽéđ ŵĥéñ ýöû ļéƒţ." + "······················]"
+      );
+  }
+}
+
+/** You can read this draft but not change it. */
+export function draftReadOnly(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You can read this draft but not change it.";
+    case "zh-CN":
+      return "你可以查看此草稿，但不能修改。";
+    case "en-XA":
+      return "[" + "Ýöû çåñ ŕéåđ ţĥîš đŕåƒţ ƀûţ ñöţ çĥåñĝé îţ." + "·················]";
+  }
+}
+
+/** Your changes publish as soon as you select Publish changes. */
+export function draftEditDirect(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your changes publish as soon as you select Publish changes.";
+    case "zh-CN":
+      return "选择“发布更改”后，你的更改会立即发布。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöûŕ çĥåñĝéš þûƀļîšĥ åš šööñ åš ýöû šéļéçţ Þûƀļîšĥ çĥåñĝéš." +
+        "························]"
+      );
+  }
+}
+
+/** Changes that affect records go to staff review; the rest publish right away. */
+export function draftEditFieldDependent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Changes that affect records go to staff review; the rest publish right away.";
+    case "zh-CN":
+      return "影响纪录的更改需经管理员审核，其余更改会立即发布。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çĥåñĝéš ţĥåţ åƒƒéçţ ŕéçöŕđš ĝö ţö šţåƒƒ ŕéṽîéŵ; ţĥé ŕéšţ þûƀļîšĥ ŕîĝĥţ åŵåý." +
+        "·······························]"
+      );
+  }
+}
+
+/** Staff review your changes before they appear on the build. */
+export function draftEditPropose(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Staff review your changes before they appear on the build.";
+    case "zh-CN":
+      return "你的更改需经管理员审核后才会显示在作品上。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šţåƒƒ ŕéṽîéŵ ýöûŕ çĥåñĝéš ƀéƒöŕé ţĥéý åþþéåŕ öñ ţĥé ƀûîļđ." +
+        "························]"
+      );
+  }
+}
+
+/** Filled in from your Discord post */
+export function draftInferredTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Filled in from your Discord post";
+    case "zh-CN":
+      return "根据你的 Discord 帖子填写";
+    case "en-XA":
+      return "[" + "Ƒîļļéđ îñ ƒŕöɱ ýöûŕ Đîšçöŕđ þöšţ" + "·············]";
+  }
+}
+
+/** The bot read your post to fill in this draft. Check its answers, and fill in what it couldn't read. */
+export function draftInferredBody(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The bot read your post to fill in this draft. Check its answers, and fill in what it couldn't read.";
+    case "zh-CN":
+      return "机器人读取了你的帖子来填写此草稿。请检查它的回答，并补充它没能读取的内容。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé ƀöţ ŕéåđ ýöûŕ þöšţ ţö ƒîļļ îñ ţĥîš đŕåƒţ. Çĥéçķ îţš åñšŵéŕš, åñđ ƒîļļ îñ ŵĥåţ îţ çöûļđñ'ţ ŕéåđ." +
+        "········································]"
+      );
+  }
+}
+
+/** Open the post */
+export function draftInferredSource(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Open the post";
+    case "zh-CN":
+      return "打开帖子";
+    case "en-XA":
+      return "[" + "Öþéñ ţĥé þöšţ" + "······]";
+  }
+}
+
+/** The bot couldn't read this from your post. */
+export function draftUnresolved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The bot couldn't read this from your post.";
+    case "zh-CN":
+      return "机器人没能从你的帖子中读取这一项。";
+    case "en-XA":
+      return "[" + "Ţĥé ƀöţ çöûļđñ'ţ ŕéåđ ţĥîš ƒŕöɱ ýöûŕ þöšţ." + "·················]";
+  }
+}
+
+/** All changes saved */
+export function draftSaveIdle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All changes saved";
+    case "zh-CN":
+      return "所有更改已保存";
+    case "en-XA":
+      return "[" + "Åļļ çĥåñĝéš šåṽéđ" + "·······]";
+  }
+}
+
+/** Unsaved changes */
+export function draftSaveDirty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unsaved changes";
+    case "zh-CN":
+      return "有未保存的更改";
+    case "en-XA":
+      return "[" + "Ûñšåṽéđ çĥåñĝéš" + "······]";
+  }
+}
+
+/** Saving… */
+export function draftSaveSaving(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Saving…";
+    case "zh-CN":
+      return "正在保存…";
+    case "en-XA":
+      return "[" + "Šåṽîñĝ…" + "···]";
+  }
+}
+
+/** Saved */
+export function draftSaveSaved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Saved";
+    case "zh-CN":
+      return "已保存";
+    case "en-XA":
+      return "[" + "Šåṽéđ" + "··]";
+  }
+}
+
+/** Offline. Changes will save when you reconnect. */
+export function draftSaveOffline(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Offline. Changes will save when you reconnect.";
+    case "zh-CN":
+      return "已离线。重新连接后会保存更改。";
+    case "en-XA":
+      return "[" + "Öƒƒļîñé. Çĥåñĝéš ŵîļļ šåṽé ŵĥéñ ýöû ŕéçöññéçţ." + "···················]";
+  }
+}
+
+/** Couldn't save */
+export function draftSaveError(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Couldn't save";
+    case "zh-CN":
+      return "无法保存";
+    case "en-XA":
+      return "[" + "Çöûļđñ'ţ šåṽé" + "······]";
+  }
+}
+
+/** Someone else changed this draft */
+export function draftSaveConflict(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Someone else changed this draft";
+    case "zh-CN":
+      return "其他人修改了此草稿";
+    case "en-XA":
+      return "[" + "Šöɱéöñé éļšé çĥåñĝéđ ţĥîš đŕåƒţ" + "·············]";
+  }
+}
+
+/** Try again */
+export function draftSaveRetry(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Try again";
+    case "zh-CN":
+      return "重试";
+    case "en-XA":
+      return "[" + "Ţŕý åĝåîñ" + "····]";
+  }
+}
+
+/** Changed somewhere else */
+export function draftConflictTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Changed somewhere else";
+    case "zh-CN":
+      return "已在别处修改";
+    case "en-XA":
+      return "[" + "Çĥåñĝéđ šöɱéŵĥéŕé éļšé" + "·········]";
+  }
+}
+
+/** The draft now says: { $value } */
+export function draftConflictTheirs(
+  args: { value: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "The draft now says: " + formatValue(locale, args.value);
+    case "zh-CN":
+      return "草稿现在的内容：" + formatValue(locale, args.value);
+    case "en-XA":
+      return "[" + "Ţĥé đŕåƒţ ñöŵ šåýš: " + formatValue(locale, args.value) + "········]";
+  }
+}
+
+/** Keep mine */
+export function draftConflictMine(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Keep mine";
+    case "zh-CN":
+      return "保留我的";
+    case "en-XA":
+      return "[" + "Ķééþ ɱîñé" + "····]";
+  }
+}
+
+/** Use theirs */
+export function draftConflictUseTheirs(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Use theirs";
+    case "zh-CN":
+      return "使用对方的";
+    case "en-XA":
+      return "[" + "Ûšé ţĥéîŕš" + "····]";
+  }
+}
+
+/** nothing */
+export function draftEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "nothing";
+    case "zh-CN":
+      return "空";
+    case "en-XA":
+      return "[" + "ñöţĥîñĝ" + "···]";
+  }
+}
+
+/** Show options */
+export function draftShowOptions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Show options";
+    case "zh-CN":
+      return "显示选项";
+    case "en-XA":
+      return "[" + "Šĥöŵ öþţîöñš" + "·····]";
+  }
+}
+
+/** No matching options */
+export function draftNoOptions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No matching options";
+    case "zh-CN":
+      return "没有匹配的选项";
+    case "en-XA":
+      return "[" + "Ñö ɱåţçĥîñĝ öþţîöñš" + "········]";
+  }
+}
+
+/** Loading options… */
+export function draftLoadingOptions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Loading options…";
+    case "zh-CN":
+      return "正在加载选项…";
+    case "en-XA":
+      return "[" + "Ļöåđîñĝ öþţîöñš…" + "·······]";
+  }
+}
+
+/** Couldn't load options */
+export function draftOptionsFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Couldn't load options";
+    case "zh-CN":
+      return "无法加载选项";
+    case "en-XA":
+      return "[" + "Çöûļđñ'ţ ļöåđ öþţîöñš" + "·········]";
+  }
+}
+
+/** Remove { $label } */
+export function draftRemoveOption(
+  args: { label: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.label);
+    case "zh-CN":
+      return "移除 " + formatValue(locale, args.label);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.label) + "···]";
+  }
+}
+
+/** Unit */
+export function draftTimeUnit(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unit";
+    case "zh-CN":
+      return "单位";
+    case "en-XA":
+      return "[" + "Ûñîţ" + "··]";
+  }
+}
+
+/** blocks */
+export function draftUnitBlocks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "blocks";
+    case "zh-CN":
+      return "格";
+    case "en-XA":
+      return "[" + "ƀļöçķš" + "···]";
+  }
+}
+
+/** game ticks */
+export function draftUnitGameTicks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "game ticks";
+    case "zh-CN":
+      return "游戏刻";
+    case "en-XA":
+      return "[" + "ĝåɱé ţîçķš" + "····]";
+  }
+}
+
+/** redstone ticks */
+export function draftUnitRedstoneTicks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "redstone ticks";
+    case "zh-CN":
+      return "红石刻";
+    case "en-XA":
+      return "[" + "ŕéđšţöñé ţîçķš" + "······]";
+  }
+}
+
+/** seconds */
+export function draftUnitSeconds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "seconds";
+    case "zh-CN":
+      return "秒";
+    case "en-XA":
+      return "[" + "šéçöñđš" + "···]";
+  }
+}
+
+/** Enter a number. */
+export function draftErrorNumber(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Enter a number.";
+    case "zh-CN":
+      return "请输入数字。";
+    case "en-XA":
+      return "[" + "Éñţéŕ å ñûɱƀéŕ." + "······]";
+  }
+}
+
+/** Enter a whole number. */
+export function draftErrorWholeNumber(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Enter a whole number.";
+    case "zh-CN":
+      return "请输入整数。";
+    case "en-XA":
+      return "[" + "Éñţéŕ å ŵĥöļé ñûɱƀéŕ." + "·········]";
+  }
+}
+
+/** Enter a whole number of game ticks. */
+export function draftErrorWholeTicks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Enter a whole number of game ticks.";
+    case "zh-CN":
+      return "请输入整数个游戏刻。";
+    case "en-XA":
+      return "[" + "Éñţéŕ å ŵĥöļé ñûɱƀéŕ öƒ ĝåɱé ţîçķš." + "··············]";
+  }
+}
+
+/** { $name } ({ $role }) */
+export function draftCredit(
+  args: { name: string | number; role: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + " (" + formatValue(locale, args.role) + ")";
+    case "zh-CN":
+      return formatValue(locale, args.name) + "（" + formatValue(locale, args.role) + "）";
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.name) + " (" + formatValue(locale, args.role) + ")" + "··]"
+      );
+  }
+}
+
+/** Name */
+export function draftCreditName(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Name";
+    case "zh-CN":
+      return "名字";
+    case "en-XA":
+      return "[" + "Ñåɱé" + "··]";
+  }
+}
+
+/** Role */
+export function draftCreditRole(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Role";
+    case "zh-CN":
+      return "角色";
+    case "en-XA":
+      return "[" + "Ŕöļé" + "··]";
+  }
+}
+
+/** Add a person */
+export function draftCreditAdd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add a person";
+    case "zh-CN":
+      return "添加人员";
+    case "en-XA":
+      return "[" + "Åđđ å þéŕšöñ" + "·····]";
+  }
+}
+
+/** Person { $n } */
+export function draftCreditRow(args: { n: string | number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Person " + formatValue(locale, args.n);
+    case "zh-CN":
+      return "第 " + formatValue(locale, args.n) + " 位";
+    case "en-XA":
+      return "[" + "Þéŕšöñ " + formatValue(locale, args.n) + "···]";
+  }
+}
+
+/** Remove { $row } */
+export function draftCreditRemove(
+  args: { row: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.row);
+    case "zh-CN":
+      return "移除" + formatValue(locale, args.row);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.row) + "···]";
+  }
+}
+
+/** Move { $row } up */
+export function draftCreditMoveUp(
+  args: { row: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Move " + formatValue(locale, args.row) + " up";
+    case "zh-CN":
+      return "上移" + formatValue(locale, args.row);
+    case "en-XA":
+      return "[" + "Ṁöṽé " + formatValue(locale, args.row) + " ûþ" + "····]";
+  }
+}
+
+/** Move { $row } down */
+export function draftCreditMoveDown(
+  args: { row: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Move " + formatValue(locale, args.row) + " down";
+    case "zh-CN":
+      return "下移" + formatValue(locale, args.row);
+    case "en-XA":
+      return "[" + "Ṁöṽé " + formatValue(locale, args.row) + " đöŵñ" + "····]";
+  }
+}
+
+/** Person { $n } removed */
+export function draftCreditRemoved(
+  args: { n: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Person " + formatValue(locale, args.n) + " removed";
+    case "zh-CN":
+      return "已移除第 " + formatValue(locale, args.n) + " 位";
+    case "en-XA":
+      return "[" + "Þéŕšöñ " + formatValue(locale, args.n) + " ŕéɱöṽéđ" + "······]";
+  }
+}
+
+/** { $tag }: { $value } */
+export function draftTagValue(
+  args: { tag: string | number; value: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.tag) + ": " + formatValue(locale, args.value);
+    case "zh-CN":
+      return formatValue(locale, args.tag) + "：" + formatValue(locale, args.value);
+    case "en-XA":
+      return "[" + formatValue(locale, args.tag) + ": " + formatValue(locale, args.value) + "·]";
+  }
+}
+
+/** Value for { $tag } */
+export function draftTagValueLabel(
+  args: { tag: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Value for " + formatValue(locale, args.tag);
+    case "zh-CN":
+      return formatValue(locale, args.tag) + " 的值";
+    case "en-XA":
+      return "[" + "Ṽåļûé ƒöŕ " + formatValue(locale, args.tag) + "····]";
+  }
+}
+
+/** Schematic and media */
+export function draftFilesTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Schematic and media";
+    case "zh-CN":
+      return "原理图和媒体";
+    case "en-XA":
+      return "[" + "Šçĥéɱåţîç åñđ ɱéđîå" + "········]";
+  }
+}
+
+/** Schematic */
+export function draftSchematic(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Schematic";
+    case "zh-CN":
+      return "原理图";
+    case "en-XA":
+      return "[" + "Šçĥéɱåţîç" + "····]";
+  }
+}
+
+/** Upload it first: its measurements can fill in the form. */
+export function draftSchematicHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Upload it first: its measurements can fill in the form.";
+    case "zh-CN":
+      return "请先上传原理图：它的测量结果可以填写表单。";
+    case "en-XA":
+      return (
+        "[" + "Ûþļöåđ îţ ƒîŕšţ: îţš ɱéåšûŕéɱéñţš çåñ ƒîļļ îñ ţĥé ƒöŕɱ." + "······················]"
+      );
+  }
+}
+
+/** Main schematic */
+export function draftSchematicPrimary(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Main schematic";
+    case "zh-CN":
+      return "主原理图";
+    case "en-XA":
+      return "[" + "Ṁåîñ šçĥéɱåţîç" + "······]";
+  }
+}
+
+/** Make { $name } the main schematic */
+export function draftSchematicMakePrimary(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Make " + formatValue(locale, args.name) + " the main schematic";
+    case "zh-CN":
+      return "将 " + formatValue(locale, args.name) + " 设为主原理图";
+    case "en-XA":
+      return "[" + "Ṁåķé " + formatValue(locale, args.name) + " ţĥé ɱåîñ šçĥéɱåţîç" + "··········]";
+  }
+}
+
+/** This schematic couldn't be read. */
+export function draftSchematicUnreadable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This schematic couldn't be read.";
+    case "zh-CN":
+      return "无法读取此原理图。";
+    case "en-XA":
+      return "[" + "Ţĥîš šçĥéɱåţîç çöûļđñ'ţ ƀé ŕéåđ." + "·············]";
+  }
+}
+
+/** Choose a .litematic, .schem, .schematic, .nbt or .mcstructure file. */
+export function draftSchematicRejected(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose a .litematic, .schem, .schematic, .nbt or .mcstructure file.";
+    case "zh-CN":
+      return "请选择 .litematic、.schem、.schematic、.nbt 或 .mcstructure 文件。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çĥööšé å .ļîţéɱåţîç, .šçĥéɱ, .šçĥéɱåţîç, .ñƀţ öŕ .ɱçšţŕûçţûŕé ƒîļé." +
+        "···························]"
+      );
+  }
+}
+
+/** Images and videos */
+export function draftMedia(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Images and videos";
+    case "zh-CN":
+      return "图片和视频";
+    case "en-XA":
+      return "[" + "Îɱåĝéš åñđ ṽîđéöš" + "·······]";
+  }
+}
+
+/** Up to { $images } images and { $videos } videos, { $megabytes } MB each */
+export function draftMediaLimits(
+  args: { images: string | number; megabytes: string | number; videos: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Up to " +
+        formatValue(locale, args.images) +
+        " images and " +
+        formatValue(locale, args.videos) +
+        " videos, " +
+        formatValue(locale, args.megabytes) +
+        " MB each"
+      );
+    case "zh-CN":
+      return (
+        "最多 " +
+        formatValue(locale, args.images) +
+        " 张图片和 " +
+        formatValue(locale, args.videos) +
+        " 个视频，每个不超过 " +
+        formatValue(locale, args.megabytes) +
+        " MB"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Ûþ ţö " +
+        formatValue(locale, args.images) +
+        " îɱåĝéš åñđ " +
+        formatValue(locale, args.videos) +
+        " ṽîđéöš, " +
+        formatValue(locale, args.megabytes) +
+        " ṀƁ éåçĥ" +
+        "··············]"
+      );
+  }
+}
+
+/** This file couldn't be processed. */
+export function draftMediaUnreadable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This file couldn't be processed.";
+    case "zh-CN":
+      return "无法处理此文件。";
+    case "en-XA":
+      return "[" + "Ţĥîš ƒîļé çöûļđñ'ţ ƀé þŕöçéššéđ." + "·············]";
+  }
+}
+
+/** Choose images or videos within the size limit. */
+export function draftMediaRejected(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose images or videos within the size limit.";
+    case "zh-CN":
+      return "请选择不超过大小限制的图片或视频。";
+    case "en-XA":
+      return "[" + "Çĥööšé îɱåĝéš öŕ ṽîđéöš ŵîţĥîñ ţĥé šîžé ļîɱîţ." + "···················]";
+  }
+}
+
+/** Image { $n } */
+export function draftImageName(args: { n: string | number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Image " + formatValue(locale, args.n);
+    case "zh-CN":
+      return "图片 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Îɱåĝé " + formatValue(locale, args.n) + "···]";
+  }
+}
+
+/** Video { $n } */
+export function draftVideoName(args: { n: string | number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Video " + formatValue(locale, args.n);
+    case "zh-CN":
+      return "视频 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Ṽîđéö " + formatValue(locale, args.n) + "···]";
+  }
+}
+
+/** Drop files here */
+export function draftDropFiles(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Drop files here";
+    case "zh-CN":
+      return "将文件拖放到这里";
+    case "en-XA":
+      return "[" + "Đŕöþ ƒîļéš ĥéŕé" + "······]";
+  }
+}
+
+/** Choose files */
+export function draftBrowseFiles(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose files";
+    case "zh-CN":
+      return "选择文件";
+    case "en-XA":
+      return "[" + "Çĥööšé ƒîļéš" + "·····]";
+  }
+}
+
+/** Waiting */
+export function draftFileQueued(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Waiting";
+    case "zh-CN":
+      return "等待中";
+    case "en-XA":
+      return "[" + "Ŵåîţîñĝ" + "···]";
+  }
+}
+
+/** Uploading */
+export function draftFileUploading(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Uploading";
+    case "zh-CN":
+      return "正在上传";
+    case "en-XA":
+      return "[" + "Ûþļöåđîñĝ" + "····]";
+  }
+}
+
+/** Processing */
+export function draftFileProcessing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Processing";
+    case "zh-CN":
+      return "正在处理";
+    case "en-XA":
+      return "[" + "Þŕöçéššîñĝ" + "····]";
+  }
+}
+
+/** Ready */
+export function draftFileReady(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Ready";
+    case "zh-CN":
+      return "已就绪";
+    case "en-XA":
+      return "[" + "Ŕéåđý" + "··]";
+  }
+}
+
+/** Failed */
+export function draftFileFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Failed";
+    case "zh-CN":
+      return "失败";
+    case "en-XA":
+      return "[" + "Ƒåîļéđ" + "···]";
+  }
+}
+
+/** Removed */
+export function draftFileRemoved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Removed";
+    case "zh-CN":
+      return "已移除";
+    case "en-XA":
+      return "[" + "Ŕéɱöṽéđ" + "···]";
+  }
+}
+
+/** Remove { $name } */
+export function draftFileRemove(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "移除 " + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.name) + "···]";
+  }
+}
+
+/** Undo */
+export function draftFileUndo(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Undo";
+    case "zh-CN":
+      return "撤销";
+    case "en-XA":
+      return "[" + "Ûñđö" + "··]";
+  }
+}
+
+/** Try again */
+export function draftFileRetry(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Try again";
+    case "zh-CN":
+      return "重试";
+    case "en-XA":
+      return "[" + "Ţŕý åĝåîñ" + "····]";
+  }
+}
+
+/** { $ready -> [one] { $ready } file ready *[other] { $ready } files ready }{ $failed -> [0] {""} [one] , { $failed } failed *[other] , { $failed } failed } */
+export function draftFileSummary(
+  args: { failed: number; ready: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        select(
+          locale,
+          args.ready,
+          {
+            one: formatNumber(locale, args.ready) + " file ready",
+            other: formatNumber(locale, args.ready) + " files ready",
+          },
+          "other",
+        ) +
+        select(
+          locale,
+          args.failed,
+          {
+            "0": "",
+            one: ", " + formatNumber(locale, args.failed) + " failed",
+            other: ", " + formatNumber(locale, args.failed) + " failed",
+          },
+          "other",
+        )
+      );
+    case "zh-CN":
+      return (
+        formatNumber(locale, args.ready) +
+        " 个文件已就绪" +
+        select(
+          locale,
+          args.failed,
+          { "0": "", other: "，" + formatNumber(locale, args.failed) + " 个失败" },
+          "other",
+        )
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.ready,
+          {
+            one: formatNumber(locale, args.ready) + " ƒîļé ŕéåđý",
+            other: formatNumber(locale, args.ready) + " ƒîļéš ŕéåđý",
+          },
+          "other",
+        ) +
+        select(
+          locale,
+          args.failed,
+          {
+            "0": "",
+            one: ", " + formatNumber(locale, args.failed) + " ƒåîļéđ",
+            other: ", " + formatNumber(locale, args.failed) + " ƒåîļéđ",
+          },
+          "other",
+        ) +
+        "·········]"
+      );
+  }
+}
+
+/** Measured from your schematic */
+export function draftSuggestionsTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Measured from your schematic";
+    case "zh-CN":
+      return "根据你的原理图测量";
+    case "en-XA":
+      return "[" + "Ṁéåšûŕéđ ƒŕöɱ ýöûŕ šçĥéɱåţîç" + "············]";
+  }
+}
+
+/** Use these values */
+export function draftSuggestionsApply(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Use these values";
+    case "zh-CN":
+      return "使用这些值";
+    case "en-XA":
+      return "[" + "Ûšé ţĥéšé ṽåļûéš" + "·······]";
+  }
+}
+
+/** Submit */
+export function draftSubmitTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submit";
+    case "zh-CN":
+      return "提交";
+    case "en-XA":
+      return "[" + "Šûƀɱîţ" + "···]";
+  }
+}
+
+/** Your changes */
+export function draftChangesTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your changes";
+    case "zh-CN":
+      return "你的更改";
+    case "en-XA":
+      return "[" + "Ýöûŕ çĥåñĝéš" + "·····]";
+  }
+}
+
+/** Changes to { $build } */
+export function draftChangesCaption(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Changes to " + formatValue(locale, args.build);
+    case "zh-CN":
+      return "对 " + formatValue(locale, args.build) + " 的更改";
+    case "en-XA":
+      return "[" + "Çĥåñĝéš ţö " + formatValue(locale, args.build) + "·····]";
+  }
+}
+
+/** Now */
+export function draftDiffBefore(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Now";
+    case "zh-CN":
+      return "当前";
+    case "en-XA":
+      return "[" + "Ñöŵ" + "··]";
+  }
+}
+
+/** After your edit */
+export function draftDiffAfter(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "After your edit";
+    case "zh-CN":
+      return "编辑后";
+    case "en-XA":
+      return "[" + "Åƒţéŕ ýöûŕ éđîţ" + "······]";
+  }
+}
+
+/** You haven't changed anything yet. */
+export function draftNoChanges(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You haven't changed anything yet.";
+    case "zh-CN":
+      return "你还没有做任何更改。";
+    case "en-XA":
+      return "[" + "Ýöû ĥåṽéñ'ţ çĥåñĝéđ åñýţĥîñĝ ýéţ." + "··············]";
+  }
+}
+
+/** Before you can submit */
+export function draftBlockersTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Before you can submit";
+    case "zh-CN":
+      return "提交前需要处理";
+    case "en-XA":
+      return "[" + "Ɓéƒöŕé ýöû çåñ šûƀɱîţ" + "·········]";
+  }
+}
+
+/** { $field }: { $message } */
+export function draftIssueSummary(
+  args: { field: string | number; message: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.field) + ": " + formatValue(locale, args.message);
+    case "zh-CN":
+      return formatValue(locale, args.field) + "：" + formatValue(locale, args.message);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.field) + ": " + formatValue(locale, args.message) + "·]"
+      );
+  }
+}
+
+/** Submit for review */
+export function draftSubmit(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submit for review";
+    case "zh-CN":
+      return "提交审核";
+    case "en-XA":
+      return "[" + "Šûƀɱîţ ƒöŕ ŕéṽîéŵ" + "·······]";
+  }
+}
+
+/** Staff vote on each submission before it's published. */
+export function draftSubmitNote(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Staff vote on each submission before it's published.";
+    case "zh-CN":
+      return "每个提交都需经管理员投票后才会发布。";
+    case "en-XA":
+      return (
+        "[" + "Šţåƒƒ ṽöţé öñ éåçĥ šûƀɱîššîöñ ƀéƒöŕé îţ'š þûƀļîšĥéđ." + "·····················]"
+      );
+  }
+}
+
+/** Publish changes */
+export function draftPublishChanges(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Publish changes";
+    case "zh-CN":
+      return "发布更改";
+    case "en-XA":
+      return "[" + "Þûƀļîšĥ çĥåñĝéš" + "······]";
+  }
+}
+
+/** Submit changes */
+export function draftSaveChanges(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submit changes";
+    case "zh-CN":
+      return "提交更改";
+    case "en-XA":
+      return "[" + "Šûƀɱîţ çĥåñĝéš" + "······]";
+  }
+}
+
+/** Submit changes for review */
+export function draftProposeChanges(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submit changes for review";
+    case "zh-CN":
+      return "提交更改以供审核";
+    case "en-XA":
+      return "[" + "Šûƀɱîţ çĥåñĝéš ƒöŕ ŕéṽîéŵ" + "··········]";
+  }
+}
+
+/** Only the person who started this draft can submit it. */
+export function draftOwnerSubmits(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Only the person who started this draft can submit it.";
+    case "zh-CN":
+      return "只有创建此草稿的人可以提交。";
+    case "en-XA":
+      return (
+        "[" + "Öñļý ţĥé þéŕšöñ ŵĥö šţåŕţéđ ţĥîš đŕåƒţ çåñ šûƀɱîţ îţ." + "······················]"
+      );
+  }
+}
+
+/** Some changes aren't saved yet. Wait for them to save, then submit again. */
+export function draftSubmitUnsaved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Some changes aren't saved yet. Wait for them to save, then submit again.";
+    case "zh-CN":
+      return "部分更改尚未保存。请等待保存完成后再提交。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šöɱé çĥåñĝéš åŕéñ'ţ šåṽéđ ýéţ. Ŵåîţ ƒöŕ ţĥéɱ ţö šåṽé, ţĥéñ šûƀɱîţ åĝåîñ." +
+        "·····························]"
+      );
+  }
+}
+
+/** This build changed while you were editing */
+export function draftStaleTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This build changed while you were editing";
+    case "zh-CN":
+      return "你编辑期间作品已被修改";
+    case "en-XA":
+      return "[" + "Ţĥîš ƀûîļđ çĥåñĝéđ ŵĥîļé ýöû ŵéŕé éđîţîñĝ" + "·················]";
+  }
+}
+
+/** Bring your draft up to date. Your changes are kept, except where the build now says something different. */
+export function draftStaleBody(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Bring your draft up to date. Your changes are kept, except where the build now says something different.";
+    case "zh-CN":
+      return "请将草稿更新到最新版本。你的更改会保留，除非作品在同一项上已有不同内容。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ɓŕîñĝ ýöûŕ đŕåƒţ ûþ ţö đåţé. Ýöûŕ çĥåñĝéš åŕé ķéþţ, éẋçéþţ ŵĥéŕé ţĥé ƀûîļđ ñöŵ šåýš šöɱéţĥîñĝ đîƒƒéŕéñţ." +
+        "··········································]"
+      );
+  }
+}
+
+/** Update to the latest version */
+export function draftStaleRebase(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Update to the latest version";
+    case "zh-CN":
+      return "更新到最新版本";
+    case "en-XA":
+      return "[" + "Ûþđåţé ţö ţĥé ļåţéšţ ṽéŕšîöñ" + "············]";
+  }
+}
+
+/** This field is no longer on the form. */
+export function draftIssueUnknownField(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This field is no longer on the form.";
+    case "zh-CN":
+      return "此项已不在表单中。";
+    case "en-XA":
+      return "[" + "Ţĥîš ƒîéļđ îš ñö ļöñĝéŕ öñ ţĥé ƒöŕɱ." + "···············]";
+  }
+}
+
+/** Required. */
+export function draftIssueRequired(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Required.";
+    case "zh-CN":
+      return "必填。";
+    case "en-XA":
+      return "[" + "Ŕéǫûîŕéđ." + "····]";
+  }
+}
+
+/** This value isn't valid here. */
+export function draftIssueWrongType(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This value isn't valid here.";
+    case "zh-CN":
+      return "此值在这里无效。";
+    case "en-XA":
+      return "[" + "Ţĥîš ṽåļûé îšñ'ţ ṽåļîđ ĥéŕé." + "············]";
+  }
+}
+
+/** Confirm this to submit. */
+export function draftIssueRequiredValue(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Confirm this to submit.";
+    case "zh-CN":
+      return "请确认此项后再提交。";
+    case "en-XA":
+      return "[" + "Çöñƒîŕɱ ţĥîš ţö šûƀɱîţ." + "··········]";
+  }
+}
+
+/** Must be at least { $minimum }. */
+export function draftIssueBelowMinimum(
+  args: { minimum: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Must be at least " + formatValue(locale, args.minimum) + ".";
+    case "zh-CN":
+      return "不能小于 " + formatValue(locale, args.minimum) + "。";
+    case "en-XA":
+      return "[" + "Ṁûšţ ƀé åţ ļéåšţ " + formatValue(locale, args.minimum) + "." + "········]";
+  }
+}
+
+/** Must be at most { $maximum }. */
+export function draftIssueAboveMaximum(
+  args: { maximum: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Must be at most " + formatValue(locale, args.maximum) + ".";
+    case "zh-CN":
+      return "不能大于 " + formatValue(locale, args.maximum) + "。";
+    case "en-XA":
+      return "[" + "Ṁûšţ ƀé åţ ɱöšţ " + formatValue(locale, args.maximum) + "." + "·······]";
+  }
+}
+
+/** Must be at least { $length } characters. */
+export function draftIssueTooShort(
+  args: { length: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Must be at least " + formatValue(locale, args.length) + " characters.";
+    case "zh-CN":
+      return "至少需要 " + formatValue(locale, args.length) + " 个字符。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ṁûšţ ƀé åţ ļéåšţ " +
+        formatValue(locale, args.length) +
+        " çĥåŕåçţéŕš." +
+        "············]"
+      );
+  }
+}
+
+/** Must be at most { $length } characters. */
+export function draftIssueTooLong(
+  args: { length: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Must be at most " + formatValue(locale, args.length) + " characters.";
+    case "zh-CN":
+      return "最多 " + formatValue(locale, args.length) + " 个字符。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ṁûšţ ƀé åţ ɱöšţ " +
+        formatValue(locale, args.length) +
+        " çĥåŕåçţéŕš." +
+        "············]"
+      );
+  }
+}
+
+/** Add at least { $count }. */
+export function draftIssueTooFewItems(
+  args: { count: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Add at least " + formatValue(locale, args.count) + ".";
+    case "zh-CN":
+      return "至少添加 " + formatValue(locale, args.count) + " 项。";
+    case "en-XA":
+      return "[" + "Åđđ åţ ļéåšţ " + formatValue(locale, args.count) + "." + "······]";
+  }
+}
+
+/** Choose at most { $count }. */
+export function draftIssueTooManyItems(
+  args: { count: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Choose at most " + formatValue(locale, args.count) + ".";
+    case "zh-CN":
+      return "最多选择 " + formatValue(locale, args.count) + " 项。";
+    case "en-XA":
+      return "[" + "Çĥööšé åţ ɱöšţ " + formatValue(locale, args.count) + "." + "·······]";
+  }
+}
+
+/** Choose one of the listed options. */
+export function draftIssueUnknownOption(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose one of the listed options.";
+    case "zh-CN":
+      return "请从列出的选项中选择。";
+    case "en-XA":
+      return "[" + "Çĥööšé öñé öƒ ţĥé ļîšţéđ öþţîöñš." + "··············]";
+  }
+}
+
+/** This version doesn't match the build's edition. */
+export function draftIssueIncompatibleEdition(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This version doesn't match the build's edition.";
+    case "zh-CN":
+      return "此版本与作品的版本类型不符。";
+    case "en-XA":
+      return "[" + "Ţĥîš ṽéŕšîöñ đöéšñ'ţ ɱåţçĥ ţĥé ƀûîļđ'š éđîţîöñ." + "···················]";
+  }
+}
+
+/** The form changed since this draft was started. Start a new draft. */
+export function draftIssueSchemaUnsupported(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The form changed since this draft was started. Start a new draft.";
+    case "zh-CN":
+      return "此草稿创建后表单已更改。请开始新的草稿。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé ƒöŕɱ çĥåñĝéđ šîñçé ţĥîš đŕåƒţ ŵåš šţåŕţéđ. Šţåŕţ å ñéŵ đŕåƒţ." +
+        "··························]"
+      );
+  }
+}
+
+/** Upload a schematic. */
+export function draftIssueSchematicRequired(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Upload a schematic.";
+    case "zh-CN":
+      return "请上传原理图。";
+    case "en-XA":
+      return "[" + "Ûþļöåđ å šçĥéɱåţîç." + "········]";
+  }
+}
+
+/** The schematic is still being processed. */
+export function draftIssueSchematicProcessing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The schematic is still being processed.";
+    case "zh-CN":
+      return "原理图仍在处理中。";
+    case "en-XA":
+      return "[" + "Ţĥé šçĥéɱåţîç îš šţîļļ ƀéîñĝ þŕöçéššéđ." + "················]";
+  }
+}
+
+/** The schematic couldn't be read. Upload another. */
+export function draftIssueSchematicRejected(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The schematic couldn't be read. Upload another.";
+    case "zh-CN":
+      return "无法读取原理图。请上传其他文件。";
+    case "en-XA":
+      return "[" + "Ţĥé šçĥéɱåţîç çöûļđñ'ţ ƀé ŕéåđ. Ûþļöåđ åñöţĥéŕ." + "···················]";
+  }
+}
+
+/** Choose the main schematic. */
+export function draftIssueSchematicPrimary(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose the main schematic.";
+    case "zh-CN":
+      return "请选择主原理图。";
+    case "en-XA":
+      return "[" + "Çĥööšé ţĥé ɱåîñ šçĥéɱåţîç." + "···········]";
+  }
+}
+
+/** An image or video is still being processed. */
+export function draftIssueMediaProcessing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "An image or video is still being processed.";
+    case "zh-CN":
+      return "有图片或视频仍在处理中。";
+    case "en-XA":
+      return "[" + "Åñ îɱåĝé öŕ ṽîđéö îš šţîļļ ƀéîñĝ þŕöçéššéđ." + "··················]";
+  }
+}
+
+/** An image or video couldn't be processed. Remove it or upload another. */
+export function draftIssueMediaRejected(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "An image or video couldn't be processed. Remove it or upload another.";
+    case "zh-CN":
+      return "有图片或视频无法处理。请移除或上传其他文件。";
+    case "en-XA":
+      return (
+        "[" +
+        "Åñ îɱåĝé öŕ ṽîđéö çöûļđñ'ţ ƀé þŕöçéššéđ. Ŕéɱöṽé îţ öŕ ûþļöåđ åñöţĥéŕ." +
+        "····························]"
+      );
+  }
+}
+
+/** The server this came from can no longer be credited. */
+export function draftIssueSponsorUnavailable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The server this came from can no longer be credited.";
+    case "zh-CN":
+      return "已无法署名此提交来源的服务器。";
+    case "en-XA":
+      return (
+        "[" + "Ţĥé šéŕṽéŕ ţĥîš çåɱé ƒŕöɱ çåñ ñö ļöñĝéŕ ƀé çŕéđîţéđ." + "·····················]"
+      );
+  }
+}
+
+/** The build this edits is no longer published. */
+export function draftIssueTargetRejected(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The build this edits is no longer published.";
+    case "zh-CN":
+      return "此草稿编辑的作品已不再公开。";
+    case "en-XA":
+      return "[" + "Ţĥé ƀûîļđ ţĥîš éđîţš îš ñö ļöñĝéŕ þûƀļîšĥéđ." + "··················]";
+  }
+}
+
+/** Submitting failed several times. Try again later. */
+export function draftIssueRetryExhausted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submitting failed several times. Try again later.";
+    case "zh-CN":
+      return "多次提交失败。请稍后再试。";
+    case "en-XA":
+      return "[" + "Šûƀɱîţţîñĝ ƒåîļéđ šéṽéŕåļ ţîɱéš. Ţŕý åĝåîñ ļåţéŕ." + "····················]";
+  }
+}
+
+/** You can no longer submit this draft. */
+export function draftIssuePermissionRevoked(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You can no longer submit this draft.";
+    case "zh-CN":
+      return "你已无法提交此草稿。";
+    case "en-XA":
+      return "[" + "Ýöû çåñ ñö ļöñĝéŕ šûƀɱîţ ţĥîš đŕåƒţ." + "···············]";
+  }
+}
+
+/** Submitting */
+export function draftSubmitting(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submitting";
+    case "zh-CN":
+      return "正在提交";
+    case "en-XA":
+      return "[" + "Šûƀɱîţţîñĝ" + "····]";
+  }
+}
+
+/** This page updates by itself when your submission is ready. */
+export function draftSubmittingBody(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This page updates by itself when your submission is ready.";
+    case "zh-CN":
+      return "提交就绪后此页面会自动更新。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥîš þåĝé ûþđåţéš ƀý îţšéļƒ ŵĥéñ ýöûŕ šûƀɱîššîöñ îš ŕéåđý." +
+        "························]"
+      );
+  }
+}
+
+/** Draft saved */
+export function draftStepSaved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Draft saved";
+    case "zh-CN":
+      return "草稿已保存";
+    case "en-XA":
+      return "[" + "Đŕåƒţ šåṽéđ" + "·····]";
+  }
+}
+
+/** Processing files */
+export function draftStepFiles(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Processing files";
+    case "zh-CN":
+      return "正在处理文件";
+    case "en-XA":
+      return "[" + "Þŕöçéššîñĝ ƒîļéš" + "·······]";
+  }
+}
+
+/** Creating the submission */
+export function draftStepSubmission(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Creating the submission";
+    case "zh-CN":
+      return "正在创建提交";
+    case "en-XA":
+      return "[" + "Çŕéåţîñĝ ţĥé šûƀɱîššîöñ" + "··········]";
+  }
+}
+
+/** Not started */
+export function draftStepPending(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not started";
+    case "zh-CN":
+      return "未开始";
+    case "en-XA":
+      return "[" + "Ñöţ šţåŕţéđ" + "·····]";
+  }
+}
+
+/** Done */
+export function draftStepDone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Done";
+    case "zh-CN":
+      return "完成";
+    case "en-XA":
+      return "[" + "Đöñé" + "··]";
+  }
+}
+
+/** Failed */
+export function draftStepFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Failed";
+    case "zh-CN":
+      return "失败";
+    case "en-XA":
+      return "[" + "Ƒåîļéđ" + "···]";
+  }
+}
+
+/** In progress */
+export function draftStepCurrent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "In progress";
+    case "zh-CN":
+      return "进行中";
+    case "en-XA":
+      return "[" + "Îñ þŕöĝŕéšš" + "·····]";
+  }
+}
+
+/** Edit { $build }? */
+export function draftEditConfirmTitle(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Edit " + formatValue(locale, args.build) + "?";
+    case "zh-CN":
+      return "编辑 " + formatValue(locale, args.build) + "？";
+    case "en-XA":
+      return "[" + "Éđîţ " + formatValue(locale, args.build) + "?" + "···]";
+  }
+}
+
+/** Your changes are saved as a draft until you submit them. */
+export function draftEditConfirmDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your changes are saved as a draft until you submit them.";
+    case "zh-CN":
+      return "在你提交之前，更改会保存为草稿。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöûŕ çĥåñĝéš åŕé šåṽéđ åš å đŕåƒţ ûñţîļ ýöû šûƀɱîţ ţĥéɱ." +
+        "·······················]"
+      );
+  }
+}
+
+/** Start editing */
+export function draftEditConfirm(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Start editing";
+    case "zh-CN":
+      return "开始编辑";
+    case "en-XA":
+      return "[" + "Šţåŕţ éđîţîñĝ" + "······]";
   }
 }

@@ -1,92 +1,366 @@
-<script lang="ts">
-  import { BrowserApi, errorMessage } from "@/api-client/mutation";
-  import { ApiError } from "@/api-client/api-error";
-  import { submissionSchematicUpload, submissionMediaUpload } from "@/generated/sdk.gen";
-  import type { DraftMediaListResponse, DraftSchematicResponse } from "@/generated/types.gen";
-  import * as m from "@/locales/messages.gen";
-  import FileDrop from "@/ui/forms/FileDrop.svelte";
+<script lang="ts" module>
+  /** A schematic measurement as the form would show it. */
+  export type Suggestion = { label: string; value: string };
+</script>
 
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
+  import { ApiError, unwrap } from "@/api-client/api-error";
+  import { BrowserApi, errorMessage } from "@/api-client/mutation";
+  import {
+    submissionMediaDiscard,
+    submissionMediaList,
+    submissionMediaUpload,
+    submissionSchematicDiscard,
+    submissionSchematicList,
+    submissionSchematicPrimary,
+    submissionSchematicSuggestions,
+    submissionSchematicUpload,
+  } from "@/generated/sdk.gen";
+  import type {
+    DraftMediaListResponse,
+    DraftSchematicResponse,
+    SchematicFieldSuggestion,
+  } from "@/generated/types.gen";
+  import * as m from "@/locales/messages.gen";
+  import Button from "@/ui/actions/Button.svelte";
+  import DescriptionList from "@/ui/data/DescriptionList.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import type { MediaItem, MediaLabels, MediaStatus } from "@/ui/patterns/media";
+  import MediaUploader from "@/ui/patterns/MediaUploader.svelte";
+
+  /**
+   * A draft's schematic and its images and videos. Files upload as soon as they are chosen,
+   * and the lists refresh while the server processes them. Removing waits a few seconds so it
+   * can be undone. Once the main schematic is read, its measurements are offered for the
+   * form's fields through `describe` and `onapply`.
+   */
   type Props = {
     baseUrl: string;
     draftId: string;
     editable?: boolean;
     schematics: DraftSchematicResponse[];
     media: DraftMediaListResponse;
+    describe: (suggestion: SchematicFieldSuggestion) => Suggestion | null;
+    onapply: (suggestions: SchematicFieldSuggestion[]) => void;
   };
-  let { baseUrl, draftId, schematics, media, editable = true }: Props = $props();
-  const uploaded = $state<string[]>([]);
-  let busy = $state(false);
+  let {
+    baseUrl,
+    draftId,
+    editable = true,
+    schematics: initialSchematics,
+    media: initialMedia,
+    describe,
+    onapply,
+  }: Props = $props();
+
+  const api = new BrowserApi(baseUrl);
+  const path = { draft_id: draftId };
+  let schematics = $state(initialSchematics);
+  let media = $state(initialMedia);
+  let suggestions = $state<SchematicFieldSuggestion[]>([]);
   let error = $state("");
-  const keys = new WeakMap<File, string>();
-  async function upload(files: File[], rejected: File[], schematic: boolean) {
-    if (rejected.length > 0) {
-      error = m.submissionFileRejected();
+  /** Files this page is uploading or failed to upload, by upload id. */
+  const local = new SvelteMap<
+    string,
+    { file: File; schematic: boolean; status: MediaStatus; error?: string }
+  >();
+  /** Removals waiting out their undo window. */
+  const removing = new SvelteMap<string, ReturnType<typeof setTimeout>>();
+  const UNDO_MS = 6000;
+  const POLL_MS = 3000;
+
+  const SCHEMATIC_STATUS = {
+    uploading: "uploading",
+    pending: "processing",
+    ready: "ready",
+    rejected: "failed",
+    failed: "failed",
+    deleting: "removed",
+    deleted: "removed",
+  } as const satisfies Record<DraftSchematicResponse["state"], MediaStatus>;
+  const MEDIA_STATUS = {
+    processing: "processing",
+    completed: "ready",
+    dead: "failed",
+    discarded: "removed",
+  } as const satisfies Record<DraftMediaListResponse["media"][number]["status"], MediaStatus>;
+
+  const live = (status: MediaStatus, id: string) => (removing.has(id) ? "removed" : status);
+  const pendingFor = (schematic: boolean) =>
+    [...local].flatMap(([id, item]) =>
+      item.schematic === schematic && !listed(id)
+        ? [{ id, name: item.file.name, status: item.status, error: item.error }]
+        : [],
+    );
+  const listed = (id: string) =>
+    schematics.some((item) => item.id === id) || media.media.some((item) => item.id === id);
+
+  const schematicItems = $derived<MediaItem[]>([
+    ...schematics
+      .filter((item) => !item.discarded && item.state !== "deleted")
+      .map((item) => ({
+        id: item.id,
+        name: item.filename,
+        status: live(SCHEMATIC_STATUS[item.state], item.id),
+        primary: item.primary ?? false,
+        error:
+          item.state === "rejected" || item.state === "failed"
+            ? m.draftSchematicUnreadable()
+            : undefined,
+      })),
+    ...pendingFor(true),
+  ]);
+  const mediaItems = $derived<MediaItem[]>([
+    ...media.media
+      .filter((item) => item.status !== "discarded")
+      .map((item, index) => {
+        const preview =
+          item.artifacts.find((a) => a.role === "video_thumbnail") ??
+          item.artifacts.find((a) => a.role === "output" && a.content_type.startsWith("image/"));
+        return {
+          id: item.id,
+          name:
+            local.get(item.id)?.file.name ??
+            (item.kind === "video"
+              ? m.draftVideoName({ n: index + 1 })
+              : m.draftImageName({ n: index + 1 })),
+          status: live(MEDIA_STATUS[item.status], item.id),
+          thumb: preview && {
+            src: new URL(preview.url, baseUrl === "" ? location.origin : baseUrl).href,
+            width: preview.width,
+            height: preview.height,
+          },
+          error: item.status === "dead" ? m.draftMediaUnreadable() : undefined,
+        };
+      }),
+    ...pendingFor(false),
+  ]);
+  const busy = $derived(
+    [...schematicItems, ...mediaItems].some(
+      (item) => item.status === "uploading" || item.status === "processing",
+    ),
+  );
+  const primary = $derived(
+    schematics.find((item) => item.primary && item.state === "ready" && !item.discarded),
+  );
+  const offered = $derived(
+    suggestions.flatMap((suggestion) => {
+      const shown = describe(suggestion);
+      return shown ? [{ suggestion, shown }] : [];
+    }),
+  );
+
+  async function refresh(): Promise<void> {
+    const [nextSchematics, nextMedia] = await Promise.all([
+      submissionSchematicList({ client: api.client, path }).then(unwrap),
+      submissionMediaList({ client: api.client, path }).then(unwrap),
+    ]);
+    schematics = nextSchematics;
+    media = nextMedia;
+  }
+
+  // Poll while anything is uploading or processing; the server has no push for this.
+  $effect(() => {
+    if (!busy) return;
+    const timer = setInterval(() => void refresh().catch(() => undefined), POLL_MS);
+    return () => clearInterval(timer);
+  });
+
+  // Ask for the main schematic's measurements whenever a different one becomes ready.
+  $effect(() => {
+    const id = primary?.id;
+    if (id === undefined) {
+      suggestions = [];
       return;
     }
-    const file = files[0];
-    if (!file || busy) return;
-    const key = keys.get(file) ?? crypto.randomUUID();
-    keys.set(file, key);
-    busy = true;
-    error = "";
+    const controller = new AbortController();
+    submissionSchematicSuggestions({
+      client: api.client,
+      path: { ...path, upload_id: id },
+      signal: controller.signal,
+    })
+      .then(unwrap)
+      .then((result) => (suggestions = result.suggestions ?? []))
+      .catch(() => undefined);
+    return () => controller.abort();
+  });
+
+  onMount(() => () => removing.forEach((timer) => clearTimeout(timer)));
+
+  async function upload(id: string): Promise<void> {
+    const item = local.get(id);
+    if (!item) return;
+    local.set(id, { ...item, status: "uploading", error: undefined });
     try {
-      const api = new BrowserApi(baseUrl);
-      const path = { draft_id: draftId };
-      if (schematic) {
+      if (item.schematic)
         await api.mutate(
           (headers) =>
             submissionSchematicUpload({
               client: api.client,
               headers,
-              path: { ...path, upload_id: key },
-              query: { filename: file.name },
-              body: file,
+              path: { ...path, upload_id: id },
+              query: { filename: item.file.name },
+              body: item.file,
             }),
-          { idempotencyKey: key },
+          { idempotencyKey: id },
         );
-      } else {
+      else
         await api.mutate(
           (headers) =>
             submissionMediaUpload({
               client: api.client,
-              headers: { ...headers, "Content-Type": file.type },
-              path: { ...path, kind: file.type.startsWith("video/") ? "video" : "image" },
-              query: { upload_id: key },
-              body: file,
+              headers: { ...headers, "Content-Type": item.file.type },
+              path: { ...path, kind: item.file.type.startsWith("video/") ? "video" : "image" },
+              query: { upload_id: id },
+              body: item.file,
             }),
-          { idempotencyKey: key },
+          { idempotencyKey: id },
         );
-      }
-      uploaded.push(file.name);
+      local.set(id, { ...item, status: "processing" });
+      await refresh();
     } catch (caught) {
-      error = errorMessage(ApiError.from(caught));
-    } finally {
-      busy = false;
+      local.set(id, { ...item, status: "failed", error: errorMessage(ApiError.from(caught)) });
     }
   }
+
+  function choose(schematic: boolean, files: File[], rejected: File[]): void {
+    error =
+      rejected.length > 0 ? (schematic ? m.draftSchematicRejected() : m.draftMediaRejected()) : "";
+    for (const file of files) {
+      const id = crypto.randomUUID();
+      local.set(id, { file, schematic, status: "queued" });
+      void upload(id);
+    }
+  }
+
+  function remove(id: string): void {
+    if (local.has(id) && !listed(id)) {
+      local.delete(id);
+      return;
+    }
+    removing.set(
+      id,
+      setTimeout(() => void discard(id), UNDO_MS),
+    );
+  }
+
+  async function discard(id: string): Promise<void> {
+    removing.delete(id);
+    const schematic = schematics.some((item) => item.id === id);
+    try {
+      await api.mutate(
+        (headers) =>
+          schematic
+            ? submissionSchematicDiscard({
+                client: api.client,
+                headers,
+                path: { ...path, upload_id: id },
+              })
+            : submissionMediaDiscard({
+                client: api.client,
+                headers,
+                path: { ...path, upload_id: id },
+              }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      await refresh();
+    } catch (caught) {
+      error = errorMessage(ApiError.from(caught));
+    }
+  }
+
+  function undo(id: string): void {
+    clearTimeout(removing.get(id));
+    removing.delete(id);
+  }
+
+  async function makePrimary(id: string): Promise<void> {
+    try {
+      await api.mutate(
+        (headers) =>
+          submissionSchematicPrimary({
+            client: api.client,
+            headers,
+            path: { ...path, upload_id: id },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      await refresh();
+    } catch (caught) {
+      error = errorMessage(ApiError.from(caught));
+    }
+  }
+
+  const labels: MediaLabels = {
+    drop: m.draftDropFiles(),
+    browse: m.draftBrowseFiles(),
+    status: {
+      queued: m.draftFileQueued(),
+      uploading: m.draftFileUploading(),
+      processing: m.draftFileProcessing(),
+      ready: m.draftFileReady(),
+      failed: m.draftFileFailed(),
+      removed: m.draftFileRemoved(),
+    },
+    primary: m.draftSchematicPrimary(),
+    remove: (name) => m.draftFileRemove({ name }),
+    undo: m.draftFileUndo(),
+    retry: m.draftFileRetry(),
+    setPrimary: (name) => m.draftSchematicMakePrimary({ name }),
+    summary: ({ ready, failed }) => m.draftFileSummary({ ready, failed }),
+  };
+  const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 </script>
 
-<ul>
-  {#each schematics.filter((s) => !s.discarded) as source (source.id)}<li>
-      {source.filename} · {source.state}
-    </li>{/each}
-  {#each media.media as file (file.id)}<li>{file.kind} · {file.status}</li>{/each}
-  {#each uploaded as name, index (index)}<li>{name}</li>{/each}
-</ul>
-{#if editable}
-  <FileDrop
-    label={m.submissionSchematic()}
-    labels={{ drop: m.submissionChooseFile(), browse: m.submissionChooseFile() }}
-    disabled={busy}
-    onFiles={(files, rejected) => void upload(files, rejected, true)}
+<Layout pattern="stack" gap="lg">
+  {#if error}<Notice tone="danger" role="alert">{error}</Notice>{/if}
+  <MediaUploader
+    label={m.draftSchematic()}
+    hint={m.draftSchematicHint()}
+    accept=".litematic,.schem,.schematic,.nbt,.mcstructure"
+    multiple={false}
+    disabled={!editable}
+    items={schematicItems}
+    {labels}
+    onFiles={(files, rejected) => choose(true, files, rejected)}
+    onRetry={(id) => void upload(id)}
+    onRemove={remove}
+    onUndoRemove={undo}
+    onSetPrimary={schematicItems.filter((item) => item.status === "ready").length > 1
+      ? (id) => void makePrimary(id)
+      : undefined}
   />
-  <FileDrop
-    label={m.submissionMedia()}
+  {#if offered.length > 0}
+    <Notice title={m.draftSuggestionsTitle()} actions={editable ? applyAll : undefined}>
+      <DescriptionList
+        items={offered.map(({ shown }) => ({ term: shown.label, value: shown.value }))}
+      />
+    </Notice>
+  {/if}
+  <MediaUploader
+    label={m.draftMedia()}
+    limitsLabel={m.draftMediaLimits({
+      images: media.limits.max_images,
+      videos: media.limits.max_videos,
+      megabytes: megabytes(media.limits.max_upload_bytes),
+    })}
     accept="image/*,video/*"
     maxBytes={media.limits.max_upload_bytes}
-    labels={{ drop: m.submissionChooseFile(), browse: m.submissionChooseFile() }}
-    disabled={busy}
-    onFiles={(files, rejected) => void upload(files, rejected, false)}
+    disabled={!editable}
+    items={mediaItems}
+    {labels}
+    onFiles={(files, rejected) => choose(false, files, rejected)}
+    onRetry={(id) => void upload(id)}
+    onRemove={remove}
+    onUndoRemove={undo}
   />
-{/if}
-{#if error}<p role="alert">{error}</p>{/if}
+</Layout>
+
+{#snippet applyAll()}
+  <Button size="sm" onclick={() => onapply(offered.map(({ suggestion }) => suggestion))}>
+    {m.draftSuggestionsApply()}
+  </Button>
+{/snippet}

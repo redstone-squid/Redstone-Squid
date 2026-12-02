@@ -1,0 +1,262 @@
+import { isEqual } from "es-toolkit";
+import type {
+  ChoiceOptionResponse,
+  FormFieldResponse,
+  FormManifestResponse,
+  FormSectionResponse,
+  StoredDraftResponse,
+  SubmissionAttentionIssueResponse,
+  SubmissionAttentionReason,
+} from "@/generated/types.gen";
+import { durationText } from "@/locales/durations";
+import { formatList } from "@/locales/format";
+import * as m from "@/locales/messages.gen";
+import { creditRoleLabel } from "@/locales/vocabulary.gen";
+
+type Answers = StoredDraftResponse["answers"];
+export type FieldValue = Answers[string] | undefined;
+export type DraftField = FormFieldResponse;
+/** Choices for fields with an `option_source`, keyed by source. */
+export type OptionSets = Record<string, ChoiceOptionResponse[]>;
+
+/**
+ * What this site's editor can render, sent when it creates a draft. The server refuses a
+ * draft whose required fields need a capability the client lacks.
+ */
+export const WEB_CAPABILITIES = ["typed_credits", "repeatable_text", "showcase_tag_values"];
+
+/** Lists this long or shorter show every option at once; longer ones become a combobox. */
+const INLINE_OPTIONS = 7;
+
+/** One credit as the draft stores it; identity keys from other clients pass through untouched. */
+export type Credit = { name: string; role: string } & Record<string, unknown>;
+/** One showcase tag, with a value when its definition takes one. */
+export type ShowcaseTag = { key: string; value?: string | number | boolean };
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Read credits from an answer, dropping anything that is not one. */
+export function readCredits(value: FieldValue): Credit[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    record(item) && typeof item.name === "string"
+      ? [{ ...item, name: item.name, role: typeof item.role === "string" ? item.role : "creator" }]
+      : [],
+  );
+}
+
+/** Read showcase tags from an answer, dropping anything that is not one. */
+export function readTags(value: FieldValue): ShowcaseTag[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!record(item) || typeof item.key !== "string") return [];
+    const tagValue = item.value;
+    return typeof tagValue === "string" ||
+      typeof tagValue === "number" ||
+      typeof tagValue === "boolean"
+      ? [{ key: item.key, value: tagValue }]
+      : [{ key: item.key }];
+  });
+}
+
+/** An answer as a list of strings, as multi-choice and one-per-line fields store it. */
+export function readStrings(value: FieldValue): string[] {
+  return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
+}
+
+/** A draft's form: the manifest revision it is pinned to, narrowed to its category and origin. */
+export class DraftForm {
+  readonly sections: readonly FormSectionResponse[];
+  readonly #fields: ReadonlyMap<string, DraftField>;
+  readonly #options: OptionSets;
+
+  /**
+   * @param editable - For an edit draft, the public answers it started from. Only those fields
+   *   can change: the server leaves private ones, such as credits, out of edit drafts.
+   */
+  constructor(
+    manifest: FormManifestResponse,
+    draft: Pick<StoredDraftResponse, "category" | "origin">,
+    options: OptionSets,
+    editable?: Answers | null,
+  ) {
+    const category = manifest.categories.find((item) => item.code === draft.category);
+    this.sections = [...manifest.common_sections, ...(category?.sections ?? [])]
+      .map((section) => ({
+        ...section,
+        fields: section.fields.filter(
+          (field) =>
+            field.origins.includes(draft.origin) && (editable == null || field.id in editable),
+        ),
+      }))
+      .filter((section) => section.fields.length > 0);
+    this.#fields = new Map(this.sections.flatMap((s) => s.fields.map((f) => [f.id, f] as const)));
+    this.#options = options;
+  }
+
+  field(id: string): DraftField | undefined {
+    return this.#fields.get(id);
+  }
+
+  /** The answer a field shows: the stored one, or the default the server fills in. */
+  value(field: DraftField, values: Answers): FieldValue {
+    return field.id in values ? values[field.id] : (field.default ?? undefined);
+  }
+
+  /** Whether a field applies, given the other answers. The server drops answers to hidden fields. */
+  visible(field: DraftField, values: Answers): boolean {
+    const rule = field.visible_when;
+    if (!rule) return true;
+    const other = this.#fields.get(rule.field_id);
+    // An unanswered field compares as null, as the server reads it.
+    const actual = (other ? this.value(other, values) : values[rule.field_id]) ?? null;
+    if (rule.operator === "in")
+      return Array.isArray(rule.value) && rule.value.some((item) => isEqual(item, actual));
+    return isEqual(actual, rule.value) === (rule.operator === "equals");
+  }
+
+  options(field: DraftField): ChoiceOptionResponse[] {
+    return field.option_source !== null
+      ? (this.#options[field.option_source] ?? [])
+      : field.options;
+  }
+
+  /** Whether a choice field lists its options inline rather than in a combobox. */
+  inline(field: DraftField): boolean {
+    return field.option_source === null && field.options.length <= INLINE_OPTIONS;
+  }
+
+  /**
+   * Why a value breaks the field's bounds, or null. Missing required answers are left to the
+   * server's progress, so they surface on submit rather than while the user fills the form.
+   */
+  check(field: DraftField, value: FieldValue): string | null {
+    const c = field.constraints;
+    if (value == null) return null;
+    if (typeof value === "number") {
+      if (c.minimum != null && value < c.minimum)
+        return m.draftIssueBelowMinimum({ minimum: c.minimum });
+      if (c.maximum != null && value > c.maximum)
+        return m.draftIssueAboveMaximum({ maximum: c.maximum });
+    }
+    const texts = typeof value === "string" ? [value] : readStrings(value);
+    const maxLength = c.max_length;
+    if (maxLength != null && texts.some((text) => text.length > maxLength))
+      return m.draftIssueTooLong({ length: maxLength });
+    if (Array.isArray(value) && c.max_items != null && value.length > c.max_items)
+      return m.draftIssueTooManyItems({ count: c.max_items });
+    return null;
+  }
+
+  /** The sentence for a server issue on `field`, using its bounds where the reason needs them. */
+  issue(reason: SubmissionAttentionReason, field?: DraftField): string {
+    return ISSUES[reason](field?.constraints ?? EMPTY);
+  }
+
+  /** Where an issue sends the user: its field, the files section, or the submit panel. */
+  target(issue: SubmissionAttentionIssueResponse): string {
+    if (this.#fields.has(issue.field_id)) return fieldAnchor(issue.field_id);
+    return issue.reason.startsWith("schematic_") || issue.reason.startsWith("media_")
+      ? FILES_ANCHOR
+      : SUBMIT_ANCHOR;
+  }
+
+  /** A value as one line of text, for the changes an edit makes. Empty values are null. */
+  display(field: DraftField, value: FieldValue): string | null {
+    if (value == null || (Array.isArray(value) && value.length === 0) || value === "") return null;
+    if (typeof value === "boolean") return value ? m.commonYes() : m.commonNo();
+    if (typeof value === "number")
+      return field.control === "duration" ? durationText(value) : String(value);
+    const label = (key: string) => this.options(field).find((o) => o.value === key)?.label ?? key;
+    if (typeof value === "string") return field.control === "choice" ? label(value) : value;
+    if (field.control === "credits")
+      return formatList(
+        readCredits(value).map((credit) =>
+          m.draftCredit({ name: credit.name, role: roleLabel(credit.role) }),
+        ),
+      );
+    if (field.control === "showcase_tags")
+      return formatList(
+        readTags(value).map((tag) =>
+          tag.value === undefined
+            ? label(tag.key)
+            : m.draftTagValue({ tag: label(tag.key), value: String(tag.value) }),
+        ),
+      );
+    return formatList(readStrings(value).map(label));
+  }
+
+  /** The fields an edit changes, as `Diff` rows in form order. */
+  changes(before: Answers, after: Answers) {
+    return this.sections.flatMap((section) =>
+      section.fields.flatMap((field) => {
+        const old = this.display(field, before[field.id]);
+        const now = this.display(field, after[field.id]);
+        if (old === now) return [];
+        const kind = old === null ? "added" : now === null ? "removed" : "changed";
+        return [{ label: field.label, before: old, after: now, kind } as const];
+      }),
+    );
+  }
+}
+
+const CREDIT_ROLES = ["creator", "designer", "layout", "contributor"] as const;
+export const creditRoles = () =>
+  CREDIT_ROLES.map((role) => ({ value: role, label: creditRoleLabel(role) }));
+const roleLabel = (role: string) =>
+  (CREDIT_ROLES as readonly string[]).includes(role)
+    ? creditRoleLabel(role as (typeof CREDIT_ROLES)[number])
+    : role;
+
+/** The element id of a field's control, which error summaries and the section nav link to. */
+export const fieldAnchor = (fieldId: string) => `field-${fieldId}`;
+export const sectionAnchor = (sectionId: string) => `section-${sectionId}`;
+export const FILES_ANCHOR = "draft-files";
+export const SUBMIT_ANCHOR = "draft-submit";
+
+type Constraints = DraftField["constraints"];
+const EMPTY: Constraints = {
+  minimum: null,
+  maximum: null,
+  min_length: null,
+  max_length: null,
+  min_items: null,
+  max_items: null,
+  must_equal: null,
+};
+
+// A reason whose bound the field does not state falls back to the plain sentence.
+const ISSUES = {
+  unknown_field: () => m.draftIssueUnknownField(),
+  required: () => m.draftIssueRequired(),
+  wrong_type: () => m.draftIssueWrongType(),
+  required_value: () => m.draftIssueRequiredValue(),
+  below_minimum: (c) =>
+    c.minimum == null ? m.draftIssueWrongType() : m.draftIssueBelowMinimum({ minimum: c.minimum }),
+  above_maximum: (c) =>
+    c.maximum == null ? m.draftIssueWrongType() : m.draftIssueAboveMaximum({ maximum: c.maximum }),
+  too_short: (c) =>
+    c.min_length == null ? m.draftIssueWrongType() : m.draftIssueTooShort({ length: c.min_length }),
+  too_long: (c) =>
+    c.max_length == null ? m.draftIssueWrongType() : m.draftIssueTooLong({ length: c.max_length }),
+  too_few_items: (c) =>
+    c.min_items == null ? m.draftIssueRequired() : m.draftIssueTooFewItems({ count: c.min_items }),
+  too_many_items: (c) =>
+    c.max_items == null
+      ? m.draftIssueWrongType()
+      : m.draftIssueTooManyItems({ count: c.max_items }),
+  unknown_option: () => m.draftIssueUnknownOption(),
+  incompatible_edition: () => m.draftIssueIncompatibleEdition(),
+  schema_unsupported: () => m.draftIssueSchemaUnsupported(),
+  schematic_required: () => m.draftIssueSchematicRequired(),
+  schematic_processing: () => m.draftIssueSchematicProcessing(),
+  schematic_rejected: () => m.draftIssueSchematicRejected(),
+  schematic_primary_required: () => m.draftIssueSchematicPrimary(),
+  media_processing: () => m.draftIssueMediaProcessing(),
+  media_rejected: () => m.draftIssueMediaRejected(),
+  sponsor_unavailable: () => m.draftIssueSponsorUnavailable(),
+  target_rejected: () => m.draftIssueTargetRejected(),
+  retry_exhausted: () => m.draftIssueRetryExhausted(),
+  permission_revoked: () => m.draftIssuePermissionRevoked(),
+} satisfies Record<SubmissionAttentionReason, (constraints: Constraints) => string>;

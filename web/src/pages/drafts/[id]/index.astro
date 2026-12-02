@@ -1,6 +1,121 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+import { buildName } from "@/features/catalogue/presentation";
+import DraftEditor from "@/features/submissions/DraftEditor.svelte";
+import { finalizedPath } from "@/features/submissions/finalization";
+import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
+import {
+  buildsGet,
+  submissionDraftGet,
+  submissionDraftRecordPreview,
+  submissionFinalizationGet,
+  submissionFormOptionsGet,
+  submissionFormRevisionGet,
+  submissionMediaList,
+  submissionSchematicList,
+} from "@/generated/sdk.gen";
+import type { DraftPreparationResponse, SubmissionAttemptResponse } from "@/generated/types.gen";
+import { unwrap } from "@/api-client/api-error";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { requireSession } from "@/server/session";
+import Notice from "@/ui/feedback/Notice.svelte";
+
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+const path = { draft_id: Astro.params.id ?? "" };
+const draft = await load(submissionDraftGet({ client, headers, path }));
+
+// Once submitted, the draft's address leads to what it became; while processing, it shows
+// the progress and reloads when that changes.
+let progress: SubmissionAttemptResponse | DraftPreparationResponse | null = null;
+let etag: string | null = null;
+if (draft.status === "submitted" || draft.status === "processing") {
+  const response = await submissionFinalizationGet({ client, headers, path });
+  const outcome = unwrap(response);
+  const finished = finalizedPath(outcome);
+  if (finished !== null) return Astro.redirect(localizePath(finished), 303);
+  if (!("review_vote_id" in outcome)) {
+    progress = outcome;
+    etag = response.response?.headers.get("ETag") ?? null;
+  }
+}
+
+const manifest = await load(
+  submissionFormRevisionGet({
+    client,
+    path: { schema_id: draft.schema_id, revision: draft.schema_revision },
+  }),
+);
+const category = manifest.categories.find((item) => item.code === draft.category);
+const categoryLabel = category?.label ?? draft.category;
+const sources = [
+  ...new Set(
+    [...manifest.common_sections, ...(category?.sections ?? [])].flatMap((section) =>
+      section.fields.flatMap((field) => (field.option_source ? [field.option_source] : [])),
+    ),
+  ),
+];
+const editing = draft.source_build_id != null;
+const [options, build, files, records] = await Promise.all([
+  Promise.all(
+    sources.map(async (source) => {
+      const set = await load(
+        submissionFormOptionsGet({ client, path: { source }, query: { category: draft.category } }),
+      );
+      return [source, set.options] as const;
+    }),
+  ).then(Object.fromEntries),
+  editing ? load(buildsGet({ client, headers, path: { build_id: draft.source_build_id! } })) : null,
+  editing
+    ? undefined
+    : Promise.all([
+        load(submissionSchematicList({ client, headers, path })),
+        load(submissionMediaList({ client, headers, path })),
+      ]).then(([schematics, media]) => ({ schematics, media })),
+  editing ? null : load(submissionDraftRecordPreview({ client, headers, path })),
+]);
+const edit = build
+  ? {
+      name: buildName(build),
+      href: localizePath(`/builds/${build.id}`),
+      mode: build.viewer?.edit_mode ?? "propose",
+    }
+  : undefined;
+const name = typeof draft.answers.display_name === "string" ? draft.answers.display_name : "";
+const title = edit
+  ? m.draftEditingTitle({ build: edit.name })
+  : name || m.draftUntitled({ category: categoryLabel });
+const statusUrl = `${Astro.locals.config.apiBaseUrl}/v1/submissions/drafts/${encodeURIComponent(draft.id)}/status`;
 ---
 
-<PlaceholderPage title={m.accountDrafts} />
+<CatalogueLayout {title} noindex>
+  {progress ? (
+    <>
+      <finalization-status data-url={statusUrl} data-etag={etag ?? undefined} />
+      <FinalizationProgress {title} outcome={progress} />
+    </>
+  ) : (
+    <>
+      <noscript>
+        <Notice tone="warning">{m.draftNeedsJavascript()}</Notice>
+      </noscript>
+      <DraftEditor
+        client:load
+        baseUrl={Astro.locals.config.apiBaseUrl}
+        {draft}
+        {manifest}
+        {options}
+        {categoryLabel}
+        {edit}
+        {files}
+      >
+        {records && <SubmissionRecords slot="records" preview={records} />}
+      </DraftEditor>
+    </>
+  )}
+</CatalogueLayout>
+
+<script src="../../../features/submissions/finalization-status.ts"></script>

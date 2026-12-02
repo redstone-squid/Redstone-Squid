@@ -18,6 +18,9 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 ### Submissions and review
 
 78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
+95. **Public fields only in the edit form (S2).** An edit draft's form revision still lists private fields (credits, server address, coordinates, command), but the draft can't carry them, so S2 hides every field missing from `source_answers`. Mark the fields an edit draft accepts in the manifest, or serve an edit variant of it.
+96. **Resume an edit draft (M4).** Creating an edit draft always starts a new one, so M4 lists the viewer's drafts and looks for one with the same `source_build_id`. Let `POST /v1/submissions/drafts` with `source_build_id` return the viewer's open edit draft for that build instead.
+97. **Draft limit (S1).** S1 should disable the category cards at the draft limit, but the API doesn't say what the limit is. Return it, or a `can_create` flag, with the draft list. Until then S1 shows the create error.
 81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
 
 ## Finished

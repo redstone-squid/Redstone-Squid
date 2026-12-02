@@ -38,8 +38,8 @@
   /**
    * A build's page: its media, headline timings and size, the records it holds and held,
    * its specifications, credits, downloads, and the server that sponsors it. The page passes
-   * `media`, a hydrated `BuildMedia`, so only the gallery ships JavaScript. The edit form posts
-   * to `/drafts`.
+   * `media`, a hydrated `BuildMedia`, so only the gallery ships JavaScript. The edit button posts
+   * to `/builds/{id}/edit`.
    */
   type Props = { build: BuildDetail; media?: Snippet };
   let { build, media }: Props = $props();
@@ -223,9 +223,7 @@
         </Button>
       {/if}
       {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
-        <form method="post" action={localizePath("/drafts")}>
-          <input type="hidden" name="source_build_id" value={build.id} />
-          <input type="hidden" name="category" value={build.category.toLowerCase()} />
+        <form method="post" action={localizePath(`/builds/${build.id}/edit`)}>
           <Button type="submit" icon={Pencil}>
             {build.viewer.edit_mode === "propose" ? m.submissionEdit() : m.submissionEditBuild()}
           </Button>

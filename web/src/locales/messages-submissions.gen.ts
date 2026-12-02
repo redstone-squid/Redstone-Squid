@@ -17,34 +17,6 @@ export function storySubmissionrecordsDescription(locale: Locale = getLocale()):
   }
 }
 
-/** A draft's schematic and media uploads, with the files already attached. */
-export function storyDraftattachmentsDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "A draft's schematic and media uploads, with the files already attached.";
-    case "zh-CN":
-      return "草稿的原理图和媒体上传，以及已附加的文件。";
-    case "en-XA":
-      return (
-        "[" +
-        "Å đŕåƒţ'š šçĥéɱåţîç åñđ ɱéđîå ûþļöåđš, ŵîţĥ ţĥé ƒîļéš åļŕéåđý åţţåçĥéđ." +
-        "·····························]"
-      );
-  }
-}
-
-/** With uploads */
-export function storyWithUploads(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "With uploads";
-    case "zh-CN":
-      return "已有上传";
-    case "en-XA":
-      return "[" + "Ŵîţĥ ûþļöåđš" + "·····]";
-  }
-}
-
 /** A submission as its submitter and reviewers see it, with the review vote and its forms. */
 export function storySubmissionreviewDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -145,4 +117,104 @@ export function storyRejectedWithFeedback(locale: Locale = getLocale()): string 
   }
 }
 
-export { storyEmpty, storyReadOnly } from "./messages.gen";
+/** Fill in a door draft: the section list counts required answers, and Submit lists what's missing. */
+export function storyDraftEditorDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Fill in a door draft: the section list counts required answers, and Submit lists what's missing.";
+    case "zh-CN":
+      return "填写门的草稿：章节列表会统计必填内容，“提交”会列出缺少的内容。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ƒîļļ îñ å đööŕ đŕåƒţ: ţĥé šéçţîöñ ļîšţ çöûñţš ŕéǫûîŕéđ åñšŵéŕš, åñđ Šûƀɱîţ ļîšţš ŵĥåţ'š ɱîššîñĝ." +
+        "·······································]"
+      );
+  }
+}
+
+/** Door */
+export function storyDoorCategory(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Door";
+    case "zh-CN":
+      return "门";
+    case "en-XA":
+      return "[" + "Đööŕ" + "··]";
+  }
+}
+
+/** New submission */
+export function storyNewSubmission(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "New submission";
+    case "zh-CN":
+      return "新的提交";
+    case "en-XA":
+      return "[" + "Ñéŵ šûƀɱîššîöñ" + "······]";
+  }
+}
+
+/** Editing a published build */
+export function storyEditOfPublishedBuild(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Editing a published build";
+    case "zh-CN":
+      return "编辑已发布的作品";
+    case "en-XA":
+      return "[" + "Éđîţîñĝ å þûƀļîšĥéđ ƀûîļđ" + "··········]";
+  }
+}
+
+/** Shared, read-only */
+export function storySharedReadOnly(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shared, read-only";
+    case "zh-CN":
+      return "共享，只读";
+    case "en-XA":
+      return "[" + "Šĥåŕéđ, ŕéåđ-öñļý" + "·······]";
+  }
+}
+
+/** Needs attention, in progress, and a shared edit */
+export function storyEveryKindOfDraft(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Needs attention, in progress, and a shared edit";
+    case "zh-CN":
+      return "需要处理、进行中，以及共享的编辑";
+    case "en-XA":
+      return "[" + "Ñééđš åţţéñţîöñ, îñ þŕöĝŕéšš, åñđ å šĥåŕéđ éđîţ" + "···················]";
+  }
+}
+
+/** Drafts */
+export function storyDrafts(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Drafts";
+    case "zh-CN":
+      return "草稿";
+    case "en-XA":
+      return "[" + "Đŕåƒţš" + "···]";
+  }
+}
+
+/** Waiting for files */
+export function storyWaitingForFiles(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Waiting for files";
+    case "zh-CN":
+      return "等待文件";
+    case "en-XA":
+      return "[" + "Ŵåîţîñĝ ƒöŕ ƒîļéš" + "·······]";
+  }
+}
+
+export { storyCopperBolt55 } from "./messages.gen";

@@ -1,0 +1,554 @@
+<script lang="ts" module>
+  /** The published build an edit draft changes, and how its changes are reviewed. */
+  export type EditTarget = { name: string; href: string; mode: BuildEditMode };
+</script>
+
+<script lang="ts">
+  import { isEqual, uniqBy } from "es-toolkit";
+  import { onMount, type Snippet } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
+  import { ApiError } from "@/api-client/api-error";
+  import { BrowserApi, errorMessage } from "@/api-client/mutation";
+  import {
+    submissionDraftDelete,
+    submissionDraftRebase,
+    submissionFinalizationStart,
+  } from "@/generated/sdk.gen";
+  import type {
+    BuildEditMode,
+    DraftMediaListResponse,
+    DraftSchematicResponse,
+    FormManifestResponse,
+    SchematicFieldSuggestion,
+    StoredDraftResponse,
+    SubmissionAttentionIssueResponse,
+  } from "@/generated/types.gen";
+  import { localizePath } from "@/locales/locale";
+  import * as m from "@/locales/messages.gen";
+  import { submissionOriginLabel } from "@/locales/vocabulary.gen";
+  import Button from "@/ui/actions/Button.svelte";
+  import Link from "@/ui/content/Link.svelte";
+  import Text from "@/ui/content/Text.svelte";
+  import Diff from "@/ui/data/Diff.svelte";
+  import Badge from "@/ui/feedback/Badge.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
+  import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
+  import type { SaveState } from "@/ui/feedback/save-state";
+  import ErrorSummary from "@/ui/forms/ErrorSummary.svelte";
+  import FormActions from "@/ui/forms/FormActions.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import NavList from "@/ui/navigation/NavList.svelte";
+  import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
+  import PageHeader from "@/ui/patterns/PageHeader.svelte";
+  import Section from "@/ui/patterns/Section.svelte";
+  import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
+  import DraftAttachments from "./DraftAttachments.svelte";
+  import DraftField from "./DraftField.svelte";
+  import {
+    DraftForm,
+    FILES_ANCHOR,
+    SUBMIT_ANCHOR,
+    fieldAnchor,
+    sectionAnchor,
+    type DraftField as Field,
+    type FieldValue,
+    type OptionSets,
+  } from "./draft-form";
+  import { finalizedPath } from "./finalization";
+  import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
+
+  /**
+   * The draft editor: the draft's form in its manifest sections, with a section index that
+   * counts required answers, autosave, the schematic and media, and a submit panel that lists
+   * what still blocks submitting. An edit draft (`edit` set) shows its changes to the build
+   * instead of files and records. `records` is the server-rendered record preview of the
+   * saved revision as the page loaded it.
+   *
+   * Submitting saves pending edits first and checks the server's count of missing answers,
+   * then starts finalization and follows its result: to the submission or the build, or back
+   * to this page, which then shows the finalization progress.
+   */
+  type Props = {
+    baseUrl: string;
+    draft: StoredDraftResponse;
+    manifest: FormManifestResponse;
+    options: OptionSets;
+    categoryLabel: string;
+    edit?: EditTarget;
+    files?: { schematics: DraftSchematicResponse[]; media: DraftMediaListResponse };
+    records?: Snippet;
+  };
+  let { baseUrl, draft, manifest, options, categoryLabel, edit, files, records }: Props = $props();
+
+  const form = new DraftForm(manifest, draft, options, draft.source_answers);
+  const api = new BrowserApi(baseUrl);
+  const sync = new DraftSync(draft, {
+    transport: draftTransport(api, draft.id),
+    onChange: (next) => (snapshot = next),
+    storage: typeof sessionStorage === "undefined" ? null : sessionStorage,
+  });
+  let snapshot = $state<DraftSnapshot>(sync.snapshot);
+  let touched = $state(false);
+  onMount(() => sync.connect(window));
+
+  /** Parse and bound errors that keep a typed value out of the draft. */
+  const local = new SvelteMap<string, string>();
+  let attempted = $state(false);
+  let attemptIssues = $state<SubmissionAttentionIssueResponse[]>([]);
+  let failure = $state<string | null>(null);
+  let stale = $state(false);
+  let submitting = $state(false);
+  let summaryKey = $state(0);
+
+  const owner = draft.viewer.role !== "editor";
+  const readonly = $derived(!draft.viewer.can_edit || submitting);
+  const values = $derived(snapshot.values);
+  const visible = (field: Field) => form.visible(field, values);
+  const sections = $derived(
+    form.sections
+      .map((section) => ({ ...section, fields: section.fields.filter(visible) }))
+      .filter((section) => section.fields.length > 0),
+  );
+  const issues = $derived(
+    uniqBy([...snapshot.issues, ...attemptIssues], (issue) => `${issue.field_id}:${issue.reason}`),
+  );
+  const missing = $derived(
+    (snapshot.progress?.missing ?? []).flatMap((id) => {
+      const field = form.field(id);
+      return field && visible(field) ? [field] : [];
+    }),
+  );
+  const unresolved = draft.unresolved_fields ?? [];
+
+  function fieldError(field: Field): string | undefined {
+    const issue = issues.find((item) => item.field_id === field.id);
+    if (issue) return form.issue(issue.reason, field);
+    if (attempted && missing.includes(field)) return m.draftIssueRequired();
+    const value = form.value(field, values);
+    if (unresolved.includes(field.id) && (value == null || value === ""))
+      return m.draftUnresolved();
+    return undefined;
+  }
+
+  // One line per problem, in form order: values that won't save, missing answers, then the
+  // server's issues. The same problem reported twice is listed once.
+  const blockers = $derived.by(() => {
+    const labelled = (field: Field | undefined, message: string) =>
+      field ? m.draftIssueSummary({ field: field.label, message }) : message;
+    return uniqBy(
+      [
+        ...[...local].map(([id, message]) => ({
+          fieldId: fieldAnchor(id),
+          message: labelled(form.field(id), message),
+        })),
+        ...missing.map((field) => ({
+          fieldId: fieldAnchor(field.id),
+          message: labelled(field, m.draftIssueRequired()),
+        })),
+        ...issues.map((issue) => {
+          const field = form.field(issue.field_id);
+          return {
+            fieldId: form.target(issue),
+            message: labelled(field, form.issue(issue.reason, field)),
+          };
+        }),
+      ],
+      (blocker) => `${blocker.fieldId}:${blocker.message}`,
+    );
+  });
+
+  const required = $derived(
+    (snapshot.progress?.sections ?? []).reduce(
+      (total, section) => ({
+        filled: total.filled + section.filled,
+        required: total.required + section.required,
+      }),
+      { filled: 0, required: 0 },
+    ),
+  );
+  const navGroups = $derived([
+    {
+      items: [
+        ...(files ? [{ label: m.draftFilesTitle(), href: `#${FILES_ANCHOR}` }] : []),
+        ...sections.map((section) => {
+          const progress = snapshot.progress?.sections.find(
+            (item) => item.section_id === section.id,
+          );
+          return {
+            label: section.title,
+            href: `#${sectionAnchor(section.id)}`,
+            count:
+              progress && progress.required > 0
+                ? m.draftSectionProgress({ filled: progress.filled, required: progress.required })
+                : undefined,
+          };
+        }),
+        { label: edit ? m.draftChangesTitle() : m.draftSubmitTitle(), href: `#${SUBMIT_ANCHOR}` },
+      ],
+    },
+  ]);
+
+  /** Fields in a section, with runs of number fields grouped so they share a row. */
+  function rows(fields: Field[]): Field[][] {
+    const grouped: Field[][] = [];
+    for (const field of fields) {
+      const last = grouped.at(-1);
+      if (field.control === "number" && last?.[0]?.control === "number") last.push(field);
+      else grouped.push([field]);
+    }
+    return grouped;
+  }
+
+  function editField(field: Field, value: FieldValue | null, when: "idle" | "now"): void {
+    touched = true;
+    attemptIssues = attemptIssues.filter((issue) => issue.field_id !== field.id);
+    sync.edit(
+      value == null
+        ? { field_id: field.id, kind: "unset" }
+        : { field_id: field.id, kind: "set", value },
+      when,
+    );
+  }
+
+  function setLocalError(field: Field, message: string | null): void {
+    if (message === null) local.delete(field.id);
+    else {
+      local.set(field.id, message);
+      sync.revert(field.id);
+    }
+  }
+
+  function describe(suggestion: SchematicFieldSuggestion) {
+    const field = form.field(suggestion.field_id);
+    if (!field || !visible(field) || isEqual(form.value(field, values), suggestion.value))
+      return null;
+    const value = form.display(field, suggestion.value);
+    return value === null ? null : { label: field.label, value };
+  }
+
+  function applySuggestions(suggestions: SchematicFieldSuggestion[]): void {
+    for (const suggestion of suggestions) {
+      const field = form.field(suggestion.field_id);
+      if (field) editField(field, suggestion.value, "now");
+    }
+  }
+
+  const saveStates = {
+    saved: "saved",
+    pending: "dirty",
+    saving: "saving",
+    offline: "offline",
+    error: "error",
+    conflict: "conflict",
+  } as const satisfies Record<SyncStatus, SaveState>;
+  const saveState = $derived<SaveState>(
+    !touched && snapshot.status === "saved" ? "idle" : saveStates[snapshot.status],
+  );
+
+  async function submit(): Promise<void> {
+    attempted = true;
+    failure = null;
+    await sync.flush();
+    if (snapshot.status !== "saved") {
+      failure = m.draftSubmitUnsaved();
+      return;
+    }
+    if (blockers.length > 0) {
+      summaryKey += 1;
+      return;
+    }
+    submitting = true;
+    try {
+      const { data } = await api.mutate(
+        (headers) =>
+          submissionFinalizationStart({
+            client: api.client,
+            headers,
+            path: { draft_id: draft.id },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      const path = finalizedPath(data);
+      if (path !== null) {
+        location.assign(localizePath(path));
+        return;
+      }
+      if ("status" in data && (data.status === "needs_attention" || data.status === "dead")) {
+        attemptIssues = data.issues;
+        summaryKey += 1;
+      } else {
+        // Still running: this page shows the progress.
+        location.reload();
+        return;
+      }
+    } catch (caught) {
+      const error = ApiError.from(caught);
+      if (edit && error.conflict) stale = true;
+      else failure = errorMessage(error);
+    }
+    submitting = false;
+  }
+
+  async function rebase(): Promise<void> {
+    try {
+      await api.mutate(
+        (headers) =>
+          submissionDraftRebase({
+            client: api.client,
+            headers,
+            path: { draft_id: draft.id },
+            body: { base_revision: sync.revision },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      location.reload();
+    } catch (caught) {
+      failure = errorMessage(ApiError.from(caught));
+    }
+  }
+
+  let discardError = $state<string>();
+  async function discard(): Promise<void> {
+    try {
+      await api.mutate(
+        (headers) =>
+          submissionDraftDelete({ client: api.client, headers, path: { draft_id: draft.id } }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+    } catch (caught) {
+      discardError = errorMessage(ApiError.from(caught));
+      throw caught;
+    }
+    location.assign(localizePath("/drafts"));
+  }
+
+  const title = $derived.by(() => {
+    if (edit) return m.draftEditingTitle({ build: edit.name });
+    const name = values.display_name;
+    return typeof name === "string" && name.trim() !== ""
+      ? name
+      : m.draftUntitled({ category: categoryLabel });
+  });
+  const expiresSoon = Date.parse(draft.expires_at) - Date.now() < 24 * 60 * 60 * 1000;
+  const changes = $derived(edit ? form.changes(draft.source_answers ?? {}, values) : []);
+  const primaryLabel = edit
+    ? {
+        direct: m.draftPublishChanges,
+        field_dependent: m.draftSaveChanges,
+        propose: m.draftProposeChanges,
+        unavailable: m.draftProposeChanges,
+      }[edit.mode]()
+    : m.draftSubmit();
+  const reviewNote = edit
+    ? {
+        direct: m.draftEditDirect,
+        field_dependent: m.draftEditFieldDependent,
+        propose: m.draftEditPropose,
+        unavailable: m.draftEditPropose,
+      }[edit.mode]()
+    : undefined;
+</script>
+
+<Layout pattern="stack" gap="xl">
+  <PageHeader {title} eyebrow={categoryLabel}>
+    {#snippet meta()}
+      <Layout pattern="cluster">
+        {#if draft.origin !== "web"}<Badge>{submissionOriginLabel(draft.origin)}</Badge>{/if}
+        {#if draft.viewer.role === "editor"}<Badge tone="info">{m.draftSharedWithYou()}</Badge>{/if}
+        {#if draft.viewer.can_edit}
+          <SaveStatus
+            state={saveState}
+            labels={{
+              idle: m.draftSaveIdle(),
+              dirty: m.draftSaveDirty(),
+              saving: m.draftSaveSaving(),
+              saved: m.draftSaveSaved(),
+              offline: m.draftSaveOffline(),
+              error: m.draftSaveError(),
+              conflict: m.draftSaveConflict(),
+              retry: m.draftSaveRetry(),
+            }}
+            onRetry={() => void sync.flush()}
+          />
+        {/if}
+      </Layout>
+    {/snippet}
+    {#snippet actions()}
+      {#if edit}<Button href={edit.href} variant="quiet">{m.draftViewBuild()}</Button>{/if}
+      {#if draft.viewer.can_discard}
+        <ConfirmDialog
+          title={m.draftDiscardTitle()}
+          description={m.draftDiscardDescription()}
+          confirmLabel={m.draftDiscard()}
+          cancelLabel={m.draftCancel()}
+          closeLabel={m.draftClose()}
+          pendingLabel={m.draftDiscarding()}
+          error={discardError}
+          trigger={{ label: m.draftDiscard(), variant: "quiet" }}
+          onConfirm={discard}
+        />
+      {/if}
+    {/snippet}
+  </PageHeader>
+
+  {#if snapshot.restored}
+    <Notice role="status">{m.draftRestored()}</Notice>
+  {/if}
+  {#if !draft.viewer.can_edit}
+    <Notice>{m.draftReadOnly()}</Notice>
+  {/if}
+  {#if expiresSoon}
+    <Notice tone="warning">{m.draftExpiresSoon({ date: new Date(draft.expires_at) })}</Notice>
+  {/if}
+  {#if reviewNote}
+    <Notice>{reviewNote}</Notice>
+  {/if}
+  {#if draft.inferred}
+    <Notice title={m.draftInferredTitle()}>
+      <Layout pattern="stack" gap="sm">
+        <Text>{m.draftInferredBody()}</Text>
+        {#each draft.source_messages ?? [] as message, index (index)}
+          {#if message.content}<Text tone="muted">{message.content}</Text>{/if}
+          {#if message.url}<Link href={message.url}>{m.draftInferredSource()}</Link>{/if}
+        {/each}
+      </Layout>
+    </Notice>
+  {/if}
+
+  <SplitLayout
+    sidebarLabel={m.draftSections()}
+    sticky
+    collapse="sheet"
+    trigger={{ label: m.draftSections(), variant: "secondary", size: "sm" }}
+    closeLabel={m.draftClose()}
+  >
+    {#snippet sidebar()}
+      <NavList label={m.draftJumpToSection()} groups={navGroups} />
+    {/snippet}
+    <Layout pattern="stack" gap="xl">
+      {#if files}
+        <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
+          <DraftAttachments
+            {baseUrl}
+            draftId={draft.id}
+            editable={!readonly}
+            schematics={files.schematics}
+            media={files.media}
+            {describe}
+            onapply={applySuggestions}
+          />
+        </Section>
+      {/if}
+      {#each sections as section (section.id)}
+        <Section id={sectionAnchor(section.id)} title={section.title} surface>
+          <Layout pattern="stack">
+            {#each rows(section.fields) as row (row[0]?.id)}
+              <Layout pattern={row.length > 1 ? "cluster" : "stack"} align="start" gap="md">
+                {#each row as field (field.id)}
+                  {@const conflict = snapshot.conflicts.get(field.id)}
+                  <div
+                    id={fieldAnchor(field.id)}
+                    tabindex="-1"
+                    onfocusout={() => void sync.flush()}
+                  >
+                    <Layout pattern="stack" gap="xs">
+                      <DraftField
+                        {form}
+                        {field}
+                        value={form.value(field, values)}
+                        error={fieldError(field)}
+                        disabled={readonly}
+                        onedit={(value, when) => editField(field, value, when)}
+                        onerror={(message) => setLocalError(field, message)}
+                      />
+                      {#if conflict}
+                        <Notice tone="warning" title={m.draftConflictTitle()}>
+                          <Text>
+                            {m.draftConflictTheirs({
+                              value: form.display(field, conflict.theirs) ?? m.draftEmpty(),
+                            })}
+                          </Text>
+                          {#snippet actions()}
+                            <Button size="sm" onclick={() => sync.resolve(field.id, "mine")}>
+                              {m.draftConflictMine()}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="quiet"
+                              onclick={() => sync.resolve(field.id, "theirs")}
+                            >
+                              {m.draftConflictUseTheirs()}
+                            </Button>
+                          {/snippet}
+                        </Notice>
+                      {/if}
+                    </Layout>
+                  </div>
+                {/each}
+              </Layout>
+            {/each}
+          </Layout>
+        </Section>
+      {/each}
+
+      <Section
+        id={SUBMIT_ANCHOR}
+        title={edit ? m.draftChangesTitle() : m.draftSubmitTitle()}
+        surface
+      >
+        <Layout pattern="stack">
+          {#key summaryKey}
+            <ErrorSummary title={m.draftBlockersTitle()} errors={attempted ? blockers : []} />
+          {/key}
+          {#if stale}
+            <Notice tone="warning" role="alert" title={m.draftStaleTitle()}>
+              {m.draftStaleBody()}
+              {#snippet actions()}
+                <Button size="sm" onclick={() => void rebase()}>{m.draftStaleRebase()}</Button>
+              {/snippet}
+            </Notice>
+          {/if}
+          {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
+          {#if edit}
+            {#if changes.length > 0}
+              <Diff
+                rows={changes}
+                caption={m.draftChangesCaption({ build: edit.name })}
+                labels={{
+                  field: m.submissionDiffField(),
+                  before: m.draftDiffBefore(),
+                  after: m.draftDiffAfter(),
+                  empty: m.submissionDiffEmpty(),
+                  added: m.submissionDiffAdded(),
+                  removed: m.submissionDiffRemoved(),
+                  changed: m.submissionDiffChanged(),
+                  unchanged: m.submissionDiffUnchanged(),
+                }}
+              />
+            {:else}
+              <Text tone="muted">{m.draftNoChanges()}</Text>
+            {/if}
+          {:else}
+            {#if snapshot.progress && required.required > 0}
+              <Text tone="muted">
+                {m.draftRequiredProgress({ filled: required.filled, required: required.required })}
+              </Text>
+            {/if}
+            {@render records?.()}
+          {/if}
+          {#if owner && draft.viewer.can_edit}
+            <FormActions note={edit ? undefined : m.draftSubmitNote()}>
+              {#snippet primary()}
+                <Button variant="primary" pending={submitting} onclick={() => void submit()}>
+                  {primaryLabel}
+                </Button>
+              {/snippet}
+            </FormActions>
+          {:else if draft.viewer.can_edit}
+            <Text tone="muted">{m.draftOwnerSubmits()}</Text>
+          {/if}
+        </Layout>
+      </Section>
+    </Layout>
+  </SplitLayout>
+</Layout>

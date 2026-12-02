@@ -1,0 +1,171 @@
+import type {
+  DraftChangeRequest,
+  DraftCreateRequest,
+  DraftListResponse,
+  DraftSummaryResponse,
+  FormOptionSetResponse,
+  RecordPreview,
+  StoredDraftResponse,
+} from "@/generated/types.gen";
+import { doorManifest } from "@/workbench/submission-fixtures";
+
+/**
+ * Submission drafts for the fixture API, kept per browser session so tests stay apart. Changes
+ * apply against the current revision, and progress counts the form's visible required fields
+ * the way the server does.
+ */
+const drafts = new Map<string, Map<string, StoredDraftResponse>>();
+const manifest = doorManifest();
+const fields = [
+  ...manifest.common_sections,
+  ...manifest.categories.flatMap((category) => category.sections),
+].flatMap((section) => section.fields.map((field) => ({ ...field, section: section.id })));
+
+function progress(answers: StoredDraftResponse["answers"]): StoredDraftResponse["progress"] {
+  const visible = fields.filter(
+    (field) =>
+      field.visible_when === null ||
+      (answers[field.visible_when.field_id] ?? null) === field.visible_when.value,
+  );
+  const required = visible.filter((field) => field.required);
+  const answered = (id: string) =>
+    (answers[id] ?? fields.find((f) => f.id === id)?.default) != null;
+  const sections = [...new Set(required.map((field) => field.section))].map((section_id) => {
+    const inSection = required.filter((field) => field.section === section_id);
+    return {
+      section_id,
+      required: inSection.length,
+      filled: inSection.filter((field) => answered(field.id)).length,
+    };
+  });
+  return {
+    sections,
+    missing: required.filter((field) => !answered(field.id)).map((field) => field.id),
+  };
+}
+
+function summary(draft: StoredDraftResponse): DraftSummaryResponse {
+  return {
+    id: draft.id,
+    role: draft.viewer.role,
+    inferred: false,
+    schema_id: draft.schema_id,
+    schema_revision: draft.schema_revision,
+    category: draft.category,
+    revision: draft.revision,
+    status: draft.status,
+    origin: draft.origin,
+    display_name:
+      typeof draft.answers.display_name === "string" ? draft.answers.display_name : null,
+    source_build_id: draft.source_build_id ?? null,
+    issue_count: 0,
+    progress: draft.progress ?? null,
+    created_at: draft.created_at,
+    updated_at: draft.updated_at,
+    expires_at: draft.expires_at,
+  };
+}
+
+const json = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+/**
+ * Answer a draft or submission-form request, or return undefined for other paths.
+ * `session` names the signed-in browser, or is null for visitors.
+ */
+export async function routeDrafts(
+  request: Request,
+  url: URL,
+  session: string | null,
+  publicAnswers: (buildId: number) => StoredDraftResponse["answers"] | null,
+): Promise<Response | undefined> {
+  const path = url.pathname;
+  if (path === "/v1/submissions/form/current" || path.startsWith("/v1/submissions/form/schemas/"))
+    return json(manifest);
+  const source = /^\/v1\/submissions\/form\/options\/([^/]+)$/.exec(path)?.[1];
+  if (source !== undefined)
+    return json({
+      source,
+      category: url.searchParams.get("category") ?? "door",
+      revision: 1,
+      options: [
+        { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
+        { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
+      ],
+    } satisfies FormOptionSetResponse);
+  if (!path.startsWith("/v1/submissions/drafts")) return undefined;
+  if (session === null) return json({ status: 401, code: "UNAUTHORIZED", title: "Sign in" }, 401);
+  const owned = drafts.get(session) ?? new Map<string, StoredDraftResponse>();
+  drafts.set(session, owned);
+
+  if (path === "/v1/submissions/drafts" && request.method === "GET")
+    return json({ drafts: owned.values().map(summary).toArray() } satisfies DraftListResponse);
+  if (path === "/v1/submissions/drafts" && request.method === "POST") {
+    const body = (await request.json()) as DraftCreateRequest;
+    const source = body.source_build_id == null ? null : publicAnswers(body.source_build_id);
+    const now = new Date().toISOString();
+    const answers = source ?? {};
+    const draft: StoredDraftResponse = {
+      viewer: { role: "owner", can_edit: true, can_discard: true },
+      id: crypto.randomUUID(),
+      schema_id: manifest.schema_id,
+      schema_revision: manifest.revision,
+      category: body.category,
+      revision: 1,
+      status: "editing",
+      answers,
+      origin: body.origin,
+      created_at: now,
+      updated_at: now,
+      expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      progress: progress(answers),
+      ...(source === null
+        ? {}
+        : { source_build_id: body.source_build_id, source_revision: 1, source_answers: source }),
+    };
+    owned.set(draft.id, draft);
+    return json(draft, 201);
+  }
+
+  const [, id, rest] = /^\/v1\/submissions\/drafts\/([^/]+)(\/.*)?$/.exec(path) ?? [];
+  const draft = id === undefined ? undefined : owned.get(id);
+  if (draft === undefined) return json({ status: 404, code: "NOT_FOUND", title: "Gone" }, 404);
+  if (rest === undefined && request.method === "DELETE") {
+    owned.delete(draft.id);
+    return new Response(null, { status: 204 });
+  }
+  if (rest === undefined) return json(draft);
+  if (rest === "/changes") {
+    const body = (await request.json()) as DraftChangeRequest;
+    if (body.base_revision !== draft.revision)
+      return json({ status: 412, code: "REVISION_CONFLICT", title: "Changed" }, 412);
+    const answers = { ...draft.answers };
+    for (const op of body.operations) {
+      if (op.kind === "set") answers[op.field_id] = op.value ?? null;
+      else answers[op.field_id] = null;
+    }
+    const next = {
+      ...draft,
+      answers,
+      revision: draft.revision + 1,
+      updated_at: new Date().toISOString(),
+      progress: progress(answers),
+    };
+    owned.set(draft.id, next);
+    return json({ draft: next, replayed: false });
+  }
+  if (rest === "/schematics") return json([]);
+  if (rest === "/media")
+    return json({
+      media: [],
+      limits: { max_upload_bytes: 50_000_000, max_images: 8, max_videos: 2, max_output_bytes: 1 },
+    });
+  if (rest === "/record-preview")
+    return json({
+      revision: draft.revision,
+      evaluated_at: draft.updated_at,
+      missing_fields: [],
+      records: [],
+    } satisfies RecordPreview);
+  return undefined;
+}

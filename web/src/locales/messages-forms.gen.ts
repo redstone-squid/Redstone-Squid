@@ -242,6 +242,18 @@ export function storyBuildId(locale: Locale = getLocale()): string {
   }
 }
 
+/** read-only */
+export function storyReadOnly(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "read-only";
+    case "zh-CN":
+      return "只读";
+    case "en-XA":
+      return "[" + "ŕéåđ-öñļý" + "····]";
+  }
+}
+
 /** Submitted by */
 export function storySubmittedBy(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -2631,7 +2643,6 @@ export {
   storyOpeningTime,
   storyPending,
   storyPublish,
-  storyReadOnly,
   storyRemoveOption,
   storySave,
   storySeamless,

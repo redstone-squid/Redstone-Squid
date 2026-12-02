@@ -1,0 +1,232 @@
+<script lang="ts">
+  import { isEqual } from "es-toolkit";
+  import { untrack } from "svelte";
+  import * as m from "@/locales/messages.gen";
+  import CheckField from "@/ui/forms/CheckField.svelte";
+  import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+  import Combobox from "@/ui/forms/Combobox.svelte";
+  import TextareaField from "@/ui/forms/TextareaField.svelte";
+  import TextField from "@/ui/forms/TextField.svelte";
+  import UnitField from "@/ui/forms/UnitField.svelte";
+  import CreditsField from "./CreditsField.svelte";
+  import { readStrings, type DraftField, type DraftForm, type FieldValue } from "./draft-form";
+  import ShowcaseTagsField from "./ShowcaseTagsField.svelte";
+
+  /**
+   * One manifest field as the control that suits its `control` and `value_kind`. Edits go out
+   * through `onedit` (null clears the answer) once they parse and fit the field's bounds;
+   * until then the typed text stays here and `onerror` reports why it is not saved.
+   */
+  type Props = {
+    form: DraftForm;
+    field: DraftField;
+    value: FieldValue;
+    /** The server's or the submit check's error; a local parse or bound error takes precedence. */
+    error?: string | null;
+    disabled?: boolean;
+    onedit: (value: FieldValue | null, when: "idle" | "now") => void;
+    onerror: (message: string | null) => void;
+  };
+  let { form, field, value, error, disabled = false, onedit, onerror }: Props = $props();
+
+  let local = $state<string | null>(null);
+  const shown = $derived(local ?? error ?? undefined);
+  const hint = $derived(field.control === "duration" ? undefined : (field.help_text ?? undefined));
+  const detail = $derived(field.required ? undefined : m.draftOptional());
+  const options = $derived(form.options(field).map(({ value, label }) => ({ value, label })));
+  const comboboxLabels = {
+    toggle: m.draftShowOptions(),
+    noResults: m.draftNoOptions(),
+    loading: m.draftLoadingOptions(),
+    error: m.draftOptionsFailed(),
+    remove: (label: string) => m.draftRemoveOption({ label }),
+  };
+
+  /** Send `next` unless it breaks the field's bounds, and report the outcome either way. */
+  function commit(next: FieldValue | null, when: "idle" | "now"): void {
+    const empty = next == null || next === "" || (Array.isArray(next) && next.length === 0);
+    local = empty ? null : form.check(field, next);
+    onerror(local);
+    if (local === null) onedit(empty ? null : next, when);
+  }
+
+  function invalid(message: string): void {
+    local = message;
+    onerror(local);
+  }
+
+  // Text the user is typing, kept apart from the saved value so a half-typed number or a
+  // trailing newline is not rewritten when the saved value comes back.
+  const format = (saved: FieldValue): string =>
+    field.value_kind === "string_list"
+      ? readStrings(saved).join("\n")
+      : typeof saved === "string" || typeof saved === "number"
+        ? String(saved)
+        : "";
+  let text = $state(format(value));
+  // Adopt a saved value that changed elsewhere, such as a resolved conflict; reading the
+  // typed text untracked keeps keystrokes from re-running this.
+  $effect(() => {
+    const saved = format(value);
+    untrack(() => {
+      if (local === null && !isEqual(parseText(text) ?? null, parseText(saved) ?? null))
+        text = saved;
+    });
+  });
+
+  /** The answer `raw` stands for; undefined when it is not one, such as "4.5" for blocks. */
+  function parseText(raw: string): FieldValue {
+    const trimmed = raw.trim();
+    if (field.value_kind === "string_list")
+      return raw
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+    if (field.control !== "number") return raw;
+    if (trimmed === "") return null;
+    const number = Number(trimmed.replace(",", "."));
+    if (!Number.isFinite(number)) return undefined;
+    return field.value_kind === "integer" && !Number.isInteger(number) ? undefined : number;
+  }
+
+  function typed(raw: string): void {
+    text = raw;
+    const parsed = parseText(raw);
+    if (parsed === undefined)
+      invalid(field.value_kind === "integer" ? m.draftErrorWholeNumber() : m.draftErrorNumber());
+    else commit(parsed, "idle");
+  }
+
+  const units = [
+    { id: "gt", label: m.draftUnitGameTicks(), factor: 1 },
+    { id: "rt", label: m.draftUnitRedstoneTicks(), factor: 2 },
+    { id: "s", label: m.draftUnitSeconds(), factor: 20 },
+  ];
+  let ticks = $state<number | null>(typeof value === "number" ? value : null);
+  $effect(() => {
+    if (local === null) ticks = typeof value === "number" ? value : null;
+  });
+  function timed(next: number | null): void {
+    if (next !== null && !Number.isInteger(next)) invalid(m.draftErrorWholeTicks());
+    else commit(next, "idle");
+  }
+</script>
+
+{#if field.control === "boolean"}
+  <CheckField
+    label={field.label}
+    hint={field.help_text ?? undefined}
+    error={shown}
+    {disabled}
+    checked={value === true}
+    onchange={(event) => commit(event.currentTarget.checked, "now")}
+  />
+{:else if field.control === "choice" && form.inline(field)}
+  <ChoiceGroup
+    label={field.label}
+    {detail}
+    {hint}
+    error={shown}
+    name={field.id}
+    variant="inline"
+    {options}
+    {disabled}
+    value={typeof value === "string" ? value : ""}
+    onchange={(next) => commit(next, "now")}
+  />
+{:else if field.control === "multi_choice" && form.inline(field)}
+  <ChoiceGroup
+    label={field.label}
+    {detail}
+    {hint}
+    error={shown}
+    type="checkbox"
+    name={field.id}
+    variant="inline"
+    {options}
+    {disabled}
+    value={readStrings(value)}
+    onchange={(next) => commit(next, "now")}
+  />
+{:else if field.control === "choice" || field.control === "multi_choice"}
+  <Combobox
+    label={field.label}
+    {detail}
+    {hint}
+    error={shown}
+    name={field.id}
+    multiple={field.control === "multi_choice"}
+    {options}
+    {disabled}
+    labels={comboboxLabels}
+    value={field.control === "multi_choice"
+      ? readStrings(value)
+      : typeof value === "string"
+        ? value
+        : ""}
+    onchange={(next) => commit(next, "now")}
+  />
+{:else if field.control === "duration"}
+  <UnitField
+    label={field.label}
+    {detail}
+    error={shown}
+    name={field.id}
+    unitName={`${field.id}-unit`}
+    {units}
+    labels={{ unit: m.draftTimeUnit() }}
+    {disabled}
+    bind:value={() => ticks, (next) => ((ticks = next), timed(next))}
+  />
+{:else if field.control === "credits"}
+  <CreditsField
+    label={field.label}
+    {hint}
+    error={shown}
+    {disabled}
+    {value}
+    max={field.constraints.max_items ?? undefined}
+    onedit={(next) => commit(next, "idle")}
+  />
+{:else if field.control === "showcase_tags"}
+  <ShowcaseTagsField
+    label={field.label}
+    {detail}
+    {hint}
+    error={shown}
+    {disabled}
+    options={form.options(field)}
+    labels={comboboxLabels}
+    {value}
+    onedit={(next, when) => commit(next, when)}
+  />
+{:else if field.value_kind === "string_list" || (field.constraints.max_length ?? 0) > 200}
+  <TextareaField
+    label={field.label}
+    {detail}
+    {hint}
+    error={shown}
+    autosize
+    counter={field.value_kind === "string"}
+    maxlength={field.value_kind === "string"
+      ? (field.constraints.max_length ?? undefined)
+      : undefined}
+    {disabled}
+    value={text}
+    oninput={(event) => typed(event.currentTarget.value)}
+  />
+{:else}
+  <TextField
+    label={field.label}
+    {detail}
+    {hint}
+    error={shown}
+    width={field.control === "number" ? "sm" : "full"}
+    inputmode={field.control === "number" ? "numeric" : undefined}
+    suffix={field.unit === "blocks" ? m.draftUnitBlocks() : undefined}
+    maxlength={field.constraints.max_length ?? undefined}
+    {disabled}
+    value={text}
+    oninput={(event) => typed(event.currentTarget.value)}
+  />
+{/if}

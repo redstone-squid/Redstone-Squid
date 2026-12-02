@@ -289,7 +289,7 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
 - *Goal:* start a submission or resume one.
 - *Layout:* "Needs your attention", then "Continue", then "Start a new submission" (category cards from the manifest, two columns on wide screens). A footer says that drafts from the CLI, the plugins and Discord build-log posts appear here too, and links to A5 and the plugin section of `/about`. With no drafts, only the cards show.
 - *Needs:* each draft row shows title or "Untitled door", category, origin, "Edit of *Build*" or "Shared with you", required fields filled (`3 of 9`), issue count, last edited, and expiry within 24 h. Attention rows say what blocks them ("Opening time missing"); most are Discord posts that could not be submitted automatically.
-- *States:* at the 10-draft limit the cards are disabled and a notice says why. Anonymous visitors get cards that link to sign-in.
+- *States:* at the draft limit the cards are disabled and a notice says why (item 97). Anonymous visitors get cards that link to sign-in.
 - *Actions:* start (each card is a POST form that creates the draft and redirects), resume, discard (owner only, with a confirm).
 - *Data:* `GET`/`POST /v1/submissions/drafts` (items 32, 37), `form/current`.
 
@@ -350,7 +350,7 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
 - *Data:* `/v1/submissions/revisions/{id}`, `/match`, `/approve`.
 
 **M4. Edit build (POST `/builds/[id]/edit`)**
-- Not a screen. P5's edit button posts here; it resumes the viewer's edit draft for the build or creates one, then redirects to S2. A GET shows a one-button confirmation, so following a link never creates a draft.
+- Not a screen. P5's edit button posts here; it resumes the viewer's edit draft for the build or creates one (item 96), then redirects to S2. A GET shows a one-button confirmation, so following a link never creates a draft.
 - Moderators use this path too. The web does not use `GET /builds/{id}/form` or `PATCH /builds/{id}`, so there is one editor and one review path (item 10).
 
 ## Admin (permission-gated)

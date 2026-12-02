@@ -11,9 +11,6 @@ const routes = [
   "/tags/zero-tick",
   "/review",
   "/submissions/1",
-  "/drafts",
-  "/drafts/1",
-  "/drafts/1/status",
 ];
 
 for (const [prefix, locale] of [

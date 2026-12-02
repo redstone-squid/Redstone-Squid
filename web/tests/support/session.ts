@@ -1,4 +1,5 @@
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { API_PORT } from "@tests/support/servers";
 import { test } from "@tests/support/test";
 
 /** Sign the browser in as one of the fixture API's named sessions. */
@@ -20,4 +21,17 @@ export async function signInAs(context: BrowserContext, session: "member" | "pen
     },
     { name: "squid_csrf", value: "fixture-csrf", domain: "127.0.0.1", path: "/", secure: true },
   ]);
+}
+
+/**
+ * Send the session to the API from islands too. Tests serve the API from another loopback
+ * origin, where browsers keep the site's cookies to themselves; production serves it from the
+ * site's own origin, so the cookies go along. The fixture API must allow the extra header.
+ */
+export async function shareSessionWithIslands(page: Page, session: "member") {
+  const cookie = `__Host-squid_session=${session}:${test.info().testId}; squid_csrf=fixture-csrf`;
+  // Browsers refuse a Cookie header set here, so the fixture API reads its own header.
+  await page.route(`http://127.0.0.2:${API_PORT}/**`, (route) =>
+    route.continue({ headers: { ...route.request().headers(), "x-fixture-cookie": cookie } }),
+  );
 }

@@ -1,6 +1,87 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import DraftList from "@/features/submissions/DraftList.svelte";
+import { WEB_CAPABILITIES } from "@/features/submissions/draft-form";
+import {
+  submissionDraftCreate,
+  submissionDraftsList,
+  submissionFormCurrent,
+} from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { requireSession, writeHeaders } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+let failure: string | null = null;
+if (Astro.request.method === "POST") {
+  const writes = writeHeaders(Astro);
+  if (!writes) throw new ApiError(403);
+  const category = (await Astro.request.formData()).get("category");
+  if (typeof category !== "string") throw new ApiError(400);
+  try {
+    const draft = await load(
+      submissionDraftCreate({
+        client,
+        headers: writes,
+        body: { origin: "web", category, client_capabilities: WEB_CAPABILITIES },
+      }),
+    );
+    return Astro.redirect(localizePath(`/drafts/${draft.id}`), 303);
+  } catch (caught) {
+    // Most often the draft limit; say why here instead of leaving the page.
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    failure = errorMessage(error);
+    Astro.response.status = error.status;
+  }
+}
+const [manifest, { drafts }] = await Promise.all([
+  load(submissionFormCurrent({ client })),
+  load(submissionDraftsList({ client, headers })),
+]);
+const categories = Object.fromEntries(manifest.categories.map((item) => [item.code, item.label]));
+const attention = drafts.filter((draft) => draft.status === "needs_attention");
+const open = drafts.filter((draft) => draft.status !== "needs_attention");
+const title = m.submissionPageTitle();
 ---
 
-<PlaceholderPage title={m.accountDrafts} />
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title} />
+    {failure && (
+      <Notice tone="danger" role="alert">
+        {failure}
+      </Notice>
+    )}
+    {attention.length > 0 && (
+      <Section title={m.draftsAttention()} description={m.draftsAttentionDescription()}>
+        <DraftList drafts={attention} {categories} label={m.draftsAttention()} />
+      </Section>
+    )}
+    {open.length > 0 && (
+      <Section title={m.draftsContinue()}>
+        <DraftList drafts={open} {categories} label={m.draftsContinue()} />
+      </Section>
+    )}
+    <Section title={m.draftsStart()} description={m.draftsStartDescription()} surface>
+      <form method="post">
+        <Layout pattern="cluster">
+          {manifest.categories.map((category) => (
+            <Button type="submit" name="category" value={category.code}>
+              {category.label}
+            </Button>
+          ))}
+        </Layout>
+      </form>
+    </Section>
+  </Layout>
+</CatalogueLayout>

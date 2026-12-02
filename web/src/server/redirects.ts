@@ -11,6 +11,8 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   "/design-system/media": "/design-system/data",
   // Regions now show on each smallest door record's page.
   "/records/:edition/regions": "/records/:edition",
+  // Finalization progress is a state of the draft page.
+  "/drafts/:id/status": "/drafts/:id",
 };
 
 export type CompiledRedirect = { pattern: RegExp; target: string };
