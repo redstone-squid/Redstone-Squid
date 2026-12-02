@@ -53,7 +53,7 @@ from squid_ui.ext.discord import (
 )
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.access import Allowed, Check, Denied
-from squid_ui.ext.discord.messages.candidates import _BusyPaint
+from squid_ui.ext.discord.messages.candidates import _BusyPaint, _DeliveryReport
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.wiring import control_id
 from squid_ui.ext.discord.primitives import (
@@ -255,7 +255,7 @@ class TestCandidateSettlement:
         await message_root.send(delivered_to(message_harness()))
         candidate = message_root._stage()
 
-        message_root._commit(candidate)
+        message_root._candidates.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
 
         with pytest.raises(LayoutInvariantError, match="already settled"):
             message_root._rollback(candidate)

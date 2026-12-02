@@ -10,7 +10,7 @@ import pytest
 from squid_ui import Component, LayoutNode, PressEvent, action_control, action_controls, state
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, RenewEphemeral, delivery
-from squid_ui.ext.discord.messages.candidates import _Candidate, _LifecycleCandidate, _PlannedCandidate
+from squid_ui.ext.discord.messages.candidates import _Candidate, _DeliveryReport, _LifecycleCandidate, _PlannedCandidate
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.primitives import Text
@@ -102,7 +102,7 @@ async def test_failed_commit_releases_stage_only_ownership_before_teardown() -> 
     assert candidate is not None
 
     with pytest.raises(ExceptionGroup, match="component lifecycle hooks failed"):
-        root._commit(candidate)
+        root._candidates.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
 
     assert candidate.settled
     assert root._candidates.pending is None

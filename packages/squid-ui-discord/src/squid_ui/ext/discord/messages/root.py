@@ -61,6 +61,7 @@ from squid_ui.ext.discord.messages.candidates import (
     _ApplicationCandidate,
     _BusyPaint,
     _Candidate,
+    _DeliveryReport,
     _DispatchProfile,
     _drawn,
     _DrawnContinuation,
@@ -71,7 +72,7 @@ from squid_ui.ext.discord.messages.candidates import (
     _RenewalBinding,
     _SubmitBinding,
 )
-from squid_ui.ext.discord.messages.continuations import _Continuations, _DeliveryReport
+from squid_ui.ext.discord.messages.continuations import _Continuations
 from squid_ui.ext.discord.messages.contracts import (
     DEFAULT_MESSAGE_ROOT_CONFIG,
     ChallengeRequest,
@@ -550,7 +551,7 @@ class MessageRoot[
             self.runtime,
             environment=self._plan_environment,
             remaining_timeout=self._remaining_timeout,
-            committed=lambda: self._hooks.notify_committed(self),
+            committed=self._note_render_commit,
             presented=lambda: self._hooks.notify_presented(self),
             track=lambda: live.track(self),
         )
@@ -599,7 +600,7 @@ class MessageRoot[
                     outcome = await self._deliver(candidate, through=handle)
                     if not outcome.committable:
                         return
-                    self._candidates.commit_presented(candidate)
+                    self._candidates.commit_presented(candidate, outcome)
                     await self._settle_visible(candidate, through=handle)
 
     @property
@@ -1210,12 +1211,10 @@ class MessageRoot[
                 _disable_all(presentation.view)
             return await self._write(presentation, keep_attachments=True, through=through)
 
-    def _commit(self, candidate: _Candidate[RenderTargetT]) -> None:
-        errors = self._candidates.commit(candidate)
+    def _note_render_commit(self) -> None:
         if not self.runtime.dirty:
             self._unscheduled_change = None
-        if errors is not None:
-            raise errors
+        self._hooks.notify_committed(self)
 
     def _rollback(self, candidate: _Candidate[RenderTargetT]) -> None:
         self._candidates.discard(candidate)
@@ -1559,7 +1558,7 @@ class MessageRoot[
                     self._rollback(drawn)
                 return _MessageUpdate(PresentationStatus.ABANDONED)
             with profile.span("commit") if profile is not None else nullcontext():
-                self._candidates.commit_presented(drawn)
+                self._candidates.commit_presented(drawn, outcome)
             return _MessageUpdate(PresentationStatus.WRITTEN, drawn, outcome.interaction_written)
 
     async def _load_all(self, placements: Mapping[str, Component[Any, Any]]) -> None:
@@ -1618,14 +1617,16 @@ class MessageRoot[
                     self._continuations.follow_up = result.follow_up
                     if result.message is not None:
                         self._note_address(result.message)
+                    sent = 1
                     for drawn in candidate.continuations:
                         # A message that cannot be sent now is sent by the next press.
                         if not await self._continuations.create(drawn.payload, result.follow_up):
                             break
-                        drawn.written = True
+                        sent += 1
                     self._active = self.clock()
                     with profile.span("commit"):
-                        self._candidates.commit_presented(candidate)
+                        outcome = _DeliveryReport.sent(sent, total=1 + len(candidate.continuations))
+                        self._candidates.commit_presented(candidate, outcome)
                     if self._unwatch_expiry is None and isinstance(self.scheduler, ExpirySupervisor):
                         self._unwatch_expiry = self.scheduler.watch(self)
                     await self._settle_visible(candidate, profile=profile)
@@ -1690,8 +1691,8 @@ class MessageRoot[
     ) -> _DeliveryReport:
         """Write the messages of a spread render that do not already show it.
 
-        Marks on the candidate which messages were reached, for the commit to publish.
-        Reports an interaction write only when its own handle performed an edit.
+        The report records which messages were reached. It counts an interaction
+        write only when the interaction's own handle performed the edit.
 
         The result is committable even when no message could be
         reached. The commit then records each missed message as stale. Rolling back
@@ -1707,7 +1708,6 @@ class MessageRoot[
         delivered = len(self._continuations.slots)
         written: set[int] = set()
         answered = False
-        candidate.primary_written = False
         for index in sorted(range(len(needed)), key=lambda index: index != source):
             if not needed[index] or index > delivered:
                 continue
@@ -1720,13 +1720,11 @@ class MessageRoot[
                 handle = await self._write(
                     candidate.payload, keep_attachments=keep_attachments, through=own, profile=profile
                 )
-                candidate.primary_written = handle is not None
             else:
                 drawn = candidate.continuations[index - 1]
                 handle = await self._continuations.slots[index - 1].write(
                     drawn.payload, keep_attachments=keep_attachments, through=own, profile=profile
                 )
-                drawn.written = handle is not None
             if handle is not None:
                 written.add(index)
                 answered = answered or handle is through
@@ -1739,11 +1737,15 @@ class MessageRoot[
             if not await self._continuations.create(drawn.payload, destination):
                 # Later messages must follow this one, so they wait for it too.
                 break
-            drawn.written = True
             written.add(index)
         if len(self._continuations.slots) > len(candidate.continuations):
             await self._continuations.trim(len(candidate.continuations))
-        return _DeliveryReport(committable=True, written=frozenset(written), interaction_written=answered)
+        return _DeliveryReport(
+            committable=True,
+            written=frozenset(written),
+            interaction_written=answered,
+            missed=frozenset(index for index, required in enumerate(needed) if required and index not in written),
+        )
 
     async def _write(
         self,
@@ -1983,7 +1985,7 @@ class MessageRoot[
                                 acknowledge = True
                             else:
                                 with profile.operation.span("commit"):
-                                    self._candidates.commit_presented(candidate)
+                                    self._candidates.commit_presented(candidate, outcome)
                                 await self._settle_visible(candidate, through=source, profile=profile.operation)
                                 profile.presentation = PresentationStatus.WRITTEN
                                 if outcome.interaction_written:

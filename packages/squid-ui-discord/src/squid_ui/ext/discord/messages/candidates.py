@@ -112,14 +112,37 @@ class _MessagePlan[BodyT = scene.Body]:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class _DeliveryReport:
+    """Which messages delivery wrote or missed, and whether it answered the press.
+
+    Message 0 is the primary. A spread can be adopted even if no message was
+    reachable, so publication can track stale messages for repair.
+    """
+
+    committable: bool
+    written: frozenset[int]
+    interaction_written: bool
+    missed: frozenset[int] = frozenset()
+
+    @classmethod
+    def sent(cls, count: int, *, total: int) -> _DeliveryReport:
+        """Record a primary send and the consecutive follow-ups that succeeded."""
+        return cls(
+            committable=True,
+            written=frozenset(range(count)),
+            interaction_written=False,
+            missed=frozenset(range(count, total)),
+        )
+
+
 @dataclass(slots=True)
 class _DrawnContinuation:
-    """A planned continuation drawn into a view, and whether delivery reached its message."""
+    """A planned continuation drawn into a view."""
 
     planned: _MessagePlan
     view: AnyMountedView
     rendered: RenderedMessage[Any, Any]
-    written: bool = False
 
     @property
     def payload(self) -> MessagePayload:
@@ -142,9 +165,6 @@ class _Candidate[RenderTargetT: DiscordTarget]:
     continuations: tuple[_DrawnContinuation, ...] = ()
     anchors: tuple[str | None, ...] = ()
     """What starts each continuation; see `squid_ui.planning.spread`."""
-    primary_written: bool = True
-    """Whether delivery wrote the first message. A spread delivery can leave it untouched
-    when only a later message changed, or when no live handle reaches it."""
 
     @property
     def tree(self) -> ComponentTree[RenderTargetT, Any]:

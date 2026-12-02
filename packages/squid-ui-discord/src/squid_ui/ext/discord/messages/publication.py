@@ -17,6 +17,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.messages.candidates import (
     _ApplicationCandidate,
     _Candidate,
+    _DeliveryReport,
     _LifecycleCandidate,
     _MessagePlan,
     _PlanEnvironment,
@@ -164,33 +165,30 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
         self.dirty = self._runtime.dirty
         return errors
 
-    def commit(self, candidate: _Candidate[RenderTargetT]) -> ExceptionGroup[Exception] | None:
-        """Commit application state, then publish the successfully delivered controls.
+    def commit_presented(self, candidate: _Candidate[RenderTargetT], delivery: _DeliveryReport) -> None:
+        """Adopt the candidate and activate controls for messages that delivery wrote.
 
         A spread delivery may have written only some messages. Each message it skipped
         keeps its live view; one that needed the write and did not get it becomes stale.
         """
-        needed = self.needs_write(candidate)
+        if not delivery.committable:
+            message = "an abandoned delivery cannot be published"
+            raise LayoutInvariantError(message)
         errors = self._commit_application(candidate)
-        stale: set[int] = set()
-        if candidate.primary_written:
+        if 0 in delivery.written:
             self.assets = candidate.assets
             self._publish(candidate, MessageRootStatus.ACTIVE)
         else:
             candidate.view.stop()
-            if needed[0]:
-                stale.add(0)
         live: list[_LiveContinuation] = []
         for index, drawn in enumerate(candidate.continuations, start=1):
             previous = self.continuations[index - 1] if index <= len(self.continuations) else None
-            if drawn.written:
+            if index in delivery.written:
                 if previous is not None and previous.view is not None and previous.view is not drawn.view:
                     previous.view.stop()
                 live.append(_LiveContinuation(drawn.planned, drawn.view, candidate.generation))
                 continue
             drawn.view.stop()
-            if needed[index]:
-                stale.add(index)
             live.append(
                 _LiveContinuation(
                     drawn.planned,
@@ -202,13 +200,9 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
             if dropped.view is not None:
                 dropped.view.stop()
         self.continuations = tuple(live)
-        self.stale = frozenset(stale)
-        if stale:
+        self.stale = delivery.missed
+        if self.stale:
             self.dirty = True
-        return errors
-
-    def commit_presented(self, candidate: _Candidate[RenderTargetT]) -> None:
-        errors = self.commit(candidate)
         self._committed()
         self._presented()
         if errors is not None:

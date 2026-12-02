@@ -9,7 +9,6 @@ Continuations are numbered from 1 in reading order; 0 always means the first mes
 """
 
 import logging
-from dataclasses import dataclass
 
 import discord
 from squid_ui.ext.discord import delivery as deliver
@@ -17,19 +16,6 @@ from squid_ui.ext.discord.delivery import _is_stale, _MessageDelivery
 from squid_ui.ext.discord.messages.payload import MessagePayload
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True, slots=True)
-class _DeliveryReport:
-    """Separate candidate acceptance from visible writes and interaction acknowledgement.
-
-    Spread candidates remain committable when some or all messages are unreachable;
-    publication records those messages as stale so later interactions can repair them.
-    """
-
-    committable: bool
-    written: frozenset[int]
-    interaction_written: bool
 
 
 class _Continuations:

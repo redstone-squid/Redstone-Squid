@@ -9,6 +9,7 @@ import anyio
 import discord
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import LIMITS, MessageLimits, V2Limits
+from squid_ui.ext.discord.messages.candidates import _DeliveryReport
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.messages.wiring import AnyMountedView, ClassicMountedView, MountedView
@@ -57,7 +58,8 @@ def _commit(message_root: MessageRoot, *, disabled: bool) -> AnyMountedView:
     view = message_root._stage_view(disabled=disabled)
     candidate = message_root._candidates.pending
     assert candidate is not None and candidate.view is view
-    message_root._commit(candidate)
+    count = 1 + len(candidate.continuations)
+    message_root._candidates.commit_presented(candidate, _DeliveryReport.sent(count, total=count))
     return view
 
 

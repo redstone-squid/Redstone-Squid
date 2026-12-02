@@ -117,15 +117,21 @@ async def test_a_single_message_root_still_fails_to_lay_out() -> None:
 async def test_a_press_edits_only_the_message_it_changed_and_answers_through_it() -> None:
     delivery = Delivery()
     root, _ = await mounted(delivery)
+    primary = root._candidates.view
+    old_continuation = root._candidates.continuations[0].view
     interaction = press_from(delivery, 1)
 
     await root.dispatch("inc", interaction)
 
     # The press's own response edited its message; the first message was left alone.
     assert len(interaction.response.edit_message.records) == 1
-    assert payload_texts(interaction.response.edit_message.records[0].kwargs["view"]) == ["count: 1"]
+    continuation = interaction.response.edit_message.records[0].kwargs["view"]
+    assert payload_texts(continuation) == ["count: 1"]
     assert delivery.messages[0].edits == []
     assert interaction.deferrals == []
+    assert root._candidates.view is primary
+    assert root._candidates.continuations[0].view is continuation
+    assert old_continuation is not None and old_continuation.is_finished()
 
 
 async def test_a_press_that_changes_another_message_edits_it_and_is_acknowledged() -> None:
@@ -281,8 +287,9 @@ async def test_unreachable_spread_commits_for_recovery_without_claiming_a_write(
         outcome = await root._deliver(candidate)
         assert outcome.committable
         assert outcome.written == frozenset()
+        assert outcome.missed == {0, 1}
         assert not outcome.interaction_written
-        root._commit(candidate)
+        root._candidates.commit_presented(candidate, outcome)
 
     assert root._candidates.stale == {0, 1}
     assert root.pending

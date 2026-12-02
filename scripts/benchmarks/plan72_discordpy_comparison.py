@@ -22,6 +22,7 @@ import squid_ui as sl
 from squid_ui import scene
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot
 from squid_ui.ext.discord import scene as discord_scene
+from squid_ui.ext.discord.messages.candidates import _DeliveryReport, _drawn
 from squid_ui.ext.discord.primitives import ActionStyle, RoutedButton, Row
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
@@ -199,7 +200,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
     commit_render(message_root)
     root.rows[0].alternate = True
     candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
-    message_root._commit(candidate)  # pyrefly: ignore[bad-argument-type]  # pyright: ignore[reportArgumentType]  # private preflight/commit pair
+    message_root._candidates.commit_presented(_drawn(candidate), _DeliveryReport.sent(1, total=1))
     elapsed: list[int] = []
     gc.collect()
     gc_enabled = gc.isenabled()
@@ -210,7 +211,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
             started = time.perf_counter_ns()
             candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
             elapsed.append(time.perf_counter_ns() - started)
-            message_root._commit(candidate)  # pyrefly: ignore[bad-argument-type]  # pyright: ignore[reportArgumentType]  # private preflight/commit pair
+            message_root._candidates.commit_presented(_drawn(candidate), _DeliveryReport.sent(1, total=1))
     finally:
         if gc_enabled:
             gc.enable()
