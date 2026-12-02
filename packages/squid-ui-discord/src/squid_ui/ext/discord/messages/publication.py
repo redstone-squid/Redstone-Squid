@@ -32,7 +32,7 @@ from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.planning.result import PlanResult
 from squid_ui.profiling import GenerationDecision, OperationRecorder
-from squid_ui.runtime.owner import ComponentRuntime
+from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
 from squid_ui.runtime.tree import ComponentTree
 
 logger = logging.getLogger(__name__)
@@ -114,7 +114,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self._presented = presented
         self._track = track
         self.status = MessageRootStatus.ACTIVE
-        self.adopted: _AdoptedPlan[RenderTargetT] | None = None
+        self._adopted: _AdoptedPlan[RenderTargetT] | None = None
         self.messages: tuple[_PublishedMessage, ...] = (_PublishedMessage(),)
         self.issued = 0
         self.pending: _Candidate[RenderTargetT] | None = None
@@ -143,20 +143,20 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         if self.status is MessageRootStatus.RENEWAL_ARMED:
             confirmed = self.messages[0].confirmed
             return None if confirmed is None else confirmed.plan
-        return None if self.adopted is None else self.adopted.messages[0].plan
+        return None if self._adopted is None else self._adopted.messages[0].plan
 
     @property
     def handlers(self) -> Mapping[str, ActionBinding]:
         if self.status is MessageRootStatus.RENEWAL_ARMED:
             confirmed = self.messages[0].confirmed
             return {} if confirmed is None else confirmed.bindings
-        return {} if self.adopted is None else self.adopted.handlers
+        return {} if self._adopted is None else self._adopted.handlers
 
     @property
     def form_bindings(self) -> Mapping[str, FormBinding]:
-        if self.adopted is None or self.status is MessageRootStatus.RENEWAL_ARMED:
+        if self._adopted is None or self.status is MessageRootStatus.RENEWAL_ARMED:
             return {}
-        return self.adopted.form_bindings
+        return self._adopted.form_bindings
 
     @property
     def assets(self) -> tuple[Asset, ...]:
@@ -165,7 +165,35 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
 
     @property
     def anchors(self) -> tuple[str | None, ...]:
-        return () if self.adopted is None else self.adopted.anchors
+        return () if self._adopted is None else self._adopted.anchors
+
+    def reuse_adopted(self, render: RenderCandidate[RenderTargetT]) -> _PlannedCandidate[RenderTargetT] | None:
+        """Reuse the adopted layout while the render and every published message agree."""
+        adopted = self._adopted
+        if (
+            adopted is None
+            or render.tree is not adopted.tree
+            or self.status is not MessageRootStatus.ACTIVE
+            or adopted.environment != self._environment()
+            or any(message.needs_repair for message in self.messages)
+        ):
+            return None
+        return _PlannedCandidate(
+            adopted.messages[0],
+            render,
+            adopted.handlers,
+            adopted.form_bindings,
+            (),
+            adopted.messages[1:],
+            adopted.anchors,
+        )
+
+    def repaint_plan(self) -> PlanResult | None:
+        """Return the confirmed application scene that can keep its existing control IDs."""
+        primary = self.messages[0]
+        if self.status is MessageRootStatus.RENEWAL_ARMED or primary.confirmed is None or primary.needs_repair:
+            return None
+        return primary.confirmed.plan
 
     def message_generation(self, index: int) -> int:
         return self.messages[index].generation if 0 <= index < len(self.messages) else 0
@@ -275,7 +303,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             else {"$"}.union(*(plan.visible_components or frozenset() for plan in plans))
         )
         errors = candidate.render.commit(visible=visible, document=candidate.plan.query_document)
-        self.adopted = _AdoptedPlan(
+        self._adopted = _AdoptedPlan(
             (candidate.primary, *candidate.planned_continuations),
             candidate.handlers,
             candidate.form_bindings,
@@ -330,6 +358,14 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             self.status is MessageRootStatus.ACTIVE
             and len(planned) == len(self.messages)
             and all(message.shows(plan) for message, plan in zip(self.messages, planned, strict=True))
+        )
+
+    def needs_spread_delivery(self, candidate: _Candidate[RenderTargetT], *, max_messages: int) -> bool:
+        """Use spread delivery to manage continuations or repair a previous attempt."""
+        return (
+            bool(candidate.continuations)
+            or len(self.messages) > 1
+            or (max_messages > 1 and any(message.needs_repair for message in self.messages))
         )
 
     def needs_write(self, candidate: _Candidate[RenderTargetT]) -> tuple[bool, ...]:

@@ -1035,26 +1035,11 @@ class MessageRoot[
         profile: OperationRecorder | None = None,
     ) -> _ApplicationCandidate[RenderTargetT]:
         """Plan first, returning an undrawn candidate only when the live scene already matches."""
-        adopted = self._publication.adopted
-        if (
-            adopted is not None
-            and render.tree is adopted.tree
-            and self._publication.status is MessageRootStatus.ACTIVE
-            and adopted.environment == self._plan_environment()
-            # A message that missed the committed render still has to be drawn and written.
-            and not self._publication.stale
-        ):
+        reused = self._publication.reuse_adopted(render)
+        if reused is not None:
             if profile is not None:
                 profile.increment("planner.owner_hits")
-            return _PlannedCandidate(
-                adopted.messages[0],
-                render,
-                adopted.handlers,
-                adopted.form_bindings,
-                (),
-                adopted.messages[1:],
-                adopted.anchors,
-            )
+            return reused
         planned = self._plan_tree(render, profile)
         if self._publication.same_as_live(planned):
             return planned
@@ -1158,21 +1143,18 @@ class MessageRoot[
         *,
         through: deliver.EditHandle | None,
     ) -> deliver.EditHandle | None:
-        """Redraw the scene already on screen, optionally as a busy interim.
+        """Draw the confirmed scene with its existing control IDs.
 
-        Not a render: the committed plan is drawn again with the same control ids, so the
-        panel that comes back is the one the reader was looking at. With `busy_key` the
-        pressed button takes `pending` and every control is disabled; without it this is the
-        restore. Either way the component tree is untouched, which is the point — the handler
-        is mid-transaction and a re-render would observe half-written state.
+        A busy paint applies `pending` to the pressed button and disables all controls.
+        The restore draws the original controls. Both use the confirmed scene because
+        the handler may still have a transaction open.
         """
         async with self._rendering():
-            if self.finished or self._publication.status is MessageRootStatus.RENEWAL_ARMED:
+            if self.finished:
                 return None
-            primary = self._publication.messages[0]
-            if primary.confirmed is None or primary.needs_repair:
+            plan = self._publication.repaint_plan()
+            if plan is None:
                 return None
-            plan = primary.confirmed.plan
             if through is not None and self._continuations.index_of(getattr(through, "message_id", None)):
                 # The press came from a later message. Painting the first message's scene
                 # through its handle would put that scene on the wrong message.
@@ -1660,10 +1642,8 @@ class MessageRoot[
         disabled controls look like the live scene.
         """
         with self._publication.delivery(candidate) as attempt:
-            if isinstance(candidate, _Candidate) and (
-                candidate.continuations
-                or self._publication.continuations
-                or (self.max_messages > 1 and self._publication.stale)
+            if isinstance(candidate, _Candidate) and self._publication.needs_spread_delivery(
+                candidate, max_messages=self.max_messages
             ):
                 return await self._deliver_spread(
                     candidate,
