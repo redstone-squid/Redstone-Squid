@@ -391,24 +391,36 @@ async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
 
     panel.settings.grants = Grants(frozenset(EVERYTHING), authorize)
     await message_root.send(delivered_to(message_harness()))
-    diagnostics = next(key for key in message_root.snapshot().handler_keys if key.endswith("diagnostics"))
-    interaction = interaction_harness(user_id=1)
-    interaction.client = make_layout_bot(services=bot_services())
-    await message_root.dispatch(diagnostics, interaction, generation=message_root.generation)
-    assert panel.page == "diagnostics"
-    assert panel.diagnostics is not None
-    assert len(list(commit_render(message_root).walk_children())) <= 40
+
+    async def navigate(destination: str) -> None:
+        key = next(key for key in message_root.snapshot().handler_keys if key.endswith(destination))
+        interaction = interaction_harness(user_id=1)
+        interaction.client = make_layout_bot(services=bot_services())
+        await message_root.dispatch(key, interaction, generation=message_root.generation)
 
     settings.stored["Vote"] = 13
-    interaction = interaction_harness(user_id=1)
-    interaction.client = make_layout_bot(services=bot_services())
-    await message_root.dispatch(diagnostics, interaction, generation=message_root.generation)
+    await navigate("diagnostics")
+    assert panel.page == "diagnostics"
+    assert panel.diagnostics is not None
     assert panel.settings.snapshot is not None
     assert panel.settings.snapshot.voting_channel_id == 13
+    items = list(commit_render(message_root).walk_children())
+    assert len(items) <= 40
+    assert [(item.label, item.style) for item in items if isinstance(item, discord.ui.Button)][:3] == [
+        ("Server", discord.ButtonStyle.secondary),
+        ("Voting", discord.ButtonStyle.secondary),
+        ("Diagnostics", discord.ButtonStyle.primary),
+    ]
+
+    await navigate("voting")
+    assert panel.page == "voting"
+    await navigate("server")
+    assert panel.page == "server"
 
     allowed = False
     settings.stored["Vote"] = 14
-    await message_root.dispatch(diagnostics, interaction_harness(user_id=1), generation=message_root.generation)
+    await navigate("diagnostics")
+    assert panel.page == "server"
     assert panel.settings.snapshot.voting_channel_id == 13
 
 

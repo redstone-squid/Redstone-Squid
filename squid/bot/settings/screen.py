@@ -150,29 +150,14 @@ class SettingsPanel(sd.Screen):
 
     @override
     def render(self) -> Sequence[sl.LayoutNode[ComponentsV2Target, sd.Request]]:
-        navigation = sl.action_controls(
-            self.shows_server
-            and sl.action_control(
-                tr(t"settings-tab-server = Server"),
-                self._show_server,
-                key="server",
-                available=self.page != "server",
-                emphasis=sl.semantic.Emphasis.STRONG if self.page == "server" else sl.semantic.Emphasis.NORMAL,
-            ),
-            self.shows_voting
-            and sl.action_control(
-                tr(t"bot-settings-view-voting = Voting"),
-                self._show_voting,
-                key="voting",
-                available=self.page != "voting",
-                emphasis=sl.semantic.Emphasis.STRONG if self.page == "voting" else sl.semantic.Emphasis.NORMAL,
-            ),
-            self.shows_server
-            and sl.action_control(
-                tr(t"settings-tab-diagnostics = Diagnostics"), self._show_diagnostics, key="diagnostics"
-            ),
+        navigation = sl.navigation(
+            self.shows_server and sl.nav_option(tr(t"settings-tab-server = Server"), key="server"),
+            self.shows_voting and sl.nav_option(tr(t"bot-settings-view-voting = Voting"), key="voting"),
+            self.shows_server and sl.nav_option(tr(t"settings-tab-diagnostics = Diagnostics"), key="diagnostics"),
             key="settings-navigation",
-            display=sl.semantic.ControlDisplay.INDIVIDUAL,
+            current=self.page,
+            on_change=self._navigate,
+            display=sl.semantic.NavigationDisplay.INDIVIDUAL,
         )
         if self.page == "diagnostics" and self.diagnostics is not None:
             content = self.diagnostics
@@ -182,8 +167,19 @@ class SettingsPanel(sd.Screen):
             content = self.server
         return (navigation, content, *self.edits.refresh_controls())
 
+    async def _navigate(self, event: sl.NavigateEvent) -> None:
+        if event.destination == self.page:
+            return
+        match event.destination:
+            case "server":
+                await self.open_server()
+            case "voting":
+                await self.open_voting()
+            case "diagnostics":
+                await self._show_diagnostics(event)
+
     @requires_grant(SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT)
-    async def _show_diagnostics(self, event: sl.PressEvent) -> None:
+    async def _show_diagnostics(self, event: sl.NavigateEvent) -> None:
         await self.settings.refresh()
         snapshot = self.settings.snapshot
         assert snapshot is not None
@@ -199,12 +195,6 @@ class SettingsPanel(sd.Screen):
             role_id = (await services.settings.get_runtime(context=await self.edits.context())).redstoner_role_id
         self.diagnostics = GuildPermissionDiagnostics(self._guild, snapshot, boards, redstoner_role_id=role_id)
         self.page = "diagnostics"
-
-    async def _show_voting(self, event: sl.PressEvent) -> None:
-        await self.open_voting()
-
-    async def _show_server(self, event: sl.PressEvent) -> None:
-        await self.open_server()
 
 
 class SettingsEditor(sl.Reactive):
