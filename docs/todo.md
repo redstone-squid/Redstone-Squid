@@ -4,7 +4,7 @@
 
 - [ ] Populate restriction implications and incompatibilities.
   - Examples include extender `SEAMLESS -> FLUSH`, restriction tiers, and skydoor incompatibilities.
-  - Store them in `tag_relations` (`implies` / `incompatible`), which exists but is not yet read or written.
+  - Store them in `tag_relations` as `implies` or `incompatible` edges.
   - Apply the semantic closure when qualifying builds and generating category subsets.
 - [ ] Store authoritative cumulative-volume measurements instead of deriving every volume from bounding dimensions.
   - Support hallway, frame, entity-hitbox, contained-volume, and other Door Rules exceptions.

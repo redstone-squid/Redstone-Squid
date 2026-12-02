@@ -3343,3 +3343,52 @@ def test_door_measurements_and_history_survive_entrance_migration(
             assert connection.scalar(text("SELECT count(*) FROM entrances")) == 0
     finally:
         engine.dispose()
+
+
+def test_expandable_tag_hierarchy_uses_existing_definitions(
+    migration_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    revision = "3f917bc84d62"
+    command.upgrade(config, f"{revision}-1")
+
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            identifiers = dict(
+                connection.execute(
+                    text("""
+                        INSERT INTO tag_definitions (
+                            stable_key, display_name, normalized_name, authority, semantic_kind, restriction_type,
+                            value_type, render_template, moderation_status
+                        )
+                        SELECT key, name, lower(name), 'official', 'restriction', 'wiring-placement',
+                               'none', '{name}', 'approved'
+                        FROM (VALUES
+                            ('expandable', 'Expandable'),
+                            ('legacy_restriction_42', 'Finitely Expandable'),
+                            ('infinitely_expandable', 'Infinitely Expandable')
+                        ) AS tags(key, name)
+                        RETURNING stable_key, id
+                    """)
+                ).all()
+            )
+
+        command.upgrade(config, revision)
+        with engine.connect() as connection:
+            relationships = set(
+                connection.execute(text("SELECT source_tag_id, relation_kind, target_tag_id FROM tag_relations")).all()
+            )
+            assert relationships == {
+                (identifiers[key], "is_a", identifiers["expandable"])
+                for key in ("legacy_restriction_42", "infinitely_expandable")
+            }
+
+        command.downgrade(config, f"{revision}-1")
+        with engine.connect() as connection:
+            assert connection.scalar(text("SELECT count(*) FROM tag_relations")) == 0
+            assert dict(connection.execute(text("SELECT stable_key, id FROM tag_definitions")).all()) == identifiers
+    finally:
+        engine.dispose()
