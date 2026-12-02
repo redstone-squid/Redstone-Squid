@@ -25,7 +25,6 @@ from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import DataIntegrityError, ErrorCode, InvalidStateError, ValidationError
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.sponsors import PublicSponsor
-from squid.core.tags.models import TagAssignment
 from squid_i18n import md_tr
 
 
@@ -683,3 +682,4 @@ def parse_time_string(time_string: str | None) -> int | None:
 
 if TYPE_CHECKING:
     from squid.core.builds.models import Build, BuildLink
+    from squid.core.tags.models import TagAssignment

@@ -4,6 +4,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
+from squid.core.errors import ValidationError
+
 type Point = tuple[int, int]
 type Cell = tuple[int, int, int]
 
@@ -20,14 +22,14 @@ class Opening:
     def __post_init__(self) -> None:
         if self.depth is not None and self.depth < 1:
             msg = "Opening depth must be positive when known."
-            raise ValueError(msg)
+            raise ValidationError(msg)
         if not self.outline:
             msg = "An opening needs a nonempty outline."
-            raise ValueError(msg)
+            raise ValidationError(msg)
         xs, ys = zip(*self.outline, strict=True)
         if (min(xs), min(ys), max(xs) + 1, max(ys) + 1) != (0, 0, self.width, self.height):
             msg = "The opening dimensions must bound the local outline."
-            raise ValueError(msg)
+            raise ValidationError(msg)
 
     @classmethod
     def rectangle(cls, width: int, height: int, depth: int | None = None) -> Opening:
@@ -62,7 +64,7 @@ class ContentRule:
     def __post_init__(self) -> None:
         if self.hallway_default and (self.region == Region.DOOR_BLOCKS or self.material not in {"air", "quartz_like"}):
             msg = "Only ordinary hallway air and quartz-like expectations can be defaults."
-            raise ValueError(msg)
+            raise ValidationError(msg)
 
 
 @dataclass(frozen=True, slots=True)
