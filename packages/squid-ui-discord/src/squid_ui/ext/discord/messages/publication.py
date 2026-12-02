@@ -88,10 +88,11 @@ class _PublishedMessage:
 
 
 class _MessagePublication[RenderTargetT: DiscordTarget]:
-    """Settle render attempts and retain each message's confirmed display.
+    """Track the adopted plan and each message's confirmed display.
 
     The root serializes attempts with its render lock. A spread can adopt an
-    application plan even when some messages still show an earlier one.
+    application plan even when some messages still show an earlier one. Check
+    dispatch against the generation of the message that supplied the control.
     """
 
     def __init__(
@@ -119,8 +120,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self.pending: _Candidate[RenderTargetT] | None = None
         self.dirty = False
         self.suppressed = 0
-        self.behind = False
-        """An action committed state that publication has yet to adopt."""
+        self._behind = False
 
     @property
     def view(self) -> AnyMountedView | None:
@@ -170,40 +170,57 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
     def message_generation(self, index: int) -> int:
         return self.messages[index].generation if 0 <= index < len(self.messages) else 0
 
-    def control_decision(
+    def check_control_source(self, index: int | None, generation: int | None) -> _ControlDisposition:
+        """Check a mounted control before looking up its binding.
+
+        An interrupted delivery can display a control before its plan is adopted.
+        Refresh that message before dispatching any of its new controls.
+        """
+        if index is None:
+            return _ControlDisposition.STALE
+        if 0 <= index < len(self.messages):
+            message = self.messages[index]
+            if generation == message.generation and message.status is _MessageStatus.UNADOPTED:
+                return _ControlDisposition.REFRESH
+        return _ControlDisposition.RUN
+
+    def decide_action(
         self,
-        index: int | None,
+        index: int,
         generation: int | None,
         *,
-        mode: ActionMode | None = None,
+        mode: ActionMode,
         repair_message: int | None = None,
     ) -> tuple[_ControlDisposition, GenerationDecision]:
-        """Check a control's source, then its action mode once the binding is known.
+        """Check the current generation under the binding's action mode.
 
         Forms and screen results use the primary generation. Their interaction can
         still identify a different message that an exclusive action must repair.
         """
-        if index is None:
-            return _ControlDisposition.STALE, GenerationDecision(generation, self.generation)
         active = self.message_generation(index)
         decision = GenerationDecision(generation, active)
-        if (
-            repair_message is None
-            and generation == active
-            and 0 <= index < len(self.messages)
-            and self.messages[index].status is _MessageStatus.UNADOPTED
-        ):
-            return _ControlDisposition.REFRESH, decision
+        if repair_message is None:
+            disposition = self.check_control_source(index, generation)
+            if disposition is not _ControlDisposition.RUN:
+                return disposition, decision
         outdated = generation is not None and generation != active
         if mode is ActionMode.EXCLUSIVE:
             if outdated:
                 return _ControlDisposition.STALE, decision
             repair = index if repair_message is None else repair_message
-            if self.behind or (0 <= repair < len(self.messages) and self.messages[repair].needs_repair):
+            if self._behind or (0 <= repair < len(self.messages) and self.messages[repair].needs_repair):
                 return _ControlDisposition.REFRESH, decision
         if mode is ActionMode.REBASE and outdated:
             decision = GenerationDecision(generation, active, rebased=True)
         return _ControlDisposition.RUN, decision
+
+    def can_renew(self, binding: ActionBinding, generation: int | None) -> bool:
+        """Check that the primary message still shows this renewal control."""
+        return (
+            self.status is MessageRootStatus.RENEWAL_ARMED
+            and generation == self.generation
+            and self.handlers.get(binding.key) is binding
+        )
 
     def issue_generation(self) -> int:
         """Reserve control ids that will never be reused, even if delivery fails."""
@@ -212,6 +229,11 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
 
     def mark_dirty(self) -> None:
         self.dirty = True
+
+    def mark_behind(self) -> None:
+        """Record an action commit whose state has yet to reach publication."""
+        self.mark_dirty()
+        self._behind = True
 
     def stage_only(self, candidate: _Candidate[RenderTargetT]) -> None:
         """Retain a synchronous test render until it is committed or superseded."""
@@ -242,7 +264,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
 
     def _commit_application(self, candidate: _ApplicationCandidate[RenderTargetT]) -> ExceptionGroup[Exception] | None:
         self._settle(candidate, "commit")
-        self.behind = False
+        self._behind = False
         presentation = self._runtime.presentation
         presentation.apply_updates(candidate.session_updates)
         self._runtime.exact_plan_cache.commit(candidate.plan, presentation)

@@ -1143,8 +1143,7 @@ class MessageRoot[
         # unrendered state still needs application commit hooks, including persistence,
         # even when the existing tree and visible generation can be reused.
         if commit.patches:
-            self._publication.mark_dirty()
-            self._publication.behind = True
+            self._publication.mark_behind()
 
     def _renderer(self, timeout: float | None) -> MountedRenderer[Any]:
         return self._binding.renderer(self, timeout)
@@ -1859,17 +1858,11 @@ class MessageRoot[
             try:
                 if not await self._begin_dispatch(interaction, profile):
                     return
-                disposition, _ = self._publication.control_decision(
+                disposition = self._publication.check_control_source(
                     None if unknown_source else message_index, generation
                 )
                 if disposition is not _ControlDisposition.RUN:
-                    await self._acknowledge(interaction, profile=profile, source="stale")
-                    profile.presentation = (
-                        await self.refresh(interaction, profile=profile)
-                        if disposition is _ControlDisposition.REFRESH
-                        else PresentationStatus.ACKNOWLEDGED
-                    )
-                    profile.finish(DispatchDisposition.STALE)
+                    await self._reject_control(interaction, profile, disposition)
                     return
                 with operation.span("binding"):
                     binding = self._publication.handlers.get(key)
@@ -1879,7 +1872,7 @@ class MessageRoot[
                     profile.finish(DispatchDisposition.MISSING)
                     return
                 if isinstance(binding, _RenewalBinding):
-                    await self._dispatch_renewal(binding, key, interaction, generation, profile)
+                    await self._dispatch_renewal(binding, interaction, generation, profile)
                     return
                 if isinstance(values, list):
                     with operation.span("selection"):
@@ -1980,7 +1973,6 @@ class MessageRoot[
     async def _dispatch_renewal(
         self,
         binding: _RenewalBinding,
-        key: str,
         interaction: discord.Interaction,
         generation: int | None,
         profile: _DispatchProfile,
@@ -1994,9 +1986,7 @@ class MessageRoot[
                 source is None
                 or source.expired()
                 or self.finished
-                or self._publication.status is not MessageRootStatus.RENEWAL_ARMED
-                or generation != self._publication.generation
-                or self._publication.handlers.get(key) is not binding
+                or not self._publication.can_renew(binding, generation)
             ):
                 acknowledge = True
             else:
@@ -2423,7 +2413,7 @@ class MessageRoot[
                 await self._action_lock.acquire()
             locked = True
         try:
-            disposition, decision = self._publication.control_decision(
+            disposition, decision = self._publication.decide_action(
                 0 if control_message is None else control_message,
                 generation,
                 mode=binding.mode,
@@ -2431,14 +2421,7 @@ class MessageRoot[
             )
             profile.generation = decision
             if disposition is not _ControlDisposition.RUN:
-                # TODO: Explain when a refresh is needed before the press can act.
-                await self._acknowledge(interaction, profile=profile, source="stale")
-                profile.presentation = (
-                    await self.refresh(interaction, profile=profile)
-                    if disposition is _ControlDisposition.REFRESH
-                    else PresentationStatus.ACKNOWLEDGED
-                )
-                profile.finish(DispatchDisposition.STALE)
+                await self._reject_control(interaction, profile, disposition)
                 return
             if binding.mode is ActionMode.REBASE and rebase is not None:
                 # Resolved inside the lock: outside it, "newest" is whatever happened to be
@@ -2446,9 +2429,7 @@ class MessageRoot[
                 with profile.operation.span("generation"):
                     refreshed = rebase()
                 if refreshed is None:
-                    await self._acknowledge(interaction, profile=profile, source="stale")
-                    profile.presentation = PresentationStatus.ACKNOWLEDGED
-                    profile.finish(DispatchDisposition.STALE)
+                    await self._reject_control(interaction, profile, _ControlDisposition.STALE)
                     return
                 binding = refreshed
             # Serialize guards for locked action modes; immediate actions can still run.
@@ -2464,6 +2445,17 @@ class MessageRoot[
         # The dialog is opened with the lock released and the press already over, so every
         # other control on the panel stays live while the actor reads the question.
         await self._present_challenge(admission, key, interaction, values, profile)
+
+    async def _reject_control(
+        self, interaction: discord.Interaction, profile: _DispatchProfile, disposition: _ControlDisposition
+    ) -> None:
+        await self._acknowledge(interaction, profile=profile, source="stale")
+        profile.presentation = (
+            await self.refresh(interaction, profile=profile)
+            if disposition is _ControlDisposition.REFRESH
+            else PresentationStatus.ACKNOWLEDGED
+        )
+        profile.finish(DispatchDisposition.STALE)
 
     @asynccontextmanager
     async def _interaction_tasks(
