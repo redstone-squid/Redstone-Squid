@@ -39,11 +39,13 @@ class PublicRecordQueryService:
         self._uow_factory = uow_factory
         self._builds = builds
 
-    async def version_options(self, edition: Edition) -> tuple[RecordVersionOption, ...]:
+    async def version_options(self, edition: Edition, *, context: ActingContext) -> tuple[RecordVersionOption, ...]:
         async with self._uow_factory() as uow:
             return await uow.records.list_version_options(edition)
 
-    async def release_standing(self, record_id: int, version_id: int) -> dict[str, object] | None:
+    async def release_standing(
+        self, record_id: int, version_id: int, *, context: ActingContext
+    ) -> dict[str, object] | None:
         async with self._uow_factory() as uow:
             record = await uow.records.stored_record(record_id)
             if record is None:

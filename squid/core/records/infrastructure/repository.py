@@ -882,7 +882,7 @@ class PostgresRecordRepository:
         row = (
             await session.execute(
                 select(RecordDefinition, Record.retired_at, _refresh_pending())
-                .options(selectinload(RecordDefinition.record))
+                .options(selectinload(RecordDefinition.record).joinedload(Record.version))
                 .join(Record, Record.id == RecordDefinition.record_id)
                 .where(Record.id == record_id, Record.retired_at.is_not(None))
                 .order_by(RecordDefinition.id.desc())
@@ -964,7 +964,7 @@ class PostgresRecordRepository:
             select(RecordDefinition, Record.retired_at, published)
             .join(Record, Record.id == RecordDefinition.record_id)
             .join(record, (record.build_kind == Record.build_kind) & (record.category_key == Record.category_key))
-            .options(selectinload(RecordDefinition.record))
+            .options(selectinload(RecordDefinition.record).joinedload(Record.version))
             .where(record.id == record_id, Record.id != record_id)
             .distinct(Record.criterion, Record.version_id, Record.id)
             .order_by(Record.criterion, Record.version_id, Record.id, RecordDefinition.id.desc())
@@ -1339,7 +1339,7 @@ class PostgresRecordRepository:
     def _published_statement(*, include_evidence: bool) -> Select[RecordResult, RecordDefinition, bool]:
         statement = (
             select(RecordResult, RecordDefinition, _refresh_pending())
-            .options(selectinload(RecordDefinition.record))
+            .options(selectinload(RecordDefinition.record).joinedload(Record.version))
             .join(RecordDefinition, RecordDefinition.id == RecordResult.definition_id)
             .join(Record, Record.id == RecordResult.record_id)
         )

@@ -23,7 +23,7 @@ from math import prod
 from sqlalchemy import Text, case, cast, delete, func, select
 from sqlalchemy.dialects.postgresql import TSVECTOR, insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import CreatorAlias
@@ -531,7 +531,9 @@ class SearchProjectionLoader:
 
     async def _record(self, record_id: int) -> SearchProjection | None:
         """Load a current or retired record; a record that never had competitors is not searchable."""
-        record = await self._session.get(Record, record_id)
+        record = await self._session.scalar(
+            select(Record).where(Record.id == record_id).options(joinedload(Record.version))
+        )
         if record is None:
             return None
         result = await self._session.scalar(select(RecordResult).where(RecordResult.record_id == record_id))
@@ -611,7 +613,7 @@ class SearchProjectionLoader:
                 former_holder_ids=former,
                 tied_build_ids=tied,
                 version_id=definition.version_id,
-                release=definition.record.version.name if definition.record.version else None,
+                release=record.version.name if record.version else None,
             ),
             holders,
         )

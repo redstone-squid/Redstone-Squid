@@ -254,7 +254,7 @@ class Record(Base, kw_only=True):
         ForeignKey("versions.id", name="record_titles_version_id_fkey", ondelete="RESTRICT"),
         default=None,
     )
-    version: Mapped[Version | None] = relationship(lazy="joined", init=False)
+    version: Mapped[Version | None] = relationship(lazy="raise", init=False)
     category_key: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now

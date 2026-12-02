@@ -346,10 +346,10 @@ async def list_holder_changes(
     opt=contract(cli=transport_only()),
 )
 async def list_record_versions(
-    records: PublicRecords, edition: FromQuery[Edition] = "Java"
+    records: PublicRecords, caller: CurrentCaller, edition: FromQuery[Edition] = "Java"
 ) -> tuple[RecordVersionOption, ...]:
     """List release aliases and concrete releases available to browse by edition."""
-    return await records.version_options(edition)
+    return await records.version_options(edition, context=caller.context())
 
 
 @dataclass
@@ -388,10 +388,13 @@ async def set_record_version_alias(
     opt=contract(cli=transport_only()),
 )
 async def get_release_standing(
-    record_id: FromPath[int], version_id: Annotated[int, PathParameter(ge=1, le=32767)], records: PublicRecords
+    record_id: FromPath[int],
+    version_id: Annotated[int, PathParameter(ge=1, le=32767)],
+    records: PublicRecords,
+    caller: CurrentCaller,
 ) -> dict[str, object]:
     """Read the current standing at any release with eligible builds in the record's category."""
-    outcome = await records.release_standing(record_id, version_id)
+    outcome = await records.release_standing(record_id, version_id, context=caller.context())
     if outcome is None:
         raise RecordNotFoundError(record_id)
     return outcome
