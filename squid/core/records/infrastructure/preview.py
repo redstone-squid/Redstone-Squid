@@ -164,7 +164,13 @@ class PostgresPreviewReader:
             candidate = (
                 None
                 if missing
-                else door_candidate(build, timing, bedrock=bedrock, size="variable" if build.parameterization else None)
+                else door_candidate(
+                    build,
+                    timing,
+                    bedrock=bedrock,
+                    expansion_tags=approved,
+                    size="variable" if build.parameterization else None,
+                )
             )
         else:
             if not build.orientation:

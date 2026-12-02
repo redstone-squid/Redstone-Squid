@@ -2013,7 +2013,7 @@ export const recordsLookupPublished = <ThrowOnError extends boolean = false>(opt
 /**
  * ListDoorRegions
  *
- * List regional door records with their latest attempt and published regions.
+ * List regional door records with their latest attempt, published regions and public holders.
  */
 export const recordsListDoorRegions = <ThrowOnError extends boolean = false>(options?: Options<RecordsListDoorRegionsData, ThrowOnError>): RequestResult<RecordsListDoorRegionsResponses, RecordsListDoorRegionsErrors, ThrowOnError> => (options?.client ?? client).get<RecordsListDoorRegionsResponses, RecordsListDoorRegionsErrors, ThrowOnError>({ url: '/v1/records/regions/door', ...options });
 

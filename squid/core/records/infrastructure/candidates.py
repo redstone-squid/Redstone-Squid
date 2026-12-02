@@ -1,7 +1,7 @@
 """Read approved builds and project them into record candidates."""
 
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -16,6 +16,8 @@ from sqlalchemy.orm import selectinload
 
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice
+from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS, FINITELY_EXPANDABLE, INFINITELY_EXPANDABLE
+from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.models import Door, Extender
 from squid.core.records.application.models import (
     CandidateBuild,
@@ -33,7 +35,7 @@ from squid.core.records.models import (
     ExtenderTimingVariant,
     RecordTagRole,
 )
-from squid.core.tags.infrastructure.loading import assignment_display_options
+from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition, display_conversion_scale
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
@@ -98,12 +100,14 @@ class PostgresRecordCandidateRepository:
             )
         doors = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
+        expansion_tags = await self._expansion_tags(session)
         timings = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
         return tuple(
             door_candidate(
                 door,
                 timings.get(door.id, ()),
                 bedrock=bedrock,
+                expansion_tags=expansion_tags,
                 size="variable" if door.parameterization is not None else None,
             )
             for door in doors
@@ -131,16 +135,26 @@ class PostgresRecordCandidateRepository:
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
+        expansion_tags = await self._expansion_tags(session)
         timing_by_build = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
         return tuple(
             door_candidate(
                 door,
                 timing_by_build.get(door.id, ()),
                 bedrock=bedrock,
+                expansion_tags=expansion_tags,
                 size="variable" if door.parameterization is not None else None,
             )
             for door in doors
         )
+
+    async def _expansion_tags(self, session: AsyncSession) -> dict[str, TagDefinition]:
+        statement = (
+            select(TagDefinition)
+            .where(TagDefinition.stable_key.in_(EXPANSION_TAGS), ~TagDefinition.withdrawn)
+            .options(*definition_display_options())
+        )
+        return {tag.stable_key: tag for tag in await session.scalars(statement) if _is_record_tag(tag, "restriction")}
 
     async def _list_extenders(self, session: AsyncSession) -> Sequence[CandidateBuild]:
         statement = (
@@ -227,7 +241,12 @@ def _editions(build: Door | Extender, bedrock: frozenset[int]) -> frozenset[Edit
 
 
 def door_candidate(
-    door: Door, timing: tuple[TimingVariant, ...], *, bedrock: frozenset[int], size: str | None = None
+    door: Door,
+    timing: tuple[TimingVariant, ...],
+    *,
+    bedrock: frozenset[int],
+    expansion_tags: Mapping[str, TagDefinition] | None = None,
+    size: str | None = None,
 ) -> CandidateBuild:
     # Incomplete builds can be saved, but cannot establish a comparable door category.
     assert door.orientation is not None
@@ -244,7 +263,9 @@ def door_candidate(
     )
     restrictions = _restriction_tags(door.tags)
     patterns = _pattern_tags(door.tags)
-    is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
+    has_expansion_tag = any(tag.stable_key in EXPANSION_TAGS and tag.edition is None for tag in restrictions)
+    if expansion_tags:
+        restrictions = _with_expansion_restrictions(door, restrictions, expansion_tags)
     candidate = Candidate(
         build_id=door.id,
         completion_at=door.completion_at.to_stdlib()
@@ -252,7 +273,7 @@ def door_candidate(
         else None,
         timing_variants=(timing or (fallback_timing,)) if door.parameterization is None else (),
     )
-    if not is_expandable and door.parameterization is None:
+    if not has_expansion_tag and door.parameterization is None:
         candidate = candidate.with_dimensions(door.width, door.height, door.depth)
     return CandidateBuild(
         kind=BuildKind.DOOR,
@@ -273,6 +294,45 @@ def door_candidate(
             orientation=door.orientation,
         ),
     )
+
+
+def _with_expansion_restrictions(
+    door: Door, restrictions: tuple[CandidateTag, ...], definitions: Mapping[str, TagDefinition]
+) -> tuple[CandidateTag, ...]:
+    assigned = {tag.stable_key: tag for tag in restrictions if tag.stable_key in EXPANSION_TAGS}
+    implied: list[tuple[str, Edition | None]] = []
+    specific = assigned.get(INFINITELY_EXPANDABLE) or assigned.get(FINITELY_EXPANDABLE)
+    if specific is not None:
+        implied.append((EXPANDABLE, specific.edition))
+    elif door.parameterization is not None:
+        implied.append((EXPANDABLE, None))
+        if NormalizedExpansion.from_source(door.parameterization).proves_unbounded_opening():
+            implied.append((INFINITELY_EXPANDABLE, None))
+    for key, edition in implied:
+        definition = definitions.get(key)
+        if (
+            key in assigned
+            or definition is None
+            or definition.value_type != "none"
+            or not _is_record_tag(definition, "restriction")
+        ):
+            continue
+        if definition.edition is not None and edition is not None and definition.edition != edition:
+            continue
+        restrictions += (
+            CandidateTag(
+                id=definition.id,
+                kind=RecordTagRole.RESTRICTION,
+                name=definition.display_name,
+                translations=tuple(sorted((row.locale, row.label) for row in definition.translations)),
+                title_rank=definition.title_rank,
+                edition=definition.edition or edition,
+                restriction_type=definition.restriction_type,
+                stable_key=key,
+                record_operator=definition.record_operator,
+            ),
+        )
+    return restrictions
 
 
 def extender_candidate(

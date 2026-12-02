@@ -106,8 +106,8 @@ def test_title_definitions_allow_every_base_title() -> None:
 
 
 def test_rules_versions_are_pinned() -> None:
-    assert TITLE_FORMAT_VERSION == "4"
-    assert RANKING_VERSION == "13"
+    assert TITLE_FORMAT_VERSION == "5"
+    assert RANKING_VERSION == "14"
 
 
 async def test_list_filters_are_applied_to_both_rows_and_count() -> None:

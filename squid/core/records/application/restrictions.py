@@ -6,6 +6,7 @@ from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from itertools import combinations, product
 
+from squid.core.builds.domain.expansion import EXPANSION_TAGS
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.records.application.models import CandidateBuild, CandidateTag
@@ -55,7 +56,8 @@ def restriction_combinations(
     yield ()
     for size in range(1, min(max_size, len(groups)) + 1):
         for selected_groups in combinations(groups, size):
-            yield from product(*selected_groups)
+            if sum(group[0].stable_key in EXPANSION_TAGS for group in selected_groups) <= 1:
+                yield from product(*selected_groups)
 
 
 def _satisfies(tag: CandidateTag, threshold: Decimal | str | bool) -> bool:

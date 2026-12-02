@@ -36,6 +36,7 @@ from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
 from squid.core.builds.domain import ANY_DOOR_OPENING
+from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS
 from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.errors import NotFoundError, ServiceUnavailableError, ValidationError
 from squid.core.events.infrastructure.repository import publish_domain_event
@@ -124,8 +125,8 @@ from squid.core.versions.models import Version
 
 # Adopted with the original catalogue rules. Editing the guide does not activate a revision.
 RULES_SOURCE_DIGEST = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
-RANKING_VERSION = "13"
-TITLE_FORMAT_VERSION = "4"
+RANKING_VERSION = "14"
+TITLE_FORMAT_VERSION = "5"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
 """The build kinds that have records."""
@@ -1176,7 +1177,17 @@ class PostgresRecordRepository:
             .join(RecordResult, RecordResult.record_id == Record.id)
             .join(RecordDefinitionTag, RecordDefinitionTag.definition_id == RecordResult.definition_id)
         )
-        tagged = union(types, restrictions).subquery()
+        subtypes = select(TagDefinition.id).where(
+            TagDefinition.stable_key.in_(EXPANSION_TAGS - {EXPANDABLE}), ~TagDefinition.withdrawn
+        )
+        expandable_category = (
+            select(Record.category_key, TagDefinition.id)
+            .join_from(Record, RecordResult, RecordResult.record_id == Record.id)
+            .join(RecordDefinitionTag, RecordDefinitionTag.definition_id == RecordResult.definition_id)
+            .join(TagDefinition, TagDefinition.stable_key == EXPANDABLE)
+            .where(Record.build_kind == BuildKind.DOOR, RecordDefinitionTag.tag_id.in_(subtypes))
+        )
+        tagged = union(types, restrictions, expandable_category).subquery()
         tag_id = tagged.c[1]
         count = func.count(tuple_(categories.c.category_key, categories.c.version_id).distinct())
         rows = await self._session().execute(
@@ -1295,8 +1306,29 @@ class PostgresRecordRepository:
             if len(by_slug) < len(set(filters.tag_slugs)):
                 return statement.where(false())
             tag_ids.extend(by_slug.values())
+        has_expansion_subtype = (
+            select(RecordDefinitionTag.tag_id)
+            .join(TagDefinition, TagDefinition.id == RecordDefinitionTag.tag_id)
+            .where(
+                RecordDefinitionTag.definition_id == RecordResult.definition_id,
+                TagDefinition.stable_key.in_(EXPANSION_TAGS - {EXPANDABLE}),
+                ~TagDefinition.withdrawn,
+            )
+            .correlate(RecordResult)
+            .exists()
+        )
         for tag_id in dict.fromkeys(tag_ids):
-            statement = statement.where(RecordResult.matches_tag(tag_id))
+            matches = RecordResult.matches_tag(tag_id)
+            if not filters.exact_tags:
+                generic_expansion = (
+                    select(TagDefinition.id)
+                    .where(TagDefinition.id == tag_id, TagDefinition.stable_key == EXPANDABLE, ~TagDefinition.withdrawn)
+                    .exists()
+                )
+                matches = or_(
+                    matches, and_(Record.build_kind == BuildKind.DOOR, generic_expansion, has_expansion_subtype)
+                )
+            statement = statement.where(matches)
         if filters.exact_tags:
             statement = statement.where(RecordResult.only_tags(tag_ids))
         if filters.door_orientations:

@@ -4,7 +4,14 @@ from dataclasses import dataclass
 
 from squid.core.builds.domain.expandable_size import ExpandableSize
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.expansion_math import Comparison, ExpressionError, ExpressionParser, Formula, Polynomial
+from squid.core.builds.domain.expansion_math import (
+    Comparison,
+    ExpressionError,
+    ExpressionParser,
+    Formula,
+    Junction,
+    Polynomial,
+)
 
 type OpeningSample = tuple[int | None, int | None, int | None]
 
@@ -36,6 +43,7 @@ class OpeningTitle:
         opening_texts = {
             (branch.opening_width, branch.opening_height, branch.opening_depth) for branch in expansion.branches
         }
+        has_details = bool(expansion.raw_description) or any(any(axes) for axes in opening_texts)
         try:
             parser = ExpressionParser(tuple(parameter.name for parameter in expansion.parameters))
             openings = {
@@ -44,8 +52,7 @@ class OpeningTitle:
                 if w is not None and h is not None
             }
         except ExpressionError:
-            openings = set()
-        has_details = bool(expansion.raw_description) or any(any(axes) for axes in opening_texts)
+            return cls(has_formula_details=has_details)
         if len(openings) != 1 or any(w is None or h is None for w, h, _ in opening_texts):
             return cls(has_formula_details=has_details)
         (opening,) = openings
@@ -100,6 +107,8 @@ def _even_domain(parser: ExpressionParser, source: str | None, variable: Formula
         predicate = parser.predicate(source)
     except ExpressionError:
         return False
+    if isinstance(predicate, Junction) and predicate.operator == "and" and len(predicate.children) == 1:
+        (predicate,) = predicate.children
     if not isinstance(predicate, Comparison) or predicate.operator != "eq":
         return False
     left, right = predicate.left, predicate.right

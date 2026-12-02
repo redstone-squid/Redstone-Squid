@@ -21011,7 +21011,7 @@
           "records"
         ],
         "summary": "ListDoorRegions",
-        "description": "List regional door records with their latest attempt and published regions.",
+        "description": "List regional door records with their latest attempt, published regions and public holders.",
         "operationId": "records_list_door_regions",
         "parameters": [
           {
@@ -21097,7 +21097,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.records.application.doors.region_publications.DoorRegionPublication_"
+                  "$ref": "#/components/schemas/DoorRegionPage"
                 }
               }
             }
@@ -42111,6 +42111,54 @@
         ],
         "title": "DoorRegionConfiguration"
       },
+      "DoorRegionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DoorRegionPublication"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildMention"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holders",
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "DoorRegionPage"
+      },
       "DoorRegionPublication": {
         "properties": {
           "query": {
@@ -42132,6 +42180,26 @@
           "last_checked_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "category_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version_label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -47197,47 +47265,6 @@
           "total"
         ],
         "title": "Page[RangeRegistration]"
-      },
-      "Page_squid.core.records.application.doors.region_publications.DoorRegionPublication_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/DoorRegionPublication"
-            },
-            "type": "array"
-          },
-          "total": {
-            "type": "integer"
-          },
-          "next": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PageAnchor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "prev": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PageAnchor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "next",
-          "prev",
-          "total"
-        ],
-        "title": "Page[DoorRegionPublication]"
       },
       "Page_squid.core.records.application.models.PublicRecordSummary_": {
         "properties": {

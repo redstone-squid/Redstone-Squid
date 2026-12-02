@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Self
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS, DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
@@ -141,7 +141,8 @@ class CandidateBuild:
         restrictions = tuple(tag for tag in self.restrictions if tag.edition in (None, edition))
         types = tuple(tag for tag in self.types if tag.edition in (None, edition))
         candidate = self.candidate
-        if any(tag.stable_key == "expandable" and tag.edition == edition for tag in restrictions):
+        expansion_keys = EXPANSION_TAGS if self.kind is BuildKind.DOOR else {EXPANDABLE}
+        if any(tag.stable_key in expansion_keys and tag.edition == edition for tag in restrictions):
             candidate = replace(candidate, fixed_volume=None, minimum_volume=None)
         if types == self.types and restrictions == self.restrictions and candidate == self.candidate:
             return self

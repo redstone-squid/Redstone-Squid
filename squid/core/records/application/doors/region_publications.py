@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.domain import CandidateGap
@@ -29,6 +30,8 @@ class DoorRegionPublication:
     latest: DoorRegionAttempt
     published: DoorRegionAttempt | None
     last_checked_at: datetime
+    category_name: CatalogueName | None = None
+    version_label: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

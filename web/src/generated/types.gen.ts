@@ -1209,6 +1209,17 @@ export type DoorRegionConfiguration = {
 };
 
 /**
+ * DoorRegionPage
+ */
+export type DoorRegionPage = {
+    items: Array<DoorRegionPublication>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+    holders: Array<PublicBuildMention>;
+};
+
+/**
  * DoorRegionPublication
  */
 export type DoorRegionPublication = {
@@ -1216,6 +1227,8 @@ export type DoorRegionPublication = {
     latest: DoorRegionAttempt;
     published: DoorRegionAttempt | null;
     last_checked_at: string;
+    category_name?: CatalogueName | null;
+    version_label?: string | null;
 };
 
 /**
@@ -2647,16 +2660,6 @@ export type PageSquidCoreBuildsHistoryPublicBuildRevision = {
  */
 export type PageSquidCoreRecordsApplicationDoorsRangeSnapshotsRangeRegistration = {
     items: Array<RangeRegistration>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
- * Page[DoorRegionPublication]
- */
-export type PageSquidCoreRecordsApplicationDoorsRegionPublicationsDoorRegionPublication = {
-    items: Array<DoorRegionPublication>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -11415,7 +11418,7 @@ export type RecordsListDoorRegionsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationDoorsRegionPublicationsDoorRegionPublication;
+    200: DoorRegionPage;
 };
 
 export type RecordsListDoorRegionsResponse = RecordsListDoorRegionsResponses[keyof RecordsListDoorRegionsResponses];

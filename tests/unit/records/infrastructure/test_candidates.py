@@ -3,6 +3,14 @@ import pytest
 from squid.core.builds.models import Door, Extender
 from squid.core.records.domain import TimingVariant
 from squid.core.records.infrastructure.candidates import door_candidate, extender_candidate
+from squid.core.tags.models import (
+    TagAssignment,
+    TagAuthority,
+    TagDefinition,
+    TagModerationStatus,
+    TagSemanticKind,
+    TagValueType,
+)
 
 
 def test_an_extender_without_measured_variants_competes_on_its_own_timings() -> None:
@@ -38,3 +46,28 @@ def test_physical_depth_is_independent_of_opening_depth(
 def test_server_name_does_not_qualify_a_build_for_an_edition() -> None:
     door = Door(id=1, orientation="Door", door_width=2, door_height=2, version_spec="server:bedrock-lab:Java 1.21")
     assert door_candidate(door, (), bedrock=frozenset()).editions == {"Java"}
+
+
+def test_expansion_subtype_implies_generic_restriction_without_using_sample_volume() -> None:
+    def definition(id_: int, key: str, name: str) -> TagDefinition:
+        return TagDefinition(
+            id=id_,
+            stable_key=key,
+            display_name=name,
+            authority=TagAuthority.OFFICIAL,
+            semantic_kind=TagSemanticKind.RESTRICTION,
+            restriction_type="wiring-placement",
+            value_type=TagValueType.NONE,
+            moderation_status=TagModerationStatus.APPROVED,
+        )
+
+    generic = definition(1, "expandable", "Expandable")
+    subtype = definition(2, "infinitely_expandable", "Infinitely Expandable")
+    assignment = TagAssignment(subtype)
+    assignment.tag_id = subtype.id
+    door = Door(id=10, door_width=4, door_height=4, orientation="Door", width=6, height=6, depth=2)
+    door.tags.append(assignment)
+
+    candidate = door_candidate(door, (), bedrock=frozenset(), expansion_tags={"expandable": generic})
+    assert {tag.stable_key for tag in candidate.restrictions} == {"expandable", "infinitely_expandable"}
+    assert candidate.candidate.fixed_volume is None
