@@ -307,9 +307,6 @@ class _DispatchProfile:
     mount without one would otherwise learn. The mount redraws where it already lives.
     """
 
-    def decide_generation(self, active: int, *, rebased: bool = False) -> None:
-        self.generation = GenerationDecision(self.generation.submitted, active, rebased)
-
     def acknowledge(self, source: str) -> None:
         if not self.acknowledged and self.interaction.response.is_done():
             self.acknowledged = True

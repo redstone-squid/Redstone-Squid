@@ -28,10 +28,10 @@ from squid_ui.ext.discord.messages.candidates import (
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.wiring import AnyMountedView
 from squid_ui.ext.discord.target_types import DiscordTarget
-from squid_ui.interactions import ActionBinding
+from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.planning.result import PlanResult
-from squid_ui.profiling import OperationRecorder
+from squid_ui.profiling import GenerationDecision, OperationRecorder
 from squid_ui.runtime.owner import ComponentRuntime
 from squid_ui.runtime.tree import ComponentTree
 
@@ -57,6 +57,12 @@ class _MessageStatus(Enum):
     MISSED = auto()
     UNCERTAIN = auto()
     UNADOPTED = auto()
+
+
+class _ControlDisposition(Enum):
+    RUN = auto()
+    STALE = auto()
+    REFRESH = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,15 +170,40 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
     def message_generation(self, index: int) -> int:
         return self.messages[index].generation if 0 <= index < len(self.messages) else 0
 
-    def message_needs_repair(self, index: int) -> bool:
-        return 0 <= index < len(self.messages) and self.messages[index].needs_repair
+    def control_decision(
+        self,
+        index: int | None,
+        generation: int | None,
+        *,
+        mode: ActionMode | None = None,
+        repair_message: int | None = None,
+    ) -> tuple[_ControlDisposition, GenerationDecision]:
+        """Check a control's source, then its action mode once the binding is known.
 
-    def has_unadopted_controls(self, index: int, generation: int | None) -> bool:
-        return (
-            0 <= index < len(self.messages)
+        Forms and screen results use the primary generation. Their interaction can
+        still identify a different message that an exclusive action must repair.
+        """
+        if index is None:
+            return _ControlDisposition.STALE, GenerationDecision(generation, self.generation)
+        active = self.message_generation(index)
+        decision = GenerationDecision(generation, active)
+        if (
+            repair_message is None
+            and generation == active
+            and 0 <= index < len(self.messages)
             and self.messages[index].status is _MessageStatus.UNADOPTED
-            and generation == self.messages[index].generation
-        )
+        ):
+            return _ControlDisposition.REFRESH, decision
+        outdated = generation is not None and generation != active
+        if mode is ActionMode.EXCLUSIVE:
+            if outdated:
+                return _ControlDisposition.STALE, decision
+            repair = index if repair_message is None else repair_message
+            if self.behind or (0 <= repair < len(self.messages) and self.messages[repair].needs_repair):
+                return _ControlDisposition.REFRESH, decision
+        if mode is ActionMode.REBASE and outdated:
+            decision = GenerationDecision(generation, active, rebased=True)
+        return _ControlDisposition.RUN, decision
 
     def issue_generation(self) -> int:
         """Reserve control ids that will never be reused, even if delivery fails."""

@@ -91,7 +91,7 @@ from squid_ui.ext.discord.messages.contracts import (
     RenewEphemeral,
 )
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
-from squid_ui.ext.discord.messages.publication import _CandidateLifecycle
+from squid_ui.ext.discord.messages.publication import _CandidateLifecycle, _ControlDisposition
 from squid_ui.ext.discord.messages.wiring import (
     AnyMountedView,
     ClassicMountedView,
@@ -1860,14 +1860,16 @@ class MessageRoot[
             try:
                 if not await self._begin_dispatch(interaction, profile):
                     return
-                if unknown_source:
+                disposition, _ = self._candidates.control_decision(
+                    None if unknown_source else message_index, generation
+                )
+                if disposition is not _ControlDisposition.RUN:
                     await self._acknowledge(interaction, profile=profile, source="stale")
-                    profile.presentation = PresentationStatus.ACKNOWLEDGED
-                    profile.finish(DispatchDisposition.STALE)
-                    return
-                if self._candidates.has_unadopted_controls(message_index, generation):
-                    await self._acknowledge(interaction, profile=profile, source="stale")
-                    profile.presentation = await self.refresh(interaction, profile=profile)
+                    profile.presentation = (
+                        await self.refresh(interaction, profile=profile)
+                        if disposition is _ControlDisposition.REFRESH
+                        else PresentationStatus.ACKNOWLEDGED
+                    )
                     profile.finish(DispatchDisposition.STALE)
                     return
                 with operation.span("binding"):
@@ -2422,35 +2424,23 @@ class MessageRoot[
                 await self._action_lock.acquire()
             locked = True
         try:
-            active_generation = (
-                self._candidates.generation
-                if control_message is None
-                else self._candidates.message_generation(control_message)
+            disposition, decision = self._candidates.control_decision(
+                0 if control_message is None else control_message,
+                generation,
+                mode=binding.mode,
+                repair_message=self._message_index(interaction) if control_message is None else None,
             )
-            outdated = generation is not None and generation != active_generation
-            profile.decide_generation(active_generation)
-            if binding.mode is ActionMode.EXCLUSIVE and outdated:
+            profile.generation = decision
+            if disposition is not _ControlDisposition.RUN:
+                # TODO: Explain when a refresh is needed before the press can act.
                 await self._acknowledge(interaction, profile=profile, source="stale")
-                profile.presentation = PresentationStatus.ACKNOWLEDGED
+                profile.presentation = (
+                    await self.refresh(interaction, profile=profile)
+                    if disposition is _ControlDisposition.REFRESH
+                    else PresentationStatus.ACKNOWLEDGED
+                )
                 profile.finish(DispatchDisposition.STALE)
                 return
-            if binding.mode is ActionMode.EXCLUSIVE and (
-                self._candidates.behind or self._candidates.message_needs_repair(self._message_index(interaction))
-            ):
-                # The reader pressed a control on a message older than the state it would act
-                # on, for example a "Delete" whose "Really delete?" repaint Discord refused.
-                # Show them the current state instead; their next press acts on what they see.
-                # TODO: Tell the reader why their press did nothing. A silent repaint looks like
-                # an ignored click, or like the panel changing under them, so they may press
-                # again without reading it. Consider framework-drawn status chrome on this
-                # repaint (as for "Live updates paused") or a short personal notice, and let a
-                # mount opt out for panels where the change is self-explanatory.
-                await self._acknowledge(interaction, profile=profile, source="stale")
-                profile.presentation = await self.refresh(interaction, profile=profile)
-                profile.finish(DispatchDisposition.STALE)
-                return
-            rebased = binding.mode is ActionMode.REBASE and outdated
-            profile.decide_generation(active_generation, rebased=rebased)
             if binding.mode is ActionMode.REBASE and rebase is not None:
                 # Resolved inside the lock: outside it, "newest" is whatever happened to be
                 # committed before this action started waiting for its turn.
@@ -2467,7 +2457,7 @@ class MessageRoot[
             admission = await self._admit(binding, key, interaction, values, profile)
             if not isinstance(admission, Challenge):
                 if admission:
-                    await invoke(binding, rebased, active_generation, release)
+                    await invoke(binding, decision.rebased, decision.active, release)
                 return
         finally:
             release()
