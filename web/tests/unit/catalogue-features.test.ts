@@ -229,6 +229,58 @@ it("shows each family's physical dimensions independently of the sample and door
   expect(screen.getByText(m.buildSampleVolume())).toBeVisible();
 });
 
+it("shows a door family's opening formulas even when no sample dimensions are known", () => {
+  const { door } = buildDetailScenarios();
+  if (door.details.category !== "Door") throw new Error("Expected door fixture");
+  render(BuildDetailPage, {
+    build: {
+      ...door,
+      dimensions: { width: null, height: null, depth: null },
+      details: {
+        ...door.details,
+        parameterization: {
+          raw_description: "Original free-form description",
+          parameters: [{ name: "n", meaning: "Number of segments" }],
+          branches: [
+            { opening_width: "2n+1", opening_height: "3", opening_depth: "1" },
+            { opening_width: "n", opening_depth: "2" },
+          ],
+        },
+      },
+    },
+  });
+
+  expect(screen.getByText("2n+1 × 3")).toBeVisible();
+  expect(screen.getByText("n × ? × 2")).toBeVisible();
+  expect(screen.getByText("n = Number of segments")).toBeVisible();
+  expect(screen.queryByText("Original free-form description")).toBeNull();
+  expect(screen.queryByText(m.buildSampleDimensions())).toBeNull();
+  expect(screen.queryByText(m.buildSampleVolume())).toBeNull();
+});
+
+it("shows extender timings and length without offering an unavailable edit", () => {
+  const { extender, door } = buildDetailScenarios();
+  if (extender.details.category !== "Extender" || !door.viewer)
+    throw new Error("Expected extender and viewer fixtures");
+  render(BuildDetailPage, {
+    build: {
+      ...extender,
+      version_spec: null,
+      versions: ["Java 1.21"],
+      details: { ...extender.details, extender_type: "Double piston", retraction_time: 8 },
+      viewer: { ...door.viewer, edit_mode: "unavailable" },
+    },
+  });
+
+  expect(screen.getByText(m.buildExtension())).toBeVisible();
+  expect(screen.getByText(m.buildRetraction())).toBeVisible();
+  expect(screen.getByText(m.buildExtensionLength())).toBeVisible();
+  expect(screen.getByText("Double piston")).toBeVisible();
+  expect(screen.getByText("Java 1.21")).toBeVisible();
+  expect(screen.queryByRole("button", { name: m.submissionEdit() })).toBeNull();
+  expect(screen.queryByRole("button", { name: m.submissionEditBuild() })).toBeNull();
+});
+
 it("distinguishes compatibility reports from inferred and previously listed releases", () => {
   const { door } = buildDetailScenarios();
   render(BuildDetailPage, {
