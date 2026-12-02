@@ -114,7 +114,7 @@ class InputPreparation:
                 | sem.FormTrigger()
                 | sem.Toggle()
                 | sem.Choices()
-                | sem.Entities()
+                | sem.EntityPicker()
                 | sem.RoutedChoices()
                 | sem.ControlGroup()
                 | TextPresentation()

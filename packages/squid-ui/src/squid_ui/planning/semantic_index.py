@@ -167,7 +167,7 @@ def _key(value: object) -> str | None:
             | sem.ActionControls()
             | sem.FormTrigger()
             | sem.Choices()
-            | sem.Entities()
+            | sem.EntityPicker()
             | sem.Navigation()
             | sem.Details()
             | sem.Items()
@@ -432,7 +432,7 @@ def semantic_graph[RenderTargetT, ContextT](
                 | sem.Toggle()
                 | sem.FormTrigger()
                 | sem.Choices()
-                | sem.Entities()
+                | sem.EntityPicker()
                 | sem.RoutedChoices()
             ):
                 add(value, path, parent, atomic=True)

@@ -40,7 +40,7 @@ from squid_ui.planning.offers.interactions import (
     _choices_offers,
     _details_offers,
     _disclosure_toggle_offers,
-    _entities_offers,
+    _entity_picker_offers,
     _grid_offers,
     _item_back_offers,
     _item_branch_offers,
@@ -112,8 +112,8 @@ def semantic_offers[RenderTargetT, ContextT](
             return _navigation_offers(scope, value)
         case sem.Grid():
             return _grid_offers(scope, value)
-        case sem.Entities():
-            return _entities_offers(scope, value)
+        case sem.EntityPicker():
+            return _entity_picker_offers(scope, value)
         case sem.Choices() | sem.RoutedChoices():
             return _choices_offers(scope, value)
         case sem.ActionControl() | sem.RoutedActionControl() | sem.Link() | sem.FormTrigger() | sem.Toggle():

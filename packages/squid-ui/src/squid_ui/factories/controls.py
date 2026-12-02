@@ -16,9 +16,9 @@ from squid_ui.authoring.semantic import (
     Controlled,
     Download,
     Emphasis,
-    Entities,
     EntityChoice,
     EntityEvent,
+    EntityPicker,
     Flexibility,
     FormTrigger,
     Link,
@@ -258,7 +258,7 @@ def entity_choice(
     return EntityChoice(ref, label, description, available)
 
 
-def entities[ContextT = object](
+def entity_picker[ContextT = object](
     *entries: Conditional[EntityChoice],
     key: str,
     entity_type: EntityType,
@@ -269,13 +269,13 @@ def entities[ContextT = object](
     conversation_types: tuple[ConversationType, ...] = (),
     placeholder: TextValue | None = None,
     flexibility: Flexibility = Flexibility.NORMAL,
-) -> Entities[ContextT]:
+) -> EntityPicker[ContextT]:
     """Select frontend-resolved entities, optionally with an enumerated fallback."""
     placeholder = None if placeholder is None else Text(placeholder)
-    return Entities(
+    return EntityPicker(
         key,
         entity_type,
-        _collect(entries, (EntityChoice,), "sl.entities()"),
+        _collect(entries, (EntityChoice,), "sl.entity_picker()"),
         Controlled(selection, on_change),
         minimum,
         maximum,

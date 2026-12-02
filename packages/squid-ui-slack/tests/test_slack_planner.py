@@ -87,13 +87,13 @@ def test_cards_are_planned_to_the_sdk_card_text_limits() -> None:
 
 
 def test_message_and_home_use_native_slack_entity_selectors() -> None:
-    user = sl.entities(
+    user = sl.entity_picker(
         key="reviewer",
         entity_type=EntityType.USER,
         selection=(EntityRef(EntityKind.USER, "U123"),),
         on_change=_entities_changed,
     )
-    conversation = sl.entities(
+    conversation = sl.entity_picker(
         key="conversation",
         entity_type=EntityType.CONVERSATION,
         conversation_types=(ConversationType.WORKSPACE_PUBLIC, ConversationType.WORKSPACE_PRIVATE),
@@ -123,10 +123,10 @@ def test_message_and_home_use_native_slack_entity_selectors() -> None:
 
 def test_unsupported_native_entity_family_requires_an_enumerated_fallback() -> None:
     with pytest.raises(CompositionUnsupportedError):
-        sl.planning.plan(sl.entities(key="role", entity_type=EntityType.ROLE, on_change=_ignore), target=MESSAGE)
+        sl.planning.plan(sl.entity_picker(key="role", entity_type=EntityType.ROLE, on_change=_ignore), target=MESSAGE)
 
     result = sl.planning.plan(
-        sl.entities(
+        sl.entity_picker(
             sl.entity_choice(EntityRef(EntityKind.ROLE, "R123"), "Reviewer"),
             key="role",
             entity_type=EntityType.ROLE,

@@ -285,7 +285,7 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
                     await self._channel_changed(event, current)
 
                 children.append(
-                    sl.entities(
+                    sl.entity_picker(
                         key=f"channel-{setting}",
                         entity_type=sl.entity.EntityType.CONVERSATION,
                         selection=()
@@ -417,7 +417,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
         ]
         if self._editable:
             children.append(
-                sl.entities(
+                sl.entity_picker(
                     key="role-weight",
                     entity_type=sl.entity.EntityType.ROLE,
                     on_change=self._role_changed,

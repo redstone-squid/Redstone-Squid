@@ -984,7 +984,7 @@ class DraftEditorsScreen(sd.Screen[None]):
             )
         if manages and len(editors) < MAX_DRAFT_EDITORS:
             children.append(
-                sl.entities(
+                sl.entity_picker(
                     key="draft-editor-invite",
                     entity_type=sl.entity.EntityType.USER,
                     on_change=self._invite,

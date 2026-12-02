@@ -82,6 +82,23 @@ without a listener or delivery runtime.
 - [How a screen updates](https://redstone-squid.github.io/Redstone-Squid/squid-ui-architecture/)
 - [Scene protocol 1 schema](https://redstone-squid.github.io/Redstone-Squid/schema/scene-v1.schema.json)
 
+## Render factories
+
+Import `squid_ui as sl` and use the factories directly in `render()`.
+
+| What you want to describe | Factories |
+| --- | --- |
+| A heading, a paragraph, or a note | `heading`, `paragraph`, `note` |
+| Related children that should flow into the surrounding layout | `group` |
+| Children read from top to bottom | `stack` |
+| An untitled region or a region introduced by a heading | `block` or `section`, respectively |
+| Repeated or structured content | `items`, `fields`, `table`, `media` |
+| Actions laid out together | `action_controls` with `action_control`, `link`, or other controls |
+| Selection from authored options or frontend-resolved entities | `choices` with `choice`, or `entity_picker` with optional `entity_choice` fallback options |
+
+On Discord, `action_controls` can fold eligible actions into a menu. A nested
+`control_group` keeps its actions together and starts a separate row when shown as buttons.
+
 ## Component lifetime
 
 Create and retain child components during setup or actions. Rendering places those instances
@@ -105,7 +122,10 @@ preserves the same component identities and lifetimes as running it again.
 
 ## Package boundaries
 
-The suite is deliberately split so portable code does not acquire transport or storage imports:
+Use `squid_ui.runtime` for component lifecycle, services, presentation state, and
+history. Import transactions, topics, resource types, and reactive diagnostics from
+`squid_reactivity` or its submodules. Component declarations can use `sl.state`,
+`sl.computed`, and `sl.resource`.
 
 - `squid-reactivity`: transactional state and topic primitives
 - `squid-ui`: semantic UI, shared composition, runtime, and scene vocabulary

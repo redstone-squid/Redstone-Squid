@@ -793,7 +793,7 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class Entities[ContextT = object](Adaptable[RenderTarget, ContextT]):
+class EntityPicker[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """A picker over frontend-resolved entities with an optional enumerated fallback."""
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("choices",))
@@ -1055,7 +1055,7 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | FormTrigger[ContextT]
     | ActionControls[ContextT]
     | Choices[ContextT]
-    | Entities[ContextT]
+    | EntityPicker[ContextT]
     | RoutedChoices
     | Navigation[ContextT]
 )
@@ -1263,10 +1263,10 @@ __all__ = [
     "DisclosureOwnership",
     "Download",
     "Emphasis",
-    "Entities",
     "EntityChoice",
     "EntityEvent",
     "EntityOwnership",
+    "EntityPicker",
     "FallbackContent",
     "Field",
     "Fields",

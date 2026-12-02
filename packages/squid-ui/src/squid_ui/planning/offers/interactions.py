@@ -438,8 +438,8 @@ def _grid_offers[RenderTargetT, ContextT](
     return (*button_offers, select)
 
 
-def _entities_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Entities[ContextT]
+def _entity_picker_offers[RenderTargetT, ContextT](
+    scope: OfferScope[RenderTargetT, ContextT], value: sem.EntityPicker[ContextT]
 ) -> Offers[RenderTargetT, ContextT]:
     occurrence = scope.occurrence
     context = scope.context

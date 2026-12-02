@@ -218,7 +218,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.extend(
                 (
                     sl.heading(role.name),
-                    sl.entities(
+                    sl.entity_picker(
                         key="recipients",
                         entity_type=sl.entity.EntityType.MENTIONABLE,
                         maximum=25,
@@ -428,7 +428,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 if self._target_chosen
                 else tr(t"access-who = Whose access?")
             ),
-            sl.entities(
+            sl.entity_picker(
                 key="access-target",
                 entity_type=sl.entity.EntityType.MENTIONABLE,
                 on_change=self._change_subject,

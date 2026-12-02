@@ -91,7 +91,7 @@ class _AllocationComparison:
                 return replace(left, controls=()) == replace(right, controls=()) and self.same_children(
                     left.controls, right.controls
                 )
-            case (sem.Choices() | sem.Entities() | sem.Toggle(), sem.Choices() | sem.Entities() | sem.Toggle()):
+            case (sem.Choices() | sem.EntityPicker() | sem.Toggle(), sem.Choices() | sem.EntityPicker() | sem.Toggle()):
                 return left == right
             case sem.Items(), sem.Items():
                 return isinstance(left.opened, Controlled) and left == right

@@ -94,7 +94,7 @@ def test_entity_select_costs_an_action_row_and_control() -> None:
 
 def test_native_semantic_picker_lowers_to_entity_scene() -> None:
     plan = sl.planning.plan(
-        sl.entities(key="users", entity_type=sl.entity.EntityType.USER, on_change=_ignore),
+        sl.entity_picker(key="users", entity_type=sl.entity.EntityType.USER, on_change=_ignore),
         target=squid_ui.ext.discord.DISCORD_V2_DPY27,
     )
 
@@ -169,7 +169,7 @@ async def test_channel_select_dispatches_resolved_channels_and_threads(channel_t
 def test_semantic_picker_uses_enumerated_fallback_without_capability() -> None:
     target = without_capabilities(squid_ui.ext.discord.DISCORD_V2_DPY27, "actions.entity")
     plan = sl.planning.plan(
-        sl.entities(
+        sl.entity_picker(
             sl.entity_choice(sl.entity.EntityRef(sl.entity.EntityKind.USER, 1), "Ada"),
             key="users",
             entity_type=sl.entity.EntityType.USER,
@@ -183,7 +183,7 @@ def test_semantic_picker_uses_enumerated_fallback_without_capability() -> None:
 
 def test_fallback_entity_picker_drops_an_unenumerated_selection() -> None:
     target = without_capabilities(squid_ui.ext.discord.DISCORD_V2_DPY27, "actions.entity")
-    node = sl.entities(
+    node = sl.entity_picker(
         sl.entity_choice(sl.entity.EntityRef(sl.entity.EntityKind.USER, 1), "Ada"),
         key="users",
         entity_type=sl.entity.EntityType.USER,
@@ -203,7 +203,7 @@ def test_semantic_picker_refuses_without_native_capability_or_fallback() -> None
 
     with pytest.raises(CompositionUnsupportedError):
         sl.planning.plan(
-            sl.entities(key="users", entity_type=sl.entity.EntityType.USER, on_change=_ignore), target=target
+            sl.entity_picker(key="users", entity_type=sl.entity.EntityType.USER, on_change=_ignore), target=target
         )
 
 

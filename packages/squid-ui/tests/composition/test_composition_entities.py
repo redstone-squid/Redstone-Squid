@@ -56,7 +56,7 @@ async def test_native_entity_picker_keeps_controlled_defaults_and_dispatch(targe
 
     session = PresentationState()
     node = sl.region(
-        sl.entities(key="people", entity_type=EntityType.USER, selection=(ADA,), on_change=changed),
+        sl.entity_picker(key="people", entity_type=EntityType.USER, selection=(ADA,), on_change=changed),
         key="r",
         title="R",
     )
@@ -98,7 +98,7 @@ async def test_slack_role_fallback_dispatches_typed_entities(target: Target[Any,
         received.append(event)
 
     node = sl.region(
-        sl.entities(
+        sl.entity_picker(
             sl.entity_choice(role, "Reviewer"),
             key="roles",
             entity_type=EntityType.ROLE,
@@ -121,7 +121,7 @@ async def test_slack_role_fallback_dispatches_typed_entities(target: Target[Any,
 
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
 def test_slack_missing_native_family_has_a_specific_diagnostic(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(sl.entities(key="roles", entity_type=EntityType.ROLE, on_change=_ignore), key="r", title="R")
+    node = sl.region(sl.entity_picker(key="roles", entity_type=EntityType.ROLE, on_change=_ignore), key="r", title="R")
     with pytest.raises(CompositionUnsupportedError) as caught:
         plan(node, target=target)
     assert "Slack role discovery" in str(caught.value.diagnostics.violations)
@@ -130,7 +130,7 @@ def test_slack_missing_native_family_has_a_specific_diagnostic(target: Target[An
 @pytest.mark.parametrize("target", [*TARGETS[:2], *TARGETS[3:]], ids=lambda target: target.id)
 def test_native_entity_cardinality_obeys_reduced_limits(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.region(
-        sl.entities(key="people", entity_type=EntityType.USER, maximum=2, on_change=_ignore), key="r", title="R"
+        sl.entity_picker(key="people", entity_type=EntityType.USER, maximum=2, on_change=_ignore), key="r", title="R"
     )
     limited = replace(
         target, limits=replace(target.limits, components=replace(target.limits.components, select_options=1))
@@ -143,7 +143,9 @@ def test_native_entity_cardinality_obeys_reduced_limits(target: Target[Any, Any,
 def test_slack_conversation_filters_survive_shared_composition(target: Target[Any, Any, Any, Any]) -> None:
     filters = (ConversationType.WORKSPACE_PUBLIC, ConversationType.DIRECT)
     node = sl.region(
-        sl.entities(key="rooms", entity_type=EntityType.CONVERSATION, conversation_types=filters, on_change=_ignore),
+        sl.entity_picker(
+            key="rooms", entity_type=EntityType.CONVERSATION, conversation_types=filters, on_change=_ignore
+        ),
         key="r",
         title="R",
     )
@@ -159,7 +161,7 @@ def test_slack_conversation_filters_survive_shared_composition(target: Target[An
 def test_hidden_entity_picker_has_no_binding(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.region(
         sl.paragraph("body", key="text"),
-        sl.entities(key="people", entity_type=EntityType.USER, on_change=_ignore),
+        sl.entity_picker(key="people", entity_type=EntityType.USER, on_change=_ignore),
         key="r",
         title="R",
     )

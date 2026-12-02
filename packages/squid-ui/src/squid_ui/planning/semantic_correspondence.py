@@ -50,7 +50,7 @@ def interaction[RenderTargetT, ContextT](value: SemanticValue[RenderTargetT, Con
             | sem.Toggle()
             | sem.FormTrigger()
             | sem.Choices()
-            | sem.Entities()
+            | sem.EntityPicker()
             | NavigationChoice()
             | DisclosureToggle()
             | ItemSummary()

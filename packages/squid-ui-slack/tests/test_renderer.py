@@ -138,13 +138,13 @@ def test_modal_renderer_maps_every_portable_field_family() -> None:
 
 
 def test_native_entity_selectors_draw_to_sdk_models() -> None:
-    user = sl.entities(
+    user = sl.entity_picker(
         key="reviewer",
         entity_type=EntityType.USER,
         selection=(EntityRef(EntityKind.USER, "U123"),),
         on_change=_entities_changed,
     )
-    conversation = sl.entities(
+    conversation = sl.entity_picker(
         key="conversation",
         entity_type=EntityType.CONVERSATION,
         conversation_types=(ConversationType.WORKSPACE_PUBLIC, ConversationType.WORKSPACE_PRIVATE),
