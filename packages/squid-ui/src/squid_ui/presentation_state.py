@@ -58,8 +58,8 @@ class PresentationState:
     """Navigation and control values for one mounted interface, indexed by node key.
 
     For example, two pagers with different keys retain independent positions across
-    renders. Stateful nodes use these values when declared Uncontrolled; Controlled
-    nodes instead take their values from application state on every render.
+    renders. A control owned by the application takes its value from application
+    state on every render.
 
     Use the mutators or apply_updates so a change also advances revision. Planner
     caches use that revision to notice changes; directly editing the dictionaries
