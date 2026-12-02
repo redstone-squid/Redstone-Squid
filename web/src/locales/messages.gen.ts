@@ -8320,32 +8320,15 @@ export function recordHistoryMetric(
   }
 }
 
-/** Other criteria */
-export function recordSiblings(locale: Locale = getLocale()): string {
+/** Criteria */
+export function recordCriteria(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Other criteria";
+      return "Criteria";
     case "zh-CN":
-      return "其他评比标准";
+      return "评比标准";
     case "en-XA":
-      return "[" + "Öţĥéŕ çŕîţéŕîå" + "······]";
-  }
-}
-
-/** { $criterion }, { $scope } */
-export function recordSiblingLabel(
-  args: { criterion: string | number; scope: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return formatValue(locale, args.criterion) + ", " + formatValue(locale, args.scope);
-    case "zh-CN":
-      return formatValue(locale, args.criterion) + "（" + formatValue(locale, args.scope) + "）";
-    case "en-XA":
-      return (
-        "[" + formatValue(locale, args.criterion) + ", " + formatValue(locale, args.scope) + "·]"
-      );
+      return "[" + "Çŕîţéŕîå" + "····]";
   }
 }
 

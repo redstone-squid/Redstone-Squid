@@ -327,6 +327,13 @@ export function recordDetailScenarios() {
           release: "Java 1.21.7",
           version_id: 7,
           retired: false,
+          published: true,
+        },
+        {
+          record_id: 907,
+          catalogue_name: fixtureName(title),
+          criterion: "first",
+          retired: false,
           published: false,
         },
       ],

@@ -142,6 +142,51 @@ describe("catalogue", () => {
     expect(screen.getByText(m.recordNoHolders())).toBeVisible();
   });
 
+  it("switches criterion within the release and release within the criterion", () => {
+    const [fastest] = recordFixtures();
+    if (!fastest) throw new Error("The workbench needs a record fixture.");
+    const sibling = (
+      record_id: number,
+      criterion: "fastest" | "smallest",
+      version_id?: number,
+    ) => ({
+      record_id,
+      catalogue_name: fastest.catalogue_name,
+      criterion,
+      retired: false,
+      published: true,
+      ...(version_id === undefined ? {} : { version_id, release: `Java 1.21.${version_id}` }),
+    });
+    render(RecordDetail, {
+      record: {
+        ...fastest,
+        holder_builds: [],
+        criterion: "fastest",
+        release: "Java 1.21.7",
+        version_id: 7,
+        siblings: [
+          sibling(1, "fastest"),
+          sibling(2, "smallest"),
+          sibling(6, "fastest", 6),
+          { ...sibling(5, "fastest", 5), published: false },
+          sibling(8, "smallest", 7),
+        ],
+      },
+    });
+    const criteria = screen.getByRole("navigation", { name: m.recordCriteria() });
+    expect(within(criteria).getByRole("link", { name: "Smallest" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/records\/8(-|$)/),
+    );
+    // The menu's popover is closed, which hides its list from role queries.
+    const versions = screen.getByLabelText(m.recordVersionScope(), { selector: "ul" });
+    expect(
+      within(versions)
+        .getAllByRole("link", { hidden: true })
+        .map((link) => link.textContent.trim()),
+    ).toEqual(["All time", "Java 1.21.7", "Java 1.21.6"]);
+  });
+
   it("shows each frontier performance and links the build that earned it", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");

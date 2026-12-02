@@ -1,7 +1,7 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { FrontierPoint, RecordCriterion, RecordView } from "@/generated/types.gen";
+  import type { FrontierPoint, RecordView } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import {
@@ -20,6 +20,7 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
+  import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildCard from "./BuildCard.svelte";
@@ -34,13 +35,15 @@
     recordMeasurements,
     tableLabels,
   } from "./presentation";
+  import { CRITERION_COLUMNS } from "./records-route";
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
    * the builds that could take it once their missing facts are known, and who held it
    * before. Shared records show the first missing tiebreaker. Retired records show their history.
-   * Other criteria for the same category appear as tabs under the title. `media` replaces a
-   * sole holder's preview, such as with its hydrated gallery.
+   * Other criteria at the same release appear as tabs under the title, beside a menu of the
+   * releases this criterion is ranked at. `media` replaces a sole holder's preview, such as
+   * with its hydrated gallery.
    */
   let { record, media }: { record: RecordView; media?: Snippet } = $props();
   const kind = $derived(buildKindLabel(record.build_kind));
@@ -99,35 +102,34 @@
       return holder ? buildName(holder) : m.recordHistoryBuild({ id });
     }) ?? [],
   );
-  const criteria: RecordCriterion[] = [
-    "first",
-    "fastest",
-    "smallest",
-    "fastest_smallest",
-    "smallest_fastest",
-    "frontier",
-  ];
-  const tabLabel = (sibling: Pick<RecordView, "criterion" | "release">) =>
-    sibling.release != null
-      ? m.recordSiblingLabel({
-          criterion: recordCriterionLabel(sibling.criterion),
-          scope: sibling.release,
-        })
-      : recordCriterionLabel(sibling.criterion);
-  const siblings = $derived(
-    [
-      { ...record, retired: retiredAt !== null, published: true, current: true },
-      ...(record.siblings ?? []).map((sibling) => ({ ...sibling, current: false })),
-    ]
-      .toSorted((a, b) => {
-        const byCriterion = criteria.indexOf(a.criterion) - criteria.indexOf(b.criterion);
-        return byCriterion === 0 ? (a.version_id ?? 0) - (b.version_id ?? 0) : byCriterion;
-      })
+  // Siblings span criteria and releases of one category. Criterion tabs stay at this record's
+  // release and the version menu stays on its criterion, so each switch changes one thing.
+  const related = $derived([
+    { ...record, retired: retiredAt !== null, published: true, current: true },
+    ...(record.siblings ?? []).map((sibling) => ({ ...sibling, current: false })),
+  ]);
+  const criterionTabs = $derived(
+    related
+      .filter((sibling) => (sibling.version_id ?? null) === (record.version_id ?? null))
+      .toSorted(
+        (a, b) => CRITERION_COLUMNS.indexOf(a.criterion) - CRITERION_COLUMNS.indexOf(b.criterion),
+      )
       .map((sibling) => ({
-        label: tabLabel(sibling),
+        label: recordCriterionLabel(sibling.criterion),
         href: recordHref(sibling),
         current: sibling.current,
         disabled: !sibling.published,
+      })),
+  );
+  // The API lists releases newest first; all-time leads. A record without a page is left out.
+  const versions = $derived(
+    related
+      .filter((sibling) => sibling.criterion === record.criterion && sibling.published)
+      .toSorted((a, b) => Number(a.version_id != null) - Number(b.version_id != null))
+      .map((sibling) => ({
+        label: sibling.release ?? versionScopeLabel("all_time"),
+        href: recordHref(sibling),
+        current: sibling.current,
       })),
   );
 </script>
@@ -159,8 +161,20 @@
       {/if}
     {/snippet}
   </PageHeader>
-  {#if siblings.length > 1}
-    <Tabs label={m.recordSiblings()} items={siblings} />
+  {#if criterionTabs.length > 1 || versions.length > 1}
+    <Layout pattern="cluster" gap="sm" justify="between" align="center">
+      {#if criterionTabs.length > 1}
+        <Tabs label={m.recordCriteria()} items={criterionTabs} />
+      {/if}
+      {#if versions.length > 1}
+        <Menu
+          nojs
+          label={m.recordVersionScope()}
+          trigger={{ label: versions.find(({ current }) => current)?.label ?? "", size: "sm" }}
+          items={versions}
+        />
+      {/if}
+    </Layout>
   {/if}
   {#if retiredAt === null}
     {#if record.frontier}
