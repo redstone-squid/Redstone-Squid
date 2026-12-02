@@ -61,6 +61,7 @@ from squid_ui.ext.discord.messages.candidates import (
     _ApplicationCandidate,
     _BusyPaint,
     _Candidate,
+    _DeliveryAttempt,
     _DeliveryReport,
     _DispatchProfile,
     _drawn,
@@ -1615,12 +1616,16 @@ class MessageRoot[
                     self._continuations.follow_up = result.follow_up
                     if result.message is not None:
                         self._note_address(result.message)
-                    sent = 1
-                    for drawn in candidate.continuations:
-                        # A message that cannot be sent now is sent by the next press.
-                        if not await self._continuations.create(drawn.payload, result.follow_up):
-                            break
-                        sent += 1
+                    with self._candidates.delivery(candidate) as attempt:
+                        attempt.written.add(0)
+                        for index, drawn in enumerate(candidate.continuations, start=1):
+                            # A message that cannot be sent now is sent by the next press.
+                            attempt.writing = index
+                            written = await self._continuations.create(drawn.payload, result.follow_up)
+                            attempt.completed(written=written)
+                            if not written:
+                                break
+                    sent = len(attempt.written)
                     self._active = self.clock()
                     with profile.span("commit"):
                         outcome = _DeliveryReport.sent(sent, total=1 + len(candidate.continuations))
@@ -1650,36 +1655,42 @@ class MessageRoot[
         `files=False` leaves the message's attachments alone; a terminal disable-edit changes
         only the controls, and an empty asset set would otherwise strip them.
 
-        A failed or cancelled write of an application render marks the message as behind its
-        state; see `_CandidateLifecycle.behind`.
+        An interrupted attempt records completed writes and marks the in-flight write
+        uncertain so publication can repair affected messages.
 
         A render spread over several messages goes through `_deliver_spread`, which skips
         messages that already show it. `interaction` lets it send a message the spread newly
         needs, and `everything` writes every message regardless, for the terminal edit whose
         disabled controls look like the live scene.
         """
-        with self._candidates.delivery(candidate):
+        with self._candidates.delivery(candidate) as attempt:
             if isinstance(candidate, _Candidate) and (
-                candidate.continuations or self._candidates.continuations or self._candidates.stale
+                candidate.continuations
+                or self._candidates.continuations
+                or (self.max_messages > 1 and self._candidates.stale)
             ):
                 return await self._deliver_spread(
                     candidate,
+                    attempt,
                     through=through,
                     keep_attachments=not files,
                     profile=profile,
                     interaction=interaction,
                     everything=everything,
                 )
+            attempt.writing = 0
             handle = await self._write(candidate.payload, keep_attachments=not files, through=through, profile=profile)
+            attempt.completed(written=handle is not None)
             return _DeliveryReport(
                 committable=handle is not None,
-                written=frozenset({0}) if handle is not None else frozenset(),
+                written=frozenset(attempt.written),
                 interaction_written=handle is not None and handle is through,
             )
 
     async def _deliver_spread(
         self,
         candidate: _Candidate[RenderTargetT],
+        attempt: _DeliveryAttempt,
         *,
         through: deliver.EditHandle | None,
         keep_attachments: bool,
@@ -1704,7 +1715,6 @@ class MessageRoot[
         needed = (True,) * (1 + len(candidate.continuations)) if everything else self._candidates.needs_write(candidate)
         source = None if through is None else self._continuations.index_of(getattr(through, "message_id", None))
         delivered = len(self._continuations.slots)
-        written: set[int] = set()
         answered = False
         for index in sorted(range(len(needed)), key=lambda index: index != source):
             if not needed[index] or index > delivered:
@@ -1714,6 +1724,7 @@ class MessageRoot[
                 # A different message's webhook edit cannot answer this click. Do not
                 # leave its acknowledgement waiting for that network request to finish.
                 await self._acknowledge(interaction)
+            attempt.writing = index
             if index == 0:
                 handle = await self._write(
                     candidate.payload, keep_attachments=keep_attachments, through=own, profile=profile
@@ -1723,8 +1734,8 @@ class MessageRoot[
                 handle = await self._continuations.slots[index - 1].write(
                     drawn.payload, keep_attachments=keep_attachments, through=own, profile=profile
                 )
+            attempt.completed(written=handle is not None)
             if handle is not None:
-                written.add(index)
                 answered = answered or handle is through
         for index, drawn in enumerate(candidate.continuations[delivered:], start=delivered + 1):
             destination = self._continuations.follow_up
@@ -1732,17 +1743,24 @@ class MessageRoot[
                 if not interaction.response.is_done():
                     await self._acknowledge(interaction)
                 destination = deliver.respond_to(interaction, ephemeral=bool(self._ephemeral), wait=True)
-            if not await self._continuations.create(drawn.payload, destination):
+            attempt.writing = index
+            written = await self._continuations.create(drawn.payload, destination)
+            attempt.completed(written=written)
+            if not written:
                 # Later messages must follow this one, so they wait for it too.
                 break
-            written.add(index)
         if len(self._continuations.slots) > len(candidate.continuations):
-            await self._continuations.trim(len(candidate.continuations))
+            try:
+                await self._continuations.trim(len(candidate.continuations))
+            finally:
+                attempt.trimmed_to = 1 + len(self._continuations.slots)
         return _DeliveryReport(
             committable=True,
-            written=frozenset(written),
+            written=frozenset(attempt.written),
             interaction_written=answered,
-            missed=frozenset(index for index, required in enumerate(needed) if required and index not in written),
+            missed=frozenset(
+                index for index, required in enumerate(needed) if required and index not in attempt.written
+            ),
         )
 
     async def _write(
@@ -1810,6 +1828,14 @@ class MessageRoot[
         """
         kind = InteractionKind.PRESS if values is None else InteractionKind.SELECTION
         message_index = self._message_index(interaction)
+        unknown_source = (
+            self.max_messages > 1
+            and generation is not None
+            and not resumed
+            and message_index == 0
+            and interaction.message is not None
+            and self._primary.message_id not in {None, interaction.message.id}
+        )
         self._report_missed_redraw("pressed")
         with (
             localization_scope(self.localization),
@@ -1833,6 +1859,16 @@ class MessageRoot[
             )
             try:
                 if not await self._begin_dispatch(interaction, profile):
+                    return
+                if unknown_source:
+                    await self._acknowledge(interaction, profile=profile, source="stale")
+                    profile.presentation = PresentationStatus.ACKNOWLEDGED
+                    profile.finish(DispatchDisposition.STALE)
+                    return
+                if self._candidates.has_unadopted_controls(message_index, generation):
+                    await self._acknowledge(interaction, profile=profile, source="stale")
+                    profile.presentation = await self.refresh(interaction, profile=profile)
+                    profile.finish(DispatchDisposition.STALE)
                     return
                 with operation.span("binding"):
                     binding = self._candidates.handlers.get(key)

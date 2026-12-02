@@ -7,9 +7,10 @@ tree. Renewal and terminal views never commit application component state.
 """
 
 import logging
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from enum import Enum, auto
 from typing import Any
 
 from squid_ui.authoring.document import Asset
@@ -17,6 +18,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.messages.candidates import (
     _ApplicationCandidate,
     _Candidate,
+    _DeliveryAttempt,
     _DeliveryReport,
     _LifecycleCandidate,
     _MessagePlan,
@@ -50,6 +52,13 @@ class _AdoptedPlan[RenderTargetT: DiscordTarget]:
     anchors: tuple[str | None, ...]
 
 
+class _MessageStatus(Enum):
+    CURRENT = auto()
+    MISSED = auto()
+    UNCERTAIN = auto()
+    UNADOPTED = auto()
+
+
 @dataclass(frozen=True, slots=True)
 class _PublishedMessage:
     """The last confirmed display at one position and whether it needs repair."""
@@ -57,7 +66,11 @@ class _PublishedMessage:
     confirmed: _MessagePlan | None = None
     view: AnyMountedView | None = None
     generation: int = 0
-    needs_repair: bool = False
+    status: _MessageStatus = _MessageStatus.CURRENT
+
+    @property
+    def needs_repair(self) -> bool:
+        return self.status is not _MessageStatus.CURRENT
 
     def shows(self, planned: _MessagePlan) -> bool:
         return (
@@ -154,6 +167,13 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
     def message_needs_repair(self, index: int) -> bool:
         return 0 <= index < len(self.messages) and self.messages[index].needs_repair
 
+    def has_unadopted_controls(self, index: int, generation: int | None) -> bool:
+        return (
+            0 <= index < len(self.messages)
+            and self.messages[index].status is _MessageStatus.UNADOPTED
+            and generation == self.messages[index].generation
+        )
+
     def issue_generation(self) -> int:
         """Reserve control ids that will never be reused, even if delivery fails."""
         self.issued += 1
@@ -171,7 +191,7 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
             self.discard(self.pending)
 
     @contextmanager
-    def attempt(self, candidate: _SettlementCandidate[RenderTargetT]) -> Iterator[None]:
+    def attempt(self, candidate: _SettlementCandidate[RenderTargetT]) -> Generator[None]:
         """Discard an unsettled candidate on every exit, including cancellation."""
         try:
             yield
@@ -230,7 +250,11 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
                 published.append(_PublishedMessage(plan, view, candidate.generation))
             else:
                 view.stop()
-                published.append(replace(previous, needs_repair=index in delivery.missed))
+                status = _MessageStatus.MISSED if index in delivery.missed else _MessageStatus.CURRENT
+                # A missed retry cannot resolve the display left by an interrupted write.
+                if index in delivery.missed and previous.needs_repair:
+                    status = previous.status
+                published.append(replace(previous, status=status))
         for dropped in self.messages[len(planned) :]:
             if dropped.view is not None:
                 dropped.view.stop()
@@ -283,7 +307,8 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
     def commit_renewal(self, candidate: _LifecycleCandidate) -> None:
         """Publish renewal controls while retaining the hidden application runtime."""
         self._settle(candidate, "commit renewal")
-        plan = _MessagePlan(candidate.rendered.plan, candidate.handlers, candidate.rendered.assets)
+        # Renewal changes controls while the delivery keeps the existing attachments.
+        plan = _MessagePlan(candidate.rendered.plan, candidate.handlers, self.assets)
         previous = self.messages[0].view
         if previous is not None:
             previous.stop()
@@ -296,26 +321,53 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
     def discard(self, candidate: _SettlementCandidate[RenderTargetT]) -> None:
         """Release staged resources without applying proposed presentation updates."""
         self._settle(candidate, "roll back")
-        if not isinstance(candidate, _PlannedCandidate):
+        if not isinstance(candidate, _PlannedCandidate) and candidate.view is not self.view:
             candidate.view.stop()
         if isinstance(candidate, _Candidate):
-            for drawn in candidate.continuations:
-                drawn.view.stop()
+            for index, drawn in enumerate(candidate.continuations, start=1):
+                if index >= len(self.messages) or drawn.view is not self.messages[index].view:
+                    drawn.view.stop()
         if not isinstance(candidate, _LifecycleCandidate):
             candidate.render.discard()
         self.mark_dirty()
 
     @contextmanager
-    def delivery(self, candidate: _Candidate[RenderTargetT] | _LifecycleCandidate) -> Iterator[None]:
-        """Treat a failed application edit as potentially visible until the next commit."""
+    def delivery(self, candidate: _Candidate[RenderTargetT] | _LifecycleCandidate) -> Generator[_DeliveryAttempt]:
+        """Record completed and uncertain writes if the transport is interrupted."""
+        attempt = _DeliveryAttempt()
         try:
-            yield
+            yield attempt
         except BaseException:
-            # A cancelled edit may have landed. Repainting before another exclusive action
-            # is safer than letting the handler act on state the reader may not have seen.
             if isinstance(candidate, _Candidate):
-                self.behind = True
+                self._record_interruption(candidate, attempt)
             raise
+
+    def _record_interruption(self, candidate: _Candidate[RenderTargetT], attempt: _DeliveryAttempt) -> None:
+        messages = list(self.messages)
+        if attempt.trimmed_to is not None:
+            for message in messages[attempt.trimmed_to :]:
+                if message.view is not None:
+                    message.view.stop()
+            del messages[attempt.trimmed_to :]
+        planned = (candidate.primary, *candidate.planned_continuations)
+        views = (candidate.view, *(drawn.view for drawn in candidate.continuations))
+        for index, (plan, view) in enumerate(zip(planned, views, strict=True)):
+            if index not in attempt.written and index != attempt.writing:
+                continue
+            messages.extend(_PublishedMessage() for _ in range(index + 1 - len(messages)))
+            previous = messages[index]
+            if index == attempt.writing:
+                if previous.status is not _MessageStatus.UNADOPTED:
+                    messages[index] = replace(previous, status=_MessageStatus.UNCERTAIN)
+                continue
+            if previous.view is not None and previous.view is not view:
+                previous.view.stop()
+            messages[index] = _PublishedMessage(plan, view, candidate.generation, _MessageStatus.UNADOPTED)
+        self.messages = tuple(messages)
+        if 0 in attempt.written:
+            self.status = MessageRootStatus.ACTIVE
+            candidate.view.timeout = self._remaining_timeout()
+            self._track()
 
     def close(self) -> None:
         """End any staged test render and stop the committed view."""

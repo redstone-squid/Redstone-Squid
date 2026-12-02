@@ -7,7 +7,7 @@ profile and busy paint carry one action's operation-local facts through the same
 
 import asyncio
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import discord
@@ -134,6 +134,21 @@ class _DeliveryReport:
             interaction_written=False,
             missed=frozenset(range(count, total)),
         )
+
+
+@dataclass(slots=True)
+class _DeliveryAttempt:
+    """Writes we can account for even if an attempt exits before returning a report."""
+
+    written: set[int] = field(default_factory=set)
+    writing: int | None = None
+    trimmed_to: int | None = None
+
+    def completed(self, *, written: bool) -> None:
+        if written:
+            assert self.writing is not None
+            self.written.add(self.writing)
+        self.writing = None
 
 
 @dataclass(slots=True)

@@ -15,8 +15,8 @@ to explain what Squid UI does when the count changes.
    contains a *scene* describing what to display and *bindings* that connect
    controls to Python handlers.
 3. **Draw and deliver.** The Discord renderer turns the scene into a message
-   payload. The runtime sends or edits the message and makes the new bindings
-   current when delivery succeeds.
+   payload. The adapter sends or edits messages, then applies the delivery
+   outcome and adopts the plan's bindings and presentation updates.
 
 When Discord reports an **Add** press, the runtime uses the current binding
 to call the handler. Updating state read by `render()` makes the screen stale,
@@ -29,6 +29,17 @@ when the update is abandoned. The candidate holds the render's subscriptions
 and revision, so changes during delivery stay pending. Commit returns lifecycle
 hook errors so the adapter can activate the delivered controls before reporting
 them. Use `render_component_tree()` to inspect a tree outside the delivery cycle.
+
+## Which controls are live?
+
+The adopted plan holds the current bindings and the component tree they came
+from. Discord publication also records the last confirmed view and control IDs
+for each message. An identical redraw can adopt new bindings while keeping the
+same IDs. In a spread, a message that missed a required edit keeps its previous
+view and needs repair, while other messages can already show the adopted plan.
+
+A press is checked against the message it came from. For exclusive actions, a
+press on a message that needs repair refreshes it before the reader tries again.
 
 ## Share state between components { #reusable-reactive-models }
 

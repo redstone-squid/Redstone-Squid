@@ -252,7 +252,8 @@ async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_messa
     panel.title = "Updated"
     panel.count = 7
 
-    await root.refresh()
+    interaction = press_from(delivery, 1)
+    await root.refresh(interaction)
 
     primary, continuation = root._candidates.messages
     assert primary.needs_repair
@@ -261,11 +262,48 @@ async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_messa
     assert primary.generation == before.generation
     assert not continuation.needs_repair
     assert continuation.generation != primary.generation
-    assert delivery.texts(1) == ["count: 7"]
+    assert payload_texts(interaction.response.edit_message.records[0].kwargs["view"]) == ["count: 7"]
 
     await root.dispatch("inc", press_from(delivery, 1), generation=continuation.generation)
     assert panel.count == 8
     assert root._candidates.messages[0].needs_repair
+
+
+async def test_an_interrupted_spread_can_repair_a_message_already_written(monkeypatch: pytest.MonkeyPatch) -> None:
+    delivery = Delivery()
+    root, panel = await mounted(delivery)
+    adopted = root.plan
+    before = root._candidates.messages[1]
+    continuation = root._continuations.slots[0]
+    delivery_type = type(continuation)
+    write = delivery_type.write
+
+    async def interrupted(self: Any, *args: Any, **kwargs: Any) -> Any:
+        if self is continuation:
+            raise RuntimeError("interrupted continuation write")
+        return await write(self, *args, **kwargs)
+
+    panel.title = "Updated"
+    panel.count = 7
+    with monkeypatch.context() as patch:
+        patch.setattr(delivery_type, "write", interrupted)
+        with pytest.raises(RuntimeError, match="interrupted continuation write"):
+            await root.refresh()
+
+    primary, later = root._candidates.messages
+    assert root.plan is adopted
+    assert primary.needs_repair and later.needs_repair
+    assert primary.view is not None and not primary.view.is_finished()
+    assert later.view is before.view
+    assert delivery.texts(0) == ["Updated", "Note 0"]
+
+    press = press_from(delivery, 0)
+    await root.dispatch("rename", press, generation=primary.generation)
+
+    assert panel.title == "Updated"
+    assert root.plan is not adopted
+    assert not root._candidates.stale
+    assert delivery.texts(1) == ["count: 7"]
 
 
 async def test_a_press_renews_the_credentials_that_delete_its_message() -> None:
