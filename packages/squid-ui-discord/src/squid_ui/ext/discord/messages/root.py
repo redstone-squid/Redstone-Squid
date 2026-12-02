@@ -882,8 +882,8 @@ class MessageRoot[
                         ),
                         max_messages=self.max_messages,
                         retained=self._candidates.anchors,
-                        cache=self.runtime.plan_cache,
-                        snapshot=self.runtime.planning_snapshot,
+                        cache=self.runtime.partition_hint_cache,
+                        snapshot=self.runtime.exact_plan_cache,
                     )
                     result, *rest = spread.messages
                     later, anchors = tuple(rest), spread.anchors
@@ -905,8 +905,8 @@ class MessageRoot[
                         strict=self.strict,
                         nav=self.nav,
                         session=self.presentation,
-                        cache=self.runtime.plan_cache,
-                        snapshot=self.runtime.planning_snapshot,
+                        cache=self.runtime.partition_hint_cache,
+                        snapshot=self.runtime.exact_plan_cache,
                     )
             except (UnsolvableLayoutError, LayoutSearchExhaustedError) as error:
                 error.context["screen"] = f"{type(self.component).__module__}.{type(self.component).__qualname__}"
@@ -1118,8 +1118,8 @@ class MessageRoot[
             strict=self.strict,
             nav=lambda state: (),
             session=self.presentation,
-            cache=self.runtime.plan_cache,
-            snapshot=self.runtime.planning_snapshot,
+            cache=self.runtime.partition_hint_cache,
+            snapshot=self.runtime.exact_plan_cache,
             profile=profile,
         )
         view = rendered.payload.view

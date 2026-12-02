@@ -17,7 +17,7 @@ from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.extensions import ExtensionKind
 from squid_ui.overflow import Never
-from squid_ui.planning import AtomicContract, PlanningSnapshot, plan
+from squid_ui.planning import AtomicContract, ExactPlanCache, plan
 from squid_ui.planning.adapter import AdapterProfile, PreparedExtension
 from squid_ui.planning.composition import Placement, PlanningContext, ResourceIdentity, SharedUse
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
@@ -156,7 +156,7 @@ def test_exact_snapshot_rechecks_an_opaque_factory_with_changed_external_state()
     node = replace(badge(label), factory=lambda: label)
     target = components_v2_target(ADAPTER)
     session = PresentationState()
-    snapshot = PlanningSnapshot[discord_scene.ComponentsV2]()
+    snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
     first = plan(node, target=target, session=session, snapshot=snapshot)
     session.apply_updates(first.session_updates)
     snapshot.commit(first, session)

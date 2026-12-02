@@ -13,7 +13,6 @@ from squid_ui.authoring.semantic import Group
 from squid_ui.content.assets import Asset
 from squid_ui.errors import LayoutError, LayoutInvariantError, LayoutSearchExhaustedError
 from squid_ui.planning.allocation_policy import SearchCompletion, SearchDiagnostics
-from squid_ui.planning.cache import PlanCache
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateViolation,
@@ -37,8 +36,10 @@ from squid_ui.planning.composition_search import (
 from squid_ui.planning.composition_state import RetainedComposition
 from squid_ui.planning.contextual import ContextualResolution
 from squid_ui.planning.dialect import TargetComposition
+from squid_ui.planning.exact_plan_cache import ExactPlanCache
 from squid_ui.planning.identity import has_contextual, requires_live_preparation, stable_fingerprint
 from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions, PlanRequest
 from squid_ui.planning.result import (
     PlanEvent,
@@ -49,7 +50,6 @@ from squid_ui.planning.result import (
     prepare_bindings,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
-from squid_ui.planning.snapshot import PlanningSnapshot
 
 _logger = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
     rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
     selections: Mapping[OccurrenceId, str],
     options: CompositionOptions | None = None,
-    cache: PlanCache | None = None,
+    cache: PartitionHintCache | None = None,
 ) -> PlanResult[BodyT]:
     resolved = ResolvedComposition.for_options(request, options)
     if has_contextual(rendered):
@@ -180,7 +180,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
     rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
     selections: Mapping[OccurrenceId, str],
     options: CompositionOptions | None,
-    cache: PlanCache | None,
+    cache: PartitionHintCache | None,
     *,
     resolved: ResolvedComposition,
     work: WorkBudget,
@@ -425,13 +425,13 @@ class RuleComposition[RenderTargetT, BodyT: scene.Body, PayloadT, ResourceT, Pre
         rendered: DocumentLike[RenderTargetT],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         options: CompositionOptions,
-        cache: PlanCache | None = None,
+        cache: PartitionHintCache | None = None,
     ) -> PlanResult[BodyT]:
         return _plan(rendered, request, self.rules, options.selections, options, cache)
 
 
 @dataclass(frozen=True, slots=True)
-class CompositionPlan[RenderTargetT, AdapterT, BodyT: scene.Body]:
+class PreparedCompositionRequest[RenderTargetT, AdapterT, BodyT: scene.Body]:
     """Prepared input and options for built-in fixed or automatic composition.
 
     Automatic composition prepares authoring input before search. A default call
@@ -448,7 +448,7 @@ class CompositionPlan[RenderTargetT, AdapterT, BodyT: scene.Body]:
         rendered: DocumentLike[RenderTargetT],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         options: CompositionOptions | None,
-    ) -> CompositionPlan[RenderTargetT, AdapterT, BodyT]:
+    ) -> PreparedCompositionRequest[RenderTargetT, AdapterT, BodyT]:
         document = as_document(rendered)
         if options is None or options.automatic:
             prepared = prepare_composition(document, request)
@@ -480,8 +480,8 @@ class CompositionPlan[RenderTargetT, AdapterT, BodyT: scene.Body]:
         self,
         rendered: DocumentLike[RenderTargetT],
         *,
-        cache: PlanCache | None = None,
-        snapshot: PlanningSnapshot[BodyT] | None = None,
+        cache: PartitionHintCache | None = None,
+        snapshot: ExactPlanCache[BodyT] | None = None,
     ) -> PlanResult[BodyT]:
         request, options, document = self.request, self.options, self.document
         # Route and extension factories can change output behind stable identity.
@@ -515,8 +515,8 @@ def plan_composition[RenderTargetT, AdapterT, BodyT: scene.Body](
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     options: CompositionOptions | None,
     *,
-    cache: PlanCache | None = None,
-    snapshot: PlanningSnapshot[BodyT] | None = None,
+    cache: PartitionHintCache | None = None,
+    snapshot: ExactPlanCache[BodyT] | None = None,
 ) -> PlanResult[BodyT]:
     """Resolve planning policy, then reuse or execute the target's bound rules."""
     if snapshot is not None:
@@ -525,4 +525,6 @@ def plan_composition[RenderTargetT, AdapterT, BodyT: scene.Body](
         exact = snapshot.replay(rendered, request.exact_key(), request.presentation)
         if exact is not None:
             return exact
-    return CompositionPlan.prepare(rendered, request, options).execute(rendered, cache=cache, snapshot=snapshot)
+    return PreparedCompositionRequest.prepare(rendered, request, options).execute(
+        rendered, cache=cache, snapshot=snapshot
+    )

@@ -36,7 +36,7 @@ from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.overflow import PageEvent
-from squid_ui.planning import PlanCache, PlanningSnapshot, plan
+from squid_ui.planning import ExactPlanCache, PartitionHintCache, plan
 from squid_ui.planning.interaction_handlers import SelectDestination
 from squid_ui.planning.pagination.navigation import TurnPage
 from squid_ui.planning.result import PlanReuse
@@ -62,7 +62,7 @@ async def _submitted_second(_event) -> None: ...
 
 
 def test_palette_is_part_of_plan_cache_identity() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     document = Section(Heading("Brand"), (Paragraph("brand"),))
 
     first = plan(document, target=DISCORD_V2_DPY27, palette=Palette(brand=0x111111), cache=cache)
@@ -83,7 +83,7 @@ def test_palette_is_part_of_plan_cache_identity() -> None:
 
 
 def test_plan_cache_separates_targets_with_different_capabilities() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     document = Variants(
         (
             Variant((Text("rich"),), requires=frozenset({HtmlAdapterCapability.RENDER_HTML})),
@@ -106,7 +106,7 @@ def test_plan_cache_separates_targets_with_different_capabilities() -> None:
 
 
 def test_cache_hit_reuses_structure_and_rebinds_current_handler() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     session = PresentationState()
     first = plan(
         ActionControls((ActionControl("run", "Run", _first),), key="tools"),
@@ -128,7 +128,7 @@ def test_cache_hit_reuses_structure_and_rebinds_current_handler() -> None:
 
 
 def test_partition_hint_recertifies_the_selected_controls(monkeypatch) -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
 
     def document(handler):
         return (
@@ -154,7 +154,7 @@ def test_partition_hint_recertifies_the_selected_controls(monkeypatch) -> None:
 
 
 def test_partition_hint_rebinds_the_current_form_handler(monkeypatch) -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     spec = FormSpec("Edit", (TextField(key="name", label="Name"),))
     first = plan(
         form("Edit", spec, key="edit", on_submit=_submitted_first),
@@ -173,7 +173,7 @@ def test_partition_hint_rebinds_the_current_form_handler(monkeypatch) -> None:
 
 
 def test_structural_program_rebinds_managed_controls_to_the_current_session(monkeypatch) -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     document = Navigation("pick", tuple(NavOption(key, key.upper()) for key in "abcdef"))
     first_session = PresentationState()
     current_session = PresentationState()
@@ -187,7 +187,7 @@ def test_structural_program_rebinds_managed_controls_to_the_current_session(monk
 
 
 def test_cache_hit_reuses_variant_positions_and_rebinds_the_selected_rung() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
 
     def document(handler):
         button = Button("Run", handler, "run")
@@ -219,7 +219,7 @@ def test_cache_hit_reuses_variant_positions_and_rebinds_the_selected_rung() -> N
 
 def test_cached_fallback_hint_recertifies_the_current_callback() -> None:
     """Shared hints reuse layout choices without retaining a previous render's callbacks."""
-    cache = PlanCache()
+    cache = PartitionHintCache()
 
     def document(handler):
         return (
@@ -245,7 +245,7 @@ def _never_measured(*_args, **_kwargs):
 
 
 def test_plan_cache_evicts_the_least_recently_used_entry() -> None:
-    cache = PlanCache(capacity=2)
+    cache = PartitionHintCache(capacity=2)
     cache.remember_partitions("first", {})
     cache.remember_partitions("second", {})
     assert cache.partition_hint("first") == {}
@@ -255,7 +255,7 @@ def test_plan_cache_evicts_the_least_recently_used_entry() -> None:
 
 
 def test_shared_pagination_sends_controlled_page_turns_to_the_current_render(monkeypatch) -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
 
     async def first(event: PageEvent) -> None: ...
 
@@ -274,7 +274,7 @@ def test_shared_pagination_sends_controlled_page_turns_to_the_current_render(mon
 
 
 def test_shared_pagination_binds_custom_pager_controls(monkeypatch) -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
 
     def nav(context):
         return (
@@ -299,7 +299,7 @@ def test_shared_pagination_stages_equivalent_cursors_with_or_without_a_cache() -
     document = Code("x" * 9000, overflow=Paginate(key="traceback"))
     miss = plan(document, target=DISCORD_V2_DPY27, session=PresentationState())
 
-    cache = PlanCache()
+    cache = PartitionHintCache()
     plan(document, target=DISCORD_V2_DPY27, session=PresentationState(), cache=cache)
     hit = plan(document, target=DISCORD_V2_DPY27, session=PresentationState(), cache=cache)
 
@@ -314,12 +314,12 @@ def test_shared_pagination_stages_equivalent_cursors_with_or_without_a_cache() -
 def test_exact_memo_skips_cache_key_lowering_and_binding_collection(monkeypatch) -> None:
     document = ActionControls((ActionControl("run", "Run", _first),), key="tools")
     session = PresentationState()
-    snapshot = PlanningSnapshot()
-    first = plan(document, target=DISCORD_V2_DPY27, session=session, cache=PlanCache(), snapshot=snapshot)
+    snapshot = ExactPlanCache()
+    first = plan(document, target=DISCORD_V2_DPY27, session=session, cache=PartitionHintCache(), snapshot=snapshot)
 
     monkeypatch.setattr("squid_ui.planning.composition_planner.RuleComposition.plan", _never_measured)
     monkeypatch.setattr("squid_ui.planning.planner.prepare_bindings", _never_measured)
-    exact = plan(document, target=DISCORD_V2_DPY27, session=session, cache=PlanCache(), snapshot=snapshot)
+    exact = plan(document, target=DISCORD_V2_DPY27, session=session, cache=PartitionHintCache(), snapshot=snapshot)
 
     assert exact.scene is first.scene
     assert exact.bindings is first.bindings
@@ -330,7 +330,7 @@ def test_text_growth_is_recertified_against_the_current_capacity(monkeypatch) ->
     cases = []
     for make_document in (Text, Paragraph):
         expected = plan(make_document("x" * 2500), target=DISCORD_V2_DPY27)
-        cache = PlanCache()
+        cache = PartitionHintCache()
         plan(make_document("x" * 2000), target=DISCORD_V2_DPY27, cache=cache)
         cases.append((make_document, expected, cache))
 
@@ -344,7 +344,7 @@ def test_text_growth_is_recertified_against_the_current_capacity(monkeypatch) ->
 
 def test_classic_text_growth_is_recertified_against_the_current_capacity(monkeypatch) -> None:
     expected = plan(Text("x" * 2500), target=DISCORD_V1_DPY27)
-    cache = PlanCache()
+    cache = PartitionHintCache()
     plan(Text("x" * 2000), target=DISCORD_V1_DPY27, cache=cache)
 
     incremental = plan(Text("x" * 2500), target=DISCORD_V1_DPY27, cache=cache)
@@ -355,7 +355,7 @@ def test_classic_text_growth_is_recertified_against_the_current_capacity(monkeyp
 
 
 def test_text_growth_searches_when_it_crosses_headroom(monkeypatch) -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     plan(Text("x" * 2000), target=DISCORD_V2_DPY27, cache=cache)
     result = plan(Text("x" * 4500), target=DISCORD_V2_DPY27, cache=cache)
 
@@ -365,7 +365,7 @@ def test_text_growth_searches_when_it_crosses_headroom(monkeypatch) -> None:
 
 
 def test_plan_cache_separates_locales() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     document = Paragraph(tr(t"test-hello = Hello"))
     english = Localization("en")
     translated = Localization("fr", ("test-hello = Bonjour",))
@@ -387,7 +387,7 @@ def test_plan_cache_separates_locales() -> None:
     ],
 )
 def test_plan_cache_distinguishes_unresolved_text(first_text: DeferredText, second_text: DeferredText) -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     plan(Paragraph(first_text), target=DISCORD_V2_DPY27, cache=cache)
     changed = plan(Paragraph(second_text), target=DISCORD_V2_DPY27, cache=cache)
     fresh = plan(Paragraph(second_text), target=DISCORD_V2_DPY27)
@@ -401,7 +401,7 @@ def test_plan_cache_reuses_equal_translations_and_invalidates_changed_bindings()
         greeting = tr(t"Hello {name}", key="greeting")
         return Paragraph(DeferredText(t"Notice: {greeting}"))
 
-    cache = PlanCache()
+    cache = PartitionHintCache()
     localization = Localization("fr", ("greeting = Bonjour { $name }",))
     first = plan(document("Ann"), target=DISCORD_V2_DPY27, localization=localization, cache=cache)
     same = plan(document("Ann"), target=DISCORD_V2_DPY27, localization=localization, cache=cache)
@@ -424,10 +424,10 @@ def test_realistic_queue_plan_and_draw_meets_latency_budget() -> None:
     cold = []
     for _ in range(15):
         started = perf_counter()
-        render_message(document, cache=PlanCache())
+        render_message(document, cache=PartitionHintCache())
         cold.append(perf_counter() - started)
 
-    cache = PlanCache()
+    cache = PartitionHintCache()
     session = PresentationState()
     first = render_message(document, cache=cache, session=session)
     session.apply_updates(first.plan.session_updates)
@@ -448,7 +448,7 @@ def _p95(samples: list[float]) -> float:
 
 
 def test_custom_role_overrides_and_markers_invalidate_cached_plans() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     role = Role("build.pending", Tone.WARNING, marker="⏳ ")
     document = Section(Heading("Build"), (Paragraph("pending"),), accent=role)
     first = plan(document, target=DISCORD_V2_DPY27, palette=Palette(roles={role.name: 0x111111}), cache=cache)

@@ -30,11 +30,11 @@ from squid_ui import scene
 from squid_ui.authoring.document import Document, DocumentLike, as_document
 from squid_ui.authoring.semantic import ComponentPlacement, KeepWithNext, LayoutNode, List, Stack
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
-from squid_ui.planning.cache import PlanCache
+from squid_ui.planning.exact_plan_cache import ExactPlanCache
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult
-from squid_ui.planning.snapshot import PlanningSnapshot
 from squid_ui.presentation_state import ActivePagers, RegionLayoutState, RegionLayoutUpdate, RetainedCompositionUpdate
 from squid_ui.target_types import RenderTarget
 
@@ -122,7 +122,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         self,
         document: Document[RenderTargetT, Any],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-        cache: PlanCache | None,
+        cache: PartitionHintCache | None,
     ) -> None:
         self.document = document
         self.request = request
@@ -353,8 +353,8 @@ def plan_spread[RenderTargetT: RenderTarget, AdapterT, BodyT: scene.Body](
     *,
     max_messages: int,
     retained: Sequence[str | None] = (),
-    cache: PlanCache | None = None,
-    snapshot: PlanningSnapshot[BodyT] | None = None,
+    cache: PartitionHintCache | None = None,
+    snapshot: ExactPlanCache[BodyT] | None = None,
 ) -> MessageSpread[BodyT]:
     """Plan a document as one message, or as up to `max_messages` when one cannot hold it.
 

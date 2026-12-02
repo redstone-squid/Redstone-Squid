@@ -9,13 +9,13 @@ from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
-from squid_ui.planning.cache import PlanCache
 from squid_ui.planning.composition_planner import plan_composition
+from squid_ui.planning.exact_plan_cache import ExactPlanCache
 from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions, CompositionPlanner, PlanRequest
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.result import PlanResult, prepare_bindings
-from squid_ui.planning.snapshot import PlanningSnapshot
 from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
 
@@ -32,8 +32,8 @@ def plan[RenderTargetT, AdapterT, BodyT: scene.Body](
     positions: Mapping[str, PagePosition] | None = None,
     nav: PlannedNav | None = None,
     session: PresentationState | None = None,
-    cache: PlanCache | None = None,
-    snapshot: PlanningSnapshot[BodyT] | None = None,
+    cache: PartitionHintCache | None = None,
+    snapshot: ExactPlanCache[BodyT] | None = None,
     composition: CompositionOptions | CompositionPlanner[RenderTargetT, BodyT] | None = None,
     search_budget: int = DEFAULT_SEARCH_BUDGET,
     inspect_layout: bool = False,
@@ -81,8 +81,8 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
     rendered: DocumentLike[RenderTargetT],
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     *,
-    cache: PlanCache | None = None,
-    snapshot: PlanningSnapshot[BodyT] | None = None,
+    cache: PartitionHintCache | None = None,
+    snapshot: ExactPlanCache[BodyT] | None = None,
 ) -> PlanResult[BodyT]:
     """Compile an existing request and select callbacks for the adapter's frontend."""
     if request.composition is None or isinstance(request.composition, CompositionOptions):

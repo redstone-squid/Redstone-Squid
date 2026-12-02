@@ -168,7 +168,7 @@ async def test_invalid_form_keeps_context_and_retry_authority() -> None:
 
 
 async def test_cached_generated_handlers_select_current_native_callbacks() -> None:
-    cache = sl.planning.PlanCache()
+    cache = sl.planning.PartitionHintCache()
     seen: list[str] = []
 
     async def first(event: sd.ChoiceEvent) -> None:

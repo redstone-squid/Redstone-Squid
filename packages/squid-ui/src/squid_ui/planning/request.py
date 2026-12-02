@@ -64,7 +64,7 @@ class CompositionPlanner[RenderTargetT, BodyT: scene.Body](Protocol):
 
 
 class Identity:
-    """Identity comparison that also keeps its value alive while a planning snapshot does."""
+    """Keep an exact plan cache key's value alive and compare it by identity."""
 
     __slots__ = ("value",)
 
@@ -165,7 +165,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     def exact_key(self) -> tuple[object, ...]:
         """Include binding-bearing configuration and a copy of transient positions.
 
-        Source identity and presentation revision are checked by PlanningSnapshot.
+        Source identity and presentation revision are checked by ExactPlanCache.
         Navigation factories can expose a changing integer version.
         """
         return (

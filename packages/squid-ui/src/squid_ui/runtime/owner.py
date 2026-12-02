@@ -14,8 +14,8 @@ from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.planning.cache import PlanCache
-from squid_ui.planning.snapshot import PlanningSnapshot
+from squid_ui.planning.exact_plan_cache import ExactPlanCache
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.presentation_state import PresentationState, RevealsConsumed
 from squid_ui.runtime.definition import AnyComponent, Component
 from squid_ui.runtime.expansion import render_component_tree
@@ -115,7 +115,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         on_invalidate: Callable[[], None] | None = None,
         on_reactive_invalidate: Callable[[DependencyAddress], None] | None = None,
         context: Mapping[ContextKey[Any], object] | None = None,
-        plan_cache: PlanCache | None = None,
+        partition_hint_cache: PartitionHintCache | None = None,
         execution_host: UIExecutionHost | None = None,
         on_service_error: ServiceFailure | None = None,
     ) -> None:
@@ -133,8 +133,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self.subscriptions = Subscriptions(self._reactive_changed)
         self._context = dict(context or {})
         self._context_view = MappingProxyType(self._context)
-        self.plan_cache = plan_cache if plan_cache is not None else PlanCache(32)
-        self.planning_snapshot = PlanningSnapshot()
+        self.partition_hint_cache = partition_hint_cache if partition_hint_cache is not None else PartitionHintCache(32)
+        self.exact_plan_cache = ExactPlanCache()
         self._visible: dict[str, AnyComponent] = {}
         self._visible_view = MappingProxyType(self._visible)
         self._components: dict[str, AnyComponent] = {}
@@ -583,7 +583,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._cached_tree = None
         self._committed_tree = None
         self.queries.publish(())
-        self.planning_snapshot.clear()
+        self.exact_plan_cache.clear()
         self.presentation.retained_composition = None
         self.root._runtime = None
         errors = self._take_hook_errors()

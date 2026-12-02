@@ -9,9 +9,9 @@ from squid_ui.planning.resources import TargetLimits
 
 if TYPE_CHECKING:
     from squid_ui.authoring.document import DocumentLike
-    from squid_ui.planning.cache import PlanCache
     from squid_ui.planning.composition_input import InputPreparation
     from squid_ui.planning.pagination.navigation import PlannedNav
+    from squid_ui.planning.partition_hints import PartitionHintCache
     from squid_ui.planning.request import CompositionOptions, PlanRequest
     from squid_ui.planning.result import PlanResult
     from squid_ui.target_types import Renderable
@@ -42,7 +42,7 @@ class TargetComposition[RenderTargetT, BodyT: scene.Body](Protocol):
         rendered: DocumentLike[RenderTargetT],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         options: CompositionOptions,
-        cache: PlanCache | None = None,
+        cache: PartitionHintCache | None = None,
     ) -> PlanResult[BodyT]: ...
 
 

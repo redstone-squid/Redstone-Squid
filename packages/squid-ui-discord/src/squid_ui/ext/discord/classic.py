@@ -70,11 +70,11 @@ from squid_ui.ext.discord.target_types import ClassicTarget, DiscordPy27Adapter,
 from squid_ui.overflow import Never, Overflow
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
-from squid_ui.planning.cache import PlanCache
+from squid_ui.planning.exact_plan_cache import ExactPlanCache
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOptions
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.result import PlanReport, PlanResult
-from squid_ui.planning.snapshot import PlanningSnapshot
 from squid_ui.planning.target import Target
 from squid_ui.profiling import OperationRecorder
 from squid_ui.runtime.definition import Component
@@ -152,8 +152,8 @@ def render_message[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     wire: Wire | None = None,
     renderer: ClassicRenderer | None = None,
     target: Target[ClassicLimits, scene.ClassicMessage, ClassicTarget, ProfileT] = DISCORD_V1_DPY27,
-    cache: PlanCache | None = None,
-    snapshot: PlanningSnapshot[scene.ClassicMessage] | None = None,
+    cache: PartitionHintCache | None = None,
+    snapshot: ExactPlanCache[scene.ClassicMessage] | None = None,
     profile: OperationRecorder | None = None,
     **options: Unpack[PlanOptions],
 ) -> RenderedMessage[discord.ui.View | None, scene.ClassicMessage]:

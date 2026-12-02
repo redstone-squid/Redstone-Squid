@@ -10,7 +10,7 @@ from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.cache import PlanCache
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.presentation_state import PresentationState
 
 
@@ -41,7 +41,7 @@ def main() -> None:
             else target
         )
         options = CompositionOptions(automatic=True, partitions=partitions, work_limit=200_000)
-        cache = PlanCache()
+        cache = PartitionHintCache()
         start = perf_counter()
         cold = plan(document, target=effective, composition=options, cache=cache, nav=default_nav)
         cold_ms = (perf_counter() - start) * 1000

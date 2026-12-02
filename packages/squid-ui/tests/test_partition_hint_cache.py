@@ -4,18 +4,18 @@ from collections.abc import Callable
 
 import pytest
 
-from squid_ui.planning.cache import PlanCache
 from squid_ui.planning.composition import OccurrenceId
+from squid_ui.planning.partition_hints import PartitionHintCache
 
 
 @pytest.fixture
-def cache() -> PlanCache:
-    return PlanCache(capacity=2)
+def cache() -> PartitionHintCache:
+    return PartitionHintCache(capacity=2)
 
 
 @pytest.fixture
 def store(
-    cache: PlanCache,
+    cache: PartitionHintCache,
 ) -> tuple[Callable[[str], None], Callable[[str], bool]]:
     return lambda key: cache.remember_partitions(key, {}), lambda key: cache.partition_hint(key) is not None
 
@@ -50,7 +50,7 @@ def test_misses_leave_eviction_order_unchanged(store: tuple[Callable[[str], None
 
 @pytest.mark.parametrize("capacity", [0, 1, 3])
 def test_capacity_changes_apply_on_the_next_write(
-    cache: PlanCache, store: tuple[Callable[[str], None], Callable[[str], bool]], capacity: int
+    cache: PartitionHintCache, store: tuple[Callable[[str], None], Callable[[str], bool]], capacity: int
 ) -> None:
     put, contains = store
     put("first")
@@ -64,7 +64,7 @@ def test_capacity_changes_apply_on_the_next_write(
     assert contains("third") is (capacity > 0)
 
 
-def test_length_counts_retained_partition_hints(cache: PlanCache) -> None:
+def test_length_counts_retained_partition_hints(cache: PartitionHintCache) -> None:
     cache.remember_partitions("first", {})
     cache.remember_partitions("second", {})
     assert len(cache) == 2
@@ -75,7 +75,7 @@ def test_length_counts_retained_partition_hints(cache: PlanCache) -> None:
     assert cache.partition_hint("third") == {}
 
 
-def test_partition_hints_are_copied_and_read_only(cache: PlanCache) -> None:
+def test_partition_hints_are_copied_and_read_only(cache: PartitionHintCache) -> None:
     region = OccurrenceId(("root", "region"))
     cuts = {region: (2, 4)}
     cache.remember_partitions("plan", cuts)
@@ -92,4 +92,4 @@ def test_partition_hints_are_copied_and_read_only(cache: PlanCache) -> None:
 @pytest.mark.parametrize("capacity", [0, -1])
 def test_initial_capacity_must_be_positive(capacity: int) -> None:
     with pytest.raises(ValueError, match="plan cache capacity must be positive"):
-        PlanCache(capacity)
+        PartitionHintCache(capacity)

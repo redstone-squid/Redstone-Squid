@@ -214,7 +214,7 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
         self.behind = False
         presentation = self._runtime.presentation
         presentation.apply_updates(candidate.session_updates)
-        self._runtime.planning_snapshot.commit(candidate.plan, presentation)
+        self._runtime.exact_plan_cache.commit(candidate.plan, presentation)
         plans = (candidate.plan, *(part.plan for part in candidate.planned_continuations))
         visible = (
             None

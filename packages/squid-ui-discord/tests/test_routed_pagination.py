@@ -18,7 +18,7 @@ from squid_ui.ext.discord.testing import interaction_harness, query
 from squid_ui.interactions.ownership import Uncontrolled
 from squid_ui.overflow import RoutedPage
 from squid_ui.pages import PagePosition
-from squid_ui.planning import PlanCache, PlanningSnapshot, Target, plan
+from squid_ui.planning import ExactPlanCache, PartitionHintCache, Target, plan
 from squid_ui.planning.pagination.navigation import page_jump_form
 from squid_ui.presentation_state import CursorUpdate, PresentationState
 from squid_ui.selectors import select as select_node
@@ -153,8 +153,8 @@ def test_routed_pages_ignore_session_positions_and_round_trip(target: Target, pa
 
 
 def test_route_factories_are_re_evaluated_with_a_shared_cache() -> None:
-    cache = PlanCache()
-    snapshot = PlanningSnapshot()
+    cache = PartitionHintCache()
+    snapshot = ExactPlanCache()
 
     def document(prefix: str) -> Lines:
         return Lines(

@@ -24,8 +24,8 @@ from squid_ui.planning import (
 )
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import OccurrenceId
+from squid_ui.planning.exact_plan_cache import ExactPlanCache
 from squid_ui.planning.resources import Axis, ResourceCost
-from squid_ui.planning.snapshot import PlanningSnapshot
 from squid_ui.presentation_state import PresentationState
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "joint.discord", ">=1"))
@@ -203,7 +203,7 @@ def test_shared_downloads_retain_the_delivery_asset(target: Any) -> None:
 def test_explicit_options_do_not_replay_an_implicit_plan() -> None:
     document = sl.region(sl.paragraph("Body"), key="r", title="R")
     session = PresentationState()
-    snapshot = PlanningSnapshot[discord_scene.ComponentsV2]()
+    snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
     implicit = sl.planning.plan(document, target=V2, session=session, snapshot=snapshot)
     with pytest.raises(CompositionSearchExhaustedError):
         sl.planning.plan(

@@ -37,7 +37,7 @@ from squid_ui.interactions.forms import (
     ZonedDateTimeField,
 )
 from squid_ui.pages import PagePosition
-from squid_ui.planning import PlanCache, PlanningSnapshot, ResourceCost
+from squid_ui.planning import ExactPlanCache, PartitionHintCache, ResourceCost
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.result import PlanResult
 from squid_ui.presentation_state import PresentationState
@@ -338,8 +338,8 @@ def test_html_searches_authored_fallbacks_only_under_an_explicit_budget() -> Non
 
 def test_html_plans_assets_and_rebuilds_ephemeral_bindings_on_cache_hits() -> None:
     asset = sl.document.Asset("report", "report.txt", "text/plain", sl.document.InlineAsset(b"report"))
-    cache = PlanCache()
-    snapshot = PlanningSnapshot()
+    cache = PartitionHintCache()
+    snapshot = ExactPlanCache()
     first = sl.planning.plan(
         sl.download(asset, label="Report", key="report"),
         target=squid_ui.ext.html.target(),
@@ -461,7 +461,7 @@ async def test_html_list_page_ownership_drives_navigation_without_cursor_writes(
 
 
 def test_html_routed_paging_rebuilds_route_ids_with_a_shared_cache() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     for prefix in ("old", "new"):
         result = sl.planning.plan(
             sl.paged(

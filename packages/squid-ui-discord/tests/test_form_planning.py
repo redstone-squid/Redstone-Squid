@@ -19,7 +19,7 @@ from squid_ui.ext.discord.target import DISCORD_V1_DPY27, DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
 from squid_ui.interactions.forms import ChoiceField, ChoiceOption, FormSpec, ScaleField, TextField
-from squid_ui.planning.cache import PlanCache
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.planner import plan
 from squid_ui.planning.target import AnyTarget
 
@@ -155,7 +155,7 @@ async def test_dynamic_form_uses_current_values_instead_of_a_declared_plan_with_
 
 
 def test_cached_message_replans_forms_when_defaults_change() -> None:
-    cache: PlanCache = PlanCache()
+    cache: PartitionHintCache = PartitionHintCache()
     spec = FormSpec("Name", (TextField(key="name", label="Name", default="Ada"),))
     first = plan(sl.form("Open", spec, key="open", on_submit=_submit), target=DISCORD_V2_DPY27, cache=cache)
     second = plan(

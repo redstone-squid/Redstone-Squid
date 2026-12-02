@@ -15,7 +15,7 @@ from squid_ui.ext.discord.primitives import Lines, Paginate, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordTarget
 from squid_ui.ext.discord.testing import commit_classic_render, commit_render, interaction_harness, query
 from squid_ui.interactions.forms import IntField
-from squid_ui.planning import PlanCache, plan
+from squid_ui.planning import PartitionHintCache, plan
 from squid_ui.planning.pagination.navigation import NavigationContext, NavigationState
 from squid_ui.selectors import select as select_node
 
@@ -220,7 +220,7 @@ def test_jump_is_omitted_without_an_addressable_range(page, pages, seekable: boo
 
 
 async def test_cached_jump_form_calls_the_current_page_owner() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     seen: list[tuple[str, int]] = []
 
     async def first(event: sl.PageEvent) -> None:

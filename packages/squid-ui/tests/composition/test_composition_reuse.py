@@ -15,9 +15,9 @@ from squid_ui.interactions.handlers import FrontendHandler, HandlerSet
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.cache import PlanCache
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.pagination.navigation import TurnPage
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.result import PlanReuse
 from squid_ui.presentation_state import PresentationState
 
@@ -31,7 +31,7 @@ def content() -> sl.semantic.Region:
 
 
 def test_partition_store_is_bounded_and_immutable() -> None:
-    cache = PlanCache(capacity=2)
+    cache = PartitionHintCache(capacity=2)
     cuts = {REGION: (2, 4)}
     cache.remember_partitions("a", cuts)
     cuts.clear()
@@ -48,7 +48,7 @@ def test_cross_owner_hint_rebuilds_callbacks() -> None:
     async def second(event: sl.PageEvent) -> None:
         pass
 
-    cache = PlanCache()
+    cache = PartitionHintCache()
     old = plan(
         replace(content(), page=Controlled(0, first)), target=V2, cache=cache, nav=default_nav, composition=OPTIONS
     )
@@ -68,7 +68,7 @@ def test_cross_owner_hint_rebuilds_callbacks() -> None:
 
 @pytest.mark.parametrize("cuts", [(1, 4), (5,), (4, 2), (0, 2, 4), ()])
 def test_stale_hints_cannot_override_fixed_partitions(cuts: tuple[int, ...]) -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     document = sl.Document((content(),))
     key = stable_fingerprint((document, replace(OPTIONS, pages={})))
     cache.remember_partitions(key, {REGION: cuts})
@@ -79,7 +79,7 @@ def test_stale_hints_cannot_override_fixed_partitions(cuts: tuple[int, ...]) -> 
 
 
 def test_changed_limits_recertify_hint_and_content_misses() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     plan(content(), target=V2, cache=cache, composition=OPTIONS, nav=default_nav)
     with pytest.raises(sl.planning.CompositionInfeasibleError):
         plan(
@@ -107,7 +107,7 @@ def test_retained_metrics_describe_this_call_and_keep_certificate() -> None:
 
 
 def test_hint_search_remains_bounded() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     options = replace(OPTIONS, work_limit=1)
     document = sl.Document((content(),))
     cache.remember_partitions(stable_fingerprint((document, options)), {REGION: (2, 4)})
@@ -122,7 +122,7 @@ def test_route_factory_external_state_is_fresh() -> None:
     def route(page: int) -> str:
         return f"{prefix}:{page}"
 
-    cache = PlanCache()
+    cache = PartitionHintCache()
     session = PresentationState()
     document = replace(content(), page=sl.RoutedPage(0, route))
     first = plan(document, target=V2, cache=cache, session=session, composition=OPTIONS, nav=default_nav)
@@ -136,7 +136,7 @@ def test_route_factory_external_state_is_fresh() -> None:
 
 
 def test_hint_preserves_complete_search_winner() -> None:
-    cache = PlanCache()
+    cache = PartitionHintCache()
     document = sl.Document((content(),))
     options = CompositionOptions(automatic=True)
     expected = plan(document, target=V2, composition=options)

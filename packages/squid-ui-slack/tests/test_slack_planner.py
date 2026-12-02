@@ -13,7 +13,7 @@ from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.target_types import SlackAdapter, SlackMessageTarget
 from squid_ui.interactions import ActionEvent, SubmitEvent, forms
-from squid_ui.planning import PlanCache, PlanningSnapshot, ResourceCost
+from squid_ui.planning import ExactPlanCache, PartitionHintCache, ResourceCost
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.planner import plan_request
@@ -258,8 +258,8 @@ def test_block_reservation_and_strict_degradation() -> None:
 def test_slack_planner_reuses_exact_and_structural_caches() -> None:
     document = sl.paragraph("Cached")
     session = PresentationState()
-    cache: PlanCache = PlanCache()
-    snapshot: PlanningSnapshot[slack_scene.SlackMessage] = PlanningSnapshot()
+    cache: PartitionHintCache = PartitionHintCache()
+    snapshot: ExactPlanCache[slack_scene.SlackMessage] = ExactPlanCache()
 
     first = sl.planning.plan(document, target=MESSAGE, session=session, cache=cache, snapshot=snapshot)
     exact = sl.planning.plan(document, target=MESSAGE, session=session, cache=cache, snapshot=snapshot)
@@ -321,7 +321,7 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
         pass
 
     asset = sl.document.Asset("report", "report.txt", "text/plain", sl.document.InlineAsset(b"report"))
-    cache = PlanCache()
+    cache = PartitionHintCache()
     request = PlanRequest(target=MESSAGE)
     first = plan_request(
         sl.Document[SlackMessageTarget](

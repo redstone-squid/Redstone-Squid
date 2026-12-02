@@ -19,13 +19,13 @@ class _Generation[BodyT: scene.Body]:
 
 
 @dataclass(frozen=True, slots=True)
-class SnapshotStats:
+class ExactPlanCacheStats:
     hits: int
     misses: int
     last_miss: str | None
 
 
-class PlanningSnapshot[BodyT: scene.Body = Any]:
+class ExactPlanCache[BodyT: scene.Body = Any]:
     """Coordinate exact reuse without confusing computed output with delivered output.
 
     A failed delivery may reuse the candidate computation, but only commit advances
@@ -80,8 +80,8 @@ class PlanningSnapshot[BodyT: scene.Body = Any]:
             self._committed = None
         self._pending = None
 
-    def statistics(self) -> SnapshotStats:
-        return SnapshotStats(self._hits, self._misses, self._last_miss)
+    def statistics(self) -> ExactPlanCacheStats:
+        return ExactPlanCacheStats(self._hits, self._misses, self._last_miss)
 
     def clear(self) -> None:
         self._pending = self._committed = None

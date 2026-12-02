@@ -19,7 +19,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.target_types import SlackAdapter
-from squid_ui.planning import CompositionOptions, CompositionRejectedError, PlanCache, PlanningSnapshot
+from squid_ui.planning import CompositionOptions, CompositionRejectedError, ExactPlanCache, PartitionHintCache
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CapacityExceeded, OccurrenceId
 from squid_ui.planning.resources import Axis, ResourceCost
@@ -98,7 +98,7 @@ def test_opt_in_does_not_replay_a_cached_callback_or_publish_session_state() -> 
     async def second(event: sl.PressEvent[object]) -> None:
         pytest.fail("planning invoked second handler")
 
-    cache, snapshot = PlanCache(), PlanningSnapshot[html_scene.HtmlBody]()
+    cache, snapshot = PartitionHintCache(), ExactPlanCache[html_scene.HtmlBody]()
     session = PresentationState()
     for handler in (first, second):
         result = sl.planning.plan(
@@ -129,7 +129,7 @@ def test_fixed_composition_uses_options_work_limit() -> None:
 def test_automatic_memo_replays_only_the_same_composition_options() -> None:
     document = sl.paragraph("Body")
     session = PresentationState()
-    snapshot = PlanningSnapshot[discord_scene.ComponentsV2]()
+    snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
     options = CompositionOptions(automatic=True)
     first = sl.planning.plan(document, target=V2, composition=options, session=session, snapshot=snapshot)
     replay = sl.planning.plan(document, target=V2, composition=options, session=session, snapshot=snapshot)

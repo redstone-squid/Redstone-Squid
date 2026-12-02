@@ -24,7 +24,7 @@ from squid_ui.ext.discord.target_types import (
     DiscordPyAdapter,
 )
 from squid_ui.ext.html import scene as html_scene
-from squid_ui.planning import AdapterProfile, PlanCache, PlanningSnapshot, Renderable, Target, plan
+from squid_ui.planning import AdapterProfile, ExactPlanCache, PartitionHintCache, Renderable, Target, plan
 from squid_ui.planning.result import PlanResult
 
 
@@ -83,8 +83,8 @@ assert_type(plan(Paragraph("portable"), target=v2()), PlanResult[discord_scene.C
 assert_type(plan(Paragraph("html"), target=html.target()), PlanResult[html_scene.HtmlBody])
 plan(Text("primitive"), target=html.target())  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]
 
-shared_cache = PlanCache()
-html_memo = PlanningSnapshot[html_scene.HtmlBody]()
+shared_cache = PartitionHintCache()
+html_memo = ExactPlanCache[html_scene.HtmlBody]()
 plan(Paragraph("html"), target=html.target(), cache=shared_cache, snapshot=html_memo)
 plan(Paragraph("discord"), target=v2(), cache=shared_cache)
 plan(Paragraph("discord"), target=v2(), snapshot=html_memo)  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]

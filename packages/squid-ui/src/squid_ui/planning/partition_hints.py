@@ -7,7 +7,7 @@ from types import MappingProxyType
 from squid_ui.planning.composition import OccurrenceId
 
 
-class PlanCache:
+class PartitionHintCache:
     """Retain bounded, callback-free partition hints for shared composition.
 
     A hint suggests page boundaries; the planner certifies them against current
@@ -16,7 +16,7 @@ class PlanCache:
 
     def __init__(self, capacity: int = 32) -> None:
         if capacity < 1:
-            message = "plan cache capacity must be positive"
+            message = "partition hint cache capacity must be positive"
             raise ValueError(message)
         self.capacity = capacity
         self._partitions: OrderedDict[str, Mapping[OccurrenceId, tuple[int, ...]]] = OrderedDict()

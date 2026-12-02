@@ -23,10 +23,10 @@ from squid_ui.ext.discord.rendering.v2 import V2Renderer, Wire
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter
 from squid_ui.palette import DEFAULT_PALETTE, Palette
-from squid_ui.planning.cache import PlanCache
+from squid_ui.planning.exact_plan_cache import ExactPlanCache
+from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOptions
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
-from squid_ui.planning.snapshot import PlanningSnapshot
 from squid_ui.planning.target import Target
 from squid_ui.profiling import OperationRecorder
 from squid_ui.runtime.definition import Component
@@ -41,8 +41,8 @@ def render_message[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     wire: Wire | None = None,
     renderer: V2Renderer | None = None,
     target: Target[V2Limits, scene.ComponentsV2, ComponentsV2Target, ProfileT] = DISCORD_V2_DPY27,
-    cache: PlanCache | None = None,
-    snapshot: PlanningSnapshot[scene.ComponentsV2] | None = None,
+    cache: PartitionHintCache | None = None,
+    snapshot: ExactPlanCache[scene.ComponentsV2] | None = None,
     profile: OperationRecorder | None = None,
     **options: Unpack[PlanOptions],
 ) -> RenderedMessage[discord.ui.LayoutView, scene.ComponentsV2]:
