@@ -36,6 +36,11 @@ class Version(Base):
     breaks_compatibility: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     @property
+    def number(self) -> tuple[int, int, int]:
+        """The release number, which orders releases of one edition."""
+        return self.major_version, self.minor_version, self.patch_number
+
+    @property
     def name(self) -> str:
         """The release as users write it, e.g. "Java 1.21.5"."""
         return f"{self.edition} {self.major_version}.{self.minor_version}.{self.patch_number}"

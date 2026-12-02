@@ -223,6 +223,13 @@ async def test_moving_a_server_alias_preserves_the_original_release_record(
     current = await smallest("up_to_date")
     assert current[1] == newer_id
     assert current[2] != original[2]
+    # Record pages offer a criterion's releases newest first, after all-time.
+    async with factory() as uow:
+        siblings = await uow.records.list_siblings(original[0])
+        assert [s.version_id for s in siblings if s.criterion is RecordCriterion.SMALLEST] == [None, newer_id]
+        (all_time,) = [s for s in siblings if s.criterion is RecordCriterion.SMALLEST and s.version_id is None]
+        siblings = await uow.records.list_siblings(all_time.record_id)
+        assert [s.version_id for s in siblings if s.criterion is RecordCriterion.SMALLEST] == [newer_id, older_id]
 
     async with sessions.begin() as session:
         worker = SearchProjectionWorker(session)

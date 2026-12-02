@@ -957,7 +957,10 @@ class PostgresRecordRepository:
         return _ledger_state(*row) if row is not None else None
 
     async def list_siblings(self, record_id: int) -> tuple[RecordSibling, ...]:
-        """Return the other records of the record's category, with their latest wording."""
+        """Return the other records of the record's category, with their latest wording.
+
+        All-time records come first, then releases from newest to oldest.
+        """
         record = aliased(Record)
         published = or_(Record.retired_at.is_not(None), exists().where(RecordResult.record_id == Record.id))
         rows = await self._session().execute(
@@ -969,6 +972,10 @@ class PostgresRecordRepository:
             .distinct(Record.criterion, Record.version_id, Record.id)
             .order_by(Record.criterion, Record.version_id, Record.id, RecordDefinition.id.desc())
         )
+        # Reversed, this puts all-time records first and then the newest releases.
+        ordered = sorted(
+            rows, key=lambda row: ((v := row[0].record.version) is None, v.number if v else (0, 0, 0)), reverse=True
+        )
         return tuple(
             RecordSibling(
                 record_id=definition.record_id,
@@ -979,7 +986,7 @@ class PostgresRecordRepository:
                 version_id=definition.version_id,
                 release=definition.record.version.name if definition.record.version else None,
             )
-            for definition, retired_at, published in rows
+            for definition, retired_at, published in ordered
         )
 
     async def stored_record(self, record_id: int) -> StoredRecord | None:
