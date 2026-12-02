@@ -85,8 +85,11 @@ def test_mount_failure_leaves_the_delivered_candidate_committed() -> None:
     model = Model()
     runtime = ComponentRuntime(Broken(model))
     candidate = runtime.stage(runtime.render())
-    with pytest.raises(ExceptionGroup, match="lifecycle hooks failed"):
-        candidate.commit()
+    errors = candidate.commit()
+    assert errors is not None
+    (error,) = errors.exceptions
+    assert isinstance(error, ValueError)
+    assert str(error) == "mount failed"
     assert candidate.settled
     assert CellAddress(model, "value") in runtime.subscriptions.committed
     with pytest.raises(LayoutInvariantError, match="already settled"):

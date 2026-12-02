@@ -1212,9 +1212,11 @@ class MessageRoot[
             return await self._write(presentation, keep_attachments=True, through=through)
 
     def _commit(self, candidate: _Candidate[RenderTargetT]) -> None:
-        self._candidates.commit(candidate)
+        errors = self._candidates.commit(candidate)
         if not self.runtime.dirty:
             self._unscheduled_change = None
+        if errors is not None:
+            raise errors
 
     def _rollback(self, candidate: _Candidate[RenderTargetT]) -> None:
         self._candidates.discard(candidate)

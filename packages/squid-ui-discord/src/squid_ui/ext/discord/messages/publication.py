@@ -142,21 +142,19 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
         if self.pending is candidate:
             self.pending = None
 
-    def _commit_application(self, candidate: _ApplicationCandidate[RenderTargetT]) -> None:
+    def _commit_application(self, candidate: _ApplicationCandidate[RenderTargetT]) -> ExceptionGroup[Exception] | None:
         self._settle(candidate, "commit")
         self.behind = False
         presentation = self._runtime.presentation
         presentation.apply_updates(candidate.session_updates)
         self._runtime.planning_snapshot.commit(candidate.plan, presentation)
-        # Component hooks can invalidate or raise after reconciling the delivered tree.
-        # Settlement precedes them so cleanup never rolls back that committed work.
         plans = (candidate.plan, *(part.plan for part in candidate.planned_continuations))
         visible = (
             None
             if any(plan.visible_components is None for plan in plans)
             else {"$"}.union(*(plan.visible_components or frozenset() for plan in plans))
         )
-        candidate.render.commit(visible=visible, document=candidate.plan.query_document)
+        errors = candidate.render.commit(visible=visible, document=candidate.plan.query_document)
         self.handlers = candidate.handlers
         self.form_bindings = candidate.form_bindings
         self.plan = candidate.plan
@@ -164,15 +162,16 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
         self.planned_environment = self._environment()
         self.anchors = candidate.anchors
         self.dirty = self._runtime.dirty
+        return errors
 
-    def commit(self, candidate: _Candidate[RenderTargetT]) -> None:
+    def commit(self, candidate: _Candidate[RenderTargetT]) -> ExceptionGroup[Exception] | None:
         """Commit application state, then publish the successfully delivered controls.
 
         A spread delivery may have written only some messages. Each message it skipped
         keeps its live view; one that needed the write and did not get it becomes stale.
         """
         needed = self.needs_write(candidate)
-        self._commit_application(candidate)
+        errors = self._commit_application(candidate)
         stale: set[int] = set()
         if candidate.primary_written:
             self.assets = candidate.assets
@@ -206,11 +205,14 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
         self.stale = frozenset(stale)
         if stale:
             self.dirty = True
+        return errors
 
     def commit_presented(self, candidate: _Candidate[RenderTargetT]) -> None:
-        self.commit(candidate)
+        errors = self.commit(candidate)
         self._committed()
         self._presented()
+        if errors is not None:
+            raise errors
 
     def same_as_live(self, candidate: _ApplicationCandidate[RenderTargetT]) -> bool:
         """Compare scenes, assets and action keys, allowing binding semantics to change.
@@ -276,7 +278,7 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
 
     def suppress(self, candidate: _ApplicationCandidate[RenderTargetT], profile: OperationRecorder | None) -> None:
         """Commit application state while retaining the visible generation and view."""
-        self._commit_application(candidate)
+        errors = self._commit_application(candidate)
         if isinstance(candidate, _Candidate):
             candidate.view.stop()
             for drawn in candidate.continuations:
@@ -286,6 +288,8 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
         if profile is not None:
             profile.increment("mount.suppressed", 1)
         logger.debug("mount %s: render identical to the live generation, edit suppressed", self._mount_id)
+        if errors is not None:
+            raise errors
 
     def commit_renewal(self, candidate: _LifecycleCandidate) -> None:
         """Publish renewal controls while retaining the hidden application runtime."""

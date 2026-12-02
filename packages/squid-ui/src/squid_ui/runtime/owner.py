@@ -46,8 +46,10 @@ class RenderCandidate[RenderTargetT: RenderTarget = RenderTarget]:
             message = "render candidate already settled or superseded"
             raise LayoutInvariantError(message)
 
-    def commit(self, *, visible: Iterable[str] | None = None, document: Document[RenderTargetT] | None = None) -> None:
-        """Adopt a delivered tree and reconcile logical and visible placements."""
+    def commit(
+        self, *, visible: Iterable[str] | None = None, document: Document[RenderTargetT] | None = None
+    ) -> ExceptionGroup[Exception] | None:
+        """Adopt the tree and return any lifecycle errors to report after publication."""
         self._require_pending()
         if self.tree.deferred or self.tree.suspended:
             message = "a discovery render cannot be committed"
@@ -60,6 +62,7 @@ class RenderCandidate[RenderTargetT: RenderTarget = RenderTarget]:
         self._runtime._staged = None
         self._runtime.subscriptions.commit()
         self._runtime._commit_tree(self.tree, rendered_revision=self.revision, visible=paths, document=document)
+        return self._runtime._take_hook_errors()
 
     def discard(self) -> None:
         """Release prospective reads while retaining the delivered tree's reads."""
@@ -394,10 +397,12 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
     ) -> None:
         """Commit a delivered tree using its staged candidate.
 
-        Frontends can retain the candidate returned by stage and call its commit
-        directly. Lifecycle errors do not roll back an already delivered tree.
+        Lifecycle errors are raised after adoption. Frontends that also publish
+        bindings can use the candidate directly to defer reporting these errors.
         """
-        self.stage(tree).commit(visible=visible, document=document)
+        errors = self.stage(tree).commit(visible=visible, document=document)
+        if errors is not None:
+            raise errors
 
     def _commit_tree(
         self,
@@ -426,7 +431,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             self._cached_tree = tree
             self._cached_revision = self.revision
         self.dirty = self.revision != rendered_revision
-        self._raise_hook_errors()
 
     def _query_tree(
         self, tree: ComponentTree[RenderTargetT], document: Document[RenderTargetT]
@@ -546,11 +550,11 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         except Exception as error:
             self._hook_errors.append(error)
 
-    def _raise_hook_errors(self) -> None:
+    def _take_hook_errors(self) -> ExceptionGroup[Exception] | None:
         if self._hook_errors:
             errors, self._hook_errors = self._hook_errors, []
-            msg = "component lifecycle hooks failed"
-            raise ExceptionGroup(msg, errors)
+            return ExceptionGroup("component lifecycle hooks failed", errors)
+        return None
 
     def check_service_wait(self) -> None:
         """Reject a caller whose own service run would be included in shutdown."""
@@ -616,7 +620,9 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self.planning_snapshot.clear()
         self.presentation.retained_composition = None
         self.root._runtime = None
-        self._raise_hook_errors()
+        errors = self._take_hook_errors()
+        if errors is not None:
+            raise errors
 
 
 def _component_depth(path: str) -> int:

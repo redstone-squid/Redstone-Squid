@@ -7,7 +7,7 @@ from typing import Any, override
 import anyio
 import pytest
 
-from squid_ui import Component, state
+from squid_ui import Component, LayoutNode, PressEvent, action_control, action_controls, state
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, RenewEphemeral, delivery
 from squid_ui.ext.discord.messages.candidates import _Candidate, _LifecycleCandidate
@@ -284,11 +284,20 @@ async def test_terminal_acknowledgement_error_does_not_settle_twice(monkeypatch:
     assert root._candidates.view is None
 
 
-async def test_component_mount_failure_after_delivery_does_not_roll_back(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_controls_work_after_a_component_mount_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     failure = RuntimeError("mount failed")
     mounts: list[str] = []
 
-    class FailingMount(Counter):
+    class FailingMount(Component[ComponentsV2Target]):
+        count: int = state(0)
+
+        @override
+        def render(self) -> LayoutNode[ComponentsV2Target]:
+            return action_controls(action_control(str(self.count), self.increment, key="increment"), key="counter")
+
+        async def increment(self, event: PressEvent) -> None:
+            self.count += 1
+
         @override
         def on_mount(self) -> None:
             mounts.append("mounted")
@@ -305,11 +314,12 @@ async def test_component_mount_failure_after_delivery_does_not_roll_back(monkeyp
     assert candidates[0].settled and not candidates[0].view.is_finished()
     assert root.runtime.components == {"$": panel}
     assert root._subscriptions.staged is None
-    # Publication follows runtime commit, so a failed lifecycle hook leaves it untouched.
-    assert root.generation == 0
+    assert root.generation == candidates[0].generation
+    assert root._candidates.view is candidates[0].view
 
-    await root.send(delivered_to(message_harness()))
+    await root.dispatch("increment", interaction_harness(), generation=candidates[0].generation)
 
+    assert panel.count == 1
     assert mounts == ["mounted"]
     assert root.generation == 2
 
