@@ -30,6 +30,7 @@
   import {
     buildHref,
     buildName,
+    editionLabel,
     metricValue,
     recordHref,
     recordMeasurements,
@@ -154,7 +155,12 @@
             : m.recordNoHolders()}</Text
         >
       {/if}
-      <MetaList items={[kind, record.release ?? versionScopeLabel("all_time")]} />
+      <!-- A release's name already starts with its edition. -->
+      <MetaList
+        items={record.release != null
+          ? [kind, record.release]
+          : [kind, editionLabel(record.edition), versionScopeLabel("all_time")]}
+      />
       <Text as="span" size="sm" tone="muted">
         {record.last_checked_at != null
           ? m.recordLastChecked({ date: record.last_checked_at })

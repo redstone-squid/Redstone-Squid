@@ -83,6 +83,12 @@ export function recordPath(record: RecordLink): string {
 
 export const recordHref = (record: RecordLink): string => localizePath(recordPath(record));
 
+const editionLabels = {
+  Java: m.recordsEditionJava,
+  Bedrock: m.recordsEditionBedrock,
+} satisfies Record<Edition, () => string>;
+export const editionLabel = (edition: Edition): string => editionLabels[edition]();
+
 /** The creator's page: by account once someone owns the credit, otherwise by the credited name. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>
   localizePath(`/creators/${creator.account_id ?? encodeURIComponent(creator.name)}`);

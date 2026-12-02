@@ -28,6 +28,7 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
+  import { editionLabel } from "./presentation";
   import { ANY_DOOR_SIZE, isAnyDoorSize } from "./door-size";
   import {
     BUILD_KINDS,
@@ -35,7 +36,6 @@
     EDITIONS,
     editionPath,
     recordsRoute,
-    type Edition,
     type RecordsState,
   } from "./records-route";
 
@@ -71,10 +71,6 @@
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
 
-  const editionLabels = {
-    Java: m.recordsEditionJava,
-    Bedrock: m.recordsEditionBedrock,
-  } satisfies Record<Edition, () => string>;
   // Each edition has its own releases, so switching keeps the filters but starts from all time.
   const editionQuery = $derived(
     new URLSearchParams(
@@ -83,7 +79,7 @@
   );
   const editions = $derived(
     EDITIONS.map((edition) => ({
-      label: editionLabels[edition](),
+      label: editionLabel(edition),
       href: localizePath(
         editionQuery === "" ? editionPath(edition) : `${editionPath(edition)}?${editionQuery}`,
       ),

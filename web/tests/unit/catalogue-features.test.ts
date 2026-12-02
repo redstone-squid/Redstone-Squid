@@ -188,6 +188,22 @@ describe("catalogue", () => {
     ).toEqual(["All time", "Java 1.21.7", "Java 1.21.6"]);
   });
 
+  it("names the edition of an all-time record, which no release name carries", () => {
+    const [record] = recordFixtures();
+    if (!record) throw new Error("The workbench needs a record fixture.");
+    const { unmount } = render(RecordDetail, {
+      record: { ...record, holder_builds: [], edition: "Bedrock", release: null },
+    });
+    expect(screen.getByText(m.recordsEditionBedrock())).toBeVisible();
+    unmount();
+
+    render(RecordDetail, {
+      record: { ...record, holder_builds: [], release: "Java 1.21.7", version_id: 7 },
+    });
+    expect(screen.getByText("Java 1.21.7")).toBeVisible();
+    expect(screen.queryByText(m.recordsEditionJava())).toBeNull();
+  });
+
   it("shows each frontier performance and links the build that earned it", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");
