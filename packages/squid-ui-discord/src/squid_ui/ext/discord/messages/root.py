@@ -1023,7 +1023,7 @@ class MessageRoot[
             staged.form_bindings,
             generation,
             staged.primary,
-            rendered.plan.session_updates,
+            staged.session_updates,
             tuple(continuations),
             staged.anchors,
         )
