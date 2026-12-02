@@ -86,7 +86,6 @@
   const query = $derived(filtering ? search.trim() : "");
   const remote = new QueryLoader<ComboboxOption[]>(() => {
     const request = load;
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- bind:open writes it.
     if (!request || !open) return null;
     return {
       query,
