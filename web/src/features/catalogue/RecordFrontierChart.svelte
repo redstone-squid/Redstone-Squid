@@ -5,7 +5,7 @@
   import { recordFactLabel } from "@/locales/vocabulary.gen";
   import FrontierChart from "@/ui/chart/FrontierChart.svelte";
   import type { FrontierMark } from "@/ui/chart/types";
-  import { buildHref, metricValue, timingMethods } from "./presentation";
+  import { buildHref, HOLDER_LIMIT, metricValue, timingMethods } from "./presentation";
 
   /**
    * A frontier record's points as a staircase of size against the first timing, each point
@@ -18,12 +18,10 @@
   const unit = $derived(
     timeUnit((record.frontier?.points ?? []).flatMap((point) => point.timings[0] ?? [])),
   );
-  // Holders stack one per line rather than being counted; only a crowd past the limit is summarised.
-  const HOLDER_LIMIT = 6;
   const holderNames = (ids: number[]) => {
     const names = ids.slice(0, HOLDER_LIMIT).map((id) => m.recordHistoryBuild({ id }));
     const hidden = ids.length - names.length;
-    return hidden > 0 ? [...names, m.recordFrontierMoreHolders({ count: hidden })] : names;
+    return hidden > 0 ? [...names, m.recordMoreHolders({ count: hidden })] : names;
   };
   // The first timing is the speed axis. A point that ties it on the previous point wins on
   // the first later timing that differs, which the chart names on the flat step.

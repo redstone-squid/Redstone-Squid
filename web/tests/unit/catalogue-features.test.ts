@@ -494,9 +494,8 @@ describe("record showcase", () => {
       "href",
       "/records/java/3-smallest-door-3",
     );
-    expect(
-      within(row).getByText(m.homeShowcaseHolders({ name: "Copper Bolt", others: 1 })),
-    ).toBeVisible();
+    expect(within(row).getByText("Copper Bolt")).toBeVisible();
+    expect(within(row).getByText("Iris")).toBeVisible();
     expect(within(row).queryByRole("link", { name: "4×4" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Trapdoors" })).toBeNull();
   });

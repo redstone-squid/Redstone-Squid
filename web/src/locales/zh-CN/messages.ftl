@@ -34,7 +34,6 @@ home-showcase-doors-no-slime = 无黏液块的完全无缝门
 home-showcase-doors-no-slime-observers = 无黏液块、无侦测器的完全无缝门
 home-showcase-trapdoors-no-slime = 无黏液块的完全无缝地板门
 home-showcase-trapdoors-no-slime-observers = 无黏液块、无侦测器的完全无缝地板门
-home-showcase-holders = { $name } +{ NUMBER($others) }
 home-showcase-pause = 暂停
 home-showcase-play = 播放
 builds-title = 作品目录
@@ -1345,7 +1344,6 @@ creator-claim-description = 每项认领都由管理员审核。批准后，署�
 record-since = 纪录始于 { DATETIME($date, dateStyle: "medium") }
 record-former = 曾持有此纪录
 record-none-yet = 暂无
-record-other-holders = 另有 { $count } 位持有者
 record-history-since = 自 { DATETIME($from, dateStyle: "medium") } 起
 record-held-range = 保持时间：{ DATETIME($from, dateStyle: "medium") } 至 { DATETIME($until, dateStyle: "medium") }
 record-history-range = { DATETIME($from, dateStyle: "medium") } 至 { DATETIME($until, dateStyle: "medium") }
@@ -1363,7 +1361,7 @@ record-frontier-holders =
     { $count ->
        *[other] 纪录保持者
     }
-record-frontier-more-holders = 另外 { $count } 个
+record-more-holders = 另外 { $count } 个
 submission-records-missing-fields = 补充{ $fields }后即可查看全部纪录。
 submission-records-missing-this = 此作品缺少：{ $fact }
 submission-records-missing-other = { $build } 缺少：{ $fact }

@@ -13,6 +13,7 @@ import {
   doorSizeQuery,
   readDoorSize,
 } from "@/features/catalogue/door-size";
+import { HOLDER_LIMIT } from "@/features/catalogue/presentation";
 import { readRecordsState } from "@/features/catalogue/records-route";
 import type {
   RecordCategoryPage,
@@ -159,7 +160,7 @@ describe("records page", () => {
     );
   });
 
-  it("names one holder by its creators and counts the co-holders", () => {
+  it("stacks holders by their creators and counts those past the limit", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
     if (!record || !holder) throw new Error("The workbench needs a held record fixture.");
@@ -180,7 +181,10 @@ describe("records page", () => {
               ...record,
               criterion: "fastest",
               metrics: record.metrics ?? {},
-              holders: [mention, { ...mention, build_id: mention.build_id + 1 }],
+              holders: Array.from({ length: HOLDER_LIMIT + 2 }, (_, index) => ({
+                ...mention,
+                build_id: mention.build_id + index,
+              })),
             },
           ],
         },
@@ -194,11 +198,16 @@ describe("records page", () => {
     const builds = within(cell)
       .getAllByRole("link")
       .filter((link) => link.getAttribute("href")?.startsWith("/builds/"));
-    expect(builds.map((link) => link.getAttribute("href"))).toEqual([
-      `/builds/${String(mention.build_id)}`,
-    ]);
-    expect(within(cell).getByText(formatList(holder.creators.map((c) => c.name)))).toBeVisible();
-    expect(within(cell).getByText(m.recordOtherHolders({ count: 1 }))).toBeInTheDocument();
+    expect(builds.map((link) => link.getAttribute("href"))).toEqual(
+      Array.from(
+        { length: HOLDER_LIMIT },
+        (_, index) => `/builds/${String(mention.build_id + index)}`,
+      ),
+    );
+    expect(within(cell).getAllByText(formatList(holder.creators.map((c) => c.name)))).toHaveLength(
+      HOLDER_LIMIT,
+    );
+    expect(within(cell).getByText(m.recordMoreHolders({ count: 2 }))).toBeVisible();
   });
 
   const listing = (items: RecordCategorySummary[]): RecordCategoryPage & { view: "grid" } => ({
@@ -444,14 +453,16 @@ describe("records page", () => {
       "href",
       "/records/java/1-smallest-2-2-seamless-door",
     );
-    // The preview links to the first holder only; co-holders are counted.
+    // The preview links to the first holder; every holder is named.
     expect(
       within(two)
         .getAllByRole("link")
         .map((link) => link.getAttribute("href"))
         .filter((href) => href?.startsWith("/builds/")),
     ).toEqual([`/builds/${String(mention.build_id)}`]);
-    expect(within(two).getByText(m.recordOtherHolders({ count: 1 }))).toBeInTheDocument();
+    expect(within(two).getAllByText(formatList(holder.creators.map((c) => c.name)))).toHaveLength(
+      2,
+    );
     expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
   });
 

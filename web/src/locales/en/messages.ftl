@@ -38,7 +38,6 @@ home-showcase-doors-no-slime = Full seamless doors without slime
 home-showcase-doors-no-slime-observers = Full seamless doors without slime or observers
 home-showcase-trapdoors-no-slime = Full seamless floor trapdoors without slime
 home-showcase-trapdoors-no-slime-observers = Full seamless floor trapdoors without slime or observers
-home-showcase-holders = { $name } +{ NUMBER($others) }
 home-showcase-pause = Pause
 home-showcase-play = Play
 builds-title = Build catalogue
@@ -1405,11 +1404,6 @@ creator-claim-description = A moderator checks each claim. Once they approve it,
 record-since = Record since { DATETIME($date, dateStyle: "medium") }
 record-former = Former holder
 record-none-yet = None yet
-record-other-holders =
-    { $count ->
-        [one] and { $count } other holder
-       *[other] and { $count } other holders
-    }
 record-history-since = Since { DATETIME($from, dateStyle: "medium") }
 record-held-range = Held from { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }
 record-history-range = { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }
@@ -1428,7 +1422,7 @@ record-frontier-holders =
         [one] Record holder
        *[other] Record holders
     }
-record-frontier-more-holders = { $count } more
+record-more-holders = { $count } more
 submission-records-missing-fields = Add { $fields } to see every record.
 submission-records-missing-this = This build needs: { $fact }
 submission-records-missing-other = { $build } needs: { $fact }

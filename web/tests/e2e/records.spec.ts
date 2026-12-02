@@ -122,13 +122,11 @@ test("lists record categories with a cell per criterion", async ({ page }) => {
   await expect(page).toHaveURL(/\/records\/java\/11-fastest-smallest/);
 });
 
-test("keeps tied-holder labels within the scrolling table on narrow screens", async ({ page }) => {
+test("keeps stacked holders within the scrolling table on narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/records/java?view=grid");
   const region = page.getByRole("region", { name: m.recordsTitle("en") });
-  await expect(
-    region.getByText(m.recordOtherHolders({ count: 1 }, "en"), { exact: true }),
-  ).toBeAttached();
+  await expect(region.getByText("Space Builder", { exact: true }).first()).toBeAttached();
   expect(
     await region.evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBeGreaterThan(0);

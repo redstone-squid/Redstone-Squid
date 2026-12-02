@@ -7,11 +7,17 @@
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import { doorOpeningName } from "./door-size";
-  import { buildName, holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import {
+    buildName,
+    HOLDER_LIMIT,
+    holderBuild,
+    recordHref,
+    recordMeasurements,
+  } from "./presentation";
 
   /**
    * Rows of door categories, each card the smallest record at one opening: its holder's
-   * preview, the opening, the volume, and the holder with co-holders counted rather than named.
+   * preview, the opening, the volume, and its holders one per line.
    * Categories without a smallest record or an opening are left out, and so are empty rows.
    */
   type Props = { rows: { title: string; categories: RecordCategorySummary[] }[] };
@@ -48,15 +54,13 @@
         {#if holder}<BuildPreview build={holder} />{/if}
       {/snippet}
       <StatGroup layout="inline" items={recordMeasurements(record)} />
-      {#if holder}
-        <Text size="sm" tone="muted" lines={1}>
-          {record.holders.length > 1
-            ? m.homeShowcaseHolders({
-                name: buildName(holderBuild(holder)),
-                others: record.holders.length - 1,
-              })
-            : buildName(holderBuild(holder))}
-        </Text>
+      {#each record.holders.slice(0, HOLDER_LIMIT) as shown (shown.build_id)}
+        <Text size="sm" tone="muted" lines={1}>{buildName(holderBuild(shown))}</Text>
+      {/each}
+      {#if record.holders.length > HOLDER_LIMIT}
+        <Text size="sm" tone="muted"
+          >{m.recordMoreHolders({ count: record.holders.length - HOLDER_LIMIT })}</Text
+        >
       {/if}
     </Card>
   {/snippet}

@@ -207,6 +207,12 @@ export function timing(ticks: number | null, unit = timeUnit([ticks])): TimeText
   };
 }
 
+/**
+ * How many holders a screen lists, one per line, before summarising the rest as "N more".
+ * Ties are rare, so a list this long fits nearly every record whole.
+ */
+export const HOLDER_LIMIT = 6;
+
 /** The timings a build kind ranks by, in priority order: frontier points list theirs in it. */
 export const timingMethods = (kind: BuildKind) =>
   kind === "extender"

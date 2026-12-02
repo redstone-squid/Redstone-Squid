@@ -468,21 +468,6 @@ export function homeShowcaseTrapdoorsNoSlimeObservers(locale: Locale = getLocale
   }
 }
 
-/** { $name } +{ NUMBER($others) } */
-export function homeShowcaseHolders(
-  args: { name: string | number; others: number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return formatValue(locale, args.name) + " +" + formatNumber(locale, args.others);
-    case "zh-CN":
-      return formatValue(locale, args.name) + " +" + formatNumber(locale, args.others);
-    case "en-XA":
-      return "[" + formatValue(locale, args.name) + " +" + formatNumber(locale, args.others) + "·]";
-  }
-}
-
 /** Pause */
 export function homeShowcasePause(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -8343,38 +8328,6 @@ export function recordNoneYet(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $count -> [one] and { $count } other holder *[other] and { $count } other holders } */
-export function recordOtherHolders(args: { count: number }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "and " + formatNumber(locale, args.count) + " other holder",
-          other: "and " + formatNumber(locale, args.count) + " other holders",
-        },
-        "other",
-      );
-    case "zh-CN":
-      return "另有 " + formatNumber(locale, args.count) + " 位持有者";
-    case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "åñđ " + formatNumber(locale, args.count) + " öţĥéŕ ĥöļđéŕ",
-            other: "åñđ " + formatNumber(locale, args.count) + " öţĥéŕ ĥöļđéŕš",
-          },
-          "other",
-        ) +
-        "········]"
-      );
-  }
-}
-
 /** Since { DATETIME($from, dateStyle: "medium") } */
 export function recordHistorySince(
   args: { from: Date | string },
@@ -8614,7 +8567,7 @@ export function recordFrontierHolders(
 }
 
 /** { $count } more */
-export function recordFrontierMoreHolders(
+export function recordMoreHolders(
   args: { count: string | number },
   locale: Locale = getLocale(),
 ): string {
