@@ -91,5 +91,5 @@ def test_partition_hints_are_copied_and_read_only(cache: PartitionHintCache) -> 
 
 @pytest.mark.parametrize("capacity", [0, -1])
 def test_initial_capacity_must_be_positive(capacity: int) -> None:
-    with pytest.raises(ValueError, match="plan cache capacity must be positive"):
+    with pytest.raises(ValueError, match="partition hint cache capacity must be positive"):
         PartitionHintCache(capacity)

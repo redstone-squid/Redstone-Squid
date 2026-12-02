@@ -266,7 +266,9 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                     (key for key in cursor.source_order if page_anchors.get(key) == position.page), None
                 )
             reports.append(
-                RegionReport(region.cursor_key, region.allocation, len(region.cuts), position.page, selected_anchor)
+                RegionReport(
+                    region.cursor_key, region.allocation, len(region.cuts), position.page, selected_anchor, region.cuts
+                )
             )
             if identity in visible:
                 count = (
@@ -353,6 +355,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             report=replace(
                 selected.report,
                 search=result.report.search,
+                selected_offers=result.report.selected_offers,
                 regions=tuple(reports),
                 scene_fingerprint=sha256(scene.Codec.dumps(output).encode()).hexdigest(),
             ),

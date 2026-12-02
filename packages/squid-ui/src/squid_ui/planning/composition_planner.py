@@ -276,7 +276,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         planned = replace(
             page,
             allocation=result.allocation,
-            report=replace(page.report, search=result.diagnostics),
+            report=replace(page.report, search=result.diagnostics, selected_offers=result.allocation.selection),
             metrics=PlanMetrics(
                 partition_hint=partition_hint is not None,
                 work_used=result.diagnostics.work_used,
@@ -310,21 +310,23 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
     if isinstance(candidate, UnsupportedCapability):
         raise CompositionRejectedError((candidate,))
     pending = [candidate]
-    occurrences: set[OccurrenceId] = set()
+    selected_offers: dict[OccurrenceId, str] = {}
     events: list[PlanEvent] = []
     while pending:
         context.work.consume()
         part = pending.pop()
-        occurrences.add(part.offer.occurrence.identity)
-        events.append(PlanEvent("composition.selection", "/".join(part.offer.occurrence.identity.path), part.offer.key))
+        identity = part.offer.occurrence.identity
+        selected_offers[identity] = part.offer.key
+        events.append(PlanEvent("composition.selection", "/".join(identity.path), part.offer.key))
         pending.extend(reversed(part.children))
-    if selections.keys() - occurrences:
+    if selections.keys() - selected_offers.keys():
         message = "composition selections contain an unknown occurrence"
         raise LayoutInvariantError(message)
     built = build_composition(candidate, rules, context)
     if not isinstance(built, BuiltComposition):
         raise CompositionRejectedError(built.violations)
-    return _output(built, request, context, tuple(events))
+    output = _output(built, request, context, tuple(events))
+    return replace(output, report=replace(output.report, selected_offers=tuple(selected_offers.items())))
 
 
 def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT](

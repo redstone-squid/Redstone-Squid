@@ -121,5 +121,6 @@ class SearchDiagnostics:
     target_evaluations: int = 0
     certified_combinations: int = 0
     violations: tuple[CandidateViolation, ...] = ()
+    """Constraints encountered across rejected candidates during the search."""
     unsupported: tuple[OccurrenceId, ...] = ()
     unavoidable_overflow: tuple[CapacityExceeded, ...] = ()

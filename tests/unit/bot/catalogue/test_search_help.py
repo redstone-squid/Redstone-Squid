@@ -11,7 +11,8 @@ from squid_ui.errors import UnsolvableLayoutError
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord.rendering import render_static
 from squid_ui.ext.discord.testing import payload_texts
-from squid_ui.planning import plan
+from squid_ui.planning import CertificateScope, OccurrenceId, plan
+from squid_ui.planning.composition import CapacityExceeded
 from squid_ui.planning.resources import Axis, ResourceCost
 
 
@@ -31,8 +32,15 @@ def test_reference_entry_compacts_without_losing_its_label_or_description() -> N
     compact = plan(entry, target=compact_target, strict=True)
 
     assert normal.scene != compact.scene
-    assert normal.allocation is not None
-    assert compact.allocation is not None
+    reference = OccurrenceId(("root", "reference"))
+    assert dict(normal.report.selected_offers)[reference] == "fields"
+    assert dict(compact.report.selected_offers)[reference] == "compact"
+    assert compact.certificate is CertificateScope.FAMILY
+    assert compact.report.search is not None
+    assert any(
+        isinstance(violation, CapacityExceeded) and violation.axis is Axis.COMPONENTS
+        for violation in compact.report.search.violations
+    )
     assert normal.allocation is not None
     assert compact.allocation is not None
     view = render_static(entry, target=compact_target).view

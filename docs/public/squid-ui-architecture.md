@@ -47,6 +47,13 @@ an already planned view. A current-view result certifies only the selected
 pages and can replan on navigation. A valid result can still report
 `optimal=False` if the search ran out of work.
 
+To trace a result, read `MessageSpread.anchors` for the start of each continuation.
+Each message's `PlanReport` gives the chosen offer keys, region page ends, and
+violations encountered across the search. Check `PlanResult.certificate` for the
+scope of the fit checks. For example, Search Help's `reference` chooses between
+`fields` and `compact`. A component-budget violation records a failed candidate
+in that search. The report does not associate every violation with one offer.
+
 ## Which controls are live?
 
 The adopted plan holds the current bindings and the component tree they came

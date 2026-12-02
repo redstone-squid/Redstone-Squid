@@ -54,6 +54,8 @@ def test_navigation_is_certified_and_cursor_only_selection_reuses_allocation(mon
     next_page = plan(document, target=V2, session=session, nav=page_select_nav, composition=OPTIONS)
     assert next_page.allocation is allocation
     assert next_page.scene.pagers[0].page == 1
+    assert next_page.report.selected_offers == result.report.selected_offers
+    assert next_page.report.regions[0].page_ends == (2, 4)
     assert session.cursor("$/r") == committed
     retry = plan(document, target=V2, session=session, nav=page_select_nav, composition=OPTIONS)
     assert retry.scene == next_page.scene

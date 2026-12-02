@@ -57,6 +57,8 @@ class RegionReport:
     pages: int
     page: int
     anchor: str | None
+    page_ends: tuple[int, ...] = ()
+    """Exclusive end offsets in the region's fragmentable content."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +67,8 @@ class PlanReport:
     scene_fingerprint: str = ""
     regions: tuple[RegionReport, ...] = ()
     search: SearchDiagnostics | None = None
+    selected_offers: tuple[tuple[OccurrenceId, str], ...] = ()
+    """Offer keys in the chosen composition, keyed by occurrence."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,12 +143,12 @@ class PlanResult[BodyT = Body]:
         if self.page_selector is not None:
             return self.page_selector(coordinates)
         if self.allocation is None:
-            message = "this result has no composition search"
+            message = "this result has no page allocation"
             raise ValueError(message)
         selected = self.allocation.select(coordinates)
         return replace(
             selected,
-            report=replace(selected.report, search=self.report.search),
+            report=replace(selected.report, search=self.report.search, selected_offers=self.report.selected_offers),
             metrics=self.metrics,
             allocation=self.allocation,
         )
