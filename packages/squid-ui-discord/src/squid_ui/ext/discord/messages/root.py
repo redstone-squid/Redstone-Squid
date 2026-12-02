@@ -887,13 +887,9 @@ class MessageRoot[
                     )
                     result, *rest = spread.messages
                     later, anchors = tuple(rest), spread.anchors
-                    # One commit applies every message's writes, so they travel on the first plan.
-                    result = replace(
-                        result,
-                        session_updates=(
-                            *(update for message in spread.messages for update in message.session_updates),
-                            *spread.session_updates,
-                        ),
+                    session_updates = (
+                        *(update for message in spread.messages for update in message.session_updates),
+                        *spread.session_updates,
                     )
                 else:
                     result = plan_document(
@@ -908,6 +904,7 @@ class MessageRoot[
                         cache=self.runtime.partition_hint_cache,
                         snapshot=self.runtime.exact_plan_cache,
                     )
+                    session_updates = result.session_updates
             except (UnsolvableLayoutError, LayoutSearchExhaustedError) as error:
                 error.context["screen"] = f"{type(self.component).__module__}.{type(self.component).__qualname__}"
                 raise
@@ -939,7 +936,7 @@ class MessageRoot[
             render,
             {key: binding for message in messages for key, binding in message.bindings.items()},
             {key: binding for message in messages for key, binding in message.plan.form_bindings.items()},
-            result.session_updates,
+            session_updates,
             messages[1:],
             anchors,
         )

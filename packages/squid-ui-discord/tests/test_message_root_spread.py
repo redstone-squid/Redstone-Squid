@@ -25,6 +25,7 @@ from squid_ui.ext.discord.primitives import Button, Row
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import interaction_harness, message_harness, payload_texts
+from squid_ui.presentation_state import RegionLayoutUpdate
 
 # A paragraph costs one component and a button row two, so a message holds four paragraphs.
 TARGET = replace(DISCORD_V2_DPY27, limits=replace(DISCORD_V2_DPY27.limits, total_components=4))
@@ -105,6 +106,20 @@ async def test_a_crowded_render_is_sent_as_consecutive_messages() -> None:
     assert delivery.texts(0) == ["Panel", "Note 0"]
     assert delivery.texts(1) == ["count: 0"]
     assert set(root.snapshot().handler_keys) == {"rename", "inc"}
+    assert root.plan is not None
+    assert all(not isinstance(update, RegionLayoutUpdate) for update in root.plan.session_updates)
+    assert root.presentation.region_layout is not None
+
+
+async def test_a_single_message_in_a_spread_commits_the_exact_plan() -> None:
+    root = MessageRoot(Panel(), access=Everyone(), timeout=None, target=DISCORD_V2_DPY27, max_messages=3)
+    delivery = Delivery()
+
+    await root.send(delivery.destination)
+
+    assert len(delivery.sent) == 1
+    assert root.plan is not None
+    assert root.runtime.exact_plan_cache.committed is root.plan
 
 
 async def test_a_single_message_root_still_fails_to_lay_out() -> None:

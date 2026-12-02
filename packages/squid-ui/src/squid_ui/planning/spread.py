@@ -58,7 +58,7 @@ class MessageSpread[BodyT: scene.Body = Any]:
 
     Each message's session_updates hold only writes that concern that message alone.
     `session_updates` on the spread holds the writes that describe all messages
-    together; apply both sets once every message has been delivered.
+    together. When adopting the spread, apply the per-message updates first.
     """
 
     messages: tuple[PlanResult[BodyT], ...]
