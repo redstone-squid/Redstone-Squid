@@ -1,5 +1,6 @@
 import pytest
 
+from squid.core.builds.domain.expandable_size import ExpandableSize
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import Door
@@ -60,3 +61,31 @@ def test_record_title_groups_expansion_with_miscellaneous_eligibility() -> None:
     title = formatter.format_record("smallest", category)
     assert title.catalogue_name.inline == "Smallest 4x4 Door (Expandable; Not Locational)"
     assert title.catalogue_name.formal.second_line == "(Expandable; Not Locational)"
+
+
+def test_unbounded_single_axis_can_be_named_from_the_size_editor() -> None:
+    build = Door(
+        door_height=4,
+        orientation="Door",
+        parameterization=ExpandableSize(axis="width", minimum=1, maximum_kind="unbounded").to_expansion(),
+    )
+    assert build.catalogue_name.inline == "4 high Infinitely Expandable Door"
+
+
+@pytest.mark.parametrize(
+    ("domain", "title"),
+    [(None, "4 high Infinitely Expandable Door"), ("n <= 8", "4 high Expandable Door")],
+)
+def test_infinite_title_depends_on_opening_domain(domain: str | None, title: str) -> None:
+    build = Door(
+        orientation="Door",
+        parameterization=DoorParameterization(
+            parameters=(
+                ExpansionParameter(
+                    name="n", minimum=0, maximum_kind="unbounded", initial_steps=(), repeating_steps=(1,)
+                ),
+            ),
+            branches=(ExpansionBranch(opening_width="n", opening_height="4", domain=domain),),
+        ),
+    )
+    assert build.catalogue_name.inline == title

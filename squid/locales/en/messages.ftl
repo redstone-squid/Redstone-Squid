@@ -5926,7 +5926,7 @@ records-opening-length = Door opening or extender length
 # squid/core/records/application/doors/range_points.py:75
 records-opening-width-invalid = Opening width must be a positive 32-bit integer.
 
-# squid/core/records/application/restrictions.py:97
+# squid/core/records/application/restrictions.py:99
 records-parameterized-record-restriction = Parameterized record restriction is missing a category value.
 
 # squid/bot/catalogue/records.py:454

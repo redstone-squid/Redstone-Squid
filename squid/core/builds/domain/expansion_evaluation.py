@@ -11,6 +11,7 @@ from enum import StrEnum
 from fractions import Fraction
 from functools import lru_cache
 
+from squid.core.builds.domain.expandable_size import ExpandableSize
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.builds.domain.expansion_math import (
     MAX_BITS,
@@ -109,7 +110,10 @@ class NormalizedExpansion:
         return cls(source, tuple(_normalize_branch(parser, branch, i) for i, branch in enumerate(source.branches)))
 
     def proves_unbounded_opening(self) -> bool:
-        """Recognize an unconstrained integer ray in an affine opening branch."""
+        """Recognize unbounded growth from a stated axis or an affine opening branch."""
+        basic = ExpandableSize.from_expansion(self.source)
+        if basic is not None:
+            return basic.maximum_kind == "unbounded"
         if any(parameter.minimum is None for parameter in self.source.parameters):
             return False
         for index, parameter in enumerate(self.source.parameters):
@@ -139,10 +143,9 @@ class NormalizedExpansion:
                     )
                 except ExpressionError:
                     continue
-                if (
-                    all(value.denominator == 1 and value > 0 for value in origin)
-                    and all(value.denominator == 1 and value >= 0 for value in increments)
-                    and any(increments)
+                if any(increments) and all(
+                    start.denominator == delta.denominator == 1 and delta >= 0 and (delta > 0 or start > 0)
+                    for start, delta in zip(origin, increments, strict=True)
                 ):
                     return True
         return False

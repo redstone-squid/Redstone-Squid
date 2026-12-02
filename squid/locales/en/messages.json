@@ -19480,7 +19480,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/records/application/restrictions.py:97"
+      "squid/core/records/application/restrictions.py:99"
     ]
   },
   "records-patterns": {

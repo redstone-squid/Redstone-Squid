@@ -9,10 +9,13 @@ from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.builds.models import Door
+from squid.core.pagination import PageSelector
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorRecordQueryService
+from squid.core.records.application.models import RecordListFilters
+from squid.core.tags.models import TagAuthority, TagDefinition, TagModerationStatus, TagSemanticKind, TagValueType
 from tests.support.build_edits import build_edit_session
 
 
@@ -112,3 +115,82 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         revived = await uow.record_regions.history(query, (8, 8, 2))
         assert [entry.holder_ids for entry in revived] == [(family_id,), (fixed_id,), (), (fixed_id,)]
         assert revived[-2].retired
+
+
+async def test_expandable_catalogue_lists_open_and_inherited_categories(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    async with build_edit_session(sessions) as session:
+        submitter = Account()
+        session.add(submitter)
+        tags = [
+            TagDefinition(
+                stable_key=key,
+                display_name=label,
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=TagSemanticKind.RESTRICTION,
+                restriction_type="wiring-placement",
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
+            for key, label in (("expandable", "Expandable"), ("infinitely_expandable", "Infinitely Expandable"))
+        ]
+        session.add_all(tags)
+        await session.flush()
+        generic, infinite = (tag.id for tag in tags)
+        submitter_id = submitter.id
+        fixed = Door(
+            submitter_account_id=submitter_id,
+            submission_status=BuildStatus.APPROVED,
+            orientation="Door",
+            door_width=4,
+            door_height=4,
+            width=8,
+            height=8,
+            depth=2,
+        )
+        family = Door(
+            submitter_account_id=submitter_id,
+            submission_status=BuildStatus.APPROVED,
+            orientation="Door",
+            parameterization=DoorParameterization(
+                parameters=(
+                    ExpansionParameter(
+                        name="n",
+                        minimum=1,
+                        maximum_kind="unbounded",
+                        initial_steps=(),
+                        repeating_steps=(1,),
+                    ),
+                ),
+                branches=(ExpansionBranch(opening_width="n", opening_height="4", volume="10n"),),
+            ),
+        )
+        session.add_all([fixed, family])
+        await session.flush()
+        family_id = family.id
+
+    await RecordComputationService(uow_factory=factory).process_queue(context=ActingContext.worker("test-worker"))
+    async with factory() as uow:
+        listing = await uow.records.list_record_categories(page_size=20)
+        assert len(listing.items) == 3
+        filters = RecordListFilters(tag_ids=(generic,))
+        expandable = await uow.records.list_record_categories(filters=filters, page_size=20)
+        titles = {record.catalogue_name.inline for category in expandable.items for record in category}
+        assert "Smallest 4x4 Door (Expandable)" in titles
+        assert "Smallest 4x4 Door (Infinitely Expandable)" in titles
+        assert "Smallest 4x4 Door" not in titles
+        choices = await uow.records.record_category_choices(filters=filters)
+        assert {tag.name: tag.categories for tag in choices.tags} == {"Expandable": 2, "Infinitely Expandable": 1}
+
+        regions = await uow.record_regions.list_current(selector=PageSelector(offset=0), page_size=20)
+        infinite_region = next(item for item in regions.items if item.query.restriction_ids == {infinite})
+        assert infinite_region.category_name is not None
+        assert infinite_region.category_name.inline == "Door (Infinitely Expandable)"
+        assert infinite_region.published is not None
+        assert infinite_region.published.result is not None
+        winner = infinite_region.published.result.at((100, 4, 1))
+        assert winner is not None
+        assert winner.holder_ids == (family_id,)

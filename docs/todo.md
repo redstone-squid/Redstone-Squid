@@ -22,7 +22,7 @@
     schema audit): keep the `*_timing_variants` tables and write them, or drop them.
 - [x] Implement the fixed-size Door Rules title formatter.
   - Includes trapdoor rewrites, animated restrictions, named layouts, canonical aliases, and conflict diagnostics.
-- [ ] Add algebraic and minimal expandable-size title forms after expandable-volume records are modeled.
+- [x] Add algebraic and minimal expandable-size title forms.
 - [x] Add an animated restriction tag kind.
 - [ ] Decide which general eligibility rules remain moderation responsibilities and which need structured evidence.
 - [ ] Offer a non-rectangular opening shape in the door size filter.

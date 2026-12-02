@@ -2,6 +2,7 @@
 
 import re
 
+from squid.core.builds.domain.expansion import TILEABLE_TAGS
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.expansion_titles import OpeningTitle
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
@@ -48,9 +49,9 @@ def format_build_category(build: Build) -> FormattedTitle:
                 *build.wiring_placement_restrictions,
                 *unresolved.restriction_names("wiring_placement_restrictions"),
             )
-            keys = {value.casefold().replace("-", " ") for value in wiring}
-            expansion = next((term for term in EXPANSION_TERMS if term.casefold() in keys), None)
-            if build.parameterization is not None and expansion in (None, "Expandable"):
+            keys = {"_".join(value.casefold().replace("-", " ").split()) for value in wiring}
+            expansion = next((term for term in EXPANSION_TERMS if term.casefold().replace(" ", "_") in keys), None)
+            if build.parameterization is not None and not keys & TILEABLE_TAGS and expansion in (None, "Expandable"):
                 expansion = (
                     "Infinitely Expandable"
                     if NormalizedExpansion.from_source(build.parameterization).proves_unbounded_opening()

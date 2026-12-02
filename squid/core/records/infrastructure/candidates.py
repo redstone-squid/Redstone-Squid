@@ -16,7 +16,13 @@ from sqlalchemy.orm import selectinload
 
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice
-from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS, FINITELY_EXPANDABLE, INFINITELY_EXPANDABLE
+from squid.core.builds.domain.expansion import (
+    EXPANDABLE,
+    EXPANSION_TAGS,
+    FINITELY_EXPANDABLE,
+    INFINITELY_EXPANDABLE,
+    TILEABLE_TAGS,
+)
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.models import Door, Extender
 from squid.core.records.application.models import (
@@ -304,7 +310,7 @@ def _with_expansion_restrictions(
     specific = assigned.get(INFINITELY_EXPANDABLE) or assigned.get(FINITELY_EXPANDABLE)
     if specific is not None:
         implied.append((EXPANDABLE, specific.edition))
-    elif door.parameterization is not None:
+    elif door.parameterization is not None and not any(tag.stable_key in TILEABLE_TAGS for tag in restrictions):
         implied.append((EXPANDABLE, None))
         if NormalizedExpansion.from_source(door.parameterization).proves_unbounded_opening():
             implied.append((INFINITELY_EXPANDABLE, None))
