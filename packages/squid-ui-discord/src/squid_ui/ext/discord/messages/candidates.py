@@ -159,7 +159,7 @@ class _Candidate[RenderTargetT: DiscordTarget]:
     handlers: dict[str, ActionBinding]
     form_bindings: Mapping[str, FormBinding]
     generation: int
-    assets: tuple[Asset, ...]
+    primary: _MessagePlan
     # Presentation writes this render earned; a failed delivery simply drops them.
     session_updates: tuple[SessionUpdate, ...]
     continuations: tuple[_DrawnContinuation, ...] = ()
@@ -177,6 +177,10 @@ class _Candidate[RenderTargetT: DiscordTarget]:
     @property
     def planned_continuations(self) -> tuple[_MessagePlan, ...]:
         return tuple(continuation.planned for continuation in self.continuations)
+
+    @property
+    def assets(self) -> tuple[Asset, ...]:
+        return self.primary.assets
 
     @property
     def payload(self) -> MessagePayload:
@@ -197,14 +201,21 @@ class _Candidate[RenderTargetT: DiscordTarget]:
 class _PlannedCandidate[RenderTargetT: DiscordTarget]:
     """A staged application render whose visible identity was checked before drawing."""
 
-    plan: PlanResult
+    primary: _MessagePlan
     render: RenderCandidate[RenderTargetT]
     handlers: dict[str, ActionBinding]
     form_bindings: Mapping[str, FormBinding]
-    assets: tuple[Asset, ...]
     session_updates: tuple[SessionUpdate, ...]
     continuations: tuple[_MessagePlan, ...] = ()
     anchors: tuple[str | None, ...] = ()
+
+    @property
+    def plan(self) -> PlanResult:
+        return self.primary.plan
+
+    @property
+    def assets(self) -> tuple[Asset, ...]:
+        return self.primary.assets
 
     @property
     def tree(self) -> ComponentTree[RenderTargetT, Any]:

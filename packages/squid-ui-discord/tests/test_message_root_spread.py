@@ -160,6 +160,25 @@ async def test_controls_on_a_message_that_was_not_rewritten_keep_working() -> No
     assert panel.count == 1
 
 
+async def test_old_controls_are_current_only_on_the_message_that_kept_them() -> None:
+    delivery = Delivery()
+    root, panel = await mounted(delivery)
+    generation = root.generation
+
+    panel.title = "Updated"
+    await root.refresh()
+    assert root.generation != generation
+    assert not delivery.messages[1].edits
+
+    stale = press_from(delivery, 0)
+    await root.dispatch("rename", stale, generation=generation)
+    assert panel.title == "Updated"
+    assert len(stale.deferrals) == 1
+
+    await root.dispatch("inc", press_from(delivery, 1), generation=generation)
+    assert panel.count == 1
+
+
 async def test_growth_sends_another_message_and_shrinking_deletes_it() -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
@@ -223,6 +242,30 @@ async def test_an_unreachable_message_goes_stale_and_is_repainted_when_pressed()
     assert len(interaction.deferrals) == 1
     assert payload_texts(interaction.followup.edit_message.records[0].kwargs["view"]) == ["Renamed", "Note 0"]
     assert root._candidates.stale == frozenset()
+
+
+async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_message() -> None:
+    delivery = Delivery()
+    root, panel = await mounted(delivery)
+    before = root._candidates.messages[0]
+    root._primary.handle = None
+    panel.title = "Updated"
+    panel.count = 7
+
+    await root.refresh()
+
+    primary, continuation = root._candidates.messages
+    assert primary.needs_repair
+    assert primary.confirmed == before.confirmed
+    assert primary.view is before.view
+    assert primary.generation == before.generation
+    assert not continuation.needs_repair
+    assert continuation.generation != primary.generation
+    assert delivery.texts(1) == ["count: 7"]
+
+    await root.dispatch("inc", press_from(delivery, 1), generation=continuation.generation)
+    assert panel.count == 8
+    assert root._candidates.messages[0].needs_repair
 
 
 async def test_a_press_renews_the_credentials_that_delete_its_message() -> None:

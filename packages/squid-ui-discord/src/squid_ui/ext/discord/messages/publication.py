@@ -9,7 +9,7 @@ tree. Renewal and terminal views never commit application component state.
 import logging
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from squid_ui.authoring.document import Asset
@@ -39,24 +39,40 @@ type _SettlementCandidate[RenderTargetT: DiscordTarget] = _ApplicationCandidate[
 
 
 @dataclass(frozen=True, slots=True)
-class _LiveContinuation:
-    """The committed plan of one continuation, and the view its message shows.
+class _AdoptedPlan[RenderTargetT: DiscordTarget]:
+    """The application plan whose bindings and presentation updates are in force."""
 
-    `view` is None until a delivery first reaches the message. Its generation can be older
-    than the root's: a continuation that a render left unchanged is not rewritten, so it
-    keeps the controls of the generation that last wrote it.
-    """
+    messages: tuple[_MessagePlan, ...]
+    handlers: dict[str, ActionBinding]
+    form_bindings: Mapping[str, FormBinding]
+    tree: ComponentTree[RenderTargetT, Any]
+    environment: _PlanEnvironment
+    anchors: tuple[str | None, ...]
 
-    planned: _MessagePlan
-    view: AnyMountedView | None
-    generation: int
+
+@dataclass(frozen=True, slots=True)
+class _PublishedMessage:
+    """The last confirmed display at one position and whether it needs repair."""
+
+    confirmed: _MessagePlan | None = None
+    view: AnyMountedView | None = None
+    generation: int = 0
+    needs_repair: bool = False
+
+    def shows(self, planned: _MessagePlan) -> bool:
+        return (
+            not self.needs_repair
+            and self.view is not None
+            and self.confirmed is not None
+            and planned.shows(self.confirmed)
+        )
 
 
 class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
-    """Coordinate staged resources, application commits, and visible generations.
+    """Settle render attempts and retain each message's confirmed display.
 
-    The root serializes attempts with its render lock. Callbacks supply the few owner
-    inputs needed at commit time, without giving this owner delivery or policy duties.
+    The root serializes attempts with its render lock. A spread can adopt an
+    application plan even when some messages still show an earlier one.
     """
 
     def __init__(
@@ -78,35 +94,65 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
         self._presented = presented
         self._track = track
         self.status = MessageRootStatus.ACTIVE
-        self.view: AnyMountedView | None = None
-        self.handlers: dict[str, ActionBinding] = {}
-        # Forms and their opening actions share a key but have different bindings.
-        self.form_bindings: Mapping[str, FormBinding] = {}
-        self.generation = 0
+        self.adopted: _AdoptedPlan[RenderTargetT] | None = None
+        self.messages: tuple[_PublishedMessage, ...] = (_PublishedMessage(),)
         self.issued = 0
         self.pending: _Candidate[RenderTargetT] | None = None
         self.dirty = False
         self.suppressed = 0
         self.behind = False
-        """Whether an action committed state that the message has not presented yet.
+        """An action committed state that publication has yet to adopt."""
 
-        Also set when delivering an application render fails, and cleared when any application
-        render commits, including one suppressed because the message already matched it.
-        While set, EXCLUSIVE presses repaint the message instead of running their handlers.
-        """
-        self.assets: tuple[Asset, ...] = ()
-        self.plan: PlanResult | None = None
-        self.planned_tree: ComponentTree[RenderTargetT, Any] | None = None
-        self.planned_environment: _PlanEnvironment | None = None
-        self.continuations: tuple[_LiveContinuation, ...] = ()
-        """The messages after the first, when the committed render spread over several."""
-        self.anchors: tuple[str | None, ...] = ()
-        self.stale: frozenset[int] = frozenset()
-        """Messages, counted from 0, that do not show the committed plan.
+    @property
+    def view(self) -> AnyMountedView | None:
+        return self.messages[0].view
 
-        Delivery could not reach them, so they still show an earlier render. The root
-        stays dirty while any exist, and a press on one repaints it before acting.
-        """
+    @property
+    def generation(self) -> int:
+        return self.messages[0].generation
+
+    @property
+    def continuations(self) -> tuple[_PublishedMessage, ...]:
+        return self.messages[1:]
+
+    @property
+    def stale(self) -> frozenset[int]:
+        return frozenset(index for index, message in enumerate(self.messages) if message.needs_repair)
+
+    @property
+    def plan(self) -> PlanResult | None:
+        if self.status is MessageRootStatus.RENEWAL_ARMED:
+            confirmed = self.messages[0].confirmed
+            return None if confirmed is None else confirmed.plan
+        return None if self.adopted is None else self.adopted.messages[0].plan
+
+    @property
+    def handlers(self) -> Mapping[str, ActionBinding]:
+        if self.status is MessageRootStatus.RENEWAL_ARMED:
+            confirmed = self.messages[0].confirmed
+            return {} if confirmed is None else confirmed.bindings
+        return {} if self.adopted is None else self.adopted.handlers
+
+    @property
+    def form_bindings(self) -> Mapping[str, FormBinding]:
+        if self.adopted is None or self.status is MessageRootStatus.RENEWAL_ARMED:
+            return {}
+        return self.adopted.form_bindings
+
+    @property
+    def assets(self) -> tuple[Asset, ...]:
+        confirmed = self.messages[0].confirmed
+        return () if confirmed is None else confirmed.assets
+
+    @property
+    def anchors(self) -> tuple[str | None, ...]:
+        return () if self.adopted is None else self.adopted.anchors
+
+    def message_generation(self, index: int) -> int:
+        return self.messages[index].generation if 0 <= index < len(self.messages) else 0
+
+    def message_needs_repair(self, index: int) -> bool:
+        return 0 <= index < len(self.messages) and self.messages[index].needs_repair
 
     def issue_generation(self) -> int:
         """Reserve control ids that will never be reused, even if delivery fails."""
@@ -156,52 +202,44 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
             else {"$"}.union(*(plan.visible_components or frozenset() for plan in plans))
         )
         errors = candidate.render.commit(visible=visible, document=candidate.plan.query_document)
-        self.handlers = candidate.handlers
-        self.form_bindings = candidate.form_bindings
-        self.plan = candidate.plan
-        self.planned_tree = candidate.tree
-        self.planned_environment = self._environment()
-        self.anchors = candidate.anchors
+        self.adopted = _AdoptedPlan(
+            (candidate.primary, *candidate.planned_continuations),
+            candidate.handlers,
+            candidate.form_bindings,
+            candidate.tree,
+            self._environment(),
+            candidate.anchors,
+        )
         self.dirty = self._runtime.dirty
         return errors
 
     def commit_presented(self, candidate: _Candidate[RenderTargetT], delivery: _DeliveryReport) -> None:
-        """Adopt the candidate and activate controls for messages that delivery wrote.
-
-        A spread delivery may have written only some messages. Each message it skipped
-        keeps its live view; one that needed the write and did not get it becomes stale.
-        """
+        """Adopt the plan and retain confirmed displays for messages it missed."""
         if not delivery.committable:
             message = "an abandoned delivery cannot be published"
             raise LayoutInvariantError(message)
         errors = self._commit_application(candidate)
-        if 0 in delivery.written:
-            self.assets = candidate.assets
-            self._publish(candidate, MessageRootStatus.ACTIVE)
-        else:
-            candidate.view.stop()
-        live: list[_LiveContinuation] = []
-        for index, drawn in enumerate(candidate.continuations, start=1):
-            previous = self.continuations[index - 1] if index <= len(self.continuations) else None
+        planned = (candidate.primary, *candidate.planned_continuations)
+        views = (candidate.view, *(drawn.view for drawn in candidate.continuations))
+        published: list[_PublishedMessage] = []
+        for index, (plan, view) in enumerate(zip(planned, views, strict=True)):
+            previous = self.messages[index] if index < len(self.messages) else _PublishedMessage()
             if index in delivery.written:
-                if previous is not None and previous.view is not None and previous.view is not drawn.view:
+                if previous.view is not None and previous.view is not view:
                     previous.view.stop()
-                live.append(_LiveContinuation(drawn.planned, drawn.view, candidate.generation))
-                continue
-            drawn.view.stop()
-            live.append(
-                _LiveContinuation(
-                    drawn.planned,
-                    None if previous is None else previous.view,
-                    0 if previous is None else previous.generation,
-                )
-            )
-        for dropped in self.continuations[len(candidate.continuations) :]:
+                published.append(_PublishedMessage(plan, view, candidate.generation))
+            else:
+                view.stop()
+                published.append(replace(previous, needs_repair=index in delivery.missed))
+        for dropped in self.messages[len(planned) :]:
             if dropped.view is not None:
                 dropped.view.stop()
-        self.continuations = tuple(live)
-        self.stale = delivery.missed
-        if self.stale:
+        self.messages = tuple(published)
+        if 0 in delivery.written:
+            self.status = MessageRootStatus.ACTIVE
+            candidate.view.timeout = self._remaining_timeout()
+            self._track()
+        if delivery.missed:
             self.dirty = True
         self._committed()
         self._presented()
@@ -209,66 +247,23 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
             raise errors
 
     def same_as_live(self, candidate: _ApplicationCandidate[RenderTargetT]) -> bool:
-        """Compare scenes, assets and action keys, allowing binding semantics to change.
-
-        Scene fingerprints omit the control ids minted at draw time. A suppressed
-        application commit updates bindings behind the existing live control ids.
-        """
-        plan = self.plan
-        if plan is None or self.status is not MessageRootStatus.ACTIVE:
-            return False
-        if candidate.plan.report.scene_fingerprint != plan.report.scene_fingerprint:
-            return False
-        if candidate.assets != self.assets:
-            return False
-        if candidate.handlers.keys() != self.handlers.keys():
-            return False
-        planned = candidate.planned_continuations
+        """Whether the plan can use the existing views and control IDs."""
+        planned = (candidate.primary, *candidate.planned_continuations)
         return (
-            not self.stale
-            and len(planned) == len(self.continuations)
-            and all(new.shows(live.planned) for new, live in zip(planned, self.continuations, strict=True))
+            self.status is MessageRootStatus.ACTIVE
+            and len(planned) == len(self.messages)
+            and all(message.shows(plan) for message, plan in zip(self.messages, planned, strict=True))
         )
 
     def needs_write(self, candidate: _Candidate[RenderTargetT]) -> tuple[bool, ...]:
-        """For each message of `candidate`, whether its message must be written to show it.
-
-        Index 0 is the first message. A message needs no write when it already shows the
-        same scene, files and action keys; its live controls then keep working, because
-        handlers are looked up by key when pressed.
-        """
-        plan = self.plan
-        continued = frozenset[str]().union(*(live.planned.keys for live in self.continuations))
-        staged = frozenset[str]().union(*(drawn.planned.keys for drawn in candidate.continuations))
-        first = (
-            0 in self.stale
-            or plan is None
-            or self.status is not MessageRootStatus.ACTIVE
-            or candidate.plan.report.scene_fingerprint != plan.report.scene_fingerprint
-            or candidate.assets != self.assets
-            or candidate.handlers.keys() - staged != self.handlers.keys() - continued
+        """Which messages need a write to show the candidate."""
+        planned = (candidate.primary, *candidate.planned_continuations)
+        return tuple(
+            (index == 0 and self.status is not MessageRootStatus.ACTIVE)
+            or index >= len(self.messages)
+            or not self.messages[index].shows(plan)
+            for index, plan in enumerate(planned)
         )
-        rest = tuple(
-            index in self.stale
-            or index > len(self.continuations)
-            or self.continuations[index - 1].view is None
-            or not drawn.planned.shows(self.continuations[index - 1].planned)
-            for index, drawn in enumerate(candidate.continuations, start=1)
-        )
-        return (first, *rest)
-
-    def current_generation(self, generation: int | None) -> int | None:
-        """Translate a pressed control's generation into the root's terms.
-
-        A continuation left unchanged by later renders still carries the generation that
-        last wrote it. Its controls are current, so their presses count as coming from the
-        live generation.
-        """
-        if generation is not None and any(
-            live.view is not None and live.generation == generation for live in self.continuations
-        ):
-            return self.generation
-        return generation
 
     def suppress(self, candidate: _ApplicationCandidate[RenderTargetT], profile: OperationRecorder | None) -> None:
         """Commit application state while retaining the visible generation and view."""
@@ -288,10 +283,14 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
     def commit_renewal(self, candidate: _LifecycleCandidate) -> None:
         """Publish renewal controls while retaining the hidden application runtime."""
         self._settle(candidate, "commit renewal")
-        self.handlers = candidate.handlers
-        self.form_bindings = {}
-        self.plan = candidate.rendered.plan
-        self._publish(candidate, MessageRootStatus.RENEWAL_ARMED)
+        plan = _MessagePlan(candidate.rendered.plan, candidate.handlers, candidate.rendered.assets)
+        previous = self.messages[0].view
+        if previous is not None:
+            previous.stop()
+        candidate.view.timeout = self._remaining_timeout()
+        self.messages = (_PublishedMessage(plan, candidate.view, candidate.generation), *self.messages[1:])
+        self.status = MessageRootStatus.RENEWAL_ARMED
+        self._track()
         self._presented()
 
     def discard(self, candidate: _SettlementCandidate[RenderTargetT]) -> None:
@@ -305,15 +304,6 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
         if not isinstance(candidate, _LifecycleCandidate):
             candidate.render.discard()
         self.mark_dirty()
-
-    def _publish(self, candidate: _Candidate[RenderTargetT] | _LifecycleCandidate, status: MessageRootStatus) -> None:
-        self.generation = candidate.generation
-        self.status = status
-        candidate.view.timeout = self._remaining_timeout()
-        if self.view is not None and self.view is not candidate.view:
-            self.view.stop()
-        self.view = candidate.view
-        self._track()
 
     @contextmanager
     def delivery(self, candidate: _Candidate[RenderTargetT] | _LifecycleCandidate) -> Iterator[None]:
@@ -330,9 +320,7 @@ class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
     def close(self) -> None:
         """End any staged test render and stop the committed view."""
         self.supersede()
-        if self.view is not None:
-            view, self.view = self.view, None
-            view.stop()
-        for live in self.continuations:
-            if live.view is not None:
-                live.view.stop()
+        for message in self.messages:
+            if message.view is not None:
+                message.view.stop()
+        self.messages = tuple(replace(message, view=None) for message in self.messages)

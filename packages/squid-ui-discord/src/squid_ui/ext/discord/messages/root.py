@@ -7,9 +7,9 @@ generation. If the scene already matches the message, it can commit updated appl
 state and bindings without another Discord edit.
 
 Mounted interactions enter dispatch for access checks, action policy, guards, and the
-handler transaction, followed by a refresh. A generation identifies the rendered controls
-so dispatch can reject or rebase a click from an older view. The message root outlives
-those views; successful replacement stops the old view and retires its dispatch entries.
+handler transaction, followed by a refresh. Each message retains the generation of its
+controls until it is rewritten. Dispatch uses the originating message to recognize clicks
+from an older view and the adopted plan to resolve the action.
 """
 
 import asyncio
@@ -610,11 +610,10 @@ class MessageRoot[
 
     @property
     def observed(self) -> tuple[DependencyAddress, ...]:
-        """The reactive fields and external topics the generation on screen read.
+        """The reactive fields and external topics read by the adopted component tree.
 
-        What the reader is looking at, whether or not anything can notify this mount about
-        them. A render staged since is not here until it is delivered; `followed` may
-        already cover it, because a subscription is acquired early and retired late.
+        Includes addresses that cannot notify this mount. `followed` can also include
+        addresses read by a pending render, whose subscriptions are acquired before delivery.
         """
         return self._subscriptions.committed
 
@@ -634,7 +633,7 @@ class MessageRoot[
 
     @property
     def generation(self) -> int:
-        """The live render generation used to reject stale interactions."""
+        """The generation of the controls last confirmed on the primary message."""
         return self._candidates.generation
 
     def _note_unscheduled_change(self, address: DependencyAddress) -> None:
@@ -689,10 +688,9 @@ class MessageRoot[
 
     @property
     def plan(self) -> PlanResult | None:
-        """The plan behind the generation currently on screen, if one has been committed.
+        """The primary plan adopted by this root, if one exists.
 
-        The resolved scene, the adaptation report and the planner metrics for what the reader
-        is actually looking at — as opposed to what a fresh render would produce now.
+        Its scene, report, and metrics can be newer than the message when an edit needs repair.
         """
         return self._candidates.plan
 
@@ -936,11 +934,10 @@ class MessageRoot[
             logger.warning("layout degraded: %s", "; ".join(event.message for event in degraded))
         messages = tuple(_MessagePlan.from_plan(message) for message in (result, *later))
         return _PlannedCandidate(
-            result,
+            messages[0],
             render,
             {key: binding for message in messages for key, binding in message.bindings.items()},
             {key: binding for message in messages for key, binding in message.plan.form_bindings.items()},
-            messages[0].assets,
             result.session_updates,
             messages[1:],
             anchors,
@@ -1027,7 +1024,7 @@ class MessageRoot[
             handlers,
             staged.form_bindings,
             generation,
-            assets,
+            staged.primary,
             rendered.plan.session_updates,
             tuple(continuations),
             staged.anchors,
@@ -1040,25 +1037,25 @@ class MessageRoot[
         profile: OperationRecorder | None = None,
     ) -> _ApplicationCandidate[RenderTargetT]:
         """Plan first, returning an undrawn candidate only when the live scene already matches."""
+        adopted = self._candidates.adopted
         if (
-            render.tree is self._candidates.planned_tree
-            and self._candidates.plan is not None
+            adopted is not None
+            and render.tree is adopted.tree
             and self._candidates.status is MessageRootStatus.ACTIVE
-            and self._candidates.planned_environment == self._plan_environment()
+            and adopted.environment == self._plan_environment()
             # A message that missed the committed render still has to be drawn and written.
             and not self._candidates.stale
         ):
             if profile is not None:
                 profile.increment("planner.owner_hits")
             return _PlannedCandidate(
-                self._candidates.plan,
+                adopted.messages[0],
                 render,
-                dict(self._candidates.handlers),
-                self._candidates.form_bindings,
-                self._candidates.assets,
+                adopted.handlers,
+                adopted.form_bindings,
                 (),
-                tuple(live.planned for live in self._candidates.continuations),
-                self._candidates.anchors,
+                adopted.messages[1:],
+                adopted.anchors,
             )
         planned = self._plan_tree(render, profile)
         if self._candidates.same_as_live(planned):
@@ -1175,9 +1172,10 @@ class MessageRoot[
         async with self._rendering():
             if self.finished or self._candidates.status is MessageRootStatus.RENEWAL_ARMED:
                 return None
-            plan = self._candidates.plan
-            if plan is None:
+            primary = self._candidates.messages[0]
+            if primary.confirmed is None or primary.needs_repair:
                 return None
+            plan = primary.confirmed.plan
             if through is not None and self._continuations.index_of(getattr(through, "message_id", None)):
                 # The press came from a later message. Painting the first message's scene
                 # through its handle would put that scene on the wrong message.
@@ -1811,7 +1809,7 @@ class MessageRoot[
         against current truth.
         """
         kind = InteractionKind.PRESS if values is None else InteractionKind.SELECTION
-        generation = self._candidates.current_generation(generation)
+        message_index = self._message_index(interaction)
         self._report_missed_redraw("pressed")
         with (
             localization_scope(self.localization),
@@ -1829,7 +1827,7 @@ class MessageRoot[
             profile = _DispatchProfile(
                 operation,
                 interaction,
-                GenerationDecision(generation, self._candidates.generation),
+                GenerationDecision(generation, self._candidates.message_generation(message_index)),
                 operation.start_span("acknowledgement"),
                 resumed=resumed,
             )
@@ -1878,6 +1876,7 @@ class MessageRoot[
                     generation,
                     invoke,
                     profile,
+                    control_message=message_index,
                     values=values,
                     rebase=lambda: self._candidates.handlers.get(key),
                 )
@@ -2027,7 +2026,6 @@ class MessageRoot[
         discarding a filled-in form is the worse of the two surprises. Supplying `unavailable`
         instead rejects a rebased submission whose current binding is missing or incompatible.
         """
-        generation = self._candidates.current_generation(generation)
         with (
             localization_scope(self.localization),
             self.profiler.operation(
@@ -2371,6 +2369,7 @@ class MessageRoot[
         invoke: Callable[[ActionBinding, bool, int, Callable[[], None]], Awaitable[None]],
         profile: _DispatchProfile,
         *,
+        control_message: int | None = None,
         values: _SelectionValues = None,
         rebase: Callable[[], ActionBinding | None] | None = None,
     ) -> None:
@@ -2387,14 +2386,20 @@ class MessageRoot[
                 await self._action_lock.acquire()
             locked = True
         try:
-            profile.decide_generation(self._candidates.generation)
-            if binding.mode is ActionMode.EXCLUSIVE and generation not in {None, self._candidates.generation}:
+            active_generation = (
+                self._candidates.generation
+                if control_message is None
+                else self._candidates.message_generation(control_message)
+            )
+            outdated = generation is not None and generation != active_generation
+            profile.decide_generation(active_generation)
+            if binding.mode is ActionMode.EXCLUSIVE and outdated:
                 await self._acknowledge(interaction, profile=profile, source="stale")
                 profile.presentation = PresentationStatus.ACKNOWLEDGED
                 profile.finish(DispatchDisposition.STALE)
                 return
             if binding.mode is ActionMode.EXCLUSIVE and (
-                self._candidates.behind or self._message_index(interaction) in self._candidates.stale
+                self._candidates.behind or self._candidates.message_needs_repair(self._message_index(interaction))
             ):
                 # The reader pressed a control on a message older than the state it would act
                 # on, for example a "Delete" whose "Really delete?" repaint Discord refused.
@@ -2408,8 +2413,8 @@ class MessageRoot[
                 profile.presentation = await self.refresh(interaction, profile=profile)
                 profile.finish(DispatchDisposition.STALE)
                 return
-            rebased = binding.mode is ActionMode.REBASE and generation not in {None, self._candidates.generation}
-            profile.decide_generation(self._candidates.generation, rebased=rebased)
+            rebased = binding.mode is ActionMode.REBASE and outdated
+            profile.decide_generation(active_generation, rebased=rebased)
             if binding.mode is ActionMode.REBASE and rebase is not None:
                 # Resolved inside the lock: outside it, "newest" is whatever happened to be
                 # committed before this action started waiting for its turn.
@@ -2426,7 +2431,7 @@ class MessageRoot[
             admission = await self._admit(binding, key, interaction, values, profile)
             if not isinstance(admission, Challenge):
                 if admission:
-                    await invoke(binding, rebased, self._candidates.generation, release)
+                    await invoke(binding, rebased, active_generation, release)
                 return
         finally:
             release()
