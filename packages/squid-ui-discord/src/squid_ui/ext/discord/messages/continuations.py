@@ -3,7 +3,7 @@
 A root configured with max_messages above 1 can plan its document into several messages.
 The root itself owns the first one. This module holds what it needs to write the others:
 where each one is and which credentials currently edit it. What each message shows, and
-whether that is current, belongs to `_CandidateLifecycle`.
+whether that is current, belongs to `_MessagePublication`.
 
 Continuations are numbered from 1 in reading order; 0 always means the first message.
 """

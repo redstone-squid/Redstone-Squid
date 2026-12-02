@@ -56,10 +56,10 @@ def commit_classic_render(message_root: MessageRoot, *, disabled: bool = False) 
 
 def _commit(message_root: MessageRoot, *, disabled: bool) -> AnyMountedView:
     view = message_root._stage_view(disabled=disabled)
-    candidate = message_root._candidates.pending
+    candidate = message_root._publication.pending
     assert candidate is not None and candidate.view is view
     count = 1 + len(candidate.continuations)
-    message_root._candidates.commit_presented(candidate, _DeliveryReport.sent(count, total=count))
+    message_root._publication.commit_presented(candidate, _DeliveryReport.sent(count, total=count))
     return view
 
 

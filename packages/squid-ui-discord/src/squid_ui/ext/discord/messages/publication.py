@@ -87,7 +87,7 @@ class _PublishedMessage:
         )
 
 
-class _CandidateLifecycle[RenderTargetT: DiscordTarget]:
+class _MessagePublication[RenderTargetT: DiscordTarget]:
     """Settle render attempts and retain each message's confirmed display.
 
     The root serializes attempts with its render lock. A spread can adopt an

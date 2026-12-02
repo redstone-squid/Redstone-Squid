@@ -24,7 +24,7 @@ async def test_browser_fetch_size_form_validates_and_reloads(target: Target, val
     )
     root = MessageRoot(browser, access=Everyone(), timeout=None, target=target, nav=page_jump_nav)
     await root.send(delivered_to(message_harness(components_v2=target == DISCORD_V2_DPY27)))
-    view = root._candidates.view
+    view = root._publication.view
     assert view is not None
     assert ["Previous", "Next", "Jump to a page", "Items per page"] in [
         [item.get("label") for item in row["components"]]

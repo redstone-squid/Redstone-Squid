@@ -200,7 +200,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
     commit_render(message_root)
     root.rows[0].alternate = True
     candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
-    message_root._candidates.commit_presented(_drawn(candidate), _DeliveryReport.sent(1, total=1))
+    message_root._publication.commit_presented(_drawn(candidate), _DeliveryReport.sent(1, total=1))
     elapsed: list[int] = []
     gc.collect()
     gc_enabled = gc.isenabled()
@@ -211,7 +211,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
             started = time.perf_counter_ns()
             candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
             elapsed.append(time.perf_counter_ns() - started)
-            message_root._candidates.commit_presented(_drawn(candidate), _DeliveryReport.sent(1, total=1))
+            message_root._publication.commit_presented(_drawn(candidate), _DeliveryReport.sent(1, total=1))
     finally:
         if gc_enabled:
             gc.enable()

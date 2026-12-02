@@ -115,10 +115,10 @@ def _result(name: str, components: int, samples: list[int]) -> ChangeScenarioRes
 
 
 def _commit_candidate(message_root: MessageRoot, candidate: Any) -> PresentationStatus:
-    if message_root._candidates.same_as_live(candidate):
-        message_root._candidates.suppress(candidate, None)
+    if message_root._publication.same_as_live(candidate):
+        message_root._publication.suppress(candidate, None)
         return PresentationStatus.UNCHANGED
-    message_root._candidates.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
+    message_root._publication.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
     return PresentationStatus.WRITTEN
 
 
@@ -201,8 +201,8 @@ def measure_case(
             started = time.perf_counter_ns()
             render = message_root.runtime.prepare(reuse_committed=True)
             candidate = message_root._preflight(render)
-            assert message_root._candidates.same_as_live(candidate)
-            message_root._candidates.suppress(candidate, None)
+            assert message_root._publication.same_as_live(candidate)
+            message_root._publication.suppress(candidate, None)
             unchanged.append(time.perf_counter_ns() - started)
     finally:
         if gc_enabled:
@@ -385,7 +385,7 @@ def _measure_text_crossing(components: int, samples: int) -> ChangeScenarioResul
         )
         assert root.renders == 1
         assert leaf.renders == samples + 1
-        assert message_root._candidates.plan is not None
+        assert message_root._publication.plan is not None
         return result
     finally:
         message_root._teardown()

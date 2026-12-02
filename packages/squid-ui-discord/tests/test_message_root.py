@@ -255,7 +255,7 @@ class TestCandidateSettlement:
         await message_root.send(delivered_to(message_harness()))
         candidate = message_root._stage()
 
-        message_root._candidates.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
+        message_root._publication.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
 
         with pytest.raises(LayoutInvariantError, match="already settled"):
             message_root._rollback(candidate)
@@ -1228,7 +1228,7 @@ class TestFinishHooks:
 
         assert seen == [message_root]
         assert message_root.finished
-        assert message_root._candidates.view is None
+        assert message_root._publication.view is None
 
     async def test_a_hook_fires_even_when_the_disable_edit_raises(self):
         """Shutdown observers still run when the terminal Discord edit fails."""
@@ -1259,7 +1259,7 @@ class TestFinishHooks:
 
         assert seen == [message_root]
         assert message_root.finished
-        assert message_root._candidates.view is None
+        assert message_root._publication.view is None
 
     async def test_finishing_from_inside_a_hook_does_not_recurse(self):
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
@@ -1471,7 +1471,7 @@ class TestActionPolicy:
         editor = Editor()
         message_root = MessageRoot(editor, access=Everyone(), timeout=None)
         commit_render(message_root)
-        binding = message_root._candidates.form_bindings["rename"]
+        binding = message_root._publication.form_bindings["rename"]
 
         await message_root.dispatch_submit(
             "rename",
@@ -1998,12 +1998,12 @@ class TestLifecycle:
         await message_root.send(delivered_to(message_harness()))
         component._loaded = False
         message_root._primary.handle = delivery.handle_from(interaction_harness(expired=True))
-        issued = message_root._candidates.issued
+        issued = message_root._publication.issued
 
         await message_root.refresh()
 
         assert component.loads == 1
-        assert message_root._candidates.issued == issued
+        assert message_root._publication.issued == issued
         assert message_root.pending
 
     async def test_accepted_click_clears_status_and_flushes_without_it(self):
@@ -2045,7 +2045,7 @@ class TestDeliveryAtomicity:
 
         assert message_root.snapshot().handler_keys == ()
         assert message_root.generation == 0
-        assert message_root._candidates.assets == ()
+        assert message_root._publication.assets == ()
 
     async def test_failed_edit_keeps_the_visible_generation_live(self, monkeypatch):
         mounted: list[str] = []
@@ -2057,7 +2057,7 @@ class TestDeliveryAtomicity:
 
         live_generation = message_root.generation
         # Compare mapping identity: snapshot handler keys would miss a premature replacement.
-        live_handlers = message_root._candidates.handlers
+        live_handlers = message_root._publication.handlers
         panel.entries = (*panel.entries, "entry 6")  # a new fingerprint: the staged render resets the cursor
         panel.show_child = True  # a component the failed generation must not mount
 
@@ -2066,7 +2066,7 @@ class TestDeliveryAtomicity:
             await message_root.refresh(interaction_harness())
 
         assert message_root.generation == live_generation
-        assert message_root._candidates.handlers is live_handlers
+        assert message_root._publication.handlers is live_handlers
         assert message_root.pending
         assert mounted == []
         assert message_root.presentation.cursor("entries").position.page == 1
@@ -2647,7 +2647,7 @@ class TestSend:
         message_root = MessageRoot(component, access=Everyone(), timeout=None)
         await message_root.send(_Destination(message))
         generation = message_root.generation
-        view = message_root._candidates.view
+        view = message_root._publication.view
         component.version = 1
         message_root.invalidate()
 
@@ -2656,7 +2656,7 @@ class TestSend:
         assert result is PresentationStatus.UNCHANGED
         message.edit.assert_not_awaited()
         assert message_root.generation == generation
-        assert message_root._candidates.view is view
+        assert message_root._publication.view is view
 
         await message_root.dispatch("same", interaction_harness(), generation=generation)
 
@@ -2666,7 +2666,7 @@ class TestSend:
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
         message: Any = message_harness()
         await message_root.send(_Destination(message))
-        issued = message_root._candidates.issued
+        issued = message_root._publication.issued
 
         def unexpected_renderer(_timeout):
             message = "an identical refresh must not construct a renderer"
@@ -2675,7 +2675,7 @@ class TestSend:
         monkeypatch.setattr(message_root, "_renderer", unexpected_renderer)
 
         assert await message_root.refresh() is PresentationStatus.UNCHANGED
-        assert message_root._candidates.issued == issued
+        assert message_root._publication.issued == issued
         assert message.edit.await_count == 0
 
     async def test_suppression_publishes_runtime_only_action_semantics(self) -> None:
@@ -2725,9 +2725,9 @@ class TestSend:
         delivered, _ = destination.calls[0]
         assert delivered is not staged
         assert staged.is_finished()
-        assert message_root._candidates.pending is None
+        assert message_root._publication.pending is None
         # The message root now uses the view that was delivered.
-        assert message_root._candidates.view is delivered
+        assert message_root._publication.view is delivered
 
     async def test_a_finished_message_root_does_not_send(self):
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
@@ -3852,16 +3852,16 @@ class TestResourceLoading:
 
         assert isinstance(panel.value.status, Ready)
         assert message_root.pending
-        assert message_root._candidates.view is not None
-        assert "pending" in str(message_root._candidates.view.to_components())
+        assert message_root._publication.view is not None
+        assert "pending" in str(message_root._publication.view.to_components())
 
         message.edit.error = None
         message.edit.result = message
         await message_root.refresh()
 
         assert not message_root.pending
-        assert message_root._candidates.view is not None
-        assert "ready:loaded" in str(message_root._candidates.view.to_components())
+        assert message_root._publication.view is not None
+        assert "ready:loaded" in str(message_root._publication.view.to_components())
 
     async def test_a_load_superseded_mid_settle_is_abandoned(self) -> None:
         """The message root cancels a blocked loader when its resource is invalidated."""

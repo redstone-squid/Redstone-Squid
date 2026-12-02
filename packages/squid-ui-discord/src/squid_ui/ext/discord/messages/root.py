@@ -91,7 +91,7 @@ from squid_ui.ext.discord.messages.contracts import (
     RenewEphemeral,
 )
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
-from squid_ui.ext.discord.messages.publication import _CandidateLifecycle, _ControlDisposition
+from squid_ui.ext.discord.messages.publication import _ControlDisposition, _MessagePublication
 from squid_ui.ext.discord.messages.wiring import (
     AnyMountedView,
     ClassicMountedView,
@@ -547,7 +547,7 @@ class MessageRoot[
         self._shutdown.add_done_callback(self._lifetime.detach)
         self._acceptance_errors: list[Exception] = []
         self._hooks = _LifecycleHooks()
-        self._candidates = _CandidateLifecycle(
+        self._publication = _MessagePublication(
             self.id,
             self.runtime,
             environment=self._plan_environment,
@@ -595,19 +595,19 @@ class MessageRoot[
                 return
             if handle.permanent:
                 self._ephemeral = False
-            if self._candidates.status is MessageRootStatus.RENEWAL_ARMED:
+            if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
                 candidate = await self._stage_loaded()
-                with self._candidates.attempt(candidate):
+                with self._publication.attempt(candidate):
                     outcome = await self._deliver(candidate, through=handle)
                     if not outcome.committable:
                         return
-                    self._candidates.commit_presented(candidate, outcome)
+                    self._publication.commit_presented(candidate, outcome)
                     await self._settle_visible(candidate, through=handle)
 
     @property
     def pending(self) -> bool:
         """Whether invalidated state still needs presentation; a candidate need not be staged yet."""
-        return self._candidates.dirty
+        return self._publication.dirty
 
     @property
     def observed(self) -> tuple[DependencyAddress, ...]:
@@ -635,7 +635,7 @@ class MessageRoot[
     @property
     def generation(self) -> int:
         """The generation of the controls last confirmed on the primary message."""
-        return self._candidates.generation
+        return self._publication.generation
 
     def _note_unscheduled_change(self, address: DependencyAddress) -> None:
         """Remember a change made outside this message's interactions while it has no scheduler.
@@ -693,7 +693,7 @@ class MessageRoot[
 
         Its scene, report, and metrics can be newer than the message when an edit needs repair.
         """
-        return self._candidates.plan
+        return self._publication.plan
 
     def snapshot(self) -> MessageRootSnapshot:
         """Describe this mount for a diagnostics surface. See :class:`MessageRootSnapshot`."""
@@ -712,21 +712,21 @@ class MessageRoot[
             id=self.id,
             component=f"{component.__module__}.{component.__qualname__}",
             address=self.address,
-            generation=self._candidates.generation,
-            pending=self._candidates.dirty,
+            generation=self._publication.generation,
+            pending=self._publication.dirty,
             finished=self.finished,
             age=now - self._born,
             idle=idle,
             expires_in=None if self.timeout is None else max(0.0, self.timeout - idle),
-            lifecycle=self._candidates.status,
+            lifecycle=self._publication.status,
             handle_expires_in=handle_expires_in,
             access=self.access,
-            handler_keys=tuple(sorted(self._candidates.handlers)),
-            suppressed=self._candidates.suppressed,
+            handler_keys=tuple(sorted(self._publication.handlers)),
+            suppressed=self._publication.suppressed,
             render_cache=self.render_cache.snapshot(),
-            scene=None if self._candidates.plan is None else self._candidates.plan.scene,
-            report=None if self._candidates.plan is None else self._candidates.plan.report,
-            metrics=None if self._candidates.plan is None else self._candidates.plan.metrics,
+            scene=None if self._publication.plan is None else self._publication.plan.scene,
+            report=None if self._publication.plan is None else self._publication.plan.report,
+            metrics=None if self._publication.plan is None else self._publication.plan.metrics,
         )
 
     def _remaining_timeout(self) -> float | None:
@@ -744,8 +744,8 @@ class MessageRoot[
         if (
             policy is None
             or self.finished
-            or self._candidates.status is not MessageRootStatus.ACTIVE
-            or self._candidates.plan is None
+            or self._publication.status is not MessageRootStatus.ACTIVE
+            or self._publication.plan is None
             or handle is not self._primary.handle
             or handle.permanent
             or handle.expires_at is None
@@ -769,12 +769,12 @@ class MessageRoot[
         assert policy is not None
         if isinstance(policy, RenewEphemeral):
             candidate = self._draw_renewal(profile=profile)
-            with self._candidates.attempt(candidate):
+            with self._publication.attempt(candidate):
                 outcome = await self._deliver(candidate, files=False, profile=profile)
                 if not outcome.committable:
                     logger.debug("mount %s could not arm renewal before its edit handle expired", self.id)
                     return PresentationStatus.ABANDONED
-                self._candidates.commit_renewal(candidate)
+                self._publication.commit_renewal(candidate)
                 return PresentationStatus.WRITTEN
         self.status = self.chrome.updates_paused
         self.invalidate()
@@ -809,7 +809,7 @@ class MessageRoot[
         :meth:`send` or :meth:`refresh`, which stage their own render and commit it; a view
         staged here and never delivered is superseded by the next one.
         """
-        self._candidates.supersede()
+        self._publication.supersede()
         return self._stage(disabled=disabled).view
 
     def _stage(self, *, disabled: bool = False) -> _Candidate[RenderTargetT]:
@@ -818,7 +818,7 @@ class MessageRoot[
         Runs no `on_load`, because it cannot: the paths that can await one stage through
         :meth:`_stage_loaded`, and the terminal and stage-only paths deliberately do not.
         """
-        if self._candidates.pending is not None:
+        if self._publication.pending is not None:
             message = "a delivery candidate is already staged"
             raise RuntimeError(message)
         render = self.runtime.prepare(terminal=self.finished)
@@ -827,7 +827,7 @@ class MessageRoot[
         except BaseException:
             render.discard()
             raise
-        self._candidates.stage_only(candidate)
+        self._publication.stage_only(candidate)
         return candidate
 
     def _document_for(self, tree: ComponentTree[RenderTargetT, Any]) -> Document[RenderTargetT, Any]:
@@ -881,7 +881,7 @@ class MessageRoot[
                             session=self.presentation,
                         ),
                         max_messages=self.max_messages,
-                        retained=self._candidates.anchors,
+                        retained=self._publication.anchors,
                         cache=self.runtime.partition_hint_cache,
                         snapshot=self.runtime.exact_plan_cache,
                     )
@@ -949,7 +949,7 @@ class MessageRoot[
         profile: OperationRecorder | None = None,
     ) -> _Candidate[RenderTargetT]:
         """Draw a planned tree into a candidate generation."""
-        generation = self._candidates.issue_generation()
+        generation = self._publication.issue_generation()
         handlers: dict[str, ActionBinding] = {}
 
         def wire(
@@ -1035,14 +1035,14 @@ class MessageRoot[
         profile: OperationRecorder | None = None,
     ) -> _ApplicationCandidate[RenderTargetT]:
         """Plan first, returning an undrawn candidate only when the live scene already matches."""
-        adopted = self._candidates.adopted
+        adopted = self._publication.adopted
         if (
             adopted is not None
             and render.tree is adopted.tree
-            and self._candidates.status is MessageRootStatus.ACTIVE
+            and self._publication.status is MessageRootStatus.ACTIVE
             and adopted.environment == self._plan_environment()
             # A message that missed the committed render still has to be drawn and written.
-            and not self._candidates.stale
+            and not self._publication.stale
         ):
             if profile is not None:
                 profile.increment("planner.owner_hits")
@@ -1056,7 +1056,7 @@ class MessageRoot[
                 adopted.anchors,
             )
         planned = self._plan_tree(render, profile)
-        if self._candidates.same_as_live(planned):
+        if self._publication.same_as_live(planned):
             return planned
         return self._draw(planned, profile=profile)
 
@@ -1066,7 +1066,7 @@ class MessageRoot[
         if not isinstance(policy, RenewEphemeral):
             message = "a renewal screen requires RenewEphemeral policy"
             raise TypeError(message)
-        generation = self._candidates.issue_generation()
+        generation = self._publication.issue_generation()
         # Declared as the base binding because that is what `_LifecycleCandidate` carries and
         # what the lifecycle's handlers mapping holds; `dict` is invariant, so a narrower type would not
         # assign even though every value written here is a `_RenewalBinding`.
@@ -1143,8 +1143,8 @@ class MessageRoot[
         # unrendered state still needs application commit hooks, including persistence,
         # even when the existing tree and visible generation can be reused.
         if commit.patches:
-            self._candidates.mark_dirty()
-            self._candidates.behind = True
+            self._publication.mark_dirty()
+            self._publication.behind = True
 
     def _renderer(self, timeout: float | None) -> MountedRenderer[Any]:
         return self._binding.renderer(self, timeout)
@@ -1168,9 +1168,9 @@ class MessageRoot[
         is mid-transaction and a re-render would observe half-written state.
         """
         async with self._rendering():
-            if self.finished or self._candidates.status is MessageRootStatus.RENEWAL_ARMED:
+            if self.finished or self._publication.status is MessageRootStatus.RENEWAL_ARMED:
                 return None
-            primary = self._candidates.messages[0]
+            primary = self._publication.messages[0]
             if primary.confirmed is None or primary.needs_repair:
                 return None
             plan = primary.confirmed.plan
@@ -1178,7 +1178,7 @@ class MessageRoot[
                 # The press came from a later message. Painting the first message's scene
                 # through its handle would put that scene on the wrong message.
                 return None
-            generation = self._candidates.generation
+            generation = self._publication.generation
             busy = busy_key is not None
 
             def wire(
@@ -1213,7 +1213,7 @@ class MessageRoot[
         self._hooks.notify_committed(self)
 
     def _rollback(self, candidate: _Candidate[RenderTargetT]) -> None:
-        self._candidates.discard(candidate)
+        self._publication.discard(candidate)
 
     @property
     def presentation(self) -> PresentationState:
@@ -1224,7 +1224,7 @@ class MessageRoot[
         self.runtime.presentation = value
 
     def _mark_dirty(self) -> None:
-        self._candidates.mark_dirty()
+        self._publication.mark_dirty()
         if self._settlement_wake is not None:
             self._settlement_wake.set()
 
@@ -1261,7 +1261,7 @@ class MessageRoot[
         that render rather than to the generation it will replace.
         """
         return files_for(
-            self._candidates.pending.assets if self._candidates.pending is not None else self._candidates.assets
+            self._publication.pending.assets if self._publication.pending is not None else self._publication.assets
         )
 
     # --- Loading -----------------------------------------------------------------------
@@ -1428,7 +1428,7 @@ class MessageRoot[
         profile: OperationRecorder | None = None,
     ) -> None:
         """Advance explicit async bindings through progress and terminal paints."""
-        if self._candidates.status is MessageRootStatus.RENEWAL_ARMED:
+        if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
             return
         candidate = committed
         for pass_index in range(_MAX_LOAD_PASSES):
@@ -1443,7 +1443,7 @@ class MessageRoot[
                     binding for binding in bindings if async_render_policy(binding).settle_without_delivery
                 )
                 if not bindings:
-                    self._candidates.mark_dirty()
+                    self._publication.mark_dirty()
                     return
 
             async def settle(
@@ -1499,7 +1499,7 @@ class MessageRoot[
                 self._settlement_wake = None
             if not delivery_open:
                 return
-        self._candidates.mark_dirty()
+        self._publication.mark_dirty()
         logger.error(
             "mount %s: explicit async bindings did not settle in %s passes",
             self.id,
@@ -1531,11 +1531,11 @@ class MessageRoot[
         background: bool = False,
     ) -> _MessageUpdate[RenderTargetT]:
         """Settle a redraw of an existing message, including one that needs no edit."""
-        with self._candidates.attempt(candidate):
+        with self._publication.attempt(candidate):
             try:
-                if self._candidates.same_as_live(candidate):
+                if self._publication.same_as_live(candidate):
                     with profile.span("suppress") if profile is not None else nullcontext():
-                        self._candidates.suppress(candidate, profile)
+                        self._publication.suppress(candidate, profile)
                     return _MessageUpdate(PresentationStatus.UNCHANGED, candidate)
                 drawn = _drawn(candidate)
                 try:
@@ -1554,7 +1554,7 @@ class MessageRoot[
                     self._rollback(drawn)
                 return _MessageUpdate(PresentationStatus.ABANDONED)
             with profile.span("commit") if profile is not None else nullcontext():
-                self._candidates.commit_presented(drawn, outcome)
+                self._publication.commit_presented(drawn, outcome)
             return _MessageUpdate(PresentationStatus.WRITTEN, drawn, outcome.interaction_written)
 
     async def _load_all(self, placements: Mapping[str, Component[Any, Any]]) -> None:
@@ -1583,13 +1583,13 @@ class MessageRoot[
                     profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
                     return deliver.Abandoned()
                 # A render staged by `_stage_view` and never delivered is superseded, not delivered.
-                if self._candidates.pending is not None:
+                if self._publication.pending is not None:
                     with profile.span("supersede"):
-                        self._candidates.supersede()
+                        self._publication.supersede()
                 # Component on_load and atomic resources settle first. Visible resources
                 # deliberately make this the pending paint and settle after it commits.
                 candidate = await self._stage_loaded(profile=profile)
-                with self._candidates.attempt(candidate):
+                with self._publication.attempt(candidate):
                     try:
                         destination_type = (
                             f"{type(message_destination).__module__}.{type(message_destination).__qualname__}"
@@ -1613,7 +1613,7 @@ class MessageRoot[
                     self._continuations.follow_up = result.follow_up
                     if result.message is not None:
                         self._note_address(result.message)
-                    with self._candidates.delivery(candidate) as attempt:
+                    with self._publication.delivery(candidate) as attempt:
                         attempt.written.add(0)
                         for index, drawn in enumerate(candidate.continuations, start=1):
                             # A message that cannot be sent now is sent by the next press.
@@ -1626,7 +1626,7 @@ class MessageRoot[
                     self._active = self.clock()
                     with profile.span("commit"):
                         outcome = _DeliveryReport.sent(sent, total=1 + len(candidate.continuations))
-                        self._candidates.commit_presented(candidate, outcome)
+                        self._publication.commit_presented(candidate, outcome)
                     if self._unwatch_expiry is None and isinstance(self.scheduler, ExpirySupervisor):
                         self._unwatch_expiry = self.scheduler.watch(self)
                     await self._settle_visible(candidate, profile=profile)
@@ -1660,11 +1660,11 @@ class MessageRoot[
         needs, and `everything` writes every message regardless, for the terminal edit whose
         disabled controls look like the live scene.
         """
-        with self._candidates.delivery(candidate) as attempt:
+        with self._publication.delivery(candidate) as attempt:
             if isinstance(candidate, _Candidate) and (
                 candidate.continuations
-                or self._candidates.continuations
-                or (self.max_messages > 1 and self._candidates.stale)
+                or self._publication.continuations
+                or (self.max_messages > 1 and self._publication.stale)
             ):
                 return await self._deliver_spread(
                     candidate,
@@ -1709,7 +1709,9 @@ class MessageRoot[
         the slower edits. New messages are sent last: a follow-up needs the interaction
         to have been answered, and is acknowledged here when no write did so.
         """
-        needed = (True,) * (1 + len(candidate.continuations)) if everything else self._candidates.needs_write(candidate)
+        needed = (
+            (True,) * (1 + len(candidate.continuations)) if everything else self._publication.needs_write(candidate)
+        )
         source = None if through is None else self._continuations.index_of(getattr(through, "message_id", None))
         delivered = len(self._continuations.slots)
         answered = False
@@ -1850,14 +1852,14 @@ class MessageRoot[
             profile = _DispatchProfile(
                 operation,
                 interaction,
-                GenerationDecision(generation, self._candidates.message_generation(message_index)),
+                GenerationDecision(generation, self._publication.message_generation(message_index)),
                 operation.start_span("acknowledgement"),
                 resumed=resumed,
             )
             try:
                 if not await self._begin_dispatch(interaction, profile):
                     return
-                disposition, _ = self._candidates.control_decision(
+                disposition, _ = self._publication.control_decision(
                     None if unknown_source else message_index, generation
                 )
                 if disposition is not _ControlDisposition.RUN:
@@ -1870,7 +1872,7 @@ class MessageRoot[
                     profile.finish(DispatchDisposition.STALE)
                     return
                 with operation.span("binding"):
-                    binding = self._candidates.handlers.get(key)
+                    binding = self._publication.handlers.get(key)
                 if binding is None:
                     # A click raced a re-render that removed the control; acknowledge and move on.
                     profile.presentation = await self.refresh(interaction, profile=profile)
@@ -1913,7 +1915,7 @@ class MessageRoot[
                     profile,
                     control_message=message_index,
                     values=values,
-                    rebase=lambda: self._candidates.handlers.get(key),
+                    rebase=lambda: self._publication.handlers.get(key),
                 )
             except anyio.get_cancelled_exc_class():
                 profile.action = ActionStatus.CANCELLED
@@ -1959,7 +1961,7 @@ class MessageRoot[
             profile = _DispatchProfile(
                 operation,
                 interaction,
-                GenerationDecision(None, self._candidates.generation),
+                GenerationDecision(None, self._publication.generation),
                 operation.start_span("acknowledgement"),
                 resumed=True,
             )
@@ -1992,9 +1994,9 @@ class MessageRoot[
                 source is None
                 or source.expired()
                 or self.finished
-                or self._candidates.status is not MessageRootStatus.RENEWAL_ARMED
-                or generation != self._candidates.generation
-                or self._candidates.handlers.get(key) is not binding
+                or self._publication.status is not MessageRootStatus.RENEWAL_ARMED
+                or generation != self._publication.generation
+                or self._publication.handlers.get(key) is not binding
             ):
                 acknowledge = True
             else:
@@ -2006,7 +2008,7 @@ class MessageRoot[
                 except Exception as error:
                     failure = error
                 else:
-                    with self._candidates.attempt(candidate):
+                    with self._publication.attempt(candidate):
                         try:
                             outcome = await self._deliver(candidate, through=source, profile=profile.operation)
                         except Exception as error:
@@ -2019,7 +2021,7 @@ class MessageRoot[
                                 acknowledge = True
                             else:
                                 with profile.operation.span("commit"):
-                                    self._candidates.commit_presented(candidate, outcome)
+                                    self._publication.commit_presented(candidate, outcome)
                                 await self._settle_visible(candidate, through=source, profile=profile.operation)
                                 profile.presentation = PresentationStatus.WRITTEN
                                 if outcome.interaction_written:
@@ -2076,7 +2078,7 @@ class MessageRoot[
             profile = _DispatchProfile(
                 operation,
                 interaction,
-                GenerationDecision(generation, self._candidates.generation),
+                GenerationDecision(generation, self._publication.generation),
                 operation.start_span("acknowledgement"),
             )
             try:
@@ -2095,7 +2097,7 @@ class MessageRoot[
 
                 def rebase() -> ActionBinding | None:
                     nonlocal missing
-                    newest = self._candidates.form_bindings.get(key)
+                    newest = self._publication.form_bindings.get(key)
                     missing = newest is None or newest.spec.field_keys != spec.field_keys
                     if missing:
                         return binding
@@ -2202,10 +2204,10 @@ class MessageRoot[
             profile.finish(DispatchDisposition.ACCESS_FAILED, error)
             return False
         self._active = self.clock()
-        if self._message_index(interaction) and self._candidates.view is not None:
+        if self._message_index(interaction) and self._publication.view is not None:
             # discord.py restarts a view's idle timer only for presses on that view, and
             # the first message's view is the one that times this root out.
-            self._candidates.view.timeout = self._remaining_timeout()
+            self._publication.view.timeout = self._remaining_timeout()
         if self.status is not None:
             self.status = None
             self.invalidate()
@@ -2310,7 +2312,7 @@ class MessageRoot[
             profile.acknowledge("error_hook")
             profile.finish(DispatchDisposition.GUARD_FAILED, error)
             return
-        if key in self._candidates.form_bindings:
+        if key in self._publication.form_bindings:
             # The press that opens a modal cannot be challenged: asking spends the response,
             # and a resumed press has no fresh interaction to open the modal through.
             error = LayoutInvariantError(f"a form trigger cannot be challenged, and the guard on {key!r} did")
@@ -2390,7 +2392,7 @@ class MessageRoot[
                         PresentationStatus.WRITTEN
                         if challenge.on_decline is not None
                         else PresentationStatus.NOT_REQUIRED,
-                        GenerationDecision(None, self._candidates.generation),
+                        GenerationDecision(None, self._publication.generation),
                     ),
                 )
             )
@@ -2421,7 +2423,7 @@ class MessageRoot[
                 await self._action_lock.acquire()
             locked = True
         try:
-            disposition, decision = self._candidates.control_decision(
+            disposition, decision = self._publication.control_decision(
                 0 if control_message is None else control_message,
                 generation,
                 mode=binding.mode,
@@ -2583,7 +2585,7 @@ class MessageRoot[
                         key=key,
                         handler=submission_handler,
                         mode=binding.mode,
-                        generation=self._candidates.generation if generation is None else generation,
+                        generation=self._publication.generation if generation is None else generation,
                         actor_id=interaction.user.id,
                         label=binding.label,
                         record=binding.record,
@@ -2864,11 +2866,11 @@ class MessageRoot[
         async with self._rendering(operation):
             if self.finished:
                 return PresentationStatus.ABANDONED
-            if self._candidates.status is MessageRootStatus.RENEWAL_ARMED:
+            if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
                 acknowledge = True
-            if not self._candidates.dirty:
+            if not self._publication.dirty:
                 acknowledge = True
-            elif self._candidates.status is MessageRootStatus.ACTIVE:
+            elif self._publication.status is MessageRootStatus.ACTIVE:
                 # A component cannot enter the tree without a state write, so a click that
                 # changed nothing never reaches this at all.
                 candidate = await self._stage_loaded(profile=operation, preflight=True)
@@ -2954,11 +2956,11 @@ class MessageRoot[
                     status = TraceStatus.ABANDONED if armed is PresentationStatus.ABANDONED else TraceStatus.COMPLETED
                     profile.set_result(TraceResult(status, presentation=armed))
                     return armed
-                if self._candidates.status is MessageRootStatus.RENEWAL_ARMED:
+                if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
                     profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.NO_CHANGE))
                     return PresentationStatus.NO_CHANGE
                 if self._primary.handle is None or self._primary.handle.expired():
-                    self._candidates.mark_dirty()
+                    self._publication.mark_dirty()
                     profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
                     return PresentationStatus.ABANDONED
                 candidate = await self._stage_loaded(
@@ -3102,10 +3104,10 @@ class MessageRoot[
         self._close_reason = reason
         if not delete and disable and (self._primary.handle is not None or interaction is not None):
             try:
-                self._candidates.supersede()
+                self._publication.supersede()
                 candidate = (
                     self._draw_renewal(disabled=True)
-                    if self._candidates.status is MessageRootStatus.RENEWAL_ARMED
+                    if self._publication.status is MessageRootStatus.RENEWAL_ARMED
                     else self._stage(disabled=True)
                 )
             except Exception as error:
@@ -3126,7 +3128,7 @@ class MessageRoot[
     ) -> None:
         errors = self._acceptance_errors
         try:
-            with self._candidates.attempt(candidate) if candidate is not None else nullcontext():
+            with self._publication.attempt(candidate) if candidate is not None else nullcontext():
                 try:
                     await self._lifetime.close_children(reason=CloseReason.PARENT_CLOSED, disable=disable)
                 except Exception as error:
@@ -3182,7 +3184,7 @@ class MessageRoot[
         if self._unwatch_expiry is not None:
             cleanup.append(self._unwatch_expiry)
             self._unwatch_expiry = None
-        cleanup.append(self._candidates.close)
+        cleanup.append(self._publication.close)
         self._expiry_arm_requested = None
         cleanup.extend((self._subscriptions.close, self.runtime.finish))
         if self._owns_render_cache:
