@@ -144,20 +144,22 @@ async def test_shared_child_keeps_its_namespace_when_tab_and_position_change() -
         key="tabs",
     )
     runtime = ComponentRuntime(tabs)
-    before = runtime.render()
-    runtime.commit(before)
+    before_render = runtime.prepare()
+    before = before_render.tree
+    before_render.commit()
     child_placement = query(index_tree(before), select(child)).one().qualified_key
 
     await wt.driving(tabs).press("tabs.second")
-    after = runtime.render(reuse_committed=True)
-    runtime.commit(after)
+    after_render = runtime.prepare(reuse_committed=True)
+    after = after_render.tree
+    after_render.commit()
 
     assert query(index_tree(after), select(child)).one().qualified_key == child_placement
     assert "Before" in engine.texts(after.nodes)
     assert "screen: shared" in engine.texts(after.nodes)
 
     await wt.driving(tabs).press("tabs.first")
-    restored = runtime.render(reuse_committed=True)
+    restored = runtime.prepare(reuse_committed=True).tree
     assert query(index_tree(restored), select(child)).one().qualified_key == child_placement
 
 

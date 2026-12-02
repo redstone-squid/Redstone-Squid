@@ -122,8 +122,8 @@ def _commit_candidate(message_root: MessageRoot, candidate: Any) -> Presentation
 
 
 def _refresh(message_root: MessageRoot) -> PresentationStatus:
-    tree = message_root.runtime.render(reuse_committed=True)
-    return _commit_candidate(message_root, message_root._preflight(tree))
+    render = message_root.runtime.prepare(reuse_committed=True)
+    return _commit_candidate(message_root, message_root._preflight(render))
 
 
 def _measure_changes(name: str, components: int, samples: int, prepare, operation) -> ChangeScenarioResult:
@@ -198,8 +198,8 @@ def measure_case(
         for index in range(unchanged_samples):
             root.leaves[0].source = (index + 1) * 2
             started = time.perf_counter_ns()
-            tree = message_root.runtime.render(reuse_committed=True)
-            candidate = message_root._preflight(tree)
+            render = message_root.runtime.prepare(reuse_committed=True)
+            candidate = message_root._preflight(render)
             assert message_root._candidates.same_as_live(candidate)
             message_root._candidates.suppress(candidate, None)
             unchanged.append(time.perf_counter_ns() - started)

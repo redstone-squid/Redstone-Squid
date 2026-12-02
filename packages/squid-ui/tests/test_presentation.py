@@ -80,10 +80,11 @@ class Pair(sl.Component):
 
 
 def delivered(runtime: ComponentRuntime, target: Target[Any, Any, Any, Any] = TARGETS[0]) -> PlanResult[Any]:
-    tree = runtime.render()
+    tree_render = runtime.prepare()
+    tree = tree_render.tree
     output = plan(tree.nodes, target=target, session=runtime.presentation)
     runtime.presentation.apply_updates(output.session_updates)
-    runtime.commit(tree)
+    tree_render.commit()
     return output
 
 
@@ -140,7 +141,7 @@ async def test_shared_instance_placements_remain_independent_and_expire_history(
     output = delivered(runtime)
     await invoke(output, "right.tracked")
     await invoke(output, "right.flag")
-    nodes = runtime.render().nodes
+    nodes = runtime.prepare().tree.nodes
     left = find(nodes, Toggle, key="left.flag")
     right = find(nodes, Toggle, key="right.flag")
     assert isinstance(left.on, sl.ValueBinding) and not left.on.value
@@ -177,7 +178,7 @@ async def test_handlers_write_cells_in_their_own_placement_and_record_history() 
 
     await invoke(delivered(runtime), "right.reset")
 
-    nodes = runtime.render().nodes
+    nodes = runtime.prepare().tree.nodes
     assert find(nodes, Toggle, key="left.flag").on.value
     assert not find(nodes, Toggle, key="right.flag").on.value
     assert not runtime.presentation_cells.export()["right"]["tracked"]
@@ -249,13 +250,13 @@ async def test_same_object_in_state_and_presentation_is_ambiguous() -> None:
 def test_defaults_and_failed_candidates_do_not_share_placement_objects() -> None:
     pair = Pair()
     runtime = ComponentRuntime(pair)
-    runtime.render()
+    pending_render = runtime.prepare()
     left = runtime.presentation_cells.placement(pair.panel, "left")
     right = runtime.presentation_cells.placement(pair.panel, "right")
     first = pair.panel.draft.read(left)
     assert first is not pair.panel.draft.read(right)
-    runtime.discard()
-    runtime.render()
+    pending_render.discard()
+    runtime.prepare()
     assert pair.panel.draft.read(runtime.presentation_cells.placement(pair.panel, "left")) is not first
 
 
@@ -283,4 +284,4 @@ def test_persistent_cells_restore_before_render_and_reject_stale_fields() -> Non
     invalid = ComponentRuntime(Panel())
     invalid.presentation_cells.restore({"$": {"typo": True}})
     with pytest.raises(ValueError, match="unknown presentation fields"):
-        invalid.render()
+        invalid.prepare()

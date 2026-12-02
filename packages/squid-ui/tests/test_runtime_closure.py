@@ -23,19 +23,14 @@ def test_closed_runtime_rejects_new_work_without_changing_retained_state(termina
     key = ContextKey[str]("label")
     panel = Panel()
     runtime = ComponentRuntime(panel, context={key: "before"})
-    tree = runtime.render()
-    candidate = runtime.stage(tree)
+    candidate = runtime.prepare()
     assert not runtime.closed
     runtime.finish()
     assert runtime.closed
     assert candidate.settled
 
     with pytest.raises(RuntimeError, match="runtime is closed"):
-        runtime.render(terminal=terminal)
-    with pytest.raises(RuntimeError, match="runtime is closed"):
-        runtime.stage(tree)
-    with pytest.raises(RuntimeError, match="runtime is closed"):
-        runtime.commit(tree)
+        runtime.prepare(terminal=terminal)
     with pytest.raises(RuntimeError, match="runtime is closed"):
         runtime.set_context(key, "after")
     with pytest.raises(RuntimeError, match="runtime is closed"):
@@ -65,7 +60,7 @@ def test_finish_is_final_and_reentrant_even_when_an_unmount_hook_fails(fail: boo
 
     panel = ClosingPanel()
     runtime = ComponentRuntime(panel, on_invalidate=lambda: events.append("invalidated"))
-    runtime.commit(runtime.render())
+    runtime.prepare().commit()
     if fail:
         with pytest.raises(ExceptionGroup, match="lifecycle hooks"):
             runtime.finish()
@@ -73,14 +68,13 @@ def test_finish_is_final_and_reentrant_even_when_an_unmount_hook_fails(fail: boo
         runtime.finish()
     runtime.finish()
     runtime.invalidate()
-    runtime.discard()
     assert events == ["unmount"]
     assert runtime.closed
     assert runtime.components == {}
     assert runtime.subscriptions.subscribed_addresses == ()
 
     replacement = ComponentRuntime(panel)
-    replacement.commit(replacement.render())
+    replacement.prepare().commit()
     runtime.finish()
     assert not replacement.closed
     assert replacement.components == {"$": panel}
@@ -94,7 +88,7 @@ def test_finish_is_final_and_reentrant_even_when_an_unmount_hook_fails(fail: boo
 
 async def test_service_waits_remain_available_after_closure() -> None:
     runtime = ComponentRuntime(Panel())
-    runtime.commit(runtime.render())
+    runtime.prepare().commit()
     runtime.finish()
     runtime.check_service_wait()
     await runtime.wait_services_ready()

@@ -3936,7 +3936,7 @@ class TestDeferredExpansion:
         host.ready = True
         runtime = ComponentRuntime(host)
 
-        tree = runtime.render(defer=lambda component: component is child)
+        tree = runtime.prepare(defer=lambda component: component is child).tree
 
         assert tree.deferred == (child,)
         assert "render:child" not in log
@@ -3950,12 +3950,12 @@ class TestDeferredExpansion:
         host.ready = True
         invalidated: list[bool] = []
         runtime = ComponentRuntime(host, on_invalidate=lambda: invalidated.append(True))
-        runtime.render(defer=lambda component: component is child)
+        runtime.prepare(defer=lambda component: component is child)
 
         child.label = "written by a load"
 
         assert not invalidated
-        tree = runtime.render()
+        tree = runtime.prepare().tree
         assert tuple(node.content for node in find_all(tree.nodes, Text)) == ("host", "written by a load")
 
     def test_a_discovery_tree_cannot_be_committed(self):
@@ -3964,10 +3964,10 @@ class TestDeferredExpansion:
         host = Host(log, child)
         host.ready = True
         runtime = ComponentRuntime(host)
-        tree = runtime.render(defer=lambda component: component is child)
+        tree_render = runtime.prepare(defer=lambda component: component is child)
 
         with pytest.raises(LayoutInvariantError, match="discovery render"):
-            runtime.commit(tree)
+            tree_render.commit()
 
     def test_no_defer_predicate_expands_everything(self):
         log: list[str] = []
@@ -3976,7 +3976,7 @@ class TestDeferredExpansion:
         host.ready = True
         runtime = ComponentRuntime(host)
 
-        tree = runtime.render()
+        tree = runtime.prepare().tree
 
         assert tree.deferred == ()
         assert "render:child" in log

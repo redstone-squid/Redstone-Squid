@@ -307,14 +307,14 @@ async def test_committed_component_owns_activity_and_consumer_only_borrows() -> 
     async with running_host() as host:
         panel = Panel()
         runtime = ComponentRuntime(panel, execution_host=host)
-        candidate = runtime.render()
+        candidate_render = runtime.prepare()
         assert not panel.service.events
         assert panel.child.borrowed is panel.service
-        runtime.commit(candidate)
+        candidate_render.commit()
         await runtime.wait_services_ready()
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         panel.visible = False
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services()
         assert len(panel.service.task_groups) == 1
         assert not panel.service.stopped.is_set()
@@ -329,7 +329,7 @@ async def test_abandoned_candidate_and_borrowed_application_service() -> None:
     async with running_host() as host:
         abandoned = Panel()
         runtime = ComponentRuntime(abandoned, execution_host=host)
-        runtime.render()
+        runtime.prepare()
         runtime.finish()
         await runtime.wait_services()
         assert not abandoned.service.events
@@ -340,7 +340,7 @@ async def test_abandoned_candidate_and_borrowed_application_service() -> None:
         await application.wait_ready()
         panel = Panel(service)
         runtime = ComponentRuntime(panel)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         runtime.finish()
         assert not service.stopped.is_set()
         application.cancel()
@@ -375,10 +375,10 @@ async def test_nearest_provider_changes_without_transferring_service_ownership()
         application.activate(host)
         await application.wait_ready()
         runtime = ComponentRuntime(Root(outer))
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         assert consumer.borrowed is inner
         nested.overridden = False
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         assert consumer.borrowed is outer
         runtime.finish()
         assert not outer.stopped.is_set()
@@ -427,17 +427,18 @@ async def test_injected_service_renders_before_readiness_and_publishes_ready_sta
 
         panel = Owner()
         runtime = ComponentRuntime(panel, execution_host=host)
-        tree = runtime.render()
+        tree_render = runtime.prepare()
+        tree = tree_render.tree
         assert rendered == [False]
         assert not panel.service.events
         with ExitStack() as subscriptions:
             for address in tree.observations:
                 subscriptions.callback(bus.subscribe(address, runtime.invalidate_address))
-            runtime.commit(tree)
+            tree_render.commit()
             release.set()
             await runtime.wait_services_ready()
             assert runtime.dirty
-            runtime.commit(runtime.render())
+            runtime.prepare().commit()
             assert rendered == [False, True]
         runtime.finish()
         await runtime.wait_services()
@@ -459,7 +460,7 @@ async def test_independent_owners_and_unmount_hook_failure() -> None:
                 return first.keyed("first"), second.keyed("second")
 
         runtime = ComponentRuntime(Root(), execution_host=host)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
         assert first.service is not second.service
         with pytest.raises(ExceptionGroup, match="lifecycle hooks"):
@@ -472,7 +473,7 @@ async def test_independent_owners_and_unmount_hook_failure() -> None:
 
 def test_owned_services_require_host_and_render_cannot_register_services() -> None:
     with pytest.raises(RuntimeError, match="UIExecutionHost"):
-        ComponentRuntime(Panel()).render()
+        ComponentRuntime(Panel()).prepare()
 
     class Invalid(Component[ComponentsV2Target]):
         @override
@@ -481,7 +482,7 @@ def test_owned_services_require_host_and_render_cannot_register_services() -> No
             return Text("invalid")
 
     with pytest.raises(RuntimeError, match="before rendering"):
-        ComponentRuntime(Invalid()).render()
+        ComponentRuntime(Invalid()).prepare()
 
 
 @pytest.mark.parametrize("cached", ["candidate", "committed", "backdated"])
@@ -500,9 +501,10 @@ async def test_cached_tree_requires_running_execution_host(cached: str) -> None:
 
         panel = ReadingPanel()
         runtime = ComponentRuntime(panel, execution_host=host)
-        tree = runtime.render()
+        tree_render = runtime.prepare()
+        tree = tree_render.tree
         if cached != "candidate":
-            runtime.commit(tree)
+            tree_render.commit()
             await runtime.wait_services_ready()
         if cached == "committed":
             # Keep only the committed cache to exercise reuse between candidate renders.
@@ -513,7 +515,7 @@ async def test_cached_tree_requires_running_execution_host(cached: str) -> None:
             assert runtime.dirty
         await host.close()
         with pytest.raises(RuntimeError, match="running UIExecutionHost"):
-            runtime.render(reuse_committed=True)
+            runtime.prepare(reuse_committed=True)
         runtime.finish()
         await runtime.wait_services()
 
@@ -567,13 +569,13 @@ async def test_actual_component_remount_preserves_object_and_restarts_activity()
 
         root = Root()
         runtime = ComponentRuntime(root, execution_host=host)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
         service = panel.service
         root.visible = False
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         root.visible = True
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services()
         await runtime.wait_services_ready()
         assert panel.service is service
@@ -592,8 +594,10 @@ async def test_failed_mount_hook_cannot_leave_owned_work_running() -> None:
 
         panel = Broken()
         runtime = ComponentRuntime(panel, execution_host=host)
-        with pytest.raises(ExceptionGroup, match="lifecycle hooks"):
-            runtime.commit(runtime.render())
+        errors = runtime.prepare().commit()
+        assert errors is not None
+        assert len(errors.exceptions) == 1
+        assert isinstance(errors.exceptions[0], ValueError)
         await runtime.wait_services()
         assert not panel.service.events
         runtime.finish()
@@ -626,7 +630,7 @@ async def test_component_shutdown_check_covers_active_and_retired_service_activi
     async with running_host() as host:
         panel = Panel()
         runtime = ComponentRuntime(panel, execution_host=host)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
         checked = asyncio.Event()
 
@@ -693,7 +697,7 @@ async def test_application_task_submitted_by_service_waits_for_component_cleanup
 
         panel = OwnedPanel(Submitting())
         runtime = ComponentRuntime(panel, execution_host=host)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
         proceed.set()
         await finished.wait()
@@ -863,7 +867,7 @@ async def test_runtime_readiness_observes_all_committed_owners() -> None:
 
         runtime = ComponentRuntime(Root(), execution_host=host)
         await runtime.wait_services_ready()
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         with pytest.raises(ExceptionGroup):
             await runtime.wait_services_ready()
         assert not first.service.stopped.is_set()
@@ -936,14 +940,14 @@ async def test_runtime_readiness_does_not_switch_to_a_remounted_activation() -> 
         panel = Panel()
         root = ServiceSwitch(panel)
         runtime = ComponentRuntime(root, execution_host=host)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
 
         async def remount() -> None:
             root.visible = False
-            runtime.commit(runtime.render())
+            runtime.prepare().commit()
             root.visible = True
-            runtime.commit(runtime.render())
+            runtime.prepare().commit()
 
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(remount)
@@ -1083,7 +1087,7 @@ async def test_owned_subscription_stops_updating_retained_shared_state() -> None
 
         panel = Owned()
         runtime = ComponentRuntime(panel, execution_host=host)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
         retained = panel.service.state
         bus.publish(topic)
@@ -1156,11 +1160,11 @@ async def test_failed_shutdown_does_not_retain_successfully_removed_services() -
         reference = weakref.ref(good.service)
         root = Root((good, OwnedPanel(Broken())))
         runtime = ComponentRuntime(root, execution_host=host)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
         root.children = ()
         root.invalidate()
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         with pytest.raises(ExceptionGroup):
             await runtime.wait_services()
         del good
@@ -1195,7 +1199,7 @@ async def test_service_cannot_wait_for_its_own_readiness(child_task: bool, throu
 
         if through_runtime:
             runtime = ComponentRuntime(OwnedPanel(Checking()), execution_host=host)
-            runtime.commit(runtime.render())
+            runtime.prepare().commit()
             wait_ready = runtime.wait_services_ready
             cancel = runtime.finish
             wait = runtime.wait_services
@@ -1348,14 +1352,14 @@ async def test_shutdown_observers_keep_run_failure_across_remount(through_runtim
         def activate() -> None:
             if through_runtime:
                 root.visible = True
-                runtime.commit(runtime.render())
+                runtime.prepare().commit()
             else:
                 owner.activate(host, on_error=report)
 
         def cancel() -> None:
             if through_runtime:
                 root.visible = False
-                runtime.commit(runtime.render())
+                runtime.prepare().commit()
             else:
                 owner.cancel()
 
@@ -1432,7 +1436,7 @@ async def test_parent_service_outlives_child_cleanup(fail_child: bool) -> None:
                 return child.keyed("child")
 
         runtime = ComponentRuntime(Parent(), execution_host=host)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
         runtime.finish()
         await entered.wait()
@@ -1462,20 +1466,18 @@ async def test_shared_placements_keep_one_service_until_the_last_removal() -> No
 
         root = Shared()
         runtime = ComponentRuntime(root, execution_host=host)
-        runtime.render()
-        runtime.discard()
+        runtime.prepare().discard()
         assert child.service.events == []
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services_ready()
         root.placements = ("right",)
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services()
         assert child.service.events == ["activate", "work"]
         root.placements = ()
-        runtime.render()
-        runtime.discard()
+        runtime.prepare().discard()
         assert not child.service.stopped.is_set()
-        runtime.commit(runtime.render())
+        runtime.prepare().commit()
         await runtime.wait_services()
         assert child.service.events == ["activate", "work", "cancel", "cleanup", "unsubscribe"]
         runtime.finish()
@@ -1492,7 +1494,7 @@ def test_failed_host_validation_releases_discovered_component_claims() -> None:
 
     runtime = ComponentRuntime(Root())
     with pytest.raises(RuntimeError, match="UIExecutionHost"):
-        runtime.render()
+        runtime.prepare()
     assert child._runtime is None
     runtime.finish()
 

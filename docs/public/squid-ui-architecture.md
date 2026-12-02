@@ -23,6 +23,13 @@ to call the handler. Updating state read by `render()` makes the screen stale,
 so the runtime can repeat the cycle. Use stable keys for controls that are
 rendered repeatedly so the runtime can track their identity.
 
+Frontend adapters call `ComponentRuntime.prepare()` to get a render candidate.
+They plan from its tree, then commit the candidate after delivery or discard it
+when the update is abandoned. The candidate holds the render's subscriptions
+and revision, so changes during delivery stay pending. Commit returns lifecycle
+hook errors so the adapter can activate the delivered controls before reporting
+them. Use `render_component_tree()` to inspect a tree outside the delivery cycle.
+
 ## Share state between components { #reusable-reactive-models }
 
 Use `sl.state()` on a component for values that belong to that instance.

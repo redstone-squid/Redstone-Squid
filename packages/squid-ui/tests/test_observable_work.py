@@ -31,7 +31,7 @@ class Reader(sl.Component[ComponentsV2Target]):
 
 def mount(read: Callable[[], str]) -> ComponentRuntime[ComponentsV2Target]:
     runtime = ComponentRuntime(Reader(read))
-    runtime.commit(runtime.render())
+    runtime.prepare().commit()
     return runtime
 
 
@@ -71,15 +71,16 @@ async def test_operation_progress_updates_every_reader_including_computed_values
         reporters[0].report("uploading")
         for runtime in runtimes:
             assert runtime.dirty
-            tree = runtime.render(reuse_committed=True)
+            tree_render = runtime.prepare(reuse_committed=True)
+            tree = tree_render.tree
             assert tree.nodes == (Text("uploading"),)
-            runtime.commit(tree)
+            tree_render.commit()
         assert not unrelated.dirty
         release.set()
 
     for runtime in runtimes:
         assert runtime.dirty
-        assert runtime.render(reuse_committed=True).nodes == (Text("42"),)
+        assert runtime.prepare(reuse_committed=True).tree.nodes == (Text("42"),)
         runtime.finish()
     unrelated.finish()
 
@@ -100,24 +101,26 @@ async def test_model_history_updates_readers_without_a_component_owner() -> None
         model.count = 1
     for runtime in runtimes:
         assert runtime.dirty
-        tree = runtime.render(reuse_committed=True)
+        tree_render = runtime.prepare(reuse_committed=True)
+        tree = tree_render.tree
         assert tree.nodes == (Text("True/False"),)
-        runtime.commit(tree)
+        tree_render.commit()
 
     assert (await model.edits.undo()).applied
     for runtime in runtimes:
         assert runtime.dirty
-        tree = runtime.render(reuse_committed=True)
+        tree_render = runtime.prepare(reuse_committed=True)
+        tree = tree_render.tree
         assert tree.nodes == (Text("False/True"),)
-        runtime.commit(tree)
+        tree_render.commit()
     assert (await model.edits.redo()).applied
     for runtime in runtimes:
         assert runtime.dirty
-        runtime.commit(runtime.render(reuse_committed=True))
+        runtime.prepare(reuse_committed=True).commit()
     model.edits.clear()
     for runtime in runtimes:
         assert runtime.dirty
-        assert runtime.render(reuse_committed=True).nodes == (Text("False/False"),)
+        assert runtime.prepare(reuse_committed=True).tree.nodes == (Text("False/False"),)
         runtime.finish()
 
 
@@ -159,13 +162,14 @@ async def test_post_commit_status_is_observable_without_starting_work_from_rende
             tx.after_commit(lambda commit: handle._commit(commit, host))
         await started.wait()
         assert runtime.dirty
-        tree = runtime.render(reuse_committed=True)
+        tree_render = runtime.prepare(reuse_committed=True)
+        tree = tree_render.tree
         assert tree.async_bindings == ()
-        runtime.commit(tree)
+        tree_render.commit()
         release.set()
         assert await handle == 42
         assert runtime.dirty
-        assert runtime.render(reuse_committed=True).nodes == (Text("Succeeded(value=42)"),)
+        assert runtime.prepare(reuse_committed=True).tree.nodes == (Text("Succeeded(value=42)"),)
         await host.close()
     runtime.finish()
 
@@ -180,5 +184,5 @@ def test_post_commit_rollback_notifies_status_readers() -> None:
         tx.after_rollback(handle._discard)
         raise ValueError("abort")
     assert runtime.dirty
-    assert runtime.render(reuse_committed=True).nodes == (Text("Discarded()"),)
+    assert runtime.prepare(reuse_committed=True).tree.nodes == (Text("Discarded()"),)
     runtime.finish()

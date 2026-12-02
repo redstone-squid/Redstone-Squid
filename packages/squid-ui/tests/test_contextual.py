@@ -135,20 +135,22 @@ async def test_declared_slots_prepare_and_remain_logically_mounted_when_omitted(
 
     screen = Screen()
     runtime = ComponentRuntime(screen)
-    discovered = runtime.render(defer=lambda component: component is screen.editor and not component._loaded)
+    discovered = runtime.prepare(defer=lambda component: component is screen.editor and not component._loaded).tree
     assert discovered.deferred_paths == {"editor": screen.editor}
     await runtime.preparation.prepare(discovered.deferred_paths)
-    tree = runtime.render()
+    tree_render = runtime.prepare()
+    tree = tree_render.tree
     result = plan(tree.nodes, target=html.target())
     assert "editor" not in sl.scene.Codec.dumps(result.scene)
     assert events == ["load"]
-    runtime.commit(tree)
+    tree_render.commit()
     assert events == ["load", "mount"]
     screen.shown = True
-    tree = runtime.render(reuse_committed=True)
+    tree_render = runtime.prepare(reuse_committed=True)
+    tree = tree_render.tree
     result = plan(tree.nodes, target=html.target())
     assert "editor" in sl.scene.Codec.dumps(result.scene)
-    runtime.commit(tree)
+    tree_render.commit()
     assert events == ["load", "mount"]
     runtime.finish()
 
@@ -205,11 +207,12 @@ def test_context_references_are_scoped_to_the_producing_component_placement() ->
             return sl.stack(self.left.keyed("left"), self.right.keyed("right"))
 
     runtime = ComponentRuntime(Root())
-    tree = runtime.render()
+    tree_render = runtime.prepare()
+    tree = tree_render.tree
     result = plan(tree.nodes, target=html.target())
     text = sl.scene.Codec.dumps(result.scene)
     assert "2 groups" in text and "4 groups" in text
-    runtime.discard()
+    tree_render.discard()
     runtime.finish()
 
 

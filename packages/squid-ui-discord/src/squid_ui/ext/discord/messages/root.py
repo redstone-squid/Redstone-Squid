@@ -153,7 +153,7 @@ from squid_ui.profiling import (
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.histories import History
-from squid_ui.runtime.owner import ComponentRuntime
+from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
 from squid_ui.runtime.tree import ComponentTree
 
 if TYPE_CHECKING:
@@ -821,7 +821,12 @@ class MessageRoot[
         if self._candidates.pending is not None:
             message = "a delivery candidate is already staged"
             raise RuntimeError(message)
-        candidate = self._draw(self.runtime.render(terminal=self.finished), disabled=disabled)
+        render = self.runtime.prepare(terminal=self.finished)
+        try:
+            candidate = self._draw(self._plan_tree(render, None), disabled=disabled)
+        except BaseException:
+            render.discard()
+            raise
         self._candidates.stage_only(candidate)
         return candidate
 
@@ -849,9 +854,10 @@ class MessageRoot[
         )
 
     def _plan_tree(
-        self, tree: ComponentTree[RenderTargetT, Any], profile: OperationRecorder | None
+        self, render: RenderCandidate[RenderTargetT], profile: OperationRecorder | None
     ) -> _PlannedCandidate[RenderTargetT]:
         """Plan one complete component tree without constructing Discord objects."""
+        tree = render.tree
         frontend = self.target.adapter.frontend or self.target.adapter.name
         for component in tree.components.values():
             if component.event_frontend is not None and component.event_frontend != frontend:
@@ -930,7 +936,7 @@ class MessageRoot[
         messages = tuple(_MessagePlan.from_plan(message) for message in (result, *later))
         return _PlannedCandidate(
             result,
-            self.runtime.stage(tree),
+            render,
             {key: binding for message in messages for key, binding in message.bindings.items()},
             {key: binding for message in messages for key, binding in message.plan.form_bindings.items()},
             messages[0].assets,
@@ -941,18 +947,12 @@ class MessageRoot[
 
     def _draw(
         self,
-        tree: ComponentTree[RenderTargetT, Any],
+        staged: _PlannedCandidate[RenderTargetT],
         *,
         disabled: bool = False,
         profile: OperationRecorder | None = None,
-        planned: _PlannedCandidate[RenderTargetT] | None = None,
     ) -> _Candidate[RenderTargetT]:
-        """Plan and draw one rendered tree into a candidate generation."""
-        try:
-            staged = planned if planned is not None else self._plan_tree(tree, profile)
-        except BaseException:
-            self.runtime.discard()
-            raise
+        """Draw a planned tree into a candidate generation."""
         generation = self._candidates.issue_generation()
         handlers: dict[str, ActionBinding] = {}
 
@@ -1005,24 +1005,20 @@ class MessageRoot[
             return _DrawnContinuation(planned, later_view, later)
 
         continuations: list[_DrawnContinuation] = []
-        try:
+        with ExitStack() as cleanup:
             view, rendered = draw()
-            continuations.extend(draw_continuation(planned) for planned in staged.continuations)
-        except BaseException:
-            self.runtime.discard()
-            for drawn in continuations:
-                drawn.view.stop()
-            raise
-        assets = rendered.assets
-        if handlers.keys() != staged.handlers.keys() or assets != staged.assets:
-            self.runtime.discard()
-            view.stop()
-            for drawn in continuations:
-                drawn.view.stop()
-            message = "Discord drawing changed the planned action or attachment shape"
-            raise LayoutInvariantError(message)
-        if disabled:
-            _disable_all(view)
+            cleanup.callback(view.stop)
+            for planned in staged.continuations:
+                drawn = draw_continuation(planned)
+                continuations.append(drawn)
+                cleanup.callback(drawn.view.stop)
+            assets = rendered.assets
+            if handlers.keys() != staged.handlers.keys() or assets != staged.assets:
+                message = "Discord drawing changed the planned action or attachment shape"
+                raise LayoutInvariantError(message)
+            if disabled:
+                _disable_all(view)
+            cleanup.pop_all()
         return _Candidate(
             view,
             rendered,
@@ -1038,13 +1034,13 @@ class MessageRoot[
 
     def _preflight(
         self,
-        tree: ComponentTree[RenderTargetT, Any],
+        render: RenderCandidate[RenderTargetT],
         *,
         profile: OperationRecorder | None = None,
     ) -> _ApplicationCandidate[RenderTargetT]:
         """Plan first, returning an undrawn candidate only when the live scene already matches."""
         if (
-            tree is self._candidates.planned_tree
+            render.tree is self._candidates.planned_tree
             and self._candidates.plan is not None
             and self._candidates.status is MessageRootStatus.ACTIVE
             and self._candidates.planned_environment == self._plan_environment()
@@ -1055,7 +1051,7 @@ class MessageRoot[
                 profile.increment("planner.owner_hits")
             return _PlannedCandidate(
                 self._candidates.plan,
-                self.runtime.stage(tree),
+                render,
                 dict(self._candidates.handlers),
                 self._candidates.form_bindings,
                 self._candidates.assets,
@@ -1063,14 +1059,10 @@ class MessageRoot[
                 tuple(live.planned for live in self._candidates.continuations),
                 self._candidates.anchors,
             )
-        try:
-            planned = self._plan_tree(tree, profile)
-        except BaseException:
-            self.runtime.discard()
-            raise
+        planned = self._plan_tree(render, profile)
         if self._candidates.same_as_live(planned):
             return planned
-        return self._draw(tree, profile=profile, planned=planned)
+        return self._draw(planned, profile=profile)
 
     def _draw_renewal(self, *, disabled: bool = False, profile: OperationRecorder | None = None) -> _LifecycleCandidate:
         """Plan the compact framework-owned renewal generation without rendering the component."""
@@ -1330,6 +1322,7 @@ class MessageRoot[
         are not run again. No candidate is committed here, and hook side effects are not
         rolled back.
         """
+        render: RenderCandidate[TargetT] | None = None
         try:
             for pass_index in range(_MAX_LOAD_PASSES):
                 cached_atomic = self.runtime.pending_cached_atomic_resources()
@@ -1356,10 +1349,11 @@ class MessageRoot[
                             await self._load_all({"$": root})
                     continue
                 if profile is None:
-                    tree = self.runtime.render(defer=_needs_load, reuse_committed=reuse_committed)
+                    render = self.runtime.prepare(defer=_needs_load, reuse_committed=reuse_committed)
                 else:
                     with profile.span("runtime_render", attributes={"pass": pass_index}):
-                        tree = self.runtime.render(defer=_needs_load, reuse_committed=reuse_committed)
+                        render = self.runtime.prepare(defer=_needs_load, reuse_committed=reuse_committed)
+                tree = render.tree
                 if tree.deferred:
                     if profile is None:
                         await self._load_all(tree.deferred_paths)
@@ -1388,17 +1382,19 @@ class MessageRoot[
                     continue
                 if preflight and not disabled:
                     if profile is None:
-                        return self._preflight(tree)
+                        return self._preflight(render)
                     with profile.span("preflight"):
-                        return self._preflight(tree, profile=profile)
+                        return self._preflight(render, profile=profile)
                 if profile is None:
-                    return self._draw(tree, disabled=disabled)
+                    return self._draw(self._plan_tree(render, None), disabled=disabled)
                 with profile.span("draw"):
-                    return self._draw(tree, disabled=disabled, profile=profile)
+                    return self._draw(self._plan_tree(render, profile), disabled=disabled, profile=profile)
         except BaseException:
-            self.runtime.discard()
+            if render is not None and not render.settled:
+                render.discard()
             raise
-        self.runtime.discard()
+        if render is not None:
+            render.discard()
         message = f"mount {self.id}: component and resource loading did not settle in {_MAX_LOAD_PASSES} passes"
         raise LayoutInvariantError(message)
 

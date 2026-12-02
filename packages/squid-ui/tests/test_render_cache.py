@@ -46,8 +46,7 @@ class Root(ui.Component):
 def commit(runtime: ComponentRuntime, *, incremental: bool = True) -> None:
     if not incremental:
         runtime.invalidate()
-    tree = runtime.render(reuse_committed=True)
-    runtime.commit(tree)
+    runtime.prepare(reuse_committed=True).commit()
 
 
 @pytest.mark.parametrize("incremental", [False, True])
@@ -62,9 +61,10 @@ def test_new_child_mount_writes_survive_cache_reconciliation(incremental: bool) 
 
     assert runtime.dirty
     assert child.value == 1
-    refreshed = runtime.render(reuse_committed=True)
+    refreshed_render = runtime.prepare(reuse_committed=True)
+    refreshed = refreshed_render.tree
     assert testing.texts(refreshed.nodes) == ["1", "0"]
-    runtime.commit(refreshed)
+    refreshed_render.commit()
     assert not runtime.dirty
 
 
@@ -86,7 +86,7 @@ def test_removed_child_hook_invalidates_a_retained_sibling(incremental: bool) ->
     commit(runtime, incremental=incremental)
 
     assert runtime.dirty
-    assert testing.texts(runtime.render(reuse_committed=True).nodes) == ["hidden", "1"]
+    assert testing.texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["hidden", "1"]
 
 
 def test_failed_render_keeps_explicit_invalidation_until_retry() -> None:
@@ -107,23 +107,24 @@ def test_failed_render_keeps_explicit_invalidation_until_retry() -> None:
     child.fail = True
     child.invalidate()
     with pytest.raises(ValueError, match="render failed"):
-        runtime.render(reuse_committed=True)
+        runtime.prepare(reuse_committed=True)
 
     child.fail = False
     child.label = "recovered"
-    assert testing.texts(runtime.render(reuse_committed=True).nodes) == ["recovered:0"]
+    assert testing.texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["recovered:0"]
 
 
 def test_deferred_discovery_can_expand_the_child_on_retry() -> None:
     child = Counter()
     runtime = ComponentRuntime(Root(child))
-    discovery = runtime.render(defer=lambda component: component is child, reuse_committed=True)
+    discovery_render = runtime.prepare(defer=lambda component: component is child, reuse_committed=True)
+    discovery = discovery_render.tree
     assert discovery.deferred == (child,)
     with pytest.raises(ui.LayoutInvariantError, match="discovery render"):
-        runtime.commit(discovery)
+        discovery_render.commit()
 
     child.value = 3
-    complete = runtime.render(reuse_committed=True)
+    complete = runtime.prepare(reuse_committed=True).tree
     assert not complete.deferred
     assert testing.texts(complete.nodes) == ["3"]
 
@@ -148,16 +149,18 @@ async def test_new_atomic_resource_suspends_without_accepting_an_old_render(nest
     runtime = ComponentRuntime(Root(detail) if nested else detail)
     commit(runtime)
     model.shown = True
-    pending = runtime.render(reuse_committed=True)
+    pending_render = runtime.prepare(reuse_committed=True)
+    pending = pending_render.tree
     assert pending.suspended
     assert pending.async_bindings == (detail.content,)
     with pytest.raises(ui.errors.LayoutInvariantError, match="discovery"):
-        runtime.commit(pending)
+        pending_render.commit()
     await detail.content.resolve()
-    ready = runtime.render(reuse_committed=True)
+    ready_render = runtime.prepare(reuse_committed=True)
+    ready = ready_render.tree
     assert not ready.suspended
     assert testing.texts(ready.nodes) == ["detail"]
-    runtime.commit(ready)
+    ready_render.commit()
 
 
 async def test_initial_atomic_suspension_reuses_completed_ancestor_render() -> None:
@@ -181,12 +184,13 @@ async def test_initial_atomic_suspension_reuses_completed_ancestor_render() -> N
     detail = Detail()
     root = CountingRoot(detail)
     runtime = ComponentRuntime(root)
-    assert runtime.render(reuse_committed=True).suspended
+    assert runtime.prepare(reuse_committed=True).tree.suspended
     await detail.content.resolve()
-    ready = runtime.render(reuse_committed=True)
+    ready_render = runtime.prepare(reuse_committed=True)
+    ready = ready_render.tree
     assert testing.texts(ready.nodes) == ["detail"]
     assert root.renders == 1
-    runtime.commit(ready)
+    ready_render.commit()
 
 
 async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_content() -> None:
@@ -208,8 +212,9 @@ async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_c
     sibling.value = 1
     detail.shown = True
     runtime.invalidate()
-    assert runtime.render(reuse_committed=True).suspended
+    assert runtime.prepare(reuse_committed=True).tree.suspended
     await detail.content.resolve()
-    ready = runtime.render(reuse_committed=True)
+    ready_render = runtime.prepare(reuse_committed=True)
+    ready = ready_render.tree
     assert testing.texts(ready.nodes) == ["1", "detail"]
-    runtime.commit(ready)
+    ready_render.commit()

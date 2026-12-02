@@ -136,15 +136,17 @@ def test_component_placements_keep_local_keys_and_owner_paths() -> None:
 def test_runtime_snapshots_survive_reuse_and_removed_placements(incremental: bool) -> None:
     root = Screen()
     runtime = ComponentRuntime(root)
-    initial = runtime.render()
-    runtime.commit(initial)
+    initial_render = runtime.prepare()
+    initial = initial_render.tree
+    initial_render.commit()
     root.editor.count = 1
-    updated = runtime.render(reuse_committed=incremental)
-    runtime.commit(updated)
+    updated_render = runtime.prepare(reuse_committed=incremental)
+    updated = updated_render.tree
+    updated_render.commit()
     assert query(index_tree(updated), select(s.Paragraph).text("1")).count() == 2
     assert query(index_tree(initial), select(s.Paragraph).text("0")).count() == 2
     root.shown = False
-    closed = runtime.render(reuse_committed=incremental)
+    closed = runtime.prepare(reuse_committed=incremental).tree
     assert not query(index_tree(closed), select(Editor)).exists()
     assert query(index_tree(initial), select(Editor)).count() == 2
     runtime.finish()
@@ -249,18 +251,17 @@ def test_live_queries_publish_only_delivered_trees_and_captures_stay_pinned() ->
     runtime = ComponentRuntime(screen)
     editors = query(runtime.queries, select(Editor))
     assert editors.count() == 0
-    first = runtime.render()
+    first_render = runtime.prepare()
     assert editors.count() == 0
-    runtime.commit(first)
+    first_render.commit()
     captured = editors.capture()
     original = captured.all()[0]
     assert captured.count() == 2
 
     screen.shown = False
-    candidate = runtime.render()
-    runtime.discard()
+    runtime.prepare().discard()
     assert editors.count() == 2
-    runtime.commit(candidate)
+    runtime.prepare().commit()
     assert editors.count() == 0
     assert captured.count() == 2
     assert captured.all()[0] is original

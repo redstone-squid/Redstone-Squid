@@ -31,14 +31,15 @@ from squid_ui.target_types import RenderTarget
 class RenderCandidate[RenderTargetT: RenderTarget = RenderTarget]:
     """A prospective tree and its subscriptions, settled once after delivery.
 
-    Obtain one with runtime.stage(tree). Its revision is captured when the tree
-    is first staged, so changes during delivery remain pending after commit.
+    Obtain one with runtime.prepare(). Changes during delivery remain pending
+    after commit. Discovery and terminal candidates can only be discarded.
     Superseding or finishing the runtime discards outstanding candidates.
     """
 
     _runtime: ComponentRuntime[RenderTargetT]
     tree: ComponentTree[RenderTargetT]
     revision: int
+    _terminal: bool = False
     settled: bool = False
 
     def _require_pending(self) -> None:
@@ -51,6 +52,9 @@ class RenderCandidate[RenderTargetT: RenderTarget = RenderTarget]:
     ) -> ExceptionGroup[Exception] | None:
         """Adopt the tree and return any lifecycle errors to report after publication."""
         self._require_pending()
+        if self._terminal:
+            message = "a terminal render cannot be committed"
+            raise LayoutInvariantError(message)
         if self.tree.deferred or self.tree.suspended:
             message = "a discovery render cannot be committed"
             raise LayoutInvariantError(message)
@@ -90,12 +94,13 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
 
     The frontend drives the lifetime:
 
-    - render produces a candidate tree, reusing unchanged component results.
-    - After successful delivery, commit adopts that tree and runs mount/unmount hooks.
+    - prepare returns a candidate, reusing unchanged component results.
+    - After delivery, commit the candidate to adopt its tree and run lifecycle hooks,
+      or discard it if delivery failed.
     - finish unmounts the tree and requests service cancellation; wait_services waits
       for cleanup to finish. Closure is permanent, even if an unmount hook fails.
 
-    Rendering, staging, claiming components, and changing context require an open runtime.
+    Preparing renders, claiming components, and changing context require an open runtime.
     Invalidation after closure is ignored so late notifications and cleanup cannot schedule
     another render. Capture any terminal render before calling finish.
 
@@ -202,35 +207,20 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         for component in self.preparation.reports.keys() - retained:
             del self.preparation.reports[component]
 
-    def stage(self, tree: ComponentTree[RenderTargetT]) -> RenderCandidate[RenderTargetT]:
-        """Return the candidate for this tree, replacing any earlier prospective tree.
-
-        Repeated staging returns the same candidate and preserves its captured
-        revision. Loading can replace discovery trees while the delivered tree's
-        dependencies remain subscribed throughout.
-        """
-        self._require_open()
-        if self._staged is not None and self._staged.tree is tree:
+    def _stage(self, tree: ComponentTree[RenderTargetT], *, terminal: bool) -> RenderCandidate[RenderTargetT]:
+        if (
+            self._staged is not None
+            and self._staged.tree is tree
+            and self._staged.revision == self.revision
+            and self._staged._terminal == terminal
+        ):
             return self._staged
-        previous_claims = set(self._claimed)
-        try:
-            for component in (*tree.components.values(), *tree.deferred):
-                self.claim(component)
-        except BaseException:
-            self._release_unused_claims(previous_claims)
-            raise
         if self._staged is not None:
             self._staged._discard(release=False)
         self._release_unused_claims(set(self._components.values()) | set(tree.components.values()) | set(tree.deferred))
         self.subscriptions.stage(tree.observations)
-        self._staged = RenderCandidate(self, tree, self.revision)
+        self._staged = RenderCandidate(self, tree, self.revision, terminal)
         return self._staged
-
-    def discard(self) -> None:
-        """Discard the outstanding candidate, if any."""
-        if self._staged is not None:
-            self._staged.discard()
-        self._cached_tree = None
 
     def invalidate(self, component: AnyComponent | None = None, *, check_dependencies: bool = False) -> None:
         """Declare the render inputs moved, so anything rendered before now is stale."""
@@ -286,24 +276,38 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._context[key] = value
         self.invalidate()
 
-    def render(
+    def prepare(
         self,
         *,
         defer: Callable[[AnyComponent], bool] | None = None,
         reuse_committed: bool = False,
         terminal: bool = False,
-    ) -> ComponentTree[RenderTargetT]:
-        """Render a candidate tree for the frontend to plan and deliver.
+    ) -> RenderCandidate[RenderTargetT]:
+        """Prepare a tree for the frontend to plan and deliver.
 
-        Call commit after successful delivery so lifecycle hooks follow the displayed tree.
-
-        ``defer`` renders for discovery only -- see :func:`render_component_tree`. Such a tree
-        is missing subtrees and must never be passed to :meth:`commit`.
-        ``terminal=True`` draws a final view while the host drains shutdown. Such a
-        tree must not be committed: it can describe existing state, but cannot start
-        another service activation on the closing host.
+        A new candidate supersedes the pending one. The delivered tree stays
+        subscribed until adoption. A discovery pass with deferred components or
+        pending atomic resources can be superseded after loading. A terminal
+        candidate describes the final view during shutdown.
         """
         self._require_open()
+        try:
+            tree = self._render(defer=defer, reuse_committed=reuse_committed)
+            self._require_open()
+            if not terminal:
+                self._validate_execution_host(tree)
+            return self._stage(tree, terminal=terminal)
+        except BaseException:
+            retained = set(self._components.values())
+            if self._staged is not None:
+                retained.update(self._staged.tree.components.values())
+                retained.update(self._staged.tree.deferred)
+            self._release_unused_claims(retained)
+            raise
+
+    def _render(
+        self, *, defer: Callable[[AnyComponent], bool] | None, reuse_committed: bool
+    ) -> ComponentTree[RenderTargetT]:
         if not self.dirty and not reuse_committed:
             # A direct render is an explicit request to sample inputs outside the reactive graph.
             # Mounted scheduler paths opt into the committed fast path after recording their cause.
@@ -312,42 +316,22 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             self._cache.require_full_render()
             self._cached_tree = None
         if reuse_committed and self._cached_tree is not None and self._cached_revision == self.revision:
-            if not terminal:
-                self._validate_execution_host(self._cached_tree)
-                self.stage(self._cached_tree)
             return self._cached_tree
         if reuse_committed and not self.dirty and self._committed_tree is not None:
-            if not terminal:
-                self._validate_execution_host(self._committed_tree)
-                self.stage(self._committed_tree)
             return self._committed_tree
         if reuse_committed and self._backdated_to_committed():
             committed = self._committed_tree
             if committed is None:
                 message = "backdating succeeded without a committed tree"
                 raise AssertionError(message)
-            if not terminal:
-                self._validate_execution_host(committed)
-                self.stage(committed)
             return committed
-        try:
-            tree = render_component_tree(
-                self.root,
-                runtime=self,
-                context=self._context,
-                defer=defer,
-                incremental=self._cache.expansion(),
-            )
-            self._require_open()
-            if not terminal:
-                self._validate_execution_host(tree)
-        except BaseException:
-            retained = set(self._components.values())
-            if self._staged is not None:
-                retained.update(self._staged.tree.components.values())
-                retained.update(self._staged.tree.deferred)
-            self._release_unused_claims(retained)
-            raise
+        tree = render_component_tree(
+            self.root,
+            runtime=self,
+            context=self._context,
+            defer=defer,
+            incremental=self._cache.expansion(),
+        )
         if tree.suspended:
             # The incomplete pass has no replacement render snapshot for the component
             # that suspended. Retrying must not reuse its old subtree or clear its cause.
@@ -356,8 +340,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         if reuse_committed and self._committed_tree is not None and tree == self._committed_tree:
             tree = self._committed_tree
         self._cache.rendered()
-        if not terminal:
-            self.stage(tree)
         if not tree.deferred:
             self._cached_tree = tree
             self._cached_revision = self.revision
@@ -387,22 +369,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         if self._committed_tree is None:
             return ()
         return self._cache.pending_atomic_resources()
-
-    def commit(
-        self,
-        tree: ComponentTree[RenderTargetT],
-        *,
-        visible: Iterable[str] | None = None,
-        document: Document[RenderTargetT] | None = None,
-    ) -> None:
-        """Commit a delivered tree using its staged candidate.
-
-        Lifecycle errors are raised after adoption. Frontends that also publish
-        bindings can use the candidate directly to defer reporting these errors.
-        """
-        errors = self.stage(tree).commit(visible=visible, document=document)
-        if errors is not None:
-            raise errors
 
     def _commit_tree(
         self,
@@ -595,7 +561,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._hide_removed({})
         self.presentation_cells.retain({})
         self.presentation.apply_updates((RevealsConsumed(tuple(self.presentation.pending_reveals.values())),))
-        self.discard()
+        if self._staged is not None:
+            self._staged.discard()
         self.subscriptions.clear()
         visited: set[AnyComponent] = set()
         for _path, component in sorted(

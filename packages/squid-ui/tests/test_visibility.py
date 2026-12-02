@@ -59,11 +59,12 @@ def test_shared_instance_visibility_changes_on_a_page_turn_without_unmounting() 
     events: list[str] = []
     screen = Screen(events)
     runtime = ComponentRuntime(screen)
-    tree = runtime.render()
+    tree_render = runtime.prepare()
+    tree = tree_render.tree
     first = plan(tree.nodes, target=html.target())
     assert first.visible_components == frozenset({"left"})
     assert first.visible_components is not None
-    runtime.commit(tree, visible={"$", *first.visible_components})
+    tree_render.commit(visible={"$", *first.visible_components})
     assert events == ["mount", "show:left"]
     assert set(runtime.components) == {"$", "left", "right"}
     assert set(runtime.visible_components) == {"$", "left"}
@@ -73,16 +74,15 @@ def test_shared_instance_visibility_changes_on_a_page_turn_without_unmounting() 
     assert second.visible_components == frozenset({"right"})
     assert second.visible_components is not None
 
-    runtime.stage(tree).discard()
+    runtime.prepare(reuse_committed=True).discard()
     assert events == ["mount", "show:left"]
-    runtime.commit(tree, visible={"$", *second.visible_components})
+    runtime.prepare(reuse_committed=True).commit(visible={"$", *second.visible_components})
     assert events == ["mount", "show:left", "hide:left", "show:right"]
-    runtime.commit(tree, visible={"$", *second.visible_components})
+    runtime.prepare(reuse_committed=True).commit(visible={"$", *second.visible_components})
     assert events == ["mount", "show:left", "hide:left", "show:right"]
 
     screen.included = False
-    closed = runtime.render()
-    runtime.commit(closed, visible={"$"})
+    runtime.prepare().commit(visible={"$"})
     assert events[-2:] == ["hide:right", "unmount"]
     runtime.finish()
 
@@ -90,7 +90,7 @@ def test_shared_instance_visibility_changes_on_a_page_turn_without_unmounting() 
 def test_finish_hides_each_shared_placement_before_unmounting_once() -> None:
     events: list[str] = []
     runtime = ComponentRuntime(Screen(events))
-    runtime.commit(runtime.render())
+    runtime.prepare().commit()
     assert events[0] == "mount"
     assert set(events[1:]) == {"show:left", "show:right"}
     runtime.finish()
@@ -101,7 +101,7 @@ def test_finish_hides_each_shared_placement_before_unmounting_once() -> None:
 
 def test_an_unknown_visible_placement_does_not_settle_the_candidate() -> None:
     runtime = ComponentRuntime(Screen([]))
-    candidate = runtime.stage(runtime.render())
+    candidate = runtime.prepare()
     with pytest.raises(sl.errors.LayoutInvariantError, match="visible placements"):
         candidate.commit(visible={"not-declared"})
     assert not candidate.settled

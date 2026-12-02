@@ -89,18 +89,20 @@ async def test_same_screen_keeps_its_namespace_at_a_different_depth() -> None:
     child = Screen("retained")
     navigator = StackNavigator(child)
     runtime = ComponentRuntime(navigator, context={CHROME_CONTEXT: DEFAULT_CHROME})
-    before = runtime.render()
-    runtime.commit(before)
+    before_render = runtime.prepare()
+    before = before_render.tree
+    before_render.commit()
     retained_screen = select(child)
     namespace = query(index_tree(before), retained_screen).one().qualified_key
 
     navigator.push(Screen("middle"))
-    runtime.commit(runtime.render(reuse_committed=True))
+    runtime.prepare(reuse_committed=True).commit()
     navigator.push(child)
-    after = runtime.render(reuse_committed=True)
-    runtime.commit(after)
+    after_render = runtime.prepare(reuse_committed=True)
+    after = after_render.tree
+    after_render.commit()
 
     assert query(index_tree(after), retained_screen).one().qualified_key == namespace
     navigator.home()
-    home = runtime.render(reuse_committed=True)
+    home = runtime.prepare(reuse_committed=True).tree
     assert query(index_tree(home), retained_screen).one().qualified_key == namespace

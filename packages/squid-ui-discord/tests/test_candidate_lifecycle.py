@@ -10,14 +10,13 @@ import pytest
 from squid_ui import Component, LayoutNode, PressEvent, action_control, action_controls, state
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, RenewEphemeral, delivery
-from squid_ui.ext.discord.messages.candidates import _Candidate, _LifecycleCandidate
+from squid_ui.ext.discord.messages.candidates import _Candidate, _LifecycleCandidate, _PlannedCandidate
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
 from squid_ui.profiling import OperationRecorder, PresentationStatus
-from squid_ui.runtime.tree import ComponentTree
 
 
 class Counter(Component[ComponentsV2Target]):
@@ -32,8 +31,8 @@ def capture_draws(root: MessageRoot, monkeypatch: pytest.MonkeyPatch) -> list[_C
     candidates: list[_Candidate[Any]] = []
     draw = root._draw
 
-    def capture(tree: ComponentTree[Any, Any], **kwargs: Any) -> _Candidate[Any]:
-        candidate = draw(tree, **kwargs)
+    def capture(planned: _PlannedCandidate[Any], **kwargs: Any) -> _Candidate[Any]:
+        candidate = draw(planned, **kwargs)
         candidates.append(candidate)
         return candidate
 

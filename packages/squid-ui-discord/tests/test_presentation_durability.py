@@ -97,8 +97,9 @@ def test_old_snapshots_default_to_empty_declared_state_and_new_protocols_fail() 
 async def test_scoped_store_encodes_values_and_restores_choice_tuple_shape() -> None:
     model = DurablePanel()
     runtime = ComponentRuntime(model)
-    tree = runtime.render()
-    runtime.commit(tree)
+    tree_render = runtime.prepare()
+    tree = tree_render.tree
+    tree_render.commit()
     scope = runtime.presentation_cells.placement(model, "$")
     chosen = find(tree.nodes, Choices, key="chosen")
     assert isinstance(chosen.selection, sl.ValueBinding)
@@ -111,7 +112,7 @@ async def test_scoped_store_encodes_values_and_restores_choice_tuple_shape() -> 
     assert payload is not None
     recovered = ComponentRuntime(DurablePanel())
     recovered.presentation_cells.restore(payload)
-    recovered.commit(recovered.render())
+    recovered.prepare().commit()
     assert recovered.presentation_cells.export()["$"]["chosen"] == ("b",)
     assert await store.get(slot, "another-message") is None
 

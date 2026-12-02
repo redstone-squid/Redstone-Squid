@@ -73,7 +73,7 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
 
     runtime = ComponentRuntime(Screen())
     session = PresentationState()
-    document = runtime.render().nodes
+    document = runtime.prepare().tree.nodes
     first = plan(document, target=html.target(), session=session, inspect_layout=True)
     assert first.scene.pagers[0].page == 2
     assert not session.cursors

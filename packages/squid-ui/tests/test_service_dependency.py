@@ -85,7 +85,7 @@ async def test_child_observes_one_parent_run_across_panel_remount(outcome: str) 
             await tasks.start(host.run)
             parent = Parent()
             runtime = ComponentRuntime(parent, execution_host=host, on_service_error=report)
-            runtime.commit(runtime.render())
+            runtime.prepare().commit()
             await entered.wait()
             await child_started.wait()
             first = observed[0]
@@ -116,7 +116,7 @@ async def test_child_observes_one_parent_run_across_panel_remount(outcome: str) 
             release.set()
             assert runtime.closed
             runtime = ComponentRuntime(parent, execution_host=host, on_service_error=report)
-            runtime.commit(runtime.render())
+            runtime.prepare().commit()
             await runtime.wait_services_ready()
             assert observed[-1] is connection.current_run
             assert observed[-1] is not first

@@ -21,4 +21,4 @@ assert_type(render_component_tree(component), ComponentTree[ComponentsV2Target])
 
 runtime = ComponentRuntime(component)
 assert_type(runtime, ComponentRuntime[ComponentsV2Target])
-assert_type(runtime.render(), ComponentTree[ComponentsV2Target])
+assert_type(runtime.prepare().tree, ComponentTree[ComponentsV2Target])

@@ -34,7 +34,7 @@ def test_context_view_tracks_supported_updates_and_render_invalidation() -> None
     supplied = {LABEL: "initial"}
     runtime = ComponentRuntime(Label(), context=supplied)
     context = runtime.context
-    runtime.commit(runtime.render())
+    runtime.prepare().commit()
     revision = runtime.revision
     assert not runtime.dirty
 
@@ -51,9 +51,10 @@ def test_context_view_tracks_supported_updates_and_render_invalidation() -> None
     assert context[LABEL] == "updated"
     assert runtime.dirty
     assert runtime.revision == revision + 1
-    tree = runtime.render(reuse_committed=True)
+    tree_render = runtime.prepare(reuse_committed=True)
+    tree = tree_render.tree
     assert testing.texts(tree.nodes) == ["updated"]
-    runtime.commit(tree)
+    tree_render.commit()
     assert not runtime.dirty
     runtime.finish()
 
@@ -65,7 +66,7 @@ def test_component_view_tracks_only_committed_placements_and_finish(incremental:
     runtime = ComponentRuntime(root, context={LABEL: "child"})
     components = runtime.components
     assert components == {}
-    runtime.commit(runtime.render())
+    runtime.prepare().commit()
     assert components == {"$": root}
 
     with pytest.raises(TypeError):
@@ -77,16 +78,17 @@ def test_component_view_tracks_only_committed_placements_and_finish(incremental:
     root.shown = True
     if not incremental:
         runtime.invalidate()
-    candidate = runtime.render(reuse_committed=True)
+    candidate_render = runtime.prepare(reuse_committed=True)
+    candidate = candidate_render.tree
     assert components == {"$": root}
-    runtime.commit(candidate)
+    candidate_render.commit()
     assert set(components.values()) == {root, child}
     assert components == candidate.components
 
     root.shown = False
     if not incremental:
         runtime.invalidate()
-    runtime.commit(runtime.render(reuse_committed=True))
+    runtime.prepare(reuse_committed=True).commit()
     assert components == {"$": root}
     runtime.finish()
     assert components == {}
@@ -107,16 +109,17 @@ def test_render_retains_authored_boundaries_and_local_keys() -> None:
     root = Switch(child)
     runtime = ComponentRuntime(root, context={LABEL: "child"})
     root.shown = True
-    tree = runtime.render()
+    tree_render = runtime.prepare()
+    tree = tree_render.tree
     boundary = tree.authored_nodes["$"][0]
     assert isinstance(boundary, Boundary)
     assert boundary.component is child
     assert testing.texts(tree.authored_nodes["child"]) == ["child"]
     with pytest.raises(TypeError):
         tree.authored_nodes["$"] = ()  # type: ignore  # Inspection must not rewrite a render.
-    runtime.commit(tree)
+    tree_render.commit()
     root.shown = False
-    updated = runtime.render(reuse_committed=True)
+    updated = runtime.prepare(reuse_committed=True).tree
     assert set(updated.authored_nodes) == {"$"}
     assert set(tree.authored_nodes) == {"$", "child"}
     runtime.finish()

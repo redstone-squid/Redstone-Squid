@@ -175,12 +175,11 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
         first_service = root.child.services[-1]
 
         root.value = 1
-        changed = runtime.render(reuse_committed=True)
+        changed = runtime.prepare(reuse_committed=True).tree
 
         assert changed.nodes == (placed("child", Text("1")),)
         assert len(root.child.services) == 2
@@ -217,18 +216,18 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
 
         root.unrelated = 1
-        equivalent = runtime.render(reuse_committed=True)
-        runtime.commit(equivalent)
+        equivalent_render = runtime.prepare(reuse_committed=True)
+        equivalent = equivalent_render.tree
+        equivalent_render.commit()
 
         assert root.child.renders == 1
         assert equivalent.nodes == (placed("child", Text("0")),)
 
         root.service_version = 1
-        changed = runtime.render(reuse_committed=True)
+        changed = runtime.prepare(reuse_committed=True).tree
 
         assert root.child.renders == 2
         assert changed.nodes == (placed("child", Text("1")),)
@@ -285,15 +284,15 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
 
         for index, value, wrapped, child_visible in changes:
             leaf = root.leaves[index]
             leaf.value = value
             leaf.wrapped = wrapped
             leaf.child_visible = child_visible
-            optimized = runtime.render(reuse_committed=True)
+            optimized_render = runtime.prepare(reuse_committed=True)
+            optimized = optimized_render.tree
             cold = render_component_tree(root, runtime=runtime, context=dict(runtime.context))
 
             assert optimized == cold
@@ -310,7 +309,7 @@ class TestRenderCaching:
             assert optimized_plan.bindings.keys() == cold_plan.bindings.keys()
             assert optimized_plan.form_bindings.keys() == cold_plan.form_bindings.keys()
             assert optimized_plan.resources.keys() == cold_plan.resources.keys()
-            runtime.commit(optimized)
+            optimized_render.commit()
 
     def test_dirty_leaf_splices_without_visiting_clean_siblings(self, monkeypatch) -> None:
         class Leaf(Component[ComponentsV2Target]):
@@ -330,8 +329,7 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
         namespaces = 0
         namespace = expansion_module._namespace
 
@@ -343,7 +341,7 @@ class TestRenderCaching:
         monkeypatch.setattr(expansion_module, "_namespace", counted_namespace)
         root.leaves[500].value = 1
 
-        changed = runtime.render(reuse_committed=True)
+        changed = runtime.prepare(reuse_committed=True).tree
 
         assert changed.nodes[499:502] == (placed("499", Text("0")), placed("500", Text("1")), placed("501", Text("0")))
         assert namespaces == 1
@@ -366,14 +364,12 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
         components = runtime.components
         component_paths = runtime._cache.expansion().component_paths
 
         root.leaves[50].value = 1
-        changed = runtime.render(reuse_committed=True)
-        runtime.commit(changed)
+        runtime.prepare(reuse_committed=True).commit()
 
         assert runtime.components is components
         assert runtime._cache.expansion().component_paths is component_paths
@@ -417,14 +413,12 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
         components = runtime.components
         component_paths = runtime._cache.expansion().component_paths
 
         root.leaves[50].visible = True
-        mounted = runtime.render(reuse_committed=True)
-        runtime.commit(mounted)
+        runtime.prepare(reuse_committed=True).commit()
 
         child = root.leaves[50].child
         assert runtime.components is components
@@ -434,8 +428,7 @@ class TestRenderCaching:
         assert child.unmounts == 0
 
         root.leaves[50].visible = False
-        unmounted = runtime.render(reuse_committed=True)
-        runtime.commit(unmounted)
+        runtime.prepare(reuse_committed=True).commit()
 
         assert runtime.components is components
         assert runtime._cache.expansion().component_paths is component_paths
@@ -470,8 +463,7 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
         namespaces = 0
         namespace = expansion_module._namespace
 
@@ -483,7 +475,7 @@ class TestRenderCaching:
         monkeypatch.setattr(expansion_module, "_namespace", counted_namespace)
         root.middle.leaf.value = 1
 
-        changed = runtime.render(reuse_committed=True)
+        changed = runtime.prepare(reuse_committed=True).tree
 
         middle = changed.nodes[0]
         assert isinstance(middle, sl.semantic.ComponentPlacement)
@@ -518,11 +510,10 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
 
         root.left.value = 1
-        changed = runtime.render(reuse_committed=True)
+        changed = runtime.prepare(reuse_committed=True).tree
 
         assert root.renders == 1
         assert root.left.renders == 2
@@ -547,11 +538,12 @@ class TestRenderCaching:
 
         component = Parity()
         runtime = ComponentRuntime(component)
-        initial = runtime.render()
-        runtime.commit(initial)
+        initial_render = runtime.prepare()
+        initial = initial_render.tree
+        initial_render.commit()
 
         component.source = 2
-        unchanged = runtime.render(reuse_committed=True)
+        unchanged = runtime.prepare(reuse_committed=True).tree
 
         assert component.renders == 1
         assert unchanged.nodes == initial.nodes
@@ -577,8 +569,9 @@ class TestRenderCaching:
 
         component = Parity()
         runtime = ComponentRuntime(component)
-        initial = runtime.render()
-        runtime.commit(initial)
+        initial_render = runtime.prepare()
+        initial = initial_render.tree
+        initial_render.commit()
         committed_components = runtime.components
         values.value = 2
 
@@ -589,11 +582,12 @@ class TestRenderCaching:
             raise AssertionError(message)
 
         monkeypatch.setattr(owner_module, "render_component_tree", unexpected_expansion)
-        unchanged = runtime.render(reuse_committed=True)
+        unchanged_render = runtime.prepare(reuse_committed=True)
+        unchanged = unchanged_render.tree
 
         assert component.renders == 1
         assert unchanged is initial
-        runtime.commit(unchanged)
+        unchanged_render.commit()
         assert runtime.components is committed_components
 
     def test_equal_computed_value_refreshes_changed_dependency_addresses(self) -> None:
@@ -619,8 +613,9 @@ class TestRenderCaching:
 
         component = Panel()
         runtime = ComponentRuntime(component)
-        initial = runtime.render()
-        runtime.commit(initial)
+        initial_render = runtime.prepare()
+        initial = initial_render.tree
+        initial_render.commit()
         use_b = CellAddress(values, "use_b")
         a = CellAddress(values, "a")
         b = CellAddress(values, "b")
@@ -628,17 +623,18 @@ class TestRenderCaching:
 
         values.use_b = True
         runtime.invalidate_address(use_b)
-        metadata_only = runtime.render(reuse_committed=True)
+        metadata_only_render = runtime.prepare(reuse_committed=True)
+        metadata_only = metadata_only_render.tree
 
         assert component.renders == 1
         assert metadata_only is not initial
         assert metadata_only.nodes == initial.nodes
         assert metadata_only.observations == (use_b, b)
-        runtime.commit(metadata_only)
+        metadata_only_render.commit()
 
         values.b = 2
         runtime.invalidate_address(b)
-        changed = runtime.render(reuse_committed=True)
+        changed = runtime.prepare(reuse_committed=True).tree
 
         assert component.renders == 2
         assert changed.nodes == (Text("2"),)
@@ -673,12 +669,11 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
         values.left = 1
 
         runtime.invalidate_address(CellAddress(values, "left"))
-        changed = runtime.render(reuse_committed=True)
+        changed = runtime.prepare(reuse_committed=True).tree
 
         assert root.renders == 1
         assert root.left.renders == 2
@@ -698,12 +693,11 @@ class TestRenderCaching:
 
         component = Opaque()
         runtime = ComponentRuntime(component)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
         component.value = "second"
         component.invalidate()
 
-        changed = runtime.render(reuse_committed=True)
+        changed = runtime.prepare(reuse_committed=True).tree
 
         assert component.renders == 2
         assert changed.nodes == (Text("second"),)
@@ -735,17 +729,15 @@ class TestRenderCaching:
 
         root = Root()
         runtime = ComponentRuntime(root)
-        initial = runtime.render()
-        runtime.commit(initial)
+        runtime.prepare().commit()
         original = runtime.components["inline"]
 
         root.stable.value = 1
-        changed = runtime.render(reuse_committed=True)
-        runtime.commit(changed)
+        runtime.prepare(reuse_committed=True).commit()
 
         assert runtime.components["inline"] is original
         runtime.invalidate()
-        runtime.commit(runtime.render(reuse_committed=True))
+        runtime.prepare(reuse_committed=True).commit()
         assert runtime.components["inline"] is original
         assert events == ["mount:inline"]
 

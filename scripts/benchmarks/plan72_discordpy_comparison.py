@@ -198,7 +198,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
     message_root = MessageRoot(root, access=Everyone(), timeout=None)
     commit_render(message_root)
     root.rows[0].alternate = True
-    candidate = message_root._preflight(message_root.runtime.render(reuse_committed=True))
+    candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
     message_root._commit(candidate)  # pyrefly: ignore[bad-argument-type]  # pyright: ignore[reportArgumentType]  # private preflight/commit pair
     elapsed: list[int] = []
     gc.collect()
@@ -208,7 +208,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
         for index in range(samples):
             root.rows[0].alternate = index % 2 == 1
             started = time.perf_counter_ns()
-            candidate = message_root._preflight(message_root.runtime.render(reuse_committed=True))
+            candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
             elapsed.append(time.perf_counter_ns() - started)
             message_root._commit(candidate)  # pyrefly: ignore[bad-argument-type]  # pyright: ignore[reportArgumentType]  # private preflight/commit pair
     finally:
