@@ -75,6 +75,45 @@ export function openingShapeLabel(value: OpeningShape, locale: Locale = getLocal
   return openingShapeLabels[locale][value];
 }
 
+const doorOrientationLabels: Record<Locale, Partial<Record<string, string>>> = {
+  en: { Door: "Door", Skydoor: "Skydoor", Trapdoor: "Trapdoor" },
+  "zh-CN": { Door: "门", Skydoor: "天窗门", Trapdoor: "地板门" },
+  "en-XA": { Door: "[Đööŕ··]", Skydoor: "[Šķýđööŕ···]", Trapdoor: "[Ţŕåþđööŕ····]" },
+};
+export function doorOrientationLabel(
+  value: string,
+  locale: Locale = getLocale(),
+): string | undefined {
+  return doorOrientationLabels[locale][value];
+}
+
+const restrictionTypeLabels: Record<Locale, Partial<Record<string, string>>> = {
+  en: {
+    "wiring-placement": "Wiring placement",
+    animated: "Animation",
+    component: "Components",
+    miscellaneous: "Miscellaneous",
+  },
+  "zh-CN": {
+    "wiring-placement": "布线位置",
+    animated: "动画",
+    component: "元件",
+    miscellaneous: "其他",
+  },
+  "en-XA": {
+    "wiring-placement": "[Ŵîŕîñĝ þļåçéɱéñţ·······]",
+    animated: "[Åñîɱåţîöñ····]",
+    component: "[Çöɱþöñéñţš····]",
+    miscellaneous: "[Ṁîšçéļļåñéöûš······]",
+  },
+};
+export function restrictionTypeLabel(
+  value: string,
+  locale: Locale = getLocale(),
+): string | undefined {
+  return restrictionTypeLabels[locale][value];
+}
+
 const recordFactLabels = {
   en: {
     completion_at: "Completion date",

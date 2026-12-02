@@ -23,6 +23,17 @@
       "wide": "Wide",
       "tall": "Tall"
     },
+    "door_orientation": {
+      "Door": "Door",
+      "Skydoor": "Skydoor",
+      "Trapdoor": "Trapdoor"
+    },
+    "restriction_type": {
+      "wiring-placement": "Wiring placement",
+      "animated": "Animation",
+      "component": "Components",
+      "miscellaneous": "Miscellaneous"
+    },
     "record_fact": {
       "completion_at": "Completion date",
       "fixed_volume": "Volume",
@@ -161,6 +172,17 @@
       "square": "方形",
       "wide": "宽型",
       "tall": "高型"
+    },
+    "door_orientation": {
+      "Door": "门",
+      "Skydoor": "天窗门",
+      "Trapdoor": "地板门"
+    },
+    "restriction_type": {
+      "wiring-placement": "布线位置",
+      "animated": "动画",
+      "component": "元件",
+      "miscellaneous": "其他"
     },
     "record_fact": {
       "completion_at": "完成日期",

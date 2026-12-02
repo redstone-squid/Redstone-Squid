@@ -7,7 +7,12 @@ functions, so adding an enum member means adding its label here.
 
 from collections.abc import Mapping
 
-from squid.core.builds.domain.models import BuildStatus, OpeningShape
+from squid.core.builds.domain.models import (
+    BuildStatus,
+    DoorOrientationLiteral,
+    OpeningShape,
+    RestrictionTypeLiteral,
+)
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid_i18n import Text
@@ -37,6 +42,19 @@ OPENING_SHAPES: Mapping[OpeningShape, Text] = {
     OpeningShape.SQUARE: tr(t"vocabulary-opening-shape-square = Square"),
     OpeningShape.WIDE: tr(t"vocabulary-opening-shape-wide = Wide"),
     OpeningShape.TALL: tr(t"vocabulary-opening-shape-tall = Tall"),
+}
+
+DOOR_ORIENTATIONS: Mapping[DoorOrientationLiteral, Text] = {
+    "Door": tr(t"vocabulary-door-orientation-door = Door"),
+    "Skydoor": tr(t"vocabulary-door-orientation-skydoor = Skydoor"),
+    "Trapdoor": tr(t"vocabulary-door-orientation-trapdoor = Trapdoor"),
+}
+
+RESTRICTION_TYPES: Mapping[RestrictionTypeLiteral, Text] = {
+    "wiring-placement": tr(t"vocabulary-restriction-type-wiring-placement = Wiring placement"),
+    "animated": tr(t"vocabulary-restriction-type-animated = Animation"),
+    "component": tr(t"vocabulary-restriction-type-component = Components"),
+    "miscellaneous": tr(t"vocabulary-restriction-type-miscellaneous = Miscellaneous"),
 }
 
 RECORD_FACTS: Mapping[RecordFact, Text] = {
@@ -198,6 +216,8 @@ VOCABULARY: Mapping[str, Mapping[str, Text]] = {
     "build_kind": {kind.value: label for kind, label in BUILD_KINDS.items()},
     "version_scope": {scope.value: label for scope, label in VERSION_SCOPES.items()},
     "opening_shape": {shape.value: label for shape, label in OPENING_SHAPES.items()},
+    "door_orientation": dict(DOOR_ORIENTATIONS),
+    "restriction_type": dict(RESTRICTION_TYPES),
     "record_fact": {fact.value: label for fact, label in RECORD_FACTS.items()},
     "build_status": {status.name.casefold(): label for status, label in BUILD_STATUSES.items()},
     "search_build_kind": SEARCH_BUILD_KINDS,
