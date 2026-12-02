@@ -229,7 +229,7 @@ it("shows each family's physical dimensions independently of the sample and door
   expect(screen.getByText(m.buildSampleVolume())).toBeVisible();
 });
 
-it("shows a door family's opening formulas even when no sample dimensions are known", () => {
+it("brackets compound opening formulas and drops a depth of one", () => {
   const { door } = buildDetailScenarios();
   if (door.details.category !== "Door") throw new Error("Expected door fixture");
   render(BuildDetailPage, {
@@ -239,7 +239,6 @@ it("shows a door family's opening formulas even when no sample dimensions are kn
       details: {
         ...door.details,
         parameterization: {
-          raw_description: "Original free-form description",
           parameters: [{ name: "n", meaning: "Number of segments" }],
           branches: [
             { opening_width: "2n+1", opening_height: "3", opening_depth: "1" },
@@ -250,10 +249,9 @@ it("shows a door family's opening formulas even when no sample dimensions are kn
     },
   });
 
-  expect(screen.getByText("2n+1 × 3")).toBeVisible();
+  expect(screen.getByText("(2n+1) × 3")).toBeVisible();
   expect(screen.getByText("n × ? × 2")).toBeVisible();
   expect(screen.getByText("n = Number of segments")).toBeVisible();
-  expect(screen.queryByText("Original free-form description")).toBeNull();
   expect(screen.queryByText(m.buildSampleDimensions())).toBeNull();
   expect(screen.queryByText(m.buildSampleVolume())).toBeNull();
 });

@@ -3,6 +3,7 @@ import type {
   BuildMedia,
   CatalogueName,
   CreditRole,
+  ExpansionBranch,
   ExpansionBuildDimensions,
   PublicBuildCreator,
   PublicBuildDimensions,
@@ -135,6 +136,24 @@ export function buildSize({
     height: height ?? unknown,
     depth: depth ?? unknown,
   });
+}
+
+/**
+ * A configuration's opening as the submitter's axis formulas, such as "(2n+1) × 3", or null
+ * when none is known. Compound formulas get parentheses so "×" cannot bind into them, unknown
+ * axes show "?", and a depth of 1 is left out as in door names.
+ */
+export function openingFormula({
+  opening_width,
+  opening_height,
+  opening_depth,
+}: ExpansionBranch): string | null {
+  const axes = [opening_width, opening_height, opening_depth];
+  if (axes.every((axis) => axis == null)) return null;
+  const shown = opening_depth == null || opening_depth === "1" ? axes.slice(0, 2) : axes;
+  return shown
+    .map((axis) => (axis == null ? "?" : /.[-+−*/]/u.test(axis) ? `(${axis})` : axis))
+    .join(" × ");
 }
 
 /** The bounding volume in blocks, or null while any side is unknown. */
