@@ -3,7 +3,7 @@ import asyncio
 import anyio
 import pytest
 
-from squid_reactivity import Reactive, ReactiveCycleError, state
+from squid_reactivity import Reactive, ReactiveCycleError, computed, state
 from squid_reactivity.operations import Failed, OperationExecution, ProgressReporter, operation
 from squid_reactivity.resources import Ready, resource
 
@@ -134,3 +134,31 @@ async def test_operation_self_await_fails_instead_of_deadlocking() -> None:
     with anyio.fail_after(1):
         with pytest.raises(ReactiveCycleError):
             await execution
+
+
+async def test_async_computed_reader_can_handle_a_dependency_failure_and_recover() -> None:
+    class Model(Reactive):
+        available: bool = state(False)
+
+        @computed
+        async def name(self) -> str:
+            if self.available:
+                return "Ada"
+            message = "profile unavailable"
+            raise ValueError(message)
+
+        @computed
+        async def label(self) -> str:
+            try:
+                return self.name
+            except ValueError:
+                return "unknown"
+
+        @resource
+        async def greeting(self) -> str:
+            return f"Hello, {self.label}"
+
+    model = Model()
+    assert await model.greeting == "Hello, unknown"
+    model.available = True
+    assert await model.greeting == "Hello, Ada"

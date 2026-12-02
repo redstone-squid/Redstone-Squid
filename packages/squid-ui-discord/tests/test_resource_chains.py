@@ -375,3 +375,41 @@ async def test_a_cycle_through_a_computed_is_named_across_both_kinds() -> None:
     assert isinstance(state, sl.resources.Failed)
     assert isinstance(state.error, sl.runtime.ReactiveCycleError)
     assert state.error.path == ("Mixed.loaded", "Mixed.doubled", "Mixed.loaded")
+
+
+async def test_async_computed_delivers_matching_heading_and_card() -> None:
+    class BuildCard(sl.Component[ComponentsV2Target]):
+        selected: str = sl.state("A")
+
+        @sl.computed
+        async def build(self) -> str:
+            return self.selected
+
+        @sl.computed()
+        async def card(self) -> str:
+            return f"card({self.build})"
+
+        @sl.computed
+        def title(self) -> str:
+            return f"{self.selected}: {self.card}"
+
+        @override
+        def render(self):
+            return sl.paragraph(self.title)
+
+    panel = BuildCard()
+    message: Any = message_harness()
+    sent: list[str] = []
+
+    async def destination(presentation) -> Any:
+        sent.append(texts(presentation.layout))
+        return await delivered_to(message)(presentation)
+
+    root = MessageRoot(panel, access=Everyone(), timeout=None)
+    await root.send(destination)
+    assert sent == ["A: card(A)"]
+    message.edit.assert_not_awaited()
+
+    panel.selected = "B"
+    await root.refresh()
+    assert [texts(call.kwargs["view"]) for call in message.edit.await_args_list] == ["B: card(B)"]

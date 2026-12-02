@@ -66,6 +66,14 @@ assert_type(addresses(lambda: UserSettings().theme), tuple[DependencyAddress, ..
 
 
 class ResourceTypes(Component):
+    @sl.computed
+    async def derived(self) -> int:
+        return 1
+
+    @sl.computed()
+    async def formatted(self) -> str:
+        return str(self.derived)
+
     @resource(pending=PendingMode.ATOMIC)
     async def atomic(self) -> int:
         return 1
@@ -79,6 +87,8 @@ class ResourceTypes(Component):
         return paragraph("resources")
 
 
+assert_type(ResourceTypes().derived, int)
+assert_type(ResourceTypes().formatted, str)
 assert_type(ResourceTypes().atomic, AtomicResource[int])
 assert_type(ResourceTypes().atomic.status, AtomicResourceStatus[int])
 assert_type(ResourceTypes().visible, Resource[int])

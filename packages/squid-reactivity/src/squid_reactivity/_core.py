@@ -15,6 +15,7 @@ from typing import Any, ClassVar, Self, cast, overload, override
 
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, publish
 from squid_reactivity._cells import _MISSING, Signal, _Cell, _Missing
+from squid_reactivity._errors import _AtomicResourcePending
 from squid_reactivity._evaluation import _SettlingNode, settling
 from squid_reactivity._read_capture import ReadFootprint, ReadRule, capture_active, merge_computed, unsupported_read
 from squid_reactivity._read_capture import capture_reads as capture_reusable_reads
@@ -423,7 +424,12 @@ class _Derived(_ReactiveSource, _SettlingNode):
 
     @override
     def validated_version(self) -> int:
-        return self._memo.validated(self).version
+        try:
+            return self._memo.validated(self).version
+        except _AtomicResourcePending:
+            # Cache validation only asks whether the last successful read is current.
+            # A subsequent read will pass the pending dependency to the renderer.
+            return -1
 
 
 class _ComputedMemo:
@@ -586,42 +592,6 @@ class _Computed:
         if node is None:
             node = instance.__dict__[self._name] = _Derived(self._function, instance, self._label, reuse=self._reuse)
         return node
-
-
-@overload
-def computed[ValueT](function: Callable[[Any], ValueT], *, reuse: bool = False) -> ValueT: ...
-
-
-@overload
-def computed[ValueT](function: None = None, *, reuse: bool = False) -> Callable[[Callable[[Any], ValueT]], ValueT]: ...
-
-
-def computed[ValueT](
-    function: Callable[[Any], ValueT] | None = None, *, reuse: bool = False
-) -> ValueT | Callable[[Callable[[Any], ValueT]], ValueT]:
-    """Cache a derived value and track the reactive fields its function reads.
-
-    Committed state and each transaction/read-policy view have separate caches.
-    The first read in each view evaluates the function. Returning to a view reuses
-    its cache if still valid.
-    Transaction caches are discarded on commit or rollback.
-
-    Opt into cross-transaction reuse with @computed(reuse=True) only when the result
-    depends solely on captured reactive inputs and skipping evaluation has no required
-    side effects. Expensive committed results may then be reused after validating
-    inputs and replaying conflict observations. Resource and transaction-context reads
-    prevent reuse. Admission is heuristic; opting in does not guarantee a cache hit.
-
-    Each run replaces the dependencies, including conditional branches. Equal
-    results preserve the computed version within that view. The function runs read-only.
-    """
-
-    # The declared return type describes what reading the attribute yields, not what the
-    # decorator hands back: the descriptor below is what actually gets bound to the class.
-    def decorate(function: Callable[[Any], ValueT]) -> ValueT:
-        return _Computed(function, reuse=reuse)  # pyright: ignore[reportReturnType]  # pyrefly: ignore[bad-return]
-
-    return decorate if function is None else decorate(function)
 
 
 @dataclass(frozen=True, slots=True)

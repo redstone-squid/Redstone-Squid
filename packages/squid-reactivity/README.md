@@ -54,7 +54,12 @@ which is cached until a reactive value it depends on changes. A `@computed` can 
 another `@computed`. Reactivity is fine-grained: changing a field affects only what read
 that field. Otherwise, a `Reactive` model is a plain object.
 
-Computed values keep separate caches for committed state and each transaction/read policy.
+An `async def` decorated with `@computed` exposes its resolved value. A render or another
+computed can read it directly. Discord keeps the current message visible until the new
+values are ready. Async derivations run read-only and can be retried. Use `@resource`
+when the caller needs loading status, refresh, or replacement.
+
+Synchronous computed values keep separate caches for committed state and each transaction/read policy.
 By default, the first read in each view evaluates the function. Use `@computed(reuse=True)`
 to allow expensive committed results to be reused after checking inputs and replaying conflict
 reads. Opt in only for functions of captured reactive inputs with no required evaluation side

@@ -38,10 +38,8 @@ from squid_reactivity._async_values import (
 from squid_reactivity._core import (
     declared_cells,
 )
-from squid_reactivity._errors import (
-    ReactiveCycleError,
-    ReactivityError,
-)
+from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
+from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
 from squid_reactivity._evaluation import _SettlingNode, cycle_path, settling
 from squid_reactivity._read_capture import unsupported_read
 from squid_reactivity._runtime import _bump_epoch
@@ -92,22 +90,6 @@ class PendingMode(StrEnum):
 
     EXPLICIT = "explicit"
     ATOMIC = "atomic"
-
-
-class ResourceNotReadyError(ReactivityError, LookupError):
-    """A resource value was read while its state was not ready."""
-
-
-class _AtomicResourcePending(ResourceNotReadyError):
-    """Request loading before a synchronous computation can continue.
-
-    A caller that runs the computation catches this internal ResourceNotReadyError
-    subtype, resolves the resource, and retries the computation.
-    """
-
-    def __init__(self, resource: Resource[Any]) -> None:
-        self.resource = resource
-        super().__init__(f"atomic resource {resource._label!r} is pending")
 
 
 class LoadScope(Protocol):
@@ -450,7 +432,15 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, _S
                 # delivered, and the loader never got to return anything.
                 value: ValueT | _Missing = _MISSING
                 with load.scope:
-                    value = await self._loader()
+                    while True:
+                        try:
+                            value = await self._loader()
+                            break
+                        except _AtomicResourcePending as pending:
+                            # Re-read even on failure so the derivation can handle the
+                            # dependency's error. Only the final run defines its inputs.
+                            await pending.resource.resolve()
+                            load.sources.clear()
             except asyncio.CancelledError as error:
                 # Preserve external cancellation so the caller's task or deadline can handle it.
                 self._emit_generation("cancelled", generation, error)

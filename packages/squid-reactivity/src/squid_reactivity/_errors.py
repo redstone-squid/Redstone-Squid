@@ -1,10 +1,14 @@
 """Named failures shared by reactive models, dependency tracking, and transactions."""
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 from squid_reactivity.transactions._results import (
     ConflictDetail,
 )
+
+if TYPE_CHECKING:
+    from squid_reactivity.resources import Resource
 
 
 class ReactivityError(Exception):
@@ -13,6 +17,22 @@ class ReactivityError(Exception):
     Subclasses also inherit standard exception types such as RuntimeError,
     ValueError, or LookupError so callers can catch either category.
     """
+
+
+class ResourceNotReadyError(ReactivityError, LookupError):
+    """A resource value was read while its state was not ready."""
+
+
+class _AtomicResourcePending(ResourceNotReadyError):
+    """Request loading before a synchronous computation can continue.
+
+    A caller that runs the computation catches this internal ResourceNotReadyError
+    subtype, resolves the resource, and retries the computation.
+    """
+
+    def __init__(self, resource: Resource[Any]) -> None:
+        self.resource = resource
+        super().__init__(f"atomic resource {resource._label!r} is pending")
 
 
 class ReactiveWriteError(ReactivityError, RuntimeError):

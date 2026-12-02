@@ -11,7 +11,8 @@ separate reactive objects when started with separate execution contexts.
 """
 
 from squid_reactivity._cells import Signal
-from squid_reactivity._core import Reactive, computed, export_state, restore_state, state
+from squid_reactivity._computed import computed
+from squid_reactivity._core import Reactive, export_state, restore_state, state
 from squid_reactivity._errors import (
     FrameworkIntegrityError,
     FreshTransactionError,
