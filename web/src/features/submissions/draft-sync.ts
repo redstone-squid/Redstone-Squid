@@ -4,6 +4,7 @@ import type { BrowserApi } from "@/api-client/mutation";
 import { submissionDraftChange, submissionDraftGet } from "@/generated/sdk.gen";
 import type {
   DraftChangeRequest,
+  DraftProgressResponse,
   FieldOperationRequest,
   StoredDraftResponse,
   SubmissionAttentionIssueResponse,
@@ -29,6 +30,8 @@ export type DraftSnapshot = {
   values: Answers;
   conflicts: ReadonlyMap<string, FieldConflict>;
   issues: readonly SubmissionAttentionIssueResponse[];
+  /** Required answers counted on the last saved revision; null if the server cannot count them. */
+  progress: DraftProgressResponse | null;
   /** The queue was rebuilt from edits a previous page load left unsent. */
   restored: boolean;
   error: ApiError | null;
@@ -75,10 +78,12 @@ export class DraftSync {
   #revision: number;
   #answers: Answers;
   #issues: readonly SubmissionAttentionIssueResponse[];
+  #progress: DraftProgressResponse | null;
   #inFlight: DraftChangeRequest | null = null;
   #pending = new Map<string, FieldOperationRequest>();
   readonly #conflicts = new Map<string, FieldConflict>();
   #sending = false;
+  #draining: Promise<void> | null = null;
   #error: ApiError | null = null;
   #failures = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -90,6 +95,7 @@ export class DraftSync {
     this.#revision = draft.revision;
     this.#answers = draft.answers;
     this.#issues = draft.preparation_issues ?? [];
+    this.#progress = draft.progress ?? null;
     this.#clientId = this.#read(CLIENT_KEY) ?? crypto.randomUUID();
     this.#write(CLIENT_KEY, this.#clientId);
     const saved = this.#read(this.#storageKey);
@@ -116,9 +122,15 @@ export class DraftSync {
       values: Object.fromEntries(values),
       conflicts: new Map(this.#conflicts),
       issues: this.#issues,
+      progress: this.#progress,
       restored: this.#restored,
       error: this.#error,
     };
+  }
+
+  /** The last revision the server acknowledged. */
+  get revision(): number {
+    return this.#revision;
   }
 
   /** True while an edit has not reached the server; the page guards `beforeunload` with it. */
@@ -137,6 +149,14 @@ export class DraftSync {
     this.#schedule(when === "now" ? 0 : TEXT_IDLE_MS);
   }
 
+  /**
+   * Drop a field's unsent edit, as when the user's latest value is invalid: the draft keeps
+   * its saved answer instead of an earlier keystroke. An edit already in flight still lands.
+   */
+  revert(fieldId: string): void {
+    if (this.#pending.delete(fieldId)) this.#changed();
+  }
+
   /** Settle a conflict: resend my value, or keep the one the draft already has. */
   resolve(fieldId: string, choice: "mine" | "theirs"): void {
     const conflict = this.#conflicts.get(fieldId);
@@ -150,33 +170,39 @@ export class DraftSync {
   }
 
   /**
-   * Send now: the batch waiting on a failure, else the pending edits. Does nothing while a
-   * request is in flight; the queue sends the rest when it returns.
+   * Send now: the batch waiting on a failure, else the pending edits, and keep sending until
+   * nothing is pending or a request fails. While a request is in flight this returns the same
+   * drain, so awaiting it means every edit made so far has been answered.
    */
-  async flush(): Promise<void> {
+  flush(): Promise<void> {
     clearTimeout(this.#timer);
-    if (this.#sending) return;
-    if (this.#inFlight === null) {
-      if (this.#pending.size === 0) return;
-      this.#inFlight = {
-        base_revision: this.#revision,
-        client_instance_id: this.#clientId,
-        idempotency_key: crypto.randomUUID(),
-        operations: this.#pending.values().toArray(),
-      };
-      this.#pending.clear();
-    }
-    this.#sending = true;
-    this.#changed();
-    try {
-      this.#accept(await this.#options.transport.change(this.#inFlight));
-    } catch (caught) {
-      await this.#recover(ApiError.from(caught));
-    } finally {
-      this.#sending = false;
+    this.#draining ??= this.#drain().finally(() => (this.#draining = null));
+    return this.#draining;
+  }
+
+  async #drain(): Promise<void> {
+    do {
+      if (this.#inFlight === null) {
+        if (this.#pending.size === 0) return;
+        this.#inFlight = {
+          base_revision: this.#revision,
+          client_instance_id: this.#clientId,
+          idempotency_key: crypto.randomUUID(),
+          operations: this.#pending.values().toArray(),
+        };
+        this.#pending.clear();
+      }
+      this.#sending = true;
       this.#changed();
-    }
-    if (this.#error === null && this.#pending.size > 0) await this.flush();
+      try {
+        this.#accept(await this.#options.transport.change(this.#inFlight));
+      } catch (caught) {
+        await this.#recover(ApiError.from(caught));
+      } finally {
+        this.#sending = false;
+        this.#changed();
+      }
+    } while (this.#error === null && this.#pending.size > 0);
   }
 
   /**
@@ -203,6 +229,7 @@ export class DraftSync {
     this.#revision = draft.revision;
     this.#answers = draft.answers;
     this.#issues = draft.preparation_issues ?? [];
+    this.#progress = draft.progress ?? null;
     this.#error = null;
     this.#failures = 0;
   }
