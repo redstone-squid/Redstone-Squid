@@ -3,7 +3,7 @@ CREATE TABLE public.tag_relations (
     relation_kind text NOT NULL,
     target_tag_id bigint NOT NULL,
     CONSTRAINT tag_relations_distinct_check CHECK ((source_tag_id <> target_tag_id)),
-    CONSTRAINT tag_relations_kind_check CHECK ((relation_kind = ANY (ARRAY['implies'::text, 'incompatible'::text])))
+    CONSTRAINT tag_relations_kind_check CHECK ((relation_kind = ANY (ARRAY['implies'::text, 'incompatible'::text, 'is_a'::text])))
 );
 
 COMMENT ON TABLE public.tag_relations IS 'A semantic relationship between official restrictions.';

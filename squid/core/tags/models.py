@@ -446,7 +446,7 @@ class TagRelation(Base, kw_only=True):
     __table_args__ = (
         Index("tag_relations_target_idx", "target_tag_id"),
         PrimaryKeyConstraint("source_tag_id", "relation_kind", "target_tag_id"),
-        CheckConstraint("relation_kind IN ('implies', 'incompatible')", name="tag_relations_kind_check"),
+        CheckConstraint("relation_kind IN ('implies', 'incompatible', 'is_a')", name="tag_relations_kind_check"),
         CheckConstraint("source_tag_id <> target_tag_id", name="tag_relations_distinct_check"),
     )
 

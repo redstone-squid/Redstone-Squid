@@ -2,6 +2,7 @@
 
 from functools import partial
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.accounts.models import Account
@@ -15,7 +16,7 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorRecordQueryService
 from squid.core.records.application.models import RecordListFilters
-from squid.core.tags.models import TagAuthority, TagDefinition, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.models import TagDefinition
 from tests.support.build_edits import build_edit_session
 
 
@@ -125,21 +126,16 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
     async with build_edit_session(sessions) as session:
         submitter = Account()
         session.add(submitter)
-        tags = [
-            TagDefinition(
-                stable_key=key,
-                display_name=label,
-                authority=TagAuthority.OFFICIAL,
-                semantic_kind=TagSemanticKind.RESTRICTION,
-                restriction_type="wiring-placement",
-                value_type=TagValueType.NONE,
-                moderation_status=TagModerationStatus.APPROVED,
-            )
-            for key, label in (("expandable", "Expandable"), ("infinitely_expandable", "Infinitely Expandable"))
-        ]
-        session.add_all(tags)
         await session.flush()
-        generic, infinite = (tag.id for tag in tags)
+        tag_ids = dict(
+            (key, tag_id)
+            for key, tag_id in await session.execute(
+                select(TagDefinition.stable_key, TagDefinition.id).where(
+                    TagDefinition.stable_key.in_(("expandable", "infinitely_expandable"))
+                )
+            )
+        )
+        generic, infinite = tag_ids["expandable"], tag_ids["infinitely_expandable"]
         submitter_id = submitter.id
         fixed = Door(
             submitter_account_id=submitter_id,
