@@ -14,7 +14,7 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildListFilters, BuildStatus
-from squid.core.builds.models import OtherBuild
+from squid.core.builds.models import Door, OtherBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.models import (
@@ -32,7 +32,7 @@ from squid.core.search.domain.text import normalize_text
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
 from squid.core.search.models import SearchDocument, SearchProjectionQueueItem, SearchValue
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition, TagSlug
+from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition, TagRelation, TagSlug
 from tests.support.build_edits import build_edit_session
 from tests.support.public_builds import public_builds
 
@@ -380,3 +380,95 @@ async def test_catalogue_listing_filters_by_tag_id_and_slug(
     assert await listed(BuildListFilters(tag_ids=(tag_id,))) == [target_id]
     assert await listed(BuildListFilters(tag_slugs=(slug,))) == [target_id]
     assert await listed(BuildListFilters(tag_ids=(tag_id,), tag_slugs=("missing",))) == []
+
+
+async def test_expandable_filters_include_subtypes(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        expandable, finite, infinite = (
+            TagDefinition(
+                stable_key=key,
+                display_name=name,
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=TagSemanticKind.RESTRICTION,
+                restriction_type="wiring-placement",
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
+            for key, name in (
+                ("expandable", "Expandable"),
+                ("finitely_expandable", "Finitely Expandable"),
+                ("infinitely_expandable", "Infinitely Expandable"),
+            )
+        )
+        expandable.aliases.append(TagAlias(alias="Variable Opening", normalized_alias="variable opening"))
+        specialized = TagDefinition(
+            stable_key="specialized_expansion",
+            display_name="Specialized Expansion",
+            authority=TagAuthority.OFFICIAL,
+            semantic_kind=TagSemanticKind.RESTRICTION,
+            restriction_type="wiring-placement",
+            value_type=TagValueType.NONE,
+            moderation_status=TagModerationStatus.APPROVED,
+        )
+        account = Account()
+        session.add_all([expandable, finite, infinite, specialized, account])
+        await session.flush()
+        session.add_all(
+            [
+                TagRelation(source_tag_id=finite.id, relation_kind="is_a", target_tag_id=expandable.id),
+                TagRelation(source_tag_id=infinite.id, relation_kind="is_a", target_tag_id=expandable.id),
+                TagRelation(source_tag_id=specialized.id, relation_kind="is_a", target_tag_id=finite.id),
+                TagRelation(source_tag_id=infinite.id, relation_kind="implies", target_tag_id=finite.id),
+            ]
+        )
+
+        builds = [
+            Door(
+                submitter_account_id=account.id,
+                submission_status=BuildStatus.APPROVED,
+                orientation="Door",
+                door_width=4,
+                door_height=4,
+                tags=[TagAssignment(tag)],
+            )
+            for tag in (expandable, finite, infinite, specialized)
+        ]
+        session.add_all(builds)
+        await session.flush()
+        generic_build, finite_build, infinite_build, specialized_build = (build.id for build in builds)
+        expandable_id, expandable_slug = expandable.id, expandable.slug
+        finite_id, infinite_slug = finite.id, infinite.slug
+
+    async def listed(filters: BuildListFilters) -> set[int]:
+        async with SqlAlchemyUnitOfWork(sessions) as uow:
+            page = await uow.builds.list_page(statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10)
+            assert page.total == len(page.items)
+            return {build.id for build in page.items}
+
+    all_expandable = {generic_build, finite_build, infinite_build, specialized_build}
+    assert await listed(BuildListFilters(tag_ids=(expandable_id,))) == all_expandable
+    assert await listed(BuildListFilters(tag_slugs=(expandable_slug,))) == all_expandable
+    assert await listed(BuildListFilters(tag_ids=(finite_id,))) == {finite_build, specialized_build}
+    assert await listed(BuildListFilters(tag_ids=(expandable_id,), tag_slugs=(infinite_slug,))) == {infinite_build}
+
+    await _refresh(sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    service = SearchService(uow_factory=factory, builds=public_builds(factory))
+    context = ActingContext.direct(AnonymousActor())
+    for query, expected in (
+        ("tag:expandable", all_expandable),
+        ('restriction:"variable opening"', all_expandable),
+        ('tag:"finitely expandable"', {finite_build, specialized_build}),
+        ('tag:expandable tag:"infinitely expandable"', {infinite_build}),
+        ("NOT tag:expandable", set()),
+    ):
+        page = await service.search(SearchRequest(query, scope=SearchScope.BUILDS), context=context)
+        assert _ids(page) == expected
+        if query == "tag:expandable":
+            infinite_hit = next(hit for hit in page.hits if hit.source_id == str(infinite_build))
+            assert isinstance(infinite_hit, BuildSearchHit)
+            assert infinite_hit.tags == ("Infinitely Expandable",)
+            assert [(match.field, match.text) for match in infinite_hit.evidence.matches] == [("tag", "expandable")]

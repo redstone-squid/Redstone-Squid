@@ -52,6 +52,7 @@ def explain(
     record: bool,
     expansion: TermExpansion = _EXACT,
     registry: FieldRegistry = DEFAULT_FIELD_REGISTRY,
+    inherited_keywords: Sequence[FieldValue] = (),
 ) -> SearchEvidence | None:
     """Return the evidence that a document matches `query`, or None if it does not."""
     if query.expression is None:
@@ -68,7 +69,7 @@ def explain(
                 return SearchEvidence(matches)
         explainer = _Explainer(values, expansion, registry, on_record=True)
     else:
-        explainer = _Explainer(values, expansion, registry)
+        explainer = _Explainer(values, expansion, registry, inherited_keywords=inherited_keywords)
     truth, matches = explainer.evaluate(query.expression)
     return SearchEvidence(matches) if truth is True else None
 
@@ -80,6 +81,7 @@ class _Explainer:
     registry: FieldRegistry
     on_record: bool = False
     holder: int | None = None
+    inherited_keywords: Sequence[FieldValue] = ()
 
     def evaluate(self, expression: QueryExpression, *, negated: bool = False) -> tuple[_Truth, tuple[FieldMatch, ...]]:
         if isinstance(expression, NotExpression):
@@ -117,12 +119,13 @@ class _Explainer:
             if field.text_match is TextMatch.WORDS:
                 return _words(texts, str(stored), phrase=expression.phrase, expansion=expansion)
             wanted = normalize_text(str(stored))
+            texts.extend(value for value in self.inherited_keywords if value.field == storage)
             matches = tuple(
                 FieldMatch(value.field, text, ((0, len(text)),) if text else ())
                 for value in texts
                 if normalize_text(text := str(value.value)) == wanted
             )
-            return bool(matches), matches
+            return bool(matches), tuple(dict.fromkeys(matches))
         matches = tuple(
             FieldMatch(value.field, str(value.value))
             for value in own

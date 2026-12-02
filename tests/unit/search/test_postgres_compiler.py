@@ -64,7 +64,7 @@ def test_compiler_uses_typed_value_exists_for_timestamp_comparison() -> None:
 def test_keywords_compare_whole_normalized_values() -> None:
     sql, parameters = _compile('kind:door restriction:"  NO   Óbservers  "')
 
-    assert sql.count("EXISTS") == 2
+    assert "WITH RECURSIVE" in sql
     assert "search_values.normalized_text" in sql
     assert {"kind", "door", "restriction", "no observers"}.issubset(set(parameters.values()))
 

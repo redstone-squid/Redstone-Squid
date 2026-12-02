@@ -27,10 +27,12 @@ from sqlalchemy import (
     Integer,
     Numeric,
     PrimaryKeyConstraint,
+    Select,
     SmallInteger,
     Text,
     UniqueConstraint,
     literal,
+    select,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
@@ -459,6 +461,18 @@ class TagRelation(Base, kw_only=True):
         BigInteger,
         ForeignKey("tag_definitions.id", name="tag_relations_target_fkey", ondelete="CASCADE"),
     )
+
+    @classmethod
+    def subtype_ids(cls, roots: Select[int]) -> Select[int]:
+        """Return the requested tags and every subtype reachable from them."""
+        descendants = roots.cte(recursive=True)
+        # A distinct union handles multiple paths and terminates even if a relationship forms a cycle.
+        descendants = descendants.union(
+            select(cls.source_tag_id)
+            .join(descendants, cls.target_tag_id == descendants.c[0])
+            .where(cls.relation_kind == "is_a")
+        )
+        return select(descendants.c[0])
 
 
 class TagRecordThreshold(Base, kw_only=True):

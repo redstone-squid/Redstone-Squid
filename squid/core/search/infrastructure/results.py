@@ -22,7 +22,7 @@ from squid.core.pagination import MAX_PAGE_OFFSET
 from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.search.application.explanation import explain
 from squid.core.search.application.ports import SearchSlice
-from squid.core.search.application.query_analysis import positive_text_expressions
+from squid.core.search.application.query_analysis import positive_text_expressions, tag_keywords
 from squid.core.search.application.ranking import RankedCandidate, RankingBranch
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
 from squid.core.search.domain import (
@@ -38,10 +38,11 @@ from squid.core.search.domain import (
     TextExpression,
 )
 from squid.core.search.domain.query import has_holder_clauses
-from squid.core.search.domain.text import TermExpansion, terms
+from squid.core.search.domain.text import TermExpansion, normalize_text, terms
 from squid.core.search.infrastructure.compiler import (
     compile_holder_query,
     compile_query,
+    matches_tag_subtype,
     matching_holder,
 )
 from squid.core.search.infrastructure.hits import document_hit, public_identity
@@ -275,9 +276,25 @@ class ResultPager:
         )
         for row in rows:
             values[row.document_id].append(row.field_value())
+        inherited: dict[int, tuple[FieldValue, ...]] = {}
+        build_ids = [document_id for document_id, kind in kinds.items() if kind == "build"]
+        if build_ids and (keywords := tag_keywords(self.query)):
+            matched = await self.session.execute(
+                select(
+                    SearchDocument.id, *(matches_tag_subtype(field, normalize_text(text)) for field, text in keywords)
+                ).where(SearchDocument.id.in_(build_ids))
+            )
+            for document_id, *matches in matched:
+                inherited[document_id] = tuple(
+                    FieldValue(field, text) for (field, text), match in zip(keywords, matches, strict=True) if match
+                )
         return {
             document_id: explain(
-                self.query, document_values, record=kinds[document_id] == "record", expansion=self.expansion
+                self.query,
+                document_values,
+                record=kinds[document_id] == "record",
+                expansion=self.expansion,
+                inherited_keywords=inherited.get(document_id, ()),
             )
             or SearchEvidence()
             for document_id, document_values in values.items()

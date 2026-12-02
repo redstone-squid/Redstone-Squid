@@ -10,7 +10,7 @@ spellings, so `NOT slime` excludes only what was typed.
 from decimal import Decimal
 from typing import cast
 
-from sqlalchemy import BigInteger, and_, case, false, func, not_, null, or_, select, true
+from sqlalchemy import BigInteger, Text, and_, case, false, func, not_, null, or_, select, true
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import aliased
@@ -18,6 +18,7 @@ from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from sqlalchemy.sql.selectable import ScalarSelect, Select
 
 from squid.core.records.models import Record, RecordVersionAlias
+from squid.core.search.application.query_analysis import TAG_HIERARCHY_FIELDS
 from squid.core.search.domain import (
     BooleanExpression,
     BooleanOperator,
@@ -35,6 +36,7 @@ from squid.core.search.domain import (
 from squid.core.search.domain.query import has_holder_clauses, typed_value
 from squid.core.search.domain.text import TermExpansion, normalize_text, terms
 from squid.core.search.models import SearchDocument, SearchValue
+from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation
 
 _EXACT = TermExpansion()
 
@@ -175,7 +177,11 @@ class _Compiler:
                 if query is None:
                     return true()
                 return _values(storage, SearchValue.term_vector.bool_op("@@")(query)).exists()
-            return _values(storage, SearchValue.normalized_text == normalize_text(str(stored_value))).exists()
+            name = normalize_text(str(stored_value))
+            direct = _values(storage, SearchValue.normalized_text == name).exists()
+            if not self._on_record and storage in TAG_HIERARCHY_FIELDS:
+                return or_(direct, matches_tag_subtype(storage, name))
+            return direct
         column = {
             FieldType.NUMBER: SearchValue.numeric_value,
             FieldType.TIMESTAMP: SearchValue.timestamp_value,
@@ -221,6 +227,34 @@ def _values(storage: str, *conditions: ColumnElement[bool]) -> Select[int]:
             *conditions,
         )
         .correlate(SearchDocument)
+    )
+
+
+def matches_tag_subtype(storage: str, name: str) -> ColumnElement[bool]:
+    """Use a tag's indexed names to resolve its live hierarchy for build search."""
+    metadata = aliased(SearchDocument)
+    roots = (
+        select(TagRelation.source_tag_id)
+        .join(TagDefinition, TagDefinition.id == TagRelation.target_tag_id)
+        .join(metadata, metadata.source_key == func.concat("tag:", TagDefinition.id))
+        .join(SearchValue, SearchValue.document_id == metadata.id)
+        .where(
+            TagRelation.relation_kind == "is_a",
+            metadata.resource_kind == "metadata",
+            SearchValue.field_name == ("pattern" if storage == "type" else storage),
+            SearchValue.normalized_text == name,
+        )
+    )
+    if storage != "tag":
+        roots = roots.where(TagDefinition.authority == "official")
+    return and_(
+        SearchDocument.resource_kind == "build",
+        SearchDocument.source_key.in_(
+            select(sql_cast(TagAssignment.build_id, Text)).where(
+                TagAssignment.tag_id.in_(TagRelation.subtype_ids(roots)),
+                TagAssignment.definition.has(moderation_status="approved"),
+            )
+        ),
     )
 
 

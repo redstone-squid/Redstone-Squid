@@ -7,7 +7,7 @@ from sqlalchemy import ColumnElement, Select, SQLColumnExpression, func, select
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningShape
 from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Entrance
-from squid.core.tags.models import TagAssignment, TagSlug
+from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
 
 
 def filter_build_listing[S: Select[Any]](
@@ -59,13 +59,16 @@ def filter_build_listing[S: Select[Any]](
             Build.category == BuildCategory.DOOR,
             select(entrance.build_id).where(entrance.build_id == Build.id, *conditions).exists(),
         )
-    predicates = [TagAssignment.tag_id == tag_id for tag_id in filters.tag_ids]
-    predicates += [
-        TagAssignment.tag_id.in_(select(TagSlug.tag_id).where(TagSlug.slug == slug)) for slug in filters.tag_slugs
-    ]
-    for predicate in predicates:
+    requested_tags = [select(TagDefinition.id).where(TagDefinition.id == tag_id) for tag_id in filters.tag_ids]
+    requested_tags.extend(
+        select(TagDefinition.id).join(TagSlug, TagSlug.tag_id == TagDefinition.id).where(TagSlug.slug == slug)
+        for slug in filters.tag_slugs
+    )
+    for requested in requested_tags:
         statement = statement.where(
-            select(TagAssignment.tag_id).where(TagAssignment.build_id == Build.id, predicate).exists()
+            select(TagAssignment.tag_id)
+            .where(TagAssignment.build_id == Build.id, TagAssignment.tag_id.in_(TagRelation.subtype_ids(requested)))
+            .exists()
         )
     return statement
 

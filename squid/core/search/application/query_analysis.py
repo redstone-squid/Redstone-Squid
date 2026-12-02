@@ -14,6 +14,29 @@ from squid.core.search.domain import (
 )
 from squid.core.search.domain.text import close_distance, normalize_text, terms
 
+TAG_HIERARCHY_FIELDS = frozenset({"tag", "restriction", "pattern", "type"})
+
+
+def tag_keywords(query: SearchQuery) -> tuple[tuple[str, str], ...]:
+    """Return tag keyword clauses, including those under NOT."""
+
+    def visit(expression: QueryExpression | None) -> set[tuple[str, str]]:
+        if isinstance(expression, BooleanExpression):
+            return set().union(*(visit(operand) for operand in expression.operands))
+        if isinstance(expression, NotExpression):
+            return visit(expression.operand)
+        if isinstance(expression, FieldExpression) and expression.operator is ComparisonOperator.EQUAL:
+            storage, value = expression.stored()
+            if (
+                storage in TAG_HIERARCHY_FIELDS
+                and expression.field.text_match is TextMatch.KEYWORD
+                and isinstance(value, str)
+            ):
+                return {(storage, value)}
+        return set()
+
+    return tuple(sorted(visit(query.expression)))
+
 
 def positive_text_expressions(query: SearchQuery) -> tuple[TextExpression | FieldExpression, ...]:
     """Return text clauses and clauses on ranked fields outside an odd number of NOT operators.

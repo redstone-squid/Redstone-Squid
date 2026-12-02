@@ -476,9 +476,9 @@ async def test_width_histogram_counts_each_matching_document_once_per_bin(
 
 
 async def test_width_and_tag_selection(
-    search_tables: None, async_session_factory: async_sessionmaker[AsyncSession]
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    async with async_session_factory.begin() as session:
+    async with migrated_session_factory.begin() as session:
         for key, width, tags in [
             (1, 3, ("slim",)),
             (2, 5, ("seamless",)),
@@ -496,7 +496,7 @@ async def test_width_and_tag_selection(
                     *(FieldValue("tag", tag) for tag in tags),
                 ),
             )
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
     for query, expected in [
         ("width<=5 tag:any(slim,seamless)", {"1", "2", "3"}),
         ("width<=5 AND (tag:slim OR tag:seamless)", {"1", "2", "3"}),
