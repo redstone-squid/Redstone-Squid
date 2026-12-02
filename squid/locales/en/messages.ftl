@@ -2194,7 +2194,7 @@ catalogue-command-private = Only show the results to you, using your title prefe
 # squid/bot/submission/cog.py:167, squid/bot/submission/cog.py:88
 catalogue-command-private-name = private
 
-# squid/core/catalogue/domain/titles.py:312
+# squid/core/catalogue/domain/titles.py:352
 catalogue-piston-extender-length = Piston extender length must be positive.
 
 # squid/bot/catalogue/browse.py:821, squid/bot/catalogue/search/help.py:224
@@ -2611,28 +2611,37 @@ catalogue-term-zomba = Zomba
 # squid/core/catalogue/domain/title_terms.py:146
 catalogue-term-zombi = Zombi
 
-# squid/core/catalogue/domain/titles.py:231
-catalogue-title-formal = { $wiring } { $animated } { $size } { $orientation_prefix } { $length } { $pattern } { $noun }
+# squid/core/catalogue/domain/titles.py:109
+catalogue-title-even = { $parameter } even
 
-# squid/core/catalogue/domain/titles.py:96
+# squid/core/catalogue/domain/titles.py:254
+catalogue-title-formal = { $wiring } { $animated } { $size } { $expansion } { $orientation_prefix } { $length } { $pattern } { $noun }
+
+# squid/core/catalogue/domain/titles.py:100
 catalogue-title-high = { $number } high
 
-# squid/core/catalogue/domain/titles.py:241
+# squid/core/catalogue/domain/titles.py:270
 catalogue-title-inline = { $criterion } { $opposite } { $components } { $category } { $notes }
 
-# squid/core/catalogue/domain/titles.py:218
+# squid/core/catalogue/domain/titles.py:240
 catalogue-title-join = { $left } { $right }
 
-# squid/core/catalogue/domain/titles.py:237
+# squid/core/catalogue/domain/titles.py:266
 catalogue-title-notes = ({ $misc })
 
-# squid/core/catalogue/domain/titles.py:245
+# squid/core/catalogue/domain/titles.py:106
+catalogue-title-opening-formulas = see opening formulas
+
+# squid/core/catalogue/domain/titles.py:238, squid/core/catalogue/domain/titles.py:265
+catalogue-title-qualifier-join = { $left }; { $right }
+
+# squid/core/catalogue/domain/titles.py:275
 catalogue-title-subtitle = { $components } { $misc }
 
-# squid/core/catalogue/domain/titles.py:70
+# squid/core/catalogue/domain/titles.py:72
 catalogue-title-token-blank = A title token cannot be blank.
 
-# squid/core/catalogue/domain/titles.py:95
+# squid/core/catalogue/domain/titles.py:99
 catalogue-title-wide = { $number } wide
 
 # squid/bot/accounts/claims.py:219
@@ -5803,7 +5812,7 @@ record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:
 # squid/bot/catalogue/records.py:274, squid/bot/catalogue/records.py:344
 records-apply-restrictions = Apply to existing category
 
-# squid/core/records/application/computation/planning.py:244, squid/core/records/application/computation/planning.py:278
+# squid/core/records/application/computation/planning.py:244, squid/core/records/application/computation/planning.py:279
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.
 
 # squid/core/records/errors.py:24

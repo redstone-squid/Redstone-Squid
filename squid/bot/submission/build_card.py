@@ -381,12 +381,17 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
                 fields["Sample dimensions"] = measured
             if "Volume" in fields:
                 fields["Sample volume"] = fields.pop("Volume")
+            openings: list[str] = []
             dimensions: list[str] = []
             volumes: list[str] = []
             for index, branch in enumerate(build.parameterization.branches, start=1):
                 label = branch.label or (f"Configuration {index}" if len(build.parameterization.branches) > 1 else "")
                 context = " · ".join(part for part in (label, branch.domain) if part)
                 prefix = f"{context}: " if context else ""
+                opening = (branch.opening_width, branch.opening_height, branch.opening_depth)
+                if any(opening):
+                    opening_axes = (*opening[:2], opening[2]) if opening[2] not in (None, "1") else opening[:2]
+                    openings.append(prefix + " \N{MULTIPLICATION SIGN} ".join(axis or "?" for axis in opening_axes))
                 axes = branch.reported_build_dimensions()
                 if axes is not None:
                     dimensions.append(
@@ -397,6 +402,10 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
                     )
                 if branch.volume:
                     volumes.append(prefix + branch.volume)
+            if openings:
+                fields["Opening formulas"] = "\n".join(openings)
+            elif build.parameterization.raw_description:
+                fields["Opening formulas"] = build.parameterization.raw_description
             if dimensions:
                 fields["Reported dimensions"] = "\n".join(dimensions)
             if volumes:

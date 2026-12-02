@@ -8,7 +8,7 @@ class, such as Fastest, before the category title.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Final, NotRequired, TypedDict
 
@@ -25,6 +25,8 @@ class TitleSection(StrEnum):
     WIRING = "wiring"
     ANIMATED = "animated"
     SIZE = "size"
+    EXPANSION = "expansion"
+    ELIGIBILITY = "eligibility"
     TYPE = "type"
     ORIENTATION = "orientation"
     LENGTH = "length"
@@ -89,11 +91,22 @@ class TitleToken:
             kind = "extender" if key == "piston extender" else key
             if kind in SEARCH_BUILD_KINDS:
                 return SEARCH_BUILD_KINDS[kind].resolve()
-        if self.section is TitleSection.WIRING and (match := re.fullmatch(r"(\d+) (wide|high)", key)):
+        if self.section in {TitleSection.WIRING, TitleSection.SIZE} and (
+            match := re.fullmatch(r"(\d+) (wide|high)", key)
+        ):
             number = match[1]
             if match[2] == "wide":
                 return tr(t"catalogue-title-wide = {number} wide").resolve()
             return tr(t"catalogue-title-high = {number} high").resolve()
+        if self.section in {TitleSection.EXPANSION, TitleSection.ELIGIBILITY}:
+            label = TITLE_TERMS["wiring"].get(key)
+            return self.value if label is None else label.resolve()
+        if self.section is TitleSection.MISCELLANEOUS:
+            if self.value == OPENING_FORMULAS_NOTE:
+                return tr(t"catalogue-title-opening-formulas = see opening formulas").resolve()
+            if match := re.fullmatch(r"([a-zA-Z]\w{0,3}) even", self.value):
+                parameter = match[1]
+                return tr(t"catalogue-title-even = {parameter} even").resolve()
         label = TITLE_TERMS.get(self.section, {}).get(key)
         return self.value if label is None else label.resolve()
 
@@ -171,6 +184,11 @@ class StoredTitleTerm(TypedDict):
     value: str
 
 
+_SUBTITLE_SECTIONS = {TitleSection.COMPONENT, TitleSection.MISCELLANEOUS, TitleSection.ELIGIBILITY}
+EXPANSION_TERMS = ("Infinitely Expandable", "Finitely Expandable", "Expandable")
+OPENING_FORMULAS_NOTE = "see opening formulas"
+
+
 @dataclass(frozen=True, slots=True)
 class FormattedTitle:
     """The classified terms, formal wording and diagnostics of a formatted category."""
@@ -194,7 +212,7 @@ class FormattedTitle:
         subtitle = []
         for part in parts:
             section = TitleSection(part["section"])
-            tokens = subtitle if section in {TitleSection.COMPONENT, TitleSection.MISCELLANEOUS} else heading
+            tokens = subtitle if section in _SUBTITLE_SECTIONS else heading
             tokens.append(
                 TitleToken(
                     part["value"],
@@ -210,17 +228,22 @@ class FormattedTitle:
         if current_localization().locale in (None, "en"):
             return self._english_name(opposite=opposite, omit_criterion=omit_criterion)
         sections: dict[TitleSection, str] = {}
+        has_eligibility = any(item.section is TitleSection.ELIGIBILITY for item in self.subtitle_tokens)
         for token in (*self.title_tokens, *self.subtitle_tokens):
             if omit_criterion and token.section is TitleSection.CRITERION:
                 continue
             right = token.label()
             left = sections.get(token.section)
-            sections[token.section] = tr(t"catalogue-title-join = {left} {right}").resolve() if left else right
+            if left and has_eligibility and token.section in {TitleSection.MISCELLANEOUS, TitleSection.ELIGIBILITY}:
+                sections[token.section] = tr(t"catalogue-title-qualifier-join = {left}; {right}").resolve()
+            else:
+                sections[token.section] = tr(t"catalogue-title-join = {left} {right}").resolve() if left else right
 
         criterion = sections.get(TitleSection.CRITERION, "")
         wiring = sections.get(TitleSection.WIRING, "")
         animated = sections.get(TitleSection.ANIMATED, "")
         size = sections.get(TitleSection.SIZE, "")
+        expansion = sections.get(TitleSection.EXPANSION, "")
         length = sections.get(TitleSection.LENGTH, "")
         pattern = sections.get(TitleSection.TYPE, "")
         orientation = sections.get(TitleSection.ORIENTATION, "")
@@ -228,12 +251,18 @@ class FormattedTitle:
         orientation_prefix = orientation if noun else ""
         noun = noun or orientation
         category = (
-            tr(t"catalogue-title-formal = {wiring} {animated} {size} {orientation_prefix} {length} {pattern} {noun}")
+            tr(
+                t"catalogue-title-formal = {wiring} {animated} {size} {expansion} {orientation_prefix} {length} {pattern} {noun}"
+            )
             .resolve()
             .strip()
         )
         components = sections.get(TitleSection.COMPONENT, "")
         misc = sections.get(TitleSection.MISCELLANEOUS, "")
+        eligibility = sections.get(TitleSection.ELIGIBILITY, "")
+        if eligibility:
+            left, right = eligibility, misc
+            misc = tr(t"catalogue-title-qualifier-join = {left}; {right}").resolve() if right else left
         notes = tr(t"catalogue-title-notes = ({misc})").resolve() if misc else ""
         opposite = TitleToken(opposite, TitleSection.WIRING).label() if opposite else ""
 
@@ -241,6 +270,7 @@ class FormattedTitle:
             value = tr(t"catalogue-title-inline = {criterion} {opposite} {components} {category} {notes}").resolve()
             return value.strip()
 
+        misc = notes if eligibility else misc
         second = (
             tr(t"catalogue-title-subtitle = {components} {misc}").resolve()
             if components and misc
@@ -249,7 +279,7 @@ class FormattedTitle:
         return CatalogueName(FormalHeading(line("", ""), second or None), line(components, notes))
 
     def without_restriction(self, labels: set[str], *, tag_id: int | None = None) -> FormattedTitle:
-        sections = {TitleSection.WIRING, TitleSection.ANIMATED, TitleSection.COMPONENT, TitleSection.MISCELLANEOUS}
+        sections = {TitleSection.WIRING, TitleSection.ANIMATED, TitleSection.EXPANSION, *_SUBTITLE_SECTIONS}
 
         def keep(token: TitleToken) -> bool:
             if token.section not in sections:
@@ -274,9 +304,16 @@ class FormattedTitle:
         category = [term.value for term in self.title_tokens if term.section is not TitleSection.CRITERION]
         prefix = ([] if omit_criterion else criterion) + ([opposite] if opposite else [])
         words = [*prefix, *components, *category]
-        if miscellaneous:
-            words.append(f"({' '.join(miscellaneous)})")
-        formal = FormalHeading(" ".join([*prefix, *category]), _render(self.subtitle_tokens) or None)
+        eligibility = [term.value for term in self.subtitle_tokens if term.section is TitleSection.ELIGIBILITY]
+        if eligibility:
+            notes = f"({'; '.join([*eligibility, *miscellaneous])})"
+            words.append(notes)
+            subtitle = " ".join([*components, notes])
+        else:
+            if miscellaneous:
+                words.append(f"({' '.join(miscellaneous)})")
+            subtitle = _render(self.subtitle_tokens)
+        formal = FormalHeading(" ".join([*prefix, *category]), subtitle or None)
         return CatalogueName(formal, " ".join(words))
 
 
@@ -293,6 +330,9 @@ class DoorCategory:
     miscellaneous_restrictions: tuple[str, ...] = ()
     trapdoor_placement: TrapdoorPlacement | None = None
     tags: tuple[TitleTag, ...] = ()
+    expansion: str | None = None
+    expansion_note: str | None = None
+    record_opening: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -338,6 +378,15 @@ class RulesTitleFormatter:
         """
         diagnostics: list[TitleDiagnostic] = []
         wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, category.tags, diagnostics)
+        expansion = ()
+        if category.expansion is not None:
+            term = next((token for token in wiring if _key(token.value) == _key(category.expansion)), None)
+            expansion = (
+                replace(term, section=TitleSection.EXPANSION)
+                if term
+                else _fixed_token(category.expansion, TitleSection.EXPANSION),
+            )
+            wiring = tuple(token for token in wiring if _key(token.value) not in _EXPANSION_KEYS)
         animated = self._terms(
             category.animated_restrictions,
             TitleSection.ANIMATED,
@@ -348,17 +397,39 @@ class RulesTitleFormatter:
         orientation = self._orientation(category, wiring, diagnostics)
         if category.trapdoor_placement is not None:
             wiring = tuple(token for token in wiring if "trapdoor" not in _key(token.source_value))
+        size = (_fixed_token(category.size, TitleSection.SIZE),) if category.size else ()
         title_tokens = (
             *wiring,
             *animated,
-            _fixed_token(category.size, TitleSection.SIZE),
+            *size,
+            *expansion,
             *types,
             orientation,
         )
         subtitle_tokens = self._subtitle(
             category.component_restrictions, category.miscellaneous_restrictions, category.tags, diagnostics
         )
-        return FormattedTitle(title_tokens, subtitle_tokens, tuple(diagnostics))
+        if category.expansion_note:
+            subtitle_tokens += (_fixed_token(category.expansion_note, TitleSection.MISCELLANEOUS),)
+        title = FormattedTitle(title_tokens, subtitle_tokens, tuple(diagnostics))
+        return self._door_record_category(title) if category.record_opening else title
+
+    def _door_record_category(self, category: FormattedTitle) -> FormattedTitle:
+        """Move expansion eligibility into the qualifiers of a concrete opening."""
+        qualifiers = tuple(
+            replace(token, section=TitleSection.ELIGIBILITY)
+            for token in category.title_tokens
+            if token.section is TitleSection.WIRING and _key(token.value) in _EXPANSION_KEYS
+        )
+        return replace(
+            category,
+            title_tokens=tuple(
+                token
+                for token in category.title_tokens
+                if token.section is not TitleSection.WIRING or _key(token.value) not in _EXPANSION_KEYS
+            ),
+            subtitle_tokens=(*qualifiers, *category.subtitle_tokens),
+        )
 
     def format_extender(self, category: ExtenderCategory) -> FormattedTitle:
         """Format wiring, orientation, length, and type before `Piston Extender`."""
@@ -538,7 +609,9 @@ def _key(value: str) -> str:
 
 
 def _is_dynamic_known(value: str, section: TitleSection) -> bool:
-    return section is TitleSection.WIRING and re.fullmatch(r"\d+ (?:wide|high)", value) is not None
+    return section is TitleSection.WIRING and (
+        value in _EXPANSION_KEYS or re.fullmatch(r"\d+ (?:wide|high)", value) is not None
+    )
 
 
 def _fixed_token(value: str, section: TitleSection) -> TitleToken:
@@ -547,3 +620,6 @@ def _fixed_token(value: str, section: TitleSection) -> TitleToken:
 
 def _render(tokens: tuple[TitleToken, ...]) -> str:
     return " ".join(token.value for token in tokens)
+
+
+_EXPANSION_KEYS = frozenset(map(_key, EXPANSION_TERMS))

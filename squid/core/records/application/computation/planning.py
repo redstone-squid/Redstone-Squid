@@ -261,6 +261,7 @@ def _category_with_restrictions(
     if source.door is not None:
         return replace(
             source.door,
+            record_opening=True,
             wiring_restrictions=wiring,
             animated_restrictions=animated,
             component_restrictions=components,

@@ -108,6 +108,45 @@ class NormalizedExpansion:
             return cls(source, (), (ExpansionDiagnostic("branches", "missing", "No configurations supplied."),))
         return cls(source, tuple(_normalize_branch(parser, branch, i) for i, branch in enumerate(source.branches)))
 
+    def proves_unbounded_opening(self) -> bool:
+        """Recognize an unconstrained integer ray in an affine opening branch."""
+        if any(parameter.minimum is None for parameter in self.source.parameters):
+            return False
+        for index, parameter in enumerate(self.source.parameters):
+            if parameter.maximum_kind != "unbounded" or not parameter.repeating_steps:
+                continue
+            if parameter.initial_steps is None:
+                continue
+            start = (parameter.minimum or 0) + sum(parameter.initial_steps)
+            minima = tuple(p.minimum or 0 for p in self.source.parameters)
+            point = (*minima[:index], start, *minima[index + 1 :])
+            step = sum(parameter.repeating_steps)
+            advanced = (*point[:index], point[index] + step, *point[index + 1 :])
+            for branch in self.branches:
+                if (
+                    branch.domain is not None
+                    or not branch.domain_valid
+                    or not branch.opening_stated
+                    or branch.inverse is None
+                ):
+                    continue
+                if any(not isinstance(axis, Polynomial) or axis.degree > 1 for axis in branch.opening):
+                    continue
+                try:
+                    origin = tuple(axis.evaluate(point) for axis in branch.opening)
+                    increments = tuple(
+                        axis.evaluate(advanced) - start for axis, start in zip(branch.opening, origin, strict=True)
+                    )
+                except ExpressionError:
+                    continue
+                if (
+                    all(value.denominator == 1 and value > 0 for value in origin)
+                    and all(value.denominator == 1 and value >= 0 for value in increments)
+                    and any(increments)
+                ):
+                    return True
+        return False
+
     def evaluate(self, opening: tuple[int, int, int]) -> PointEvaluation:
         """Evaluate each branch at a positive integer opening, without enumerating sizes.
 

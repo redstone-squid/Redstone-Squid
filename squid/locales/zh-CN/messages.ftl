@@ -316,7 +316,7 @@ catalogue-term-weatherproof = 全天候
 catalogue-term-windows = 窗格
 catalogue-term-zomba = Zomba
 catalogue-term-zombi = Zombi
-catalogue-title-formal = { $wiring }{ $animated }{ $size }{ $orientation_prefix }{ $length }{ $pattern }{ $noun }
+catalogue-title-formal = { $wiring }{ $animated }{ $size }{ $expansion }{ $orientation_prefix }{ $length }{ $pattern }{ $noun }
 catalogue-title-inline = { $criterion }{ $opposite }{ $components }{ $category }{ $notes }
 catalogue-title-subtitle = { $components }、{ $misc }
 catalogue-title-notes = （{ $misc }）
@@ -339,3 +339,7 @@ notifications-frontier-performance = { $volume } 方块 · { $ticks } 游戏刻
 notifications-frontier-unknown-volume = 体积未知 · { $ticks } 游戏刻
 notifications-frontier-unknown-timing = { $volume } 方块 · 用时未知
 versions-record-alias-edition-conflict = 更改版本所属的平台前，请先将这个版本的纪录别名指向其他版本。
+
+catalogue-title-qualifier-join = { $left }；{ $right }
+catalogue-title-opening-formulas = 见开口公式
+catalogue-title-even = { $parameter } 为偶数

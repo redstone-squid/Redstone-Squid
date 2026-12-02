@@ -2,6 +2,8 @@
 
 import re
 
+from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
+from squid.core.builds.domain.expansion_titles import OpeningTitle
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
 from squid.core.catalogue.domain import (
     DoorCategory,
@@ -10,6 +12,7 @@ from squid.core.catalogue.domain import (
     RulesTitleFormatter,
     TitleTag,
 )
+from squid.core.catalogue.domain.titles import EXPANSION_TERMS, OPENING_FORMULAS_NOTE
 
 from .tags import UnresolvedTags
 
@@ -41,18 +44,42 @@ def format_build_category(build: Build) -> FormattedTitle:
     )
     match build:
         case Door():
+            wiring = (
+                *build.wiring_placement_restrictions,
+                *unresolved.restriction_names("wiring_placement_restrictions"),
+            )
+            keys = {value.casefold().replace("-", " ") for value in wiring}
+            expansion = next((term for term in EXPANSION_TERMS if term.casefold() in keys), None)
+            if build.parameterization is not None and expansion in (None, "Expandable"):
+                expansion = (
+                    "Infinitely Expandable"
+                    if NormalizedExpansion.from_source(build.parameterization).proves_unbounded_opening()
+                    else "Expandable"
+                )
+            opening = (
+                OpeningTitle.from_expansion(
+                    (build.door_width, build.door_height, build.door_depth), build.parameterization
+                )
+                if expansion
+                else OpeningTitle(_door_size(build))
+            )
             return formatter.format_door(
                 DoorCategory(
                     tags=tags,
-                    wiring_restrictions=(
-                        *build.wiring_placement_restrictions,
-                        *unresolved.restriction_names("wiring_placement_restrictions"),
-                    ),
+                    wiring_restrictions=wiring,
                     animated_restrictions=(
                         *build.animated_restrictions,
                         *unresolved.restriction_names("animated_restrictions"),
                     ),
-                    size=_door_size(build),
+                    size=opening.size,
+                    expansion=expansion,
+                    expansion_note=(
+                        OPENING_FORMULAS_NOTE
+                        if opening.has_formula_details
+                        else f"{opening.even_parameter} even"
+                        if opening.even_parameter
+                        else None
+                    ),
                     types=(*build.patterns, *unresolved.patterns),
                     orientation=build.orientation or "Door*",
                     component_restrictions=components,
