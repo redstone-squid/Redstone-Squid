@@ -70,6 +70,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             retired=document.status == "retired",
             version_id=version if isinstance(version := data.get("version_id"), int) else None,
             release=release if isinstance(release := data.get("release"), str) else None,
+            edition=CategoryIdentity.edition_from_key(_string(data, "category_key", "")),
         )
     if document.resource_kind == "build":
         author_name = data.get("author_name")

@@ -103,6 +103,7 @@ _RECORD_JSON = {
     "metrics": {},
     "holder_since": None,
     "status": "resolved",
+    "edition": "Java",
 }
 
 
@@ -167,6 +168,7 @@ async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:
         catalogue_name=catalogue_name("Fastest 2x3 door"),
         criterion=RecordCriterion.FASTEST,
         build_kind=BuildKind.DOOR,
+        edition="Java",
         published_at=datetime(2026, 9, 1, tzinfo=UTC),
         holder_build_ids=(42,),
         previous_holder_build_ids=(41,),

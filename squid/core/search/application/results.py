@@ -9,6 +9,7 @@ from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import RecordCriterion
 from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery
+from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +34,7 @@ class RecordSearchHit:
     """A retired record has no competitors and no holders; only a `record_state` query finds it."""
     version_id: int | None = None
     release: str | None = None
+    edition: Edition = "Java"
     resource_kind: Literal["record"] = field(default="record", init=False)
 
     @property

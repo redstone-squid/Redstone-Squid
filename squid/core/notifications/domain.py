@@ -32,6 +32,7 @@ from squid.core.i18n import tr
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RecordCriterion
 from squid.core.validation import BelowMinimum, BelowMinimumParams, FieldErrorCode, SimpleIssue
+from squid.core.versions.domain import Edition
 from squid_i18n import Text, md_tr
 
 _BUILD_KINDS = frozenset({"door", "entrance", "extender", "utility"})
@@ -162,6 +163,7 @@ class NotifiedRecord:
     catalogue_name: CatalogueName | None
     historical_label: str | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
+    edition: Edition = "Java"
 
 
 class _StoredRecord(BaseModel):
@@ -171,6 +173,9 @@ class _StoredRecord(BaseModel):
     catalogue_name: CatalogueName | None = None
     title: str | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
+    # Payloads written before records named their edition were all but certainly Java; the
+    # record page redirects a link with the wrong edition anyway.
+    edition: Edition = "Java"
 
 
 class _StoredPayload(BaseModel):
@@ -244,6 +249,7 @@ class NotificationMessage:
                     else record.catalogue_name,
                     record.title if record.catalogue_name is None else None,
                     record.frontier_gains,
+                    record.edition,
                 )
                 for record in stored.records
             ),
@@ -261,7 +267,7 @@ class NotificationMessage:
         if self.build is not None:
             return f"/builds/{self.build.id}"
         if len(self.records) == 1:
-            return f"/records/{self.records[0].id}"
+            return f"/records/{self.records[0].edition.lower()}/{self.records[0].id}"
         return None
 
 

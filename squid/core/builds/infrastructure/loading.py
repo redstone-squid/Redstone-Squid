@@ -33,6 +33,7 @@ from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.build_records import BuildRecord, BuildRecords
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierPoint
 from squid.core.records.models import (
     Record,
@@ -202,6 +203,7 @@ class BuildLoader:
                 definition.name_for_category(category_key, criterion),
                 criterion,
                 start.to_stdlib() if start else None,
+                CategoryIdentity.edition_from_key(category_key),
                 version_id=version.id if version else None,
                 release=version.name if version else None,
                 retired=bool(retired),

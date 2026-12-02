@@ -404,10 +404,12 @@ class PublishedRecordResult:
     holder_since: datetime | None = field(default=None, kw_only=True)
     status: RecordStatus | None = field(init=False)
     """Null once the record retires."""
+    edition: Edition = field(init=False)
 
     def __post_init__(self) -> None:
         status = None if self.result_id is None else RecordStatus.UNRESOLVED if self.gaps else RecordStatus.RESOLVED
         object.__setattr__(self, "status", status)
+        object.__setattr__(self, "edition", CategoryIdentity.edition_from_key(self.category_key))
 
 
 @dataclass(frozen=True, slots=True)
@@ -456,6 +458,7 @@ class RecordCategorySummary:
     """
 
     build_kind: BuildKind
+    edition: Edition
     category_key: str
     catalogue_name: CatalogueName
     changed_at: datetime
@@ -470,6 +473,7 @@ class RecordCategorySummary:
         first = records[0]
         return cls(
             build_kind=first.build_kind,
+            edition=first.edition,
             category_key=first.category_key,
             catalogue_name=first.category_name
             if isinstance(first, GroupedRecordResult)
@@ -533,6 +537,7 @@ class RecordHolderChange:
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     build_kind: BuildKind
+    edition: Edition
     published_at: datetime
     holder_build_ids: tuple[int, ...]
     previous_holder_build_ids: tuple[int, ...]

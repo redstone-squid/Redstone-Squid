@@ -408,6 +408,7 @@ export type BuildRecord = {
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     since: string | null;
+    edition: 'Java' | 'Bedrock';
     version_id?: number | null;
     release?: string | null;
     retired?: boolean;
@@ -755,6 +756,7 @@ export type CreatorCollaborator = {
 export type CreatorRecord = {
     id: number;
     catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
 };
 
 /**
@@ -2864,6 +2866,7 @@ export type PreviewRecord = {
     frontier_gained?: Array<FrontierPoint>;
     frontier_matched?: Array<FrontierPoint>;
     frontier_displaced?: Array<FrontierPoint>;
+    edition: 'Java' | 'Bedrock';
 };
 
 /**
@@ -3114,6 +3117,7 @@ export type PublicRecordSummary = {
     };
     holder_since?: string | null;
     status: RecordStatus | null;
+    edition: 'Java' | 'Bedrock';
     holders: Array<RecordHolderSummary>;
 };
 
@@ -3405,6 +3409,7 @@ export type RecordCategorySort = 'catalogue' | 'recently_changed';
  */
 export type RecordCategorySummary = {
     build_kind: BuildKind;
+    edition: 'Java' | 'Bedrock';
     category_key: string;
     catalogue_name: CatalogueName;
     changed_at: string;
@@ -3477,6 +3482,7 @@ export type RecordHolderChange = {
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
+    edition: 'Java' | 'Bedrock';
     published_at: string;
     holder_build_ids: Array<number>;
     previous_holder_build_ids: Array<number>;
@@ -3607,6 +3613,7 @@ export type RecordSearchEntry = {
     catalogue_name: CatalogueName;
     build_id: number;
     criterion: RecordCriterion;
+    edition: 'Java' | 'Bedrock';
     version_id?: number | null;
     release?: string | null;
     metrics: {
@@ -3693,6 +3700,7 @@ export type RecordView = {
     };
     holder_since?: string | null;
     status: RecordStatus | null;
+    edition: 'Java' | 'Bedrock';
     holder_builds: Array<PublicBuildSummary>;
     tied_builds?: Array<PublicBuildSummary>;
     contender_builds?: Array<PublicBuildSummary>;

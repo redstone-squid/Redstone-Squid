@@ -489,7 +489,7 @@ class BuildRepository:
         ever = set()
         for records in (await BuildLoader.records(session, ids)).values():
             for record in records.held:
-                held[record.record_id] = CreatorRecord(record.record_id, record.catalogue_name)
+                held[record.record_id] = CreatorRecord(record.record_id, record.catalogue_name, record.edition)
             ever.update(record.record_id for record in records.former)
         return CreatorStats(
             len(ids),

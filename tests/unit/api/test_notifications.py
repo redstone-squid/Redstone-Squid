@@ -252,7 +252,7 @@ async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> 
             }
         ],
     }
-    assert retired["href"] == f"/records/{record.id}"
+    assert retired["href"] == f"/records/java/{record.id}"
     assert retired["payload"]["kind"] == "record_retired"
 
 

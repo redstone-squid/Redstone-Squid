@@ -1,7 +1,7 @@
 """Compare one proposed candidate with the approved population at a point in time."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol
@@ -16,8 +16,10 @@ from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
 from squid.core.records.application.models import CandidateBuild, ComputedRecordResult
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 
 if TYPE_CHECKING:
     from squid.core.auth.application.viewer import ViewerQueries
@@ -67,6 +69,10 @@ class PreviewRecord:
     frontier_gained: tuple[FrontierPoint, ...] = ()
     frontier_matched: tuple[FrontierPoint, ...] = ()
     frontier_displaced: tuple[FrontierPoint, ...] = ()
+    edition: Edition = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "edition", CategoryIdentity.edition_from_key(self.category_key))
 
 
 @dataclass(frozen=True)

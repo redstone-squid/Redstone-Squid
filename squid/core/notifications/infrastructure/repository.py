@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -45,6 +45,7 @@ from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import PermissionRole, PermissionRoleAssignment
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, retry_delay
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import RecordCriterion
 from squid.core.records.infrastructure.catalogue_order import door_opening
@@ -58,6 +59,7 @@ from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.models import TagAssignment, TagDefinition
+from squid.core.versions.domain import Edition
 
 
 def _durable_staff_notification_role_ids():
@@ -110,6 +112,7 @@ class _RecordGain:
     frontier_gains: tuple[FrontierGain, ...] = ()
     version_id: int | None = None
     version_keys: frozenset[str] = frozenset({"all_time"})
+    edition: Edition = field(kw_only=True)
 
 
 class PostgresNotificationRepository:
@@ -302,14 +305,21 @@ class PostgresNotificationRepository:
         ).all()
         return tuple(row for row in rows)
 
-    async def subscription_labels(self, subscription_ids: Sequence[int]) -> Mapping[int, str]:
-        """Name creator follows by a public alias and record follows by the latest record title."""
+    async def subscription_labels(self, subscription_ids: Sequence[int]) -> Mapping[int, tuple[str, Edition | None]]:
+        """Name creator follows by a public alias and record follows by the latest record title.
+
+        Each label comes with the record's edition, or None for a creator.
+        """
         if not subscription_ids:
             return {}
         latest = (
             select(
-                RecordDefinition.record_id, RecordDefinition.inline_name.label("title"), RecordDefinition.title_parts
+                RecordDefinition.record_id,
+                RecordDefinition.inline_name.label("title"),
+                RecordDefinition.title_parts,
+                Record.category_key,
             )
+            .join(Record, Record.id == RecordDefinition.record_id)
             .distinct(RecordDefinition.record_id)
             .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
             .subquery()
@@ -325,7 +335,7 @@ class PostgresNotificationRepository:
         )
         label = func.coalesce(latest.c.title, aliases.c.name)
         rows = await self._session().execute(
-            select(NotificationSubscription.id, label, latest.c.title_parts)
+            select(NotificationSubscription.id, label, latest.c.title_parts, latest.c.category_key)
             .outerjoin(
                 latest,
                 latest.c.record_id == NotificationSubscription.record_id,
@@ -337,8 +347,11 @@ class PostgresNotificationRepository:
             .where(NotificationSubscription.id.in_(subscription_ids), label.is_not(None))
         )
         return {
-            subscription_id: FormattedTitle.from_parts(parts).render().inline if parts else name
-            for subscription_id, name, parts in rows
+            subscription_id: (
+                FormattedTitle.from_parts(parts).render().inline if parts else name,
+                None if key is None else CategoryIdentity.edition_from_key(key),
+            )
+            for subscription_id, name, parts, key in rows
         }
 
     async def tag_names(self, tag_ids: set[int]) -> Mapping[int, str]:
@@ -815,6 +828,7 @@ class PostgresNotificationRepository:
                 version_keys=frozenset({str(record.version_id), *aliases[record.version_id]})
                 if record.version_id is not None
                 else frozenset({"all_time"}),
+                edition=CategoryIdentity.edition_from_key(record.category_key),
             )
             for record, definition, door_size in facts
         }
@@ -1158,6 +1172,7 @@ def _record_entry(record: _RecordGain) -> dict[str, object]:
         "base_title": record.criterion,
         "build_kind": record.build_kind,
         "version_id": record.version_id,
+        "edition": record.edition,
         **({"frontier_gains": [asdict(gain) for gain in record.frontier_gains]} if record.frontier_gains else {}),
     }
 

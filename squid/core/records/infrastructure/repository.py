@@ -1261,6 +1261,7 @@ class PostgresRecordRepository:
                     catalogue_name=definition.display_name,
                     criterion=definition.criterion,
                     build_kind=kind,
+                    edition=CategoryIdentity.edition_from_key(definition.category_key),
                     published_at=change.published_at.to_stdlib(),
                     holder_build_ids=tuple(cast(int, holder["build_id"]) for holder in change.holders),
                     previous_holder_build_ids=tuple(cast(int, holder["build_id"]) for holder in previous_holders),

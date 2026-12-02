@@ -30,6 +30,7 @@ from squid.core.search.domain import (
     TextExpression,
 )
 from squid.core.search.domain.query import QueryExpression, ScalarValue
+from squid.core.versions.domain import Edition
 
 
 class SearchFieldChoice(BaseModel):
@@ -114,6 +115,7 @@ class RecordSearchEntry(BaseModel):
     catalogue_name: CatalogueName
     build_id: int
     criterion: RecordCriterion
+    edition: Edition
     version_id: int | None = None
     release: str | None = None
     metrics: dict[str, RecordMetric]
@@ -132,6 +134,7 @@ class RecordSearchEntry(BaseModel):
             catalogue_name=hit.catalogue_name,
             build_id=hit.build_id,
             criterion=hit.criterion,
+            edition=hit.edition,
             version_id=hit.version_id,
             release=hit.release,
             metrics=dict(hit.metrics),

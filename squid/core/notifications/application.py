@@ -29,6 +29,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_READ, BUILD_SUBMISSION_VIEW_PENDING
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 from squid.core.worker_context import WorkerOperation, worker_scope
 from squid_i18n import Text
 
@@ -44,6 +45,8 @@ class FollowedSubject:
     subscription: NotificationSubscription
     label: str | None = None
     filter_summary: Text | None = None
+    edition: Edition | None = None
+    """The followed record's edition."""
 
     @property
     def href(self) -> str | None:
@@ -52,7 +55,7 @@ class FollowedSubject:
             case SubscriptionKind.CREATOR if self.label is not None:
                 return f"/creators/{self.subscription.creator_id}"
             case SubscriptionKind.RECORD:
-                return f"/records/{self.subscription.record_id}"
+                return f"/records/{(self.edition or 'Java').lower()}/{self.subscription.record_id}"
             case _:
                 return None
 
@@ -126,7 +129,9 @@ class NotificationRepository(Protocol):
 
     async def list_subscriptions(self, account_id: int) -> Sequence[NotificationSubscription]: ...
 
-    async def subscription_labels(self, subscription_ids: Sequence[int]) -> Mapping[int, str]: ...
+    async def subscription_labels(
+        self, subscription_ids: Sequence[int]
+    ) -> Mapping[int, tuple[str, Edition | None]]: ...
 
     async def tag_names(self, tag_ids: set[int]) -> Mapping[int, str]: ...
 
@@ -208,10 +213,12 @@ class NotificationService:
         return tuple(
             FollowedSubject(
                 row,
-                labels.get(row.id),
+                label,
                 None if row.record_filter is None else row.record_filter.summary(tag_names),
+                edition,
             )
             for row in rows
+            for label, edition in [labels.get(row.id, (None, None))]
         )
 
     @application_operation

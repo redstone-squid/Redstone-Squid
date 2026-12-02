@@ -39501,6 +39501,13 @@
               }
             ]
           },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
           "version_id": {
             "oneOf": [
               {
@@ -39555,6 +39562,7 @@
         "required": [
           "catalogue_name",
           "criterion",
+          "edition",
           "record_id",
           "since"
         ],
@@ -40515,11 +40523,19 @@
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
           }
         },
         "type": "object",
         "required": [
           "catalogue_name",
+          "edition",
           "id"
         ],
         "title": "CreatorRecord"
@@ -47925,6 +47941,13 @@
             },
             "type": "array",
             "default": []
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
           }
         },
         "type": "object",
@@ -47933,6 +47956,7 @@
           "category_key",
           "criterion",
           "current_holders",
+          "edition",
           "missing",
           "outcome",
           "record_id",
@@ -49085,6 +49109,13 @@
               }
             ]
           },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
           "holders": {
             "items": {
               "$ref": "#/components/schemas/RecordHolderSummary"
@@ -49100,6 +49131,7 @@
           "computed_at",
           "criterion",
           "definition_id",
+          "edition",
           "holder_build_ids",
           "holders",
           "record_id",
@@ -50241,6 +50273,13 @@
           "build_kind": {
             "$ref": "#/components/schemas/BuildKind"
           },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
           "category_key": {
             "type": "string"
           },
@@ -50304,6 +50343,7 @@
           "catalogue_name",
           "category_key",
           "changed_at",
+          "edition",
           "records"
         ],
         "title": "RecordCategorySummary"
@@ -50473,6 +50513,13 @@
           "build_kind": {
             "$ref": "#/components/schemas/BuildKind"
           },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
           "published_at": {
             "type": "string",
             "format": "date-time"
@@ -50524,6 +50571,7 @@
           "build_kind",
           "catalogue_name",
           "criterion",
+          "edition",
           "holder_build_ids",
           "kind",
           "previous_holder_build_ids",
@@ -50875,6 +50923,13 @@
           "criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
           },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
           "version_id": {
             "oneOf": [
               {
@@ -50933,6 +50988,7 @@
           "build_id",
           "catalogue_name",
           "criterion",
+          "edition",
           "metrics",
           "record_id"
         ],
@@ -51217,6 +51273,13 @@
               }
             ]
           },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
           "holder_builds": {
             "items": {
               "$ref": "#/components/schemas/PublicBuildSummary"
@@ -51287,6 +51350,7 @@
           "computed_at",
           "criterion",
           "definition_id",
+          "edition",
           "holder_build_ids",
           "holder_builds",
           "record_id",

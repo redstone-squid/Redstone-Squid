@@ -43,6 +43,7 @@ class CreatorYear:
 class CreatorRecord:
     id: int
     catalogue_name: CatalogueName
+    edition: Edition
 
 
 COLLABORATORS_SHOWN = 6
