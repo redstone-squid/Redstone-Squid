@@ -2194,7 +2194,7 @@ catalogue-command-private = Only show the results to you, using your title prefe
 # squid/bot/submission/cog.py:167, squid/bot/submission/cog.py:88
 catalogue-command-private-name = private
 
-# squid/core/catalogue/domain/titles.py:352
+# squid/core/catalogue/domain/titles.py:362
 catalogue-piston-extender-length = Piston extender length must be positive.
 
 # squid/bot/catalogue/browse.py:821, squid/bot/catalogue/search/help.py:224

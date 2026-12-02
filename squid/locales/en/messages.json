@@ -7260,7 +7260,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:352"
+      "squid/core/catalogue/domain/titles.py:362"
     ]
   },
   "catalogue-search-help": {
