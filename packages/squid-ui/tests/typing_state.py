@@ -10,10 +10,8 @@ from collections.abc import Set as AbstractSet
 from typing import assert_type, override
 
 import squid_ui as sl
-from squid_reactivity.topics import DependencyAddress, LocalTopicBus
-from squid_ui import Component, ContextKey, Reactive, paragraph, resource, state
-from squid_ui.authoring.semantic import Paragraph
-from squid_ui.runtime import (
+from squid_reactivity import addresses
+from squid_reactivity.resources import (
     AtomicResource,
     AtomicResourceStatus,
     Failed,
@@ -22,8 +20,10 @@ from squid_ui.runtime import (
     Ready,
     Resource,
     ResourceStatus,
-    addresses,
 )
+from squid_reactivity.topics import DependencyAddress, LocalTopicBus
+from squid_ui import Component, ContextKey, Reactive, paragraph, resource, state
+from squid_ui.authoring.semantic import Paragraph
 
 bus = LocalTopicBus()
 

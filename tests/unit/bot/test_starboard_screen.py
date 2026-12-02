@@ -22,7 +22,7 @@ from squid.core.starboard.application import StarboardService
 from squid.core.starboard.application.edits import STARBOARD_CREATE, STARBOARD_DELETE, BoardPresence, BoardValues
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.models import StarboardConfig, StarboardEmoji
-from squid_ui.runtime import transaction
+from squid_reactivity import transaction
 from squid_ui.testing import RecordingResponder, labels, submit_event
 from tests.support.edits import bound_revisions
 from tests.support.grants import grants

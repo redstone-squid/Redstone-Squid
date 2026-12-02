@@ -47,7 +47,7 @@ from squid.core.submissions.application.build_answers import BuildAnswers, answe
 from squid.core.submissions.domain import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text, md_tr
-from squid_reactivity import Topic
+from squid_reactivity import Topic, Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -176,7 +176,7 @@ class BuildEditWorkspace(sl.Reactive):
             self.option_sets = {**self.option_sets, **{source: await self._load_options(source) for source in missing}}
 
     async def save_values(
-        self, transaction: sl.runtime.Transaction, values: Mapping[str, JSONValue], *, base_revision: int | None = None
+        self, transaction: Transaction, values: Mapping[str, JSONValue], *, base_revision: int | None = None
     ) -> None:
         """Stage several answers as one undoable step; invalid values stage nothing and set `notice`.
 
@@ -218,7 +218,7 @@ class BuildEditWorkspace(sl.Reactive):
             ),
         )
 
-    def remove_unresolved(self, transaction: sl.runtime.Transaction, names: Collection[str]) -> None:
+    def remove_unresolved(self, transaction: Transaction, names: Collection[str]) -> None:
         """Remove names that match no catalogue entry, as one undoable step; must run inside a UI action."""
         current = self.unresolved
         self.unresolved = UnresolvedTags(
@@ -249,7 +249,7 @@ class BuildEditWorkspace(sl.Reactive):
 
     def stage_expansion(
         self,
-        transaction: sl.runtime.Transaction,
+        transaction: Transaction,
         expansion: DoorParameterization | None,
         *,
         base_revision: int | None = None,

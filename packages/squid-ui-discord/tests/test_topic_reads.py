@@ -15,7 +15,8 @@ from typing import Any, override
 import discord
 
 import squid_ui as sl
-from squid_reactivity import TransactionCommit, strong_read
+from squid_reactivity import CellAddress, LocalTopicBus, Topic, TopicName, TransactionCommit, strong_read, transaction
+from squid_reactivity.resources import PendingMode
 from squid_ui import Component, resource, state
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler
 from squid_ui.ext.discord import testing as sd
@@ -23,7 +24,6 @@ from squid_ui.ext.discord.delivery import DeliveryResult, handle_for
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, message_harness
-from squid_ui.runtime import CellAddress, LocalTopicBus, PendingMode, Topic, TopicName
 
 BUILD = TopicName("build", "1")
 OTHER = TopicName("build", "2")
@@ -309,7 +309,7 @@ def test_watching_a_topic_installs_no_commit_precondition() -> None:
     model = Model()
     bus = LocalTopicBus()
     topic = bus.topic(BUILD.kind, BUILD.key)
-    with sl.runtime.transaction() as tx, strong_read():
+    with transaction() as tx, strong_read():
         topic.watch()
         bus.publish(topic)
         model.value = 1

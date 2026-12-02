@@ -13,7 +13,7 @@ from squid.bot.posts.reconciler import PostReconciler
 from squid.core.actors import ActingContext
 from squid.core.posts.application import PostService
 from squid.core.posts.domain import ResourceKind
-from squid_reactivity import CellAddress, Topic
+from squid_reactivity import CellAddress, LocalTopicBus, Topic
 from squid_ui.ext.discord import Everyone
 from squid_ui.ext.discord.testing import delivered_to, message_harness
 from tests.support.services import bot_services
@@ -80,7 +80,7 @@ class ReconcileRecorder(PostReconciler[RedstoneSquid]):
 
 
 async def test_one_resource_publish_refreshes_two_panels_without_second_post_writer() -> None:
-    bus = sl.runtime.LocalTopicBus()
+    bus = LocalTopicBus()
     scheduler = sd.MessageRootScheduler(bus)
     messages = [message_harness(message_id=1), message_harness(message_id=2)]
     source = "before"

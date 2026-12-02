@@ -11,19 +11,20 @@ import discord
 
 import squid_ui as sl
 import squid_ui.ext.discord
+from squid_reactivity import LocalTopicBus, ReactiveCycleError, Topic, TopicName
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, message_harness
 
-TOPIC = sl.runtime.TopicName("build", "1")
+TOPIC = TopicName("build", "1")
 
 
 class Chain(sl.Component[ComponentsV2Target]):
     """`node` derives from `build`, which watches a topic."""
 
-    def __init__(self, source: str = "v1", *, changes: sl.runtime.Topic | None = None) -> None:
-        self.changes = changes if changes is not None else sl.runtime.LocalTopicBus().topic("build", "1")
+    def __init__(self, source: str = "v1", *, changes: Topic | None = None) -> None:
+        self.changes = changes if changes is not None else LocalTopicBus().topic("build", "1")
         self.source = source
         self.build_loads = 0
         self.node_loads = 0
@@ -184,7 +185,7 @@ async def test_a_chain_settles_in_one_send_and_draws_once() -> None:
 
 
 async def test_a_publish_redraws_the_whole_chain_without_a_torn_paint() -> None:
-    bus = sl.runtime.LocalTopicBus()
+    bus = LocalTopicBus()
     scheduler = squid_ui.ext.discord.MessageRootScheduler(bus)
     panel = Chain(changes=bus.topic("build", "1"))
     message: Any = message_harness()
@@ -258,7 +259,7 @@ async def test_a_resource_that_awaits_itself_names_itself() -> None:
 
     state = panel.value.status
     assert isinstance(state, sl.resources.Failed)
-    assert isinstance(state.error, sl.runtime.ReactiveCycleError)
+    assert isinstance(state.error, ReactiveCycleError)
     assert state.error.path == ("Ouroboros.value", "Ouroboros.value")
 
 
@@ -283,7 +284,7 @@ async def test_a_mutual_cycle_names_the_whole_path_not_the_link_that_closed_it()
 
     state = panel.left.status
     assert isinstance(state, sl.resources.Failed)
-    assert isinstance(state.error, sl.runtime.ReactiveCycleError)
+    assert isinstance(state.error, ReactiveCycleError)
     assert state.error.path == ("Pair.left", "Pair.right", "Pair.left")
 
 
@@ -312,7 +313,7 @@ async def test_a_cycle_reports_the_ring_without_the_run_up_to_it() -> None:
 
     state = panel.entry.status
     assert isinstance(state, sl.resources.Failed)
-    assert isinstance(state.error, sl.runtime.ReactiveCycleError)
+    assert isinstance(state.error, ReactiveCycleError)
     assert state.error.path == ("Three.a", "Three.b", "Three.a")
     assert "cycle: Three.a -> Three.b -> Three.a" in str(state.error)
 
@@ -373,7 +374,7 @@ async def test_a_cycle_through_a_computed_is_named_across_both_kinds() -> None:
 
     state = panel.loaded.status
     assert isinstance(state, sl.resources.Failed)
-    assert isinstance(state.error, sl.runtime.ReactiveCycleError)
+    assert isinstance(state.error, ReactiveCycleError)
     assert state.error.path == ("Mixed.loaded", "Mixed.doubled", "Mixed.loaded")
 
 

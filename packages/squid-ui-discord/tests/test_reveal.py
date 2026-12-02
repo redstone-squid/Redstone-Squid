@@ -6,12 +6,13 @@ import anyio
 import pytest
 
 import squid_ui as sl
+from squid_reactivity import transaction
 from squid_reactivity.transactions import readonly_transaction
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.testing import stage
 from squid_ui.interactions import Actor, PressEvent
-from squid_ui.runtime import ComponentRuntime, transaction
+from squid_ui.runtime import ComponentRuntime
 from squid_ui.testing import RecordingResponder
 
 

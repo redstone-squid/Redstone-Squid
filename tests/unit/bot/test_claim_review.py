@@ -20,6 +20,7 @@ from squid.core.accounts.errors import AliasAlreadyClaimedError
 from squid.core.accounts.models import Account, AccountIdentity, AliasClaim
 from squid.core.actors import ActingContext, UserActor
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
+from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import (
     AsyncCallRecorder,
     commit_render,
@@ -197,7 +198,7 @@ async def test_approving_after_an_undelivered_conflict_render_does_not_take_the_
     monkeypatch.setattr(claims_view, "with_account", consented)
     harness = make_component((make_claim(7),), conflict=True)
     message_root = make_layout_bot().ui.mount(harness.component, access=sd.Owner(AUTHOR_ID), timeout=300)
-    with sl.runtime.transaction():
+    with transaction():
         harness.component.selected_id = 7
     message = message_harness()
     await message_root.send(delivered_to(message))
@@ -230,7 +231,7 @@ async def test_approving_through_the_panel_removes_the_claim(monkeypatch: pytest
     message_root = make_layout_bot().ui.mount(
         harness.component, access=sd.Owner(AUTHOR_ID), timeout=300, on_error=on_error
     )
-    with sl.runtime.transaction():
+    with transaction():
         harness.component.selected_id = 7
     await message_root.send(delivered_to(message_harness()))
     approve = next(key for key in message_root.snapshot().handler_keys if key.endswith("approve"))

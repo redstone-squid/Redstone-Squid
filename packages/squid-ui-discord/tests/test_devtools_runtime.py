@@ -7,6 +7,8 @@ import pytest
 
 import squid_ui as sl
 import squid_ui.ext.discord
+from squid_reactivity import LocalTopicBus, TopicName
+from squid_reactivity.topics import TopicBusStats
 from squid_ui.ext.discord import Everyone, SessionKey, SessionManager
 from squid_ui.ext.discord.devtools.runtime import (
     ActionDisabled,
@@ -21,7 +23,6 @@ from squid_ui.ext.discord.sessions import Opened
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import AsyncCallRecorder, delivered_to, message_harness
 from squid_ui.profiling import MemoryProfiler, OperationKind
-from squid_ui.runtime import TopicBusStats
 
 
 class Panel(sl.Component[ComponentsV2Target]):
@@ -99,17 +100,17 @@ async def test_close_session_requires_confirmation_and_finishes_all_roots() -> N
 
 async def test_wait_idle_observes_sync_topics_and_clear_profile_resets_bounded_diagnostics() -> None:
     profiler = MemoryProfiler()
-    bus = sl.runtime.LocalTopicBus()
-    seen: list[sl.runtime.TopicName] = []
+    bus = LocalTopicBus()
+    seen: list[TopicName] = []
     callback = seen.append
-    bus.subscribe(sl.runtime.TopicName("devtools", "test"), callback)
-    bus.publish(sl.runtime.TopicName("devtools", "test"))
+    bus.subscribe(TopicName("devtools", "test"), callback)
+    bus.publish(TopicName("devtools", "test"))
     with profiler.operation(OperationKind.DISPATCH, name="devtools-test"):
         pass
     runtime = DevToolsRuntime(bus=bus, profiler=profiler, policy=DevToolsPolicy.full_access())
 
     await runtime.wait_idle()
-    assert seen == [sl.runtime.TopicName("devtools", "test")]
+    assert seen == [TopicName("devtools", "test")]
     topics = runtime.snapshot().topics
     assert topics is not None
     assert topics.queued == 0

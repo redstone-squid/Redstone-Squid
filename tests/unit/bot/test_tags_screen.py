@@ -35,7 +35,7 @@ from squid.core.tags.application.edits import (
 )
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
-from squid_ui.runtime import transaction
+from squid_reactivity import transaction
 from squid_ui.testing import RecordingResponder, labels, submit_event
 from tests.support.edits import bound_revisions
 from tests.support.grants import grants

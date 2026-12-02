@@ -20,7 +20,7 @@ from squid.core.edits.domain import (
 )
 from squid.core.errors import DomainError
 from squid.core.i18n import tr
-from squid_reactivity import Signal, current_transaction
+from squid_reactivity import ReactiveWriteError, Signal, current_transaction
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -268,4 +268,4 @@ def _require_writable_action() -> None:
     current = current_transaction()
     if current is not None and current.readonly:
         message = "An edit requires a writable UI action"
-        raise sl.runtime.ReactiveWriteError(message)
+        raise ReactiveWriteError(message)

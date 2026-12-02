@@ -23,7 +23,15 @@ import squid_ui as sl
 import squid_ui.ext.discord
 import squid_ui.ext.discord.messages.contracts
 from squid_i18n import tr
-from squid_reactivity import EventLedger, current_transaction, observe_events
+from squid_reactivity import (
+    EventLedger,
+    ReactiveCycleError,
+    ReactiveWriteError,
+    current_transaction,
+    observe_events,
+    transaction,
+)
+from squid_reactivity.resources import Failed, Pending, PendingMode, Ready
 from squid_ui import (
     ActionEvent,
     Component,
@@ -88,15 +96,7 @@ from squid_ui.profiling import (
     RuntimeTrace,
     TraceStatus,
 )
-from squid_ui.runtime import (
-    ComponentRuntime,
-    Failed,
-    Pending,
-    PendingMode,
-    ReactiveWriteError,
-    Ready,
-    transaction,
-)
+from squid_ui.runtime import ComponentRuntime
 from squid_ui.testing import find_all, text_component
 
 
@@ -2846,7 +2846,7 @@ class TestStateDescriptor:
                 return Text("")
 
         # Neither computed reads itself; the pair is the mistake, so the ring is what is named.
-        with pytest.raises(sl.runtime.ReactiveCycleError) as raised:
+        with pytest.raises(ReactiveCycleError) as raised:
             _ = Cyclic().first
         assert raised.value.path == ("Cyclic.first", "Cyclic.second", "Cyclic.first")
 

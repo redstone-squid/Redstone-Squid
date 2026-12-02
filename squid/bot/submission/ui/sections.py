@@ -44,6 +44,7 @@ from squid.core.submissions.domain.finalization import (
     SubmissionAttentionReason,
 )
 from squid_i18n import Text, md_tr
+from squid_reactivity import Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.primitives import SelectMenu
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -170,7 +171,7 @@ class AnswerWorkspace(Protocol):
     async def load_options(self, fields: Iterable[FormField]) -> None: ...
 
     async def save_values(
-        self, transaction: sl.runtime.Transaction, values: Mapping[str, JSONValue], *, base_revision: int | None = None
+        self, transaction: Transaction, values: Mapping[str, JSONValue], *, base_revision: int | None = None
     ) -> None:
         """Change several answers as one step; a failure changes none of them and sets `notice`."""
         ...

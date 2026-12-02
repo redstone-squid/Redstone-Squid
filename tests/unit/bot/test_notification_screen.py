@@ -32,6 +32,7 @@ from squid.core.notifications.models import NotificationSubscription
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
+from squid_reactivity import transaction
 from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.testing import stage
 from squid_ui.selectors import query, select
@@ -161,7 +162,7 @@ async def test_following_a_creator_refreshes_the_subscription_browser() -> None:
     creator = UUID("11111111-1111-1111-1111-111111111111")
     responder = RecordingResponder()
 
-    with sl.runtime.transaction():
+    with transaction():
         await screen.subscriptions._creator_picked(
             cast(
                 sd.ActionEvent, sl.ActionEvent(context=None, actor=sl.interactions.Actor(id="42"), responder=responder)
@@ -183,7 +184,7 @@ async def test_following_a_record_filter_uses_typed_tag_input() -> None:
     responder = RecordingResponder()
     screen.subscriptions.filter_tag = Suggestion("4", "Compact")
 
-    with sl.runtime.transaction():
+    with transaction():
         await submit(
             screen.subscriptions,
             "follow-filter",
@@ -212,7 +213,7 @@ async def test_empty_record_filter_does_not_call_the_service() -> None:
     await screen.on_load()
     responder = RecordingResponder()
 
-    with sl.runtime.transaction():
+    with transaction():
         await submit(
             screen.subscriptions,
             "follow-filter",
@@ -236,10 +237,10 @@ async def test_inbox_items_can_be_marked_read_and_unread_without_typing_ids() ->
     await screen.on_load()
 
     await choose(screen.inbox, "inbox", "3")
-    with sl.runtime.transaction():
+    with transaction():
         await press(screen.inbox, "mark_selected_read")
     await choose(screen.inbox, "inbox", "3")
-    with sl.runtime.transaction():
+    with transaction():
         await press(screen.inbox, "mark_selected_unread")
 
     assert harness.notifications.inbox_reads == [UserActor(account_id=7, discord_user_id=42)] * 3
@@ -334,7 +335,7 @@ async def test_tag_filter_keeps_false_and_zero_as_exact_values(
     controls = harness.screen.subscriptions
     controls.filter_tag = Suggestion("4", "Selected tag")
     controls.filter_tag_type = value_type
-    with sl.runtime.transaction():
+    with transaction():
         await submit(controls, "follow-filter", {"tag_value": value}, responder=RecordingResponder())
     saved = harness.notifications.subscribe_calls[-1][1].record_filter
     assert saved is not None

@@ -4,9 +4,9 @@ import pytest
 
 import squid_ui as sl
 import squid_ui_widgets as sp
+from squid_reactivity import transaction
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import FormTrigger
-from squid_ui.runtime import transaction
 from squid_ui.selectors import index_tree, query, select
 from squid_ui_widgets import REVIEW_STEP
 from squid_ui_widgets import testing as wt

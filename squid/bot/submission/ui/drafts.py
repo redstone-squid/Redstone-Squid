@@ -85,7 +85,7 @@ from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundError
 from squid.runtime import BotServices
 from squid_i18n import NUMBER, Text, md_tr
-from squid_reactivity import Topic
+from squid_reactivity import Topic, Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.modal import FileField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -333,7 +333,7 @@ class DraftWorkspace(sl.Reactive):
         self.option_sets = loaded
 
     async def save_values(
-        self, transaction: sl.runtime.Transaction, values: Mapping[str, JSONValue], *, base_revision: int | None = None
+        self, transaction: Transaction, values: Mapping[str, JSONValue], *, base_revision: int | None = None
     ) -> None:
         """Save several answers as one change; a failure saves none of them and sets the notice."""
         if not values:
@@ -424,7 +424,7 @@ class DraftWorkspace(sl.Reactive):
             )
         await self.reload()
 
-    async def infer_schematic(self, transaction: sl.runtime.Transaction) -> None:
+    async def infer_schematic(self, transaction: Transaction) -> None:
         """Fill empty answers from the main schematic, retaining the revision reviewed."""
         self.hallway_report = None
         try:

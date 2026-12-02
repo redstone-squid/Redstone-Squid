@@ -15,6 +15,7 @@ import squid_ui as sl
 # a host would write it. Safe despite `__init__` importing this module: every use below is
 # either a deferred annotation or inside a function body, so nothing resolves at import.
 import squid_ui.ext.discord
+from squid_reactivity import transaction
 from squid_reactivity.diagnostics import (
     EventLedger,
 )
@@ -721,11 +722,11 @@ class OperationalInspector(sl.Component):
             try:
                 await self._devtools_runtime.close_session(session_id, confirmed=True)
             except Exception as error:
-                with sl.runtime.transaction():
+                with transaction():
                     self.notice = f"Close failed: {type(error).__name__}: {error}"
                 raise
             else:
-                with sl.runtime.transaction():
+                with transaction():
                     self.notice = sl.md(t"Session `{session_id}` closed.")
                     self.session_id = None
 
@@ -743,11 +744,11 @@ class OperationalInspector(sl.Component):
             try:
                 detail = await operation()
             except Exception as error:
-                with sl.runtime.transaction():
+                with transaction():
                     self.notice = f"{name} failed: {type(error).__name__}: {error}"
                 raise
             else:
-                with sl.runtime.transaction():
+                with transaction():
                     self.notice = detail
                     self.revision += 1
 
@@ -804,7 +805,7 @@ class OperationalInspector(sl.Component):
 
         async def purge() -> str:
             results = await self._devtools_runtime.purge_persistence(record_keys, confirmed=True)
-            with sl.runtime.transaction():
+            with transaction():
                 self.selected_records = ()
             await self.persistence_records.reload()
             return f"Persistence purge completed; deleted={sum(result.deleted for result in results)}."

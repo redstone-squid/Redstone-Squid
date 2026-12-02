@@ -33,6 +33,7 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import EmojiPreset, RoleWeight, VoteKind, VoteMenu, VoteOption
 from squid.core.voting.domain.models import VoteConfiguration
 from squid_i18n import Localization, resolve_text
+from squid_reactivity import ReactiveWriteError, transaction
 from squid_reactivity.transactions import readonly_transaction
 from squid_ui.ext.discord.testing import commit_render, delivered_to, http_error, interaction_harness, message_harness
 from squid_ui.testing import RecordingResponder, submit_event
@@ -222,7 +223,7 @@ def make_component_panel(
 
 async def test_a_saved_channel_is_kept_without_a_hand_written_invalidate() -> None:
     panel, _, _ = make_component_panel()
-    with sl.runtime.transaction():
+    with transaction():
         await panel.server.set_channel("Vote", 12)
     assert panel.server.channel_id("Vote") == 12
 
@@ -241,7 +242,7 @@ async def test_a_channel_saved_before_a_later_failure_is_not_left_applied() -> N
         message = "the rest of the action failed"
         raise RuntimeError(message)
 
-    with pytest.raises(RuntimeError, match="the rest of the action failed"), sl.runtime.transaction():
+    with pytest.raises(RuntimeError, match="the rest of the action failed"), transaction():
         await save_the_channel_then_fail()
 
     assert panel.server.channel_id("Vote") == 3
@@ -254,7 +255,7 @@ async def test_a_half_loaded_voting_page_is_not_left_applied() -> None:
     votes = cast(FakeSettingsService, panel.settings._settings).votes
     votes.role_weight_error = RuntimeError("database is down")
 
-    with pytest.raises(RuntimeError, match="database is down"), sl.runtime.transaction():
+    with pytest.raises(RuntimeError, match="database is down"), transaction():
         await panel.open_voting(VoteKind.GENERIC)
 
     assert panel.voting.kind is VoteKind.BUILD
@@ -264,7 +265,7 @@ async def test_a_half_loaded_voting_page_is_not_left_applied() -> None:
 async def test_a_read_only_action_cannot_change_a_channel() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
     await panel.open_server()
-    with pytest.raises(sl.runtime.ReactiveWriteError), readonly_transaction():
+    with pytest.raises(ReactiveWriteError), readonly_transaction():
         await panel.server.set_channel("Vote", 12)
     assert panel.server.channel_id("Vote") == 3
     assert settings.stored["Vote"] == 3
@@ -282,7 +283,7 @@ async def test_changing_language_relocalizes_the_live_root(monkeypatch: pytest.M
         ),
     )
 
-    with sl.runtime.transaction():
+    with transaction():
         await panel.server.set_locale("zh-CN", message_root=message_root)
     view = commit_render(message_root)
 
@@ -291,7 +292,7 @@ async def test_changing_language_relocalizes_the_live_root(monkeypatch: pytest.M
     assert "Paramètres du serveur" in text
     assert "Votes" in labels
 
-    with sl.runtime.transaction():
+    with transaction():
         assert await panel.edits.undo() is not None
 
     assert message_root.localization.locale == original_localization.locale
@@ -301,11 +302,11 @@ async def test_a_channel_change_can_be_undone() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
     await panel.open_server()
 
-    with sl.runtime.transaction():
+    with transaction():
         await panel.server.set_channel("Vote", 12)
     assert panel.server.channel_id("Vote") == 12
 
-    with sl.runtime.transaction():
+    with transaction():
         assert await panel.edits.undo() is not None
 
     assert panel.server.channel_id("Vote") == 3
@@ -317,11 +318,11 @@ async def test_a_saved_channel_change_can_be_redone() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
     await panel.open_server()
 
-    with sl.runtime.transaction():
+    with transaction():
         await panel.server.set_channel("Vote", None)
-    with sl.runtime.transaction():
+    with transaction():
         await panel.edits.undo()
-    with sl.runtime.transaction():
+    with transaction():
         assert await panel.edits.redo() is not None
 
     assert panel.server.channel_id("Vote") is None
@@ -337,11 +338,11 @@ async def test_a_failed_render_retains_the_committed_edit() -> None:
         message = "the rest of the action failed"
         raise RuntimeError(message)
 
-    with pytest.raises(RuntimeError, match="the rest of the action failed"), sl.runtime.transaction():
+    with pytest.raises(RuntimeError, match="the rest of the action failed"), transaction():
         await save_the_channel_then_fail()
 
     assert len(panel.edits.undoable) == 1
-    with sl.runtime.transaction():
+    with transaction():
         assert await panel.edits.undo() is not None
     assert panel.server.channel_id("Vote") == 3
 
@@ -350,7 +351,7 @@ async def test_settings_offer_no_undo_after_a_change() -> None:
     # A setting is reversed by changing it back, so the panel keeps its rows for the settings.
     panel, _, message_root = make_component_panel()
 
-    with sl.runtime.transaction():
+    with transaction():
         await panel.server.set_channel("Vote", 12)
     assert not {"Undo", "Redo"} & set(_button_labels(commit_render(message_root)))
 
@@ -358,12 +359,12 @@ async def test_settings_offer_no_undo_after_a_change() -> None:
 async def test_undo_is_refused_when_the_permission_was_revoked() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
     await panel.open_server()
-    with sl.runtime.transaction():
+    with transaction():
         await panel.server.set_channel("Vote", 12)
     writes = len(settings.channel_writes)
 
     panel.settings.grants = grants(*EVERYTHING, current=False)
-    with pytest.raises(AuthorizationError), sl.runtime.transaction():
+    with pytest.raises(AuthorizationError), transaction():
         await panel.edits.undo()
 
     assert len(settings.channel_writes) == writes
@@ -422,7 +423,7 @@ async def test_each_channel_picker_writes_its_own_setting() -> None:
         context={},
     )
 
-    with sl.runtime.transaction():
+    with transaction():
         await panel.server._channel_changed(selection, "Builds")
 
     assert panel.server.channel_id("Builds") == 12
@@ -436,14 +437,14 @@ def _button_labels(view: Any) -> list[str | None]:
 
 async def test_clearing_the_weight_form_removes_the_existing_role_weight() -> None:
     panel, _, _ = make_component_panel()
-    with sl.runtime.transaction():
+    with transaction():
         await panel.voting.set_weight(42, 1.5)
     assert panel.voting.weight_for(42) == 1.5
     parsed = await settings_view._VoteWeightForm().spec().evaluate({"multiplier": ""})
     assert parsed.errors == ()
     assert parsed.values["multiplier"] is None
 
-    with sl.runtime.transaction():
+    with transaction():
         await panel.voting._role_weight_submitted(submit_event(parsed.values), 42)
 
     assert panel.voting.weight_for(42) is None
@@ -457,7 +458,7 @@ async def test_a_reset_press_after_an_undelivered_arm_only_arms_again() -> None:
     votes = cast(FakeSettingsService, panel.settings._settings).votes
     weight = RoleWeight(GUILD_ID, VoteKind.BUILD, 101, 2)
     votes.role_weights = (weight,)
-    with sl.runtime.transaction():
+    with transaction():
         await panel.open_voting(VoteKind.BUILD)
     commit_render(message_root)
     reset = next(key for key in message_root.snapshot().handler_keys if key.endswith("reset"))
@@ -476,11 +477,11 @@ async def test_a_reset_press_after_an_undelivered_arm_only_arms_again() -> None:
 async def test_channel_history_refuses_to_overwrite_another_writer() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
     await panel.open_server()
-    with sl.runtime.transaction():
+    with transaction():
         await panel.server.set_channel("Vote", 12)
     settings.stored["Vote"] = 42
     settings.revision += 1
-    with pytest.raises(RevisionConflictError), sl.runtime.transaction():
+    with pytest.raises(RevisionConflictError), transaction():
         await panel.edits.undo()
     assert settings.stored["Vote"] == 42
 
@@ -488,15 +489,15 @@ async def test_channel_history_refuses_to_overwrite_another_writer() -> None:
 async def test_voting_reset_restores_weights_and_can_be_redone() -> None:
     panel, _, _ = make_component_panel()
     await panel.open_voting()
-    with sl.runtime.transaction():
+    with transaction():
         await panel.voting.set_weight(99, 2)
-    with sl.runtime.transaction():
+    with transaction():
         await panel.voting.reset_voting()
     assert panel.voting.weight_for(99) is None
-    with sl.runtime.transaction():
+    with transaction():
         assert await panel.edits.undo() is not None
     assert panel.voting.weight_for(99) == 2
-    with sl.runtime.transaction():
+    with transaction():
         assert await panel.edits.redo() is not None
     assert panel.voting.weight_for(99) is None
 
@@ -504,7 +505,7 @@ async def test_voting_reset_restores_weights_and_can_be_redone() -> None:
 @pytest.mark.parametrize(("locale", "expected"), [("en", "1.23457x"), ("de", "1,23457x")])
 async def test_role_multiplier_uses_reader_locale(locale: str, expected: str) -> None:
     panel, _, _ = make_component_panel()
-    with sl.runtime.transaction():
+    with transaction():
         await panel.voting.set_weight(42, 1.23456789)
     field = panel.voting._voting_fields()[1]
     localization = Localization(

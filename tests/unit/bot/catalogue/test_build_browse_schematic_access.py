@@ -18,6 +18,7 @@ from squid.core.schematics.application import SchematicPublication, SchematicSer
 from squid.core.schematics.domain import SchematicLicense, SchematicVisibility
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.suggestions.domain import Suggestion
+from squid_reactivity import transaction
 from squid_ui.testing import press_event, submit_event
 from tests.support.discord import make_layout_bot
 from tests.unit.schematics.fakes import make_analysis
@@ -145,7 +146,7 @@ async def test_schematic_actions_publish_their_results_inside_a_transaction(monk
         monkeypatch.setattr(detail._schematics, "explain_render_skip", AsyncMock(return_value=None))
         monkeypatch.setattr(detail._schematics, "convert", AsyncMock(return_value=(b"schematic", ())))
 
-        with sl.runtime.transaction():
+        with transaction():
             await detail._schematic_info(press_event())
             await detail._schematic_download(
                 replace(press_event(), context=SimpleNamespace(client=make_layout_bot(), user=SimpleNamespace(id=1)))
@@ -170,7 +171,7 @@ async def test_a_failed_schematic_action_discards_its_results(monkeypatch: pytes
             )
             raise RuntimeError("later failure")
 
-        with pytest.raises(RuntimeError, match="later failure"), sl.runtime.transaction():
+        with pytest.raises(RuntimeError, match="later failure"), transaction():
             await download_then_fail()
 
         assert detail._schematic_result is None
@@ -190,7 +191,7 @@ async def test_conversion_paths_keep_access_checks_and_separate_version_inputs(
         monkeypatch.setattr(detail._schematics, "convert", convert)
         event = submit_event({"format": SchematicFormat.LITEMATIC, "data_version": 3953})
         event = replace(event, context=SimpleNamespace(client=make_layout_bot(), user=SimpleNamespace(id=1)))
-        with sl.runtime.transaction():
+        with transaction():
             if numeric:
                 await detail._convert_maintenance(event)
             else:

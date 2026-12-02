@@ -9,6 +9,7 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 import squid_ui as sl
+from squid_reactivity import CellAddress
 from squid_reactivity.diagnostics import (
     CausalEventSnapshot,
     ContinuationFailureSnapshot,
@@ -17,6 +18,7 @@ from squid_reactivity.diagnostics import (
     TransactionResultSnapshot,
     TransactionValidationSnapshot,
 )
+from squid_reactivity.inspection import inspect_cells, inspect_computed
 from squid_reactivity.topics import TopicBusStats
 from squid_ui.ext.discord.access import AccessPolicy, Check, Everyone, Owner, Users
 from squid_ui.ext.discord.devtools.runtime import OperationalSnapshot, SessionInspection
@@ -254,9 +256,7 @@ def component_state(message_root: MessageRoot) -> dict[str, object]:
     for path, component in message_root.runtime.components.items():
         try:
             states[path] = {
-                name: getattr(component, name)
-                for name, cell in sl.runtime.inspect_cells(component).items()
-                if not cell.opaque
+                name: getattr(component, name) for name, cell in inspect_cells(component).items() if not cell.opaque
             }
         except Exception as error:
             states[path] = f"<unreadable: {type(error).__name__}: {error}>"
@@ -275,27 +275,27 @@ def reactivity(message_root: MessageRoot) -> list[str]:
     namespaces = {
         id(address.owner): address.owner
         for address in message_root.observed
-        if isinstance(address, sl.runtime.CellAddress)
+        if isinstance(address, CellAddress)
         and isinstance(address.owner, sl.Reactive)
         and id(address.owner) not in component_ids
     }
     labels: dict[int, str] = {}
     for path, component in components.items():
-        for name, cell in sl.runtime.inspect_cells(component).items():
+        for name, cell in inspect_cells(component).items():
             labels[cell.identity] = f"{path}.{name}"
-        for name, node in sl.runtime.inspect_computed(component).items():
+        for name, node in inspect_computed(component).items():
             labels[node.identity] = f"{path}.{name}"
     for namespace in namespaces.values():
-        for name, cell in sl.runtime.inspect_cells(namespace).items():
+        for name, cell in inspect_cells(namespace).items():
             labels[cell.identity] = f"{namespace!r}.{name}"
 
     lines: list[str] = []
     for path, component in components.items():
         lines.append(path)
-        for name, cell in sl.runtime.inspect_cells(component).items():
+        for name, cell in inspect_cells(component).items():
             marks = " ".join(mark for mark, on in (("opaque", cell.opaque), ("default", not cell.assigned)) if on)
             lines.append(f"  {name} v{cell.version}{f'  [{marks}]' if marks else ''}")
-        for name, node in sl.runtime.inspect_computed(component).items():
+        for name, node in inspect_computed(component).items():
             if not node.evaluated:
                 lines.append(f"  {name} (never evaluated)")
                 continue
@@ -303,7 +303,7 @@ def reactivity(message_root: MessageRoot) -> list[str]:
             lines.append(f"  {name} v{node.version} <- {read}")
     for namespace in namespaces.values():
         lines.append(f"{namespace!r} (model)")
-        for name, cell in sl.runtime.inspect_cells(namespace).items():
+        for name, cell in inspect_cells(namespace).items():
             marks = " ".join(mark for mark, on in (("opaque", cell.opaque), ("default", not cell.assigned)) if on)
             lines.append(f"  {name} v{cell.version}{f'  [{marks}]' if marks else ''}")
     return lines

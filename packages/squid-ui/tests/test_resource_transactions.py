@@ -9,6 +9,7 @@ from typing import override
 import pytest
 
 import squid_ui as sl
+from squid_reactivity import LocalTopicBus, transaction, watch
 
 
 class Panel(sl.Component):
@@ -31,7 +32,7 @@ async def loaded() -> Panel:
 async def test_a_rolled_back_action_does_not_keep_its_replacement() -> None:
     panel = await loaded()
 
-    with pytest.raises(RuntimeError), sl.runtime.transaction():
+    with pytest.raises(RuntimeError), transaction():
         panel.value.replace("edited")
         message = "handler failed"
         raise RuntimeError(message)
@@ -42,7 +43,7 @@ async def test_a_rolled_back_action_does_not_keep_its_replacement() -> None:
 async def test_an_action_reads_back_the_value_it_replaced() -> None:
     panel = await loaded()
 
-    with sl.runtime.transaction():
+    with transaction():
         panel.value.replace("edited")
         assert panel.value.value == "edited"
 
@@ -54,7 +55,7 @@ async def test_a_replacement_is_invisible_until_the_action_commits() -> None:
     panel = await loaded()
     seen: list[str] = []
 
-    with sl.runtime.transaction():
+    with transaction():
         panel.value.replace("edited")
         seen.append(_outside(panel))
 
@@ -76,7 +77,7 @@ def _outside(panel: Panel) -> str:
 async def test_the_last_replacement_in_an_action_is_the_one_that_lands() -> None:
     panel = await loaded()
 
-    with sl.runtime.transaction():
+    with transaction():
         panel.value.replace("first")
         panel.value.replace("second")
 
@@ -93,13 +94,13 @@ async def test_replacing_outside_an_action_still_lands_immediately() -> None:
 
 async def test_a_replacement_rebaselines_its_sources_only_when_it_commits() -> None:
     """Rollback must leave the resource watching what it watched before."""
-    bus = sl.runtime.LocalTopicBus()
+    bus = LocalTopicBus()
     topic = bus.topic("thing", "1")
 
     class Watching(sl.Component):
         @sl.resource
         async def value(self) -> str:
-            sl.runtime.watch(topic)
+            watch(topic)
             return "loaded"
 
         @override
@@ -109,7 +110,7 @@ async def test_a_replacement_rebaselines_its_sources_only_when_it_commits() -> N
     panel = Watching()
     await panel.value.reload()
 
-    with pytest.raises(RuntimeError), sl.runtime.transaction():
+    with pytest.raises(RuntimeError), transaction():
         panel.value.replace("edited")
         message = "handler failed"
         raise RuntimeError(message)
@@ -140,7 +141,7 @@ async def test_a_replacement_settles_sources_before_the_commit_becomes_irreversi
     panel = DerivedSource()
     await panel.value.reload()
 
-    with pytest.raises(RuntimeError, match="boom"), sl.runtime.transaction():
+    with pytest.raises(RuntimeError, match="boom"), transaction():
         panel.x = 1
         panel.value.replace("authoritative")
 
@@ -170,7 +171,7 @@ async def test_a_replacement_survives_the_action_that_wrote_its_sources() -> Non
     await panel.value.reload()
     assert panel.value.value == "loaded-0"
 
-    with sl.runtime.transaction():
+    with transaction():
         panel.x = 1
         panel.value.replace("authoritative")
 

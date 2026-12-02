@@ -8,6 +8,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.showcase.inspector import InspectablePanel
 from squid.bot.showcase.workbench import history_outcome
 from squid.bot.ui import tr
+from squid_reactivity import Transaction, TransactionCommit, transaction
 from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -142,13 +143,13 @@ class ReviewerPanel(InspectablePanel):
             "Each seat owns a separate shared cell. Undo records that seat, not the room totals."
         )
 
-    def record_activity(self, transaction: sl.runtime.Transaction, line: str) -> None:
+    def record_activity(self, action_transaction: Transaction, line: str) -> None:
         # Activity is an audit of actions, not part of a reviewer's undoable contribution.
-        def committed(commit: sl.runtime.TransactionCommit) -> None:
-            with sl.runtime.transaction("Log review activity", caused_by=commit.context):
+        def committed(commit: TransactionCommit) -> None:
+            with transaction("Log review activity", caused_by=commit.context):
                 self.room.log(line)
 
-        transaction.after_commit(committed)
+        action_transaction.after_commit(committed)
 
     async def _approve(self, event: sl.PressEvent[sd.Request]) -> None:
         if self.room.closed:

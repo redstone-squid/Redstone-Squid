@@ -1,7 +1,7 @@
 """Review histories must never undo another seat's contribution."""
 
-import squid_ui as sl
 from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom, ReviewSummary
+from squid_reactivity import LocalTopicBus
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, Owner
 from squid_ui.ext.discord.testing import (
     assert_within_limits,
@@ -13,7 +13,7 @@ from squid_ui.ext.discord.testing import (
 
 
 def room_panels() -> tuple[ReviewRoom, MessageRoot, MessageRoot, MessageRoot, MessageRootScheduler]:
-    bus = sl.runtime.LocalTopicBus()
+    bus = LocalTopicBus()
     scheduler = MessageRootScheduler(bus)
     room = ReviewRoom()
     room.seats = tuple(Reviewer(7, name) for name in ("Alice", "Bob"))

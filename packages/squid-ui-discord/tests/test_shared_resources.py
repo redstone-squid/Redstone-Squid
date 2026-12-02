@@ -10,7 +10,7 @@ from typing import override
 import pytest
 
 import squid_ui as sl
-from squid_reactivity import CellAddress
+from squid_reactivity import CellAddress, LocalTopicBus, transaction
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -66,14 +66,14 @@ async def mounted(catalog: Catalog, scheduler: MessageRootScheduler, message: ob
 
 
 @pytest.fixture
-def bus() -> sl.runtime.LocalTopicBus:
-    return sl.runtime.LocalTopicBus()
+def bus() -> LocalTopicBus:
+    return LocalTopicBus()
 
 
 # --- Computed on a namespace ----------------------------------------------------------
 
 
-def test_a_namespace_computed_derives_from_its_own_cells(bus: sl.runtime.LocalTopicBus) -> None:
+def test_a_namespace_computed_derives_from_its_own_cells(bus: LocalTopicBus) -> None:
     prefs = Prefs()
     assert prefs.full == "Ada Lovelace"
 
@@ -82,7 +82,7 @@ def test_a_namespace_computed_derives_from_its_own_cells(bus: sl.runtime.LocalTo
     assert prefs.full == "Grace Lovelace"
 
 
-def test_two_namespaces_compute_independently(bus: sl.runtime.LocalTopicBus) -> None:
+def test_two_namespaces_compute_independently(bus: LocalTopicBus) -> None:
     """The computed is per-instance, like the cells it reads: the handle is the state."""
     one, two = Prefs(), Prefs()
 
@@ -92,7 +92,7 @@ def test_two_namespaces_compute_independently(bus: sl.runtime.LocalTopicBus) -> 
 
 
 async def test_a_message_root_reading_a_namespace_computed_follows_the_cells_behind_it(
-    bus: sl.runtime.LocalTopicBus,
+    bus: LocalTopicBus,
 ) -> None:
     """A computed carries no address: what moves is the cells, so those are what to follow."""
     scheduler = MessageRootScheduler(bus)
@@ -109,7 +109,7 @@ async def test_a_message_root_reading_a_namespace_computed_follows_the_cells_beh
 
     assert set(message_root.followed) == {CellAddress(prefs, "first"), CellAddress(prefs, "last")}
 
-    with sl.runtime.transaction():
+    with transaction():
         prefs.first = "Grace"
     await sd.drain(scheduler)
     await message_root.refresh()
@@ -121,7 +121,7 @@ async def test_a_message_root_reading_a_namespace_computed_follows_the_cells_beh
 
 
 async def test_one_namespace_resource_loads_once_for_every_message_root_holding_it(
-    bus: sl.runtime.LocalTopicBus,
+    bus: LocalTopicBus,
 ) -> None:
     scheduler = MessageRootScheduler(bus)
     catalog = Catalog()
@@ -132,7 +132,7 @@ async def test_one_namespace_resource_loads_once_for_every_message_root_holding_
     assert len(message_roots) == 2
 
 
-async def test_a_namespace_resource_is_followed_by_its_own_address(bus: sl.runtime.LocalTopicBus) -> None:
+async def test_a_namespace_resource_is_followed_by_its_own_address(bus: LocalTopicBus) -> None:
     scheduler = MessageRootScheduler(bus)
     catalog = Catalog()
     message_root = MessageRoot(Reader(catalog), access=Everyone(), scheduler=scheduler, timeout=None)
@@ -145,7 +145,7 @@ async def test_a_namespace_resource_is_followed_by_its_own_address(bus: sl.runti
     assert followed == {CellAddress(catalog, "entries"), CellAddress(catalog, "key")}
 
 
-async def test_an_out_of_band_reload_redraws_every_root(bus: sl.runtime.LocalTopicBus) -> None:
+async def test_an_out_of_band_reload_redraws_every_root(bus: LocalTopicBus) -> None:
     scheduler = MessageRootScheduler(bus)
     catalog = Catalog()
     messages = [message_harness(message_id=1), message_harness(message_id=2)]
@@ -158,13 +158,13 @@ async def test_an_out_of_band_reload_redraws_every_root(bus: sl.runtime.LocalTop
     assert all(message_root.followed for message_root in message_roots)
 
 
-async def test_a_write_to_a_cell_the_loader_read_reloads_once_for_everyone(bus: sl.runtime.LocalTopicBus) -> None:
+async def test_a_write_to_a_cell_the_loader_read_reloads_once_for_everyone(bus: LocalTopicBus) -> None:
     scheduler = MessageRootScheduler(bus)
     catalog = Catalog()
     messages = [message_harness(message_id=1), message_harness(message_id=2)]
     message_roots = [await mounted(catalog, scheduler, message) for message in messages]
 
-    with sl.runtime.transaction():
+    with transaction():
         catalog.key = "k2"
     await sd.drain(scheduler)
     await sd.drain(scheduler)
@@ -174,13 +174,13 @@ async def test_a_write_to_a_cell_the_loader_read_reloads_once_for_everyone(bus: 
     assert [sd.payload_texts(message.edit.await_args.kwargs["view"]) for message in messages] == [["k2#2"], ["k2#2"]]
 
 
-async def test_a_replace_publishes_when_its_action_commits(bus: sl.runtime.LocalTopicBus) -> None:
+async def test_a_replace_publishes_when_its_action_commits(bus: LocalTopicBus) -> None:
     scheduler = MessageRootScheduler(bus)
     catalog = Catalog()
     message = message_harness()
     message_root = await mounted(catalog, scheduler, message)
 
-    with sl.runtime.transaction():
+    with transaction():
         catalog.entries.replace("installed")
     await sd.drain(scheduler)
 
@@ -188,7 +188,7 @@ async def test_a_replace_publishes_when_its_action_commits(bus: sl.runtime.Local
     assert message_root.followed
 
 
-async def test_a_rolled_back_replace_publishes_nothing(bus: sl.runtime.LocalTopicBus) -> None:
+async def test_a_rolled_back_replace_publishes_nothing(bus: LocalTopicBus) -> None:
     """A rolled-back replacement must not wake other message roots through the topic bus."""
     scheduler = MessageRootScheduler(bus)
     catalog = Catalog()
@@ -196,7 +196,7 @@ async def test_a_rolled_back_replace_publishes_nothing(bus: sl.runtime.LocalTopi
     message_root = await mounted(catalog, scheduler, message)
     edits = message.edit.await_count
 
-    with pytest.raises(RuntimeError), sl.runtime.transaction():
+    with pytest.raises(RuntimeError), transaction():
         catalog.entries.replace("installed")
         failure = "handler failed"
         raise RuntimeError(failure)
@@ -207,7 +207,7 @@ async def test_a_rolled_back_replace_publishes_nothing(bus: sl.runtime.LocalTopi
     assert message_root.followed
 
 
-def test_two_namespaces_hold_separate_resources(bus: sl.runtime.LocalTopicBus) -> None:
+def test_two_namespaces_hold_separate_resources(bus: LocalTopicBus) -> None:
     one, two = Catalog(), Catalog()
 
     assert one.entries is not two.entries

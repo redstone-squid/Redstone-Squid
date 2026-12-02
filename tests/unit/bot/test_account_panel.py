@@ -42,6 +42,7 @@ from squid.core.notifications.application import Inbox, NotificationEditorSnapsh
 from squid.core.pagination import Page
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import ACCOUNT_IDENTITY_REFRESH, ACCOUNT_IDENTITY_REFRESH_ANY
+from squid_reactivity import transaction
 from squid_ui.content.text import NEUTRAL, resolve_text, source_text
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
 from squid_ui.interactions import Visibility
@@ -776,7 +777,7 @@ async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> 
     source = notice_source()
 
     assert component.on_change is not None
-    with sl.runtime.transaction():
+    with transaction():
         await component.on_change(sp.TransitionEvent(cast(Any, source), "save", staged, committed))
 
     assert stored(panel).profiles[ACCOUNT_ID].display_name == "Builder"
@@ -947,7 +948,7 @@ async def test_embedded_overview_opens_profile_editor_directly(mocker: MockerFix
 async def test_identity_visibility_needs_a_selected_identity() -> None:
     # Without a selection the toggle would have no real state to show; Unlink stays, greyed out.
     panel, _, _, _ = _linked_panel()
-    with sl.runtime.transaction():
+    with transaction():
         panel.selected_id = None
 
     tree = render_tree(panel)

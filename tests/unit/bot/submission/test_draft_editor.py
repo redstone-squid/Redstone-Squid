@@ -82,12 +82,11 @@ from squid.core.tags.application import TagService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.runtime import BotServices
-from squid_reactivity import LocalTopicBus
+from squid_reactivity import LocalTopicBus, transaction
 from squid_ui.content.text import source_text
 from squid_ui.ext.discord.modal import build_form_modal
 from squid_ui.ext.discord.testing import commit_render, payload_problems, stage
 from squid_ui.interactions.forms import FormValueError
-from squid_ui.runtime import transaction
 from squid_ui.testing import find, find_all, labels, texts
 from tests.support.draft_edits import DraftEditRecorder
 from tests.support.edits import bound_revisions
@@ -308,7 +307,7 @@ async def test_staff_authority_survives_open_refresh_save_and_submit(
     with pytest.raises(DraftAccessDeniedError):
         await ws.reload()
     revision = drafts.current.snapshot.revision
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await ws.save_values(tx, {"description": "No longer authorized"})
     assert drafts.current.snapshot.revision == revision
 

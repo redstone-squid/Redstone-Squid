@@ -6,11 +6,10 @@ import anyio
 import discord
 import pytest
 
-import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.showcase.workbench import BuildForm, BuildInput, BuildPreview, BuildSample, Workbench
 from squid_i18n import source_text
-from squid_reactivity import transaction
+from squid_reactivity import LocalTopicBus, transaction
 from squid_replication import LoroBackend, Replica
 from squid_ui.ext.discord import MessageRoot, MessageRootScheduler, Owner
 from squid_ui.ext.discord.testing import (
@@ -24,7 +23,7 @@ from squid_ui.selectors import select
 
 
 def workbench() -> tuple[BuildInput, Workbench, MessageRoot, MessageRoot, MessageRootScheduler]:
-    bus = sl.runtime.LocalTopicBus()
+    bus = LocalTopicBus()
     scheduler = MessageRootScheduler(bus)
     draft = BuildInput()
     editor = Workbench(draft)

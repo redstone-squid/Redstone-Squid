@@ -6,7 +6,6 @@ from typing import override
 
 import pytest
 
-import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.utils.permissions import Grants
@@ -23,6 +22,7 @@ from squid.core.records.application import (
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.suggestions.domain import Suggestion
+from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness
 from squid_ui.testing import RecordingResponder, labels, press, press_event, submit, submit_event
 from tests.support.catalogue import catalogue_name
@@ -196,7 +196,7 @@ async def test_failed_diagnostic_refresh_rolls_back_the_visible_browsers() -> No
         await screen.on_load()
         raise RuntimeError("later failure")
 
-    with pytest.raises(RuntimeError, match="later failure"), sl.runtime.transaction():
+    with pytest.raises(RuntimeError, match="later failure"), transaction():
         await refresh_then_fail()
 
     assert (screen._gaps, screen._titles, screen._tabs) == original

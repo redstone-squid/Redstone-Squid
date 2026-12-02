@@ -6,10 +6,10 @@ from typing import override
 
 import pytest
 
+from squid_reactivity import ReactiveCycleError, untracked
 from squid_ui import Component, computed, state
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import DiscordTarget
-from squid_ui.runtime import ReactiveCycleError, untracked
 
 
 class Counter(Component[DiscordTarget]):

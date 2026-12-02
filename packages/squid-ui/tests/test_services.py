@@ -9,6 +9,7 @@ import anyio
 import pytest
 from anyio.abc import TaskGroup, TaskStatus
 
+from squid_reactivity import LocalTopicBus, TopicName, transaction
 from squid_reactivity.operations import ProgressReporter, operation
 from squid_reactivity.resources import resource
 from squid_ui import Component, DocumentLike, Reactive, state
@@ -17,11 +18,9 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.runtime import (
     ComponentRuntime,
     ContextKey,
-    LocalTopicBus,
     ManagedService,
     ServiceOwner,
     ServiceRunStatus,
-    TopicName,
     UIExecutionHost,
 )
 
@@ -1102,8 +1101,6 @@ async def test_owned_subscription_stops_updating_retained_shared_state() -> None
 
 async def test_service_run_uses_host_context_not_activating_transaction() -> None:
     from contextvars import ContextVar
-
-    from squid_ui.runtime import transaction
 
     context = ContextVar("service_test_context", default="unconfigured")
     bus = LocalTopicBus()

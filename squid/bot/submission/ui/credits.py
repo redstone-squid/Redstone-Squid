@@ -14,6 +14,7 @@ from squid.bot.ui import tr
 from squid.core.actors import ActingContext
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, read_credits
 from squid.core.suggestions.domain import SuggestionRequest
+from squid_reactivity import Transaction
 from squid_ui.ext.discord.form_fields import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -197,7 +198,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
         await self._save(event.transaction, (*credits, credit), self.match_revision)
         self.matches = ()
 
-    async def _save(self, transaction: sl.runtime.Transaction, credits: tuple[Credit, ...], revision: int) -> None:
+    async def _save(self, transaction: Transaction, credits: tuple[Credit, ...], revision: int) -> None:
         await self.workspace.save_values(
             transaction, {self.field_id: [credit.to_json() for credit in credits]}, base_revision=revision
         )

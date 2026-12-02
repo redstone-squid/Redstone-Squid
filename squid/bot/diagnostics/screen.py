@@ -21,6 +21,7 @@ from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
 from squid.core.pagination import Page
 from squid_i18n import md_tr
+from squid_reactivity.resources import Resource
 from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -84,7 +85,7 @@ class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
         self.monitor = self.own(ErrorReportRefresh(self._check))
 
     @property
-    def changed(self) -> sl.runtime.Resource[bool]:
+    def changed(self) -> Resource[bool]:
         return self.monitor.changes
 
     async def _check(self) -> bool:

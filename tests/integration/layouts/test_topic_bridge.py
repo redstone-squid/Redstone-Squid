@@ -10,8 +10,8 @@ import pytest
 from testcontainers.postgres import PostgresContainer
 
 from squid.core.posts.topics import resource_topic
+from squid_reactivity import LocalTopicBus, TopicName
 from squid_storage import PostgresTopicBridge
-from squid_ui.runtime import LocalTopicBus, TopicName
 
 
 async def _announce(event: anyio.Event) -> None:

@@ -44,9 +44,9 @@ from squid.core.permissions.domain import CATALOGUE, Decision, PermissionCheck, 
 from squid.core.permissions.domain.catalogue import PERM_GRANT_GLOBAL, PERM_GRANT_GUILD, PERM_SUBJECT_INSPECT
 from squid.core.permissions.domain.models import RolePermissionSubject
 from squid.core.permissions.models import PermissionAuditEntry, PermissionRole, PermissionRoleAssignment
+from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness, stage
 from squid_ui.interactions import Actor as UIActor
-from squid_ui.runtime import transaction
 from squid_ui.testing import RecordingResponder, choice_event, submit_event
 from tests.support.discord import make_layout_bot
 from tests.support.edits import bound_revisions

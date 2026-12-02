@@ -17,7 +17,7 @@ from squid.core.submissions.application.schematic_inference import (
 from squid.core.submissions.application.schematics import DraftSchematicService
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
-from squid_ui.runtime import transaction
+from squid_reactivity import transaction
 from squid_ui.testing import labels
 from tests.unit.bot.submission.test_draft_editor import Intake, open_editor, setup
 

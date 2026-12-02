@@ -52,7 +52,7 @@ from squid.core.search.domain.query import TextExpression
 from squid.core.suggestions.application import Candidate, SuggestionRegistry, SuggestionService
 from squid.core.suggestions.application import SuggestionSource as RegisteredSource
 from squid_i18n import Text
-from squid_reactivity import LocalTopicBus
+from squid_reactivity import LocalTopicBus, transaction
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import StagedUI, stage
 from squid_ui.planning.composition import CertificateScope
@@ -180,7 +180,7 @@ async def test_a_failed_back_action_keeps_the_selected_build() -> None:
         await screen._back(press_event())
         raise RuntimeError("later failure")
 
-    with pytest.raises(RuntimeError, match="later failure"), sl.runtime.transaction():
+    with pytest.raises(RuntimeError, match="later failure"), transaction():
         await back_then_fail()
 
     assert screen._selected is selected
@@ -191,7 +191,7 @@ async def test_find_build_actions_can_select_inside_a_transaction(search: bool) 
     screen = _screen(initial_id=None)
     await screen.on_load()
 
-    with sl.runtime.transaction():
+    with transaction():
         if search:
             await screen._run_search(CatalogueQuery.from_text(screen._search_parser, "door"), "")
         else:
@@ -346,7 +346,7 @@ async def test_a_failed_review_request_does_not_leave_a_confirmation() -> None:
         await detail._request_approve(1, press_event())
         raise RuntimeError("later failure")
 
-    with pytest.raises(RuntimeError, match="later failure"), sl.runtime.transaction():
+    with pytest.raises(RuntimeError, match="later failure"), transaction():
         await request_then_fail()
 
     assert detail._decision is None

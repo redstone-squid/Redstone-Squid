@@ -6,17 +6,17 @@ import discord
 import pytest
 from discord.ext import commands
 
-import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.showcase.catalogue import CataloguePreview
 from squid.bot.showcase.cog import LayoutShowcaseCog
+from squid_reactivity import LocalTopicBus
 from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness, MessageHarness
 from tests.support.discord import make_layout_bot
 
 
 @pytest.mark.parametrize(("command", "count"), [("workbench", 2), ("review", 3), ("catalogue", 1)])
 async def test_commands_deliver_live_panels(command: str, count: int) -> None:
-    bot = make_layout_bot(topic_bus=sl.runtime.LocalTopicBus())
+    bot = make_layout_bot(topic_bus=LocalTopicBus())
     cog = LayoutShowcaseCog(cast(Any, bot))
     harness = ContextHarness(message=MessageHarness(message_id=1), bot=bot, user_id=7)
     ctx = cast(commands.Context[Any], harness.source)
@@ -61,7 +61,7 @@ async def test_catalogue_preview_tabs_fit_discord() -> None:
 
 
 async def test_live_join_is_idempotent_and_host_close_finishes_children() -> None:
-    bot = make_layout_bot(topic_bus=sl.runtime.LocalTopicBus())
+    bot = make_layout_bot(topic_bus=LocalTopicBus())
     cog = LayoutShowcaseCog(cast(Any, bot))
     ctx = cast(commands.Context[Any], ContextHarness(bot=bot, user_id=7).source)
     entry = next(entry for entry in cog.__cog_commands__ if entry.name == "review")

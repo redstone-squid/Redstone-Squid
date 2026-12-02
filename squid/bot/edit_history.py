@@ -7,7 +7,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.ui import tr
-from squid_reactivity import ReactiveConflictError
+from squid_reactivity import ReactiveConflictError, Transaction
 from squid_reactivity.transactions import ConflictDetail
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.runtime import ReversibleOperation
@@ -35,7 +35,7 @@ class _LocalEdit[ValueT]:
 
 def _record_local_edit[ValueT](
     stack: sl.runtime.History,
-    transaction: sl.runtime.Transaction,
+    transaction: Transaction,
     label: sl.TextLike,
     before: ValueT,
     after: ValueT,

@@ -5,7 +5,9 @@ from types import ModuleType
 
 import pytest
 
+import squid_reactivity
 import squid_ui as sl
+from squid_reactivity.resources import resource
 from squid_ui import testing
 
 # Public namespace policy: docs/plans/completed/squid-layouts-redesign/58-public-api-narrowing.md.
@@ -62,6 +64,15 @@ def test_promoted_value_modules_do_not_shadow_their_factories() -> None:
     import_module("squid_ui.factories.collections")
 
     assert callable(sl.grid) and callable(sl.roster) and callable(sl.tally)
+
+
+def test_reactivity_shortcuts_are_for_component_authoring() -> None:
+    assert sl.state is squid_reactivity.state
+    assert sl.computed is squid_reactivity.computed
+    assert sl.resource is resource
+    assert not hasattr(sl.runtime, "transaction")
+    assert not hasattr(sl.runtime, "Topic")
+    assert not hasattr(sl.runtime, "ReactiveWriteError")
 
 
 def test_engine_imports_without_transport_or_store_dependencies() -> None:

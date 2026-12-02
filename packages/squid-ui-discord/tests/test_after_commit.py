@@ -11,7 +11,7 @@ from typing import override
 import anyio
 import pytest
 
-from squid_reactivity import current_transaction
+from squid_reactivity import current_transaction, transaction
 from squid_reactivity.diagnostics import (
     EventLedger,
     OperationEventSnapshot,
@@ -24,14 +24,7 @@ from squid_ui.ext.discord.primitives import Button, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
 from squid_ui.interactions import ActionMiddleware, ActionMode, ActionProceed, ActionRequest
-from squid_ui.runtime import (
-    ActionDiscardedError,
-    Discarded,
-    PostCommitOperation,
-    UIExecutionHost,
-    history,
-    transaction,
-)
+from squid_ui.runtime import ActionDiscardedError, Discarded, PostCommitOperation, UIExecutionHost, history
 
 
 class Panel(Component[ComponentsV2Target]):

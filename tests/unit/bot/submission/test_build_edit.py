@@ -31,6 +31,7 @@ from squid.core.suggestions.application import SuggestionRegistry, SuggestionSer
 from squid.core.suggestions.infrastructure.providers import StaticProvider
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
+from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import InteractionHarness, assert_within_limits, commit_render, payload_texts, stage
 from squid_ui.testing import press_event, texts
 from tests.support.build_edit_runner import BuildEditRecorder, build_edit_actor, edit_workspace
@@ -73,7 +74,7 @@ async def test_every_category_renders_its_form_sections_within_discord_limits(bu
 async def test_editor_renders_both_histories_when_saved_refresh_fails() -> None:
     screen = editor(_door(version_spec="1.20"))
     cast(AsyncMock, screen.builds.get).side_effect = RuntimeError("reload failed")
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await screen.workspace.save_values(tx, {"version_compatibility": "1.21"})
     async with stage(screen, owner=object()) as ui:
         await ui.press("review")
@@ -90,9 +91,9 @@ async def test_changes_stay_staged_and_undo_steps_back_through_them() -> None:
     workspace = editor(build).workspace
     assert workspace.answers["version_compatibility"] == "1.20"
 
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await workspace.save_values(tx, {"version_compatibility": "1.21"})
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await workspace.save_values(tx, {"credits": [credit.to_json() for credit in name_credits(["Alice", "Bob"])]})
 
     assert workspace.patch().attributes() == {"version_spec": "1.21", "credits": name_credits(["Alice", "Bob"])}
@@ -239,7 +240,7 @@ def test_editor_visibility_follows_staged_answers_and_rollback() -> None:
     before = workspace.sections
 
     def stage_and_abort() -> None:
-        with sl.runtime.transaction():
+        with transaction():
             assert workspace.prefill({"version_compatibility": "1.21"}) is None
             assert "display_name" in {field.id for field in workspace.fields}
             assert "display_name" in {field.id for section in workspace.sections for field in section.fields}
@@ -251,7 +252,7 @@ def test_editor_visibility_follows_staged_answers_and_rollback() -> None:
     assert workspace.sections is before
     assert "display_name" not in {field.id for field in workspace.fields}
 
-    with sl.runtime.transaction():
+    with transaction():
         assert workspace.prefill({"version_compatibility": "1.21"}) is None
     assert "display_name" in {field.id for field in workspace.fields}
     assert "display_name" in {field.id for section in workspace.sections for field in section.fields}
@@ -271,7 +272,7 @@ async def test_basic_expandable_size_stages_a_range_alongside_the_measured_size(
         {"axis": "width", "minimum": "3", "maximum_kind": "finite", "maximum": "15", "step": "1"}
     )
     assert not parsed.errors
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, transaction=tx))
     size = ExpandableSize(axis="width", minimum=3, maximum_kind="finite", maximum=15)
     assert workspace.patch().attributes() == {"door_expansion": size.to_expansion()}
@@ -298,7 +299,7 @@ async def test_section_modal_allows_an_unchanged_invalid_timing() -> None:
 
     parsed = await form.evaluate({"opening_time": "-1s", "closing_time": "2s"})
     assert not parsed.errors
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, attempted=parsed.attempted, transaction=tx))
     assert workspace.patch().attributes() == {"normal_closing_time": 40}
 
@@ -307,7 +308,7 @@ async def test_section_modal_allows_an_unchanged_invalid_timing() -> None:
     save = event.present_form.call_args.kwargs["on_submit"]
     parsed = await form.evaluate({"opening_time": "-2s", "closing_time": "2s"})
     assert not parsed.errors
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, attempted=parsed.attempted, transaction=tx))
     assert workspace.patch().attributes() == {"normal_closing_time": 40}
     assert "Too small" in sl.text.source_text(workspace.notice)
@@ -316,7 +317,7 @@ async def test_section_modal_allows_an_unchanged_invalid_timing() -> None:
 async def test_an_invalid_value_stages_nothing_and_says_why() -> None:
     workspace = editor(_door()).workspace
 
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await workspace.save_values(tx, {"display_name": "x" * 500})
 
     assert workspace.patch().attributes() == {}
@@ -358,11 +359,11 @@ async def test_names_outside_the_catalogue_are_listed_and_can_only_be_removed() 
 
     assert "Not in the catalogue: Hand-wired" in rendered(screen)
     # Kept names are written back, so an unrelated save never drops them.
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await workspace.save_values(tx, {"display_name": "Door"})
     assert workspace.patch().miscellaneous_restrictions is UNSET
 
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         workspace.remove_unresolved(tx, {"Hand-wired"})
 
     assert workspace.unresolved == UnresolvedTags()
@@ -381,7 +382,7 @@ async def test_a_showcase_only_editor_offers_just_the_tags() -> None:
     text = rendered(screen)
     assert "Edit tags" in text
     assert "Hand-wired" not in text
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await workspace.save_values(tx, {"showcase_tags": [{"key": "compact"}]})
     assert workspace.patch().attributes() == {"showcase_tags": [ShowcaseTag("compact")]}
 
@@ -403,7 +404,7 @@ async def test_picking_showcase_tags_keeps_the_values_of_tags_that_stay() -> Non
     child = SectionEditorScreen(screen.workspace, section.id)
     assert "speed: 1.5" in _payload(child)
 
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         event = Mock(spec=sd.SelectionEvent, transaction=tx, values=("compact",))
         await child._select_value("showcase_tags", event, visible=("compact",))
 
@@ -442,12 +443,12 @@ async def test_edition_change_keeps_conflicting_tags_available_for_removal() -> 
     child = _showcase_editor(screen, (java, bedrock))
     field = next(field for field in workspace.fields if field.id == "showcase_tags")
     assert child._matching_options(field) == (java,)
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await workspace.save_values(tx, {"showcase_tags": [{"key": "java"}]})
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await workspace.save_values(tx, {"version_compatibility": "Bedrock"})
     assert child._matching_options(field, ["java"]) == (java, bedrock)
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await child._select_value("showcase_tags", Mock(transaction=tx, values=()), visible=("java", "bedrock"))
     assert workspace.answers["showcase_tags"] == []
     assert child._matching_options(field) == (bedrock,)
@@ -458,7 +459,7 @@ async def test_a_showcase_only_editor_sets_tag_values_checks_them_and_undoes_the
     await screen.projection.reload()
     workspace = screen.workspace
     child = _showcase_editor(screen, _VALUED_TAGS)
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         event = Mock(spec=sd.SelectionEvent, transaction=tx, values=("compact", "speed"))
         await child._select_value("showcase_tags", event, visible=("compact", "speed", "lit"))
     assert "Speed: ⚠️ *Needs a value*" in _payload(child)
@@ -472,7 +473,7 @@ async def test_a_showcase_only_editor_sets_tag_values_checks_them_and_undoes_the
     rejected = await spec.evaluate({"value": "fast"})
     assert "expects a number" in sl.text.source_text(rejected.errors[0].message)
     accepted = await spec.evaluate({"value": " 1.50 "})
-    with sl.runtime.transaction() as tx:
+    with transaction() as tx:
         await form.kwargs["on_submit"](Mock(spec=sl.SubmitEvent, transaction=tx, values=accepted.values))
 
     assert workspace.patch().attributes() == {"showcase_tags": [ShowcaseTag("compact"), ShowcaseTag("speed", "1.50")]}

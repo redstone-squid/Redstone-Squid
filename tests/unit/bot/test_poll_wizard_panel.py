@@ -12,10 +12,10 @@ from squid.bot.ui import render_payload
 from squid.bot.voting.poll_wizard import PollDraft, PollScreen
 from squid.core.voting.domain import PollScope, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
+from squid_reactivity import transaction
 from squid_ui import testing as st
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import AsyncCallRecorder, interaction_harness
-from squid_ui.runtime import transaction
 from squid_ui.testing import labels
 from squid_ui_widgets import testing as wt
 from tests.support.discord import make_layout_bot

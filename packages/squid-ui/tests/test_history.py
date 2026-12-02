@@ -10,8 +10,9 @@ from typing import cast, override
 import anyio
 import pytest
 
-from squid_reactivity import EventLedger, observe_events
+from squid_reactivity import EventLedger, ReactiveWriteError, observe_events, transaction
 from squid_reactivity.diagnostics import OperationEventSnapshot
+from squid_reactivity.inspection import inspect_cells
 from squid_reactivity.operations import OperationContext
 from squid_reactivity.transactions import ChangeToken, TransactionContribution, enlist, readonly_transaction
 from squid_ui import Component, Reactive, state
@@ -31,11 +32,8 @@ from squid_ui.runtime import (
     HistoryError,
     HistoryResultStatus,
     MemoryCompensationOutbox,
-    ReactiveWriteError,
     history,
     history_actions,
-    inspect_cells,
-    transaction,
 )
 
 

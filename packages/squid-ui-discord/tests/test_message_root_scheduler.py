@@ -9,13 +9,13 @@ from typing import Any, override
 import anyio
 import pytest
 
+from squid_reactivity import LocalTopicBus, TopicName
 from squid_ui import Component
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, PauseUpdates, RenewEphemeral, delivery
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import AsyncCallRecorder, delivered_to, interaction_harness, message_harness
 from squid_ui.profiling import MemoryProfiler, OperationKind, TraceLink
-from squid_ui.runtime import LocalTopicBus, TopicName
 
 
 class Empty(Component[ComponentsV2Target]):
