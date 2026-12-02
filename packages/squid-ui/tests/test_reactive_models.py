@@ -114,7 +114,7 @@ def test_discard_preserves_old_reads_and_releases_prospective_reads() -> None:
     candidate_render.discard()
     assert CellAddress(first, "query") in runtime.subscriptions.subscribed_addresses
     assert CellAddress(second, "query") not in runtime.subscriptions.subscribed_addresses
-    candidate_render.commit()
+    runtime.prepare().commit()
     assert CellAddress(first, "query") not in runtime.subscriptions.subscribed_addresses
     assert CellAddress(second, "query") in runtime.subscriptions.subscribed_addresses
 
