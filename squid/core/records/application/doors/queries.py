@@ -11,7 +11,6 @@ import anyio
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.errors import ServiceUnavailableError
-from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.doors.live import (
     DoorOpeningCoordinates,
     DoorRecordLookup,
@@ -29,7 +28,6 @@ from squid.core.records.application.ports import RecordUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.versions.domain import Edition
 
 
 class DoorPointQuery(DoorRecordQuery):
@@ -137,13 +135,6 @@ class DoorRecordQueryService:
         """Return changes that Squid published at this opening in chronological order."""
         async with self._uow_factory() as uow:
             return await uow.record_regions.history(query, query.opening)
-
-    @application_operation
-    async def list_current(
-        self, *, selector: PageSelector, page_size: int, edition: Edition | None = None, context: ActingContext
-    ) -> Page[DoorRegionPublication]:
-        async with self._uow_factory() as uow:
-            return await uow.record_regions.list_current(selector=selector, page_size=page_size, edition=edition)
 
     @application_operation
     async def current(self, query: DoorRecordQuery, *, context: ActingContext) -> DoorRegionPublication | None:

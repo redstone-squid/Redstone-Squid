@@ -37,7 +37,6 @@ from squid.api.pagination import (
 from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
-from squid.core.builds.application.queries import PublicBuildMention
 from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.exports import ExportFormat
 from squid.core.pagination import ChronologicalSort, PageSelector
@@ -506,50 +505,6 @@ async def lookup_published_record(
     return await services.door_record_queries.current(data.root, context=caller.context())
 
 
-@dataclass
-class DoorRegionPage:
-    items: list[DoorRegionPublication]
-    total: int
-    next: PageAnchor | None
-    prev: PageAnchor | None
-    holders: list[PublicBuildMention]
-
-
-@get(
-    "/regions/door",
-    response_class=ListResponse,
-    operation_id="records_list_door_regions",
-    responses=responses(400, 422, 503),
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def list_door_regions(
-    services: Services,
-    caller: CurrentCaller,
-    edition: FromQuery[Edition | None] = None,
-    page_size: PageSizeParam = 20,
-    offset: OffsetParam = None,
-    cursor: CursorParam = None,
-) -> DoorRegionPage:
-    """List regional door records with their latest attempt, published regions and public holders."""
-    context = caller.context()
-    page = await services.door_record_queries.list_current(
-        selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size, edition=edition, context=context
-    )
-    holder_ids = sorted(
-        {
-            holder
-            for item in page.items
-            if item.published is not None and item.published.result is not None
-            for region in item.published.result.regions
-            for holder in region.holder_ids
-        }
-    )
-    holders = await services.build_queries.get_public_mentions(holder_ids, context=context) if holder_ids else ()
-    listing = Page[DoorRegionPublication].from_domain(page)
-    return DoorRegionPage(listing.items, listing.total, listing.next, listing.prev, list(holders))
-
-
 @get(
     "/ranges/door",
     responses=responses(400, 422, 503),
@@ -794,7 +749,6 @@ router = Router(
         get_release_standing,
         lookup_record,
         lookup_published_record,
-        list_door_regions,
         list_door_ranges,
         get_door_ranges,
         register_door_ranges,

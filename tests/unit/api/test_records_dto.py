@@ -378,6 +378,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
         "siblings": [],
         "retired_at": None,
         "range_query_id": None,
+        "opening_regions": None,
         "holder_media": [],
         "holder_builds": [
             {

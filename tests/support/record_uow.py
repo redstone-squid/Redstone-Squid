@@ -2,7 +2,13 @@
 
 from collections.abc import Sequence
 
+from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.range_analysis import DoorRangeQuery
+from squid.core.records.application.doors.region_publications import (
+    DoorRegionPublication,
+    DoorRegionReader,
+    PointPublication,
+)
 from squid.core.records.application.ports import DoorRangeRegistry
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
 
@@ -15,10 +21,30 @@ class FakeDoorRangeRegistry(DoorRangeRegistry):
         return self.queries
 
 
+class FakeDoorRegionReader(DoorRegionReader):
+    def __init__(self, publications: Sequence[DoorRegionPublication] = ()) -> None:
+        self.publications = {publication.query.key: publication for publication in publications}
+
+    async def registered(self) -> tuple[DoorRecordQuery, ...]:
+        return tuple(publication.query for publication in self.publications.values())
+
+    async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
+        return self.publications.get(query.key)
+
+    async def history(self, query: DoorRecordQuery, opening: tuple[int, int, int]) -> tuple[PointPublication, ...]:
+        return ()
+
+
 class RecordQueryScope[RunsT](PublishingFakeUnitOfWork[RunsT]):
-    def __init__(self, state: RunsT, ranges: Sequence[tuple[int, DoorRangeQuery]] = ()) -> None:
+    def __init__(
+        self,
+        state: RunsT,
+        ranges: Sequence[tuple[int, DoorRangeQuery]] = (),
+        regions: Sequence[DoorRegionPublication] = (),
+    ) -> None:
         super().__init__(state)
         self.record_ranges: DoorRangeRegistry = FakeDoorRangeRegistry(ranges)
+        self.record_regions: DoorRegionReader = FakeDoorRegionReader(regions)
 
     @property
     def records(self) -> RunsT:

@@ -11,6 +11,7 @@ from squid.core.builds.application.queries import PublicBuildMention, PublicBuil
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
+from squid.core.records.application.doors.region_publications import DoorRegionReader
 from squid.core.records.application.models import (
     CandidateBuild,
     ComputationBatch,
@@ -246,6 +247,9 @@ class DoorRangeRegistry(Protocol):
 class PublicRecordUnitOfWork(RecordQueryUnitOfWork, Protocol):
     @property
     def record_ranges(self) -> DoorRangeRegistry: ...
+
+    @property
+    def record_regions(self) -> DoorRegionReader: ...
 
 
 class RecordUnitOfWork(RecordQueryUnitOfWork, Protocol):

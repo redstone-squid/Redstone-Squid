@@ -14,7 +14,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from squid.core.builds.domain import DoorOrientationLiteral
+from squid.core.builds.domain import DOOR_ORIENTATION_NAMES, DoorOrientationLiteral
 from squid.core.builds.domain.expansion_evaluation import (
     PointStatus,
 )
@@ -111,6 +111,27 @@ class DoorRecordQuery(DoorRecordCategory):
             msg = "A regional record follows its version scope. Set the version on the snapshot."
             raise PydanticCustomError(_INVALID_VALUE, msg)
         return self
+
+    @classmethod
+    def comparing(cls, identity: CategoryIdentity, version_id: int | None) -> Self | None:
+        """The query that compares a door category's smallest builds at every opening size.
+
+        A versioned category maps to the up-to-date scope; callers check that the
+        publication's version matches. Returns None for extenders.
+        """
+        shape = identity.shape
+        if not isinstance(shape, DoorShape) or shape.orientation not in DOOR_ORIENTATION_NAMES:
+            return None
+        return cls.model_validate(
+            {
+                "edition": identity.edition,
+                "orientation": shape.orientation,
+                "type_ids": frozenset(shape.type_ids),
+                "restriction_ids": frozenset(identity.restriction_ids),
+                "restriction_values": identity.restriction_values,
+                "scope": RecordVersionShortcut.ALL_TIME if version_id is None else RecordVersionShortcut.UP_TO_DATE,
+            }
+        )
 
     @property
     def key(self) -> str:

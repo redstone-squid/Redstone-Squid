@@ -335,19 +335,19 @@ test("opens a build with one tap on its holder thumbnail", async ({ page, hasTou
   await expect(page).toHaveURL(/\/builds\/1$/);
 });
 
-test("browses a published winning region from the default door catalogue", async ({ page }) => {
-  await page.goto("/records/java");
-  await page.getByRole("link", { name: m.recordsAcrossOpenings("en") }).click();
-  await expect(page.getByRole("heading", { name: m.recordsAcrossOpenings("en") })).toBeVisible();
-  await expect(page.getByText("Door (Expandable; Not Locational)", { exact: true })).toBeVisible();
+test("shows who holds a smallest door record at other opening sizes", async ({ page }) => {
+  // The old listing of every regional record now sends visitors to the catalogue.
+  await page.goto("/records/java/regions");
+  await expect(page).toHaveURL(/\/records\/java$/);
+  await page.goto("/records/java/33");
+  const regions = page.getByRole("region", { name: m.recordsAcrossOpenings("en") });
   const opening = m.recordsRegionRanged(
     { opening: "(2n+3) × 4", bounds: m.recordsRegionUnbounded({ variable: "n" }, "en") },
     "en",
   );
-  await expect(page.getByText(opening, { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt" })).toHaveAttribute(
-    "href",
-    "/builds/1",
-  );
+  await expect(regions.getByText(opening, { exact: true })).toBeVisible();
+  await expect(
+    regions.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt" }),
+  ).toHaveAttribute("href", "/builds/1");
   await expect(page).toPassAxe();
 });

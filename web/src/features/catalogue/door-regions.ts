@@ -1,11 +1,4 @@
-import type {
-  DoorRecordQuery,
-  DoorRegionAttempt,
-  DoorWinningRegion,
-  OpeningCondition,
-  OpeningGrid,
-  RegionAnalysisStatus,
-} from "@/generated/types.gen";
+import type { DoorWinningRegion, OpeningCondition, OpeningGrid } from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 
@@ -14,20 +7,6 @@ const REGION_VARIABLES = ["n", "m", "k"] as const;
 const EXCLUSION_VARIABLES = ["t", "u", "v"] as const;
 const AXES = ["w", "h", "d"] as const;
 const SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-
-const ANALYSIS_NOTES = {
-  unsupported: m.recordsRegionUnsupported,
-  limit_exceeded: m.recordsRegionLimitExceeded,
-  timed_out: m.recordsRegionTimedOut,
-} satisfies Record<Exclude<RegionAnalysisStatus, "exact">, () => string>;
-
-const ALL_TIME = {
-  Java: m.recordsRegionAllTimeJava,
-  Bedrock: m.recordsRegionAllTimeBedrock,
-} satisfies Record<NonNullable<DoorRecordQuery["edition"]>, () => string>;
-
-/** The label for a query without a version, which covers every release of its edition. */
-export const allTimeLabel = ({ edition = "Java" }: DoorRecordQuery): string => ALL_TIME[edition]();
 
 /**
  * An opening grid as axis formulas in step variables with their ranges, such as
@@ -92,11 +71,4 @@ export function describeRegion(region: DoorWinningRegion): { opening: string; li
       ),
     ],
   };
-}
-
-/** Why the latest analysis published nothing new, or null when it was exact. */
-export function analysisNote(attempt: DoorRegionAttempt): string | null {
-  // Only retired attempts lack a result, and the listing leaves retired queries out.
-  const status = attempt.result?.status ?? "exact";
-  return status === "exact" ? null : ANALYSIS_NOTES[status]();
 }

@@ -2,19 +2,15 @@
 
 import hashlib
 import json
-from collections import defaultdict
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
-from sqlalchemy import Select, and_, func, select
+from sqlalchemy import Select, and_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.orm import aliased
 from whenever import Instant
 
-from squid.core.catalogue.domain.titles import CatalogueName, DoorCategory, RulesTitleFormatter, TitleTag
-from squid.core.pagination import Page, PageSelector
-from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.region_computation import ComputedDoorRegions
 from squid.core.records.application.doors.region_publications import (
@@ -31,9 +27,6 @@ from squid.core.records.models import (
     DoorRegionQuery,
     DoorRegionSnapshot,
 )
-from squid.core.tags.models import TagDefinition
-from squid.core.versions.domain import Edition
-from squid.core.versions.models import Version
 
 
 def _digest(document: object) -> str:
@@ -203,64 +196,6 @@ class PostgresDoorRecordRegions:
         row = rows.one_or_none()
         return None if row is None else _publication(*row)
 
-    async def list_current(
-        self, *, selector: PageSelector, page_size: int, edition: Edition | None = None
-    ) -> Page[DoorRegionPublication]:
-        session = self._session()
-        live = ~DoorRegionQuery.retired
-        if edition is not None:
-            live &= DoorRegionQuery.identity_document["edition"].astext == edition
-        total = await session.scalar(select(func.count()).select_from(DoorRegionQuery).where(live))
-        page = await KeysetOrder("id", DoorRegionQuery.id, DoorRegionQuery.id, descending=False).page(
-            session,
-            self._listing().where(live),
-            selector,
-            page_size=page_size,
-            total=total or 0,
-        )
-        publications = tuple(_publication(*row) for row in page.items)
-        if not publications:
-            return replace(page, items=())
-        tag_ids = {tag_id for entry in publications for tag_id in entry.query.type_ids | entry.query.restriction_ids}
-        tags = (
-            {
-                tag.id: tag
-                for tag in await session.scalars(
-                    select(TagDefinition)
-                    .where(TagDefinition.id.in_(tag_ids))
-                    .options(selectinload(TagDefinition.translations))
-                )
-            }
-            if tag_ids
-            else {}
-        )
-        version_ids = {
-            attempt.version_id
-            for entry in publications
-            if (attempt := entry.published or entry.latest).version_id is not None
-        }
-        versions = (
-            {
-                version.id: version.name
-                for version in await session.scalars(select(Version).where(Version.id.in_(version_ids)))
-            }
-            if version_ids
-            else {}
-        )
-        return replace(
-            page,
-            items=tuple(
-                replace(
-                    entry,
-                    category_name=_regional_category_name(entry.query, tags),
-                    version_label=versions.get(version)
-                    if (version := (entry.published or entry.latest).version_id) is not None
-                    else None,
-                )
-                for entry in publications
-            ),
-        )
-
     async def history(self, query: DoorRecordQuery, opening: tuple[int, int, int]) -> tuple[PointPublication, ...]:
         rows = await self._session().stream(
             select(DoorRegionAttemptRow, ComputationRun)
@@ -320,51 +255,4 @@ def _attempt(row: DoorRegionAttemptRow, run: ComputationRun) -> DoorRegionAttemp
         row.snapshot_digest,
         DoorRegionResult.model_validate(row.result) if row.result is not None else None,
         row.retired,
-    )
-
-
-def _regional_category_name(query: DoorRecordQuery, definitions: dict[int, TagDefinition]) -> CatalogueName:
-    groups: dict[str, list[str]] = defaultdict(list)
-    tags: list[TitleTag] = []
-    thresholds = {id_: (operator, value) for id_, operator, value in query.restriction_values}
-    for id_ in sorted(query.type_ids | query.restriction_ids):
-        tag = definitions.get(id_)
-        if tag is None:
-            continue
-        role = "pattern" if id_ in query.type_ids else tag.restriction_type or "miscellaneous"
-        label = tag.display_name
-        if id_ in thresholds:
-            operator, value = thresholds[id_]
-            comparison = {
-                "exact": "=",
-                "at_most": "\N{LESS-THAN OR EQUAL TO}",
-                "at_least": "\N{GREATER-THAN OR EQUAL TO}",
-            }[operator]
-            label = f"{label} {comparison} {value}"
-        groups[role].append(label)
-        tags.append(
-            TitleTag(
-                role,
-                label,
-                id_,
-                tag.title_rank,
-                tuple((item.locale, label.replace(tag.display_name, item.label, 1)) for item in tag.translations),
-            )
-        )
-    return (
-        RulesTitleFormatter()
-        .format_door(
-            DoorCategory(
-                wiring_restrictions=tuple(groups["wiring-placement"]),
-                animated_restrictions=tuple(groups["animated"]),
-                size="",
-                types=tuple(groups["pattern"]),
-                orientation=query.orientation,
-                component_restrictions=tuple(groups["component"]),
-                miscellaneous_restrictions=tuple(groups["miscellaneous"]),
-                tags=tuple(tags),
-                record_opening=True,
-            )
-        )
-        .render()
     )

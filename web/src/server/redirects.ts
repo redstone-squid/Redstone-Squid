@@ -9,6 +9,8 @@
  */
 export const REDIRECTS: Readonly<Record<string, string>> = {
   "/design-system/media": "/design-system/data",
+  // Regions now show on each smallest door record's page.
+  "/records/:edition/regions": "/records/:edition",
 };
 
 export type CompiledRedirect = { pattern: RegExp; target: string };

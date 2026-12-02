@@ -30,7 +30,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.records.application import PublicRecordQueryService, RecordComputationService, RecordService
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.doors.live import DoorRecordLookup
+from squid.core.records.application.doors.live import DoorRecordLookup, DoorRecordQuery
 from squid.core.records.application.doors.range_analysis import (
     DoorRangeAnalysis,
     DoorRangeQuery,
@@ -39,6 +39,7 @@ from squid.core.records.application.doors.range_analysis import (
 )
 from squid.core.records.application.doors.range_ports import RangePublicationRepository, RangePublicationUnitOfWork
 from squid.core.records.application.doors.range_publication import RangePublicationService
+from squid.core.records.application.doors.region_publications import DoorRegionAttempt, DoorRegionPublication
 from squid.core.records.application.models import (
     ALL_RECORDS,
     CandidateBuild,
@@ -73,11 +74,13 @@ from squid.core.records.domain import (
     FormattedTitle,
     RecordCriterion,
     RecordFact,
+    RecordResolution,
     RecordVersionShortcut,
     TimingVariant,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordTagRole
+from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion, OpeningGrid
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
@@ -751,6 +754,40 @@ async def test_public_record_links_the_newest_range_query_covering_its_opening()
     assert detail is not None
     # Query 3 starts above width 2, 4 follows the current version, 5 needs a type and 6 is deeper.
     assert detail.range_query_id == 2
+
+
+@pytest.mark.asyncio
+async def test_smallest_door_record_shows_its_category_across_opening_sizes() -> None:
+    runs = FakeRuns()
+    record = replace(_published_record(41), criterion=RecordCriterion.SMALLEST)
+    runs.published_records[7] = record
+    regions = tuple(
+        DoorWinningRegion(
+            domain=OpeningGrid(origin=(width, 3, 1)), resolution=RecordResolution(holder_ids=holders), configurations=()
+        )
+        for width, holders in ((2, (41,)), (3, (99,)))
+    )
+    checked = datetime(2026, 9, 1, tzinfo=UTC)
+    result = DoorRegionResult(status=RegionAnalysisStatus.EXACT, regions=regions)
+    attempt = DoorRegionAttempt(1, 1, 1, None, checked, checked, None, result, retired=False)
+    publication = DoorRegionPublication(DoorRecordQuery(), attempt, attempt, checked)
+    service = PublicRecordQueryService(
+        FakePublicBuilds((_public_build(41),)), uow_factory=lambda: RecordQueryScope(runs, regions=(publication,))
+    )
+    context = ActingContext.direct(AnonymousActor())
+
+    detail = await service.get(record.record_id, context=context)
+
+    assert detail is not None
+    assert detail.opening_regions is not None
+    assert detail.opening_regions.regions == regions
+    # Build 99 is hidden, so its region names no holder.
+    assert [build.id for build in detail.opening_regions.builds] == [41]
+    # A record for one release only matches a comparison at that release.
+    runs.published_records[7] = replace(record, version_id=7)
+    versioned = await service.get(record.record_id, context=context)
+    assert versioned is not None
+    assert versioned.opening_regions is None
 
 
 @pytest.mark.asyncio

@@ -1211,17 +1211,6 @@ export type DoorRegionConfiguration = {
 };
 
 /**
- * DoorRegionPage
- */
-export type DoorRegionPage = {
-    items: Array<DoorRegionPublication>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-    holders: Array<PublicBuildMention>;
-};
-
-/**
  * DoorRegionPublication
  */
 export type DoorRegionPublication = {
@@ -1229,8 +1218,6 @@ export type DoorRegionPublication = {
     latest: DoorRegionAttempt;
     published: DoorRegionAttempt | null;
     last_checked_at: string;
-    category_name?: CatalogueName | null;
-    version_label?: string | null;
 };
 
 /**
@@ -2371,6 +2358,14 @@ export type OpeningGrid = {
         number
     ];
     steps?: Array<OpeningStep>;
+};
+
+/**
+ * OpeningRegions
+ */
+export type OpeningRegions = {
+    regions: Array<DoorWinningRegion>;
+    builds: Array<PublicBuildSummary>;
 };
 
 /**
@@ -3733,6 +3728,7 @@ export type RecordView = {
     siblings?: Array<RecordSibling>;
     viewer?: RecordViewer | null;
     range_query_id?: number | null;
+    opening_regions?: OpeningRegions | null;
     holder_media?: Array<BuildMedia>;
 };
 
@@ -11496,60 +11492,6 @@ export type RecordsLookupPublishedResponses = {
 };
 
 export type RecordsLookupPublishedResponse = RecordsLookupPublishedResponses[keyof RecordsLookupPublishedResponses];
-
-export type RecordsListDoorRegionsData = {
-    body?: never;
-    headers?: {
-        'If-None-Match'?: string;
-    };
-    path?: never;
-    query?: {
-        edition?: 'Java' | 'Bedrock' | null;
-        /**
-         * Maximum number of items to return.
-         */
-        page_size?: number;
-        /**
-         * Number of items to skip. Excludes cursor.
-         */
-        offset?: number | null;
-        /**
-         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
-         */
-        cursor?: string | null;
-    };
-    url: '/v1/records/regions/door';
-};
-
-export type RecordsListDoorRegionsErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsListDoorRegionsError = RecordsListDoorRegionsErrors[keyof RecordsListDoorRegionsErrors];
-
-export type RecordsListDoorRegionsResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: DoorRegionPage;
-};
-
-export type RecordsListDoorRegionsResponse = RecordsListDoorRegionsResponses[keyof RecordsListDoorRegionsResponses];
 
 export type RecordsListDoorRangesData = {
     body?: never;

@@ -27,6 +27,7 @@
   import BuildRow from "./BuildRow.svelte";
   import FeaturedBuild from "./FeaturedBuild.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
+  import OpeningRegions from "./OpeningRegions.svelte";
   import RecordFrontierChart from "./RecordFrontierChart.svelte";
   import {
     buildHref,
@@ -43,7 +44,7 @@
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
    * the builds that could take it once their missing facts are known, and who held it
-   * before. Shared records show the first missing tiebreaker. Retired records show their history.
+   * before, and for a smallest door, who holds it at other opening sizes. Shared records show the first missing tiebreaker. Retired records show their history.
    * Other criteria at the same release appear as tabs under the title, beside a menu of the
    * releases this criterion is ranked at. `media` replaces a sole holder's preview, such as
    * with its hydrated gallery, and `frontierChart` replaces the static frontier chart, such as
@@ -259,6 +260,9 @@
         {/each}
       </List>
     </Section>
+  {/if}
+  {#if record.opening_regions}
+    <OpeningRegions regions={record.opening_regions} />
   {/if}
   {#if history.length > 0}
     <Section title={m.recordHistory()}>

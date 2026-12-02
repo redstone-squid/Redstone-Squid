@@ -6,9 +6,11 @@ from dataclasses import replace
 from squid.core.actors import ActingContext
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
+from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.range_analysis import DoorRangeQuery
 from squid.core.records.application.models import (
     ALL_RECORDS,
+    OpeningRegions,
     PublicRecordDetail,
     PublicRecordSummary,
     PublishedRecordResult,
@@ -30,6 +32,8 @@ from squid.core.records.domain import (
     RecordCriterion,
     RecordVersionShortcut,
 )
+from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 
@@ -182,12 +186,31 @@ class PublicRecordQueryService:
             history = await uow.records.get_record_history(record_id)
             siblings = await uow.records.list_siblings(record_id)
             ranges = await _registered_ranges(uow) if result.build_kind is BuildKind.DOOR else ()
+            regions: tuple[DoorWinningRegion, ...] = ()
+            identity = CategoryIdentity.from_key(result.category_key)
+            query = (
+                DoorRecordQuery.comparing(identity, result.version_id)
+                if identity is not None and result.criterion is RecordCriterion.SMALLEST
+                else None
+            )
+            # A versioned record matches only the release its category was last compared at.
+            if (
+                query is not None
+                and (publication := await uow.record_regions.current(query)) is not None
+                and (published := publication.published) is not None
+                and published.result is not None
+                and published.version_id == result.version_id
+            ):
+                regions = published.result.regions
         if result.result_id is not None and not result.holder_build_ids:
             msg = "A current record result has no holders."
             raise DataIntegrityError(msg, context={"record_id": record_id, "result_id": result.result_id})
         gap_ids = dict.fromkeys(gap.build_id for gap in result.gaps)
         history_ids = dict.fromkeys(build_id for period in history for build_id in period.build_ids)
-        named_ids = tuple(dict.fromkeys((*result.holder_build_ids, *result.tied_build_ids, *gap_ids, *history_ids)))
+        region_ids = dict.fromkeys(build_id for region in regions for build_id in region.holder_ids)
+        named_ids = tuple(
+            dict.fromkeys((*result.holder_build_ids, *result.tied_build_ids, *gap_ids, *history_ids, *region_ids))
+        )
         found = await self._builds.get_public_summaries(named_ids, context=context)
         by_id = {build.id: build for build in found}
         unavailable_ids = [build_id for build_id in result.holder_build_ids if build_id not in by_id]
@@ -198,7 +221,12 @@ class PublicRecordQueryService:
                 context={"record_id": record_id, "unavailable_holder_build_ids": unavailable_ids},
             )
         detail = PublicRecordDetail.with_builds(result, by_id, history, siblings)
-        return replace(detail, range_query_id=_covering_range(ranges, result))
+        region_builds = tuple(by_id[build_id] for build_id in region_ids if build_id in by_id)
+        return replace(
+            detail,
+            range_query_id=_covering_range(ranges, result),
+            opening_regions=OpeningRegions(regions, region_builds) if region_builds else None,
+        )
 
 
 async def _registered_ranges(uow: PublicRecordUnitOfWork) -> tuple[tuple[int, DoorRangeQuery], ...]:

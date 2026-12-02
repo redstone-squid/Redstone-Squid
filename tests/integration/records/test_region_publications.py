@@ -9,7 +9,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.region_computation import ComputedDoorRegions
@@ -51,19 +50,15 @@ async def test_publication_is_atomic_immutable_and_recovers_from_failures(
     async with factory() as uow:
         await uow.records.publish(batch)
         await uow.records.publish(replace(batch, input_generation=generation - 1, door_regions=()))
-        listing = await uow.record_regions.list_current(selector=FIRST_PAGE, page_size=20)
-        assert listing.total == 1
-        assert listing.items[0].latest.result == exact.result
-        assert listing.items[0].published == current.published
-        other = "Java" if query.edition == "Bedrock" else "Bedrock"
-        assert (await uow.record_regions.list_current(selector=FIRST_PAGE, page_size=20, edition=other)).total == 0
-        assert (
-            await uow.record_regions.list_current(selector=FIRST_PAGE, page_size=20, edition=query.edition)
-        ).total == 1
+        restored = await uow.record_regions.current(query)
+        assert restored is not None
+        assert restored.latest.result == exact.result
+        assert restored.published == current.published
         await uow.records.publish(replace(batch, door_regions=()))
         assert await uow.record_regions.registered() == (query,)
-        retired = await uow.record_regions.list_current(selector=FIRST_PAGE, page_size=20)
-        assert retired.total == 0
+        retired = await uow.record_regions.current(query)
+        assert retired is not None
+        assert retired.latest.retired
         await uow.records.publish(batch)
         history = await uow.record_regions.history(query, (8, 8, 2))
         assert [entry.retired for entry in history] == [False, True, False]

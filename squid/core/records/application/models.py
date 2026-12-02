@@ -29,6 +29,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence, LiveDoorConfiguration
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierResolution
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
+from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.versions.domain import Edition
 
 if TYPE_CHECKING:
@@ -678,6 +679,18 @@ class RecordSibling:
 
 
 @dataclass(frozen=True, slots=True)
+class OpeningRegions:
+    """Who holds a door category's smallest record at each opening size.
+
+    The regions come from the last exact comparison. `builds` holds their public holders;
+    a region whose holders are all hidden names none of them.
+    """
+
+    regions: tuple[DoorWinningRegion, ...]
+    builds: tuple[PublicBuildSummary, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RecordViewer:
     subscription_id: int | None
 
@@ -690,7 +703,8 @@ class PublicRecordDetail(PublishedRecordResult):
     the non-holders named by `gaps`: builds that could take the record once their
     missing facts are known. `history` lists past and current holder periods; a
     retired record keeps it with its last period closed. `range_query_id` names a
-    registered door range query whose widths include this record's opening. Hidden
+    registered door range query whose widths include this record's opening.
+    `opening_regions` compares a smallest door record's category across opening sizes. Hidden
     builds are left out. The REST API serializes this type as it is, so a new field changes the
     published contract.
     """
@@ -702,6 +716,7 @@ class PublicRecordDetail(PublishedRecordResult):
     siblings: tuple[RecordSibling, ...] = ()
     viewer: RecordViewer | None = None
     range_query_id: int | None = None
+    opening_regions: OpeningRegions | None = None
 
     @property
     def contender_build_ids(self) -> tuple[int, ...]:

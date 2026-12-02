@@ -9,7 +9,6 @@ from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.builds.models import Door
-from squid.core.pagination import PageSelector
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
@@ -185,10 +184,8 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         choices = await uow.records.record_category_choices(filters=filters)
         assert {tag.name: tag.categories for tag in choices.tags} == {"Expandable": 2, "Infinitely Expandable": 1}
 
-        regions = await uow.record_regions.list_current(selector=PageSelector(offset=0), page_size=20)
-        infinite_region = next(item for item in regions.items if item.query.restriction_ids == {infinite})
-        assert infinite_region.category_name is not None
-        assert infinite_region.category_name.inline == "Door (Infinitely Expandable)"
+        infinite_region = await uow.record_regions.current(DoorRecordQuery(restriction_ids=frozenset({infinite})))
+        assert infinite_region is not None
         assert infinite_region.published is not None
         assert infinite_region.published.result is not None
         winner = infinite_region.published.result.at((100, 4, 1))
