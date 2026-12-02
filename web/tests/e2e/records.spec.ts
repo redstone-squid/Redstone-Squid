@@ -87,8 +87,29 @@ test("opens the records section on Java and switches to Bedrock with the filters
   await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
 });
 
-test("lists record categories with a cell per criterion", async ({ page }) => {
+test("lists the door catalogue as series of its first criterion and switches to the grid", async ({
+  page,
+}) => {
   await page.goto("/records/java");
+  // The fixture doors have no smallest record, so the series open on fastest.
+  await expect(
+    page.getByRole("button", {
+      name: m.recordsCriterionCurrent({ criterion: recordCriterionLabel("fastest", "en") }, "en"),
+    }),
+  ).toBeVisible();
+  const series = page.getByRole("region", { name: "Seamless door" });
+  await expect(series.locator('a[href="/builds/1"]')).toBeVisible();
+  await series.getByRole("link", { name: "5×5", exact: true }).click();
+  await expect(page).toHaveURL(/\/records\/java\/44-fastest/);
+
+  await page.goBack();
+  await page.getByRole("link", { name: m.recordsViewGrid("en") }).click();
+  await expect(page).toHaveURL("/records/java?view=grid");
+  await expect(page.getByRole("table")).toBeVisible();
+});
+
+test("lists record categories with a cell per criterion", async ({ page }) => {
+  await page.goto("/records/java?view=grid");
   await expect(page.getByRole("list", { name: m.recordsRecentChanges("en") })).toHaveCount(0);
   const table = page.getByRole("table");
   await expect(
@@ -103,7 +124,7 @@ test("lists record categories with a cell per criterion", async ({ page }) => {
 
 test("keeps tied-holder labels within the scrolling table on narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/records/java");
+  await page.goto("/records/java?view=grid");
   const region = page.getByRole("region", { name: m.recordsTitle("en") });
   await expect(
     region.getByText(m.recordOtherHolders({ count: 1 }, "en"), { exact: true }),
@@ -259,7 +280,7 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
   const medium = "https://media.fixture.invalid/medium.webp";
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
-  await page.goto("/records/java");
+  await page.goto("/records/java?view=grid");
   const thumbnail = page
     .getByRole("table")
     .locator('a[href="/builds/1"]')
@@ -304,7 +325,7 @@ test("loads the holder preview on hover or focus and keeps the thumbnail link", 
 
 test("opens a build with one tap on its holder thumbnail", async ({ page, hasTouch }) => {
   test.skip(!hasTouch, "Uses touch input.");
-  await page.goto("/records/java");
+  await page.goto("/records/java?view=grid");
   const thumbnail = page
     .getByRole("table")
     .locator('a[href="/builds/1"]')

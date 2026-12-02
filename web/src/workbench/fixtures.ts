@@ -7,6 +7,7 @@ import type {
   CreatorStats,
   CreditedNameSummary,
   PublicBuildCredit,
+  PublicBuildMention,
   PublicBuildSummary,
   RecordView,
   PublicRecordSummary,
@@ -14,6 +15,8 @@ import type {
   RecordHolderPeriod,
   RecordHolderSummary,
   RecordMetric,
+  RecordSeries,
+  SeriesRecord,
 } from "@/generated/types.gen";
 
 const creators = (...names: string[]) => names.map((name) => ({ name, account_id: null }));
@@ -198,6 +201,60 @@ export function recordTableFixtures(): PublicRecordSummary[] {
       metrics: {},
       holder_since: null,
     }),
+  ];
+}
+
+/**
+ * Series for the series list: a door pattern at three sizes, one with a co-holder and one with
+ * no holder, and an extender series named by length.
+ */
+export function recordSeriesFixtures(): RecordSeries[] {
+  const [copper, iris, extender] = buildFixtures().map((build) => ({
+    ...holderOf(build),
+    author_name: build.author_name,
+  })) as [PublicBuildMention, PublicBuildMention, PublicBuildMention];
+  const row = (
+    id: number,
+    holders: PublicBuildMention[],
+    volume: number,
+    size: Pick<SeriesRecord, "door_opening" | "length">,
+  ): SeriesRecord => ({
+    record_id: id,
+    catalogue_name: fixtureName(m.storySmallestIris()),
+    criterion: "smallest",
+    metrics: { volume: blocksMetric(volume) },
+    holders,
+    holder_since: holders.length > 0 ? "2026-01-12T00:00:00Z" : null,
+    ...size,
+  });
+  const door = (width: number) => ({
+    door_opening: { width, height: width, depth: 1 },
+    length: null,
+  });
+  return [
+    {
+      build_kind: "door",
+      edition: "Java",
+      series_key: "door:door|t[]|Door:r[]:p[]",
+      catalogue_name: fixtureName(m.storyObserverlessIris(), m.storyFullFlushSeamless()),
+      changed_at: "2026-01-12T00:00:00Z",
+      records: [
+        row(911, [copper], 96, door(2)),
+        row(912, [iris, copper], 180, door(3)),
+        row(913, [], 320, door(4)),
+      ],
+    },
+    {
+      build_kind: "extender",
+      edition: "Java",
+      series_key: "extender:extender|Upward|t[]:r[]:p[]",
+      catalogue_name: fixtureName(m.storySlimExtender()),
+      changed_at: "2026-01-12T00:00:00Z",
+      records: [
+        row(921, [extender], 24, { door_opening: null, length: 2 }),
+        row(922, [extender], 45, { door_opening: null, length: 3 }),
+      ],
+    },
   ];
 }
 

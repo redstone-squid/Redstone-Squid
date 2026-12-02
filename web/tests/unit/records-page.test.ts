@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
 import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
+import RecordSeriesList from "@/features/catalogue/RecordSeriesList.svelte";
 import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import {
@@ -13,7 +14,12 @@ import {
   readDoorSize,
 } from "@/features/catalogue/door-size";
 import { readRecordsState } from "@/features/catalogue/records-route";
-import type { RecordCategoryPage, RecordCategorySummary } from "@/generated/types.gen";
+import type {
+  RecordCategoryPage,
+  RecordCategorySummary,
+  RecordSeries,
+  SeriesRecord,
+} from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import {
@@ -39,11 +45,23 @@ describe("records page", () => {
       edition: "Java",
       kind: "door",
       scope: "all_time",
-      criteria: ["smallest", "first"],
+      view: "series",
+      criteria: ["smallest"],
       size: ANY_DOOR_SIZE,
       sort: "catalogue",
       tags: ["flush"],
     });
+  });
+
+  it("compares one criterion in series, smallest by default, and any criteria in the grid", () => {
+    const state = (query: string) => readRecordsState("Java", new URLSearchParams(query));
+    expect(state("").criteria).toEqual(["smallest"]);
+    expect(state("criterion=first&criterion=fastest").criteria).toEqual(["fastest"]);
+    expect(state("view=grid").criteria).toEqual([]);
+    expect(state("view=grid&criterion=first&criterion=fastest").criteria).toEqual([
+      "fastest",
+      "first",
+    ]);
   });
 
   it("ignores a door size outside the door tab and swaps an inverted range", () => {
@@ -183,7 +201,8 @@ describe("records page", () => {
     expect(within(cell).getByText(m.recordOtherHolders({ count: 1 }))).toBeInTheDocument();
   });
 
-  const listing = (items: RecordCategorySummary[]): RecordCategoryPage => ({
+  const listing = (items: RecordCategorySummary[]): RecordCategoryPage & { view: "grid" } => ({
+    view: "grid",
     items,
     total: items.length,
     next: null,
@@ -316,10 +335,12 @@ describe("records page", () => {
     );
   });
 
-  it("toggles criteria from the toolbar and lists only the chosen ones", () => {
+  it("toggles criteria in the grid and lists only the chosen ones", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");
-    const url = new URL("https://catalogue.invalid/records/java?criterion=fastest&page=2");
+    const url = new URL(
+      "https://catalogue.invalid/records/java?view=grid&criterion=fastest&page=2",
+    );
     const page = listing([
       {
         build_kind: "door",
@@ -352,15 +373,15 @@ describe("records page", () => {
         link.getAttribute("aria-current"),
       ]),
     ).toEqual([
-      [m.recordsCriteriaAll(), "/records/java", null],
+      [m.recordsCriteriaAll(), "/records/java?view=grid", null],
       [
         `${recordCriterionLabel("smallest")} ${m.recordsCategoryCount({ count: 3 })}`,
-        "/records/java?criterion=smallest&criterion=fastest",
+        "/records/java?view=grid&criterion=smallest&criterion=fastest",
         null,
       ],
       [
         `${recordCriterionLabel("fastest")} ${m.recordsCategoryCount({ count: 2 })}`,
-        "/records/java",
+        "/records/java?view=grid",
         "true",
       ],
     ]);
@@ -378,5 +399,86 @@ describe("records page", () => {
     });
 
     expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
+  });
+  const series = (records: SeriesRecord[]): RecordSeries => ({
+    build_kind: "door",
+    edition: "Java",
+    series_key: "door:door|t[]|Door:r[]:p[]",
+    catalogue_name: {
+      formal: { first_line: "Seamless door", second_line: "Observerless" },
+      inline: "Seamless door (Observerless)",
+    },
+    changed_at: "2026-09-01T00:00:00Z",
+    records,
+  });
+  const sized = (record_id: number, width: number, holders: SeriesRecord["holders"]) => ({
+    record_id,
+    catalogue_name: {
+      formal: {
+        first_line: `Smallest ${String(width)}×${String(width)} seamless door`,
+        second_line: null,
+      },
+      inline: `Smallest ${String(width)}×${String(width)} seamless door`,
+    },
+    criterion: "smallest" as const,
+    metrics: { volume: { value: width * 40, unit: "blocks" as const, display: "" } },
+    holders,
+    holder_since: null,
+    door_opening: { width, height: width, depth: 1 },
+    length: null,
+  });
+
+  it("lists a series under its pattern with a row per size linking to its record", () => {
+    const [record] = recordFixtures();
+    const holder = record?.holders[0];
+    if (!holder) throw new Error("The workbench needs a held record fixture.");
+    const mention = { ...holder, author_name: holder.author_name ?? null };
+    render(RecordSeriesList, {
+      series: [series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [])])],
+    });
+
+    const section = screen.getByRole("region", { name: "Seamless door" });
+    const [two, three] = within(section).getAllByRole("listitem");
+    if (!two || !three) throw new Error("The series needs a row per size.");
+    expect(within(two).getByRole("link", { name: "2×2" })).toHaveAttribute(
+      "href",
+      "/records/java/1-smallest-2-2-seamless-door",
+    );
+    // The preview links to the first holder only; co-holders are counted.
+    expect(
+      within(two)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+        .filter((href) => href?.startsWith("/builds/")),
+    ).toEqual([`/builds/${String(mention.build_id)}`]);
+    expect(within(two).getByText(m.recordOtherHolders({ count: 1 }))).toBeInTheDocument();
+    expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
+  });
+
+  it("offers one criterion at a time in series and switches view keeping it", () => {
+    const url = new URL("https://catalogue.invalid/records/java?criterion=fastest&page=2");
+    const choices = { ...listing([]).choices, criteria: { smallest: 3, fastest: 2 } };
+    render(RecordsPage, {
+      url,
+      state: readRecordsState("Java", url.searchParams),
+      listing: { view: "series", items: [series([])], total: 1, next: null, prev: null, choices },
+      pagination: {},
+    });
+
+    expect(screen.getByText(m.recordsSeriesCount({ count: 1 }))).toBeVisible();
+    const toggle = screen.getByRole("button", {
+      name: m.recordsCriterionCurrent({ criterion: recordCriterionLabel("fastest") }),
+    });
+    const menu = document.getElementById(toggle.getAttribute("popovertarget") ?? "");
+    const links = within(menu ?? document.body).getAllByRole("link", { hidden: true });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/records/java",
+      "/records/java?criterion=fastest",
+    ]);
+    const views = screen.getByRole("navigation", { name: m.recordsView() });
+    expect(within(views).getByRole("link", { name: m.recordsViewGrid() })).toHaveAttribute(
+      "href",
+      "/records/java?criterion=fastest&view=grid",
+    );
   });
 });

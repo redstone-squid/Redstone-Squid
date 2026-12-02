@@ -15,6 +15,7 @@ import type {
   RecordView,
   PublicRecordSummary,
   RecordCategoryPage,
+  RecordSeriesPage,
   DoorRegionPage,
   RecordHolderChange,
   BrowserProvider,
@@ -511,6 +512,42 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
   };
 }
 
+/**
+ * Series hold the category listing's records of the requested criterion. Doors have no smallest
+ * record, so the default door catalogue falls back to its fastest 5×5 door.
+ */
+function recordSeriesPage(url: URL): RecordSeriesPage {
+  const unpaged = new URL(url);
+  unpaged.searchParams.delete("offset");
+  const categories = recordCategoryPage(unpaged);
+  const criterion = url.searchParams.get("criterion") ?? "smallest";
+  const matching = categories.items.flatMap((category) => {
+    const door = category.build_kind === "door";
+    const records = category.records
+      .filter((record) => record.criterion === criterion)
+      .map((record) => ({
+        ...record,
+        holder_since: frozenDate,
+        door_opening: door ? { width: 5, height: 5, depth: 1 } : null,
+        length: door ? null : 3,
+      }));
+    if (records.length === 0) return [];
+    const name = door ? "Seamless door" : "Piston extender";
+    return [
+      {
+        build_kind: category.build_kind,
+        edition: category.edition,
+        series_key: category.category_key.replace(/\|\d+x\d+\|/, "|"),
+        catalogue_name: fixtureName(name, category.catalogue_name.formal.second_line),
+        changed_at: frozenDate,
+        records,
+      },
+    ];
+  });
+  const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
+  return { ...categories, items, total: matching.length };
+}
+
 /** Doors list one change: Copper Bolt took the 5×5 record from the extender fixture's build. */
 function holderChanges(url: URL): RecordHolderChange[] {
   if (url.searchParams.size > 0) return [];
@@ -966,6 +1003,7 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
   if (url.pathname === "/v1/records/regions/door") return json(doorRegions);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
+  if (url.pathname === "/v1/records/series") return json(recordSeriesPage(url));
   if (url.pathname === "/v1/records/versions")
     return json(
       url.searchParams.get("edition") === "Bedrock"

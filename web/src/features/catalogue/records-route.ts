@@ -40,11 +40,22 @@ export const CRITERION_COLUMNS = [
 
 const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly RecordCategorySort[];
 
+/**
+ * Ways to show the listing: `series` lists one criterion's records by size under each pattern;
+ * `grid` puts any criteria side by side for each category.
+ */
+export const RECORD_VIEWS = ["series", "grid"] as const;
+export type RecordsView = (typeof RECORD_VIEWS)[number];
+
 export type RecordsState = {
   edition: Edition;
   kind: BuildKind;
   scope: string;
-  /** Criteria to list, in column order; empty lists every criterion. */
+  view: RecordsView;
+  /**
+   * Criteria to list, in column order; empty lists every criterion. The series view always
+   * names exactly one, smallest unless the query picks another.
+   */
   criteria: RecordCriterion[];
   /** Door openings to list; any size for other kinds. */
   size: DoorSize;
@@ -57,6 +68,7 @@ export const recordsRoute = (edition: Edition) =>
   new Route<{
     kind: BuildKind;
     scope: string;
+    view: RecordsView;
     criterion: readonly RecordCriterion[];
     min_width: number;
     max_width: number;
@@ -79,13 +91,16 @@ const pick = <T extends string>(values: readonly T[], value: string | null, fall
  */
 export function readRecordsState(edition: Edition, params: URLSearchParams): RecordsState {
   const kind = pick(BUILD_KINDS, params.get("kind"), "door");
+  const view = pick(RECORD_VIEWS, params.get("view"), "series");
+  const criteria = CRITERION_COLUMNS.filter((criterion) =>
+    params.getAll("criterion").includes(criterion),
+  );
   return {
     edition,
     kind,
     scope: /^(?:[a-z][a-z0-9_-]{0,63}|\d{1,5})$/.exec(params.get("scope") ?? "")?.[0] ?? "all_time",
-    criteria: CRITERION_COLUMNS.filter((criterion) =>
-      params.getAll("criterion").includes(criterion),
-    ),
+    view,
+    criteria: view === "series" ? [criteria[0] ?? "smallest"] : criteria,
     size: kind === "door" ? readDoorSize(params) : ANY_DOOR_SIZE,
     sort: pick(SORTS, params.get("sort"), "catalogue"),
     tags: params.getAll("tag").filter((tag) => tag !== ""),

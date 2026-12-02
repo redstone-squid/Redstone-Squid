@@ -3153,6 +3153,116 @@ export function recordsSortRecent(locale: Locale = getLocale()): string {
   }
 }
 
+/** View */
+export function recordsView(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "View";
+    case "zh-CN":
+      return "视图";
+    case "en-XA":
+      return "[" + "Ṽîéŵ" + "··]";
+  }
+}
+
+/** By size */
+export function recordsViewSeries(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "By size";
+    case "zh-CN":
+      return "按尺寸";
+    case "en-XA":
+      return "[" + "Ɓý šîžé" + "···]";
+  }
+}
+
+/** By category */
+export function recordsViewGrid(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "By category";
+    case "zh-CN":
+      return "按类别";
+    case "en-XA":
+      return "[" + "Ɓý çåţéĝöŕý" + "·····]";
+  }
+}
+
+/** Criterion */
+export function recordsCriterion(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Criterion";
+    case "zh-CN":
+      return "标准";
+    case "en-XA":
+      return "[" + "Çŕîţéŕîöñ" + "····]";
+  }
+}
+
+/** Criterion: { $criterion } */
+export function recordsCriterionCurrent(
+  args: { criterion: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Criterion: " + formatValue(locale, args.criterion);
+    case "zh-CN":
+      return "标准：" + formatValue(locale, args.criterion);
+    case "en-XA":
+      return "[" + "Çŕîţéŕîöñ: " + formatValue(locale, args.criterion) + "·····]";
+  }
+}
+
+/** { $count -> [one] { NUMBER($count) } series *[other] { NUMBER($count) } series } */
+export function recordsSeriesCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " series",
+          other: formatNumber(locale, args.count) + " series",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "共 " + formatNumber(locale, args.count) + " 个系列";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " šéŕîéš",
+            other: formatNumber(locale, args.count) + " šéŕîéš",
+          },
+          "other",
+        ) +
+        "···]"
+      );
+  }
+}
+
+/** Length { NUMBER($length) } */
+export function recordsSeriesLength(
+  args: { length: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Length " + formatNumber(locale, args.length);
+    case "zh-CN":
+      return "长度 " + formatNumber(locale, args.length);
+    case "en-XA":
+      return "[" + "Ļéñĝţĥ " + formatNumber(locale, args.length) + "···]";
+  }
+}
+
 /** Criteria */
 export function recordsCriteria(locale: Locale = getLocale()): string {
   switch (locale) {

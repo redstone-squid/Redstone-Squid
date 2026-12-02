@@ -17,6 +17,7 @@
   import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
   import RecordList from "@/features/catalogue/RecordList.svelte";
   import RecordRow from "@/features/catalogue/RecordRow.svelte";
+  import RecordSeriesList from "@/features/catalogue/RecordSeriesList.svelte";
   import RecordTable from "@/features/catalogue/RecordTable.svelte";
   import SchematicViewer from "@/features/catalogue/SchematicViewer.svelte";
   import List from "@/ui/data/List.svelte";
@@ -29,6 +30,7 @@
     recordDetailScenarios,
     recordPerCriterion,
     recordScenarios,
+    recordSeriesFixtures,
     recordTableFixtures,
     unnamedHistory,
   } from "@/workbench/fixtures";
@@ -303,6 +305,14 @@
   description={m.storyRecordtableDescription()}
 >
   <RecordTable records={recordTableFixtures()} caption={m.recordsTitle()} />
+</Story>
+
+<Story
+  name="RecordSeriesList"
+  source="features/catalogue/RecordSeriesList.svelte"
+  description={m.storyRecordserieslistDescription()}
+>
+  <RecordSeriesList series={recordSeriesFixtures()} />
 </Story>
 
 <Story

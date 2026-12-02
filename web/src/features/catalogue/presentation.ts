@@ -13,6 +13,7 @@ import type {
   RecordFact,
   RecordMetric,
 } from "@/generated/types.gen";
+import { formatList } from "@/locales/format";
 import { localizePath } from "@/locales/locale";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
@@ -60,6 +61,12 @@ export function buildLabelParts(build: NamedBuild, formal = false) {
 export function buildName(build: NamedBuild): string {
   const { title, author, assisted } = buildLabelParts(build);
   return [title, assisted && m.buildAiAssisted(), author].filter(Boolean).join(" · ");
+}
+
+/** A holder credited by its creators. Every public build has some; the build name covers incomplete data. */
+export function creatorCredit(build: NamedBuild & Pick<BuildIdentity, "creators">): string {
+  const creators = formatList((build.creators ?? []).map((creator) => creator.name));
+  return creators === "" ? buildName(build) : creators;
 }
 
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);

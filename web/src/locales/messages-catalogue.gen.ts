@@ -673,6 +673,22 @@ export function storyRecordrowDescription(locale: Locale = getLocale()): string 
   }
 }
 
+/** One criterion’s records under each pattern, a row per size with the holder’s preview. */
+export function storyRecordserieslistDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "One criterion’s records under each pattern, a row per size with the holder’s preview.";
+    case "zh-CN":
+      return "按图案分组列出同一标准的纪录，每个尺寸一行，并显示持有作品的预览。";
+    case "en-XA":
+      return (
+        "[" +
+        "Öñé çŕîţéŕîöñ’š ŕéçöŕđš ûñđéŕ éåçĥ þåţţéŕñ, å ŕöŵ þéŕ šîžé ŵîţĥ ţĥé ĥöļđéŕ’š þŕéṽîéŵ." +
+        "··································]"
+      );
+  }
+}
+
 /** Every record’s value and build in one table, for scanning many at once. */
 export function storyRecordtableDescription(locale: Locale = getLocale()): string {
   switch (locale) {

@@ -5,9 +5,14 @@ import TagFilter from "@/features/catalogue/TagFilter.svelte";
 import Disclosure from "@/ui/data/Disclosure.svelte";
 import Link from "@/ui/content/Link.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
-import { editionPath, readEdition, readRecordsState } from "@/features/catalogue/records-route";
+import {
+  CRITERION_COLUMNS,
+  editionPath,
+  readEdition,
+  readRecordsState,
+} from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
-import { recordsCategories, recordsVersions } from "@/generated/sdk.gen";
+import { recordsCategories, recordsSeries, recordsVersions } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
@@ -23,25 +28,41 @@ const filled = new URLSearchParams([...Astro.url.searchParams].filter(([, value]
 if (filled.size !== Astro.url.searchParams.size) {
   return Astro.redirect(localizePath(filled.size > 0 ? `${path}?${filled}` : path), 301);
 }
-const state = readRecordsState(edition, Astro.url.searchParams);
+let state = readRecordsState(edition, Astro.url.searchParams);
 const address = readPageAddress(Astro.url.searchParams);
 const filters = {
   edition,
   version: state.scope,
   build_kind: [state.kind],
-  criterion: state.criteria.length > 0 ? state.criteria : undefined,
   ...doorSizeQuery(state.size),
   tag_slug: state.tags.length > 0 ? state.tags : undefined,
 };
-const [listing, versionOptions] = await Promise.all([
-  load(
-    recordsCategories({
-      client: Astro.locals.api,
-      query: { ...filters, sort: state.sort, ...address },
-    }),
-  ),
+const query = { ...filters, sort: state.sort, ...address };
+const series = (criterion: (typeof state.criteria)[number]) =>
+  load(recordsSeries({ client: Astro.locals.api, query: { ...query, criterion } }));
+const [loaded, versionOptions] = await Promise.all([
+  state.view === "series"
+    ? series(state.criteria[0] ?? "smallest").then((page) => ({ ...page, view: "series" as const }))
+    : load(
+        recordsCategories({
+          client: Astro.locals.api,
+          query: { ...query, criterion: state.criteria.length > 0 ? state.criteria : undefined },
+        }),
+      ).then((page) => ({ ...page, view: "grid" as const })),
   load(recordsVersions({ client: Astro.locals.api, query: { edition: filters.edition } })),
 ]);
+let listing = loaded;
+// Series default to smallest; a kind without smallest records opens on its first criterion.
+const fallback = CRITERION_COLUMNS.find((criterion) => criterion in listing.choices.criteria);
+if (
+  listing.view === "series" &&
+  !Astro.url.searchParams.has("criterion") &&
+  listing.choices.criteria.smallest === undefined &&
+  fallback !== undefined
+) {
+  listing = { ...(await series(fallback)), view: "series" };
+  state = { ...state, criteria: [fallback] };
+}
 const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
 const pastEnd = listing.items.length === 0 && last !== null;

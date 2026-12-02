@@ -258,6 +258,16 @@ records-sort = Sort order
 records-sort-current = Sort: { $order }
 records-sort-catalogue = Catalogue order
 records-sort-recent = Recently changed
+records-view = View
+records-view-series = By size
+records-view-grid = By category
+records-criterion = Criterion
+records-criterion-current = Criterion: { $criterion }
+records-series-count = { $count ->
+    [one] { NUMBER($count) } series
+   *[other] { NUMBER($count) } series
+    }
+records-series-length = Length { NUMBER($length) }
 records-criteria = Criteria
 records-criteria-current = Criteria: { $criteria }
 records-criteria-all = All criteria
@@ -1455,6 +1465,7 @@ story-no-slime = No slime blocks
 story-on-a-build-page = On a build page
 story-pending-extender = Extender awaiting review
 story-recordrow-description = A record as one row: for the records a build or creator holds.
+story-recordserieslist-description = One criterion’s records under each pattern, a row per size with the holder’s preview.
 story-recordtable-description = Every record’s value and build in one table, for scanning many at once.
 story-smallest-extender = Smallest piston extender
 story-smallest-flush-door = Smallest 3×3 flush piston door
