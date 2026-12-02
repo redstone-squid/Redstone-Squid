@@ -224,7 +224,7 @@ declaration and explain surprising decisions beside the code that depends on the
   [API errors](tests/unit/server-api.test.ts) for HTTP contracts with MSW.
 - `tests/e2e`: Playwright against the built site and the fixture API in `tests/fixtures/api.ts`.
   Follow [record details](tests/e2e/records.spec.ts) for visible page content and HTTP contracts.
-  Remove a route from the placeholder matrix when its page ships.
+  Remove a route from the placeholder matrix when its page ships. Generally don't run all the e2e tests as they are slow, keep the full run to CI.
 - `tests/review`: axe, overflow, alignment, and recorded workflows of the design-system workbench. CI
   also compares its screenshots with master's and reports differences without failing.
 - Use `@tests/` for imports of shared test support. Browser specs import `test` and
