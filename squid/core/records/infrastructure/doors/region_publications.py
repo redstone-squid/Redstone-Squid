@@ -32,6 +32,7 @@ from squid.core.records.models import (
     DoorRegionSnapshot,
 )
 from squid.core.tags.models import TagDefinition
+from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 
@@ -202,12 +203,17 @@ class PostgresDoorRecordRegions:
         row = rows.one_or_none()
         return None if row is None else _publication(*row)
 
-    async def list_current(self, *, selector: PageSelector, page_size: int) -> Page[DoorRegionPublication]:
+    async def list_current(
+        self, *, selector: PageSelector, page_size: int, edition: Edition | None = None
+    ) -> Page[DoorRegionPublication]:
         session = self._session()
-        total = await session.scalar(select(func.count()).select_from(DoorRegionQuery).where(~DoorRegionQuery.retired))
+        live = ~DoorRegionQuery.retired
+        if edition is not None:
+            live &= DoorRegionQuery.identity_document["edition"].astext == edition
+        total = await session.scalar(select(func.count()).select_from(DoorRegionQuery).where(live))
         page = await KeysetOrder("id", DoorRegionQuery.id, DoorRegionQuery.id, descending=False).page(
             session,
-            self._listing().where(~DoorRegionQuery.retired),
+            self._listing().where(live),
             selector,
             page_size=page_size,
             total=total or 0,

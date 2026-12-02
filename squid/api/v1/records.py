@@ -462,6 +462,7 @@ class DoorRegionPage:
 async def list_door_regions(
     services: Services,
     caller: CurrentCaller,
+    edition: FromQuery[Edition | None] = None,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
     cursor: CursorParam = None,
@@ -469,7 +470,7 @@ async def list_door_regions(
     """List regional door records with their latest attempt, published regions and public holders."""
     context = caller.context()
     page = await services.door_record_queries.list_current(
-        selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size, context=context
+        selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size, edition=edition, context=context
     )
     holder_ids = sorted(
         {

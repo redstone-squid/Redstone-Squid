@@ -55,6 +55,11 @@ async def test_publication_is_atomic_immutable_and_recovers_from_failures(
         assert listing.total == 1
         assert listing.items[0].latest.result == exact.result
         assert listing.items[0].published == current.published
+        other = "Java" if query.edition == "Bedrock" else "Bedrock"
+        assert (await uow.record_regions.list_current(selector=FIRST_PAGE, page_size=20, edition=other)).total == 0
+        assert (
+            await uow.record_regions.list_current(selector=FIRST_PAGE, page_size=20, edition=query.edition)
+        ).total == 1
         await uow.records.publish(replace(batch, door_regions=()))
         assert await uow.record_regions.registered() == (query,)
         retired = await uow.record_regions.list_current(selector=FIRST_PAGE, page_size=20)

@@ -29,6 +29,7 @@ from squid.core.records.application.ports import RecordUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 
 
 class DoorPointQuery(DoorRecordQuery):
@@ -139,10 +140,10 @@ class DoorRecordQueryService:
 
     @application_operation
     async def list_current(
-        self, *, selector: PageSelector, page_size: int, context: ActingContext
+        self, *, selector: PageSelector, page_size: int, edition: Edition | None = None, context: ActingContext
     ) -> Page[DoorRegionPublication]:
         async with self._uow_factory() as uow:
-            return await uow.record_regions.list_current(selector=selector, page_size=page_size)
+            return await uow.record_regions.list_current(selector=selector, page_size=page_size, edition=edition)
 
     @application_operation
     async def current(self, query: DoorRecordQuery, *, context: ActingContext) -> DoorRegionPublication | None:

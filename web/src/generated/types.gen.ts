@@ -11385,6 +11385,7 @@ export type RecordsListDoorRegionsData = {
     };
     path?: never;
     query?: {
+        edition?: 'Java' | 'Bedrock' | null;
         /**
          * Maximum number of items to return.
          */

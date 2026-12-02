@@ -21015,6 +21015,25 @@
         "operationId": "records_list_door_regions",
         "parameters": [
           {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "page_size",
             "in": "query",
             "schema": {
