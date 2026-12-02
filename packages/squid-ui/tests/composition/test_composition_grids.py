@@ -17,9 +17,11 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "grid", "1")
 SLACK = AdapterProfile(SlackAdapter, "grid", "1")
@@ -53,7 +55,7 @@ def test_row_pages_keep_columns_and_publish_only_visible_cells(target: Target[An
     )
     session = PresentationState()
     result = plan(grid(6), target=target, composition=options, session=session, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     for index in range(3):
         page = result.for_page({IDENTITY: index})
         assert {key for key in page.bindings if key.startswith("board.")} == {
@@ -66,7 +68,7 @@ def test_row_pages_keep_columns_and_publish_only_visible_cells(target: Target[An
             assert html_scene.HtmlAttribute(html_scene.HtmlAttributeName.ROLE, "grid") in table.attributes
     session.apply_updates(result.session_updates)
     repeated = plan(grid(6), target=target, composition=options, session=session, strict=True)
-    assert repeated.allocation is result.allocation
+    assert retained_allocation(repeated) is retained_allocation(result)
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
@@ -88,7 +90,7 @@ def test_coordinate_pages_preserve_unavailable_cells_as_context(target: Target[A
             automatic=True, selections={IDENTITY: "grid.coordinates"}, partitions={IDENTITY: (1, 2)}
         ),
     )
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     first, second = (result.for_page({IDENTITY: index}) for index in range(2))
     first_wire, second_wire = scene.Codec.dumps(first.scene), scene.Codec.dumps(second.scene)
     assert "A1 [x] Closed zero" in first_wire and "C1 [x] Closed one" in first_wire

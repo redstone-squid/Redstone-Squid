@@ -20,11 +20,13 @@ from squid_ui.interactions.forms import FormBinding, FormSpec, SubmitEvent, Text
 from squid_ui.overflow import Never
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.selectors import query, select
+from tests.support.planning import retained_allocation
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-controls.discord", "1")
 TARGETS: list[Target[Any, Any, Any, Any]] = [components_v2_target(ADAPTER), classic_target(ADAPTER)]
@@ -52,7 +54,7 @@ def test_premium_buttons_retain_skus_in_exact_and_automatic_rows(
     buttons = tuple(native.PremiumButton(index + 1) for index in range(6 if grouped else 2))
     node = native.ControlGroup(buttons) if grouped else native.Row(buttons)
     result = plan(sl.region(node, key="r", title="R"), target=target, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert [
         item.sku_id for row in rows(result.scene.body) for item in row if isinstance(item, discord_scene.PremiumButton)
     ] == [button.sku_id for button in buttons]
@@ -89,7 +91,7 @@ def test_native_rows_preserve_keys_emoji_and_routed_controls(target: Target[Any,
         )
     )
     result = plan(sl.region(controls, key="r", title="R"), target=target, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert set(result.bindings) == {"emoji"}
     assert result.bindings["emoji"].handler is untouched
     rendered = rows(result.scene.body)
@@ -120,9 +122,9 @@ def test_control_groups_can_split_across_pages(target: Target[Any, Any, Any, Any
         target=target,
         composition=CompositionOptions(automatic=True, partitions={region: (3, 6)}),
     )
-    assert result.allocation is not None
-    assert set(result.allocation.select({region: 0}).bindings) == {"0", "1", "2"}
-    assert set(result.allocation.select({region: 1}).bindings) == {"3", "4", "5"}
+    assert result.certificate is CertificateScope.FAMILY
+    assert set(retained_allocation(result).select({region: 0}).bindings) == {"0", "1", "2"}
+    assert set(retained_allocation(result).select({region: 1}).bindings) == {"3", "4", "5"}
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
@@ -149,11 +151,11 @@ def test_native_bindings_only_exist_on_their_visible_page(target: Target[Any, An
     )
     region = OccurrenceId(("root", "r"))
     result = plan(node, target=target, composition=CompositionOptions(automatic=True, partitions={region: (1, 2)}))
-    assert result.allocation is not None
-    assert "first" in result.allocation.select({region: 0}).bindings
-    assert "second" not in result.allocation.select({region: 0}).bindings
-    assert "second" in result.allocation.select({region: 1}).bindings
-    assert "first" not in result.allocation.select({region: 1}).bindings
+    assert result.certificate is CertificateScope.FAMILY
+    assert "first" in retained_allocation(result).select({region: 0}).bindings
+    assert "second" not in retained_allocation(result).select({region: 0}).bindings
+    assert "second" in retained_allocation(result).select({region: 1}).bindings
+    assert "first" not in retained_allocation(result).select({region: 1}).bindings
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
@@ -204,7 +206,7 @@ def test_native_callback_change_invalidates_retained_allocation(target: Target[A
     first = plan(sl.region(button, key="r", title="R"), target=target, session=session)
     session.apply_updates(first.session_updates)
     second = plan(sl.region(replace(button, on_click=changed), key="r", title="R"), target=target, session=session)
-    assert second.allocation is not first.allocation
+    assert retained_allocation(second) is not retained_allocation(first)
     assert second.bindings["action"].handler is changed
 
 
@@ -229,7 +231,7 @@ def test_lossless_native_text_preserves_roles_and_structured_content(target: Tar
         title="R",
     )
     result = plan(node, target=target, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     wire = scene.Codec.dumps(result.scene)
     assert "## Heading" in wire and "https://example.com" in wire
     assert "```py" in wire and "-# Footer" in wire

@@ -13,6 +13,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Condense, Drop, Never, Spill, alts
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.target import Target
 
@@ -30,7 +31,7 @@ def test_single_text_condensation_and_spill_keep_their_existing_loss_permission(
 ) -> None:
     node = sl.region(native.Text("abcdefghijk", overflow=overflow), key="r", title="R")
     result = plan(node, target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     if isinstance(overflow, Condense):
         assert "abcdefghi…" in scene.Codec.dumps(result.scene)
         assert [event.message for event in result.report.events] == ["Shortening"]
@@ -45,7 +46,7 @@ def test_single_text_condensation_and_spill_keep_their_existing_loss_permission(
 def test_native_text_replacements_retain_the_preferred_fitting_rung(target: Target[Any, Any, Any, Any]) -> None:
     node = native.Text("Too long to fit here", overflow=alts("First rung", "Second"))
     result = plan(sl.region(node, key="r", title="R"), target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "First rung" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Replacement"]
     with pytest.raises(CompositionInfeasibleError):

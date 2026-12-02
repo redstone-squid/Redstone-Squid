@@ -50,12 +50,12 @@ def main() -> None:
         warm = plan(document, target=effective, composition=options, cache=cache, session=session, nav=default_nav)
         warm_ms = (perf_counter() - start) * 1000
         session.apply_updates(warm.session_updates)
-        assert warm.allocation is not None
+        assert warm.certificate is sl.planning.CertificateScope.FAMILY
         start = perf_counter()
         for index in range(50):
             options = replace(
                 options,
-                pages={identity: index % len(value.cuts) for identity, value in warm.allocation.regions.items()},
+                pages={region.identity: index % region.pages for region in warm.report.regions},
             )
             turn = plan(document, target=effective, composition=options, cache=cache, session=session, nav=default_nav)
             assert turn.metrics.work_used == turn.metrics.target_evaluations == 0

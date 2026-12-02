@@ -23,10 +23,11 @@ from squid_ui.planning import (
     SearchCompletion,
 )
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.composition import OccurrenceId
+from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.exact_plan_cache import ExactPlanCache
 from squid_ui.planning.resources import Axis, ResourceCost
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "joint.discord", ">=1"))
 SLACK = squid_ui.ext.slack.message_target(adapter=AdapterProfile(SlackAdapter, "joint.slack", ">=1"))
@@ -53,17 +54,20 @@ def test_public_automatic_planning_and_page_selection(target: Literal["v2", "sla
         case "html":
             result = sl.planning.plan(node, target=squid_ui.ext.html.target(), composition=options)
     assert result.report.search is not None and result.report.search.optimal
-    assert result.allocation is not None
-    assert result.allocation.regions[identity].cuts == (1, 3)
-    assert result.allocation.regions[identity].anchors[0] != result.allocation.regions[identity].anchors[1]
-    region = result.allocation.regions[identity]
+    assert result.certificate is CertificateScope.FAMILY
+    assert retained_allocation(result).regions[identity].cuts == (1, 3)
+    assert (
+        retained_allocation(result).regions[identity].anchors[0]
+        != retained_allocation(result).regions[identity].anchors[1]
+    )
+    region = retained_allocation(result).regions[identity]
     assert [ref.keys[-2] for ref in region.source_order] == ["0", "1", "2"]
     assert {ref.keys[-2] for ref in region.anchors[1]} == {"1", "2"}
     assert "Row 1" in scene.Codec.dumps(result.scene)
     first = result.for_page({identity: 0})
     assert "Row 0" in scene.Codec.dumps(first.scene)
     assert "Row 1" not in scene.Codec.dumps(first.scene)
-    assert first.allocation is result.allocation
+    assert retained_allocation(first) is retained_allocation(result)
     assert first.report.search is result.report.search
     assert first.metrics.cache_hit
     assert first.metrics.work_used == first.metrics.target_evaluations == 0
@@ -78,9 +82,9 @@ def test_default_allowance_returns_a_certified_larger_layout() -> None:
     )
     assert result.report.search is not None
     assert result.report.search.work_used <= CompositionOptions().work_limit
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     identity = OccurrenceId(("root", "r"))
-    count = len(result.allocation.regions[identity].cuts)
+    count = len(retained_allocation(result).regions[identity].cuts)
     assert count >= 8
     for page in range(count):
         assert result.for_page({identity: page}).cost.get(Axis.DISPLAY_TEXT) <= 330
@@ -163,7 +167,7 @@ def test_custom_automatic_rules_share_the_public_boundary() -> None:
         target=V2,
         composition=AutomaticComposition(V2CompositionRules[ComponentsV2Target, object]()),
     )
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert result.report.search is not None and result.report.search.optimal
     assert result.metrics.target_evaluations == 1
 
@@ -215,5 +219,5 @@ def test_explicit_options_do_not_replay_an_implicit_plan() -> None:
         )
     # Explicit options neither read nor replace the implicit owner's exact snapshot.
     replay = sl.planning.plan(document, target=V2, session=session, snapshot=snapshot)
-    assert replay.allocation is implicit.allocation
+    assert retained_allocation(replay) is retained_allocation(implicit)
     assert replay.metrics.cache_hit

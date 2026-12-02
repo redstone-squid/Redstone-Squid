@@ -20,6 +20,7 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
@@ -81,7 +82,7 @@ def test_spilled_list_keeps_original_ordered_number_and_source(target: Target[An
     wire = scene.Codec.dumps(result.scene)
     assert "High" in wire and "Low" not in wire and "+1" in wire
     assert [event.path.split("/")[-1] for event in result.report.events] == ["low"]
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     if isinstance(result.scene.body, html_scene.HtmlBody):
         assert 'value="2"' in squid_ui.ext.html.Renderer().draw(result.scene, plan=result)
     else:

@@ -20,8 +20,10 @@ from squid_ui.interactions import ActionResponder, Actor, PressEvent, SelectionE
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "navigation.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "navigation.slack", "1")
@@ -55,7 +57,7 @@ async def test_destination_callbacks_preserve_controlled_ownership(
         display=display,
     )
     result = plan(node, target=target, session=session)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "Unavailable" not in scene.Codec.dumps(result.scene)
     assert not received and not session.node_values
     if display == NavigationDisplay.INDIVIDUAL:
@@ -83,7 +85,7 @@ def test_navigation_selection_changes_invalidate_retained_allocations(target: Ta
     session.apply_updates(first.session_updates)
     session.set_node_value("destinations", "b")
     second = plan(node, target=target, session=session)
-    assert second.allocation is not first.allocation
+    assert retained_allocation(second) is not retained_allocation(first)
     assert second.scene != first.scene
 
 
@@ -102,10 +104,10 @@ def test_destination_pages_are_independent_of_content_pages(target: Target[Any, 
     outer, navigation = OccurrenceId(("root", "body", "r")), OccurrenceId(("root", "body", "destinations"))
     options = CompositionOptions(automatic=True, partitions={outer: (1, 2), navigation: (2, 4)})
     first = plan(node, target=target, composition=options, session=session)
-    assert first.allocation is not None
+    assert first.certificate is CertificateScope.FAMILY
     for body_page in range(2):
         for nav_page in range(2):
-            wire = scene.Codec.dumps(first.allocation.select({outer: body_page, navigation: nav_page}).scene)
+            wire = scene.Codec.dumps(retained_allocation(first).select({outer: body_page, navigation: nav_page}).scene)
             assert ("first body" if body_page == 0 else "second body") in wire
             for index in range(4):
                 assert (f"Destination {index}" in wire) == (index // 2 == nav_page)
@@ -123,7 +125,7 @@ def test_grouped_navigation_paginates_at_the_native_option_limit(target: Target[
         target, limits=replace(target.limits, components=replace(target.limits.components, select_options=2))
     )
     result = plan(node, target=limited)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert result.scene.pagers[0].pages == 3
     assert "__cursor_next.destinations.destinations" in result.bindings
 

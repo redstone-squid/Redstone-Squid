@@ -39,6 +39,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
 from squid_ui.overflow import Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionUnsupportedError
 from squid_ui.target_types import Renderable
 
@@ -123,7 +124,7 @@ def test_a_page_footer_is_resolved_on_every_text_primitive(make: Any) -> None:
     result = plan(paged, target=components_v2_target(ADAPTER))
     assert "hello" in scene.Codec.dumps(result.scene)
     assert "page 1" in scene.Codec.dumps(result.scene)
-    assert result.allocation is not None
-    occurrence = next(iter(result.allocation.regions))
+    assert result.certificate is CertificateScope.FAMILY
+    occurrence = result.report.regions[0].identity
     second = result.for_page({occurrence: 1})
     assert "page 2" in scene.Codec.dumps(second.scene)

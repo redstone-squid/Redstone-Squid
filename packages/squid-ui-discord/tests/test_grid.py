@@ -12,10 +12,12 @@ from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning.allocation import AllocationSnapshot
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.runtime import PresentationState
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import query, select
+from tests.support.planning import retained_allocation
 
 
 def _cells(count: int) -> tuple[sp.GridCell, ...]:
@@ -39,8 +41,8 @@ def test_explicit_matrix_table_is_dense_and_authoritative() -> None:
 
     assert text.splitlines()[1].split() == ["Name", "Value"]
     assert "-+-" not in text
-    assert isinstance(result.allocation, AllocationSnapshot)
-    assert any(selection == "matrix" for _, selection in result.allocation.selection)
+    assert isinstance(retained_allocation(result), AllocationSnapshot)
+    assert any(selection == "matrix" for _, selection in result.report.selected_offers)
 
 
 async def test_exact_button_grid_keeps_rows_keys_disabled_state_and_payload() -> None:
@@ -93,7 +95,7 @@ def test_semantic_grid_selects_a_legal_strategy(count: int, columns: int, scene_
     )
 
     assert query(result.scene, select(scene_type)).exists()
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     if strategy == "paged_select":
         picker = query(result.scene, select(discord_scene.Select)).all()[0].node
         assert 1 <= len(picker.options) <= 25
@@ -116,7 +118,7 @@ def test_changed_grid_shape_recomputes_its_shared_representation() -> None:
     )
 
     assert query(second.scene, "scene.Button").exists()
-    assert second.allocation is not first.allocation
+    assert retained_allocation(second) is not retained_allocation(first)
 
 
 async def test_coordinate_grid_lists_only_available_cells_and_submits_stable_keys() -> None:

@@ -17,8 +17,10 @@ from squid_ui.interactions import ActionResponder, Actor, PressEvent, SelectionE
 from squid_ui.pages import PagePosition
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "items.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "items.slack", "1")
@@ -135,9 +137,9 @@ def test_opened_item_heading_and_back_repeat_on_every_detail_page(target: Target
     )
     identity = OccurrenceId(("root", "catalog"))
     result = plan(node, target=target, composition=CompositionOptions(automatic=True, partitions={identity: (1, 2)}))
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     for index in range(2):
-        page = result.allocation.select({identity: index})
+        page = retained_allocation(result).select({identity: index})
         wire = scene.Codec.dumps(page.scene)
         assert "First" in wire and ("first body" if index == 0 else "second body") in wire
         assert "catalog.back" in page.bindings

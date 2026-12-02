@@ -38,6 +38,7 @@ from squid_ui.interactions.forms import (
 )
 from squid_ui.pages import PagePosition
 from squid_ui.planning import ExactPlanCache, PartitionHintCache, ResourceCost
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.result import PlanResult
 from squid_ui.presentation_state import PresentationState
@@ -401,7 +402,7 @@ def test_html_paging_honors_min_fill() -> None:
         )
 
     default = sl.planning.plan(build(0), target=squid_ui.ext.html.target())
-    assert default.allocation is not None
+    assert default.certificate is CertificateScope.FAMILY
     assert default.scene.pagers[0].pages == 2
 
     filled = sl.planning.plan(build(9), target=squid_ui.ext.html.target())
@@ -414,11 +415,11 @@ def test_html_character_pages_reconstruct_styled_prose_without_counting_chrome()
         target=squid_ui.ext.html.target(),
         strict=True,
     )
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
+    assert result.certificate is CertificateScope.FAMILY
+    (region,) = result.report.regions
     fragments: list[str] = []
-    for index in range(len(result.allocation.regions[identity].cuts)):
-        page = result.for_page({identity: index})
+    for index in range(region.pages):
+        page = result.for_page({region.identity: index})
         strong = [
             node
             for node in testing.walk(page.scene.body.children)

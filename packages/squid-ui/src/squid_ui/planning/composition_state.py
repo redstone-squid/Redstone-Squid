@@ -4,7 +4,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import partial
 from hashlib import sha256
-from types import MappingProxyType
 from typing import Any
 from urllib.parse import quote
 
@@ -19,6 +18,7 @@ from squid_ui.native import NativeTraits, NativeValue
 from squid_ui.overflow import FIRST_PAGE, RoutedPage
 from squid_ui.pages import InitialPage, PagePosition
 from squid_ui.planning.action_projection import prepare_action_allocation
+from squid_ui.planning.allocation import AllocationSelection
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
 from squid_ui.planning.identity import requires_live_preparation, stable_fingerprint
 from squid_ui.planning.interaction_semantics import ItemSummary
@@ -26,7 +26,7 @@ from squid_ui.planning.offers import region_cursor_key
 from squid_ui.planning.pagination.cursors import CursorCoordinator, MaterializedCursorRequest
 from squid_ui.planning.pagination.reuse import same_allocation_document
 from squid_ui.planning.request import CompositionOptions, PlanRequest
-from squid_ui.planning.result import PlanMetrics, PlanResult, PlanReuse, RegionReport
+from squid_ui.planning.result import PlanMetrics, PlanReport, PlanResult, PlanReuse, RegionReport
 from squid_ui.planning.reveals import RevealResolver
 from squid_ui.planning.semantic_index import ItemBranch, SemanticGraph, semantic_graph
 from squid_ui.planning.structure import disclosure_state, opened_item
@@ -47,14 +47,16 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
     The request retains the live presentation session so page callbacks resolve current
     cursors. Graph and fingerprint describe the authored snapshot, not that mutable state.
     Delivery installs this owner on the session; failed delivery leaves the old owner intact.
-    Use prepare() for a different document; replacing only the result preserves its graph and fingerprint.
+    A different document needs its own graph and fingerprint.
     """
 
     document: Document[RenderTargetT]
     request: PlanRequest[BodyT, RenderTargetT, AdapterT]
     environment: tuple[object, ...]
     options: CompositionOptions
-    result: PlanResult[BodyT]
+    allocation: AllocationSelection[PlanResult[BodyT]] = field(repr=False)
+    report: PlanReport
+    metrics: PlanMetrics
     graph: SemanticGraph[RenderTargetT, Any] = field(repr=False, compare=False)
     fingerprint: str
     _cursor_fingerprints: dict[OccurrenceId, str] = field(default_factory=dict, repr=False, compare=False)
@@ -65,26 +67,27 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         document: Document[RenderTargetT],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         options: CompositionOptions,
-        result: PlanResult[BodyT],
+        allocation: AllocationSelection[PlanResult[BodyT]],
+        report: PlanReport,
+        metrics: PlanMetrics,
     ) -> RetainedComposition[BodyT, RenderTargetT, AdapterT]:
         """Capture allocation inputs, excluding the transient page coordinates."""
-        # Preparation belongs to the authored snapshot. Replacing its result must
-        # retain these values rather than traverse and fingerprint the tree again.
         graph = semantic_graph(Group(document.children, key=document.key or "@document"))
         fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
-        if request.session is not None and result.allocation is not None:
+        if request.session is not None:
             frontend = request.target.adapter.frontend or request.target.adapter.name
-            allocation = prepare_action_allocation(result.allocation, graph, frontend, request.presentation.placements)
-            # The envelope supplies diagnostics; selected pages supply live bindings.
-            result = replace(
-                result,
-                bindings=MappingProxyType({}),
-                form_bindings=MappingProxyType({}),
-                form_plans=MappingProxyType({}),
-                resources=MappingProxyType({}),
-                allocation=allocation,
-            )
-        return cls(document, request, request.allocation_key(), replace(options, pages={}), result, graph, fingerprint)
+            allocation = prepare_action_allocation(allocation, graph, frontend, request.presentation.placements)
+        return cls(
+            document,
+            request,
+            request.allocation_key(),
+            replace(options, pages={}),
+            allocation,
+            report,
+            metrics,
+            graph,
+            fingerprint,
+        )
 
     def reuse(
         self,
@@ -95,7 +98,11 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         """Present matching certified cuts with the current authored ownership values."""
         # Controlled coordinates do not invalidate cuts, but their new values must
         # participate in cursor resolution. Unchanged snapshots keep the prepared graph.
-        owner = self if document == self.document else self.prepare(document, request, options, self.result)
+        owner = (
+            self
+            if document == self.document
+            else self.prepare(document, request, options, self.allocation, self.report, self.metrics)
+        )
         return owner.present(options.pages, request=request, options=options)
 
     def matches(
@@ -124,12 +131,11 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         """Select certified output against current cursors without rebuilding authored structure."""
         request = self.request if request is None else request
         options = self.options if options is None else options
-        result = self.result
+        metrics = self.metrics
         if pages is not None:
             options = replace(options, pages=pages)
-            result = replace(result, metrics=PlanMetrics(cache_hit=True, reuse=PlanReuse.ALLOCATION))
-        allocation = result.allocation
-        assert allocation is not None
+            metrics = PlanMetrics(cache_hit=True, reuse=PlanReuse.ALLOCATION)
+        allocation = self.allocation
         fingerprint = self.fingerprint
         graph = self.graph
         overrides = {**request.presentation.pending_positions, **(request.positions or {})}
@@ -267,7 +273,13 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 )
             reports.append(
                 RegionReport(
-                    region.cursor_key, region.allocation, len(region.cuts), position.page, selected_anchor, region.cuts
+                    identity,
+                    region.cursor_key,
+                    region.allocation,
+                    len(region.cuts),
+                    position.page,
+                    selected_anchor,
+                    region.cuts,
                 )
             )
             if identity in visible:
@@ -349,16 +361,15 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
 
         return replace(
             selected,
-            page_selector=partial(self.present, request=request, options=options),
+            _select_page=partial(self.present, request=request, options=options),
             scene=output,
-            allocation=allocation,
             report=replace(
                 selected.report,
-                search=result.report.search,
-                selected_offers=result.report.selected_offers,
+                search=self.report.search,
+                selected_offers=self.report.selected_offers,
                 regions=tuple(reports),
                 scene_fingerprint=sha256(scene.Codec.dumps(output).encode()).hexdigest(),
             ),
-            metrics=result.metrics,
+            metrics=metrics,
             session_updates=tuple(updates) if request.session is not None or request.composition is None else (),
         )

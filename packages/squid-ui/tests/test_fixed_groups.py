@@ -6,14 +6,16 @@ import squid_ui as sl
 import squid_ui.ext.html as html
 from squid_ui.ext.discord import testing as discord_testing
 from squid_ui.planning import CompositionInfeasibleError, plan
+from squid_ui.planning.composition import CertificateScope
+from tests.support.planning import retained_allocation
 
 
 def test_fixed_groups_preserve_membership_and_short_final_group() -> None:
     document = sl.bullets(*(sl.bullet(str(i), key=str(i)) for i in range(5)), key="results", group_size=2)
     assert document.group_count == 3
     result = plan(document, target=html.target())
-    assert result.allocation is not None
-    region = next(iter(result.allocation.regions.values()))
+    assert result.certificate is CertificateScope.FAMILY
+    region = next(iter(retained_allocation(result).regions.values()))
     assert region.cuts == (2, 4, 5)
     assert [len(anchors) for anchors in region.anchors] == [2, 2, 1]
 
@@ -26,8 +28,8 @@ def test_fixed_groups_fail_when_the_group_cannot_fit() -> None:
     with pytest.raises(CompositionInfeasibleError):
         plan(fixed, target=target)
     adaptive = plan(sl.bullets(*entries, key="results", page_size=2), target=target)
-    assert adaptive.allocation is not None
-    assert len(next(iter(adaptive.allocation.regions.values())).cuts) > 1
+    assert adaptive.certificate is CertificateScope.FAMILY
+    assert len(next(iter(retained_allocation(adaptive).regions.values())).cuts) > 1
     assert fixed.group_count == 1
 
 

@@ -14,7 +14,6 @@ from squid_ui.authoring.presentations import FidelityEffect
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.handlers import bind_handlers
-from squid_ui.planning.allocation import AllocationSelection
 from squid_ui.planning.allocation_policy import SearchDiagnostics
 from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
@@ -52,6 +51,7 @@ class PlanEvent:
 class RegionReport:
     """The selected allocation and reconciled position of a materialized region."""
 
+    identity: OccurrenceId
     key: str
     allocation: ResourceCost
     pages: int
@@ -127,9 +127,7 @@ class PlanResult[BodyT = Body]:
     query_document: Document[Any, Any] | None = field(default=None, kw_only=True, repr=False, compare=False)
     _choices: tuple[tuple[OccurrenceId, str], ...] = field(default=(), kw_only=True, repr=False, compare=False)
 
-    allocation: AllocationSelection[PlanResult[BodyT]] | None = field(default=None, kw_only=True)
-
-    page_selector: Callable[[Mapping[OccurrenceId, int]], PlanResult[BodyT]] | None = field(
+    _select_page: Callable[[Mapping[OccurrenceId, int]], PlanResult[BodyT]] | None = field(
         default=None, kw_only=True, repr=False, compare=False
     )
 
@@ -139,19 +137,11 @@ class PlanResult[BodyT = Body]:
         return not self.effects
 
     def for_page(self, coordinates: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
-        """Select already certified output while retaining allocation diagnostics."""
-        if self.page_selector is not None:
-            return self.page_selector(coordinates)
-        if self.allocation is None:
-            message = "this result has no page allocation"
+        """Return the requested view, reusing certified pages when possible."""
+        if self._select_page is None:
+            message = "this result does not support page selection"
             raise ValueError(message)
-        selected = self.allocation.select(coordinates)
-        return replace(
-            selected,
-            report=replace(selected.report, search=self.report.search, selected_offers=self.report.selected_offers),
-            metrics=self.metrics,
-            allocation=self.allocation,
-        )
+        return self._select_page(coordinates)
 
 
 def prepare_bindings[BodyT: Body, RenderTargetT, AdapterT](

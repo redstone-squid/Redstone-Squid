@@ -24,9 +24,11 @@ from squid_ui.planning import (
     plan,
 )
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.resources import Axis, ResourceCost
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "thumbnails.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "thumbnails.slack", "1")
@@ -56,9 +58,9 @@ def test_thumbnail_repeats_with_its_heading_on_every_page(target: Target[Any, An
     )
     region = OccurrenceId(("root", "r"))
     result = plan(node, target=target, composition=CompositionOptions(automatic=True, partitions={region: (1, 2)}))
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     for index, value in enumerate(("first body", "second body")):
-        page = result.allocation.select({region: index}).scene
+        page = retained_allocation(result).select({region: index}).scene
         wire = scene.Codec.dumps(page)
         assert IMAGE in wire and "Details" in wire and value in wire
         assert ("second body" if index == 0 else "first body") not in wire
@@ -145,7 +147,7 @@ def test_thumbnail_changes_invalidate_a_delivered_allocation(target: Target[Any,
     first = plan(content(IMAGE), target=target, session=session)
     session.apply_updates(first.session_updates)
     repeated = plan(content(IMAGE), target=target, session=session)
-    assert repeated.allocation is first.allocation
+    assert retained_allocation(repeated) is retained_allocation(first)
     changed = plan(content("https://example.invalid/new.png"), target=target, session=session)
-    assert changed.allocation is not first.allocation
+    assert retained_allocation(changed) is not retained_allocation(first)
     assert IMAGE not in scene.Codec.dumps(changed.scene)

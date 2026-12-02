@@ -16,6 +16,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordTarget
 from squid_ui.ext.discord.testing import commit_classic_render, commit_render, interaction_harness, query
 from squid_ui.interactions.forms import IntField
 from squid_ui.planning import PartitionHintCache, plan
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.pagination.navigation import NavigationContext, NavigationState
 from squid_ui.selectors import select as select_node
 
@@ -240,7 +241,7 @@ async def test_cached_jump_form_calls_the_current_page_owner() -> None:
             cache=cache,
         )
     # Shared pagination keeps live bindings fresh; structural cache reuse is phase 5.
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     await result.form_bindings["__cursor_seek.entries.jump"].on_submit(engine.submit_event({"page": 73}))
     assert seen == [("second", 72)]
 

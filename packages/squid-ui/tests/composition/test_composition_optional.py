@@ -16,8 +16,10 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.target import Target
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "optional.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "optional.slack", "1")
@@ -42,7 +44,7 @@ async def untouched(event: sl.PressEvent) -> None:
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_optional_content_is_retained_when_it_fits(target: Target[Any, Any, Any, Any]) -> None:
     result = plan(sl.optional(sl.paragraph("Optional body", key="body")), target=target, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "Optional body" in scene.Codec.dumps(result.scene)
     assert not any(event.code == "composition.effect" for event in result.report.events)
 
@@ -104,9 +106,9 @@ def test_lossless_pagination_precedes_omission() -> None:
         title="R",
     )
     result = plan(node, target=components_v2_target(DISCORD, limits=V2Limits(total_components=2)))
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     region = OccurrenceId(("root", "r"))
-    pages = [result.allocation.select({region: index}) for index in range(3)]
+    pages = [retained_allocation(result).select({region: index}) for index in range(3)]
     assert "Keep" in scene.Codec.dumps(pages[0].scene)
     assert "Also" in scene.Codec.dumps(pages[1].scene)
     assert "Extra" in scene.Codec.dumps(pages[2].scene)

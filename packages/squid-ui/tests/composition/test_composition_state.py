@@ -19,10 +19,12 @@ from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.pages import PagePosition
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.pagination.navigation import TurnPage
 from squid_ui.planning.resources import Axis, TargetLimits
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "test", ">=1"))
 REGION = OccurrenceId(("root", "r"))
@@ -42,7 +44,7 @@ def test_navigation_is_certified_and_cursor_only_selection_reuses_allocation(mon
         isinstance(node, discord_scene.Select) for node in result.scene.expect_body(discord_scene.ComponentsV2).children
     )
     session.apply_updates(result.session_updates)
-    allocation = result.allocation
+    allocation = retained_allocation(result)
     committed = session.cursor("$/r")
     session.request_cursor("$/r", PagePosition(page=1))
 
@@ -52,7 +54,7 @@ def test_navigation_is_certified_and_cursor_only_selection_reuses_allocation(mon
     monkeypatch.setattr("squid_ui.planning.composition_planner.search_composition", fail)
     monkeypatch.setattr("squid_ui.planning.composition_state.semantic_graph", fail)
     next_page = plan(document, target=V2, session=session, nav=page_select_nav, composition=OPTIONS)
-    assert next_page.allocation is allocation
+    assert retained_allocation(next_page) is allocation
     assert next_page.scene.pagers[0].page == 1
     assert next_page.report.selected_offers == result.report.selected_offers
     assert next_page.report.regions[0].page_ends == (2, 4)
@@ -83,17 +85,16 @@ def test_v2_certifies_independent_regions_by_scanning_each_page() -> None:
     assert result.report.regions == exhaustive.report.regions
     assert result.scene == exhaustive.scene
     assert result.bindings.keys() == exhaustive.bindings.keys()
-    assert result.allocation is not None and exhaustive.allocation is not None
     for coordinates in ({left: 5, right: 6}, {left: 2, right: 0}, {left: 0, right: 4}):
-        actual = result.allocation.select(coordinates)
-        expected = exhaustive.allocation.select(coordinates)
+        actual = retained_allocation(result).select(coordinates)
+        expected = retained_allocation(exhaustive).select(coordinates)
         assert actual.scene == expected.scene
         assert actual.cost == expected.cost
         assert actual.bindings.keys() == expected.bindings.keys()
 
     session.apply_updates(result.session_updates)
     turn = plan(document, target=V2, nav=default_nav, composition=replace(options, pages={right: 4}), session=session)
-    assert turn.allocation is result.allocation
+    assert retained_allocation(turn) is retained_allocation(result)
     assert turn.metrics.target_evaluations == turn.metrics.work_used == 0
     assert [pager.page for pager in turn.scene.pagers] == [0, 4]
 
@@ -107,7 +108,6 @@ def test_v2_independent_pages_reject_a_combination_that_exceeds_the_shared_limit
     options = CompositionOptions(automatic=True, partitions={left: (1, 2), right: (1, 2)})
     result = plan(document, target=target, nav=default_nav, composition=options)
     assert result.certificate is sl.planning.CertificateScope.VIEW
-    assert result.allocation is None
 
 
 def test_deleted_anchor_recovers_after_repartition_and_stages_history() -> None:
@@ -187,7 +187,7 @@ def test_controlled_cursor_movement_retains_allocation(monkeypatch: pytest.Monke
     second = plan(
         replace(node, page=Controlled(1, change)), target=V2, session=session, nav=default_nav, composition=OPTIONS
     )
-    assert second.allocation is first.allocation
+    assert retained_allocation(second) is retained_allocation(first)
     assert second.scene.pagers[0].page == 1
     assert not session.cursors
 
@@ -235,14 +235,14 @@ def test_root_and_local_pages_use_shared_allocation() -> None:
         target=target,
         nav=default_nav,
     )
-    assert root.allocation is not None
+    assert root.certificate is CertificateScope.FAMILY
     assert root.scene.pagers[0].key == "document"
     local = plan(
         primitives.Lines(tuple("abcd"), overflow=primitives.Paginate(key="lines", per=2)),
         target=target,
         nav=default_nav,
     )
-    assert local.allocation is not None
+    assert local.certificate is CertificateScope.FAMILY
     assert local.scene.pagers[0].pages == 2
 
 
@@ -277,7 +277,7 @@ def test_changed_callback_rebuilds_bindings_in_a_retained_owner() -> None:
         nav=default_nav,
         composition=OPTIONS,
     )
-    assert changed.allocation is not old.allocation
+    assert retained_allocation(changed) is not retained_allocation(old)
     binding = changed.bindings["__cursor_next.$/r"]
     assert isinstance(binding.handler, TurnPage)
     assert isinstance(binding.handler.commit.owner, Controlled)
@@ -302,7 +302,7 @@ def test_production_list_recovers_a_deleted_anchor_across_targets[
     session = PresentationState()
     original = sl.semantic.List(tuple(sl.semantic.ListItem(key, key) for key in "abcd"), key="items", page_size=2)
     first = plan(original, target=target, session=session, nav=default_nav, positions={"items": PagePosition(page=1)})
-    assert first.allocation is not None
+    assert first.certificate is CertificateScope.FAMILY
     session.apply_updates(first.session_updates)
     assert session.cursor("items").position.anchor == "c"
     changed = replace(original, items=tuple(item for item in original.items if item.key != "c"))
@@ -356,7 +356,7 @@ def test_controlled_region_inside_alternatives_reuses_allocation_with_current_ow
     first = plan(document(0), target=V2, session=session, nav=default_nav, composition=options)
     session.apply_updates(first.session_updates)
     second = plan(document(1), target=V2, session=session, nav=default_nav, composition=options)
-    assert second.allocation is first.allocation
+    assert retained_allocation(second) is retained_allocation(first)
     assert second.report.regions[0].page == 1
     assert second.report.regions[0].key == "$/choice/r"
     assert not session.cursors

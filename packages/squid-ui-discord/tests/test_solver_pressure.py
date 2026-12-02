@@ -8,8 +8,10 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.primitives import Paginate
 from squid_ui.ext.discord.target import v2
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.result import PlanResult
+from tests.support.planning import retained_allocation
 
 
 class TestBudgetContract:
@@ -42,7 +44,7 @@ class TestBudgetContract:
 
         result = sl.planning.plan(document, target=target)
 
-        assert result.allocation is not None
+        assert result.certificate is CertificateScope.FAMILY
         assert any(event.message == "Shortening" for event in result.report.events)
         text = [node.content for node in result.scene.body.children if isinstance(node, discord_scene.Text)]
         assert len(text) == 2
@@ -137,8 +139,8 @@ class TestRegionPagination:
         document = sl.paged(sl.block(sl.paragraph("x" * 120)), key="prose", chars=50)
 
         first = sl.planning.plan(document, target=DISCORD_V2_DPY27)
-        assert first.allocation is not None
-        identity = next(iter(first.allocation.regions))
+        assert first.certificate is CertificateScope.FAMILY
+        identity = next(iter(retained_allocation(first).regions))
         assert first.scene.pagers[0].pages is not None
         pages = [first.for_page({identity: index}) for index in range(first.scene.pagers[0].pages)]
         assert all(len(self._texts(page)[0]) <= 50 for page in pages)
@@ -166,8 +168,8 @@ class TestRegionPagination:
 
         first = sl.planning.plan(document, target=DISCORD_V2_DPY27)
 
-        assert first.allocation is not None
-        identity = next(iter(first.allocation.regions))
+        assert first.certificate is CertificateScope.FAMILY
+        identity = next(iter(retained_allocation(first).regions))
         assert first.scene.pagers[0].pages is not None
         pages = [first.for_page({identity: index}) for index in range(first.scene.pagers[0].pages)]
         assert all(sum(map(len, self._texts(page))) <= 100 for page in pages)

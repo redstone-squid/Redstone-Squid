@@ -37,10 +37,12 @@ from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.overflow import PageEvent
 from squid_ui.planning import CompositionOptions, ExactPlanCache, PartitionHintCache, plan
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.interaction_handlers import SelectDestination
 from squid_ui.planning.pagination.navigation import TurnPage
 from squid_ui.planning.result import PlanReuse
 from squid_ui.runtime import PresentationState
+from tests.support.planning import retained_allocation
 
 
 async def _first(_event) -> None: ...
@@ -267,7 +269,7 @@ def test_shared_pagination_sends_controlled_page_turns_to_the_current_render(mon
     plan(document(first), target=DISCORD_V2_DPY27, nav=default_nav, cache=cache)
     cached = plan(document(second), target=DISCORD_V2_DPY27, nav=default_nav, cache=cache)
 
-    assert cached.allocation is not None
+    assert cached.certificate is CertificateScope.FAMILY
     handler = cached.bindings["__cursor_next.traceback"].handler
     assert isinstance(handler, TurnPage)
     assert handler.commit.owner == Controlled(1, second)
@@ -290,7 +292,7 @@ def test_shared_pagination_binds_custom_pager_controls(monkeypatch) -> None:
     plan(document, target=DISCORD_V2_DPY27, nav=nav, cache=cache)
     cached = plan(document, target=DISCORD_V2_DPY27, nav=nav, cache=cache)
 
-    assert cached.allocation is not None
+    assert cached.certificate is CertificateScope.FAMILY
     assert cached.bindings["prev.traceback"].handler is _previous
     assert cached.bindings["next.traceback"].handler is _next
 
@@ -303,7 +305,7 @@ def test_shared_pagination_stages_equivalent_cursors_with_or_without_a_cache() -
     plan(document, target=DISCORD_V2_DPY27, session=PresentationState(), cache=cache)
     hit = plan(document, target=DISCORD_V2_DPY27, session=PresentationState(), cache=cache)
 
-    assert hit.allocation is not None
+    assert hit.certificate is CertificateScope.FAMILY
     hit_state, miss_state = PresentationState(), PresentationState()
     hit_state.apply_updates(hit.session_updates)
     miss_state.apply_updates(miss.session_updates)
@@ -438,7 +440,7 @@ def test_realistic_queue_plan_and_draw_meets_latency_budget() -> None:
         started = perf_counter()
         result = render_message(document, cache=cache, session=session)
         warm.append(perf_counter() - started)
-        assert result.plan.allocation is first.plan.allocation
+        assert retained_allocation(result.plan) is retained_allocation(first.plan)
 
     assert _p95(cold) < 0.100
     assert _p95(warm) < 0.010

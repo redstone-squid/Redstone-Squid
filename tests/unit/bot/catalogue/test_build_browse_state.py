@@ -55,6 +55,7 @@ from squid_i18n import Text
 from squid_reactivity import LocalTopicBus
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import StagedUI, stage
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.testing import find_all, press_event, submit_event
 from tests.support.catalogue import catalogue_name
 from tests.support.grants import grants
@@ -943,7 +944,7 @@ async def test_search_help_precedes_the_selected_build() -> None:
             ui.assert_within_limits()
             if tab != "examples":
                 assert ui.root.plan is not None
-                assert ui.root.plan.allocation is not None
+                assert ui.root.plan.certificate is CertificateScope.FAMILY
         await toggle_help(ui)
         assert "Build #7" in ui.texts()
         ui.assert_within_limits()
@@ -1026,7 +1027,7 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
             ui.assert_within_limits()
             if tab != "examples":
                 assert ui.root.plan is not None
-                assert ui.root.plan.allocation is not None
+                assert ui.root.plan.certificate is CertificateScope.FAMILY
         await toggle_help(ui)
         assert ("## Records" if records else "## Search results") in ui.texts()
         assert service.search.await_count == 1

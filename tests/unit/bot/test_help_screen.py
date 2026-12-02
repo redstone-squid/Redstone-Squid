@@ -18,6 +18,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.testing import labels, texts, walk
 
 
@@ -267,11 +268,11 @@ def test_long_command_help_pages_without_truncating_its_description() -> None:
     result = sl.planning.plan(
         cast(sl.DocumentLike[ComponentsV2Target], rendered), target=sd.DISCORD_V2_DPY27, nav=default_nav
     )
-    assert result.allocation is not None
-    region = next(iter(result.allocation.regions))
+    assert result.certificate is CertificateScope.FAMILY
+    (region,) = result.report.regions
     content: list[str] = []
-    for index in range(len(result.allocation.regions[region].cuts)):
-        page = result.allocation.select({region: index})
+    for index in range(region.pages):
+        page = result.for_page({region.identity: index})
         panel = page.scene.expect_body(discord_scene.ComponentsV2).children[0]
         assert isinstance(panel, discord_scene.Panel)
         heading, paragraph = panel.children[:2]

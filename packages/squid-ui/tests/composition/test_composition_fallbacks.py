@@ -16,10 +16,12 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "fallback.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "fallback.slack", "1")
@@ -41,7 +43,7 @@ SMALL_TARGETS = [
 def test_primary_is_lossless_but_forced_replacement_is_not(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.fallback(sl.paragraph("Complete", key="source"), sl.paragraph("Short", key="summary"))
     full = plan(node, target=target, strict=True)
-    assert full.allocation is not None
+    assert full.certificate is CertificateScope.FAMILY
     assert "Complete" in scene.Codec.dumps(full.scene)
     assert not any(event.code == "composition.effect" for event in full.report.events)
     options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "@0")): "fallback-1"})
@@ -83,7 +85,7 @@ def test_unselected_fallback_never_publishes_callbacks(target: Target[Any, Any, 
     assert len(full.bindings) == len(changed.bindings) == 1
     assert next(iter(full.bindings.values())).handler is primary
     assert next(iter(changed.bindings.values())).handler is replacement
-    assert full.allocation is not changed.allocation
+    assert retained_allocation(full) is not retained_allocation(changed)
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
@@ -127,7 +129,7 @@ def test_many_field_ladders_find_a_certificate_within_the_work_budget() -> None:
     wire = scene.Codec.dumps(result.scene)
     assert all(f"Field {index}:" in wire for index in range(20))
     assert result.cost.get(Axis.DISPLAY_TEXT) <= 4000
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
@@ -156,10 +158,10 @@ def test_classic_fields_preserve_embed_slots_across_continuation_pages() -> None
     )
     region = OccurrenceId(("root", "r"))
     result = plan(node, target=target, composition=CompositionOptions(automatic=True, partitions={region: (2, 4, 5)}))
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     names: list[str] = []
     for page_index in range(3):
-        page = result.allocation.select({region: page_index})
+        page = retained_allocation(result).select({region: page_index})
         assert page.scene.body.embeds[0].title == "Fields"
         assert all(len(embed.fields) <= 2 for embed in page.scene.body.embeds)
         names.extend(field.name for embed in page.scene.body.embeds for field in embed.fields)

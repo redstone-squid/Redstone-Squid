@@ -35,7 +35,9 @@ from squid_ui.ext.discord.target import NativeItem
 from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
+from tests.support.planning import retained_allocation
 
 
 async def _click(event) -> None: ...
@@ -138,7 +140,7 @@ def test_explicit_document_key_allows_lossless_root_component_paging() -> None:
     assert first.scene.pagers[0].pages is not None
     assert first.scene.pagers[0].pages > 1
     assert first.report.search is not None
-    assert first.allocation is not None
+    assert first.certificate is CertificateScope.FAMILY
 
     visible: set[str] = set()
     assert first.scene.pagers[0].pages is not None
@@ -182,17 +184,17 @@ def test_local_pagination_and_root_pagination_share_allocation() -> None:
     )
 
     result = plan(document, target=DISCORD_V2_DPY27, nav=_nav)
-    assert result.allocation is not None
-    assert {region.cursor_key for region in result.allocation.regions.values()} == {"root", "detail"}
+    assert result.certificate is CertificateScope.FAMILY
+    assert {region.cursor_key for region in retained_allocation(result).regions.values()} == {"root", "detail"}
     root, detail = (
-        next(identity for identity, region in result.allocation.regions.items() if region.cursor_key == key)
+        next(identity for identity, region in retained_allocation(result).regions.items() if region.cursor_key == key)
         for key in ("root", "detail")
     )
     visible: set[str] = set()
     code: list[str] = []
-    for root_page in range(len(result.allocation.regions[root].cuts)):
-        for detail_page in range(len(result.allocation.regions[detail].cuts)):
-            page = result.allocation.select({root: root_page, detail: detail_page})
+    for root_page in range(len(retained_allocation(result).regions[root].cuts)):
+        for detail_page in range(len(retained_allocation(result).regions[detail].cuts)):
+            page = retained_allocation(result).select({root: root_page, detail: detail_page})
             visible.update(key for key in page.bindings if key.startswith("b"))
             code.extend(
                 node.content[4:-4]
@@ -211,8 +213,8 @@ def test_exact_row_overflow_is_a_typed_planning_error() -> None:
 
 def test_planner_accepts_positional_pagers_but_rejects_duplicate_authored_keys() -> None:
     result = plan(Text("content", overflow=Paginate()), target=DISCORD_V2_DPY27)
-    assert result.allocation is not None
-    assert next(iter(result.allocation.regions.values())).cursor_key.startswith("$/")
+    assert result.certificate is CertificateScope.FAMILY
+    assert next(iter(retained_allocation(result).regions.values())).cursor_key.startswith("$/")
 
     with pytest.raises(LayoutInvariantError, match="duplicate semantic identity"):
         plan(

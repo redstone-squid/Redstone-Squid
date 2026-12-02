@@ -309,8 +309,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                     certificate=CertificateScope.VIEW
                     if self.certificate_scope is CertificateScope.VIEW or self.view_dependent
                     else CertificateScope.FAMILY,
-                    allocation=None,
-                    page_selector=replan,
+                    _select_page=replan,
                     session_updates=tuple(
                         update for update in result.session_updates if not isinstance(update, RetainedCompositionUpdate)
                     ),

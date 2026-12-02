@@ -16,6 +16,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Never, Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.target import Target
 
@@ -44,7 +45,7 @@ def test_native_variants_filter_target_requirements_and_preserve_explicit_source
         key="variants",
     )
     result = plan(node, target=target, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "Shared" in scene.Codec.dumps(result.scene)
     assert not result.report.events
 
@@ -62,7 +63,7 @@ def test_native_variants_preserve_order_and_report_declared_replacement() -> Non
     )
     target = components_v2_target(ADAPTER, limits=V2Limits(total_text=5))
     result = plan(node, target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "short" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Replacement"]
     with pytest.raises(CompositionInfeasibleError):
@@ -95,7 +96,7 @@ def test_unkeyed_sibling_variant_groups_do_not_collide() -> None:
         sl.stack(native.Variants.of(native.Text("one")), native.Variants.of(native.Text("two"))),
         target=components_v2_target(ADAPTER),
     )
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     wire = scene.Codec.dumps(result.scene)
     assert "one" in wire and "two" in wire
 
@@ -117,7 +118,7 @@ def test_component_pressure_steps_only_the_needed_ladders_before_shortening_text
         for index in range(12)
     )
     result = plan(sl.stack(*ladders), target=components_v2_target(ADAPTER), strict=strict)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert not result.report.events
     body = result.scene.body
     assert sum(isinstance(node, discord_scene.Panel) for node in body.children) == 9

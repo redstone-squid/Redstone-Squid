@@ -15,11 +15,13 @@ from squid_ui.interactions.handlers import FrontendHandler, HandlerSet
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.pagination.navigation import TurnPage
 from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.result import PlanReuse
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "reuse", ">=1"))
 REGION = OccurrenceId(("root", "r"))
@@ -57,7 +59,7 @@ def test_cross_owner_hint_rebuilds_callbacks() -> None:
     )
     assert new.metrics.partition_hint
     assert new.metrics.target_evaluations > 0
-    assert new.allocation is not old.allocation
+    assert retained_allocation(new) is not retained_allocation(old)
     binding = new.bindings["__cursor_next.$/r"]
     assert isinstance(binding.handler, TurnPage)
     assert isinstance(binding.handler.commit.owner, sl.ownership.Controlled)
@@ -74,8 +76,8 @@ def test_stale_hints_cannot_override_fixed_partitions(cuts: tuple[int, ...]) -> 
     cache.remember_partitions(key, {REGION: cuts})
     result = plan(document, target=V2, cache=cache, composition=OPTIONS)
     assert result.metrics.partition_hint
-    assert result.allocation is not None
-    assert result.allocation.regions[REGION].cuts == (2, 4)
+    assert result.certificate is CertificateScope.FAMILY
+    assert retained_allocation(result).regions[REGION].cuts == (2, 4)
 
 
 def test_changed_limits_recertify_hint_and_content_misses() -> None:
@@ -129,7 +131,7 @@ def test_route_factory_external_state_is_fresh() -> None:
     session.apply_updates(first.session_updates)
     prefix = "new"
     second = plan(document, target=V2, cache=cache, session=session, composition=OPTIONS, nav=default_nav)
-    assert second.allocation is not first.allocation
+    assert retained_allocation(second) is not retained_allocation(first)
     assert not second.metrics.partition_hint
     assert "new:" in sl.scene.Codec.dumps(second.scene)
     assert "old:" not in sl.scene.Codec.dumps(second.scene)
@@ -143,8 +145,7 @@ def test_hint_preserves_complete_search_winner() -> None:
     cache.remember_partitions(stable_fingerprint((document, options)), {REGION: (1, 2, 3, 4)})
     hinted = plan(document, target=V2, cache=cache, composition=options)
     assert hinted.report.search is not None and hinted.report.search.optimal
-    assert expected.allocation is not None and hinted.allocation is not None
-    assert hinted.allocation.regions[REGION].cuts == expected.allocation.regions[REGION].cuts
+    assert retained_allocation(hinted).regions[REGION].cuts == retained_allocation(expected).regions[REGION].cuts
     assert hinted.scene == expected.scene
 
 
@@ -171,8 +172,7 @@ async def test_callback_only_render_reuses_certificate_and_refreshes_every_page(
     current = plan(document("new"), target=V2, session=session, composition=OPTIONS)
     assert current.metrics.reuse == PlanReuse.ALLOCATION
     assert current.metrics.target_evaluations == 0
-    assert first.allocation is not None and current.allocation is not None
-    assert current.allocation.identity == first.allocation.identity
+    assert retained_allocation(current).identity == retained_allocation(first).identity
     assert current.scene == first.scene
     for page in (0, 1):
         selected = current.for_page({REGION: page})
@@ -220,7 +220,7 @@ async def test_repeated_rebinding_keeps_control_identity_and_selects_frontend() 
     )
     initial = plan(controls, target=V2, session=session)
     session.apply_updates(initial.session_updates)
-    assert initial.allocation is not None
+    assert initial.certificate is CertificateScope.FAMILY
     for version in ("one", "two", "three"):
 
         async def changed(event: sl.PressEvent, value: str = version) -> None:
@@ -233,7 +233,7 @@ async def test_repeated_rebinding_keeps_control_identity_and_selects_frontend() 
         )
         current = plan(current_controls, target=V2, session=session)
         assert current.metrics.reuse == PlanReuse.ALLOCATION
-        assert current.allocation is not None and current.allocation.identity == initial.allocation.identity
+        assert retained_allocation(current).identity == retained_allocation(initial).identity
         event = replace(testing.press_event(), metadata={"frontend": "reuse"})
         await current.bindings["first"].handler(event)
         await current.bindings["second"].handler(event)

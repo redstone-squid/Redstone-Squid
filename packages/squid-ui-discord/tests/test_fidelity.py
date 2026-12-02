@@ -12,6 +12,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.primitives import Fidelity, Panel, Text, Variant, Variants
 from squid_ui.planning import plan
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 
 TARGET = sd.target_profile("test")
@@ -54,7 +55,7 @@ class TestStrictMode:
         document = ladder(Variant((Text("compact"),), fidelity=Fidelity.REFORMATTED))
 
         result = plan(document, target=TARGET, strict=True)
-        assert result.allocation is not None
+        assert result.certificate is CertificateScope.FAMILY
         assert not result.report.events
 
     def test_a_lossy_rung_is_rejected_by_strict_planning(self) -> None:

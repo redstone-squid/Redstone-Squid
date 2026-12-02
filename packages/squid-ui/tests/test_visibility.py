@@ -7,6 +7,7 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.html as html
 from squid_ui.planning import plan
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.runtime import ComponentRuntime
 
 
@@ -68,9 +69,9 @@ def test_shared_instance_visibility_changes_on_a_page_turn_without_unmounting() 
     assert events == ["mount", "show:left"]
     assert set(runtime.components) == {"$", "left", "right"}
     assert set(runtime.visible_components) == {"$", "left"}
-    assert first.allocation is not None
-    region = next(iter(first.allocation.regions))
-    second = first.for_page({region: 1})
+    assert first.certificate is CertificateScope.FAMILY
+    (region,) = first.report.regions
+    second = first.for_page({region.identity: 1})
     assert second.visible_components == frozenset({"right"})
     assert second.visible_components is not None
 

@@ -26,6 +26,7 @@ from squid_ui.planning.resources import EMPTY_COST
 from squid_ui.planning.result import PlanResult
 from squid_ui.presentation_state import PresentationState
 from squid_ui.runtime.histories import History
+from tests.support.planning import retained_allocation
 
 TARGET = components_v2_target(AdapterProfile(DiscordAdapter, "projection", ">=1"))
 REGION = OccurrenceId(("root", "r"))
@@ -71,7 +72,7 @@ async def test_page_revisits_keep_projection_but_new_handlers_start_a_fresh_cach
     session.apply_updates(initial.session_updates)
     current = plan(document(first), target=TARGET, session=session, composition=OPTIONS)
     session.apply_updates(current.session_updates)
-    allocation = current.allocation
+    allocation = retained_allocation(current)
     assert isinstance(allocation, ActionAllocation)
     page = allocation.select({REGION: 0})
     allocation.select({REGION: 1})
@@ -80,14 +81,15 @@ async def test_page_revisits_keep_projection_but_new_handlers_start_a_fresh_cach
     assert allocation.cache_snapshot().hits >= 2
 
     turned = plan(document(first, page=1), target=TARGET, session=session, composition=OPTIONS)
-    assert turned.allocation is allocation
+    assert retained_allocation(turned) is allocation
     session.apply_updates(turned.session_updates)
     updated = plan(document(second), target=TARGET, session=session, composition=OPTIONS)
-    assert isinstance(updated.allocation, ActionAllocation)
-    assert updated.allocation is not allocation
-    assert updated.allocation.identity == allocation.identity
-    assert updated.allocation.source is allocation.source  # Existing slots need no further detachment.
-    assert updated.allocation.cache_snapshot().entries == 1
+    updated_allocation = retained_allocation(updated)
+    assert isinstance(updated_allocation, ActionAllocation)
+    assert updated_allocation is not allocation
+    assert updated_allocation.identity == allocation.identity
+    assert updated_allocation.source is allocation.source  # Existing slots need no further detachment.
+    assert updated_allocation.cache_snapshot().entries == 1
     await updated.bindings["open"].handler(testing.press_event())
     await page.bindings["open"].handler(testing.press_event())
     assert calls == ["second", "first"]
@@ -167,7 +169,7 @@ def test_rebinding_prepares_the_authored_snapshot_once() -> None:
         replay = plan(current_document, target=TARGET, session=session, composition=OPTIONS)
         assert graph.call_count == 1
         assert fingerprint.call_count == 2  # One Document and one region content fingerprint.
-        assert replay.allocation is current.allocation
+        assert retained_allocation(replay) is retained_allocation(current)
         assert session.retained_composition is retained
 
 
@@ -268,8 +270,9 @@ async def test_initial_live_templates_do_not_retain_action_receivers() -> None:
     reference = weakref.ref(receiver)
     session = PresentationState()
     result = plan(document(receiver.handle), target=TARGET, session=session, composition=OPTIONS)
-    assert isinstance(result.allocation, ActionAllocation)
-    templates = result.allocation.source
+    allocation = retained_allocation(result)
+    assert isinstance(allocation, ActionAllocation)
+    templates = allocation.source
     assert isinstance(templates, AllocationSnapshot)
     del result, receiver, session
     gc.collect()
@@ -304,8 +307,9 @@ async def test_live_templates_preserve_selected_fallback_handlers() -> None:
     options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "@0")): "fallback-1"})
     session = PresentationState()
     result = plan(node, target=TARGET, session=session, composition=options)
-    assert isinstance(result.allocation, ActionAllocation)
-    assert set(result.allocation.controls) == {"other"}
+    allocation = retained_allocation(result)
+    assert isinstance(allocation, ActionAllocation)
+    assert set(allocation.controls) == {"other"}
     for binding in result.bindings.values():
         await binding.handler(testing.press_event())
     assert sorted(calls) == ["ordinary", "replacement"]
@@ -329,8 +333,9 @@ async def test_action_templates_release_live_dispatch_policy(display: sl.semanti
     )
     session = PresentationState()
     result = plan(sl.action_controls(control, key="actions", display=display), target=TARGET, session=session)
-    assert isinstance(result.allocation, ActionAllocation)
-    templates = result.allocation.source
+    allocation = retained_allocation(result)
+    assert isinstance(allocation, ActionAllocation)
+    templates = allocation.source
     root = next(iter(result.bindings.values()))
     binding = root.routed(("run",))
     assert binding is not None

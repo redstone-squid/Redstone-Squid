@@ -17,8 +17,10 @@ from squid_ui.interactions import ActionResponder, Actor, PressEvent
 from squid_ui.pages import PagePosition
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "disclosures.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "disclosures.slack", "1")
@@ -44,7 +46,7 @@ async def test_disclosure_only_binds_visible_controls_and_rebuilds_on_open(targe
         key="details",
     )
     closed = plan(node, target=target, session=session)
-    assert closed.allocation is not None
+    assert closed.certificate is CertificateScope.FAMILY
     assert set(closed.bindings) == {"details.toggle"}
     assert "Hidden action" not in scene.Codec.dumps(closed.scene)
     assert not session.node_values
@@ -54,7 +56,7 @@ async def test_disclosure_only_binds_visible_controls_and_rebuilds_on_open(targe
     responder.acknowledge.assert_awaited_once()
     responder.invalidate.assert_called_once()
     opened = plan(node, target=target, session=session)
-    assert opened.allocation is not closed.allocation
+    assert retained_allocation(opened) is not retained_allocation(closed)
     assert set(opened.bindings) == {"details.toggle", "hidden"}
     if isinstance(opened.scene.body, html_scene.HtmlBody):
         details = opened.scene.body.children[0]
@@ -95,9 +97,9 @@ def test_repeated_disclosure_toggle_stays_available_on_continuation_pages(target
     )
     region = OccurrenceId(("root", "r"))
     result = plan(node, target=target, composition=CompositionOptions(automatic=True, partitions={region: (1, 2)}))
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     for index in range(2):
-        page = result.allocation.select({region: index})
+        page = retained_allocation(result).select({region: index})
         assert "details.toggle" in page.bindings
         assert "More" in scene.Codec.dumps(page.scene)
         assert ("first body" if index == 0 else "second body") in scene.Codec.dumps(page.scene)

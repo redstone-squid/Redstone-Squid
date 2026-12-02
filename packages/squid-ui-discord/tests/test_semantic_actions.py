@@ -34,10 +34,12 @@ from squid_ui.planning import plan
 from squid_ui.planning.action_projection import ActionAllocation
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.allocation_policy import SearchCompletion
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionSearchExhaustedError
 from squid_ui.planning.result import PlanResult
 from squid_ui.runtime import PresentationState
 from squid_ui.selectors import query, select
+from tests.support.planning import retained_allocation
 
 
 async def _act(event: ActionEvent) -> None: ...
@@ -56,7 +58,7 @@ def _text_variants(*nodes: Node, priority: int = 0) -> Variants[Any]:
 
 
 def _visible_action_keys(result: Any) -> set[str]:
-    allocation = result.allocation
+    allocation = retained_allocation(result)
     source = allocation.source if isinstance(allocation, ActionAllocation) else allocation
     assert isinstance(source, AllocationSnapshot)
     keys: set[str] = set()
@@ -182,7 +184,7 @@ def test_actions_find_a_global_fit_alongside_a_local_pager() -> None:
 
     result = plan(document, target=DISCORD_V2_DPY27)
 
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert any(
         isinstance(node, discord_scene.Select) for node in result.scene.expect_body(discord_scene.ComponentsV2).children
     )
@@ -251,7 +253,7 @@ def test_degraded_global_fit_prefers_less_loss_before_display_preference() -> No
         for node in result.scene.expect_body(discord_scene.ComponentsV2).children
         if isinstance(node, discord_scene.Text)
     }
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
 
 
 @pytest.mark.parametrize("count", [5, 36, 76])
@@ -287,7 +289,7 @@ def test_large_action_groups_reuse_the_committed_allocation_for_page_turns() -> 
     assert first.scene.pagers[0].pages > 1
     session.move_cursor(first.scene.pagers[0].key, PagePosition(page=1))
     second = plan(document, target=DISCORD_V2_DPY27, session=session)
-    assert second.allocation is first.allocation
+    assert retained_allocation(second) is retained_allocation(first)
     assert second.scene.pagers[0].page == 1
 
 
@@ -300,7 +302,7 @@ def test_search_budget_exhaustion_reports_the_best_incumbent() -> None:
     # Shared budgets charge discovery and certification as well as candidate selection.
     result = plan(document, target=DISCORD_V2_DPY27, search_budget=100_000)
 
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert result.report.search is not None
     assert result.report.search.completion == SearchCompletion.EXHAUSTED
     assert not result.report.search.optimal
@@ -379,8 +381,8 @@ def test_opening_a_fallback_abandons_the_decisions_under_the_old_branch() -> Non
     rendered = _texts(result)
 
     assert result.report.search is not None
-    assert isinstance(result.allocation, AllocationSnapshot)
-    assert not any("outer-actions" in identity.path for identity, _ in result.allocation.selection)
+    assert isinstance(retained_allocation(result), AllocationSnapshot)
+    assert not any("outer-actions" in identity.path for identity, _ in result.report.selected_offers)
     assert "outer 0" not in rendered
     assert "inner primary 0" not in rendered
     replacements = [event for event in result.report.events if event.message == "Replacement"]

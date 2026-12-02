@@ -21,12 +21,14 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Paginate, Truncate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Renderable
+from tests.support.planning import retained_allocation
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-classic", "1")
 TARGET = classic_target(ADAPTER)
@@ -48,7 +50,7 @@ def test_card_metadata_and_attachment_cost_survive_shared_composition() -> None:
         accent=0x123456,
     )
     result = plan(Document((card,), assets=(asset,)), target=TARGET, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     (embed,) = result.scene.body.embeds
     assert embed == discord_scene.Embed(
         title="Title",
@@ -127,7 +129,7 @@ def test_native_content_pages_reuse_the_current_controlled_owner() -> None:
     first = plan(node(0), target=TARGET, session=session)
     session.apply_updates(first.session_updates)
     second = plan(node(1), target=TARGET, session=session)
-    assert second.allocation is first.allocation
+    assert retained_allocation(second) is retained_allocation(first)
     assert (second.scene.body.content or "").startswith("Second\n")
     assert "First" not in (second.scene.body.content or "")
 
@@ -137,9 +139,9 @@ def test_native_content_repeats_on_keyed_document_pages() -> None:
         (native.Content("Announcement"), native.Card(title="First"), native.Card(title="Second")), key="message"
     )
     result = plan(document, target=classic_target(ADAPTER, limits=ClassicLimits(embed_count=1)), nav=default_nav)
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
-    assert len(result.allocation.regions[identity].cuts) == 2
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
+    assert len(retained_allocation(result).regions[identity].cuts) == 2
     for index, title in enumerate(("First", "Second")):
         page = result.for_page({identity: index})
         assert (page.scene.body.content or "").startswith("Announcement\n")
@@ -174,7 +176,7 @@ def test_checked_alternatives_select_a_supported_native_layout(target: Target[An
     )
     document = sl.alternatives(*choices, content=sl.paragraph("Body", key="body"), key="choice")
     result = plan(document, target=target, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "Body" in scene.Codec.dumps(result.scene)
     if isinstance(result.scene.body, discord_scene.ClassicMessage):
         assert result.scene.body.embeds[0].description == "Body"
@@ -193,5 +195,5 @@ def test_canonical_content_does_not_need_a_realization_on_the_selected_target() 
     document = sl.alternatives(choice, content=source, key="choice")
     target: Target[Any, Any, Any, Any] = squid_ui.ext.html.target()
     result = plan(document, target=target, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "Body" in squid_ui.ext.html.Renderer().draw(result.scene, plan=result)

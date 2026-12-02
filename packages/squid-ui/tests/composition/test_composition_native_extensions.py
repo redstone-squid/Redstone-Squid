@@ -19,7 +19,7 @@ from squid_ui.extensions import ExtensionKind
 from squid_ui.overflow import Never
 from squid_ui.planning import AtomicContract, ExactPlanCache, plan
 from squid_ui.planning.adapter import AdapterProfile, PreparedExtension
-from squid_ui.planning.composition import Placement, PlanningContext, ResourceIdentity, SharedUse
+from squid_ui.planning.composition import CertificateScope, Placement, PlanningContext, ResourceIdentity, SharedUse
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis, ResourceCost
 from squid_ui.presentation_state import PresentationState
@@ -75,7 +75,7 @@ def test_registered_extension_participates_in_regions_and_delivers_its_resource(
     target = components_v2_target(replace(ADAPTER, extensions={KIND.name: BadgeAdapter()}))
     node = native.Extension(KIND, 1, "Ready", native.Text("Ready", overflow=Never()))
     result = plan(sl.region(node, key="r", title="R"), target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     extension = result.scene.body.children[0]
     assert isinstance(extension, discord_scene.Extension)
     resource_key = extension.payload["resource"]
@@ -88,7 +88,7 @@ def test_registered_extension_participates_in_regions_and_delivers_its_resource(
 def test_extension_uses_its_authored_fallback_without_a_native_adapter() -> None:
     node = native.Extension(KIND, 1, "Ready", native.Text("Portable", overflow=Never()))
     result = plan(sl.region(node, key="r", title="R"), target=classic_target(ADAPTER))
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "Portable" in scene.Codec.dumps(result.scene)
 
 

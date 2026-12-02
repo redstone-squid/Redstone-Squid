@@ -17,9 +17,11 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.target import Target
 from squid_ui.planning.text_presentations import join_text, text_fragments
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 ADAPTER = AdapterProfile(DiscordAdapter, "rich-pages", "1")
 TARGETS: list[Target[Any, Any, Any, Any]] = [components_v2_target(ADAPTER), classic_target(ADAPTER)]
@@ -37,9 +39,9 @@ def test_count_pages_preserve_styled_links_and_inline_entities(target: Target[An
     entries = (sl.strong("First"), sl.text_link("Docs", "https://example.com"), sl.mention(123456789))
     node = native.Text(Text.join("\n", entries), overflow=Paginate(key="rich", per=1))
     result = plan(node, target=target, strict=True)
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
-    assert len(result.allocation.regions[identity].cuts) == 3
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
+    assert len(retained_allocation(result).regions[identity].cuts) == 3
     for index, entry in enumerate(entries):
         page = result.for_page({identity: index})
         expected = tree.markdown(resolve_text(entry, NEUTRAL).nodes, discord=True)
@@ -51,10 +53,10 @@ def test_long_styled_link_fragments_rejoin_without_literal_markdown_markers() ->
     label = "abcdefghij" * 8
     node = native.Text(sl.strong(sl.text_link(label, "https://example.com")), overflow=Paginate(key="rich"))
     result = plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_text=70)), strict=True)
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
     reconstructed = ""
-    for index in range(len(result.allocation.regions[identity].cuts)):
+    for index in range(len(retained_allocation(result).regions[identity].cuts)):
         page = result.for_page({identity: index})
         content = content_text(page.scene.body)
         nodes = tree.parse((content,))
@@ -93,8 +95,8 @@ def test_count_boundary_inside_a_mention_does_not_split_its_identifier() -> None
 def test_rich_code_pages_repeat_fences_and_keep_literal_source(target: Target[Any, Any, Any, Any]) -> None:
     node = native.Code(sl.strong("print(1)\nprint(2)"), lang="py", overflow=Paginate(key="code", per=1))
     result = plan(node, target=target)
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
     for index in range(2):
         content = content_text(result.for_page({identity: index}).scene.body)
         assert f"```py\nprint({index + 1})\n```" in content
@@ -115,6 +117,6 @@ def test_controlled_rich_pages_reuse_allocation_with_the_current_owner_value() -
     first = plan(node(0), target=TARGETS[0], session=session)
     session.apply_updates(first.session_updates)
     second = plan(node(1), target=TARGETS[0], session=session)
-    assert second.allocation is first.allocation
+    assert retained_allocation(second) is retained_allocation(first)
     assert content_text(second.scene.body) == "**Second**"
     assert "rich" not in session.cursors

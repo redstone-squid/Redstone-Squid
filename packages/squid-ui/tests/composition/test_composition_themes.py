@@ -16,9 +16,11 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.palette import Palette
 from squid_ui.planning import CompositionOptions, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.selectors import query, select
+from tests.support.planning import retained_allocation
 
 ADAPTER = AdapterProfile(DiscordAdapter, "themes", "1")
 TARGETS = [components_v2_target(ADAPTER), classic_target(ADAPTER), squid_ui.ext.html.target()]
@@ -70,12 +72,12 @@ def test_palette_changes_invalidate_delivered_allocation(target: Target[Any, Any
     first = plan(content(0x112233), target=target, session=session)
     session.apply_updates(first.session_updates)
     repeated = plan(content(0x112233), target=target, session=session)
-    assert repeated.allocation is first.allocation
+    assert retained_allocation(repeated) is retained_allocation(first)
     changed = plan(content(0x445566), target=target, session=session)
-    assert changed.allocation is not first.allocation
+    assert retained_allocation(changed) is not retained_allocation(first)
     assert colours(changed.scene.body) == [0x445566]
     assert session.retained_composition is not None
-    assert session.retained_composition.result.allocation is first.allocation
+    assert session.retained_composition.allocation is retained_allocation(first)
 
 
 @pytest.mark.parametrize("home", [False, True])
@@ -86,7 +88,7 @@ def test_slack_accepts_themed_portable_content(home: bool) -> None:
     )
     node = sl.themed(Palette(brand=0x112233), sl.region(sl.paragraph("body"), key="r", title="R"))
     result = plan(node, target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
 
 
 @pytest.mark.parametrize(
@@ -103,7 +105,7 @@ def test_status_and_progress_use_shared_pagination(target: Target[Any, Any, Any,
         sl.status("Ready", tone=sl.Tone.SUCCESS), sl.progress(3, maximum=7, label="Work"), key="r", title="R"
     )
     result = plan(node, target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     wire = scene.Codec.dumps(result.scene)
     assert "Ready" in wire
     assert "3/7" in wire

@@ -272,24 +272,21 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         if request.certificate_scope is CertificateScope.VIEW:
             options = replace(options, pages=dict(result.allocation.pages[0].coordinates))
             result = replace(result, diagnostics=replace(result.diagnostics, optimal=False))
-        page = result.allocation.select(options.pages)
-        planned = replace(
-            page,
-            allocation=result.allocation,
-            report=replace(page.report, search=result.diagnostics, selected_offers=result.allocation.selection),
-            metrics=PlanMetrics(
-                partition_hint=partition_hint is not None,
-                work_used=result.diagnostics.work_used,
-                generated_states=result.diagnostics.generated_states,
-                target_evaluations=result.diagnostics.target_evaluations,
-                certified_combinations=result.diagnostics.certified_combinations,
-            ),
+        metrics = PlanMetrics(
+            partition_hint=partition_hint is not None,
+            work_used=result.diagnostics.work_used,
+            generated_states=result.diagnostics.generated_states,
+            target_evaluations=result.diagnostics.target_evaluations,
+            certified_combinations=result.diagnostics.certified_combinations,
+        )
+        report = PlanReport(search=result.diagnostics, selected_offers=result.allocation.selection)
+        presented = RetainedComposition.prepare(document, request, options, result.allocation, report, metrics).present(
+            options=options
         )
         if cache is not None:
             cache.remember_partitions(
                 cache_key, {key: region.cuts for key, region in result.allocation.regions.items()}
             )
-        presented = RetainedComposition.prepare(document, request, options, planned).present(options=options)
         if request.certificate_scope is CertificateScope.VIEW:
 
             def replan_view(pages: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
@@ -302,7 +299,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
                     None,
                 )
 
-            return replace(presented, allocation=None, page_selector=replan_view)
+            return replace(presented, _select_page=replan_view)
         return presented
     candidate = select_composition(
         SemanticOccurrence(OccurrenceId(("root",)), graph, root), rules, context, selections=selections

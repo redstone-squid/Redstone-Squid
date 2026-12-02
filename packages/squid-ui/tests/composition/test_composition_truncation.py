@@ -20,10 +20,12 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.target_types import RenderTarget
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "truncate.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "truncate.slack", "1")
@@ -50,7 +52,7 @@ def test_truncation_retains_the_requested_end_and_reports_loss(
     node = sl.truncate(sl.paragraph("abcdefghijklmnopqrst", key="body"), keep=keep)
     constrained = budget(node, limits={Axis.DISPLAY_TEXT: 10}) if target.id == "html.semantic" else node
     result = plan(constrained, target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     expected = "abcdefghi…" if keep == "head" else "…lmnopqrst"
     rendered = (
         squid_ui.ext.html.Renderer().draw(result.scene, plan=result)
@@ -98,11 +100,11 @@ def test_lossless_pagination_precedes_shortening() -> None:
     target = components_v2_target(DISCORD, limits=V2Limits(total_text=30))
     node = sl.region(sl.truncate(sl.paragraph("x" * 40, key="body")), key="r", title="R")
     result = plan(node, target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     region = OccurrenceId(("root", "r"))
     text: list[str] = []
-    for page_index in range(len(result.allocation.regions[region].cuts)):
-        page = result.allocation.select({region: page_index})
+    for page_index in range(len(retained_allocation(result).regions[region].cuts)):
+        page = retained_allocation(result).select({region: page_index})
         text.extend(
             node.content
             for node in page.scene.body.children
@@ -125,7 +127,7 @@ def test_importance_preserves_the_higher_priority_prose(reverse: bool) -> None:
 
 def test_native_truncate_policy_is_available_in_shared_regions() -> None:
     result = plan(sl.region(native.Text("abcdefghijklmnopqrst"), key="r", title="R"), target=TARGETS[0])
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "abcdefghi…" in scene.Codec.dumps(result.scene)
 
 

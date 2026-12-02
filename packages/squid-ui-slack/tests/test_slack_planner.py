@@ -20,6 +20,7 @@ from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanReuse, PlanSeverity
 from squid_ui.runtime import PresentationState
+from tests.support.planning import retained_allocation
 
 
 async def _ignore(_event: object) -> None: ...
@@ -344,7 +345,7 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
     assert first.bindings["run"].handler is _pressed
     assert second.resources == {"asset:report": asset}
     assert second.scene.assets == (scene.Asset(key="report", name="report.txt", media_type="text/plain"),)
-    assert second.allocation is not first.allocation
+    assert retained_allocation(second) is not retained_allocation(first)
 
 
 def test_shared_slack_preserves_authored_budget_diagnostics_and_strict_failure() -> None:

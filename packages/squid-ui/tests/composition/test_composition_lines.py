@@ -17,9 +17,11 @@ from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
 from squid_ui.overflow import Alt, Condense, Drop, Never, Paginate, Truncate, alts
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
+from tests.support.planning import retained_allocation
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-lines.discord", "1")
 TARGETS: list[Target[Any, Any, Any, Any]] = [
@@ -69,10 +71,10 @@ def test_region_pagination_precedes_static_spill_and_preserves_entry_order() -> 
         sl.region(native.Lines(entries), key="r", title="R"),
         target=components_v2_target(ADAPTER, limits=V2Limits(total_text=35)),
     )
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
     reconstructed: list[str] = []
-    for index in range(len(result.allocation.regions[identity].cuts)):
+    for index in range(len(retained_allocation(result).regions[identity].cuts)):
         page = result.for_page({identity: index})
         assert not page.report.events
         reconstructed.extend(
@@ -93,8 +95,8 @@ def test_paginated_line_alternates_keep_primary_content_when_pages_fit(target: T
         (Alt("Long entry", ("Short",)), "Second entry"), overflow=Paginate(key="lines", per=1), keys=("one", "two")
     )
     result = plan(node, target=target, strict=True)
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
     assert identity == OccurrenceId(("root", "lines"))
     for index, content in enumerate(("Long entry", "Second entry")):
         page = result.for_page({identity: index})
@@ -109,7 +111,7 @@ def test_paginated_line_ladder_reports_original_identity() -> None:
         node,
         target=components_v2_target(ADAPTER, limits=V2Limits(total_text=5, total_components=1)),
     )
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "short" in scene.Codec.dumps(result.scene)
     assert [(event.message, event.path.split("/")[-1]) for event in result.report.events] == [("Replacement", "entry")]
 
@@ -181,9 +183,9 @@ def test_line_replacement_does_not_outrank_lossless_region_pages() -> None:
     result = plan(
         sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER, limits=V2Limits(total_text=40))
     )
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
-    assert len(result.allocation.regions[identity].cuts) == 2
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
+    assert len(retained_allocation(result).regions[identity].cuts) == 2
     for index, expected in enumerate(("a" * 25, "b" * 25)):
         page = result.for_page({identity: index})
         assert expected in scene.Codec.dumps(page.scene)
@@ -201,8 +203,8 @@ def test_unkeyed_native_pagers_have_independent_positional_cursors(target: Targe
         ),
         target=target,
     )
-    assert result.allocation is not None
-    regions = tuple(result.allocation.regions.items())
+    assert result.certificate is CertificateScope.FAMILY
+    regions = tuple(retained_allocation(result).regions.items())
     assert len(regions) == 2
     assert regions[0][1].cursor_key != regions[1][1].cursor_key
     assert all(region.cursor_key.startswith("$/") for _, region in regions)
@@ -218,7 +220,7 @@ def test_collection_replacement_has_one_source_without_inventing_line_correspond
 ) -> None:
     node = native.Lines(("long first entry", "long second entry"), overflow=alts("replacement"))
     result = plan(node, target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "replaceme…" in scene.Codec.dumps(result.scene)
     assert {event.message for event in result.report.events} == {"Replacement", "Shortening"}
     assert len({event.path for event in result.report.events}) == 1

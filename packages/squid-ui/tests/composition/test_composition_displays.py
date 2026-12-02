@@ -24,10 +24,12 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.palette import Palette
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "displays", "1")
 SLACK = AdapterProfile(SlackAdapter, "displays", "1")
@@ -57,8 +59,8 @@ def test_displays_have_shared_pages_and_exact_target_metadata(target: Target[Any
         strict=True,
         composition=CompositionOptions(automatic=True, partitions={identity: (1, 2, 3)}),
     )
-    assert result.allocation is not None
-    pages = [result.allocation.select({identity: index}) for index in range(3)]
+    assert result.certificate is CertificateScope.FAMILY
+    pages = [retained_allocation(result).select({identity: index}) for index in range(3)]
     assert all(page.cost.values for page in pages)
     assert "12.5 ticks" in scene.Codec.dumps(pages[0].scene)
     if isinstance(pages[0].scene.body, html_scene.HtmlBody):
@@ -116,8 +118,8 @@ def test_aside_continuations_preserve_palette_and_reuse(target: Target[Any, Any,
     options = CompositionOptions(automatic=True, partitions={identity: (1, 2)})
     palette = Palette(warning=0x123456, success=0x654321)
     first = plan(document(sl.Tone.WARNING), target=target, session=session, palette=palette, composition=options)
-    assert first.allocation is not None
-    for page in (first, first.allocation.select({identity: 1})):
+    assert first.certificate is CertificateScope.FAMILY
+    for page in (first, retained_allocation(first).select({identity: 1})):
         body = page.scene.body
         if isinstance(body, discord_scene.ComponentsV2):
             assert isinstance(body.children[0], discord_scene.Panel) and body.children[0].accent == 0x123456
@@ -130,12 +132,11 @@ def test_aside_continuations_preserve_palette_and_reuse(target: Target[Any, Any,
             assert aside.colour == html_scene.HtmlColourRef(0x123456)
             assert html_scene.HtmlAttribute(html_scene.HtmlAttributeName.TONE, "warning") in aside.attributes
     session.apply_updates(first.session_updates)
-    assert (
-        plan(document(sl.Tone.WARNING), target=target, session=session, palette=palette, composition=options).allocation
-        is first.allocation
-    )
+    assert retained_allocation(
+        plan(document(sl.Tone.WARNING), target=target, session=session, palette=palette, composition=options)
+    ) is retained_allocation(first)
     changed = plan(document(sl.Tone.SUCCESS), target=target, session=session, palette=palette, composition=options)
-    assert changed.allocation is not first.allocation
+    assert retained_allocation(changed) is not retained_allocation(first)
 
 
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
@@ -150,7 +151,7 @@ def test_native_time_prefixes_remain_authored_markdown(target: Target[Any, Any, 
         sl.region(native.Time(INSTANT, "F", "**Starts:** "), native.ZonedTime(ZONED, "Local: "), key="r", title="R"),
         target=target,
     )
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "**Starts:** " in scene.Codec.dumps(result.scene)
     if isinstance(result.scene.body, discord_scene.ComponentsV2):
         assert result.scene.body.children[0] == discord_scene.Time(
@@ -171,9 +172,9 @@ def test_empty_notes_have_no_output_or_layout_cost(target: Target[Any, Any, Any,
     result = plan(sl.stack(sl.note(content), sl.paragraph("Visible")), target=target, strict=True)
 
     assert result.scene == baseline.scene
-    assert result.allocation is not None
-    assert baseline.allocation is not None
-    assert result.allocation.select({}).cost == baseline.allocation.select({}).cost
+    assert result.certificate is CertificateScope.FAMILY
+    assert baseline.certificate is CertificateScope.FAMILY
+    assert retained_allocation(result).select({}).cost == retained_allocation(baseline).select({}).cost
     assert not result.report.events
 
 

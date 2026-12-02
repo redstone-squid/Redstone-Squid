@@ -111,7 +111,6 @@ def test_builtin_pagination_certifies_a_view_without_an_authored_context() -> No
         target=discord_testing.target_profile("builtin-partial"),
     )
     assert result.certificate is sl.planning.CertificateScope.VIEW
-    assert result.allocation is None
     assert result.layout is not None
     region = result.layout.region(sl.region_ref("results"))
     assert region.group_count == sl.Known(3)

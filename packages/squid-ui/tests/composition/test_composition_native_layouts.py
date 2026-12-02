@@ -15,11 +15,13 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Never, Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-layout.discord", "1")
 TARGET = components_v2_target(ADAPTER)
@@ -44,7 +46,7 @@ def test_native_section_preserves_accessory_and_measures_its_cost(
 ) -> None:
     node = native.Section((native.Text("Body", overflow=Never()),), accessory)
     result = plan(sl.region(node, key="r", title="R"), target=TARGET, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     (section,) = result.scene.body.children
     assert isinstance(section, discord_scene.Section)
     assert section.texts[0].content == "Body"
@@ -76,9 +78,9 @@ def test_panel_continuations_preserve_metadata_and_only_bind_visible_accessories
         target=TARGET,
         composition=CompositionOptions(automatic=True, partitions={identity: (1, 2)}),
     )
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     for index in range(2):
-        page = result.allocation.select({identity: index})
+        page = retained_allocation(result).select({identity: index})
         rendered = next(node for node in page.scene.body.children if isinstance(node, discord_scene.Panel))
         assert rendered.accent == panel.accent and rendered.spoiler
         assert len(rendered.children) == 1 and isinstance(rendered.children[0], discord_scene.Section)
@@ -142,7 +144,7 @@ def test_accessory_changes_invalidate_retained_allocation() -> None:
     session.apply_updates(first.session_updates)
     changed = replace(node, accessory=native.Button("Open", untouched, "open"))
     second = plan(sl.region(changed, key="r", title="R"), target=TARGET, session=session)
-    assert second.allocation is not first.allocation
+    assert retained_allocation(second) is not retained_allocation(first)
     assert second.bindings["open"].handler is untouched
 
 

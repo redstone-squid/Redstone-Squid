@@ -15,11 +15,13 @@ from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-media", "1")
 TARGET = components_v2_target(ADAPTER)
@@ -35,7 +37,7 @@ def test_native_gallery_and_file_share_one_attachment_without_losing_metadata(ex
         native.Gallery((item,)), native.File(asset.key, asset.name, asset.media_type, spoiler=True), key="r", title="R"
     )
     result = plan(Document((node,), assets=(asset,)), target=TARGET, strict=True)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert result.cost.get(Axis.ATTACHMENTS) == 1
     assert result.cost.get(Axis.COMPONENTS) == 2
     assert result.scene.body.children == (
@@ -63,7 +65,7 @@ def test_collection_packs_target_galleries_and_can_page_at_image_boundaries() ->
     result = plan(
         document, target=target, composition=CompositionOptions(automatic=True, partitions={identity: (3, 5)})
     )
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     descriptions = []
     for index in range(2):
         page = result.for_page({identity: index})
@@ -122,7 +124,7 @@ def test_changed_gallery_metadata_invalidates_retained_allocation() -> None:
         target=TARGET,
         session=session,
     )
-    assert second.allocation is not first.allocation
+    assert retained_allocation(second) is not retained_allocation(first)
     assert second.scene.body.children == (
         discord_scene.Gallery((discord_scene.GalleryItem(original.url, "After", spoiler=True),)),
     )

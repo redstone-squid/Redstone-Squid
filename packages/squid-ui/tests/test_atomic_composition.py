@@ -25,6 +25,7 @@ from squid_ui.planning.composition import (
     AtomicContract,
     CandidateComposition,
     CapacityExceeded,
+    CertificateScope,
     Evaluation,
     Placement,
     PlanningContext,
@@ -36,6 +37,7 @@ from squid_ui.planning.composition import (
 from squid_ui.planning.composition_search import CompositionUnsupportedError
 from squid_ui.planning.realizations import DownloadRealization, Realization, TextRealization
 from squid_ui.planning.resources import Axis, ResourceCost
+from tests.support.planning import retained_allocation
 
 TARGET = components_v2_target(AdapterProfile(DiscordAdapter, "composition.atoms", ">=1"))
 
@@ -188,8 +190,8 @@ def test_composition_search_can_split_atoms_across_pages() -> None:
     content = sl.region(Badge("first", "a" * 2500), Badge("second", "b" * 2500), key="badges", title="Badges")
     result = sl.planning.plan(content, target=TARGET, composition=AutomaticComposition(BadgeRules()))
 
-    assert result.allocation is not None
-    (region,) = result.allocation.regions.values()
+    assert result.certificate is CertificateScope.FAMILY
+    (region,) = retained_allocation(result).regions.values()
     assert region.cuts == (1, 2)
 
 

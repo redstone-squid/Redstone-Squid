@@ -25,8 +25,10 @@ from squid_ui.planning import (
     plan,
 )
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 
 async def _ignore(_event: object) -> None: ...
@@ -59,7 +61,7 @@ async def test_native_entity_picker_keeps_controlled_defaults_and_dispatch(targe
         title="R",
     )
     result = plan(node, target=target, session=session)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert not changes and not session.node_values
     assert set(result.bindings) == {"people"}
     match result.scene.body:
@@ -164,5 +166,5 @@ def test_hidden_entity_picker_has_no_binding(target: Target[Any, Any, Any, Any])
     region = OccurrenceId(("root", "r"))
     result = plan(node, target=target, composition=CompositionOptions(automatic=True, partitions={region: (1, 2)}))
     assert "people" not in result.bindings
-    assert result.allocation is not None
-    assert "people" in result.allocation.select({region: 1}).bindings
+    assert result.certificate is CertificateScope.FAMILY
+    assert "people" in retained_allocation(result).select({region: 1}).bindings

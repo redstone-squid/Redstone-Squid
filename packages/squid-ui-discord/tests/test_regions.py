@@ -23,6 +23,7 @@ from squid_ui.planning import plan
 from squid_ui.planning.resources import Axis, ResourceCost
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 
 def target(components: int) -> Target:
@@ -230,7 +231,7 @@ async def test_mounted_region_turns_keep_sibling_position_and_survive_failed_del
     assert root.presentation.cursor("$/right").position.page == 0
     assert retained is not None
     assert root.presentation.retained_composition is not None
-    assert root.presentation.retained_composition.result.allocation is retained.result.allocation
+    assert root.presentation.retained_composition.allocation is retained.allocation
     assert len(retry.edits) == 1
     assert_within_limits(retry.edits[0].kwargs["view"])
 
@@ -356,9 +357,8 @@ def test_existing_local_pager_is_measured_across_all_pages(controlled: bool) -> 
     assert first.cost.get(Axis.DISPLAY_TEXT) >= len("longer text") + len("persistent")
     if not controlled:
         second = plan(document, target=target(10), nav=default_nav, positions={"local": PagePosition(page=1)})
-        assert first.allocation is not None and second.allocation is not None
-        assert [region.cuts for region in first.allocation.regions.values()] == [
-            region.cuts for region in second.allocation.regions.values()
+        assert [region.cuts for region in retained_allocation(first).regions.values()] == [
+            region.cuts for region in retained_allocation(second).regions.values()
         ]
         assert first.report.regions[0].allocation == second.report.regions[0].allocation
         assert first.cost.within(target(10).capacities)

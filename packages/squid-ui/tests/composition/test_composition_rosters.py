@@ -18,9 +18,11 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "roster.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "roster.slack", "1")
@@ -51,8 +53,8 @@ def test_roster_pages_repeat_localized_slot_context_and_join_controls(target: Ta
         strict=True,
         composition=CompositionOptions(automatic=True, partitions={identity: (2, 4)}),
     )
-    assert result.allocation is not None
-    assert len(result.allocation.regions) == 1
+    assert result.certificate is CertificateScope.FAMILY
+    assert len(retained_allocation(result).regions) == 1
     for index in range(2):
         page = result.for_page({identity: index})
         wire = (
@@ -75,7 +77,7 @@ def test_roster_waitlist_is_visible_without_changing_join_availability(target: T
     )
     node = sl.roster(placement, key="raid", on_join=join)
     result = plan(node, target=target, chrome=CHROME)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     wire = (
         squid_ui.ext.html.Renderer().draw(result.scene, plan=result)
         if isinstance(result.scene.body, html_scene.HtmlBody)
@@ -121,7 +123,7 @@ def test_roster_spill_counts_omitted_members_and_keeps_the_join_control() -> Non
     node = sl.roster(placement, key="raid", on_join=join)
     target = components_v2_target(DISCORD, limits=V2Limits(total_text=50))
     result = plan(node, target=target)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert "raid.tank" in result.bindings
     assert any(event.message == "Omission" for event in result.report.events)
     with pytest.raises(CompositionInfeasibleError):
@@ -133,6 +135,6 @@ def test_roster_membership_and_availability_changes_invalidate_reuse() -> None:
     node = sl.roster(place_roster((), (RosterSlot("tank", "Tank"),)), key="raid", on_join=join)
     first = plan(node, target=TARGETS[0], session=session)
     session.apply_updates(first.session_updates)
-    assert plan(node, target=TARGETS[0], session=session).allocation is first.allocation
+    assert retained_allocation(plan(node, target=TARGETS[0], session=session)) is retained_allocation(first)
     changed = plan(replace(node, locked=True), target=TARGETS[0], session=session)
-    assert changed.allocation is not first.allocation
+    assert retained_allocation(changed) is not retained_allocation(first)

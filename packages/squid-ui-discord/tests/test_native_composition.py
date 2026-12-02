@@ -11,7 +11,9 @@ from squid_ui.ext.discord.primitives import Panel, Text
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.discord.target import NativeItem, v2
 from squid_ui.planning import plan
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.resources import Axis
+from tests.support.planning import retained_allocation
 
 
 def test_native_items_prepare_once_and_publish_only_visible_resources() -> None:
@@ -31,9 +33,9 @@ def test_native_items_prepare_once_and_publish_only_visible_resources() -> None:
         target=v2(limits=V2Limits(total_components=16)),
     )
     assert calls == ["first", "second"]
-    assert result.allocation is not None
-    identity = next(iter(result.allocation.regions))
-    assert len(result.allocation.regions[identity].cuts) == 2
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
+    assert len(retained_allocation(result).regions[identity].cuts) == 2
     for page, label in enumerate(("first", "second")):
         selected = result.for_page({identity: page})
         native = [value for value in selected.resources.values() if isinstance(value, discord.ui.Container)]
@@ -51,7 +53,7 @@ def test_native_media_deduplicates_its_declared_attachment() -> None:
         fallback=Text("Image"),
     )
     result = plan(sl.Document((image, image), assets=(asset,)), target=DISCORD_V2_DPY27)
-    assert result.allocation is not None
+    assert result.certificate is CertificateScope.FAMILY
     assert result.cost.get(Axis.ATTACHMENTS) == 1
     assert result.resources[f"asset:{asset.key}"] is asset
     assert len(result.scene.assets) == 1

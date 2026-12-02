@@ -25,9 +25,11 @@ from squid_ui.ext.discord.testing import assert_within_limits, commit_render, in
 from squid_ui.pages import PagePosition, resolve_page_position
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.resources import Axis
 from squid_ui.runtime import PresentationState
 from squid_ui.selectors import select as select_node
+from tests.support.planning import retained_allocation
 
 
 class TestPositionPolicy:
@@ -379,8 +381,8 @@ def test_paginated_code_skips_cuts_that_cannot_fit() -> None:
     body = "\n".join(("a" * 30, "b" * 65, "c" * 30, "d" * 65))
     result = plan(Code(body, overflow=Paginate(boundary="\n")), target=target)
 
-    assert result.allocation is not None
-    ((identity, region),) = result.allocation.regions.items()
+    assert result.certificate is CertificateScope.FAMILY
+    ((identity, region),) = retained_allocation(result).regions.items()
     assert len(region.cuts) == 2
     assert result.metrics.target_evaluations == result.metrics.certified_combinations
     for index in range(len(region.cuts)):
@@ -403,8 +405,8 @@ def test_paginated_documents_fit_on_every_page(body):
         target=components_v2_target(AdapterProfile(DiscordAdapter, "pagination-tests", "1")),
     )
     assert result.cost.get(Axis.DISPLAY_TEXT) <= LIMITS.total_text
-    assert result.allocation is not None
-    for occurrence, region in result.allocation.regions.items():
+    assert result.certificate is CertificateScope.FAMILY
+    for occurrence, region in retained_allocation(result).regions.items():
         for page in range(len(region.cuts)):
             selected = result.for_page({occurrence: page})
             assert selected.cost.get(Axis.DISPLAY_TEXT) <= LIMITS.total_text
@@ -419,8 +421,8 @@ def test_count_pages_hold_every_entry_exactly_once(count, per):
         assert count <= per
         return
     assert result.scene.pagers[0].pages == -(-count // per)
-    assert result.allocation is not None
-    occurrence = next(iter(result.allocation.regions))
+    assert result.certificate is CertificateScope.FAMILY
+    occurrence = next(iter(retained_allocation(result).regions))
     collected = []
     assert result.scene.pagers[0].pages is not None
     for page in range(result.scene.pagers[0].pages):
