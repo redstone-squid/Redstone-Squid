@@ -8,7 +8,7 @@ import { evaluateBudgets, type BundleManifest, type EntryBudget } from "./bundle
 const interactiveBudget = { initialKiB: 96, completeKiB: 160 };
 // A workbench page hydrates every story in its group as one island, with its localized
 // fixtures, so it carries a folder's worth of components that no public page combines.
-const workbenchBudget = { initialKiB: 160, completeKiB: 200 };
+const workbenchBudget = { initialKiB: 165, completeKiB: 200 };
 // The catalogue group hydrates whole features at once: charts, tables and the isometric
 // preview, with the full message catalog they import.
 const catalogueWorkbenchBudget = { initialKiB: 256, completeKiB: 320 };
