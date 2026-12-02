@@ -201,13 +201,17 @@ describe("records page", () => {
       url,
       state: readRecordsState(url.searchParams),
       listing: listing([]),
+      versionOptions: [{ key: "up_to_date", version_id: 7, release: "Java 1.21.7" }],
       pagination: {},
     });
 
-    expect(screen.getByRole("link", { name: versionScopeLabel("up_to_date") })).toHaveAttribute(
-      "href",
-      `/records?${threeByThree}&tag=flush&scope=up_to_date`,
-    );
+    // The versions menu's popover is closed, which hides its links from role queries.
+    expect(
+      screen.getByRole("link", {
+        name: new RegExp(`^${versionScopeLabel("up_to_date")}`),
+        hidden: true,
+      }),
+    ).toHaveAttribute("href", `/records?${threeByThree}&tag=flush&scope=up_to_date`);
     expect(
       screen.getByRole("link", { name: m.recordsRemoveTag({ tag: "Flush" }) }),
     ).toHaveAttribute("href", `/records?${threeByThree}`);

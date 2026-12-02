@@ -21,7 +21,6 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
-  import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
@@ -70,26 +69,23 @@
       count: m.recordsCount({ count: listing.choices.kinds[kind] ?? 0 }),
     })),
   );
-  const scopes = $derived(
-    (["all_time", "up_to_date"] as const).map((scope) => ({
-      label: versionScopeLabel(scope),
-      href: go({ scope: scope === "all_time" ? null : scope }),
-      current: scope === state.scope,
-    })),
-  );
-  const otherVersions = $derived(
-    versionOptions
-      .filter(({ key }) => key !== "up_to_date")
-      .map(({ key, version_id, release }) => {
-        const fixed = key === String(version_id);
-        return {
-          label: fixed ? release : key,
-          description: fixed ? undefined : release,
-          href: go({ scope: key }),
-          current: state.scope === key,
-        };
-      }),
-  );
+  // All-time leads, then the API's aliases and releases. An alias names its release below it.
+  const versions = $derived([
+    {
+      label: versionScopeLabel("all_time"),
+      href: go({ scope: null }),
+      current: state.scope === "all_time",
+    },
+    ...versionOptions.map(({ key, version_id, release }) => {
+      const fixed = key === String(version_id);
+      return {
+        label: fixed ? release : key === "up_to_date" ? versionScopeLabel(key) : key,
+        description: fixed ? undefined : release,
+        href: go({ scope: key }),
+        current: state.scope === key,
+      };
+    }),
+  ]);
   const sortLabels = {
     catalogue: m.recordsSortCatalogue,
     recently_changed: m.recordsSortRecent,
@@ -155,20 +151,17 @@
   <Layout pattern="stack" gap="md">
     <Layout pattern="cluster" gap="sm" justify="between" align="center">
       <Tabs label={m.recordBuildKind()} items={kinds} />
-      <Layout pattern="cluster" gap="sm" align="center">
-        <SegmentedControl label={m.recordVersionScope()} items={scopes} />
-        {#if otherVersions.length > 0}
-          <Menu
-            nojs
-            label={m.recordVersionScope()}
-            trigger={{
-              label: otherVersions.find(({ current }) => current)?.label ?? m.recordVersionScope(),
-              size: "sm",
-            }}
-            items={otherVersions}
-          />
-        {/if}
-      </Layout>
+      {#if versions.length > 1}
+        <Menu
+          nojs
+          label={m.recordVersionScope()}
+          trigger={{
+            label: versions.find(({ current }) => current)?.label ?? state.scope,
+            size: "sm",
+          }}
+          items={versions}
+        />
+      {/if}
     </Layout>
     {@render filters?.()}
     {#if state.tags.length > 0}

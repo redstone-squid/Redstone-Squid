@@ -128,6 +128,7 @@ test("narrows records by kind, door size and version scope through links", async
   await page.getByRole("link", { name: new RegExp(buildKindLabel("extender", "zh-CN")) }).click();
   await expect(page).toHaveURL("/zh-cn/records?kind=extender");
   await expect(page.getByRole("link", { name: "9×9", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: versionScopeLabel("all_time", "zh-CN") }).click();
   await page.getByRole("link", { name: versionScopeLabel("up_to_date", "zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records?kind=extender&scope=up_to_date");
   await expect(page).toPassAxe();
@@ -135,7 +136,9 @@ test("narrows records by kind, door size and version scope through links", async
 
 test("opens a server alias or a fixed release from the versions menu", async ({ page }) => {
   await page.goto("/records");
-  await page.getByRole("button", { name: m.recordVersionScope("en"), exact: true }).click();
+  await page
+    .getByRole("button", { name: versionScopeLabel("all_time", "en"), exact: true })
+    .click();
   await page.getByRole("link", { name: /example-server/ }).click();
   await expect(page).toHaveURL("/records?scope=example-server");
   await page.getByRole("button", { name: "example-server", exact: true }).click();
