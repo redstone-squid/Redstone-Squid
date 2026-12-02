@@ -111,7 +111,7 @@ def _pieces(children: Sequence[Any], path: tuple[int, ...] = ()) -> Iterator[tup
             yield (*path, index)
 
 
-class _Search[BodyT: scene.Body, RenderTargetT, AdapterT]:
+class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
     """Plan segments of one document on demand, remembering each outcome.
 
     A cut at index i starts a message with the i-th uncut part. `legal` holds the cuts the search
@@ -387,7 +387,7 @@ def plan_spread[RenderTargetT: RenderTarget, AdapterT, BodyT: scene.Body](
     )
     error: Exception | None = None
     for planned in passes:
-        search = _Search(document, planned, cache)
+        search = _MessageSpreadSearch(document, planned, cache)
         if (cuts := search.retained(retained)) is not None:
             return search.spread(cuts)
         try:

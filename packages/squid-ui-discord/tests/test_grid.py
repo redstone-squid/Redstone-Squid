@@ -12,7 +12,7 @@ from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning.allocation import AllocationSnapshot
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.runtime import PresentationState
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import query, select
@@ -66,7 +66,7 @@ async def test_exact_button_grid_keeps_rows_keys_disabled_state_and_payload() ->
 
 
 def test_exact_button_grid_refuses_illegal_discord_shapes_in_planning() -> None:
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         sl.planning.plan(
             squid_ui.ext.discord.button_grid(*_cells(6), key="wide", columns=6, on_pick=_pick),
             target=squid_ui.ext.discord.DISCORD_V2_DPY27,

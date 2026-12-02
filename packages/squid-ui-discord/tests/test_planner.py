@@ -35,7 +35,7 @@ from squid_ui.ext.discord.target import NativeItem
 from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 
 
 async def _click(event) -> None: ...
@@ -169,7 +169,7 @@ def test_a_cosmetic_note_does_not_fragment_root_pages() -> None:
 def test_root_paging_requires_an_explicit_document_key() -> None:
     buttons = tuple(Button(str(index), _click, f"b{index}") for index in range(41))
 
-    with pytest.raises(JointInfeasibleError) as caught:
+    with pytest.raises(CompositionInfeasibleError) as caught:
         plan(ControlGroup(buttons), target=DISCORD_V2_DPY27, nav=_nav)
     assert caught.value.diagnostics.violations
 
@@ -205,7 +205,7 @@ def test_local_pagination_and_root_pagination_share_allocation() -> None:
 
 def test_exact_row_overflow_is_a_typed_planning_error() -> None:
     buttons = tuple(Button(label=str(index), on_click=_click, key=f"b{index}") for index in range(6))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(Row(buttons), target=DISCORD_V2_DPY27)
 
 
@@ -230,7 +230,7 @@ def test_planner_rejects_pagination_inside_a_section() -> None:
         Thumbnail("https://example.invalid/image.png"),
     )
 
-    with pytest.raises(JointUnsupportedError):
+    with pytest.raises(CompositionUnsupportedError):
         plan(section, target=DISCORD_V2_DPY27)
 
 
@@ -324,7 +324,7 @@ def test_native_nested_component_cost_can_make_a_document_unsolvable() -> None:
         fallback=Text("fallback"),
     )
 
-    with pytest.raises(UnsolvableLayoutError, match="no declared joint allocation"):
+    with pytest.raises(UnsolvableLayoutError, match="no declared composition search"):
         plan((native, Text("outside", overflow=Never())), target=DISCORD_V2_DPY27)
 
 

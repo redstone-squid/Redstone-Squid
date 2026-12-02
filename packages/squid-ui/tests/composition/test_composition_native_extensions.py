@@ -20,7 +20,7 @@ from squid_ui.overflow import Never
 from squid_ui.planning import AtomicContract, PlanningSnapshot, plan
 from squid_ui.planning.adapter import AdapterProfile, PreparedExtension
 from squid_ui.planning.composition import Placement, PlanningContext, ResourceIdentity, SharedUse
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis, ResourceCost
 from squid_ui.presentation_state import PresentationState
 
@@ -130,7 +130,7 @@ def test_opaque_contract_prevents_illegal_placements_and_missing_capabilities(pl
                 node.composition, contract=replace(node.composition.contract, capabilities=frozenset({"missing"}))
             ),
         )
-    with pytest.raises(JointUnsupportedError if placement == "capability" else JointInfeasibleError):
+    with pytest.raises(CompositionUnsupportedError if placement == "capability" else CompositionInfeasibleError):
         plan(sl.region(sl.paragraph("Body"), key="r", title="R", header=(node,)), target=components_v2_target(ADAPTER))
 
 
@@ -141,12 +141,12 @@ def test_opaque_row_and_accessory_contracts_count_native_components() -> None:
     )
     result = plan(sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER))
     assert result.cost.get(Axis.COMPONENTS) == 5
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_components=4)))
 
 
 def test_legacy_raw_cost_does_not_silently_become_a_composition_contract() -> None:
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.region(native.RawItem(object), key="r", title="R"), target=components_v2_target(ADAPTER))
     assert "composition contract" in str(error.value.diagnostics.violations)
 

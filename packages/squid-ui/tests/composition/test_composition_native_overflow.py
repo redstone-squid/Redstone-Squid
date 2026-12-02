@@ -13,7 +13,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Condense, Drop, Never, Spill, alts
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.target import Target
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-overflow.discord", "1")
@@ -37,7 +37,7 @@ def test_single_text_condensation_and_spill_keep_their_existing_loss_permission(
     else:
         assert "abcdef" not in scene.Codec.dumps(result.scene)
         assert [event.message for event in result.report.events] == ["Omission"]
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 
@@ -48,7 +48,7 @@ def test_native_text_replacements_retain_the_preferred_fitting_rung(target: Targ
     assert result.allocation is not None
     assert "First rung" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Replacement"]
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(sl.region(node, key="r", title="R"), target=target, strict=True)
 
 
@@ -77,7 +77,7 @@ def test_native_drop_removes_whole_text_and_preserves_other_content(target: Targ
     wire = scene.Codec.dumps(result.scene)
     assert "Kept" in wire and "Too long" not in wire and "## " not in wire
     assert [event.message for event in result.report.events] == ["Omission"]
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 

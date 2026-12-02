@@ -15,7 +15,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Never, Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
@@ -57,7 +57,7 @@ def test_native_section_preserves_accessory_and_measures_its_cost(
 @pytest.mark.parametrize("count", [0, 4])
 def test_exact_sections_reject_invalid_authored_slot_counts(count: int) -> None:
     node = native.Section(tuple(native.Text("Body") for _ in range(count)), native.Thumbnail("https://example.com"))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(sl.region(node, key="r", title="R"), target=TARGET)
 
 
@@ -101,13 +101,13 @@ def test_separators_preserve_spacing_and_visibility() -> None:
 def test_invalid_native_placement_or_accessible_text_is_not_certified(
     node: native.Panel | native.Thumbnail | native.Section,
 ) -> None:
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(sl.region(node, key="r", title="R"), target=TARGET)
 
 
 def test_section_cannot_be_split_to_evade_component_limits() -> None:
     node = native.Section((native.Text("Body", overflow=Never()),), native.Button("Open", untouched, "open"))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(
             sl.region(node, key="r", title="R"),
             target=components_v2_target(ADAPTER, limits=V2Limits(total_components=2)),
@@ -118,7 +118,7 @@ def test_section_slots_cannot_contain_their_own_pager_chrome() -> None:
     node = native.Section(
         (native.Text("Body", overflow=Paginate(key="body")),), native.Thumbnail("https://example.com")
     )
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.region(node, key="r", title="R"), target=TARGET)
     assert "pagination cannot be nested in a Section" in str(error.value.diagnostics)
 
@@ -148,6 +148,6 @@ def test_accessory_changes_invalidate_retained_allocation() -> None:
 
 def test_native_v2_layout_has_a_concrete_classic_capability_error() -> None:
     target: Target[Any, Any, Any, Any] = classic_target(ADAPTER)
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.region(native.Panel((native.Text("Body"),)), key="r", title="R"), target=target)
     assert "native Components V2 layout on another target" in str(error.value.diagnostics)

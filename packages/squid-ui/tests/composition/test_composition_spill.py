@@ -20,7 +20,7 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
@@ -62,7 +62,7 @@ def test_spill_keeps_the_higher_priority_field_and_counts_its_notice(target: Tar
     wire = scene.Codec.dumps(result.scene)
     assert "high" in wire and "low value" not in wire and "+1" in wire
     assert [(event.message, event.path.split("/")[-1]) for event in result.report.events] == [("Omission", "low")]
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(constrained, target=target, chrome=CHROME, strict=True)
 
 
@@ -109,7 +109,7 @@ def test_best_effort_can_relax_a_budget_floor_without_claiming_content_loss() ->
     target = components_v2_target(DISCORD, limits=V2Limits(total_text=4))
     plain = sl.budget(sl.paragraph("Fits"), min=8, prefer=8)
     options = CompositionOptions(automatic=True)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(plain, target=target, composition=options)
     for node in (sl.best_effort(plain), sl.budget(sl.best_effort(sl.paragraph("Fits")), min=8, prefer=8)):
         result = plan(node, target=target, strict=True)
@@ -179,7 +179,7 @@ def test_best_effort_cannot_drop_controls_to_meet_a_component_limit() -> None:
         pytest.fail("planning invoked a callback")
 
     node = sl.best_effort(sl.action_controls(sl.action_control("Keep", click, key="keep"), key="actions"))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=components_v2_target(DISCORD, limits=V2Limits(total_components=0)))
 
 
@@ -199,7 +199,7 @@ def test_positive_stretch_is_a_finite_allowance(target: Target[Any, Any, Any, An
     options = CompositionOptions(automatic=True)
     inside = plan(sl.budget(sl.paragraph("123456"), min=2, prefer=4, stretch=2), target=target, composition=options)
     assert inside.cost.get(Axis.DISPLAY_TEXT) == 6
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(sl.budget(sl.paragraph("1234567"), min=2, prefer=4, stretch=2), target=target, composition=options)
     shortened = plan(sl.best_effort(sl.budget(sl.paragraph("1234567"), min=2, prefer=4, stretch=2)), target=target)
     assert shortened.cost.get(Axis.DISPLAY_TEXT) == 6

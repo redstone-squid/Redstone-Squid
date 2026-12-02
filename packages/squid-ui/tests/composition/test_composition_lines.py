@@ -17,7 +17,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
 from squid_ui.overflow import Alt, Condense, Drop, Never, Paginate, Truncate, alts
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
 
@@ -36,13 +36,13 @@ def test_spill_reports_whole_omitted_entries_and_reserves_its_notice(target: Tar
     assert "first\\n+2" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Omission", "Omission"]
     assert {event.path.split("/")[-1] for event in result.report.events} == {"two", "three"}
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, composition=AUTOMATIC, strict=True)
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_lines_never_cannot_silently_shorten_entries(target: Target[Any, Any, Any, Any]) -> None:
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(native.Lines(("first", "second"), overflow=Never()), target=target, composition=AUTOMATIC)
 
 
@@ -166,13 +166,13 @@ def test_condense_exhausts_ladders_before_shortening_the_joined_text(target: Tar
         ("Replacement", "first"),
         ("Shortening", "second"),
     }
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, composition=AUTOMATIC, strict=True)
 
 
 def test_never_does_not_activate_line_replacement_ladders() -> None:
     node = native.Lines((Alt("Long primary", ("Short",)),), overflow=Never())
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=TARGETS[0], composition=AUTOMATIC)
 
 
@@ -222,7 +222,7 @@ def test_collection_replacement_has_one_source_without_inventing_line_correspond
     assert "replaceme…" in scene.Codec.dumps(result.scene)
     assert {event.message for event in result.report.events} == {"Replacement", "Shortening"}
     assert len({event.path for event in result.report.events}) == 1
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 

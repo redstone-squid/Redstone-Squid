@@ -22,10 +22,10 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
     WorkBudget,
 )
-from squid_ui.planning.joint_search import (
-    JointExhaustedError,
-    JointInfeasibleError,
-    JointUnsupportedError,
+from squid_ui.planning.composition_search import (
+    CompositionInfeasibleError,
+    CompositionSearchExhaustedError,
+    CompositionUnsupportedError,
     search_composition,
 )
 from squid_ui.planning.realizations import Realization
@@ -122,7 +122,7 @@ def test_exhaustion_at_each_stage_never_returns_an_uncertified_output(stage: str
     rules = FaultRules(stage=stage, fail_at=fail_at)
     context = PlanningContext(WorkBudget(10000))
     if fail_at == 1:
-        with pytest.raises(JointExhaustedError) as caught:
+        with pytest.raises(CompositionSearchExhaustedError) as caught:
             search_composition(occurrence(alternatives()), rules, context, finalize=rules.finalize)
         assert not caught.value.diagnostics.optimal
         diagnostics = caught.value.diagnostics
@@ -198,9 +198,9 @@ class DiscoveryRules:
 @pytest.mark.parametrize(
     "completion,error",
     [
-        (DiscoveryCompletion.COMPLETE, JointInfeasibleError),
-        (DiscoveryCompletion.UNSUPPORTED, JointUnsupportedError),
-        (DiscoveryCompletion.EXHAUSTED, JointExhaustedError),
+        (DiscoveryCompletion.COMPLETE, CompositionInfeasibleError),
+        (DiscoveryCompletion.UNSUPPORTED, CompositionUnsupportedError),
+        (DiscoveryCompletion.EXHAUSTED, CompositionSearchExhaustedError),
     ],
 )
 def test_empty_discovery_preserves_its_reason(completion: DiscoveryCompletion, error: type[Exception]) -> None:

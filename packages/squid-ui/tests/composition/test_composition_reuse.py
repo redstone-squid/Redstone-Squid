@@ -81,7 +81,7 @@ def test_stale_hints_cannot_override_fixed_partitions(cuts: tuple[int, ...]) -> 
 def test_changed_limits_recertify_hint_and_content_misses() -> None:
     cache = PlanCache()
     plan(content(), target=V2, cache=cache, composition=OPTIONS, nav=default_nav)
-    with pytest.raises(sl.planning.JointInfeasibleError):
+    with pytest.raises(sl.planning.CompositionInfeasibleError):
         plan(
             content(),
             target=replace(V2, limits=V2Limits(total_components=1)),
@@ -111,7 +111,7 @@ def test_hint_search_remains_bounded() -> None:
     options = replace(OPTIONS, work_limit=1)
     document = sl.Document((content(),))
     cache.remember_partitions(stable_fingerprint((document, options)), {REGION: (2, 4)})
-    with pytest.raises(sl.planning.JointExhaustedError) as error:
+    with pytest.raises(sl.planning.CompositionSearchExhaustedError) as error:
         plan(document, target=V2, cache=cache, composition=options)
     assert error.value.diagnostics.work_used <= 1
 

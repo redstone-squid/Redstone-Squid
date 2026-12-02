@@ -13,7 +13,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
 from squid_ui.overflow import Never, Paginate, Truncate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.presentation_state import PresentationState
@@ -24,7 +24,7 @@ TARGET = components_v2_target(ADAPTER)
 
 def test_native_budget_keeps_finite_stretch_and_authored_shortening() -> None:
     node = native.Budget((native.Text("1234567", overflow=Never()),), minimum=2, preferred=4, stretch=2)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=TARGET)
     permitted = replace(node, children=(native.Text("1234567", overflow=Truncate()),))
     result = plan(permitted, target=TARGET)
@@ -36,13 +36,13 @@ def test_native_budget_keeps_finite_stretch_and_authored_shortening() -> None:
 def test_native_best_effort_relaxes_only_the_reservation() -> None:
     target = components_v2_target(ADAPTER, limits=V2Limits(total_text=4))
     hard = native.Budget((native.Text("Fits", overflow=Never()),), minimum=8, preferred=8)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(hard, target=target)
     result = plan(replace(hard, best_effort=True), target=target, strict=True)
     assert result.allocation is not None
     assert result.cost.get(Axis.DISPLAY_TEXT) == 4
     assert not result.report.events
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(replace(hard, best_effort=True, children=(native.Text("Too long", overflow=Never()),)), target=target)
 
 
@@ -101,6 +101,6 @@ def test_controlled_native_pages_reuse_through_budget_and_break_wrappers() -> No
 
 def test_classic_rejects_native_character_reservations_with_a_capability_reason() -> None:
     node = sl.region(native.Budget((native.Text("Body"),), minimum=0, preferred=10), key="r", title="R")
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(node, target=classic_target(ADAPTER))
     assert "Budget requires one shared character axis" in str(error.value.diagnostics)

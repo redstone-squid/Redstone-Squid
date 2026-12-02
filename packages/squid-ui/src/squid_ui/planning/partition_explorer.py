@@ -1,6 +1,6 @@
 """Generate legal page cuts for complete representation assignments.
 
-One explorer belongs to one joint search. It constructs the candidate tree,
+One explorer belongs to one composition search. It constructs the candidate tree,
 tracks the regions reached by assignments, and yields initial and refined
 partition tasks. The coordinator decides when to certify or enqueue them.
 """

@@ -92,7 +92,7 @@ class TestPlannedCost:
     def test_an_overspent_document_names_the_axis_in_its_failure(self) -> None:
         oversized = [Text(f"line {index}", overflow=Never()) for index in range(LIMITS.total_components + 1)]
 
-        with pytest.raises(UnsolvableLayoutError, match="no declared joint allocation"):
+        with pytest.raises(UnsolvableLayoutError, match="no declared composition search"):
             plan(oversized, target=DISCORD_V2_DPY27)
 
 

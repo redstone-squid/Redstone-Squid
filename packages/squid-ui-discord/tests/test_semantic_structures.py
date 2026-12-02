@@ -30,7 +30,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.target import Target
 from squid_ui.runtime import PresentationState
 
@@ -224,7 +224,7 @@ def test_cross_page_multi_choice_requires_an_explicit_grouping_model() -> None:
         "many", tuple(Choice(str(index), str(index)) for index in range(36)), Controlled((), _ignore), maximum=2
     )
 
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(document, target=DISCORD_V2_DPY27)
 
 

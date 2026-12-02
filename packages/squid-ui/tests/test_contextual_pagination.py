@@ -125,7 +125,7 @@ def test_builtin_pagination_certifies_a_view_without_an_authored_context() -> No
     assert later.layout is not None
     selected = later.layout.region(sl.region_ref("results")).selection.require()
     assert selected is not None and isinstance(selected.number, sl.Unknown)
-    with pytest.raises(sl.planning.JointInfeasibleError):
+    with pytest.raises(sl.planning.CompositionInfeasibleError):
         result.for_page({region.identity: 1})
     assert "a" * 2100 in sl.scene.Codec.dumps(result.scene)
 

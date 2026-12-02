@@ -22,7 +22,7 @@ from squid_ui.ext.discord.primitives import Option, Panel, RoutedButton, RoutedS
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.routing._client import _dispatch_item
 from squid_ui.ext.discord.testing import interaction_harness, query
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.profiling import MemoryProfiler, OperationKind, TraceStatus
 from squid_ui.profiling.profiler import _MAX_NAME_LENGTH
 from squid_ui.selectors import select as select_node
@@ -1105,7 +1105,7 @@ class TestDrawing:
         # through it, so the drawing gate has to be the backstop.
         document = Panel((Row((RoutedButton("Edit", "x" * 500),)),))
 
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             render_static(document)
 
     def test_a_bound_control_still_needs_a_session(self) -> None:
@@ -1191,7 +1191,7 @@ class TestDrawing:
             key="picker",
         )
 
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             sl.planning.plan(document, target=squid_ui.ext.discord.DISCORD_V2_DPY27)
 
     def test_routed_choices_need_an_available_option(self) -> None:
@@ -1201,7 +1201,7 @@ class TestDrawing:
             key="picker",
         )
 
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             sl.planning.plan(document, target=squid_ui.ext.discord.DISCORD_V2_DPY27)
 
 

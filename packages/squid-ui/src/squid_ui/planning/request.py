@@ -30,7 +30,7 @@ DEFAULT_SEARCH_BUDGET = 512
 class CompositionOptions:
     """Explicit choices keyed by occurrence path; a sole offer is selected automatically.
 
-    Set automatic=True for joint search. Fixed selections and partitions then
+    Set automatic=True for composition search. Fixed selections and partitions then
     constrain its domain. Page coordinates only select certified output.
     Work_limit bounds both fixed evaluation and automatic search through scene assembly.
     """

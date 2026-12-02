@@ -38,7 +38,7 @@ from squid_ui.interactions.forms import (
 )
 from squid_ui.pages import PagePosition
 from squid_ui.planning import PlanCache, PlanningSnapshot, ResourceCost
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.result import PlanResult
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Renderable
@@ -76,7 +76,7 @@ def test_html_target_has_an_unbounded_semantic_identity() -> None:
 
 
 def test_primitives_are_rejected_by_html_planning() -> None:
-    with pytest.raises(JointUnsupportedError):
+    with pytest.raises(CompositionUnsupportedError):
         sl.planning.plan(primitives.Text("exact"), target=squid_ui.ext.html.target())  # type: ignore[arg-type]
 
 
@@ -86,7 +86,7 @@ def test_unknown_renderables_are_rejected_by_html_planning() -> None:
 
     # A Renderable subclass nobody taught the vocabulary about is refused by name, not
     # misdescribed as a Discord primitive.
-    with pytest.raises(JointUnsupportedError):
+    with pytest.raises(CompositionUnsupportedError):
         sl.planning.plan(cast(Any, Unregistered()), target=squid_ui.ext.html.target())
 
 
@@ -294,7 +294,7 @@ def test_html_only_applies_authored_budgets_and_paging() -> None:
     assert "abc" in [
         node.content for node in testing.walk(constrained.scene.body.children) if isinstance(node, html_scene.HtmlText)
     ]
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         sl.planning.plan(
             sl.budget(sl.truncate(sl.paragraph("abcdefghij")), min=2, prefer=4),
             target=squid_ui.ext.html.target(),
@@ -332,7 +332,7 @@ def test_html_searches_authored_fallbacks_only_under_an_explicit_budget() -> Non
     assert any(
         event.code == "composition.effect" and event.message == "Replacement" for event in constrained.report.events
     )
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         sl.planning.plan(sl.budget(fallback, min=3, prefer=5), target=squid_ui.ext.html.target(), strict=True)
 
 

@@ -1,4 +1,4 @@
-"""Bounded joint search over representations and stable legal page partitions.
+"""Bounded composition search over representations and stable legal page partitions.
 
 The queue retains partial assignments and exact partition states. Intrinsic offer
 failures and hard page bounds guide the search before contextual evaluation. An assignment
@@ -39,7 +39,7 @@ from squid_ui.planning.offer_explorer import AssignmentTask, OfferExplorer, Pend
 from squid_ui.planning.partition_explorer import PartitionExplorer, PartitionTask
 
 
-class JointInfeasibleError(UnsolvableLayoutError):
+class CompositionInfeasibleError(UnsolvableLayoutError):
     def __init__(self, diagnostics: SearchDiagnostics) -> None:
         self.diagnostics = diagnostics
         limits = tuple(
@@ -60,21 +60,21 @@ class JointInfeasibleError(UnsolvableLayoutError):
                 for limit in diagnostics.unavoidable_overflow
             ]
         super().__init__(
-            "no declared joint allocation is feasible",
+            "no declared composition search is feasible",
             context=context or None,
         )
 
 
-class JointUnsupportedError(LayoutError):
+class CompositionUnsupportedError(LayoutError):
     def __init__(self, diagnostics: SearchDiagnostics) -> None:
         self.diagnostics = diagnostics
-        super().__init__("joint allocation requires unsupported vocabulary or resource axes")
+        super().__init__("composition search requires unsupported vocabulary or resource axes")
 
 
-class JointExhaustedError(LayoutSearchExhaustedError):
+class CompositionSearchExhaustedError(LayoutSearchExhaustedError):
     def __init__(self, diagnostics: SearchDiagnostics) -> None:
         self.diagnostics = diagnostics
-        super().__init__("joint allocation exhausted its allowance before certifying a complete page family")
+        super().__init__("composition search exhausted its allowance before certifying a complete page family")
         self.context.update(
             work_used=diagnostics.work_used,
             work_limit=diagnostics.work_limit,
@@ -85,14 +85,14 @@ class JointExhaustedError(LayoutSearchExhaustedError):
 
 
 @dataclass(frozen=True, slots=True)
-class JointResult[OutputT]:
+class CompositionSearchResult[OutputT]:
     allocation: AllocationSnapshot[OutputT]
     diagnostics: SearchDiagnostics
     nondominated: tuple[AllocationQuality, ...]
 
 
-class _SearchCoordinator[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
-    """Schedule one joint search across offer, partition, and certification work.
+class _CompositionSearch[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
+    """Schedule one composition search across offer, partition, and certification work.
 
     The queue holds two kinds of task. An `AssignmentTask` chooses one offer per occurrence, depth first;
     once every occurrence has an offer, it becomes `PartitionTask` tasks that try region page cuts.
@@ -142,7 +142,7 @@ class _SearchCoordinator[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
         self.exhausted = False
         self.unavoidable_overflow: tuple[CapacityExceeded, ...] = ()
 
-    def run(self) -> JointResult[OutputT]:
+    def run(self) -> CompositionSearchResult[OutputT]:
         try:
             self._push(AssignmentTask(Pending((self.root,))))
             while self.queue:
@@ -243,7 +243,7 @@ class _SearchCoordinator[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
         satisfied = self.frontier.consider(family, task.choices, region_map, certificate)
         return True, satisfied
 
-    def _result(self) -> JointResult[OutputT]:
+    def _result(self) -> CompositionSearchResult[OutputT]:
         """Return the best retained allocation, or raise why the search found none."""
 
         exhausted = (self.exhausted or self.offers.exhausted) and not self.unavoidable_overflow
@@ -258,7 +258,7 @@ class _SearchCoordinator[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
                 or (self.policy.keys() | self.partitions.fixed_cuts.keys()) - self.partitions.seen_regions
             )
         ):
-            message = "joint search options contain unknown occurrences"
+            message = "composition search options contain unknown occurrences"
             raise LayoutInvariantError(message)
         completion = (
             SearchCompletion.EXHAUSTED
@@ -281,12 +281,12 @@ class _SearchCoordinator[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
         )
         if not self.frontier.has_result:
             if exhausted:
-                raise JointExhaustedError(diagnostics)
+                raise CompositionSearchExhaustedError(diagnostics)
             if self.unsupported and not self.unavoidable_overflow:
-                raise JointUnsupportedError(diagnostics)
-            raise JointInfeasibleError(diagnostics)
+                raise CompositionUnsupportedError(diagnostics)
+            raise CompositionInfeasibleError(diagnostics)
         allocation, qualities = self.frontier.best()
-        return JointResult(allocation, diagnostics, qualities)
+        return CompositionSearchResult(allocation, diagnostics, qualities)
 
 
 def search_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT, OutputT](
@@ -300,7 +300,7 @@ def search_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prep
     partitions: Mapping[OccurrenceId, tuple[int, ...]] | None = None,
     partition_hint: Mapping[OccurrenceId, tuple[int, ...]] | None = None,
     excluded: tuple[tuple[tuple[OccurrenceId, str], ...], ...] = (),
-) -> JointResult[OutputT]:
+) -> CompositionSearchResult[OutputT]:
     """Certify a nondominated allocation without publishing bindings or state.
 
     Fixed selections/partitions constrain the domain for reproducible tests. The
@@ -309,7 +309,7 @@ def search_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prep
     are independent of the requested cursor. Only terminal status is added after
     exhaustion.
     """
-    return _SearchCoordinator(
+    return _CompositionSearch(
         root,
         rules,
         context,

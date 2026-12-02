@@ -5,7 +5,7 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.html as html
 from squid_ui.ext.discord import testing as discord_testing
-from squid_ui.planning import JointInfeasibleError, plan
+from squid_ui.planning import CompositionInfeasibleError, plan
 
 
 def test_fixed_groups_preserve_membership_and_short_final_group() -> None:
@@ -23,7 +23,7 @@ def test_fixed_groups_fail_when_the_group_cannot_fit() -> None:
     entries = (sl.bullet("a" * 2100, key="first"), sl.bullet("b" * 2100, key="second"))
     fixed = sl.bullets(*entries, key="results", group_size=2)
     assert fixed.group_count == 1
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(fixed, target=target)
     adaptive = plan(sl.bullets(*entries, key="results", page_size=2), target=target)
     assert adaptive.allocation is not None

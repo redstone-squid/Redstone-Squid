@@ -12,7 +12,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.primitives import Fidelity, Panel, Text, Variant, Variants
 from squid_ui.planning import plan
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 
 TARGET = sd.target_profile("test")
 
@@ -60,7 +60,7 @@ class TestStrictMode:
     def test_a_lossy_rung_is_rejected_by_strict_planning(self) -> None:
         document = ladder(Variant((Text("compact"),), fidelity=Fidelity.LOSSY))
 
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             plan(document, target=TARGET, strict=True)
 
 

@@ -24,7 +24,7 @@ from squid_ui.ext.discord.primitives import (
 )
 from squid_ui.ext.discord.testing import without_capabilities
 from squid_ui.planning import plan
-from squid_ui.planning.joint_search import JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionUnsupportedError
 
 
 def test_v2_draws_premium_links_select_emoji_and_media_metadata() -> None:
@@ -103,7 +103,7 @@ def test_html_marks_premium_metadata_and_spoilers_accessibly() -> None:
 def test_non_discord_target_requires_explicit_premium_fallback() -> None:
     target = without_capabilities(DISCORD_V2_DPY27, "actions.discord.premium")
 
-    with pytest.raises(JointUnsupportedError):
+    with pytest.raises(CompositionUnsupportedError):
         plan(Row((PremiumButton(42),)), target=target)
 
     result = plan(

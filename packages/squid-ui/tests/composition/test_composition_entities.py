@@ -17,7 +17,13 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.interactions import ActionResponder, Actor, EntitySelectionEvent, SelectionEvent
-from squid_ui.planning import CompositionOptions, JointInfeasibleError, JointUnsupportedError, OccurrenceId, plan
+from squid_ui.planning import (
+    CompositionInfeasibleError,
+    CompositionOptions,
+    CompositionUnsupportedError,
+    OccurrenceId,
+    plan,
+)
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
@@ -114,7 +120,7 @@ async def test_slack_role_fallback_dispatches_typed_entities(target: Target[Any,
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
 def test_slack_missing_native_family_has_a_specific_diagnostic(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.region(sl.entities(key="roles", entity_type=EntityType.ROLE, on_change=_ignore), key="r", title="R")
-    with pytest.raises(JointUnsupportedError) as caught:
+    with pytest.raises(CompositionUnsupportedError) as caught:
         plan(node, target=target)
     assert "Slack role discovery" in str(caught.value.diagnostics.violations)
 
@@ -127,7 +133,7 @@ def test_native_entity_cardinality_obeys_reduced_limits(target: Target[Any, Any,
     limited = replace(
         target, limits=replace(target.limits, components=replace(target.limits.components, select_options=1))
     )
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=limited)
 
 

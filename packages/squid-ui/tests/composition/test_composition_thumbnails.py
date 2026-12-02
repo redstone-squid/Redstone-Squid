@@ -16,7 +16,13 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.target_types import SlackAdapter
-from squid_ui.planning import CompositionOptions, JointInfeasibleError, JointUnsupportedError, OccurrenceId, plan
+from squid_ui.planning import (
+    CompositionInfeasibleError,
+    CompositionOptions,
+    CompositionUnsupportedError,
+    OccurrenceId,
+    plan,
+)
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.resources import Axis, ResourceCost
 from squid_ui.planning.target import Target
@@ -96,7 +102,7 @@ def test_thumbnail_cost_respects_reserved_capacity(target: Target[Any, Any, Any,
     capacity = target.limits.total_components if axis == Axis.COMPONENTS else target.limits.blocks
     reservation = ResourceCost({axis: capacity - before.cost.get(axis)})
     plan(node, target=target, reservation=reservation)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(with_image, target=target, reservation=reservation)
 
 
@@ -116,7 +122,7 @@ def test_classic_rejects_a_thumbnail_that_cannot_belong_to_its_own_embed() -> No
     node = sl.region(
         sl.block(sl.section(sl.heading("Details"), sl.paragraph("body"), thumbnail=IMAGE)), key="r", title="R"
     )
-    with pytest.raises(JointUnsupportedError) as caught:
+    with pytest.raises(CompositionUnsupportedError) as caught:
         plan(node, target=TARGETS[1])
     assert "thumbnail inside an enclosing classic embed" in str(caught.value.diagnostics.violations)
 

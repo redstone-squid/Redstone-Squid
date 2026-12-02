@@ -20,7 +20,11 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
     WorkBudget,
 )
-from squid_ui.planning.joint_search import JointExhaustedError, JointInfeasibleError, search_composition
+from squid_ui.planning.composition_search import (
+    CompositionInfeasibleError,
+    CompositionSearchExhaustedError,
+    search_composition,
+)
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.target_types import RenderTarget
@@ -147,7 +151,7 @@ def test_hard_and_soft_allocation_minimums_are_distinct() -> None:
     )
     assert result.nondominated[0].minimum_shortfalls == (9, 9)
     hard = {key: replace(value, goals=(replace(value.goals[0], hard=True),)) for key, value in policies.items()}
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         search_composition(
             occurrence(node),
             V2CompositionRules[RenderTarget, object](limits),
@@ -165,7 +169,7 @@ def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
         finalize=finish,
     )
     assert len(empty.allocation.pages) == 1
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         search_composition(
             occurrence(sl.region(sl.paragraph("x" * 100), key="r", title="R")),
             V2CompositionRules[RenderTarget, object](V2Limits(total_text=10)),
@@ -181,7 +185,7 @@ def test_budget_exhaustion_keeps_only_fully_certified_families() -> None:
     for budget in (1, 100, 500, 1000, 3000, 10000, 50000):
         try:
             result = search_composition(occurrence(node), rules, PlanningContext(WorkBudget(budget)), finalize=finish)
-        except JointExhaustedError as error:
+        except CompositionSearchExhaustedError as error:
             assert error.diagnostics.work_used <= budget
             statuses.add("no_result")
         else:
@@ -233,7 +237,7 @@ def test_fair_compromise_matches_independent_ordinal_oracle(preferences: tuple[i
             search_composition(
                 occurrence(node), rules, PlanningContext(WorkBudget(10000)), finalize=finish, selections=selections
             )
-        except JointInfeasibleError:
+        except CompositionInfeasibleError:
             pass
         else:
             observed.add((a, b))
@@ -338,7 +342,7 @@ def test_partitions_match_exhaustive_multiaxis_oracle() -> None:
                 finalize=finish,
                 partitions=dict(zip(identities, cuts, strict=True)),
             )
-        except JointInfeasibleError:
+        except CompositionInfeasibleError:
             pass
         else:
             observed.add(cuts)
@@ -365,7 +369,7 @@ def test_character_hints_survive_wrappers_and_hard_budget_floors() -> None:
         sl.paragraph("x").budget(min=9, prefer=10), sl.paragraph("y").budget(min=9, prefer=10), key="root"
     )
     limits = V2Limits(total_text=17)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         search_composition(
             occurrence(budgeted),
             V2CompositionRules[RenderTarget, object](limits),
@@ -448,7 +452,7 @@ def test_shared_asset_oracle_does_not_prune_a_costlier_standalone_offer() -> Non
                 finalize=finish,
                 selections={OccurrenceId(("root", "0", "choice")): a, OccurrenceId(("root", "1", "choice")): b},
             )
-        except JointInfeasibleError:
+        except CompositionInfeasibleError:
             pass
         else:
             observed.add((a, b))
@@ -464,7 +468,7 @@ def test_existing_budget_floor_and_new_hard_goal_share_one_capacity() -> None:
         sl.paragraph("a").budget(min=9, prefer=10), sl.region(sl.paragraph("b"), key="r", title="R"), key="root"
     )
     limits = V2Limits(total_text=17)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         search_composition(
             occurrence(node),
             V2CompositionRules[RenderTarget, object](limits),

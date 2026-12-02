@@ -21,8 +21,8 @@ from squid_ui.layout import (
     RegionRef,
 )
 from squid_ui.planning.composition import OccurrenceId, WorkBudget
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.identity import stable_fingerprint
-from squid_ui.planning.joint_search import JointInfeasibleError
 from squid_ui.planning.layout_snapshot import SemanticCapture, _ScopeReader
 from squid_ui.planning.result import CertificateScope, PlanEvent, PlanResult
 from squid_ui.planning.semantic_index import semantic_graph
@@ -197,7 +197,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 self.generated_assets.clear()
                 self.partial = False
                 self.view_dependent = False
-            except JointInfeasibleError as error:
+            except CompositionInfeasibleError as error:
                 if not self.rejected:
                     raise
                 reason = "has no convergent declared alternative"
@@ -219,7 +219,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
             try:
                 with self.work.allowance(max(1, self.work.limit // 4)):
                     result = plan(self._document(), pages, self.work, self.partial)
-            except JointInfeasibleError:
+            except CompositionInfeasibleError:
                 if self.partial:
                     raise
                 # A closed-family failure does not disprove the demanded view.

@@ -19,7 +19,7 @@ from squid_ui.interactions.handlers import FrontendHandler, handlers
 from squid_ui.planning import (
     AutomaticComposition,
     CompositionOptions,
-    JointExhaustedError,
+    CompositionSearchExhaustedError,
     SearchCompletion,
 )
 from squid_ui.planning.adapter import AdapterProfile
@@ -105,7 +105,7 @@ def test_exhaustion_has_one_debug_log_and_a_structured_note(caplog: pytest.LogCa
 def test_exhaustion_before_discovery_is_structured(caplog: pytest.LogCaptureFixture) -> None:
     with (
         caplog.at_level(logging.DEBUG, logger="squid_ui.planning.composition_planner"),
-        pytest.raises(JointExhaustedError) as caught,
+        pytest.raises(CompositionSearchExhaustedError) as caught,
     ):
         sl.planning.plan(sl.paragraph("Body"), target=V2, composition=CompositionOptions(automatic=True, work_limit=1))
     assert caught.value.diagnostics.work_limit == 1
@@ -205,7 +205,7 @@ def test_explicit_options_do_not_replay_an_implicit_plan() -> None:
     session = PresentationState()
     snapshot = PlanningSnapshot[discord_scene.ComponentsV2]()
     implicit = sl.planning.plan(document, target=V2, session=session, snapshot=snapshot)
-    with pytest.raises(JointExhaustedError):
+    with pytest.raises(CompositionSearchExhaustedError):
         sl.planning.plan(
             document,
             target=V2,

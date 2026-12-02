@@ -8,7 +8,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.primitives import Paginate
 from squid_ui.ext.discord.target import v2
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.result import PlanResult
 
 
@@ -30,7 +30,7 @@ class TestBudgetContract:
         )
         target = v2(limits=V2Limits(total_text=100))
 
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             sl.planning.plan(document, target=target)
 
     def test_best_effort_permits_its_floor_to_breach(self) -> None:
@@ -130,7 +130,7 @@ class TestRegionPagination:
             chars=50,
         )
 
-        with pytest.raises(sl.errors.UnsolvableLayoutError, match="no declared joint allocation is feasible"):
+        with pytest.raises(sl.errors.UnsolvableLayoutError, match="no declared composition search is feasible"):
             sl.planning.plan(document, target=DISCORD_V2_DPY27)
 
     def test_an_oversized_text_child_splits_losslessly(self) -> None:

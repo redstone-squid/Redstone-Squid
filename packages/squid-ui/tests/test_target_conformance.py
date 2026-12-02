@@ -149,7 +149,7 @@ _TARGETS: dict[str, Callable[[], Any]] = {
 # Character-only wrappers require a shared character axis. Use resource budgets
 # and regions on targets whose capacity is distributed across blocks or embeds.
 _REFUSALS: dict[tuple[type, str], str] = {
-    (node, target): "joint allocation requires unsupported vocabulary or resource axes"
+    (node, target): "composition search requires unsupported vocabulary or resource axes"
     for node in (semantic.Budgeted, semantic.Paged)
     for target in ("discord-classic", "slack-message", "slack-home")
 }

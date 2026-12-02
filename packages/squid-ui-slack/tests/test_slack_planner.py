@@ -15,7 +15,7 @@ from squid_ui.ext.slack.target_types import SlackAdapter, SlackMessageTarget
 from squid_ui.interactions import ActionEvent, SubmitEvent, forms
 from squid_ui.planning import PlanCache, PlanningSnapshot, ResourceCost
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanReuse, PlanSeverity
@@ -121,7 +121,7 @@ def test_message_and_home_use_native_slack_entity_selectors() -> None:
 
 
 def test_unsupported_native_entity_family_requires_an_enumerated_fallback() -> None:
-    with pytest.raises(JointUnsupportedError):
+    with pytest.raises(CompositionUnsupportedError):
         sl.planning.plan(sl.entities(key="role", entity_type=EntityType.ROLE, on_change=_ignore), target=MESSAGE)
 
     result = sl.planning.plan(
@@ -246,7 +246,7 @@ def test_block_reservation_and_strict_degradation() -> None:
 
     assert len(result.scene.body.blocks) == 1
     assert any(event.severity is PlanSeverity.DEGRADATION for event in result.report.events)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         sl.planning.plan(
             document,
             target=MESSAGE,
@@ -355,7 +355,7 @@ def test_shared_slack_preserves_authored_budget_diagnostics_and_strict_failure()
     result = plan_request(document, PlanRequest(target=MESSAGE))
     assert result.scene.body.text == "keep"
     assert any(event.code == "composition.effect" for event in result.report.events)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan_request(document, PlanRequest(target=MESSAGE, strict=True))
 
 

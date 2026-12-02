@@ -16,7 +16,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Never, Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.target import Target
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-variants", "1")
@@ -65,7 +65,7 @@ def test_native_variants_preserve_order_and_report_declared_replacement() -> Non
     assert result.allocation is not None
     assert "short" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Replacement"]
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 
@@ -85,7 +85,7 @@ def test_native_variant_cannot_remove_a_pagination_owner() -> None:
 
 def test_uncontracted_lossy_variant_names_the_missing_contract_in_regions() -> None:
     node = native.Variants((native.Variant((native.Text("other"),), fidelity=native.Fidelity.LOSSY),))
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER))
     assert "Variant.contract" in str(error.value.diagnostics.violations)
 

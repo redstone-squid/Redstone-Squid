@@ -34,7 +34,7 @@ from squid_ui.planning import plan
 from squid_ui.planning.action_projection import ActionAllocation
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.allocation_policy import SearchCompletion
-from squid_ui.planning.joint_search import JointExhaustedError
+from squid_ui.planning.composition_search import CompositionSearchExhaustedError
 from squid_ui.planning.result import PlanResult
 from squid_ui.runtime import PresentationState
 from squid_ui.selectors import query, select
@@ -294,7 +294,7 @@ def test_large_action_groups_reuse_the_committed_allocation_for_page_turns() -> 
 def test_search_budget_exhaustion_reports_the_best_incumbent() -> None:
     document = (truncate(Paragraph("x" * 5000)), ActionControls(_actions(5), key="demo"))
 
-    with pytest.raises(JointExhaustedError):
+    with pytest.raises(CompositionSearchExhaustedError):
         plan(document, target=DISCORD_V2_DPY27, search_budget=1)
 
     # Shared budgets charge discovery and certification as well as candidate selection.

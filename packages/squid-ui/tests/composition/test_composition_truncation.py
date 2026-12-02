@@ -20,7 +20,7 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.target_types import RenderTarget
@@ -59,7 +59,7 @@ def test_truncation_retains_the_requested_end_and_reports_loss(
     )
     assert expected in rendered
     assert any(event.code == "composition.effect" and event.message == "Shortening" for event in result.report.events)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(constrained, target=target, strict=True)
 
 
@@ -90,7 +90,7 @@ def test_truncation_cannot_discard_or_shorten_a_control() -> None:
         TARGETS[0], limits=replace(TARGETS[0].limits, components=replace(TARGETS[0].limits.components, button_label=2))
     )
     node = sl.truncate(sl.action_controls(sl.action_control("Long label", click, key="action"), key="actions"))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target)
 
 
@@ -139,7 +139,7 @@ def test_heading_importance_precedes_body_and_note() -> None:
 
 
 def test_unsupported_block_shortening_reports_its_capability() -> None:
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.truncate(sl.paragraph(sl.md("```py\nprint(123456789)\n```"))), target=TARGETS[0])
     assert "shortening inline fence" in str(error.value.diagnostics.violations)
 

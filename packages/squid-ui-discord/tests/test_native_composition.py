@@ -59,7 +59,7 @@ def test_native_media_deduplicates_its_declared_attachment() -> None:
 
 def test_native_container_cannot_hide_a_nested_container() -> None:
     item = NativeItem(lambda: discord.ui.Container(discord.ui.TextDisplay("native")), fallback=Text("native"))
-    with pytest.raises(sl.planning.JointInfeasibleError):
+    with pytest.raises(sl.planning.CompositionInfeasibleError):
         plan(Panel((item,)), target=DISCORD_V2_DPY27)
 
 

@@ -16,7 +16,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.target import Target
 
 DISCORD = AdapterProfile(DiscordAdapter, "optional.discord", "1")
@@ -68,7 +68,7 @@ def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[A
     effects = [event for event in result.report.events if event.code == "composition.effect"]
     assert len(effects) == 2
     assert all(event.message == "Omission" for event in effects)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, composition=options, strict=True)
 
 
@@ -79,7 +79,7 @@ def test_pressure_omits_only_optional_content(target: Target[Any, Any, Any, Any]
     assert "Keep" in scene.Codec.dumps(result.scene)
     assert "Drop" not in scene.Codec.dumps(result.scene)
     assert any(event.code == "composition.effect" for event in result.report.events)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 

@@ -39,7 +39,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
 from squid_ui.overflow import Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionUnsupportedError
 from squid_ui.target_types import Renderable
 
 ADAPTER = AdapterProfile(DiscordAdapter, "text-tests", "1")
@@ -95,7 +95,7 @@ def test_unknown_renderables_are_rejected_with_their_path() -> None:
     class Unregistered(Renderable[DiscordTarget]):
         pass
 
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(cast(Any, Unregistered()), target=components_v2_target(ADAPTER))
     assert "Unregistered" in str(error.value.diagnostics)
 

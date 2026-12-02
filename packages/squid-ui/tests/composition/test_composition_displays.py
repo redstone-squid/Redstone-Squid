@@ -24,7 +24,7 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.palette import Palette
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
@@ -101,7 +101,7 @@ def test_display_text_cannot_escape_a_hard_resource_cap(target: Target[Any, Any,
             if target.id in ("html.semantic", "discord.components-v2")
             else content
         )
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             plan(sl.region(constrained, key="r", title="R"), target=target)
 
 

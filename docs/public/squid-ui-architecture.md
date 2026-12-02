@@ -30,6 +30,23 @@ and revision, so changes during delivery stay pending. Commit returns lifecycle
 hook errors so the adapter can activate the delivered controls before reporting
 them. Use `render_component_tree()` to inspect a tree outside the delivery cycle.
 
+## How the planner fits a document
+
+When a Discord screen permits multiple messages, `plan_spread()` tries the
+previous message cuts, the whole document, then new cuts. It tries to fit
+everything without shortening or omission before allowing those changes.
+
+For each proposed message, `search_composition()` explores representations and
+page breaks together. A compact representation can free room for another
+region. A paginated region shows one page at a time, while continuation messages
+can all be visible together.
+
+Certification checks the chosen layout against target limits. A page family
+covers every reachable combination of region pages, so a page turn can select
+an already planned view. A current-view result certifies only the selected
+pages and can replan on navigation. A valid result can still report
+`optimal=False` if the search ran out of work.
+
 ## Which controls are live?
 
 The adopted plan holds the current bindings and the component tree they came

@@ -27,7 +27,7 @@ from squid_ui.ext.discord.primitives import (
 )
 from squid_ui.ext.discord.target import classic
 from squid_ui.planning import plan
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 
 
 def body(document, target=DISCORD_V1_DPY27) -> discord_scene.ClassicMessage:
@@ -79,7 +79,7 @@ class TestClassicShape:
         assert body(Content("@here ready")).content == "@\u200bhere ready"
 
     def test_a_document_may_carry_only_one_content_field(self) -> None:
-        with pytest.raises(JointInfeasibleError) as error:
+        with pytest.raises(CompositionInfeasibleError) as error:
             plan([Content("a"), Content("b")], target=DISCORD_V1_DPY27)
         assert "one top-level Content field" in str(error.value.diagnostics)
 
@@ -96,7 +96,7 @@ class TestClassicShape:
         assert body(Card(title="   ", children=(Text("body"),))).embeds[0].title is None
 
     def test_a_field_that_trims_to_nothing_is_rejected_rather_than_dropped(self) -> None:
-        with pytest.raises(JointInfeasibleError) as error:
+        with pytest.raises(CompositionInfeasibleError) as error:
             plan(Card(fields=(CardField("  ", "value"),)), target=DISCORD_V1_DPY27)
         assert "embed field needs a name and value" in str(error.value.diagnostics)
 
@@ -104,20 +104,20 @@ class TestClassicShape:
 class TestGating:
     def test_a_v2_container_has_no_classic_form_and_says_so(self) -> None:
         for node in (Panel(children=(Text("x"),)), Gallery(("https://example.invalid/a.png",))):
-            with pytest.raises(JointUnsupportedError):
+            with pytest.raises(CompositionUnsupportedError):
                 plan(node, target=DISCORD_V1_DPY27)  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]
 
     def test_a_section_is_never_silently_reinterpreted_as_a_card(self) -> None:
         section = Section((Text("x"),), accessory=Thumbnail("https://example.invalid/a.png"))
 
-        with pytest.raises(JointUnsupportedError):
+        with pytest.raises(CompositionUnsupportedError):
             plan(section, target=DISCORD_V1_DPY27)  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]
 
 
 class TestLocalCaps:
     def test_a_direct_value_over_its_cap_is_a_planning_error(self) -> None:
         """Silently clipping a title the author wrote whole is worse than refusing it."""
-        with pytest.raises(JointInfeasibleError) as error:
+        with pytest.raises(CompositionInfeasibleError) as error:
             plan(Card(title="x" * 300), target=DISCORD_V1_DPY27)
         assert "embed.title" in str(error.value.diagnostics)
 
@@ -128,14 +128,14 @@ class TestLocalCaps:
         assert len(title) == CLASSIC_LIMITS.embeds.title
 
     def test_a_field_value_over_its_cap_names_the_field_and_the_cap(self) -> None:
-        with pytest.raises(JointInfeasibleError) as error:
+        with pytest.raises(CompositionInfeasibleError) as error:
             plan(Card(fields=(CardField("n", "x" * 2000),)), target=DISCORD_V1_DPY27)
         assert "embed.field_value" in str(error.value.diagnostics)
 
     def test_more_than_twenty_five_fields_is_refused_at_the_card(self) -> None:
         fields = tuple(CardField(f"n{index}", "v") for index in range(26))
 
-        with pytest.raises(JointInfeasibleError) as error:
+        with pytest.raises(CompositionInfeasibleError) as error:
             plan(Card(fields=fields), target=DISCORD_V1_DPY27)
         assert "embed.fields" in str(error.value.diagnostics)
 

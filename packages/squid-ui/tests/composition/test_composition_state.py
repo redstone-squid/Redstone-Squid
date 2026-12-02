@@ -119,7 +119,7 @@ def test_custom_navigation_cost_can_require_view_scoped_fallback() -> None:
     )
     assert all(pager.pages is None for pager in partial.scene.pagers)
     smaller = replace(V2, limits=V2Limits(total_components=3))
-    with pytest.raises(sl.planning.JointInfeasibleError):
+    with pytest.raises(sl.planning.CompositionInfeasibleError):
         plan(content(), target=smaller, nav=page_select_nav, composition=OPTIONS)
 
 
@@ -199,7 +199,7 @@ def test_root_and_local_pages_use_shared_allocation() -> None:
 
 
 def test_explicit_search_allowance_is_enforced() -> None:
-    with pytest.raises(sl.planning.JointExhaustedError):
+    with pytest.raises(sl.planning.CompositionSearchExhaustedError):
         plan(content(), target=V2, nav=default_nav, search_budget=1)
 
 

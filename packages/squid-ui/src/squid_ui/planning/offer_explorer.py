@@ -1,6 +1,6 @@
 """Explore representation offers and prioritize repairs after failed partitions.
 
-One instance belongs to one joint search. Discovery results stay cached while
+One instance belongs to one composition search. Discovery results stay cached while
 queued assignments refer to their occurrences, including partial discoveries
 that mark the search exhausted without preventing a feasible certificate.
 """

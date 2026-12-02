@@ -37,7 +37,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.composition import LocalCapacityExceeded
-from squid_ui.planning.joint_search import JointExhaustedError, JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionSearchExhaustedError
 from squid_ui.planning.result import PlanResult
 from squid_ui.selectors import query, select
 
@@ -94,7 +94,7 @@ def test_invalid_option_rules_out_every_page_split(label, key, description, limi
     )
     identity = OccurrenceId(("root", "picker"))
     options = CompositionOptions(automatic=True, partitions={identity: (24, 25)} if fixed else {})
-    with pytest.raises(JointInfeasibleError) as caught:
+    with pytest.raises(CompositionInfeasibleError) as caught:
         _planned([picker], composition=options)
 
     diagnostics = caught.value.diagnostics
@@ -108,7 +108,7 @@ def test_invalid_option_rules_out_every_page_split(label, key, description, limi
 def test_native_section_wrappers_prove_component_overflow() -> None:
     sections = [Section((Text(f"Section {index}"),), LinkButton("Open", "https://e.invalid")) for index in range(14)]
 
-    with pytest.raises(JointInfeasibleError) as caught:
+    with pytest.raises(CompositionInfeasibleError) as caught:
         _planned(sections)
 
     diagnostics = caught.value.diagnostics
@@ -229,7 +229,7 @@ class TestVariants:
             Panel(children=(Text(f"panel {index}"), Row((LinkButton("open", "https://e.invalid"),))))
             for index in range(12)
         ]
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             _planned(panels, strict=True)
 
     def test_a_later_rung_can_resolve_a_hard_failure_without_component_pressure(self):
@@ -242,7 +242,7 @@ class TestVariants:
         hard = Variants.of(Text("x" * 5000, overflow=Never()), Text("plain"))
         unrelated = Variants.of(Text("preferred"), Text("alternate"))
 
-        with pytest.raises(JointExhaustedError):
+        with pytest.raises(CompositionSearchExhaustedError):
             _planned([hard, unrelated], search_budget=2)
         result = _planned([hard, unrelated])
         assert "plain" in _text(result)
@@ -297,7 +297,7 @@ class TestVariants:
             )
             for ladder in _ladder_document(11)
         ]
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             _planned(lossy, strict=True)
 
 
@@ -355,7 +355,7 @@ class TestVariantLadders:
         ineffective = Variants.of(Text("a preferred"), Text("a alternate"))
         effective = _text_ladder(Panel((Text("b preferred"), Text("b detail"))), Text("b alternate"))
 
-        with pytest.raises(JointExhaustedError) as error:
+        with pytest.raises(CompositionSearchExhaustedError) as error:
             _planned([*filler, ineffective, effective], search_budget=2)
         assert error.value.diagnostics.work_used <= 2
 

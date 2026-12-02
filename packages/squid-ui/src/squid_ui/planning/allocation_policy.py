@@ -1,4 +1,4 @@
-"""Comparison and diagnostics for stable joint allocations.
+"""Comparison and diagnostics for stable composition searchs.
 
 Preferences are ordinal within a choice, then compared worst-first within a
 region and between equally important siblings. Fidelity is a partial order:

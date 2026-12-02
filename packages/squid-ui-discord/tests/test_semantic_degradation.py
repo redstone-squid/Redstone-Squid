@@ -7,11 +7,11 @@ from squid_ui.authoring.semantic import Importance, Paragraph
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.planning import plan
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 
 
 def test_semantic_prose_is_lossless_by_default() -> None:
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(Paragraph("x" * 5000), target=DISCORD_V2_DPY27)
 
 

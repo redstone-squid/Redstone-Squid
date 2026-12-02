@@ -30,7 +30,7 @@ from squid_ui.ext.discord.primitives import (
     Truncate,
 )
 from squid_ui.ext.discord.testing import assert_within_limits
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 
 
 def _text_of(view: discord.ui.LayoutView) -> str:
@@ -127,7 +127,7 @@ class TestStructure:
             texts=(Text("a"), Text("b"), Text("c"), Text("d")),
             accessory=Thumbnail("https://example.invalid/a.png"),
         )
-        with pytest.raises(JointInfeasibleError):
+        with pytest.raises(CompositionInfeasibleError):
             render_static([section])
 
 

@@ -19,7 +19,7 @@ from squid_ui.ext.discord.preview import DiscordPreviewRenderer
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import query
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.runtime.definition import Component
 from squid_ui.selectors import select as select_node
 
@@ -59,7 +59,7 @@ def test_equal_asset_keys_deduplicate_but_conflicting_assets_raise() -> None:
     assert result.scene.assets == (sl.scene.Asset(key="report", name="report.txt", media_type="text/plain"),)
 
     conflicting = sl.document.Asset("report", "other.txt", "text/plain", sl.document.InlineAsset(b"other"))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         sl.planning.plan(sl.Document((node,), (conflicting,)), target=DISCORD_V2_DPY27)
 
 

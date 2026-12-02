@@ -236,7 +236,7 @@ def test_an_unfittable_unselected_fragment_does_not_block_the_current_view() -> 
     region = result.layout.region(sl.region_ref("body"))
     assert isinstance(region.page_count, sl.Unknown)
     assert result.report.search is not None and not result.report.search.optimal
-    with pytest.raises(sl.planning.JointInfeasibleError):
+    with pytest.raises(sl.planning.CompositionInfeasibleError):
         result.for_page({region.identity: 1})
     assert "a" * 40 in sl.scene.Codec.dumps(result.scene)
 

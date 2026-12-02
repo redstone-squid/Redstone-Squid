@@ -16,7 +16,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
@@ -49,7 +49,7 @@ def test_primary_is_lossless_but_forced_replacement_is_not(target: Target[Any, A
     assert "Short" in scene.Codec.dumps(short.scene)
     assert "Complete" not in scene.Codec.dumps(short.scene)
     assert any(event.message == "Replacement" for event in short.report.events)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, composition=options, strict=True)
 
 
@@ -59,7 +59,7 @@ def test_pressure_chooses_the_first_fitting_authored_replacement(target: Target[
     result = plan(node, target=target)
     assert "Tiny" in scene.Codec.dumps(result.scene)
     assert any(event.message == "Replacement" for event in result.report.events)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 
@@ -94,7 +94,7 @@ def test_fields_keep_labels_and_report_replacement_only_for_the_value(target: Ta
     assert "Label" in scene.Codec.dumps(result.scene) and "Short" in scene.Codec.dumps(result.scene)
     effects = [event for event in result.report.events if event.code == "composition.effect"]
     assert len(effects) == 1 and effects[0].path.endswith("entry/value")
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, composition=options, strict=True)
 
 
@@ -140,7 +140,7 @@ def test_checked_container_does_not_erase_nested_replacement_effects(target: Tar
     result = plan(node, target=target, composition=options)
     effects = [event for event in result.report.events if event.code == "composition.effect"]
     assert effects and all(event.path.startswith("@document/outer/") for event in effects)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, composition=options, strict=True)
 
 
@@ -173,7 +173,7 @@ def test_classic_field_replacements_obey_native_value_limits() -> None:
     result = plan(node, target=target)
     assert result.scene.body.embeds[0].fields[0].value == "OK"
     assert result.cost.get(DiscordAxis.EMBED_TEXT) == 6
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 
@@ -182,5 +182,5 @@ def test_classic_field_text_counts_against_the_authored_embed_budget() -> None:
     result = plan(sl.region(budget(fields, limits={DiscordAxis.EMBED_TEXT: 5}), key="r", title="R"), target=TARGETS[1])
     assert result.cost.get(DiscordAxis.EMBED_TEXT) == 5
     assert not result.scene.body.content
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(sl.region(budget(fields, limits={DiscordAxis.EMBED_TEXT: 4}), key="r", title="R"), target=TARGETS[1])

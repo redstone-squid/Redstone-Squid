@@ -16,7 +16,7 @@ from squid_ui.ext.discord.primitives import EntitySelect
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render, interaction_harness, query, without_capabilities
 from squid_ui.interactions import Visibility
-from squid_ui.planning.joint_search import JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionUnsupportedError
 from squid_ui.selectors import select as select_node
 
 
@@ -201,7 +201,7 @@ def test_fallback_entity_picker_drops_an_unenumerated_selection() -> None:
 def test_semantic_picker_refuses_without_native_capability_or_fallback() -> None:
     target = without_capabilities(squid_ui.ext.discord.DISCORD_V2_DPY27, "actions.entity")
 
-    with pytest.raises(JointUnsupportedError):
+    with pytest.raises(CompositionUnsupportedError):
         sl.planning.plan(
             sl.entities(key="users", entity_type=sl.entity.EntityType.USER, on_change=_ignore), target=target
         )

@@ -20,7 +20,7 @@ from squid_ui.interactions.forms import FormBinding, FormSpec, SubmitEvent, Text
 from squid_ui.overflow import Never
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
@@ -67,7 +67,7 @@ def test_premium_buttons_require_the_target_capability(
     monkeypatch.setattr(
         target.dialect, "capabilities", target.protocol_capabilities - {DiscordCapability.ACTIONS_PREMIUM}
     )
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.region(native.PremiumButton(123), key="r", title="R"), target=target)
     assert "Discord premium buttons" in str(error.value.diagnostics)
 
@@ -103,9 +103,9 @@ def test_native_rows_preserve_keys_emoji_and_routed_controls(target: Target[Any,
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_exact_rows_cannot_be_repacked_but_control_groups_can(target: Target[Any, Any, Any, Any]) -> None:
     buttons = tuple(native.Button(str(index), untouched, str(index)) for index in range(6))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(sl.region(native.Row(buttons), key="r", title="R"), target=target)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(sl.region(native.Row(()), key="r", title="R"), target=target)
     result = plan(sl.region(native.ControlGroup(buttons), key="r", title="R"), target=target)
     assert [len(row) for row in rows(result.scene.body)] == [5, 1]
@@ -210,7 +210,7 @@ def test_native_callback_change_invalidates_retained_allocation(target: Target[A
 
 def test_native_discord_rows_have_a_concrete_non_discord_capability_error() -> None:
     target: Target[Any, Any, Any, Any] = squid_ui.ext.html.target()
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(
             sl.region(native.Row((native.Button("Action", untouched, "action"),)), key="r", title="R"),
             target=target,

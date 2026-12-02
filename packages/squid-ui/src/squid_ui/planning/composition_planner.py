@@ -27,16 +27,16 @@ from squid_ui.planning.composition import (
     select_composition,
 )
 from squid_ui.planning.composition_input import prepare_composition
+from squid_ui.planning.composition_search import (
+    CompositionInfeasibleError,
+    CompositionSearchExhaustedError,
+    CompositionUnsupportedError,
+    search_composition,
+)
 from squid_ui.planning.composition_state import RetainedComposition
 from squid_ui.planning.contextual import ContextualResolution
 from squid_ui.planning.dialect import TargetComposition
 from squid_ui.planning.identity import has_contextual, requires_live_preparation, stable_fingerprint
-from squid_ui.planning.joint_search import (
-    JointExhaustedError,
-    JointInfeasibleError,
-    JointUnsupportedError,
-    search_composition,
-)
 from squid_ui.planning.pagination.navigation import PlannedNav
 from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions, PlanRequest
 from squid_ui.planning.result import (
@@ -184,11 +184,11 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
         diagnostics = SearchDiagnostics(
             SearchCompletion.EXHAUSTED, optimal=False, work_used=context.work.spent, work_limit=context.work.limit
         )
-        _logger.debug("Joint allocation exhausted during preprocessing: %s", diagnostics)
-        raise JointExhaustedError(diagnostics) from error
+        _logger.debug("Composition search exhausted during preprocessing: %s", diagnostics)
+        raise CompositionSearchExhaustedError(diagnostics) from error
     except UnsupportedSemanticError as error:
         if automatic:
-            raise JointUnsupportedError(
+            raise CompositionUnsupportedError(
                 SearchDiagnostics(
                     SearchCompletion.UNSUPPORTED,
                     optimal=False,
@@ -233,7 +233,7 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
                 partition_hint=partition_hint,
                 excluded=options.excluded,
             )
-        except JointInfeasibleError as error:
+        except CompositionInfeasibleError as error:
             if contextual_resolved or request.partial_layout or error.diagnostics.unavoidable_overflow:
                 raise
             return _plan(
@@ -245,12 +245,12 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
                 None,
                 work=context.work,
             )
-        except JointExhaustedError as error:
-            _logger.debug("Joint allocation exhausted without a certified layout: %s", error.diagnostics)
+        except CompositionSearchExhaustedError as error:
+            _logger.debug("Composition search exhausted without a certified layout: %s", error.diagnostics)
             raise
         if result.diagnostics.completion == SearchCompletion.EXHAUSTED:
             _logger.debug(
-                "Joint allocation returned a certified layout with unproven optimality: %s", result.diagnostics
+                "Composition search returned a certified layout with unproven optimality: %s", result.diagnostics
             )
         if request.partial_layout:
             options = replace(options, pages=dict(result.allocation.pages[0].coordinates))
@@ -378,7 +378,7 @@ class FixedComposition[RenderTargetT, BodyT: scene.Body, PayloadT, ResourceT, Pr
 
 @dataclass(frozen=True, slots=True)
 class AutomaticComposition[RenderTargetT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT]:
-    """Use custom rules with bounded joint search and immutable page selection."""
+    """Use custom rules with bounded composition search and immutable page selection."""
 
     rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT]
     options: CompositionOptions = CompositionOptions(automatic=True)
@@ -437,7 +437,7 @@ class CompositionPlan[RenderTargetT, AdapterT, BodyT: scene.Body]:
             prepared = prepare_composition(document, request)
             if prepared.limitation is not None:
                 identity = OccurrenceId(("root",))
-                raise JointUnsupportedError(
+                raise CompositionUnsupportedError(
                     SearchDiagnostics(
                         SearchCompletion.UNSUPPORTED,
                         optimal=False,

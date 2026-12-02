@@ -18,7 +18,7 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
 
@@ -109,7 +109,7 @@ def test_full_rejecting_slots_disable_join_without_discarding_slot_counts(target
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
 def test_locked_roster_reports_slack_disabled_control_capability(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.roster(place_roster((), (RosterSlot("tank", "Tank"),)), key="raid", on_join=join, locked=True)
-    with pytest.raises(JointUnsupportedError):
+    with pytest.raises(CompositionUnsupportedError):
         plan(sl.region(node, key="r", title="R"), target=target)
 
 
@@ -124,7 +124,7 @@ def test_roster_spill_counts_omitted_members_and_keeps_the_join_control() -> Non
     assert result.allocation is not None
     assert "raid.tank" in result.bindings
     assert any(event.message == "Omission" for event in result.report.events)
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 

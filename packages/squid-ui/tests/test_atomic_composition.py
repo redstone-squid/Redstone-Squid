@@ -14,7 +14,12 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
-from squid_ui.planning import AutomaticComposition, CompositionRejectedError, FixedComposition, JointInfeasibleError
+from squid_ui.planning import (
+    AutomaticComposition,
+    CompositionInfeasibleError,
+    CompositionRejectedError,
+    FixedComposition,
+)
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import (
     AtomicContract,
@@ -28,7 +33,7 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
     UnsupportedCapability,
 )
-from squid_ui.planning.joint_search import JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionUnsupportedError
 from squid_ui.planning.realizations import DownloadRealization, Realization, TextRealization
 from squid_ui.planning.resources import Axis, ResourceCost
 
@@ -156,19 +161,19 @@ def test_atomic_shared_resources_deduplicate_and_obey_enclosing_budgets() -> Non
     assert result.resources[f"asset:{asset.key}"] is asset
 
 
-def test_joint_search_rejects_atomic_capabilities_during_discovery() -> None:
+def test_composition_search_rejects_atomic_capabilities_during_discovery() -> None:
     rules = BadgeRules(requires=frozenset({"test.missing"}))
-    with pytest.raises(JointUnsupportedError) as caught:
+    with pytest.raises(CompositionUnsupportedError) as caught:
         sl.planning.plan(Badge("badge", "Ready"), target=TARGET, composition=AutomaticComposition(rules))
 
     assert rules.calls == []
     assert any(isinstance(violation, UnsupportedCapability) for violation in caught.value.diagnostics.violations)
 
 
-def test_joint_search_rejects_the_cost_of_atoms_that_must_coexist() -> None:
+def test_composition_search_rejects_the_cost_of_atoms_that_must_coexist() -> None:
     rules = BadgeRules()
     content = sl.stack(*(Badge(f"badge-{index}", "Ready") for index in range(41)))
-    with pytest.raises(JointInfeasibleError) as caught:
+    with pytest.raises(CompositionInfeasibleError) as caught:
         sl.planning.plan(content, target=TARGET, composition=AutomaticComposition(rules))
 
     assert rules.calls == []
@@ -179,7 +184,7 @@ def test_joint_search_rejects_the_cost_of_atoms_that_must_coexist() -> None:
     )
 
 
-def test_joint_search_can_split_atoms_across_pages() -> None:
+def test_composition_search_can_split_atoms_across_pages() -> None:
     content = sl.region(Badge("first", "a" * 2500), Badge("second", "b" * 2500), key="badges", title="Badges")
     result = sl.planning.plan(content, target=TARGET, composition=AutomaticComposition(BadgeRules()))
 
@@ -188,7 +193,7 @@ def test_joint_search_can_split_atoms_across_pages() -> None:
     assert region.cuts == (1, 2)
 
 
-def test_joint_search_counts_shared_atomic_cost_once() -> None:
+def test_composition_search_counts_shared_atomic_cost_once() -> None:
     asset = sl.file(b"data", filename="report.txt")
     content = sl.stack(FileBadge("one", asset), FileBadge("two", asset))
     target = TARGET.reserve(ResourceCost({Axis.ATTACHMENTS: TARGET.limits.attachments - 1}))

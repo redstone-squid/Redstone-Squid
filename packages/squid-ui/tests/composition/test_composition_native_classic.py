@@ -21,7 +21,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.overflow import Paginate, Truncate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
@@ -74,7 +74,7 @@ def test_card_metadata_and_attachment_cost_survive_shared_composition() -> None:
 
 def test_embed_aggregate_counts_titles_authors_and_footers() -> None:
     card = native.Card(title="Title", author=native.CardAuthor("Author"), footer=native.CardFooter("Footer"))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(card, target=classic_target(ADAPTER, limits=ClassicLimits(embed_text=16)))
     assert plan(card, target=TARGET).cost.get(DiscordAxis.EMBED_TEXT) == 17
 
@@ -89,7 +89,7 @@ def test_each_card_slot_obeys_its_own_shortening_policy_and_limit() -> None:
     assert result.scene.body.embeds[0].title == "…ghij"
     assert result.scene.body.embeds[0].fields[0].value == "abcde…"
     assert len(result.report.events) == 2
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(card, target=target, strict=True)
 
 
@@ -109,7 +109,7 @@ def test_cards_are_indivisible_and_checked_alternatives_preserve_their_metadata(
 
 def test_card_slots_cannot_contain_local_pagers() -> None:
     card = native.Card(title=native.Text("First\nSecond", overflow=Paginate(key="title", per=1)))
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.region(card, key="r", title="R"), target=TARGET)
     assert "embed text cannot contain pager controls" in str(error.value.diagnostics)
 
@@ -148,7 +148,7 @@ def test_native_content_repeats_on_keyed_document_pages() -> None:
 
 def test_classic_native_structures_report_the_v2_capability_boundary() -> None:
     target: Target[Any, Any, Any, Any] = components_v2_target(ADAPTER)
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.region(native.Card(title="Title"), key="r", title="R"), target=target)
     assert "native classic embed on another target" in str(error.value.diagnostics)
 

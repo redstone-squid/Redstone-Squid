@@ -15,7 +15,7 @@ from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.joint_search import JointInfeasibleError, JointUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
@@ -79,7 +79,7 @@ def test_collection_packs_target_galleries_and_can_page_at_image_boundaries() ->
 @pytest.mark.parametrize("count", [0, 3])
 def test_exact_gallery_cannot_be_split_or_empty_to_evade_native_limits(count: int) -> None:
     node = native.Gallery(tuple(f"https://example.com/{i}.png" for i in range(count)))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(
             sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER, limits=V2Limits(gallery_items=2))
         )
@@ -108,7 +108,7 @@ def test_native_media_rejects_missing_or_mismatched_assets(mismatch: str) -> Non
         )
         node = native.Gallery((item,))
     document = Document((sl.region(node, key="r", title="R"),), assets=() if mismatch == "missing" else (asset,))
-    with pytest.raises(JointInfeasibleError):
+    with pytest.raises(CompositionInfeasibleError):
         plan(document, target=TARGET)
 
 
@@ -130,7 +130,7 @@ def test_changed_gallery_metadata_invalidates_retained_allocation() -> None:
 
 def test_native_gallery_reports_its_classic_capability_boundary() -> None:
     target: Target[Any, Any, Any, Any] = classic_target(ADAPTER)
-    with pytest.raises(JointUnsupportedError) as error:
+    with pytest.raises(CompositionUnsupportedError) as error:
         plan(
             sl.region(native.Gallery(("https://example.com/1.png",)), key="r", title="R"),
             target=target,

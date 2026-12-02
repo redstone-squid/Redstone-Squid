@@ -144,7 +144,7 @@ class PlanResult[BodyT = Body]:
         if self.page_selector is not None:
             return self.page_selector(coordinates)
         if self.allocation is None:
-            message = "this result has no joint allocation"
+            message = "this result has no composition search"
             raise ValueError(message)
         selected = self.allocation.select(coordinates)
         return replace(
