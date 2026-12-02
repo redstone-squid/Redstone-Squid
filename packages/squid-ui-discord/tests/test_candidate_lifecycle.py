@@ -351,9 +351,7 @@ async def test_suppression_observer_error_does_not_roll_back_committed_state(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     root = MessageRoot(Counter(), access=Everyone(), timeout=None)
-    candidates = capture_draws(root, monkeypatch)
     await root.send(delivered_to(message_harness()))
-    committed = candidates[0]
     view = root._candidates.view
 
     def fail() -> None:
@@ -362,7 +360,7 @@ async def test_suppression_observer_error_does_not_roll_back_committed_state(
     monkeypatch.setattr(root._candidates, "_committed", fail)
 
     with caplog.at_level("ERROR"):
-        assert await root._present_async_update(committed, through=None, profile=None) is None
+        assert await root._present_async_update(through=None, profile=None) is None
 
     assert "suppression observer failed" in caplog.text
     assert "already settled" not in caplog.text

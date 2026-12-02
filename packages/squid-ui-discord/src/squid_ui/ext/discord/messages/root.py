@@ -299,6 +299,13 @@ _SETTLING_ROOT: ContextVar[object | None] = ContextVar("squid_ui.ext.discord_set
 """The root whose own resource settlement is running; it redraws what it loads."""
 
 
+@dataclass(frozen=True, slots=True)
+class _MessageUpdate[RenderTargetT: DiscordTarget]:
+    status: PresentationStatus
+    committed: _ApplicationCandidate[RenderTargetT] | None = None
+    interaction_written: bool = False
+
+
 @dataclass(slots=True)
 class _LifecycleHooks:
     """One mount's lifecycle observers, snapshotted per firing so hooks may register hooks.
@@ -1475,7 +1482,7 @@ class MessageRoot[
                         for binding in current_bindings
                     )
                     while delivery_open and self.runtime.dirty and (current_done.is_set() or live_progress):
-                        presented = await self._present_async_update(candidate, through=through, profile=profile)
+                        presented = await self._present_async_update(through=through, profile=profile)
                         if presented is None:
                             delivery_open = False
                             break
@@ -1510,36 +1517,54 @@ class MessageRoot[
 
     async def _present_async_update(
         self,
-        committed: _ApplicationCandidate[RenderTargetT],
         *,
         through: deliver.EditHandle | None,
         profile: OperationRecorder | None,
     ) -> _ApplicationCandidate[RenderTargetT] | None:
         """Present the latest coalesced status of async bindings, if it changed the scene."""
-        candidate: _ApplicationCandidate[RenderTargetT] | None = None
         try:
             candidate = await self._stage_loaded(profile=profile, preflight=True)
         except Exception:
             logger.exception("mount %s could not deliver an async binding update", self.id)
             return None
+        update = await self._update_message(candidate, through=through, profile=profile, background=True)
+        return update.committed
+
+    async def _update_message(
+        self,
+        candidate: _ApplicationCandidate[RenderTargetT],
+        *,
+        profile: OperationRecorder | None,
+        through: deliver.EditHandle | None = None,
+        interaction: discord.Interaction | None = None,
+        background: bool = False,
+    ) -> _MessageUpdate[RenderTargetT]:
+        """Settle a redraw of an existing message, including one that needs no edit."""
         with self._candidates.attempt(candidate):
             try:
                 if self._candidates.same_as_live(candidate):
-                    self._candidates.suppress(candidate, profile)
-                    return candidate
-                candidate = _drawn(candidate)
-                outcome = await self._deliver(candidate, through=through, profile=profile)
+                    with profile.span("suppress") if profile is not None else nullcontext():
+                        self._candidates.suppress(candidate, profile)
+                    return _MessageUpdate(PresentationStatus.UNCHANGED, candidate)
+                drawn = _drawn(candidate)
+                try:
+                    outcome = await self._deliver(drawn, through=through, profile=profile, interaction=interaction)
+                except Exception:
+                    with profile.span("rollback") if profile is not None else nullcontext():
+                        self._rollback(drawn)
+                    raise
             except Exception:
+                if not background:
+                    raise
                 logger.exception("mount %s could not deliver an async binding update", self.id)
-                return None
+                return _MessageUpdate(PresentationStatus.FAILED)
             if not outcome.committable:
-                return None
-            if profile is None:
-                self._candidates.commit_presented(candidate)
-            else:
-                with profile.span("commit"):
-                    self._candidates.commit_presented(candidate)
-            return candidate
+                with profile.span("rollback") if profile is not None else nullcontext():
+                    self._rollback(drawn)
+                return _MessageUpdate(PresentationStatus.ABANDONED)
+            with profile.span("commit") if profile is not None else nullcontext():
+                self._candidates.commit_presented(drawn)
+            return _MessageUpdate(PresentationStatus.WRITTEN, drawn, outcome.interaction_written)
 
     async def _load_all(self, placements: Mapping[str, Component[Any, Any]]) -> None:
         """Prepare one tier; preserve the frontend's single-error unwrapping."""
@@ -2821,42 +2846,17 @@ class MessageRoot[
                 # A component cannot enter the tree without a state write, so a click that
                 # changed nothing never reaches this at all.
                 candidate = await self._stage_loaded(profile=operation, preflight=True)
-                with self._candidates.attempt(candidate):
-                    source = self._source(interaction, resumed=dispatch is not None and dispatch.resumed)
-                    if self._candidates.same_as_live(candidate):
-                        with operation.span("suppress"):
-                            self._candidates.suppress(candidate, operation)
-                        acknowledge = True
-                        presentation = PresentationStatus.UNCHANGED
-                        # Only visible resources could still move the panel; they settle through
-                        # their own comparison.
-                        await self._settle_visible(candidate, through=source, profile=operation)
-                    else:
-                        candidate = _drawn(candidate)
-                        try:
-                            outcome = await self._deliver(
-                                candidate, through=source, profile=operation, interaction=interaction
-                            )
-                        except Exception:
-                            with operation.span("rollback"):
-                                self._rollback(candidate)
-                            raise
-                        if not outcome.committable:
-                            with operation.span("rollback"):
-                                self._rollback(candidate)
-                            acknowledge = True
-                            presentation = PresentationStatus.ABANDONED
-                        else:
-                            with operation.span("commit"):
-                                self._candidates.commit_presented(candidate)
-                            await self._settle_visible(candidate, through=source, profile=operation)
-                            presentation = PresentationStatus.WRITTEN
-                            if dispatch is not None and outcome.interaction_written:
-                                dispatch.acknowledge("interaction_write")
-                            # Only the interaction's own handle answers the click by editing through
-                            # it. Delivery through the standing handle leaves the click unanswered,
-                            # and Discord shows the user "This interaction failed" three seconds later.
-                            acknowledge = not outcome.interaction_written
+                source = self._source(interaction, resumed=dispatch is not None and dispatch.resumed)
+                update = await self._update_message(
+                    candidate, through=source, profile=operation, interaction=interaction
+                )
+                presentation = update.status
+                if update.committed is not None:
+                    await self._settle_visible(update.committed, through=source, profile=operation)
+                if dispatch is not None and update.interaction_written:
+                    dispatch.acknowledge("interaction_write")
+                # An edit through the standing handle still needs a click acknowledgement.
+                acknowledge = not update.interaction_written
         if acknowledge:
             await self._acknowledge(interaction, profile=dispatch, source="flush")
             if presentation is PresentationStatus.NO_CHANGE:
@@ -2940,37 +2940,20 @@ class MessageRoot[
                     preflight=True,
                     reuse_committed=reuse_committed,
                 )
-                with self._candidates.attempt(candidate):
-                    if self._candidates.same_as_live(candidate):
-                        with profile.span("suppress"):
-                            self._candidates.suppress(candidate, profile)
-                        await self._settle_visible(candidate, profile=profile)
-                        profile.set_result(
-                            TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.UNCHANGED)
-                        )
-                        return PresentationStatus.UNCHANGED
-                    candidate = _drawn(candidate)
-                    try:
-                        delivered = (await self._deliver(candidate, profile=profile)).committable
-                    except Exception:
-                        with profile.span("rollback"):
-                            self._rollback(candidate)
-                        profile.set_result(TraceResult(TraceStatus.FAILED, presentation=PresentationStatus.FAILED))
-                        raise
-                    if not delivered:
-                        # `_rollback` leaves the mount dirty, so the next interaction shows this render.
-                        with profile.span("rollback"):
-                            self._rollback(candidate)
-                        logger.debug("mount %s has no live edit handle; render deferred", self.id)
-                        profile.set_result(
-                            TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED)
-                        )
-                        return PresentationStatus.ABANDONED
-                    with profile.span("commit"):
-                        self._candidates.commit_presented(candidate)
-                    await self._settle_visible(candidate, profile=profile)
-                    profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.WRITTEN))
-                    return PresentationStatus.WRITTEN
+                try:
+                    update = await self._update_message(candidate, profile=profile)
+                except Exception:
+                    profile.set_result(TraceResult(TraceStatus.FAILED, presentation=PresentationStatus.FAILED))
+                    raise
+                if update.committed is not None:
+                    await self._settle_visible(update.committed, profile=profile)
+                status = (
+                    TraceStatus.ABANDONED if update.status is PresentationStatus.ABANDONED else TraceStatus.COMPLETED
+                )
+                if status is TraceStatus.ABANDONED:
+                    logger.debug("mount %s has no live edit handle; render deferred", self.id)
+                profile.set_result(TraceResult(status, presentation=update.status))
+                return update.status
 
     def on_presented(self, callback: PresentedHook) -> None:
         """Synchronously observe future generations after delivery and commit succeed.
