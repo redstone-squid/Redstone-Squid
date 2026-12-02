@@ -274,7 +274,7 @@ async def test_initial_live_templates_do_not_retain_action_receivers() -> None:
     assert isinstance(allocation, ActionAllocation)
     templates = allocation.source
     assert isinstance(templates, AllocationSnapshot)
-    del result, receiver, session
+    del allocation, result, receiver, session
     gc.collect()
     assert reference() is None
     slot = templates.select({REGION: 0}).bindings["open"]
@@ -342,7 +342,7 @@ async def test_action_templates_release_live_dispatch_policy(display: sl.semanti
     assert binding.guard is receiver and binding.record is history and binding.busy is busy
     assert binding.mode == ActionMode.REBASE and binding.label == control.label
     await binding.handler(testing.press_event())
-    del result, receiver, history, session, control, root, binding
+    del allocation, result, receiver, history, session, control, root, binding
     gc.collect()
     assert receiver_ref() is None
     assert history_ref() is None
