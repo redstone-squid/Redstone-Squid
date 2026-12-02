@@ -326,7 +326,8 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
     if not isinstance(built, BuiltComposition):
         raise CompositionRejectedError(built.violations)
     output = _output(built, request, context, tuple(events))
-    return replace(output, report=replace(output.report, selected_offers=tuple(selected_offers.items())))
+    output = replace(output, report=replace(output.report, selected_offers=tuple(selected_offers.items())))
+    return prepare_bindings(output, request)
 
 
 def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT](

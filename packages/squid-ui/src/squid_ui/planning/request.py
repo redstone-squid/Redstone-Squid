@@ -56,7 +56,7 @@ class CompositionOptions:
 
 
 class CompositionPlanner[RenderTargetT, BodyT: scene.Body](Protocol):
-    """Custom target rules exposed through the public planning dispatcher."""
+    """A custom planner that prepares frontend bindings for every page it returns."""
 
     def plan[AdapterT](
         self, rendered: DocumentLike[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]

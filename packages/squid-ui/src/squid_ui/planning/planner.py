@@ -15,7 +15,7 @@ from squid_ui.planning.pagination.navigation import PlannedNav
 from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions, CompositionPlanner, PlanRequest
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
-from squid_ui.planning.result import PlanResult, prepare_bindings
+from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
 
@@ -86,16 +86,8 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
 ) -> PlanResult[BodyT]:
     """Compile an existing request and select callbacks for the adapter's frontend."""
     if request.composition is None or isinstance(request.composition, CompositionOptions):
-        result = plan_composition(rendered, request, request.composition, cache=cache, snapshot=snapshot)
-    else:
-        result = request.composition.plan(rendered, request)
-    # Automatic composition prepares every reachable output inside its work
-    # allowance. Cursor selection must not leave other pages with raw handlers.
-    return (
-        result
-        if result.allocation is not None or result.page_selector is not None
-        else prepare_bindings(result, request)
-    )
+        return plan_composition(rendered, request, request.composition, cache=cache, snapshot=snapshot)
+    return request.composition.plan(rendered, request)
 
 
 __all__ = ["plan", "plan_request"]

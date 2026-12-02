@@ -36,7 +36,7 @@ from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.overflow import PageEvent
-from squid_ui.planning import ExactPlanCache, PartitionHintCache, plan
+from squid_ui.planning import CompositionOptions, ExactPlanCache, PartitionHintCache, plan
 from squid_ui.planning.interaction_handlers import SelectDestination
 from squid_ui.planning.pagination.navigation import TurnPage
 from squid_ui.planning.result import PlanReuse
@@ -311,15 +311,17 @@ def test_shared_pagination_stages_equivalent_cursors_with_or_without_a_cache() -
     assert hit.scene == miss.scene
 
 
-def test_exact_memo_skips_cache_key_lowering_and_binding_collection(monkeypatch) -> None:
+@pytest.mark.parametrize("automatic", [False, True])
+def test_exact_memo_skips_cache_key_lowering_and_binding_collection(monkeypatch, automatic: bool) -> None:
     document = ActionControls((ActionControl("run", "Run", _first),), key="tools")
     session = PresentationState()
     snapshot = ExactPlanCache()
-    first = plan(document, target=DISCORD_V2_DPY27, session=session, cache=PartitionHintCache(), snapshot=snapshot)
+    options = CompositionOptions(automatic=automatic)
+    first = plan(document, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot, composition=options)
 
     monkeypatch.setattr("squid_ui.planning.composition_planner.RuleComposition.plan", _never_measured)
-    monkeypatch.setattr("squid_ui.planning.planner.prepare_bindings", _never_measured)
-    exact = plan(document, target=DISCORD_V2_DPY27, session=session, cache=PartitionHintCache(), snapshot=snapshot)
+    monkeypatch.setattr("squid_ui.planning.composition_planner.prepare_bindings", _never_measured)
+    exact = plan(document, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot, composition=options)
 
     assert exact.scene is first.scene
     assert exact.bindings is first.bindings

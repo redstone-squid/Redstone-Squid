@@ -35,7 +35,7 @@ class InputPolicy:
 
 
 class TargetComposition[RenderTargetT, BodyT: scene.Body](Protocol):
-    """Bound target rules whose internal payload types stay within their implementation."""
+    """Bound target rules that return pages with frontend bindings prepared."""
 
     def plan[AdapterT](
         self,
