@@ -12,7 +12,7 @@ recovery; DurableBot provides the login-before-recovery-before-gateway ordering.
 
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import Any, ClassVar, Literal
 
 from pydantic import ValidationError
@@ -111,11 +111,10 @@ class ComponentState:
 
 @dataclass(frozen=True, slots=True)
 class PresentationSnapshot:
-    """Saved pagination, runtime-owned node values, and declared cells for a message root."""
+    """Saved pagination and runtime-owned node values for a message root."""
 
     cursors: Mapping[str, CursorState]
     node_values: Mapping[str, NodeValue]
-    declared: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,11 +352,7 @@ def migrate_component_state(
 
 
 def _presentation_to_dict(state: PresentationSnapshot) -> dict[str, object]:
-    # Custom values must pass through a registered codec, not Pydantic's implicit conversion.
-    json.dumps(state.declared, allow_nan=False)
     return {
-        "declared_protocol": 1,
-        "declared": dict(state.declared),
         "cursors": {
             key: {
                 "position": {
@@ -385,7 +380,6 @@ def _presentation_from_wire(wire: WirePresentation) -> PresentationSnapshot:
             for key, item in wire.cursors.items()
         },
         node_values=dict(wire.node_values),
-        declared=wire.declared,
     )
 
 
@@ -403,7 +397,6 @@ class RestoreContext:
 
 
 type MessageRootStateMigration = Callable[[MessageRootState], MessageRootState]
-type PresentationTransform = Callable[[str, str, Any], Any]
 
 
 @dataclass(frozen=True, slots=True)
@@ -412,8 +405,6 @@ class _Registration:
     factory: Callable[[], AnyComponent] | None
     restore: Callable[[RestoreContext], MessageRoot] | None
     migrations: Mapping[int, MessageRootStateMigration]
-    presentation_encode: PresentationTransform | None
-    presentation_decode: PresentationTransform | None
 
 
 class ComponentRegistry:
@@ -434,8 +425,6 @@ class ComponentRegistry:
         restore: Callable[[RestoreContext], MessageRoot] | None = None,
         migrations: Mapping[int, MessageRootStateMigration] | None = None,
         factory: Callable[[], AnyComponent] | None = None,
-        presentation_encode: PresentationTransform | None = None,
-        presentation_decode: PresentationTransform | None = None,
     ) -> None:
         """Register a root recipe and migrations indexed by their source version.
 
@@ -454,15 +443,10 @@ class ComponentRegistry:
             message = f"durable component {key!r} is already registered"
             raise ValueError(message)
         migration_map = {} if migrations is None else dict(migrations)
-        if (presentation_encode is None) != (presentation_decode is None):
-            msg = "register presentation encode and decode together"
-            raise ValueError(msg)
         if any(source < 1 or source >= version for source in migration_map):
             message = "snapshot migration sources must be positive versions below the registered version"
             raise ValueError(message)
-        self._registrations[key] = _Registration(
-            version, factory, restore, migration_map, presentation_encode, presentation_decode
-        )
+        self._registrations[key] = _Registration(version, factory, restore, migration_map)
 
     def capture(self, message_root: AnyMessageRoot, component_key: str) -> MessageRootState:
         registration = self._registrations.get(component_key)
@@ -490,17 +474,6 @@ class ComponentRegistry:
             PresentationSnapshot(
                 dict(message_root.presentation.cursors),
                 dict(message_root.presentation.node_values),
-                {
-                    path: {
-                        name: value
-                        if registration.presentation_encode is None
-                        else registration.presentation_encode(path, name, value)
-                        for name, value in fields.items()
-                    }
-                    for path, fields in message_root.runtime.presentation_cells.export(
-                        message_root.runtime.components
-                    ).items()
-                },
             ),
             message_root.target.triple,
             message_root.target.version,
@@ -560,17 +533,6 @@ class ComponentRegistry:
         message_root.presentation = PresentationState(
             cursors=dict(state.presentation.cursors),
             node_values=dict(state.presentation.node_values),
-        )
-        message_root.runtime.presentation_cells.restore(
-            {
-                path: {
-                    name: value
-                    if registration.presentation_decode is None
-                    else registration.presentation_decode(path, name, value)
-                    for name, value in fields.items()
-                }
-                for path, fields in state.presentation.declared.items()
-            }
         )
         tree = render_component_tree(root, runtime=message_root.runtime)
         if set(by_path) != set(tree.components):

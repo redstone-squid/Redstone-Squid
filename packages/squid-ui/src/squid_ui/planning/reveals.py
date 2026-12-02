@@ -53,11 +53,11 @@ class RevealResolver:
         for request in sorted(requests, key=lambda item: item.sequence):
             scope = request.scope
             coordinates: dict[OccurrenceId, int] = {}
-            if scope.active and scope.cells.for_key(scope.path + ".") is scope:
+            if scope.active and scope.placements.for_key(scope.path + ".") is scope:
                 lineage = sorted(
                     {
                         candidate.path
-                        for candidate in scope.cells.scopes.values()
+                        for candidate in scope.placements.scopes.values()
                         if candidate.active
                         and (
                             candidate.path == scope.path

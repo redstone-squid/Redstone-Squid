@@ -13,7 +13,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol
 
 from squid_reactivity.transactions import Transaction, TransactionContext
-from squid_ui._presentation import PresentationReference, presentation_scope
+from squid_ui._placements import placement_scope
 from squid_ui.action_mode import ActionMode as ActionMode
 from squid_ui.content.entity import EntityRef
 from squid_ui.content.text import TextLike
@@ -119,10 +119,6 @@ class ActionEventView[ContextT = object](ActionResponder, Protocol):
     @property
     def transaction(self) -> Transaction: ...
 
-    def read[ValueT](self, reference: PresentationReference[ValueT]) -> ValueT: ...
-
-    def write[ValueT](self, reference: PresentationReference[ValueT], value: ValueT) -> None: ...
-
     def reveal(self, reference: ElementRef[object]) -> None: ...
 
 
@@ -150,27 +146,6 @@ class ActionEvent[ContextT = object]:
             raise RuntimeError(message)
         return self._transaction
 
-    def read[ValueT](self, reference: PresentationReference[ValueT]) -> ValueT:
-        """Read a presentation value from the active interaction's placement."""
-        scope = presentation_scope()
-        if scope is None:
-            msg = "event.read() requires an active presentation interaction"
-            raise RuntimeError(msg)
-        return reference.read(scope)
-
-    def write[ValueT](self, reference: PresentationReference[ValueT], value: ValueT) -> None:
-        """Change a presentation value in the active interaction's placement and redraw.
-
-        The write joins this handler's transaction, so it rolls back with the handler, and a
-        declaration with ``record=`` adds an undo entry as its control would.
-        """
-        scope = presentation_scope()
-        if scope is None:
-            msg = "event.write() requires an active presentation interaction"
-            raise RuntimeError(msg)
-        reference.write(value, scope)
-        self.invalidate()
-
     def reveal(self, reference: ElementRef[object]) -> None:
         """Reveal content after this action commits, consuming the request after delivery.
 
@@ -178,7 +153,7 @@ class ActionEvent[ContextT = object]:
         creates a new intent, including when the target is unchanged. Only runtime-owned
         pagination moves; application-owned pagination must handle its own navigation.
         """
-        scope = presentation_scope()
+        scope = placement_scope()
         if scope is None:
             message = "event.reveal() requires an active presentation interaction"
             raise RuntimeError(message)
@@ -233,7 +208,7 @@ class ActionEvent[ContextT = object]:
         record: History | None = None,
     ) -> None:
         """Present a portable form through the dispatching frontend."""
-        scope = presentation_scope()
+        scope = placement_scope()
         if scope is not None and on_submit is not None:
             on_submit = scope.bind(on_submit)
         await self.responder.present_form(

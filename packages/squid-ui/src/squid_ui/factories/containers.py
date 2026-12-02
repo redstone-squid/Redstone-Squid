@@ -4,7 +4,6 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING
 
 from squid_i18n import Text
-from squid_ui._presentation import ValueBinding
 from squid_ui.authoring.document import DocumentLike, as_document
 from squid_ui.authoring.semantic import (
     Article,
@@ -109,14 +108,14 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
     summary: Summary,
     *children: ChildLike[RenderTargetT, ContextT],
     key: str,
-    open: bool | ValueBinding[bool] = False,
+    open: bool = False,
     on_change: Callable[[OpenEvent[bool, ContextT]], Awaitable[None]] | None = None,
 ) -> Details[RenderTargetT, ContextT]:
     """Content the reader expands; ``key`` carries its disclosure state.
 
-    Without ``on_change`` or a binding, the runtime remembers whether the reader opened it.
+    Without ``on_change``, the runtime remembers whether the reader opened it.
     """
-    return Details(key, summary, _children(children, "sl.details()"), layout_owner("sl.details()", open, on_change))
+    return Details(key, summary, _children(children, "sl.details()"), layout_owner(open, on_change))
 
 
 def summary(content: TextValue) -> Summary:

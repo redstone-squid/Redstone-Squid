@@ -8,7 +8,7 @@ from typing import Any
 from squid_reactivity import Subscriptions
 from squid_reactivity.resources import AsyncBinding
 from squid_reactivity.topics import BusAddress, DependencyAddress
-from squid_ui._presentation import PresentationCells
+from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.document import Document
 from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
@@ -78,8 +78,7 @@ class RenderCandidate[RenderTargetT: RenderTarget = RenderTarget]:
         self._runtime._staged = None
         self._runtime.subscriptions.discard()
         if release:
-            if self._runtime.presentation_cells.retain(self._runtime.components, committed=False):
-                self._runtime._cache.require_full_render()
+            self._runtime.placements.retain(self._runtime.components)
             self._runtime._release_unused_claims(set(self._runtime.components.values()))
         if self._runtime._cached_tree is self.tree:
             self._runtime._cached_tree = None
@@ -153,8 +152,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         """Whether the committed tree is behind the inputs a fresh render would read."""
 
     @property
-    def presentation_cells(self) -> PresentationCells:
-        return self.presentation.declared
+    def placements(self) -> PlacementScopes:
+        return self.presentation.placements
 
     @property
     def closed(self) -> bool:
@@ -388,7 +387,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             else:
                 self._reconcile_components(tree)
             self._committed_tree = tree
-            self.presentation_cells.retain(tree.components)
+            self.placements.retain(tree.components)
             if not incremental:
                 self._cache.retain(tree.components)
         self.queries.publish(self._query_tree(tree, document) if document is not None else tree)
@@ -559,10 +558,10 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             return
         self._closed = True
         self._hide_removed({})
-        self.presentation_cells.retain({})
-        self.presentation.apply_updates((RevealsConsumed(tuple(self.presentation.pending_reveals.values())),))
         if self._staged is not None:
             self._staged.discard()
+        self.placements.retain({})
+        self.presentation.apply_updates((RevealsConsumed(tuple(self.presentation.pending_reveals.values())),))
         self.subscriptions.clear()
         visited: set[AnyComponent] = set()
         for _path, component in sorted(

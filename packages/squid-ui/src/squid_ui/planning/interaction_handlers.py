@@ -10,7 +10,6 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Self, cast, override
 
-from squid_ui._presentation import ValueBinding
 from squid_ui.authoring.semantic import (
     ChoiceEvent,
     ChoiceOwnership,
@@ -88,23 +87,19 @@ class ChoiceCommit[ContextT = object](_HandlerComposition):
         return replace(self, ownership=ownership) if ownership is not self.ownership else self
 
     async def commit(self, event: ActionEvent[ContextT], selected: tuple[str, ...]) -> None:
-        match self.ownership:
-            case Controlled(on_change=on_change):
-                await on_change(
-                    ChoiceEvent(
-                        event.actor,
-                        event.responder,
-                        event.locale,
-                        event.metadata,
-                        selected,
-                        tuple(key for key in selected if key not in self.previous),
-                        tuple(key for key in self.previous if key not in selected),
-                        context=event.context,
-                        _transaction=event._transaction,
-                    )
-                )
-            case ValueBinding():
-                await self.ownership.commit(event, selected)
+        await self.ownership.on_change(
+            ChoiceEvent(
+                event.actor,
+                event.responder,
+                event.locale,
+                event.metadata,
+                selected,
+                tuple(key for key in selected if key not in self.previous),
+                tuple(key for key in self.previous if key not in selected),
+                context=event.context,
+                _transaction=event._transaction,
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,23 +140,19 @@ class EntityCommit[ContextT = object](_HandlerComposition):
         return replace(self, ownership=ownership) if ownership is not self.ownership else self
 
     async def commit(self, event: ActionEvent[ContextT], selected: tuple[EntityRef, ...]) -> None:
-        match self.ownership:
-            case Controlled(on_change=on_change):
-                await on_change(
-                    EntityEvent(
-                        event.actor,
-                        event.responder,
-                        event.locale,
-                        event.metadata,
-                        selected,
-                        tuple(value for value in selected if value not in self.previous),
-                        tuple(value for value in self.previous if value not in selected),
-                        context=event.context,
-                        _transaction=event._transaction,
-                    )
-                )
-            case ValueBinding():
-                await self.ownership.commit(event, selected)
+        await self.ownership.on_change(
+            EntityEvent(
+                event.actor,
+                event.responder,
+                event.locale,
+                event.metadata,
+                selected,
+                tuple(value for value in selected if value not in self.previous),
+                tuple(value for value in self.previous if value not in selected),
+                context=event.context,
+                _transaction=event._transaction,
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,8 +207,6 @@ class ItemCommit[ContextT = object](_HandlerComposition):
                         _transaction=event._transaction,
                     )
                 )
-            case ValueBinding():
-                await self.ownership.commit(event, opened)
             case Uncontrolled():
                 await event.acknowledge()
                 self.session.set_node_value(self.key, opened)
@@ -275,8 +264,6 @@ class NavigationCommit[ContextT = object](_HandlerComposition):
                         _transaction=event._transaction,
                     )
                 )
-            case ValueBinding():
-                await self.ownership.commit(event, destination)
             case Uncontrolled():
                 await event.acknowledge()
                 self.session.set_node_value(self.key, destination)
@@ -340,8 +327,6 @@ class ToggleDetails[ContextT = object](_HandlerComposition):
                         _transaction=event._transaction,
                     )
                 )
-            case ValueBinding():
-                await self.node.open.commit(event, not self.node.open.reference.read())
             case Uncontrolled():
                 await event.acknowledge()
                 self.session.set_node_value(self.node.key, not disclosure_state(self.node, self.session))
@@ -363,21 +348,17 @@ class FlipToggle[ContextT = object](_HandlerComposition):
         return replace(self, node=node) if node is not self.node else self
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
-        match self.node.on:
-            case Controlled(on_change=on_change):
-                await on_change(
-                    ToggleEvent(
-                        event.actor,
-                        event.responder,
-                        event.locale,
-                        event.metadata,
-                        not self.on,
-                        context=event.context,
-                        _transaction=event._transaction,
-                    )
-                )
-            case ValueBinding():
-                await self.node.on.commit(event, not self.node.on.reference.read())
+        await self.node.on.on_change(
+            ToggleEvent(
+                event.actor,
+                event.responder,
+                event.locale,
+                event.metadata,
+                not self.on,
+                context=event.context,
+                _transaction=event._transaction,
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)

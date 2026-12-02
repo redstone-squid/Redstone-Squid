@@ -317,7 +317,6 @@ def presentation_state(session: sl.runtime.PresentationState) -> dict[str, objec
     return {
         "cursors": dict(session.cursors),
         "node_values": dict(session.node_values),
-        "declared": session.declared.inspect(),
     }
 
 

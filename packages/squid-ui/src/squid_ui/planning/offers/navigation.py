@@ -8,7 +8,6 @@ from typing import Any, cast
 from urllib.parse import quote
 
 from squid_i18n import tree
-from squid_ui._presentation import ValueBinding
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.presentations import (
@@ -18,7 +17,6 @@ from squid_ui.authoring.presentations import (
 from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.factories.containers import context as contextual
 from squid_ui.interactions import ActionBinding, ActionMode
-from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import Known, LayoutContext
 from squid_ui.native import NativeTraits, NativeValue
 from squid_ui.planning import controls
@@ -160,13 +158,7 @@ def navigation_candidate[R, C](
                 record=node.record,
             )
     elif isinstance(node, sem.Choices | sem.RoutedChoices):
-        selected = (
-            node.selected
-            if isinstance(node, sem.RoutedChoices)
-            else node.selection.value
-            if isinstance(node.selection, Controlled | ValueBinding)
-            else ()
-        )
+        selected = node.selected if isinstance(node, sem.RoutedChoices) else node.selection.value
         options = tuple(
             controls.Option(
                 "".join(tree.plain(part) for part in resolve_text(item.label, context.localization).nodes),

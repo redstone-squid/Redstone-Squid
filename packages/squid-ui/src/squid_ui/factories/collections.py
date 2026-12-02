@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from string.templatelib import Template
 
 from squid_i18n import Text, emoji_text, strong
-from squid_ui._presentation import ValueBinding
 from squid_ui.authoring.grids import GridCell
 from squid_ui.authoring.rosters import RosterPlacement
 from squid_ui.authoring.semantic import (
@@ -65,19 +64,19 @@ def item_label(content: TextValue) -> ItemLabel:
 def items[RenderTargetT = RenderTarget, ContextT = object](
     *entries: Conditional[Item[RenderTargetT, ContextT]],
     key: str,
-    opened: str | ValueBinding[str | None] | None = None,
+    opened: str | None = None,
     on_change: Callable[[OpenEvent[str | None, ContextT]], Awaitable[None]] | None = None,
     display: ItemDisplay = ItemDisplay.AUTO,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> Items[RenderTargetT, ContextT]:
     """A set of entries the reader browses; ``key`` carries the opened entry.
 
-    Without ``on_change`` or a binding, the runtime remembers which entry the reader opened.
+    Without ``on_change``, the runtime remembers which entry the reader opened.
     """
     return Items(
         key,
         _collect(entries, (Item,), "sl.items()"),
-        layout_owner("sl.items()", opened, on_change),
+        layout_owner(opened, on_change),
         display,
         flexibility,
     )

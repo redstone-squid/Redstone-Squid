@@ -14,7 +14,7 @@ from pathlib import Path
 from string.templatelib import Template
 from typing import Any
 
-from squid_ui.authoring.semantic import ActionControl, AnyLayoutNode, ChoiceEvent, Choices, Controlled, FormTrigger
+from squid_ui.authoring.semantic import ActionControl, AnyLayoutNode, ChoiceEvent, Choices, FormTrigger
 from squid_ui.content.text import NEUTRAL, Text, TextLike, resolve_text
 from squid_ui.interactions import (
     ActionMode,
@@ -324,9 +324,8 @@ async def choose(
     actor: str = "1",
     responder: ActionResponder | None = None,
 ) -> None:
-    """Directly invoke a controlled picker's change handler with the selected keys, without dispatch."""
+    """Directly invoke a picker's change handler with the selected keys, without dispatch."""
     picker = find(render_tree(component), Choices, key=key)
-    assert isinstance(picker.selection, Controlled), f"the picker keyed {key!r} does not own its selection"
     await picker.selection.on_change(choice_event(*values, actor=actor, responder=responder))
 
 

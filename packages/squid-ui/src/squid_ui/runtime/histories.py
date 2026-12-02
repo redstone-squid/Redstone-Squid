@@ -679,22 +679,6 @@ class History:
         if selected:
             self._signal.notify()
 
-    def discard_cells(self, identities: frozenset[str]) -> None:
-        """Expire local entries for removed presentation cells, retaining external receipts."""
-        for stack in (self._undone, self._redoable):
-            for entry in tuple(stack):
-                plans = (entry.undo_plan, entry.redo_plan)
-                if (
-                    entry.operation is None
-                    and entry.compensation is None
-                    and any(
-                        plan is not None and any(p.target.identity in identities for p in plan.cells) for plan in plans
-                    )
-                ):
-                    self._remove_identity(stack, entry)
-                    self._release_entry(entry)
-        self._signal.notify()
-
     async def _reverse_operation(self, entry: HistoryEntry, *, redo: bool) -> HistoryResult:
         assert entry.operation is not None
         if entry.state is HistoryEntryState.NEEDS_RECONCILIATION:

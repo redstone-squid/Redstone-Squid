@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from squid_ui._presentation import PresentationCells, PresentationScope
+from squid_ui._placements import PlacementScope, PlacementScopes
 from squid_ui.layout import ElementRef
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ class CursorState:
 
 @dataclass(frozen=True, slots=True)
 class RevealRequest:
-    scope: PresentationScope
+    scope: PlacementScope
     reference: ElementRef[object]
     sequence: int
 
@@ -66,13 +66,13 @@ class PresentationState:
     bypasses the check and can leave a previous plan reusable.
     """
 
-    declared: PresentationCells = field(
-        default_factory=PresentationCells, kw_only=True, repr=False, compare=False, metadata={"stable_identity": False}
+    placements: PlacementScopes = field(
+        default_factory=PlacementScopes, kw_only=True, repr=False, compare=False, metadata={"stable_identity": False}
     )
     retained_composition: RetainedComposition | None = field(
         default=None, kw_only=True, repr=False, compare=False, metadata={"stable_identity": False}
     )
-    pending_reveals: dict[tuple[PresentationScope, ElementRef[object]], RevealRequest] = field(
+    pending_reveals: dict[tuple[PlacementScope, ElementRef[object]], RevealRequest] = field(
         default_factory=dict, kw_only=True, repr=False
     )
     _navigation_sequence: int = field(default=0, init=False, repr=False, compare=False)
@@ -86,8 +86,7 @@ class PresentationState:
     _revision: int = field(default=0, init=False, repr=False, compare=False, metadata={"stable_identity": False})
 
     def __post_init__(self) -> None:
-        self.declared.on_change = self._touch
-        self.declared.on_reveal = self.request_reveal
+        self.placements.on_reveal = self.request_reveal
 
     @property
     def revision(self) -> int:
@@ -121,7 +120,7 @@ class PresentationState:
         self.pending_position_sequence[key] = self._navigation_sequence
         self._touch()
 
-    def request_reveal(self, scope: PresentationScope, reference: ElementRef[object]) -> None:
+    def request_reveal(self, scope: PlacementScope, reference: ElementRef[object]) -> None:
         """Queue an accepted action's navigation intent without moving delivered cursors."""
         self._navigation_sequence += 1
         self.pending_reveals[scope, reference] = RevealRequest(scope, reference, self._navigation_sequence)

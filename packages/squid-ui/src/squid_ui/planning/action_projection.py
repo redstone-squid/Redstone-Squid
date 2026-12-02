@@ -1,7 +1,7 @@
 """Separate a live allocation's action templates from its current callbacks.
 
 Ordinary semantic actions become slots when a live allocation is prepared. Each
-owner projects those templates with its current handlers. Alternate presentations
+owner projects those templates with its current handlers. Alternate placements
 retain their chosen bindings because their source correspondence can change keys.
 """
 
@@ -12,7 +12,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from squid_ui import scene
-from squid_ui._presentation import PresentationCells
+from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.presentations import Alternatives, FidelityEffect
 from squid_ui.authoring.semantic import ActionControl, ActionControls, FallbackContent
 from squid_ui.errors import LayoutInvariantError
@@ -129,11 +129,11 @@ class ActionPage[BodyT: scene.Body]:
         controls: Mapping[str, ActionControl[Any]],
         *,
         key: str | None = None,
-        presentations: PresentationCells | None = None,
+        placements: PlacementScopes | None = None,
     ) -> ActionBinding:
         control = controls[slot.key]
         handler = control.on_trigger
-        if presentations is not None and (scope := presentations.for_key(slot.key)) is not None:
+        if placements is not None and (scope := placements.for_key(slot.key)) is not None:
             handler = _ScopedHandler(handler, scope)
         return ActionBinding(
             slot.key if key is None else key,
@@ -150,22 +150,22 @@ class ActionPage[BodyT: scene.Body]:
         controls: Mapping[str, ActionControl[Any]],
         frontend: str,
         live: PageBindings,
-        presentations: PresentationCells | None = None,
+        placements: PlacementScopes | None = None,
     ) -> PlanResult[BodyT]:
         bindings = dict(live.actions)
         for key, template in self.bindings.items():
             match template:
                 case ActionSlot():
-                    bindings[key] = self._bind_action(template, controls, presentations=presentations)
+                    bindings[key] = self._bind_action(template, controls, placements=placements)
                 case ActionGroupSlot():
                     routes = MappingProxyType(
                         {
-                            key: self._bind_action(slot, controls, key=key, presentations=presentations)
+                            key: self._bind_action(slot, controls, key=key, placements=placements)
                             for key, slot in template.routes.items()
                         }
                     )
                     bindings[key] = ActionBinding(template.key, RouteSelection(routes), template.mode, routes=routes)
-        prepared = _HandlerBinder(frontend, presentations).actions(bindings)
+        prepared = _HandlerBinder(frontend, placements).actions(bindings)
         return PlanResult(
             self.scene,
             MappingProxyType(dict(prepared)),
@@ -196,7 +196,7 @@ class ActionAllocation[BodyT: scene.Body]:
     frontend: str
     live: Mapping[int, PageBindings]
     regions: Mapping[OccurrenceId, RegionPages]
-    presentations: PresentationCells | None = None
+    placements: PlacementScopes | None = None
     capacity: int = 32
     max_bytes: int = 1024 * 1024
     _cache: IdentityCache[PlanResult[BodyT]] = field(init=False, repr=False, compare=False)
@@ -241,7 +241,7 @@ class ActionAllocation[BodyT: scene.Body]:
         result = self.source.select(coordinates)
         if (cached := self._cache.get(result)) is not None:
             return cached
-        projected = result.bind(self.controls, self.frontend, self.live[result.slot], self.presentations)
+        projected = result.bind(self.controls, self.frontend, self.live[result.slot], self.placements)
         # Failed frontend binding must not publish a partially prepared projection.
         self._cache.put(result, projected, weight=self._projection_weight(projected))
         return projected
@@ -251,7 +251,7 @@ def prepare_action_allocation[BodyT: scene.Body](
     allocation: AllocationSelection[PlanResult[BodyT]],
     graph: SemanticGraph[Any, Any],
     frontend: str,
-    presentations: PresentationCells | None = None,
+    placements: PlacementScopes | None = None,
 ) -> AllocationSelection[PlanResult[BodyT]]:
     """Prepare slots once, then replace only the current callback snapshot on reuse."""
     controls: dict[str, ActionControl[Any]] = {}
@@ -277,9 +277,7 @@ def prepare_action_allocation[BodyT: scene.Body](
     if isinstance(allocation, ActionAllocation):
         if allocation.controls == controls and allocation.frontend == frontend:
             return allocation
-        return ActionAllocation(
-            allocation.source, controls, frontend, allocation.live, allocation.regions, presentations
-        )
+        return ActionAllocation(allocation.source, controls, frontend, allocation.live, allocation.regions, placements)
     if not isinstance(allocation, AllocationSnapshot):
         return allocation
     live: dict[int, PageBindings] = {}
@@ -295,4 +293,4 @@ def prepare_action_allocation[BodyT: scene.Body](
         prepare,
         regions={key: replace(region, owner=FIRST_PAGE) for key, region in allocation.regions.items()},
     )
-    return ActionAllocation(templates, controls, frontend, live, allocation.regions, presentations)
+    return ActionAllocation(templates, controls, frontend, live, allocation.regions, placements)

@@ -9,10 +9,9 @@ from contextvars import ContextVar
 from itertools import count
 from typing import Any, ClassVar, Generic, Protocol, Self, TypeVar, cast, overload, override
 
-from squid_reactivity import Reactive, untracked
-from squid_reactivity.internals import State
+from squid_reactivity import Reactive
 from squid_ui._contextual import EVALUATING
-from squid_ui._presentation import PresentationCells, presentation_mutations
+from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.document import DocumentLike
 from squid_ui.boundary import Boundary
 from squid_ui.context_keys import ContextKey
@@ -32,7 +31,7 @@ same spirit as `AnyTarget`.
 
 class RuntimeOwner(Protocol):
     @property
-    def presentation_cells(self) -> PresentationCells: ...
+    def placements(self) -> PlacementScopes: ...
 
     def claim(self, component: AnyComponent) -> None: ...
 
@@ -79,7 +78,7 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     process restarts. Keys identify placements; they never recover another instance's state.
     Both forms prefix control and presentation keys so children can share local names.
     An instance may have several placements in one runtime, sharing state and lifecycle
-    while each placement renders in its own context and keeps its own presentation state.
+    while each placement renders in its own context and keeps its own layout state.
 
     A mounted frontend calls on_load before the first render. Once delivery
     succeeds, ComponentRuntime mounts added components and unmounts removed ones;
@@ -112,24 +111,6 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
 
     event_frontend: ClassVar[str | None] = None
     """An explicit dispatch requirement; None leaves the component portable."""
-
-    @override
-    def mutated(self, collaborator: object) -> None:
-        with untracked():
-            holders: list[tuple[State[Any], Reactive]] = [
-                (descriptor, self)
-                for _, descriptor in type(self)._opaque_state
-                if descriptor.is_set(self) and descriptor.__get__(self) is collaborator
-            ]
-            holders.extend(presentation_mutations(self, collaborator))
-        if not holders:
-            msg = f"no opaque state on {type(self).__name__} holds {collaborator!r}"
-            raise TypeError(msg)
-        if len(holders) > 1:
-            msg = f"{type(self).__name__} holds this object in more than one field (state or presentation)"
-            raise TypeError(msg)
-        descriptor, owner = holders[0]
-        descriptor.mutated(owner)
 
     @abstractmethod
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:

@@ -2,10 +2,9 @@
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING
 
 from squid_i18n import Text
-from squid_ui._presentation import ValueBinding
 from squid_ui.authoring.semantic import (
     ActionControl,
     ActionControls,
@@ -39,7 +38,7 @@ from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.interactions import ActionMode, BusySpec, PressHandler
 from squid_ui.interactions.forms import FormLike, SubmitHandler, bind_form
 from squid_ui.interactions.guards import Guard
-from squid_ui.interactions.ownership import layout_owner, value_owner
+from squid_ui.interactions.ownership import layout_owner
 from squid_ui.palette import Role
 
 if TYPE_CHECKING:
@@ -106,18 +105,6 @@ def action_control[ContextT = object](
     return ActionControl(key, label, on_trigger, tone, emphasis, available, allow_grouping, mode, guard, busy, record)
 
 
-@overload
-def toggle[ContextT = object](
-    label: TextValue,
-    *,
-    key: str,
-    on: ValueBinding[bool],
-    on_label: TextValue | None = None,
-    off_label: TextValue | None = None,
-    tone: Tone | Role = Tone.NEUTRAL,
-    available: bool = True,
-) -> Toggle[ContextT]: ...
-@overload
 def toggle[ContextT = object](
     label: TextValue,
     *,
@@ -128,23 +115,12 @@ def toggle[ContextT = object](
     off_label: TextValue | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
     available: bool = True,
-) -> Toggle[ContextT]: ...
-def toggle[ContextT = object](
-    label: TextValue,
-    *,
-    key: str,
-    on: bool | ValueBinding[bool] = False,
-    on_change: Callable[[ToggleEvent[ContextT]], Awaitable[None]] | None = None,
-    on_label: TextValue | None = None,
-    off_label: TextValue | None = None,
-    tone: Tone | Role = Tone.NEUTRAL,
-    available: bool = True,
 ) -> Toggle[ContextT]:
     """A boolean control. ``on`` wins every render; ``on_change`` receives the flips."""
     label = Text(label)
     on_label = None if on_label is None else Text(on_label)
     off_label = None if off_label is None else Text(off_label)
-    return Toggle(key, label, value_owner("sl.toggle()", on, on_change), on_label, off_label, tone, available)
+    return Toggle(key, label, Controlled(on, on_change), on_label, off_label, tone, available)
 
 
 def download(
@@ -246,30 +222,11 @@ def choice(label: TextValue, *, key: str, description: TextValue | None = None, 
     return Choice(key, label, description, available)
 
 
-@overload
-def choices[ContextT = object](
-    *entries: Conditional[Choice],
-    key: str,
-    selection: ValueBinding[tuple[str, ...]],
-    minimum: int = 1,
-    maximum: int = 1,
-    flexibility: Flexibility = Flexibility.NORMAL,
-) -> Choices[ContextT]: ...
-@overload
 def choices[ContextT = object](
     *entries: Conditional[Choice],
     key: str,
     selection: tuple[str, ...] = (),
     on_change: Callable[[ChoiceEvent[ContextT]], Awaitable[None]],
-    minimum: int = 1,
-    maximum: int = 1,
-    flexibility: Flexibility = Flexibility.NORMAL,
-) -> Choices[ContextT]: ...
-def choices[ContextT = object](
-    *entries: Conditional[Choice],
-    key: str,
-    selection: tuple[str, ...] | ValueBinding[tuple[str, ...]] = (),
-    on_change: Callable[[ChoiceEvent[ContextT]], Awaitable[None]] | None = None,
     minimum: int = 1,
     maximum: int = 1,
     flexibility: Flexibility = Flexibility.NORMAL,
@@ -281,7 +238,7 @@ def choices[ContextT = object](
     return Choices(
         key,
         _collect(entries, (Choice,), "sl.choices()"),
-        value_owner("sl.choices()", selection, on_change),
+        Controlled(selection, on_change),
         minimum,
         maximum,
         flexibility,
@@ -301,37 +258,12 @@ def entity_choice(
     return EntityChoice(ref, label, description, available)
 
 
-@overload
-def entities[ContextT = object](
-    *entries: Conditional[EntityChoice],
-    key: str,
-    entity_type: EntityType,
-    selection: ValueBinding[tuple[EntityRef, ...]],
-    minimum: int = 1,
-    maximum: int = 1,
-    conversation_types: tuple[ConversationType, ...] = (),
-    placeholder: TextValue | None = None,
-    flexibility: Flexibility = Flexibility.NORMAL,
-) -> Entities[ContextT]: ...
-@overload
 def entities[ContextT = object](
     *entries: Conditional[EntityChoice],
     key: str,
     entity_type: EntityType,
     selection: tuple[EntityRef, ...] = (),
     on_change: Callable[[EntityEvent[ContextT]], Awaitable[None]],
-    minimum: int = 1,
-    maximum: int = 1,
-    conversation_types: tuple[ConversationType, ...] = (),
-    placeholder: TextValue | None = None,
-    flexibility: Flexibility = Flexibility.NORMAL,
-) -> Entities[ContextT]: ...
-def entities[ContextT = object](
-    *entries: Conditional[EntityChoice],
-    key: str,
-    entity_type: EntityType,
-    selection: tuple[EntityRef, ...] | ValueBinding[tuple[EntityRef, ...]] = (),
-    on_change: Callable[[EntityEvent[ContextT]], Awaitable[None]] | None = None,
     minimum: int = 1,
     maximum: int = 1,
     conversation_types: tuple[ConversationType, ...] = (),
@@ -344,7 +276,7 @@ def entities[ContextT = object](
         key,
         entity_type,
         _collect(entries, (EntityChoice,), "sl.entities()"),
-        value_owner("sl.entities()", selection, on_change),
+        Controlled(selection, on_change),
         minimum,
         maximum,
         conversation_types,
@@ -353,29 +285,12 @@ def entities[ContextT = object](
     )
 
 
-@overload
-def rating[ContextT = object](
-    *,
-    key: str,
-    maximum: int = 5,
-    value: ValueBinding[int | None],
-    labels: Mapping[int, TextValue] | None = None,
-) -> Choices[ContextT]: ...
-@overload
 def rating[ContextT = object](
     *,
     key: str,
     maximum: int = 5,
     value: int | None = None,
     on_change: Callable[[ScaleEvent[ContextT]], Awaitable[None]],
-    labels: Mapping[int, TextValue] | None = None,
-) -> Choices[ContextT]: ...
-def rating[ContextT = object](
-    *,
-    key: str,
-    maximum: int = 5,
-    value: int | ValueBinding[int | None] | None = None,
-    on_change: Callable[[ScaleEvent[ContextT]], Awaitable[None]] | None = None,
     labels: Mapping[int, TextValue] | None = None,
 ) -> Choices[ContextT]:
     """Build a single-select ordinal scale from 1 through maximum.
@@ -392,10 +307,8 @@ def rating[ContextT = object](
     entries = tuple(
         choice(named[point] if point in named else _stars(point, maximum), key=str(point)) for point in points
     )
-    owner = value_owner("sl.rating()", value, on_change)
-    rate = _RatingSelection(_RatingCommit(owner) if isinstance(owner, ValueBinding) else owner.on_change)
-    chosen = owner.value
-    return Choices(key, entries, Controlled(() if chosen is None else (str(chosen),), rate), minimum=1, maximum=1)
+    selected = () if value is None else (str(value),)
+    return Choices(key, entries, Controlled(selected, _RatingSelection(on_change)), minimum=1, maximum=1)
 
 
 def _stars(point: int, maximum: int) -> str:
@@ -440,19 +353,19 @@ def nav_option(label: TextValue, *, key: str, available: bool = True) -> NavOpti
 def navigation[ContextT = object](
     *entries: Conditional[NavOption],
     key: str,
-    current: str | ValueBinding[str | None] | None = None,
+    current: str | None = None,
     on_change: Callable[[NavigateEvent[ContextT]], Awaitable[None]] | None = None,
     display: NavigationDisplay = NavigationDisplay.AUTO,
     flexibility: Flexibility = Flexibility.STABLE,
 ) -> Navigation[ContextT]:
     """Movement between the views of one message, opening on ``current`` or the first option.
 
-    Without ``on_change`` or a binding, the runtime remembers where the reader went.
+    Without ``on_change``, the runtime remembers where the reader went.
     """
     return Navigation(
         key,
         _collect(entries, (NavOption,), "sl.navigation()"),
-        layout_owner("sl.navigation()", current, on_change),
+        layout_owner(current, on_change),
         display,
         flexibility,
     )
@@ -475,11 +388,3 @@ class _RatingSelection[ContextT]:
                     _transaction=event._transaction,
                 )
             )
-
-
-@dataclass(frozen=True, slots=True)
-class _RatingCommit[ContextT]:
-    binding: ValueBinding[int | None]
-
-    async def __call__(self, event: ScaleEvent[ContextT]) -> None:
-        await self.binding.commit(event, event.value)

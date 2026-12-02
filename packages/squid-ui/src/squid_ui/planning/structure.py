@@ -1,6 +1,5 @@
 """Resolve authored palette and control state for semantic occurrences."""
 
-from squid_ui._presentation import ValueBinding
 from squid_ui.authoring.semantic import Controlled, Details, ItemDisplay, Items, Navigation, Uncontrolled
 from squid_ui.palette import Accent, AccentDefault, AccentRole, Palette, Role, Tone
 from squid_ui.presentation_state import PresentationState
@@ -21,7 +20,7 @@ def disclosure_state[RenderTargetT, ContextT](
 ) -> bool:
     """Whether a disclosure is open: the author's word when controlled, session memory otherwise."""
     match node.open:
-        case Controlled(value=value) | ValueBinding(value=value):
+        case Controlled(value=value):
             return value
         case Uncontrolled(initial=initial):
             stored = session.node_values.get(node.key, initial)
@@ -38,7 +37,7 @@ def item_state[RenderTargetT, ContextT](
     """
     keys = {item.key for item in node.items}
     match node.opened:
-        case Controlled(value=value) | ValueBinding(value=value):
+        case Controlled(value=value):
             return (value if value in keys else None), True
         case Uncontrolled(initial=initial):
             opened = session.node_values.get(node.key, initial)
@@ -63,7 +62,7 @@ def navigation_current[ContextT](node: Navigation[ContextT], session: Presentati
     """
     available = tuple(destination for destination in node.options if destination.available)
     match node.current:
-        case Controlled(value=value) | ValueBinding(value=value):
+        case Controlled(value=value):
             current = value
         case Uncontrolled(initial=initial):
             remembered = session.node_values.get(node.key, initial)

@@ -18,7 +18,6 @@ from datetime import datetime
 from enum import IntEnum, StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
-from squid_ui._presentation import ValueBinding
 from squid_ui.authoring.grids import GridCell, validate_grid
 from squid_ui.authoring.rosters import RosterPlacement
 from squid_ui.boundary import Boundary
@@ -109,12 +108,11 @@ class TimeStyle(StrEnum):
 # --- Who owns a node's value -----------------------------------------------------------
 
 
-# Value controls exist to be read, so the application or a presentation cell owns them.
-type ValueOwnership[ValueT, EventT] = Controlled[ValueT, EventT] | ValueBinding[ValueT]
-type ChoiceOwnership[ContextT = object] = ValueOwnership[tuple[str, ...], ChoiceEvent[ContextT]]
-type EntityOwnership[ContextT = object] = ValueOwnership[tuple[EntityRef, ...], EntityEvent[ContextT]]
-type ToggleOwnership[ContextT = object] = ValueOwnership[bool, ToggleEvent[ContextT]]
-type ScaleOwnership[ContextT = object] = ValueOwnership[int | None, ScaleEvent[ContextT]]
+# The application owns the value of these controls.
+type ChoiceOwnership[ContextT = object] = Controlled[tuple[str, ...], ChoiceEvent[ContextT]]
+type EntityOwnership[ContextT = object] = Controlled[tuple[EntityRef, ...], EntityEvent[ContextT]]
+type ToggleOwnership[ContextT = object] = Controlled[bool, ToggleEvent[ContextT]]
+type ScaleOwnership[ContextT = object] = Controlled[int | None, ScaleEvent[ContextT]]
 
 # Layout state can also stay with the runtime when nobody needs to read it.
 type ItemOwnership[ContextT = object] = Ownership[str | None, OpenEvent[str | None, ContextT]]
@@ -1331,7 +1329,6 @@ __all__ = [
     "Truncated",
     "Unbreakable",
     "Uncontrolled",
-    "ValueOwnership",
     "ZonedTimestamp",
     "best_effort",
     "budget",

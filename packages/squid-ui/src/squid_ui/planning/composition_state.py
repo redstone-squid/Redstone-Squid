@@ -74,7 +74,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
         if request.session is not None and result.allocation is not None:
             frontend = request.target.adapter.frontend or request.target.adapter.name
-            allocation = prepare_action_allocation(result.allocation, graph, frontend, request.presentation.declared)
+            allocation = prepare_action_allocation(result.allocation, graph, frontend, request.presentation.placements)
             # The envelope supplies diagnostics; selected pages supply live bindings.
             result = replace(
                 result,
