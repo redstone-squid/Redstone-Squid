@@ -1,5 +1,6 @@
 """SQLAlchemy persistence adapter for Minecraft versions."""
 
+import builtins
 from collections.abc import Callable
 
 from sqlalchemy import func, select, update
@@ -123,7 +124,7 @@ class VersionRepository:
         await session.execute(select(func.refresh_build_compatibility(None)))
         return True
 
-    async def list(self, edition: Edition) -> list[VersionEntry]:
+    async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
         statement = (
             select(Version)
             .where(Version.edition == edition)

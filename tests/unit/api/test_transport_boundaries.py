@@ -3,7 +3,7 @@
 from uuid import UUID
 
 from httpx import ASGITransport, AsyncClient
-from litestar import Litestar, Request, Router, get, post
+from litestar import Controller, Litestar, Request, Router, get, post
 from litestar.exceptions import HTTPException
 from litestar.middleware import DefineMiddleware
 
@@ -105,12 +105,15 @@ async def test_private_paths_are_no_store_on_success_and_errors() -> None:
     async def private_failure() -> None:
         raise HTTPException(status_code=404)
 
-    @get("/v1/builds/1")
-    async def public_build() -> dict[str, int]:
-        return {"id": 1}
+    class PublicBuilds(Controller):
+        path = "/v1/builds"
+
+        @get("/1")
+        async def detail(self) -> dict[str, int]:
+            return {"id": 1}
 
     app = Litestar(
-        route_handlers=[private_draft, private_failure, public_build],
+        route_handlers=[private_draft, private_failure, PublicBuilds],
         middleware=[DefineMiddleware(PrivateResponseHeadersMiddleware)],
     )
     # Litestar and httpx describe the same ASGI callable with different scope types.
@@ -122,6 +125,7 @@ async def test_private_paths_are_no_store_on_success_and_errors() -> None:
     for response in (private_response, error_response):
         assert response.headers["Cache-Control"] == "no-store"
         assert response.headers["Pragma"] == "no-cache"
+    assert public_response.status_code == 200
     assert "Cache-Control" not in public_response.headers
     assert "Pragma" not in public_response.headers
 

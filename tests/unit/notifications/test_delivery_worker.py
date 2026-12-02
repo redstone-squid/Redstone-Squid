@@ -158,7 +158,7 @@ async def test_ambiguous_delivery_failure_is_retried_and_only_dead_letters_are_l
     assert len(records) == int(dead_lettered)
     if dead_lettered:
         assert records[0].__dict__["squid.notification.delivery_id"] == worker.repository.delivery.id
-        assert records[0].exc_info is not None
+        assert records[0].exc_info
         assert records[0].exc_info[1] is error
 
 

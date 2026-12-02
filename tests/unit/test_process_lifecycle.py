@@ -6,12 +6,14 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from pydantic import SecretStr
 from pytest_mock import MockerFixture
 
 from squid.api import app as api_app
 from squid.bot import app as bot_app
-from squid.config import BotProcessConfig
+from squid.config import ApiProcessConfig, BotProcessConfig, DiscordConfig, WorkerProcessConfig
 from squid.worker import app as worker_app
+from tests.unit.api.fakes import TEST_CONFIG
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,18 +23,24 @@ class ProcessCase:
     body_name: str
     logging_name: str
     service_name: str
+    config: ApiProcessConfig | BotProcessConfig | WorkerProcessConfig
     asynchronous: bool
     has_log_listener: bool = False
 
 
 PROCESS_CASES = (
-    ProcessCase("api", api_app, "_run_api", "configure_api_logging", "api", asynchronous=False),
+    ProcessCase("api", api_app, "_run_api", "configure_api_logging", "api", TEST_CONFIG, asynchronous=False),
     ProcessCase(
         "bot",
         bot_app,
         "_run_bot",
         "configure_bot_logging",
         "bot",
+        BotProcessConfig(
+            database=TEST_CONFIG.database,
+            verification=TEST_CONFIG.verification,
+            discord=DiscordConfig(token=SecretStr("test-discord-token")),
+        ),
         asynchronous=True,
         has_log_listener=True,
     ),
@@ -42,6 +50,7 @@ PROCESS_CASES = (
         "_run_worker",
         "configure_service_worker_logging",
         "worker",
+        WorkerProcessConfig(database=TEST_CONFIG.database, verification=TEST_CONFIG.verification),
         asynchronous=True,
     ),
 )
@@ -55,7 +64,7 @@ async def test_process_entry_points_own_telemetry_and_logging_cleanup(
     mocker: MockerFixture,
 ) -> None:
     events: list[str] = []
-    config = BotProcessConfig.model_construct()
+    config = case.config
     listener = mocker.Mock()
     listener.stop.side_effect = lambda: events.append("listener")
     logging_configure = mocker.patch.object(

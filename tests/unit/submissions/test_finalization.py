@@ -741,7 +741,7 @@ async def test_unexpected_failure_retries_then_dead_letters(caplog: pytest.LogCa
     record = next(record for record in caplog.records if "Submission finalization failed" in record.message)
     assert str(DRAFT_ID) in record.message
     assert str(JOB_ID) in record.message
-    assert record.exc_info is not None
+    assert record.exc_info
     assert isinstance(record.exc_info[1], RuntimeError)
 
 

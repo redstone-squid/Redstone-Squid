@@ -1,5 +1,6 @@
 """Version application service tests."""
 
+import builtins
 from functools import partial
 
 import pytest
@@ -36,7 +37,7 @@ class FakeVersionRepository:
     async def delete(self, version_id: int) -> bool:
         return False
 
-    async def list(self, edition: Edition) -> list[VersionEntry]:
+    async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
         return [
             VersionEntry(index, version)
             for index, version in enumerate(self.versions, start=1)

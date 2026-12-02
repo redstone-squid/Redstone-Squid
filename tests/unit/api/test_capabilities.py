@@ -21,7 +21,8 @@ def test_protocol_interval_checks_both_compatibility_boundaries() -> None:
 
 def test_protocol_interval_rejects_invalid_bounds() -> None:
     with pytest.raises(ValidationError):
-        ProtocolInterval.model_validate({"minimum": 0, "maximum": 1})
+        # Exercise the runtime validator with an intentionally invalid minimum.
+        ProtocolInterval.model_validate({"minimum": 0, "maximum": 1})  # type: ignore[bad-argument-type]
     with pytest.raises(ValidationError):
         ProtocolInterval.model_validate({"minimum": 2, "maximum": 1})
 

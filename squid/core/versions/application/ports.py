@@ -1,5 +1,6 @@
 """Application ports for Minecraft versions."""
 
+import builtins
 from typing import Protocol
 
 from whenever import Instant
@@ -22,7 +23,7 @@ class VersionRepository(Protocol):
 
     async def delete(self, version_id: int) -> bool: ...
 
-    async def list(self, edition: Edition) -> list[VersionEntry]:
+    async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
         """Return versions ordered by major, minor, then patch number, ascending."""
         ...
 

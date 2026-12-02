@@ -39,7 +39,8 @@ class PrivateResponseHeadersMiddleware:
                     for layer in handler.ownership_layers:
                         if isinstance(layer, Router):
                             path += layer.path.rstrip("/")
-                        if layer.opt.get(PRIVATE_RESPONSE) or (
+                        opt = layer.opt
+                        if (opt and opt.get(PRIVATE_RESPONSE)) or (
                             layer is handler and getattr(handler.fn, PRIVATE_RESPONSE, False)
                         ):
                             prefix = path if isinstance(layer, Router) else route.path_format.split("{", 1)[0]

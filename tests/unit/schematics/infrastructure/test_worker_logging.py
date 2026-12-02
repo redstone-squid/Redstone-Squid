@@ -213,7 +213,7 @@ async def test_stderr_pump_logs_when_it_dies(
     (record,) = caplog.records
     assert record.levelno == logging.ERROR
     assert "further worker logs are lost" in record.getMessage()
-    assert record.exc_info is not None
+    assert record.exc_info
     assert str(record.exc_info[1]) == "transport gone"
 
 
