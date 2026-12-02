@@ -9024,47 +9024,39 @@ export function recordsRegionsEmpty(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $edition } · All time */
-export function recordsRegionAllTime(
-  args: { edition: string | number },
-  locale: Locale = getLocale(),
-): string {
+/** Java · All time */
+export function recordsRegionAllTimeJava(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return formatValue(locale, args.edition) + " · All time";
+      return "Java · All time";
     case "zh-CN":
-      return formatValue(locale, args.edition) + " · 历史纪录";
+      return "Java 版 · 历史纪录";
     case "en-XA":
-      return "[" + formatValue(locale, args.edition) + " · Åļļ ţîɱé" + "·····]";
+      return "[" + "Ĵåṽå · Åļļ ţîɱé" + "······]";
   }
 }
 
-/** { $count -> [one] One opening region *[other] { NUMBER($count) } opening regions } */
+/** Bedrock · All time */
+export function recordsRegionAllTimeBedrock(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Bedrock · All time";
+    case "zh-CN":
+      return "基岩版 · 历史纪录";
+    case "en-XA":
+      return "[" + "Ɓéđŕöçķ · Åļļ ţîɱé" + "········]";
+  }
+}
+
+/** { NUMBER($count) } opening regions */
 export function recordsRegionCount(args: { count: number }, locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        { one: "One opening region", other: formatNumber(locale, args.count) + " opening regions" },
-        "other",
-      );
+      return formatNumber(locale, args.count) + " opening regions";
     case "zh-CN":
       return formatNumber(locale, args.count) + " 个开口范围";
     case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Öñé öþéñîñĝ ŕéĝîöñ",
-            other: formatNumber(locale, args.count) + " öþéñîñĝ ŕéĝîöñš",
-          },
-          "other",
-        ) +
-        "·······]"
-      );
+      return "[" + formatNumber(locale, args.count) + " öþéñîñĝ ŕéĝîöñš" + "·······]";
   }
 }
 
@@ -9109,40 +9101,55 @@ export function recordsRegionBounded(
   }
 }
 
-/** When { $conditions } */
+/** { $opening } for { $bounds } */
+export function recordsRegionRanged(
+  args: { bounds: string | number; opening: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.opening) + " for " + formatValue(locale, args.bounds);
+    case "zh-CN":
+      return formatValue(locale, args.opening) + "，其中 " + formatValue(locale, args.bounds);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.opening) + " ƒöŕ " + formatValue(locale, args.bounds) + "··]"
+      );
+  }
+}
+
+/** Where the opening w × h × d has { $conditions } */
 export function recordsRegionConditions(
   args: { conditions: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return "When " + formatValue(locale, args.conditions);
+      return "Where the opening w × h × d has " + formatValue(locale, args.conditions);
     case "zh-CN":
-      return "条件：" + formatValue(locale, args.conditions);
+      return "开口 w × h × d 满足 " + formatValue(locale, args.conditions);
     case "en-XA":
-      return "[" + "Ŵĥéñ " + formatValue(locale, args.conditions) + "··]";
+      return (
+        "[" +
+        "Ŵĥéŕé ţĥé öþéñîñĝ ŵ × ĥ × đ ĥåš " +
+        formatValue(locale, args.conditions) +
+        "·············]"
+      );
   }
 }
 
-/** Except { $opening } { $bounds } */
+/** Except { $opening } */
 export function recordsRegionExcept(
-  args: { bounds: string | number; opening: string | number },
+  args: { opening: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return "Except " + formatValue(locale, args.opening) + " " + formatValue(locale, args.bounds);
+      return "Except " + formatValue(locale, args.opening);
     case "zh-CN":
-      return "排除 " + formatValue(locale, args.opening) + " " + formatValue(locale, args.bounds);
+      return "排除 " + formatValue(locale, args.opening);
     case "en-XA":
-      return (
-        "[" +
-        "Éẋçéþţ " +
-        formatValue(locale, args.opening) +
-        " " +
-        formatValue(locale, args.bounds) +
-        "····]"
-      );
+      return "[" + "Éẋçéþţ " + formatValue(locale, args.opening) + "···]";
   }
 }
 
@@ -9158,31 +9165,55 @@ export function recordsRegionNoHolder(locale: Locale = getLocale()): string {
   }
 }
 
-/** Showing the last published regions. The latest comparison could not be completed. */
+/** Showing the last published regions. */
 export function recordsRegionPrevious(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Showing the last published regions. The latest comparison could not be completed.";
+      return "Showing the last published regions.";
     case "zh-CN":
-      return "显示上次发布的范围。最新比较未能完成。";
+      return "显示上次发布的范围。";
+    case "en-XA":
+      return "[" + "Šĥöŵîñĝ ţĥé ļåšţ þûƀļîšĥéđ ŕéĝîöñš." + "··············]";
+  }
+}
+
+/** Some builds here have opening formulas that can't be compared exactly. */
+export function recordsRegionUnsupported(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Some builds here have opening formulas that can't be compared exactly.";
+    case "zh-CN":
+      return "部分作品的开口公式无法精确比较。";
     case "en-XA":
       return (
         "[" +
-        "Šĥöŵîñĝ ţĥé ļåšţ þûƀļîšĥéđ ŕéĝîöñš. Ţĥé ļåţéšţ çöɱþåŕîšöñ çöûļđ ñöţ ƀé çöɱþļéţéđ." +
-        "·································]"
+        "Šöɱé ƀûîļđš ĥéŕé ĥåṽé öþéñîñĝ ƒöŕɱûļåš ţĥåţ çåñ'ţ ƀé çöɱþåŕéđ éẋåçţļý." +
+        "····························]"
       );
   }
 }
 
-/** No regions could be verified for this competition. */
-export function recordsRegionUnavailable(locale: Locale = getLocale()): string {
+/** The latest comparison was too large to finish. */
+export function recordsRegionLimitExceeded(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "No regions could be verified for this competition.";
+      return "The latest comparison was too large to finish.";
     case "zh-CN":
-      return "未能验证此类别的开口范围。";
+      return "最新比较规模过大，未能完成。";
     case "en-XA":
-      return "[" + "Ñö ŕéĝîöñš çöûļđ ƀé ṽéŕîƒîéđ ƒöŕ ţĥîš çöɱþéţîţîöñ." + "····················]";
+      return "[" + "Ţĥé ļåţéšţ çöɱþåŕîšöñ ŵåš ţöö ļåŕĝé ţö ƒîñîšĥ." + "···················]";
+  }
+}
+
+/** The latest comparison took too long to finish. */
+export function recordsRegionTimedOut(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The latest comparison took too long to finish.";
+    case "zh-CN":
+      return "最新比较耗时过长，未能完成。";
+    case "en-XA":
+      return "[" + "Ţĥé ļåţéšţ çöɱþåŕîšöñ ţööķ ţöö ļöñĝ ţö ƒîñîšĥ." + "···················]";
   }
 }
 
