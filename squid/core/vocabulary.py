@@ -7,6 +7,7 @@ functions, so adding an enum member means adding its label here.
 
 from collections.abc import Mapping
 
+from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.models import (
     BuildStatus,
     DoorOrientationLiteral,
@@ -15,6 +16,7 @@ from squid.core.builds.domain.models import (
 )
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
+from squid.core.submissions.domain.forms import SubmissionOrigin
 from squid_i18n import Text
 
 RECORD_CRITERIA: Mapping[RecordCriterion, Text] = {
@@ -76,6 +78,21 @@ BUILD_STATUSES: Mapping[BuildStatus, Text] = {
     BuildStatus.PENDING: tr(t"vocabulary-build-status-pending = Pending"),
     BuildStatus.APPROVED: tr(t"vocabulary-build-status-approved = Approved"),
     BuildStatus.REJECTED: tr(t"vocabulary-build-status-rejected = Rejected"),
+}
+
+CREDIT_ROLES: Mapping[CreditRole, Text] = {
+    CreditRole.CREATOR: tr(t"vocabulary-credit-role-creator = Creator"),
+    CreditRole.DESIGNER: tr(t"vocabulary-credit-role-designer = Designer"),
+    CreditRole.LAYOUT: tr(t"vocabulary-credit-role-layout = Layout"),
+    CreditRole.CONTRIBUTOR: tr(t"vocabulary-credit-role-contributor = Contributor"),
+}
+
+SUBMISSION_ORIGINS: Mapping[SubmissionOrigin, Text] = {
+    SubmissionOrigin.DISCORD: tr(t"vocabulary-submission-origin-discord = Discord"),
+    SubmissionOrigin.WEB: tr(t"vocabulary-submission-origin-web = Website"),
+    SubmissionOrigin.CLI: tr(t"vocabulary-submission-origin-cli = Command line"),
+    SubmissionOrigin.PAPER: tr(t"vocabulary-submission-origin-paper = Paper plugin"),
+    SubmissionOrigin.FABRIC: tr(t"vocabulary-submission-origin-fabric = Fabric mod"),
 }
 
 SEARCH_BUILD_KINDS: Mapping[str, Text] = {
@@ -220,6 +237,8 @@ VOCABULARY: Mapping[str, Mapping[str, Text]] = {
     "restriction_type": dict(RESTRICTION_TYPES),
     "record_fact": {fact.value: label for fact, label in RECORD_FACTS.items()},
     "build_status": {status.name.casefold(): label for status, label in BUILD_STATUSES.items()},
+    "credit_role": {role.value: label for role, label in CREDIT_ROLES.items()},
+    "submission_origin": {origin.value: label for origin, label in SUBMISSION_ORIGINS.items()},
     "search_build_kind": SEARCH_BUILD_KINDS,
     "record_state": RECORD_STATES,
     "search_field": SEARCH_FIELDS,

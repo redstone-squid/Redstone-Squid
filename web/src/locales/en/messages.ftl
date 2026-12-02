@@ -1319,10 +1319,6 @@ build-animation-restrictions = Animation restrictions
 build-component-restrictions = Component restrictions
 build-miscellaneous-restrictions = Miscellaneous restrictions
 build-category-other = Other
-build-role-creator = Creator
-build-role-designer = Designer
-build-role-layout = Layout
-build-role-contributor = Contributor
 build-records = Records
 build-record-count = { $count ->
     [one] 1 record

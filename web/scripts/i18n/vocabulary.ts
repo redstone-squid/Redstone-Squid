@@ -17,6 +17,8 @@ const VALUE_TYPES: Record<string, string | null> = {
   restriction_type: null,
   build_status: "BuildStatusFilter",
   record_fact: "RecordFact",
+  credit_role: "CreditRole",
+  submission_origin: "SubmissionOrigin",
   search_build_kind: null,
   record_state: null,
   search_field: null,

@@ -53,6 +53,19 @@
       "approved": "Approved",
       "rejected": "Rejected"
     },
+    "credit_role": {
+      "creator": "Creator",
+      "designer": "Designer",
+      "layout": "Layout",
+      "contributor": "Contributor"
+    },
+    "submission_origin": {
+      "discord": "Discord",
+      "web": "Website",
+      "cli": "Command line",
+      "paper": "Paper plugin",
+      "fabric": "Fabric mod"
+    },
     "search_build_kind": {
       "door": "Door",
       "entrance": "Entrance",
@@ -202,6 +215,19 @@
       "pending": "待审核",
       "approved": "已通过",
       "rejected": "未通过"
+    },
+    "credit_role": {
+      "creator": "作者",
+      "designer": "设计",
+      "layout": "布局",
+      "contributor": "贡献者"
+    },
+    "submission_origin": {
+      "discord": "Discord",
+      "web": "网站",
+      "cli": "命令行",
+      "paper": "Paper 插件",
+      "fabric": "Fabric 模组"
     },
     "search_build_kind": {
       "door": "门",

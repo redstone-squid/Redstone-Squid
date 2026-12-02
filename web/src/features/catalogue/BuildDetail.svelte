@@ -8,6 +8,7 @@
   import { formatList } from "@/locales/format";
   import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
+  import { creditRoleLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -29,7 +30,6 @@
     buildSize,
     buildVolume,
     categoryLabel,
-    creditRoleLabel,
     galleryItem,
     openingFormula,
     timing,

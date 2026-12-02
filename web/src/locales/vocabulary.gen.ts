@@ -3,10 +3,12 @@
 import type {
   BuildKind,
   BuildStatusFilter,
+  CreditRole,
   OpeningShape,
   RecordCriterion,
   RecordFact,
   RecordVersionShortcut,
+  SubmissionOrigin,
 } from "../generated/types.gen";
 import { getLocale, type Locale } from "./locale";
 
@@ -169,6 +171,50 @@ const buildStatusLabels = {
 } as const satisfies Record<Locale, Record<BuildStatusFilter, string>>;
 export function buildStatusLabel(value: BuildStatusFilter, locale: Locale = getLocale()): string {
   return buildStatusLabels[locale][value];
+}
+
+const creditRoleLabels = {
+  en: { creator: "Creator", designer: "Designer", layout: "Layout", contributor: "Contributor" },
+  "zh-CN": { creator: "作者", designer: "设计", layout: "布局", contributor: "贡献者" },
+  "en-XA": {
+    creator: "[Çŕéåţöŕ···]",
+    designer: "[Đéšîĝñéŕ····]",
+    layout: "[Ļåýöûţ···]",
+    contributor: "[Çöñţŕîƀûţöŕ·····]",
+  },
+} as const satisfies Record<Locale, Record<CreditRole, string>>;
+export function creditRoleLabel(value: CreditRole, locale: Locale = getLocale()): string {
+  return creditRoleLabels[locale][value];
+}
+
+const submissionOriginLabels = {
+  en: {
+    discord: "Discord",
+    web: "Website",
+    cli: "Command line",
+    paper: "Paper plugin",
+    fabric: "Fabric mod",
+  },
+  "zh-CN": {
+    discord: "Discord",
+    web: "网站",
+    cli: "命令行",
+    paper: "Paper 插件",
+    fabric: "Fabric 模组",
+  },
+  "en-XA": {
+    discord: "[Đîšçöŕđ···]",
+    web: "[Ŵéƀšîţé···]",
+    cli: "[Çöɱɱåñđ ļîñé·····]",
+    paper: "[Þåþéŕ þļûĝîñ·····]",
+    fabric: "[Ƒåƀŕîç ɱöđ····]",
+  },
+} as const satisfies Record<Locale, Record<SubmissionOrigin, string>>;
+export function submissionOriginLabel(
+  value: SubmissionOrigin,
+  locale: Locale = getLocale(),
+): string {
+  return submissionOriginLabels[locale][value];
 }
 
 const searchBuildKindLabels: Record<Locale, Partial<Record<string, string>>> = {

@@ -7322,54 +7322,6 @@ export function buildCategoryOther(locale: Locale = getLocale()): string {
   }
 }
 
-/** Creator */
-export function buildRoleCreator(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Creator";
-    case "zh-CN":
-      return "作者";
-    case "en-XA":
-      return "[" + "Çŕéåţöŕ" + "···]";
-  }
-}
-
-/** Designer */
-export function buildRoleDesigner(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Designer";
-    case "zh-CN":
-      return "设计";
-    case "en-XA":
-      return "[" + "Đéšîĝñéŕ" + "····]";
-  }
-}
-
-/** Layout */
-export function buildRoleLayout(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Layout";
-    case "zh-CN":
-      return "布局";
-    case "en-XA":
-      return "[" + "Ļåýöûţ" + "···]";
-  }
-}
-
-/** Contributor */
-export function buildRoleContributor(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Contributor";
-    case "zh-CN":
-      return "贡献者";
-    case "en-XA":
-      return "[" + "Çöñţŕîƀûţöŕ" + "·····]";
-  }
-}
-
 /** Records */
 export function buildRecords(locale: Locale = getLocale()): string {
   switch (locale) {

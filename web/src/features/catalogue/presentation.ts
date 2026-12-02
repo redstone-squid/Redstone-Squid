@@ -3,7 +3,6 @@ import type {
   BuildKind,
   BuildMedia,
   CatalogueName,
-  CreditRole,
   ExpansionBranch,
   ExpansionBuildDimensions,
   PublicBuildCreator,
@@ -181,15 +180,6 @@ export const categoryLabel = (category: BuildCategory): string =>
   category === "Other"
     ? m.buildCategoryOther()
     : buildKindLabel(category.toLowerCase() as Lowercase<Exclude<BuildCategory, "Other">>);
-
-const CREDIT_ROLES = {
-  creator: m.buildRoleCreator,
-  designer: m.buildRoleDesigner,
-  layout: m.buildRoleLayout,
-  contributor: m.buildRoleContributor,
-} satisfies Record<CreditRole, unknown>;
-
-export const creditRoleLabel = (role: CreditRole): string => CREDIT_ROLES[role]();
 
 /**
  * A timing in game ticks for `Timestamp`, with the other unit on hover, or "Unknown" text
