@@ -64,6 +64,52 @@ def test_navigation_is_certified_and_cursor_only_selection_reuses_allocation(mon
     assert not session.pending_positions
 
 
+def test_v2_certifies_independent_regions_by_scanning_each_page() -> None:
+    left = OccurrenceId(("root", "body", "left"))
+    right = OccurrenceId(("root", "body", "right"))
+    document = sl.group(
+        sl.heading("Shared header"),
+        sl.region(*(sl.paragraph(f"Left {i}", key=str(i)) for i in range(6)), key="left", title="Left"),
+        sl.region(*(sl.paragraph(f"Right {i}", key=str(i)) for i in range(7)), key="right", title="Right"),
+        key="body",
+    )
+    options = CompositionOptions(automatic=True, partitions={left: tuple(range(1, 7)), right: tuple(range(1, 8))})
+    session = PresentationState()
+    result = plan(document, target=V2, nav=default_nav, composition=options, session=session)
+    exhaustive = plan(document, target=V2, nav=default_nav, composition=options, session=session, inspect_layout=True)
+    assert result.certificate is sl.planning.CertificateScope.FAMILY
+    assert result.metrics.target_evaluations == 1 + 6 + 7
+    assert exhaustive.metrics.target_evaluations == 6 * 7
+    assert result.report.regions == exhaustive.report.regions
+    assert result.scene == exhaustive.scene
+    assert result.bindings.keys() == exhaustive.bindings.keys()
+    assert result.allocation is not None and exhaustive.allocation is not None
+    for coordinates in ({left: 5, right: 6}, {left: 2, right: 0}, {left: 0, right: 4}):
+        actual = result.allocation.select(coordinates)
+        expected = exhaustive.allocation.select(coordinates)
+        assert actual.scene == expected.scene
+        assert actual.cost == expected.cost
+        assert actual.bindings.keys() == expected.bindings.keys()
+
+    session.apply_updates(result.session_updates)
+    turn = plan(document, target=V2, nav=default_nav, composition=replace(options, pages={right: 4}), session=session)
+    assert turn.allocation is result.allocation
+    assert turn.metrics.target_evaluations == turn.metrics.work_used == 0
+    assert [pager.page for pager in turn.scene.pagers] == [0, 4]
+
+
+def test_v2_independent_pages_reject_a_combination_that_exceeds_the_shared_limit() -> None:
+    left, right = (OccurrenceId(("root", key)) for key in ("left", "right"))
+    document = tuple(
+        sl.region(sl.paragraph(key), sl.paragraph("x" * 125), key=key, title=key) for key in ("left", "right")
+    )
+    target = replace(V2, limits=V2Limits(total_text=235))
+    options = CompositionOptions(automatic=True, partitions={left: (1, 2), right: (1, 2)})
+    result = plan(document, target=target, nav=default_nav, composition=options)
+    assert result.certificate is sl.planning.CertificateScope.VIEW
+    assert result.allocation is None
+
+
 def test_deleted_anchor_recovers_after_repartition_and_stages_history() -> None:
     session = PresentationState()
     first = plan(

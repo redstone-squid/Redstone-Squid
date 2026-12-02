@@ -15,8 +15,8 @@ from squid_ui.planning.resources import EMPTY_COST
 class AllocationFrontier[RenderTargetT, ContextT, PayloadT, OutputT]:
     """Keep complete certified snapshots for the nondominated search results.
 
-    One frontier belongs to one search. A certificate enters it only after all
-    reachable outputs have been built within the shared work allowance.
+    One frontier belongs to one search. A certificate covers every reachable
+    output, either individually or by proving independent sibling costs.
     """
 
     def __init__(self, context: PlanningContext, policies: Mapping[OccurrenceId, RegionPolicy]) -> None:
@@ -72,6 +72,7 @@ class AllocationFrontier[RenderTargetT, ContextT, PayloadT, OutputT]:
                         key=lambda item: item[0].path,
                     )
                 ),
+                assemble_view=certificate.assemble_view,
             )
             self._retained = [*survivors, (quality, allocation)]
         return satisfied

@@ -278,7 +278,8 @@ def prepare_action_allocation[BodyT: scene.Body](
         if allocation.controls == controls and allocation.frontend == frontend:
             return allocation
         return ActionAllocation(allocation.source, controls, frontend, allocation.live, allocation.regions, placements)
-    if not isinstance(allocation, AllocationSnapshot):
+    if not isinstance(allocation, AllocationSnapshot) or allocation.assemble_view is not None:
+        # Independently certified views only carry framework pagination actions.
         return allocation
     live: dict[int, PageBindings] = {}
 

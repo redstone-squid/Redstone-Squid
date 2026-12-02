@@ -43,9 +43,11 @@ can all be visible together.
 
 Certification checks the chosen layout against target limits. A page family
 covers every reachable combination of region pages, so a page turn can select
-an already planned view. A current-view result certifies only the selected
-pages and can replan on navigation. A valid result can still report
-`optimal=False` if the search ran out of work.
+a certified view without searching again. For independent Discord V2 text
+regions, the planner checks each page once, adds the regions' worst costs,
+and assembles the requested view from those checked pages. A current-view
+result certifies only the selected pages and can replan on navigation. A
+valid result can still report `optimal=False` if the search ran out of work.
 
 To trace a result, read `MessageSpread.anchors` for the start of each continuation.
 Each message's `PlanReport` gives the chosen offer keys, region page ends, and

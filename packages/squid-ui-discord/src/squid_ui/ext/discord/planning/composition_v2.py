@@ -1,5 +1,6 @@
 """Direct Components V2 rules for the shared composition boundary."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -14,6 +15,7 @@ from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import V2Limits
+from squid_ui.ext.discord.navigation_controls import default_nav, page_select_nav
 from squid_ui.ext.discord.planning.composition_discord import (
     button_violations,
     constrain_offers,
@@ -36,6 +38,7 @@ from squid_ui.ext.discord.planning.realizations import (
     ThumbnailRealization,
 )
 from squid_ui.ext.discord.primitives import nodes as primitive
+from squid_ui.interactions.ownership import Uncontrolled
 from squid_ui.planning.composition import (
     CandidateComposition,
     CandidateViolation,
@@ -54,6 +57,7 @@ from squid_ui.planning.composition import (
     UnsupportedCapability,
 )
 from squid_ui.planning.offers import semantic_offers
+from squid_ui.planning.pagination.navigation import default_nav as portable_nav
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
@@ -75,6 +79,7 @@ from squid_ui.planning.realizations import (
     record_text,
 )
 from squid_ui.planning.resources import EMPTY_COST, Axis, ResourceCost
+from squid_ui.planning.semantic_index import StructuralGroup
 
 _COMPONENT_COSTS = (EMPTY_COST, *(ResourceCost({Axis.COMPONENTS: count}) for count in range(1, 4)))
 
@@ -82,6 +87,54 @@ _COMPONENT_COSTS = (EMPTY_COST, *(ResourceCost({Axis.COMPONENTS: count}) for cou
 @dataclass(frozen=True, slots=True)
 class V2CompositionRules[RenderTargetT, ContextT]:
     limits: V2Limits = V2Limits()
+
+    def independent_page_parts(
+        self, root: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext
+    ) -> (
+        tuple[
+            tuple[CandidateComposition[RenderTargetT, ContextT, Realization], ...],
+            Callable[[tuple[scene.ComponentsV2, ...]], scene.ComponentsV2],
+        ]
+        | None
+    ):
+        """Flatten transparent groups around flow and text with additive V2 costs."""
+        if (
+            type(self) is not V2CompositionRules
+            or context.assets
+            or context.capacities != self.limits.capacities
+            or not any(context.navigation is nav for nav in (None, default_nav, page_select_nav, portable_nav))
+            or type(root.offer.payload) is not FlowRealization
+        ):
+            return None
+
+        parts: list[CandidateComposition[RenderTargetT, ContextT, Realization]] = []
+        pending = [(child, True) for child in reversed(root.children)]
+        while pending:
+            context.work.consume()
+            part, top_level = pending.pop()
+            offer = part.offer
+            value = offer.occurrence.graph.units[offer.occurrence.reference].value
+            if offer.effects or offer.atomic is not None or offer.binding is not None or offer.form is not None:
+                return None
+            if offer.region is not None:
+                if not top_level or type(value) is not sem.Region or not isinstance(offer.region.owner, Uncontrolled):
+                    return None
+            elif not isinstance(
+                value, sem.Group | sem.Stack | StructuralGroup | sem.Paragraph | sem.Heading | sem.Note
+            ):
+                return None
+            if type(offer.payload) not in (FlowRealization, TextRealization):
+                return None
+            standalone = offer.region is not None or isinstance(offer.payload, TextRealization)
+            if top_level and standalone:
+                parts.append(part)
+            pending.extend((child, top_level and not standalone) for child in reversed(part.children))
+
+        return tuple(parts), self._join_independent_pages
+
+    @staticmethod
+    def _join_independent_pages(parts: tuple[scene.ComponentsV2, ...]) -> scene.ComponentsV2:
+        return scene.ComponentsV2(tuple(node for part in parts for node in part.children))
 
     def offers(
         self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext

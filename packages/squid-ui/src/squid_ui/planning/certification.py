@@ -1,15 +1,12 @@
-"""Check every reachable page of one proposed allocation before it can be selected.
-
-A family is feasible only when every visible page combination passes target
-evaluation and allocation constraints. Construction and finalization happen
-inside the work allowance, so a retained family already has all its outputs.
-"""
+"""Prove that every reachable view of a proposed allocation fits."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from math import prod
 
 from squid_ui.authoring.presentations import Budget
 from squid_ui.authoring.semantic import Budgeted
+from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import FactUnavailableError
 from squid_ui.native import NativeTraits
@@ -30,6 +27,7 @@ from squid_ui.planning.composition import (
     SharedResourceConflictError,
     TargetRules,
     UnsupportedCapability,
+    WorkBudget,
     construct_composition,
     evaluate_composition,
 )
@@ -42,11 +40,12 @@ from squid_ui.planning.semantic_correspondence import budget_floor
 
 @dataclass(frozen=True, slots=True)
 class FamilyCertificate[OutputT]:
-    """Measurements and built outputs for a complete feasible page family."""
+    """Measurements and certified output for a feasible page family."""
 
     peaks: Mapping[OccurrenceId, ResourceCost]
     break_shortfalls: Mapping[tuple[OccurrenceId, int], int]
     pages: tuple[CertifiedPage[OutputT], ...]
+    assemble_view: Callable[[Mapping[OccurrenceId, int]], OutputT] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +53,13 @@ class FamilyRejection:
     """The first visible page that failed certification."""
 
     violations: tuple[CandidateViolation, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _MeasuredPage[ResourceT, BodyT, PreparationT, ContextT]:
+    built: BuiltComposition[ResourceT, BodyT, PreparationT, ContextT]
+    costs: Mapping[OccurrenceId, ResourceCost]
+    break_shortfalls: Mapping[tuple[OccurrenceId, int], int]
 
 
 def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, PreparationT](
@@ -189,7 +195,20 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
         family: PageFamily[RenderTargetT, ContextT, PayloadT],
         regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, ContextT, PayloadT]],
     ) -> FamilyCertificate[OutputT] | FamilyRejection:
-        """Return a complete certificate or the first infeasible page's violations."""
+        """Return a fit certificate or violations that rule out this allocation."""
+        if (
+            self.context.certificate_scope is CertificateScope.FAMILY
+            and not self.context.inspect_layout
+            and sum(len(region.pages) > 1 for region in family.regions.values()) >= 2
+            and not any(policy.goals for policy in self.policies.values())
+        ):
+            # Opt-in targets guarantee each returned part has root placement
+            # and that concatenating their outputs introduces no new local checks.
+            independent_parts = getattr(self.rules, "independent_page_parts", None)
+            if independent_parts is not None and (parts := independent_parts(family.root, self.context)) is not None:
+                certificate = self._certify_independent(family, regions, *parts)
+                if certificate is not None:
+                    return certificate
         peaks: dict[OccurrenceId, ResourceCost] = {}
         page_violations: dict[tuple[OccurrenceId, int], int] = {}
         pages: list[CertifiedPage[OutputT]] = []
@@ -236,38 +255,20 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
                     visible = family.contextualize(visible, layout.for_view(dict(coordinates)), self.context)
                 except FactUnavailableError as error:
                     return FamilyRejection((ConstraintViolation(visible.offer.occurrence.identity, str(error)),))
-            try:
-                admitted = evaluate_composition(visible, self.rules, self.context)
-            except SharedResourceConflictError as error:
-                # Conflict is contextual: separate pages may use different
-                # values of one identity. Only coexistence is forbidden.
-                admitted = Evaluation(
-                    violations=(
-                        ConstraintViolation(
-                            visible.offer.occurrence.identity, f"shared resource conflict: {error.identity}"
-                        ),
-                    )
-                )
-            if isinstance(admitted, Evaluation):
-                self.context.work.consume(len(admitted.violations))
-                return FamilyRejection(admitted.violations)
-            failures, costs, shortfalls = _allocation_checks(
-                visible, admitted.evaluation, family, regions, self.policies, self.context
-            )
-            if failures:
-                self.context.work.consume(len(failures))
-                return FamilyRejection(failures)
-            for identity, cost in costs.items():
+            measured = self._measure_page(visible, family, regions)
+            if isinstance(measured, FamilyRejection):
+                return measured
+            for identity, cost in measured.costs.items():
                 self.context.work.consume()
                 previous = peaks.get(identity, EMPTY_COST)
                 peaks[identity] = ResourceCost(
                     {axis: max(cost.get(axis), previous.get(axis)) for axis in {*cost.values, *previous.values}}
                 )
             # Count each logical page once, even across many sibling combinations.
-            for key, shortfall in shortfalls.items():
+            for key, shortfall in measured.break_shortfalls.items():
                 self.context.work.consume()
                 page_violations[key] = max(page_violations.get(key, 0), shortfall)
-            built = construct_composition(admitted, self.rules, self.context)
+            built = measured.built
             if snapshot is not None:
                 built = replace(
                     built,
@@ -280,3 +281,116 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
             pages.append(CertifiedPage(coordinates, self.finalize(built, self.context)))
             self.certified_combinations += 1
         return FamilyCertificate(peaks, page_violations, tuple(pages))
+
+    def _measure_page(
+        self,
+        visible: CandidateComposition[RenderTargetT, ContextT, PayloadT],
+        family: PageFamily[RenderTargetT, ContextT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, ContextT, PayloadT]],
+    ) -> _MeasuredPage[ResourceT, BodyT, PreparationT, ContextT] | FamilyRejection:
+        try:
+            admitted = evaluate_composition(visible, self.rules, self.context)
+        except SharedResourceConflictError as error:
+            # Conflict is contextual: separate pages may use different
+            # values of one identity. Only coexistence is forbidden.
+            admitted = Evaluation(
+                violations=(
+                    ConstraintViolation(
+                        visible.offer.occurrence.identity, f"shared resource conflict: {error.identity}"
+                    ),
+                )
+            )
+        if isinstance(admitted, Evaluation):
+            self.context.work.consume(len(admitted.violations))
+            return FamilyRejection(admitted.violations)
+        failures, costs, shortfalls = _allocation_checks(
+            visible, admitted.evaluation, family, regions, self.policies, self.context
+        )
+        if failures:
+            self.context.work.consume(len(failures))
+            return FamilyRejection(failures)
+        return _MeasuredPage(construct_composition(admitted, self.rules, self.context), costs, shortfalls)
+
+    def _certify_independent(
+        self,
+        family: PageFamily[RenderTargetT, ContextT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, ContextT, PayloadT]],
+        independent_parts: tuple[CandidateComposition[RenderTargetT, ContextT, PayloadT], ...],
+        join: Callable[[tuple[BodyT, ...]], BodyT],
+    ) -> FamilyCertificate[OutputT] | FamilyRejection | None:
+        """Check each top-level part once and bound every combination by summing peaks."""
+        peaks: dict[OccurrenceId, ResourceCost] = {}
+        shortfalls: dict[tuple[OccurrenceId, int], int] = {}
+        parts: list[
+            tuple[OccurrenceId | None, tuple[BuiltComposition[ResourceT, BodyT, PreparationT, ContextT], ...]]
+        ] = []
+        seen_bindings: set[str] = set()
+        maximum = EMPTY_COST
+        for child in independent_parts:
+            identity = child.offer.occurrence.identity
+            region = family.regions.get(identity)
+            layout = (
+                FamilyLayout(PageFamily(family.root, {identity: region}), self.context) if region is not None else None
+            )
+            variants: list[BuiltComposition[ResourceT, BodyT, PreparationT, ContextT]] = []
+            axes: dict[Axis, int] = {}
+            region_axes: dict[Axis, int] = {}
+            keys: set[str] = set()
+            for index, page in enumerate(region.pages if region is not None else (child,)):
+                self.context.work.consume()
+                if layout is not None:
+                    try:
+                        page = family.contextualize(page, layout.for_view({identity: index}), self.context)
+                    except FactUnavailableError:
+                        return None
+                measured = self._measure_page(page, family, regions)
+                if isinstance(measured, FamilyRejection):
+                    return measured
+                built = measured.built
+                if built.evaluation.resources.uses or built.forms or seen_bindings.intersection(built.bindings):
+                    return None
+                keys.update(built.bindings)
+                variants.append(built)
+                for axis, used in built.evaluation.cost.values.items():
+                    axes[axis] = max(axes.get(axis, 0), used)
+                for axis, used in measured.costs.get(identity, EMPTY_COST).values.items():
+                    region_axes[axis] = max(region_axes.get(axis, 0), used)
+                shortfalls.update(measured.break_shortfalls)
+            seen_bindings.update(keys)
+            maximum += ResourceCost(axes)
+            if region is not None:
+                peaks[identity] = ResourceCost(region_axes)
+            parts.append((identity if region is not None else None, tuple(variants)))
+
+        # Each axis's maximum is attained by choosing its most expensive page in each region.
+        violations = tuple(
+            CapacityExceeded(family.root.offer.occurrence.identity, axis, used, capacity)
+            for axis, used, capacity in maximum.over(self.context.capacities)
+        )
+        if violations:
+            return FamilyRejection(violations)
+
+        context, finalize = self.context, self.finalize
+        work_limit = context.work.limit
+
+        def assemble_view(coordinates: Mapping[OccurrenceId, int]) -> OutputT:
+            selected = tuple(
+                variants[coordinates[identity] if identity is not None else 0] for identity, variants in parts
+            )
+            cost = EMPTY_COST
+            bindings: dict[str, ActionBinding] = {}
+            for part in selected:
+                cost += part.evaluation.cost
+                bindings.update(part.bindings)
+            built = BuiltComposition[ResourceT, BodyT, PreparationT, ContextT](
+                join(tuple(part.body for part in selected)),
+                Evaluation(
+                    additive_cost=cost,
+                    text=tuple(text for part in selected for text in part.evaluation.text),
+                ),
+                bindings,
+            )
+            return finalize(built, replace(context, work=WorkBudget(work_limit)))
+
+        self.certified_combinations += prod(len(variants) for _, variants in parts)
+        return FamilyCertificate(peaks, shortfalls, (), assemble_view)

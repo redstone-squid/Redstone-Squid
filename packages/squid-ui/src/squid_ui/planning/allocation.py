@@ -2,8 +2,8 @@
 
 An allocation stores one presentation and partition per logical region. Its
 visible page combinations include nested regions only where their parent page
-contains them. Certification stores the built output for each combination, so a
-cursor change can select output without rerunning search or changing a sibling.
+contains them. Cursor changes select certified output without rerunning search
+or changing a sibling.
 """
 
 from collections.abc import Callable, Iterator, Mapping
@@ -274,6 +274,9 @@ class AllocationSnapshot[OutputT]:
     regions: Mapping[OccurrenceId, RegionPages]
     pages: tuple[CertifiedPage[OutputT], ...]
     selection: tuple[tuple[OccurrenceId, str], ...] = ()
+    assemble_view: Callable[[Mapping[OccurrenceId, int]], OutputT] | None = field(
+        default=None, kw_only=True, repr=False, compare=False
+    )
     _page_index: Mapping[tuple[OccurrenceId, ...], Mapping[tuple[int, ...], CertifiedPage[OutputT]]] = field(
         init=False, repr=False, compare=False
     )
@@ -288,6 +291,8 @@ class AllocationSnapshot[OutputT]:
         family: PageFamily[RenderTargetT, ContextT, PayloadT],
         pages: tuple[CertifiedPage[OutputT], ...],
         selection: tuple[tuple[OccurrenceId, str], ...],
+        *,
+        assemble_view: Callable[[Mapping[OccurrenceId, int]], OutputT] | None = None,
     ) -> AllocationSnapshot[OutputT]:
         """Capture a certified family's metadata without retaining its search graph."""
         contracts = {}
@@ -310,7 +315,7 @@ class AllocationSnapshot[OutputT]:
             )
             for identity, region in family.regions.items()
         }
-        return cls(uuid4().hex, regions, pages, selection)
+        return cls(uuid4().hex, regions, pages, selection, assemble_view=assemble_view)
 
     @classmethod
     def project[SourceT](
@@ -328,7 +333,17 @@ class AllocationSnapshot[OutputT]:
         )
 
     def visible(self, coordinates: Mapping[OccurrenceId, int]) -> Mapping[OccurrenceId, int]:
+        if self.assemble_view is not None:
+            if coordinates.keys() - self.regions.keys():
+                message = "page coordinates contain an unknown region occurrence"
+                raise LayoutInvariantError(message)
+            return {
+                identity: max(0, min(coordinates.get(identity, 0), len(region.cuts) - 1))
+                for identity, region in self.regions.items()
+            }
         return dict(_select_page(self._page_index, self.regions, coordinates).coordinates)
 
     def select(self, coordinates: Mapping[OccurrenceId, int] | None = None) -> OutputT:
+        if self.assemble_view is not None:
+            return self.assemble_view(self.visible(coordinates or {}))
         return _select_page(self._page_index, self.regions, coordinates).output
