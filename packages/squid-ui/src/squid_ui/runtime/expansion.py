@@ -110,11 +110,14 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             else:
                 nodes = spliced.subtree.nodes
         except AtomicResourcePending as pending:
-            # Atomic state is never rendered while pending. Keep the resource observation from
-            # the aborted discovery pass so the frontend can settle it before retrying.
+            # Keep reads from completed subtrees while the frontend settles the resource.
             self.observed_bindings.append(pending.resource)
             return ComponentTree(
-                (), self.components, async_bindings=unique_async_bindings(self.observed_bindings), suspended=True
+                (),
+                self.components,
+                async_bindings=unique_async_bindings(self.observed_bindings),
+                observations=tuple(dict.fromkeys(self.observed_addresses)),
+                suspended=True,
             )
         if spliced is not None:
             return self._spliced_tree(spliced)

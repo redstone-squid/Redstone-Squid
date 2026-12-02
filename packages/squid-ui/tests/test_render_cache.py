@@ -193,6 +193,41 @@ async def test_initial_atomic_suspension_reuses_completed_ancestor_render() -> N
     ready_render.commit()
 
 
+async def test_suspended_candidate_observes_reads_from_completed_siblings() -> None:
+    class Model(ui.Reactive):
+        value: str = ui.state("old")
+
+    model = Model()
+
+    class Summary(ui.Component):
+        @override
+        def render(self) -> ui.LayoutNode:
+            return ui.paragraph(model.value)
+
+    class Detail(ui.Component):
+        @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
+        async def content(self) -> str:
+            return "detail"
+
+        @override
+        def render(self) -> ui.LayoutNode:
+            return ui.paragraph(self.content.value)
+
+    detail = Detail()
+    runtime = ComponentRuntime(Root(Summary(), detail))
+    suspended = runtime.prepare(reuse_committed=True)
+    assert suspended.tree.suspended
+
+    model.value = "new"
+    await detail.content.resolve()
+    ready = runtime.prepare(reuse_committed=True)
+
+    assert suspended.settled
+    assert testing.texts(ready.tree.nodes) == ["new", "detail"]
+    ready.commit()
+    runtime.finish()
+
+
 async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_content() -> None:
     class Detail(ui.Component):
         shown = False
