@@ -35,9 +35,16 @@ from sqlalchemy.orm import aliased, defer, selectinload
 from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
-from squid.core.builds.domain import ANY_DOOR_OPENING
+from squid.core.accounts.models import CreatorAlias
+from squid.core.builds.domain import (
+    ANY_DOOR_OPENING,
+    DOOR_ORIENTATION_NAMES,
+    DoorOrientationLiteral,
+    RestrictionTypeLiteral,
+)
 from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS
 from squid.core.builds.infrastructure.listing import door_opening_conditions
+from squid.core.builds.models import BuildCredit
 from squid.core.errors import NotFoundError, ServiceUnavailableError, ValidationError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
@@ -51,6 +58,7 @@ from squid.core.records.application.models import (
     CategoryCandidates,
     ComputationBatch,
     ComputedRecordResult,
+    CreatorCount,
     DoorOpeningSize,
     DoorSizeCount,
     GroupedRecordResult,
@@ -118,8 +126,8 @@ from squid.core.records.models import (
     RulesRevision,
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
-from squid.core.tags.domain import TagModerationStatus
-from squid.core.tags.models import TagDefinition, TagSlug
+from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
+from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -1206,14 +1214,7 @@ class PostgresRecordRepository:
             statement = statement.where(category.build_kind == kind)
         statement = statement.where(*_version_conditions(category.version_id, filters))
         statement = statement.where(*door_opening_conditions(filters.door_opening, *opening))
-        if (
-            filters.criteria
-            or filters.statuses
-            or filters.tag_ids
-            or filters.tag_slugs
-            or filters.exact_tags
-            or filters.door_orientations
-        ):
+        if filters.narrows_records:
             # Apply record filters before computing the matching criteria and latest change.
             matching = (
                 await self._filtered(
@@ -1258,15 +1259,76 @@ class PostgresRecordRepository:
         openings = await session.execute(
             select(*opening, func.count()).where(sizes.c.door_width.is_not(None)).group_by(*opening).order_by(*opening)
         )
+        tags = await self._category_tag_counts(matching, filters)
+        if filters.any_pattern_slugs:
+            # Each pattern count says what adding it to the chosen ones would include.
+            loose = replace(filters, any_pattern_slugs=())
+            patterns = await self._category_tag_counts((await self._category_rows(loose)).subquery(), loose)
+            tags = tuple(
+                sorted(
+                    [tag for tag in tags if tag.role is not TagSemanticKind.PATTERN]
+                    + [tag for tag in patterns if tag.role is TagSemanticKind.PATTERN],
+                    key=lambda tag: (-tag.categories, tag.name),
+                )
+            )
         return RecordCategoryChoices(
             kinds={kind: count for kind, count in counts},
             criteria={criterion: criteria[criterion] for criterion in RecordCriterion if criterion in criteria},
             door_sizes=tuple(DoorSizeCount(*row) for row in openings),
-            tags=await self._category_tag_counts(matching),
+            door_orientations=await self._door_orientation_counts(replace(filters, door_orientations=())),
+            tags=tags,
+            creators=await self._creator_counts(replace(filters, creator_name_ids=())),
         )
 
-    async def _category_tag_counts(self, categories: Subquery) -> tuple[TagCount, ...]:
-        """Count `categories` per published tag, as `RecordResult.matches_tag` matches them."""
+    async def _door_orientation_counts(self, filters: RecordListFilters) -> dict[DoorOrientationLiteral, int]:
+        """Count the door categories matching `filters` per orientation."""
+        categories = (await self._category_rows(filters)).subquery()
+        # A door's base key ends with its orientation: door:door|5x5|t[3]|Door:r[...]:p[...].
+        orientation = func.substring(categories.c.category_key, rf"\|({'|'.join(DOOR_ORIENTATION_NAMES)}):r\[").label(
+            "orientation"
+        )
+        rows = await self._session().execute(
+            select(orientation, func.count())
+            .where(categories.c.build_kind == BuildKind.DOOR, orientation.is_not(None))
+            .group_by(orientation)
+        )
+        counts = dict(rows.tuples().all())
+        return {name: counts[name] for name in DOOR_ORIENTATION_NAMES if name in counts}
+
+    async def _creator_counts(self, filters: RecordListFilters) -> tuple[CreatorCount, ...]:
+        """Count the categories matching `filters` per creator name credited on a current holder."""
+        categories = (await self._category_rows(filters)).subquery()
+        credits = (
+            await self._filtered(
+                select(Record.category_key, Record.version_id, BuildCredit.alias_id)
+                .join(RecordResult, RecordResult.record_id == Record.id)
+                .join(RecordHolder, RecordHolder.result_id == RecordResult.id)
+                .join(BuildCredit, BuildCredit.build_id == RecordHolder.build_id),
+                replace(filters, door_opening=ANY_DOOR_OPENING),
+            )
+        ).subquery()
+        count = func.count(tuple_(categories.c.category_key, categories.c.version_id).distinct())
+        rows = await self._session().execute(
+            select(CreatorAlias.id, CreatorAlias.name, count)
+            .select_from(categories)
+            .join(
+                credits,
+                and_(
+                    credits.c.category_key == categories.c.category_key,
+                    credits.c.version_id.is_not_distinct_from(categories.c.version_id),
+                ),
+            )
+            .join(CreatorAlias, CreatorAlias.id == credits.c.alias_id)
+            .group_by(CreatorAlias.id)
+            .order_by(count.desc(), CreatorAlias.name)
+        )
+        return tuple(CreatorCount(*row) for row in rows)
+
+    async def _category_tag_counts(self, categories: Subquery, filters: RecordListFilters) -> tuple[TagCount, ...]:
+        """Count `categories` per published tag, as `RecordResult.matches_tag` matches them.
+
+        Showcase tags count through the builds holding the records that match `filters`.
+        """
         # Types live in the category key as t[3,17]; restrictions belong to the result's definition.
         types = select(
             Record.category_key,
@@ -1290,17 +1352,50 @@ class PostgresRecordRepository:
             .where(Record.build_kind == BuildKind.DOOR, RecordDefinitionTag.tag_id.in_(subtypes))
         )
         tagged = union(types, restrictions, expandable_category).subquery()
-        tag_id = tagged.c[1]
+        showcased = (
+            await self._filtered(
+                select(Record.category_key, Record.version_id, TagAssignment.tag_id)
+                .join(RecordResult, RecordResult.record_id == Record.id)
+                .join(RecordHolder, RecordHolder.result_id == RecordResult.id)
+                .join(TagAssignment, TagAssignment.build_id == RecordHolder.build_id),
+                replace(filters, door_opening=ANY_DOOR_OPENING),
+            )
+        ).subquery()
         count = func.count(tuple_(categories.c.category_key, categories.c.version_id).distinct())
-        rows = await self._session().execute(
-            select(TagDefinition.slug, TagDefinition.display_name, count)
-            .join(tagged, tagged.c.category_key == categories.c.category_key)
-            .join(TagDefinition, TagDefinition.id == tag_id)
-            .where(TagDefinition.moderation_status == TagModerationStatus.APPROVED, not_(TagDefinition.withdrawn))
-            .group_by(TagDefinition.id)
-            .order_by(count.desc(), TagDefinition.display_name)
+        columns = (
+            TagDefinition.slug,
+            TagDefinition.display_name,
+            count,
+            TagDefinition.semantic_kind,
+            TagDefinition.restriction_type,
         )
-        return tuple(TagCount(*row) for row in rows)
+        published = (TagDefinition.moderation_status == TagModerationStatus.APPROVED, not_(TagDefinition.withdrawn))
+        record_tags = (
+            select(*columns)
+            .join(tagged, tagged.c.category_key == categories.c.category_key)
+            .join(TagDefinition, TagDefinition.id == tagged.c[1])
+            .where(*published)
+            .group_by(TagDefinition.id)
+        )
+        showcase_tags = (
+            select(*columns)
+            .join(
+                showcased,
+                and_(
+                    showcased.c.category_key == categories.c.category_key,
+                    showcased.c.version_id.is_not_distinct_from(categories.c.version_id),
+                ),
+            )
+            .join(TagDefinition, TagDefinition.id == showcased.c.tag_id)
+            .where(*published, TagDefinition.semantic_kind == TagSemanticKind.SHOWCASE)
+            .group_by(TagDefinition.id)
+        )
+        session = self._session()
+        rows = [*await session.execute(record_tags), *await session.execute(showcase_tags)]
+        return tuple(
+            TagCount(slug, name, categories, role, cast(RestrictionTypeLiteral | None, group))
+            for slug, name, categories, role, group in sorted(rows, key=lambda row: (-row[2], row[1]))
+        )
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
@@ -1397,18 +1492,14 @@ class PostgresRecordRepository:
         for status in filters.statuses:
             has_gaps = func.coalesce(func.jsonb_array_length(RecordResult.gap_reasons["missing"]), 0) > 0
             statement = statement.where(has_gaps if status is RecordStatus.UNRESOLVED else not_(has_gaps))
-        tag_ids = list(filters.tag_ids)
-        if filters.tag_slugs:
+        kinds = await self._tag_kinds(filters.tag_ids, filters.tag_slugs)
+        if kinds is None:
             # A slug names at most one tag, so an unknown slug matches nothing.
-            rows = await self._session().execute(
-                select(TagSlug.slug, TagSlug.tag_id).where(
-                    TagSlug.slug.in_(filters.tag_slugs), TagSlug.tag_id.is_not(None)
-                )
-            )
-            by_slug = {slug: tag_id for slug, tag_id in rows.tuples() if tag_id is not None}
-            if len(by_slug) < len(set(filters.tag_slugs)):
-                return statement.where(false())
-            tag_ids.extend(by_slug.values())
+            return statement.where(false())
+        tag_ids = [tag_id for tag_id, kind in kinds.items() if kind is not TagSemanticKind.SHOWCASE]
+        for tag_id, kind in kinds.items():
+            if kind is TagSemanticKind.SHOWCASE:
+                statement = statement.where(_holder_has_tag(tag_id))
         has_expansion_subtype = (
             select(RecordDefinitionTag.tag_id)
             .join(TagDefinition, TagDefinition.id == RecordDefinitionTag.tag_id)
@@ -1432,11 +1523,63 @@ class PostgresRecordRepository:
                     matches, and_(Record.build_kind == BuildKind.DOOR, generic_expansion, has_expansion_subtype)
                 )
             statement = statement.where(matches)
+        if filters.any_pattern_slugs:
+            patterns = await self._tag_kinds((), filters.any_pattern_slugs, partial=True) or {}
+            statement = statement.where(or_(false(), *(RecordResult.matches_tag(tag_id) for tag_id in patterns)))
+            tag_ids.extend(patterns)
         if filters.exact_tags:
             statement = statement.where(RecordResult.only_tags(tag_ids))
+        if filters.unrestricted:
+            statement = statement.where(
+                ~select(RecordDefinitionTag.tag_id)
+                .where(RecordDefinitionTag.definition_id == RecordResult.definition_id)
+                .correlate(RecordResult)
+                .exists()
+            )
+        for creator_name_id in filters.creator_name_ids:
+            statement = statement.where(
+                select(RecordHolder.build_id)
+                .join(BuildCredit, BuildCredit.build_id == RecordHolder.build_id)
+                .where(RecordHolder.result_id == RecordResult.id, BuildCredit.alias_id == creator_name_id)
+                .correlate(RecordResult)
+                .exists()
+            )
         if filters.door_orientations:
             statement = statement.where(Record.door_orientation_in(filters.door_orientations))
         return statement
+
+    async def _tag_kinds(
+        self, tag_ids: Sequence[int], slugs: Sequence[str], *, partial: bool = False
+    ) -> dict[int, TagSemanticKind] | None:
+        """Each tag named by ID or current or former slug, with its kind.
+
+        Unknown tags are dropped when `partial`; otherwise any unknown tag returns None.
+        """
+        if not tag_ids and not slugs:
+            return {}
+        session = self._session()
+        by_slug = dict(
+            (
+                await session.execute(
+                    select(TagSlug.slug, TagSlug.tag_id).where(TagSlug.slug.in_(slugs), TagSlug.tag_id.is_not(None))
+                )
+            )
+            .tuples()
+            .all()
+        )
+        wanted = list(dict.fromkeys([*tag_ids, *(tag_id for tag_id in by_slug.values() if tag_id is not None)]))
+        found = dict(
+            (
+                await session.execute(
+                    select(TagDefinition.id, TagDefinition.semantic_kind).where(TagDefinition.id.in_(wanted))
+                )
+            )
+            .tuples()
+            .all()
+        )
+        if not partial and (len(by_slug) < len(set(slugs)) or len(found) < len(wanted)):
+            return None
+        return {tag_id: found[tag_id] for tag_id in wanted if tag_id in found}
 
     @staticmethod
     def _published_statement(*, include_evidence: bool) -> Select[RecordResult, RecordDefinition, bool]:
@@ -1901,6 +2044,22 @@ async def _enqueue(
                 "last_error": None,
             },
         )
+    )
+
+
+def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
+    """Whether a current holder's build of the correlated result carries `tag_id` or a subtype of it."""
+    return (
+        select(RecordHolder.build_id)
+        .join(TagAssignment, TagAssignment.build_id == RecordHolder.build_id)
+        .where(
+            RecordHolder.result_id == RecordResult.id,
+            TagAssignment.tag_id.in_(
+                TagRelation.subtype_ids(select(TagDefinition.id).where(TagDefinition.id == tag_id))
+            ),
+        )
+        .correlate(RecordResult)
+        .exists()
     )
 
 

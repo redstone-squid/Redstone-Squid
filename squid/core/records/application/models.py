@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Self
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
-from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral
+from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral, RestrictionTypeLiteral
 from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS, DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -30,6 +30,7 @@ from squid.core.records.domain.door_evidence import DoorRecordEvidence, LiveDoor
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierResolution
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.tags.domain import TagSemanticKind
 from squid.core.versions.domain import Edition
 
 if TYPE_CHECKING:
@@ -288,7 +289,11 @@ class RecordVersionOption:
 
 @dataclass(frozen=True, slots=True)
 class RecordListFilters:
-    """Filters for current results; every given tag must be one of the record's types or restrictions."""
+    """Filters for current results.
+
+    Every given tag must be one of the record's patterns or restrictions, or, for a showcase tag,
+    be on one of its current holders' builds.
+    """
 
     build_kinds: tuple[BuildKind, ...] = ()
     criteria: tuple[RecordCriterion, ...] = ()
@@ -305,7 +310,28 @@ class RecordListFilters:
     version: str | None = None
     """A release ID, an edition-specific alias, or all_time."""
     exact_tags: bool = False
-    """Also require every type and restriction of the record to be one of the given tags."""
+    """Also require every type and restriction of the record to be one of the given tags or patterns."""
+    any_pattern_slugs: tuple[str, ...] = ()
+    """Keeps records with at least one of these patterns."""
+    unrestricted: bool = False
+    """Keeps records without restrictions."""
+    creator_name_ids: tuple[int, ...] = ()
+    """Keeps records whose current holders' builds credit every one of these creator names."""
+
+    @property
+    def narrows_records(self) -> bool:
+        """Whether a filter applies to records rather than to whole categories."""
+        return bool(
+            self.criteria
+            or self.statuses
+            or self.tag_ids
+            or self.tag_slugs
+            or self.exact_tags
+            or self.door_orientations
+            or self.any_pattern_slugs
+            or self.unrestricted
+            or self.creator_name_ids
+        )
 
 
 ALL_RECORDS = RecordListFilters()
@@ -327,22 +353,40 @@ class RecordCategoryChoices:
     """What a category listing could be narrowed to.
 
     `kinds` counts categories per build kind, `criteria` per criterion in `RecordCriterion`
-    order, and `door_sizes` per door opening, smallest first. Each ignores its own filter so a
-    listing can offer the alternatives. `tags` counts the matching categories that carry each published tag, most first. Tag
-    filters stack, so these counts keep them: each is what adding that tag would leave.
+    order, `door_sizes` per door opening, smallest first, `door_orientations` per door
+    orientation, and `creators` per creator name credited on a current holder, most first. Each
+    ignores its own filter so a listing can offer the alternatives.
+
+    `tags` counts the matching categories that carry each published tag, most first. Tag filters
+    stack, so these counts keep them: each is what adding that tag would leave. Pattern counts
+    ignore `any_pattern_slugs`, so each is what adding that pattern to the choice would include.
     """
 
     kinds: Mapping[BuildKind, int]
     criteria: Mapping[RecordCriterion, int]
     door_sizes: tuple[DoorSizeCount, ...]
+    door_orientations: Mapping[DoorOrientationLiteral, int]
     tags: tuple[TagCount, ...]
+    creators: tuple[CreatorCount, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class TagCount:
-    """How many listed categories carry one tag."""
+    """How many listed categories carry one tag; a showcase tag counts through current holders' builds."""
 
     slug: str
+    name: str
+    categories: int
+    role: TagSemanticKind
+    restriction_type: RestrictionTypeLiteral | None
+    """The group of a restriction; None for other roles."""
+
+
+@dataclass(frozen=True, slots=True)
+class CreatorCount:
+    """How many listed categories have a current holder crediting one creator name."""
+
+    id: int
     name: str
     categories: int
 

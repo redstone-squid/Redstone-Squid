@@ -8,15 +8,16 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
-from squid.core.accounts.models import Account
+from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral, OpeningShape
-from squid.core.builds.models import Door
+from squid.core.builds.models import BuildCredit, Door
 from squid.core.i18n import localization_for
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
+    CreatorCount,
     DoorOpeningSize,
     DoorSizeCount,
     GroupedRecordResult,
@@ -164,9 +165,9 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         tagged_choices = await records.record_category_choices(filters=tagged)
         assert tagged_choices.door_sizes == (DoorSizeCount(2, 2, 1, 1),)
         # Tag counts keep the tag filter, since adding a tag narrows what is already listed.
-        assert tagged_choices.tags == (TagCount(pattern.slug, "Woven", 1),)
+        assert tagged_choices.tags == (TagCount(pattern.slug, "Woven", 1, TagSemanticKind.PATTERN, None),)
         everywhere = (await records.record_category_choices(filters=all_time)).tags
-        assert TagCount(pattern.slug, "Woven", 1) in everywhere
+        assert TagCount(pattern.slug, "Woven", 1, TagSemanticKind.PATTERN, None) in everywhere
 
         (period,) = await records.get_record_history(two.record_id)
         assert period.build_ids == (small_id,)
@@ -305,6 +306,104 @@ async def test_exact_tags_and_orientation_select_one_category_per_size(
     assert {holders for _, holders in await categories(regular_doors)} == {(ids["exact"],), (ids["superset"],)}
     trapdoors = await categories(RecordListFilters(door_orientations=("Trapdoor",)))
     assert {holders for _, holders in trapdoors} == {(ids["trapdoor"],)}
+
+
+async def test_pattern_restriction_showcase_and_creator_filters(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """The records page asks for any of several patterns, no restrictions, showcase tags and creators."""
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        alice, bob = CreatorAlias(name="Alice"), CreatorAlias(name="Bob")
+        session.add_all([account, alice, bob])
+
+        def tag(name: str, kind: TagSemanticKind) -> TagDefinition:
+            return TagDefinition(
+                stable_key=name.casefold(),
+                display_name=name,
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=kind,
+                restriction_type="component" if kind is TagSemanticKind.RESTRICTION else None,
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
+
+        full, funnel = tag("Full", TagSemanticKind.PATTERN), tag("Funnel", TagSemanticKind.PATTERN)
+        no_slime, silent = tag("Slimeless", TagSemanticKind.RESTRICTION), tag("Silent", TagSemanticKind.SHOWCASE)
+        session.add_all([full, funnel, no_slime, silent])
+        await session.flush()
+
+        def door(size: int, orientation: DoorOrientationLiteral, creator: CreatorAlias, *tags: TagDefinition) -> Door:
+            build = Door(
+                submitter_account_id=account.id,
+                submission_status=BuildStatus.APPROVED,
+                orientation=orientation,
+                door_width=size,
+                door_height=size,
+                width=4,
+                height=4,
+                depth=size,
+                normal_opening_time=10,
+            )
+            build.tags.extend(TagAssignment(definition) for definition in tags)
+            build.build_credits.append(BuildCredit(position=0, name=creator.name, alias_id=creator.id))
+            return build
+
+        builds = {
+            "full": door(2, "Door", alice, full, silent),
+            "funnel": door(3, "Door", bob, funnel, no_slime),
+            "trapdoor": door(2, "Trapdoor", bob, full),
+        }
+        session.add_all(builds.values())
+        await session.flush()
+        ids = {name: build.id for name, build in builds.items()}
+
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    await RecordComputationService(uow_factory=factory).rebuild(
+        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
+    )
+    smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,))
+
+    async def holders(filters: RecordListFilters = smallest) -> list[int]:
+        """The holders of each matching category's smallest record, sorted."""
+        async with factory() as uow:
+            page = await uow.records.list_record_categories(filters=filters, page_size=20)
+        return sorted(build_id for (record,) in page.items for build_id in record.holder_build_ids)
+
+    # The funnel door also holds its plain category, since it meets each subset of its restrictions.
+    assert await holders() == sorted([ids["full"], ids["funnel"], ids["funnel"], ids["trapdoor"]])
+    assert await holders(replace(smallest, any_pattern_slugs=(full.slug,))) == sorted([ids["full"], ids["trapdoor"]])
+    assert (
+        await holders(replace(smallest, any_pattern_slugs=(full.slug, funnel.slug, "no-such-pattern")))
+        == await holders()
+    )
+    assert await holders(replace(smallest, any_pattern_slugs=("no-such-pattern",))) == []
+    assert await holders(replace(smallest, unrestricted=True)) == sorted([ids["full"], ids["funnel"], ids["trapdoor"]])
+    assert await holders(replace(smallest, tag_slugs=(silent.slug,))) == [ids["full"]]
+    assert await holders(replace(smallest, creator_name_ids=(bob.id,))) == sorted(
+        [ids["funnel"], ids["funnel"], ids["trapdoor"]]
+    )
+    assert await holders(replace(smallest, creator_name_ids=(alice.id, bob.id))) == []
+
+    async with factory() as uow:
+        choices = await uow.records.record_category_choices(filters=replace(smallest, door_orientations=("Trapdoor",)))
+        assert choices.door_orientations == {"Door": 3, "Trapdoor": 1}
+        assert choices.creators == (CreatorCount(bob.id, "Bob", 1),)
+        bobs = await uow.records.record_category_choices(filters=replace(smallest, creator_name_ids=(bob.id,)))
+        assert bobs.creators == (CreatorCount(bob.id, "Bob", 3), CreatorCount(alice.id, "Alice", 1))
+        assert silent.slug not in {tag.slug for tag in choices.tags}
+        everything = {tag.slug: tag for tag in (await uow.records.record_category_choices(filters=smallest)).tags}
+        assert everything[silent.slug] == TagCount(silent.slug, "Silent", 1, TagSemanticKind.SHOWCASE, None)
+        assert everything[no_slime.slug] == TagCount(
+            no_slime.slug, "Slimeless", 1, TagSemanticKind.RESTRICTION, "component"
+        )
+        # Pattern counts ignore the any-pattern filter, so the other patterns stay on offer.
+        one = await uow.records.record_category_choices(filters=replace(smallest, any_pattern_slugs=(full.slug,)))
+        counts = {tag.slug: tag.categories for tag in one.tags}
+        assert (counts[full.slug], counts[funnel.slug]) == (2, 2)
+        assert silent.slug in counts
+        assert no_slime.slug not in counts
 
 
 async def test_reclassifying_a_holder_keeps_the_java_record_id(

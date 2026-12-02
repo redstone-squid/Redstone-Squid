@@ -18663,6 +18663,60 @@
             "allowReserved": false
           },
           {
+            "name": "any_pattern_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "unrestricted",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_name_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "version",
             "in": "query",
             "schema": {
@@ -18979,7 +19033,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nEvery tag_id and tag_slug must be one of the record's types or restrictions; with exact_tags,\nthe record must also have no others. Door opening bounds, shape and orientation keep only\ndoor records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
+        "description": "List current record results with their visible holders.\n\nEvery tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase\ntag on a current holder's build; with exact_tags, the record must also have no other pattern or\nrestriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted\nthose without restrictions, and creator_name_id those whose current holders credit every name.\nDoor opening bounds, shape and orientation keep only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -19304,6 +19358,60 @@
             "allowReserved": false
           },
           {
+            "name": "any_pattern_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "unrestricted",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_name_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "version",
             "in": "query",
             "schema": {
@@ -19505,7 +19613,7 @@
           "records"
         ],
         "summary": "ListRecordCategories",
-        "description": "List record categories with their current records in one release or across all releases, one per criterion.\n\nFilters work as on the record list. `choices.kinds` ignores the build kind and door opening\nfilters, `choices.criteria` the criterion filter, and `choices.door_sizes` the door opening\nfilter, so a client can offer the alternatives.",
+        "description": "List record categories with their current records in one release or across all releases, one per criterion.\n\nFilters work as on the record list. `choices.kinds` ignores the build kind and door opening\nfilters, and every other count ignores its own filter, so a client can offer the alternatives.\nTag counts keep the tag filters, which stack, but pattern counts ignore any_pattern_slug.",
         "operationId": "records_categories",
         "parameters": [
           {
@@ -19772,6 +19880,60 @@
             "schema": {
               "type": "boolean",
               "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "any_pattern_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "unrestricted",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_name_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "required": false,
             "deprecated": false,
@@ -20218,6 +20380,60 @@
             "schema": {
               "type": "boolean",
               "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "any_pattern_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "unrestricted",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_name_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "required": false,
             "deprecated": false,
@@ -20673,6 +20889,60 @@
             "schema": {
               "type": "boolean",
               "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "any_pattern_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "unrestricted",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_name_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "required": false,
             "deprecated": false,
@@ -40787,6 +41057,26 @@
         ],
         "title": "CreatorCollaborator"
       },
+      "CreatorCount": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "id",
+          "name"
+        ],
+        "title": "CreatorCount"
+      },
       "CreatorRecord": {
         "properties": {
           "id": {
@@ -50422,16 +50712,30 @@
             },
             "type": "array"
           },
+          "door_orientations": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
           "tags": {
             "items": {
               "$ref": "#/components/schemas/TagCount"
+            },
+            "type": "array"
+          },
+          "creators": {
+            "items": {
+              "$ref": "#/components/schemas/CreatorCount"
             },
             "type": "array"
           }
         },
         "type": "object",
         "required": [
+          "creators",
           "criteria",
+          "door_orientations",
           "door_sizes",
           "kinds",
           "tags"
@@ -55171,12 +55475,30 @@
           },
           "categories": {
             "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TagSemanticKind"
+          },
+          "restriction_type": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "wiring-placement",
+              "animated",
+              "component",
+              "miscellaneous",
+              null
+            ]
           }
         },
         "type": "object",
         "required": [
           "categories",
           "name",
+          "restriction_type",
+          "role",
           "slug"
         ],
         "title": "TagCount"

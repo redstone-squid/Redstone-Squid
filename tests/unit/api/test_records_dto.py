@@ -41,6 +41,7 @@ from squid.core.records.application.doors.range_publication import RangePublicat
 from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication, RangeRegistration
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
+    CreatorCount,
     DoorSizeCount,
     PublicRecordDetail,
     PublicRecordSummary,
@@ -64,6 +65,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRegionAnalysis
+from squid.core.tags.domain import TagSemanticKind
 from tests.support.catalogue import catalogue_name
 from tests.unit.api.fakes import build_services
 
@@ -113,7 +115,9 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         kinds={BuildKind.DOOR: 3},
         criteria={RecordCriterion.FASTEST: 3},
         door_sizes=(DoorSizeCount(2, 3, 1, 3),),
-        tags=(TagCount("glass", "Glass", 2),),
+        door_orientations={"Door": 3},
+        tags=(TagCount("glass", "Glass", 2, TagSemanticKind.RESTRICTION, "component"),),
+        creators=(CreatorCount(7, "Alice", 3),),
     )
     records = create_autospec(PublicRecordQueryService, instance=True)
     records.list_categories.return_value = (
@@ -134,6 +138,9 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
                 "door_width_min": 2,
                 "door_height_max": 3,
                 "door_shape": "tall",
+                "any_pattern_slug": ["full", "funnel"],
+                "unrestricted": "true",
+                "creator_name_id": 7,
                 "sort": "recently_changed",
                 "offset": 1,
             },
@@ -150,14 +157,21 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         "kinds": {"door": 3},
         "criteria": {"fastest": 3},
         "door_sizes": [{"width": 2, "height": 3, "depth": 1, "categories": 3}],
-        "tags": [{"slug": "glass", "name": "Glass", "categories": 2}],
+        "door_orientations": {"Door": 3},
+        "tags": [
+            {"slug": "glass", "name": "Glass", "categories": 2, "role": "restriction", "restriction_type": "component"}
+        ],
+        "creators": [{"id": 7, "name": "Alice", "categories": 3}],
     }
     kwargs = records.list_categories.call_args.kwargs
     assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME
     assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
     assert kwargs["selector"] == PageSelector(offset=1)
     assert kwargs["filters"] == RecordListFilters(
-        door_opening=DoorOpeningFilter(min_width=2, max_height=3, shape=OpeningShape.TALL)
+        door_opening=DoorOpeningFilter(min_width=2, max_height=3, shape=OpeningShape.TALL),
+        any_pattern_slugs=("full", "funnel"),
+        unrestricted=True,
+        creator_name_ids=(7,),
     )
     assert rejected.status_code == 400
 
