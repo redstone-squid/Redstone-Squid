@@ -19,7 +19,7 @@ from squid_ui.native import NativeTraits, NativeValue
 from squid_ui.overflow import FIRST_PAGE, RoutedPage
 from squid_ui.pages import InitialPage, PagePosition
 from squid_ui.planning.action_projection import prepare_action_allocation
-from squid_ui.planning.composition import OccurrenceId, SemanticOccurrence
+from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
 from squid_ui.planning.identity import requires_live_preparation, stable_fingerprint
 from squid_ui.planning.interaction_semantics import ItemSummary
 from squid_ui.planning.offers import region_cursor_key
@@ -342,7 +342,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             ),
         )
         updates.append(RegionLayoutUpdate(layout))
-        if not request.partial_layout:
+        if request.certificate_scope is CertificateScope.FAMILY:
             updates.append(RetainedCompositionUpdate(self))
 
         return replace(

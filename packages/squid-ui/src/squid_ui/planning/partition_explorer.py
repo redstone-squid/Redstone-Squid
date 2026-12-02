@@ -18,6 +18,7 @@ from squid_ui.planning.composition import (
     CandidateComposition,
     CandidateViolation,
     CapacityExceeded,
+    CertificateScope,
     LocalCapacityExceeded,
     OccurrenceId,
     Placement,
@@ -148,7 +149,7 @@ class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
     def oversized_page(self, task: PartitionTask[RenderTargetT, ContextT, PayloadT]) -> OversizedPage | None:
         """Find the first page whose next refinement must insert a cut."""
         # A local certificate can skip offscreen pages, including nested regions.
-        if self.context.local_view:
+        if self.context.certificate_scope is CertificateScope.VIEW:
             return None
         for index, (node, ends) in enumerate(zip(task.regions, task.cuts, strict=True)):
             contract = node.candidate.offer.region

@@ -17,6 +17,7 @@ from squid_ui.planning.cache import PlanCache
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateViolation,
+    CertificateScope,
     OccurrenceId,
     PlanningContext,
     SemanticOccurrence,
@@ -40,7 +41,6 @@ from squid_ui.planning.identity import has_contextual, requires_live_preparation
 from squid_ui.planning.pagination.navigation import PlannedNav
 from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions, PlanRequest
 from squid_ui.planning.result import (
-    CertificateScope,
     PlanEvent,
     PlanMetrics,
     PlanReport,
@@ -94,10 +94,11 @@ class ResolvedComposition:
 def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     resolved: ResolvedComposition,
+    work: WorkBudget,
 ) -> PlanningContext:
     effective = request.target.reserve(request.reservation)
     return PlanningContext(
-        WorkBudget(resolved.work_limit),
+        work,
         request.localization,
         request.strict,
         request.palette,
@@ -111,7 +112,7 @@ def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
         extensions=request.target.extensions,
         limits=effective.limits,
         inspect_layout=request.inspect_layout,
-        local_view=request.partial_layout,
+        certificate_scope=request.certificate_scope,
         positions=request.positions or {},
         preserve_content=request.preserve_content,
     )
@@ -124,40 +125,68 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
     selections: Mapping[OccurrenceId, str],
     options: CompositionOptions | None = None,
     cache: PlanCache | None = None,
-    *,
-    work: WorkBudget | None = None,
-    contextual_resolved: bool = False,
 ) -> PlanResult[BodyT]:
     resolved = ResolvedComposition.for_options(request, options)
-    if not contextual_resolved and has_contextual(rendered):
+    if has_contextual(rendered):
         source = as_document(rendered)
         resolver = ContextualResolution[RenderTargetT, BodyT](
             source, work_limit=resolved.work_limit, localization=request.localization
         )
         current_options = options or CompositionOptions(automatic=True, work_limit=resolved.work_limit)
+        resolved = ResolvedComposition.for_options(request, current_options)
 
         def attempt(
-            document: Document[RenderTargetT], pages: Mapping[OccurrenceId, int], budget: WorkBudget, partial: bool
+            document: Document[RenderTargetT],
+            pages: Mapping[OccurrenceId, int],
+            budget: WorkBudget,
+            scope: CertificateScope,
         ) -> PlanResult[BodyT]:
-            return _plan(
+            return _plan_once(
                 document,
-                replace(request, inspect_layout=True, partial_layout=partial),
+                replace(request, inspect_layout=True, certificate_scope=scope),
                 rules,
                 selections,
                 replace(current_options, pages=pages, excluded=(*current_options.excluded, *resolver.excluded)),
                 None,
+                resolved=resolved,
                 work=budget,
-                contextual_resolved=True,
             )
 
         def replan(pages: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
             return _plan(source, request, rules, selections, replace(current_options, pages=pages), None)
 
-        return resolver.solve(attempt, pages=current_options.pages, replan=replan)
+        return resolver.solve(attempt, pages=current_options.pages, replan=replan, scope=request.certificate_scope)
+    work = WorkBudget(resolved.work_limit)
+    try:
+        return _plan_once(rendered, request, rules, selections, options, cache, resolved=resolved, work=work)
+    except CompositionInfeasibleError as error:
+        if request.certificate_scope is CertificateScope.VIEW or error.diagnostics.unavoidable_overflow:
+            raise
+        return _plan_once(
+            rendered,
+            replace(request, certificate_scope=CertificateScope.VIEW, inspect_layout=True),
+            rules,
+            selections,
+            options,
+            None,
+            resolved=resolved,
+            work=work,
+        )
+
+
+def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
+    rendered: DocumentLike[RenderTargetT],
+    request: PlanRequest[BodyT, RenderTargetT, AdapterT],
+    rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
+    selections: Mapping[OccurrenceId, str],
+    options: CompositionOptions | None,
+    cache: PlanCache | None,
+    *,
+    resolved: ResolvedComposition,
+    work: WorkBudget,
+) -> PlanResult[BodyT]:
     automatic = resolved.automatic
-    context = _context(request, resolved)
-    if work is not None:
-        context = replace(context, work=work)
+    context = _context(request, resolved, work)
     if options is not None:
         context = replace(context, page_overrides=options.pages)
     document = as_document(rendered)
@@ -218,7 +247,7 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
                 form_bindings=MappingProxyType(dict(output.form_bindings)),
                 form_plans=MappingProxyType(dict(output.form_plans)),
                 resources=MappingProxyType(dict(output.resources)),
-                certificate=CertificateScope.VIEW if request.partial_layout else CertificateScope.FAMILY,
+                certificate=request.certificate_scope,
             )
 
         try:
@@ -233,18 +262,6 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
                 partition_hint=partition_hint,
                 excluded=options.excluded,
             )
-        except CompositionInfeasibleError as error:
-            if contextual_resolved or request.partial_layout or error.diagnostics.unavoidable_overflow:
-                raise
-            return _plan(
-                rendered,
-                replace(request, partial_layout=True, inspect_layout=True),
-                rules,
-                selections,
-                options,
-                None,
-                work=context.work,
-            )
         except CompositionSearchExhaustedError as error:
             _logger.debug("Composition search exhausted without a certified layout: %s", error.diagnostics)
             raise
@@ -252,7 +269,7 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
             _logger.debug(
                 "Composition search returned a certified layout with unproven optimality: %s", result.diagnostics
             )
-        if request.partial_layout:
+        if request.certificate_scope is CertificateScope.VIEW:
             options = replace(options, pages=dict(result.allocation.pages[0].coordinates))
             result = replace(result, diagnostics=replace(result.diagnostics, optimal=False))
         page = result.allocation.select(options.pages)
@@ -273,12 +290,12 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
                 cache_key, {key: region.cuts for key, region in result.allocation.regions.items()}
             )
         presented = RetainedComposition.prepare(document, request, options, planned).present(options=options)
-        if request.partial_layout:
+        if request.certificate_scope is CertificateScope.VIEW:
 
             def replan_view(pages: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
                 return _plan(
                     rendered,
-                    replace(request, partial_layout=False),
+                    replace(request, certificate_scope=CertificateScope.FAMILY),
                     rules,
                     selections,
                     replace(options, pages=pages),

@@ -130,7 +130,7 @@ class TestRegionPagination:
             chars=50,
         )
 
-        with pytest.raises(sl.errors.UnsolvableLayoutError, match="no declared composition search is feasible"):
+        with pytest.raises(sl.errors.UnsolvableLayoutError, match="no declared composition is feasible"):
             sl.planning.plan(document, target=DISCORD_V2_DPY27)
 
     def test_an_oversized_text_child_splits_losslessly(self) -> None:

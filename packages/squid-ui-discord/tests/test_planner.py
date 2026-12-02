@@ -324,7 +324,7 @@ def test_native_nested_component_cost_can_make_a_document_unsolvable() -> None:
         fallback=Text("fallback"),
     )
 
-    with pytest.raises(UnsolvableLayoutError, match="no declared composition search"):
+    with pytest.raises(UnsolvableLayoutError, match="no declared composition"):
         plan((native, Text("outside", overflow=Never())), target=DISCORD_V2_DPY27)
 
 

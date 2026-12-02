@@ -16,7 +16,7 @@ from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.handlers import bind_handlers
 from squid_ui.planning.allocation import AllocationSelection
 from squid_ui.planning.allocation_policy import SearchDiagnostics
-from squid_ui.planning.composition import OccurrenceId
+from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.presentation_state import SessionUpdate
 from squid_ui.scene.model import Body, Scene
@@ -24,11 +24,6 @@ from squid_ui.scene.model import Body, Scene
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
     from squid_ui.planning.request import PlanRequest
-
-
-class CertificateScope(StrEnum):
-    VIEW = "view"
-    FAMILY = "family"
 
 
 class PlanSeverity(StrEnum):

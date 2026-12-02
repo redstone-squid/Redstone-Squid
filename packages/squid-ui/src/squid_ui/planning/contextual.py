@@ -20,11 +20,11 @@ from squid_ui.layout import (
     Locations,
     RegionRef,
 )
-from squid_ui.planning.composition import OccurrenceId, WorkBudget
+from squid_ui.planning.composition import CertificateScope, OccurrenceId, WorkBudget
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.layout_snapshot import SemanticCapture, _ScopeReader
-from squid_ui.planning.result import CertificateScope, PlanEvent, PlanResult
+from squid_ui.planning.result import PlanEvent, PlanResult
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.presentation_state import RetainedCompositionUpdate
 from squid_ui.selectors import Match
@@ -85,7 +85,6 @@ class ContextualResolution[R, BodyT: scene.Body]:
         self.working: dict[str, tuple[LayoutNode[R, Any], ...]] = {}
         self.assets = document.assets
         self.generated_assets: dict[str, tuple[Any, ...]] = {}
-        self.partial = False
         self.view_dependent = False
         self.excluded: list[tuple[tuple[OccurrenceId, str], ...]] = []
         self.last_choices: tuple[tuple[OccurrenceId, str], ...] = ()
@@ -176,18 +175,23 @@ class ContextualResolution[R, BodyT: scene.Body]:
 
     def solve(
         self,
-        plan: Callable[[Document[R], Mapping[OccurrenceId, int], WorkBudget, bool], PlanResult[BodyT]],
+        plan: Callable[[Document[R], Mapping[OccurrenceId, int], WorkBudget, CertificateScope], PlanResult[BodyT]],
         *,
         pages: Mapping[OccurrenceId, int],
         replan: Callable[[Mapping[OccurrenceId, int]], PlanResult[BodyT]],
+        scope: CertificateScope,
     ) -> PlanResult[BodyT]:
+        self.certificate_scope = scope
         initial = dict(self.working)
         while True:
             try:
                 return self._solve(plan, pages=pages, replan=replan)
             except ContextResolutionError as error:
-                if not self.partial and error.reason in ("oscillates", "did not converge"):
-                    self.partial = True
+                if self.certificate_scope is CertificateScope.FAMILY and error.reason in (
+                    "oscillates",
+                    "did not converge",
+                ):
+                    self.certificate_scope = CertificateScope.VIEW
                     continue
                 if not self.last_choices or self.last_choices in self.excluded:
                     raise
@@ -195,7 +199,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 self.excluded.append(self.last_choices)
                 self.working = dict(initial)
                 self.generated_assets.clear()
-                self.partial = False
+                self.certificate_scope = scope
                 self.view_dependent = False
             except CompositionInfeasibleError as error:
                 if not self.rejected:
@@ -205,7 +209,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
 
     def _solve(
         self,
-        plan: Callable[[Document[R], Mapping[OccurrenceId, int], WorkBudget, bool], PlanResult[BodyT]],
+        plan: Callable[[Document[R], Mapping[OccurrenceId, int], WorkBudget, CertificateScope], PlanResult[BodyT]],
         *,
         pages: Mapping[OccurrenceId, int],
         replan: Callable[[Mapping[OccurrenceId, int]], PlanResult[BodyT]],
@@ -218,14 +222,14 @@ class ContextualResolution[R, BodyT: scene.Body]:
             query_document = self._document(logical=True)
             try:
                 with self.work.allowance(max(1, self.work.limit // 4)):
-                    result = plan(self._document(), pages, self.work, self.partial)
+                    result = plan(self._document(), pages, self.work, self.certificate_scope)
             except CompositionInfeasibleError:
-                if self.partial:
+                if self.certificate_scope is CertificateScope.VIEW:
                     raise
                 # A closed-family failure does not disprove the demanded view.
-                self.partial = True
+                self.certificate_scope = CertificateScope.VIEW
                 with self.work.allowance(max(1, self.work.limit // 4)):
-                    result = plan(self._document(), pages, self.work, self.partial)
+                    result = plan(self._document(), pages, self.work, self.certificate_scope)
             self.last_choices = result._choices
             layout = result.layout
             if layout is None:
@@ -242,7 +246,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                     self.work.consume,
                     owner=block._scope,
                     containing=containing,
-                    partial=self.partial,
+                    partial=self.certificate_scope is CertificateScope.VIEW,
                     authored=self.authored,
                 )
                 ctx._locate = _AuthoredLocations(self.authored_capture, ctx._locate, block._scope, block.key)
@@ -268,12 +272,12 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 if after != before:
                     changed = True
             signature = stable_fingerprint(
-                (self.working, self.partial, observations, result.report.regions),
+                (self.working, self.certificate_scope, observations, result.report.regions),
                 consume=self.work.consume,
             )
             if not changed:
-                if unresolved_offscreen and not self.partial:
-                    self.partial = True
+                if unresolved_offscreen and self.certificate_scope is CertificateScope.FAMILY:
+                    self.certificate_scope = CertificateScope.VIEW
                     seen.clear()
                     continue
                 if pending:
@@ -284,7 +288,9 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 # Re-running search here could choose different cuts under the
                 # remaining budget and invalidate those captured handler values.
                 assert result.layout is not None
-                final_layout = result.layout._evaluating(None, partial=self.partial, authored=self.authored)
+                final_layout = result.layout._evaluating(
+                    None, partial=self.certificate_scope is CertificateScope.VIEW, authored=self.authored
+                )
                 final_layout._locate = _AuthoredLocations(self.authored_capture, final_layout._locate)
                 return replace(
                     result,
@@ -301,7 +307,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                         ),
                     ),
                     certificate=CertificateScope.VIEW
-                    if self.partial or self.view_dependent
+                    if self.certificate_scope is CertificateScope.VIEW or self.view_dependent
                     else CertificateScope.FAMILY,
                     allocation=None,
                     page_selector=replan,

@@ -19,7 +19,7 @@ from squid_ui.pages import PagePosition, PagePositionPolicy, resolve_page_positi
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.allocation_policy import AllocationGoal, RegionPolicy, SearchCompletion, SearchDiagnostics
 from squid_ui.planning.cache import PlanCache
-from squid_ui.planning.composition import AtomicContract, OccurrenceId
+from squid_ui.planning.composition import AtomicContract, CertificateScope, OccurrenceId
 from squid_ui.planning.composition_planner import AutomaticComposition, CompositionRejectedError, FixedComposition
 from squid_ui.planning.composition_search import (
     CompositionInfeasibleError,
@@ -31,7 +31,6 @@ from squid_ui.planning.planner import plan
 from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.result import (
-    CertificateScope,
     PlanEvent,
     PlanMetrics,
     PlanReport,

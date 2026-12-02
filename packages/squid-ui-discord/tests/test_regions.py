@@ -388,5 +388,5 @@ def test_joint_envelopes_respect_text_and_component_limits_together() -> None:
 def test_document_attachments_are_reserved_before_region_allocation() -> None:
     assets = tuple(sl.file(bytes([index]), filename=f"{index}.txt") for index in range(11))
     document = sl.Document((region("items", 3),), assets=assets)
-    with pytest.raises(UnsolvableLayoutError, match="no declared composition search"):
+    with pytest.raises(UnsolvableLayoutError, match="no declared composition"):
         plan(document, target=DISCORD_V2_DPY27, nav=default_nav)

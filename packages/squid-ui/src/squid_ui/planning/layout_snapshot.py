@@ -25,7 +25,13 @@ from squid_ui.layout import (
 )
 from squid_ui.pages import PagePosition
 from squid_ui.planning.allocation import PageFamily
-from squid_ui.planning.composition import CandidateComposition, OccurrenceId, Placement, PlanningContext
+from squid_ui.planning.composition import (
+    CandidateComposition,
+    CertificateScope,
+    OccurrenceId,
+    Placement,
+    PlanningContext,
+)
 from squid_ui.planning.pagination.navigation import materialized_navigation
 from squid_ui.planning.semantic_index import SemanticGraph, semantic_graph
 from squid_ui.selectors import Match, Query, Selector, TreeIndex, query, select
@@ -157,7 +163,9 @@ class _FamilyScope:
     def __call__[T](self, selector: Selector[T]) -> Query[T]:
         scope: DocumentScope = getattr(
             self.layout.snapshot.context(
-                self.coordinates, complete=not self.layout.context.local_view, consume=self.layout.context.work.consume
+                self.coordinates,
+                complete=self.layout.context.certificate_scope is CertificateScope.FAMILY,
+                consume=self.layout.context.work.consume,
             ),
             self.name,
         )
@@ -171,7 +179,9 @@ class _FamilyLocations:
 
     def __call__[T](self, target: ElementRef[T] | Match[T], within: RegionRef | None) -> Locations:
         return self.layout.snapshot.context(
-            self.coordinates, complete=not self.layout.context.local_view, consume=self.layout.context.work.consume
+            self.coordinates,
+            complete=self.layout.context.certificate_scope is CertificateScope.FAMILY,
+            consume=self.layout.context.work.consume,
         ).locate(target, within=within)
 
 
@@ -258,7 +268,7 @@ class FamilyLayout:
             authored=DocumentScope(_FamilyScope(self, coordinates, "authored")),
             placed=DocumentScope(_FamilyScope(self, coordinates, "placed")),
             visible=DocumentScope(_FamilyScope(self, coordinates, "visible")),
-            regions=self.regions(coordinates, complete=not self.context.local_view),
+            regions=self.regions(coordinates, complete=self.context.certificate_scope is CertificateScope.FAMILY),
             locate=_FamilyLocations(self, coordinates),
             capabilities=self.context.capabilities,
             localization=self.context.localization,
@@ -301,7 +311,7 @@ class LayoutSnapshot:
         ] = {}
         current_invocations: dict[str, tuple[OccurrenceId | None, bool]] = {}
         base_invocations: dict[str, tuple[OccurrenceId | None, bool]] = {}
-        if not context.local_view:
+        if context.certificate_scope is CertificateScope.FAMILY:
             pending_scopes: list[tuple[CandidateComposition[R, C, P], OccurrenceId | None]] = [(family.root, None)]
             while pending_scopes:
                 part, containing = pending_scopes.pop()

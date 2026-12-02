@@ -21,6 +21,7 @@ from squid_ui.planning.composition import (
     CandidateComposition,
     CandidateViolation,
     CapacityExceeded,
+    CertificateScope,
     ConstraintViolation,
     Evaluation,
     OccurrenceId,
@@ -193,7 +194,7 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
         page_violations: dict[tuple[OccurrenceId, int], int] = {}
         pages: list[CertifiedPage[OutputT]] = []
         selected: dict[OccurrenceId, int] | None = None
-        if self.context.local_view:
+        if self.context.certificate_scope is CertificateScope.VIEW:
             resolutions = (
                 RevealResolver(family.root.offer.occurrence.graph, self.context.work.consume).resolve(
                     tuple(self.context.presentation.pending_reveals.values()),
@@ -270,7 +271,9 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
             if snapshot is not None:
                 built = replace(
                     built,
-                    layout=snapshot.context(dict(coordinates), complete=not self.context.local_view),
+                    layout=snapshot.context(
+                        dict(coordinates), complete=self.context.certificate_scope is CertificateScope.FAMILY
+                    ),
                     choices=snapshot.choices,
                 )
             self.context.work.consume()

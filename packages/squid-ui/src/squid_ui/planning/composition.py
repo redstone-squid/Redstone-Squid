@@ -1,7 +1,7 @@
 """Typed candidate composition shared by target realization rules.
 
 This boundary evaluates an explicitly selected composition. Choosing offers and
-certifying all reachable page combinations belongs to the joint solver.
+certifying all reachable page combinations belongs to composition search.
 """
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -42,6 +42,13 @@ class OccurrenceId:
     """One placement, distinct from semantic identity and representation choice."""
 
     path: tuple[str, ...]
+
+
+class CertificateScope(StrEnum):
+    """Check the selected view or every reachable combination of region pages."""
+
+    VIEW = "view"
+    FAMILY = "family"
 
 
 class Placement(StrEnum):
@@ -397,7 +404,7 @@ class PlanningContext:
     extensions: Mapping[str, ExtensionAdapter[Any, Any]] = field(default_factory=dict)
     limits: TargetLimits | None = None
     inspect_layout: bool = False
-    local_view: bool = False
+    certificate_scope: CertificateScope = CertificateScope.FAMILY
     page_overrides: Mapping[OccurrenceId, int] = field(default_factory=dict)
     positions: Mapping[str, PagePosition] = field(default_factory=dict)
     preserve_content: bool = False
@@ -568,7 +575,7 @@ def select_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prep
     """Compose explicit choices without running a fit search or deciding page allocations.
 
     An occurrence with one offer needs no selection entry. Every choice among
-    multiple offers must be explicit until the joint solver takes over selection.
+    multiple offers must be explicit when composition search is disabled.
     """
     context = replace(context, palette=occurrence.palette) if occurrence.palette is not None else context
     offers = rules.offers(occurrence, context)

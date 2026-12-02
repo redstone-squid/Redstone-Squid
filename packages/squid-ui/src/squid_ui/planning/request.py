@@ -11,7 +11,7 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
 from squid_ui.planning.allocation_policy import RegionPolicy
-from squid_ui.planning.composition import OccurrenceId
+from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.identity import FingerprintCache
 from squid_ui.planning.pagination.navigation import PlannedNav
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
@@ -132,7 +132,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     composition: CompositionOptions | CompositionPlanner[RenderTargetT, BodyT] | None = None
     search_budget: int = DEFAULT_SEARCH_BUDGET
     inspect_layout: bool = False
-    partial_layout: bool = False
+    certificate_scope: CertificateScope = CertificateScope.FAMILY
     fingerprints: FingerprintCache | None = field(default=None, compare=False, repr=False)
     presentation: PresentationState = field(init=False, compare=False, repr=False)
     """`session`, or the empty state standing in for it -- resolved once, so that a request
@@ -159,7 +159,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
             self.composition is None,
             self.search_budget,
             self.inspect_layout,
-            self.partial_layout,
+            self.certificate_scope,
         )
 
     def exact_key(self) -> tuple[object, ...]:

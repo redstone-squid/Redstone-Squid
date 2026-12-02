@@ -60,7 +60,7 @@ class CompositionInfeasibleError(UnsolvableLayoutError):
                 for limit in diagnostics.unavoidable_overflow
             ]
         super().__init__(
-            "no declared composition search is feasible",
+            "no declared composition is feasible",
             context=context or None,
         )
 

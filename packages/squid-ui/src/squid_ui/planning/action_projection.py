@@ -22,12 +22,12 @@ from squid_ui.interactions.handlers import _HandlerBinder, _ScopedHandler
 from squid_ui.native import NativeTraits
 from squid_ui.overflow import FIRST_PAGE
 from squid_ui.planning.allocation import AllocationSelection, AllocationSnapshot, RegionPages
-from squid_ui.planning.composition import OccurrenceId, SemanticOccurrence
+from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
 from squid_ui.planning.identity_cache import CacheStats, IdentityCache
 from squid_ui.planning.interaction_handlers import RouteSelection
 from squid_ui.planning.offers.navigation import control_key, grouped_control_key
 from squid_ui.planning.resources import ResourceCost
-from squid_ui.planning.result import CertificateScope, PlanMetrics, PlanReport, PlanResult
+from squid_ui.planning.result import PlanMetrics, PlanReport, PlanResult
 from squid_ui.planning.semantic_index import SemanticGraph
 
 if TYPE_CHECKING:
