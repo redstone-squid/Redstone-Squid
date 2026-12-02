@@ -11,6 +11,18 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 61. **Link tag hits.** P2 and the command palette link a tag hit to `/tags/{slug}`, but `MetadataSearchEntry` has no slug: the tag projection stores `tag_id` and `query_name`, not `TagDefinition.slug`. Store the slug in the projection and return it on tag entries. Until then, the palette shows only builds and records. Creator hits can already link by title to `/creators/{name}`. Version hits have no page, so the palette leaves them out.
 62. **Type record hits' criterion.** `RecordSearchEntry.criterion` and `version_scope` are plain strings, unlike the `RecordCriterion` and `VersionScope` enums on other record responses. The command palette's record rows need the criterion to show the headline measurement. Return the enums.
 
+### Records filters
+
+P7's filters ask one question per control: opening, door type, pattern, restrictions, creator, tags, build size and speed. These items apply to `GET /v1/records/categories` and `/series`, and each new count in `choices` ignores its own filter, as `kinds` and `door_sizes` do.
+
+88. **Tag roles in choices.** P7 shows patterns, restrictions and other tags as separate controls, but `TagCount` carries only slug, name and count. Add the tag's role (`pattern`, `restriction` or `showcase`) and, for restrictions, its group (`wiring-placement`, `animated`, `component`, `miscellaneous`).
+89. **Match any pattern.** Tag filters stack, so choosing two patterns keeps only categories with both. Patterns need a match-any mode, the more common choice, beside match-all.
+90. **Unrestricted only.** `exact_tags` constrains patterns and restrictions together, so P7 can't ask for categories with no restrictions and any pattern. Take restriction and pattern filters separately, each with its own exact mode, or a `restriction=none` flag.
+91. **Showcase tags.** `tag_slug` matches only a record's patterns and restrictions. Showcase tags live on builds, so match them against the current holder's build, and count them in `choices.tags`.
+92. **Filter by creator.** Take `creator_name_id`, as `/v1/builds` does, matching categories whose current holder's build credits that creator, and count the listing's creators in `choices` for P7's picker.
+93. **Door type counts.** `door_orientation` filters categories but `choices` doesn't count orientations, so P7 can't hide types with no records.
+94. **Build size and speed.** Ranges on the current holder build's width, height, depth and volume, and on its timings: opening and closing for doors and entrances, extension and retraction for extenders. P7 shows these controls without wiring them until the API takes them.
+
 ### Submissions and review
 
 78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
