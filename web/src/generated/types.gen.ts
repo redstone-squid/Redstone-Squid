@@ -4358,6 +4358,15 @@ export type SectionProgressResponse = {
 };
 
 /**
+ * SeriesFrontierPoint
+ */
+export type SeriesFrontierPoint = {
+    volume: number | null;
+    timings: Array<number | null>;
+    holders: Array<PublicBuildMention>;
+};
+
+/**
  * SeriesRecord
  */
 export type SeriesRecord = {
@@ -4371,6 +4380,7 @@ export type SeriesRecord = {
     holder_since: string | null;
     door_opening: DoorOpeningSize | null;
     length: number | null;
+    frontier?: Array<SeriesFrontierPoint>;
 };
 
 /**

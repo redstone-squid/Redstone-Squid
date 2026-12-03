@@ -21,6 +21,7 @@ from sqlalchemy import (
     exists,
     false,
     func,
+    inspect,
     literal,
     not_,
     or_,
@@ -1182,8 +1183,11 @@ class PostgresRecordRepository:
     async def _grouped_results(
         self, openings: Mapping[ScopedCategory, DoorOpeningSize | None], filters: RecordListFilters
     ) -> dict[ScopedCategory, list[GroupedRecordResult]]:
-        """Load the current results in `openings`' categories that match `filters`, in criterion order."""
-        listing = self._published_statement(include_evidence=False).where(
+        """Load the current results in `openings`' categories that match `filters`, in criterion order.
+
+        Frontier records keep their points, which their listings show in place of metrics.
+        """
+        listing = self._published_statement(include_evidence=False, include_frontier=True).where(
             Record.category_key.in_({key for _, key in openings})
         )
         rows = (
@@ -1576,7 +1580,10 @@ class PostgresRecordRepository:
         return {tag_id: found[tag_id] for tag_id in wanted if tag_id in found}
 
     @staticmethod
-    def _published_statement(*, include_evidence: bool) -> Select[RecordResult, RecordDefinition, bool]:
+    def _published_statement(
+        *, include_evidence: bool, include_frontier: bool = False
+    ) -> Select[RecordResult, RecordDefinition, bool]:
+        """Select published results; without evidence, `include_frontier` still loads frontier points."""
         statement = (
             select(RecordResult, RecordDefinition, _refresh_pending())
             .options(selectinload(RecordDefinition.record).joinedload(Record.version))
@@ -1588,7 +1595,7 @@ class PostgresRecordRepository:
             if include_evidence
             else statement.options(
                 defer(RecordResult.door_evidence),
-                defer(RecordResult.frontier),
+                *(() if include_frontier else (defer(RecordResult.frontier),)),
                 selectinload(RecordDefinition.record).defer(Record.frontier_history),
             )
         )
@@ -1673,7 +1680,10 @@ class PostgresRecordRepository:
             )
             for result, definition, pending in rows
             for publication in (
-                FRONTIER.validate_python(result.frontier) if include_evidence and result.frontier else None,
+                # Series listings load frontier points without the rest of the evidence.
+                FRONTIER.validate_python(result.frontier)
+                if "frontier" not in inspect(result).unloaded and result.frontier
+                else None,
             )
         )
 

@@ -571,10 +571,20 @@ class RecordCategorySummary:
 
 
 @dataclass(frozen=True, slots=True)
+class SeriesFrontierPoint:
+    """One point of a frontier record in a series, with the holders the reader can see."""
+
+    volume: int | None
+    timings: tuple[int | None, ...]
+    holders: tuple[PublicBuildMention, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class SeriesRecord:
     """One size's record in a series.
 
     `door_opening` names a door's size and `length` an extender's; both are null for other kinds.
+    `frontier` lists a frontier record's points, smallest first, and is empty for other criteria.
     """
 
     record_id: int
@@ -585,6 +595,7 @@ class SeriesRecord:
     holder_since: datetime | None
     door_opening: DoorOpeningSize | None
     length: int | None
+    frontier: tuple[SeriesFrontierPoint, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -627,6 +638,14 @@ class RecordSeries:
                     record.holder_since,
                     record.door_opening,
                     identity.length if (identity := CategoryIdentity.from_key(record.category_key)) else None,
+                    tuple(
+                        SeriesFrontierPoint(
+                            point.volume,
+                            point.timings,
+                            tuple(mentions[id] for id in point.holder_ids if id in mentions),
+                        )
+                        for point in (record.frontier.points if record.frontier else ())
+                    ),
                 )
                 for record in records
             ),

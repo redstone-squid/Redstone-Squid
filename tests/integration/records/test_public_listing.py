@@ -526,3 +526,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         assert empty.items == ()
         assert empty.total == first.total
         assert empty.prev is not None
+        frontier = replace(smallest, criteria=(RecordCriterion.FRONTIER,))
+        ((_, (two, three)),) = (await uow.records.list_record_series(filters=frontier, page_size=1)).items
+        # Listings skip the rest of the evidence, but series show each size's frontier.
+        assert [[p.volume for p in f.points] if f else None for f in (two.frontier, three.frontier)] == [[32], [48]]

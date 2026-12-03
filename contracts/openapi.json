@@ -54149,6 +54149,46 @@
         ],
         "title": "SectionProgressResponse"
       },
+      "SeriesFrontierPoint": {
+        "properties": {
+          "volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timings": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildMention"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holders",
+          "timings",
+          "volume"
+        ],
+        "title": "SeriesFrontierPoint"
+      },
       "SeriesRecord": {
         "properties": {
           "record_id": {
@@ -54202,6 +54242,13 @@
                 "type": "null"
               }
             ]
+          },
+          "frontier": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesFrontierPoint"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
