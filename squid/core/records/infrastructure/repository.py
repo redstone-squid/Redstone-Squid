@@ -1,7 +1,7 @@
 """PostgreSQL record publication, queries, and recompute queue."""
 
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from itertools import batched, pairwise
@@ -31,7 +31,7 @@ from sqlalchemy import (
     union,
     update,
 )
-from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, defer, selectinload
 from sqlalchemy.sql.elements import SQLColumnExpression
@@ -162,6 +162,11 @@ RECORD_RECOMPUTE_QUEUE_SPEC = QueueSpec(
     # Retry with backoff rather than abandoning a request: otherwise its published
     # records could stay stale indefinitely. A permanent error keeps retrying too.
 )
+
+
+def _id_in(column: SQLColumnExpression[int], ids: Iterable[int]) -> ColumnElement[bool]:
+    """Bind a catalogue-sized set of IDs as one parameter."""
+    return column == any_(literal(list(ids), type_=ARRAY(BigInteger)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -406,7 +411,7 @@ class PostgresRecordRepository:
         if not record_ids:
             return frozenset()
         rows = await self._session().execute(
-            select(Record.version_id, Record.category_key).where(Record.id.in_(record_ids))
+            select(Record.version_id, Record.category_key).where(_id_in(Record.id, record_ids))
         )
         return frozenset((version_id, key) for version_id, key in rows)
 
@@ -459,7 +464,7 @@ class PostgresRecordRepository:
         existing = await self._results_in(session, batch.kind, batch.affected_categories)
         record_ids = computed.keys() | existing.keys()
         records = (
-            {record.id: record for record in await session.scalars(select(Record).where(Record.id.in_(record_ids)))}
+            {record.id: record for record in await session.scalars(select(Record).where(_id_in(Record.id, record_ids)))}
             if record_ids
             else {}
         )
@@ -475,7 +480,7 @@ class PostgresRecordRepository:
         if revivals:
             rows = await session.execute(
                 select(RecordLedgerEntry.record_id, RecordLedgerEntry.frontier)
-                .where(RecordLedgerEntry.record_id.in_(revivals), RecordLedgerEntry.frontier.is_not(None))
+                .where(_id_in(RecordLedgerEntry.record_id, revivals), RecordLedgerEntry.frontier.is_not(None))
                 .distinct(RecordLedgerEntry.record_id)
                 .order_by(RecordLedgerEntry.record_id, RecordLedgerEntry.id.desc())
             )
@@ -1670,7 +1675,7 @@ class PostgresRecordRepository:
         tied_rows = (
             await session.execute(
                 select(RecordTiedBuild.result_id, RecordTiedBuild.build_id)
-                .where(RecordTiedBuild.result_id.in_(result_ids))
+                .where(_id_in(RecordTiedBuild.result_id, result_ids))
                 .order_by(RecordTiedBuild.result_id, RecordTiedBuild.build_id)
             )
         ).all()
@@ -1682,7 +1687,7 @@ class PostgresRecordRepository:
             (
                 await session.execute(
                     select(RecordHolder.result_id, RecordHolder.metric_snapshot)
-                    .where(RecordHolder.result_id.in_(result_ids))
+                    .where(_id_in(RecordHolder.result_id, result_ids))
                     .distinct(RecordHolder.result_id)
                     .order_by(RecordHolder.result_id, RecordHolder.rank, RecordHolder.build_id)
                 )
@@ -1695,7 +1700,9 @@ class PostgresRecordRepository:
                 await session.execute(
                     select(RecordHolderHistory.record_id, func.min(RecordHolderHistory.held_from))
                     .where(
-                        RecordHolderHistory.record_id.in_([result.record_id for result, _definition, _pending in rows]),
+                        _id_in(
+                            RecordHolderHistory.record_id, [result.record_id for result, _definition, _pending in rows]
+                        ),
                         RecordHolderHistory.held_until.is_(None),
                     )
                     .group_by(RecordHolderHistory.record_id)
@@ -1971,7 +1978,8 @@ class PostgresRecordRepository:
                 Record.build_kind == kind,
                 Record.version_id.is_not_distinct_from(version_id),
                 Record.criterion.in_({write.criterion for write in ordered}),
-                Record.category_key.in_({write.category_key for write in ordered}),
+                Record.category_key
+                == any_(literal(sorted({write.category_key for write in ordered}), type_=ARRAY(String))),
             )
         )
         record_ids = {(row.criterion, row.category_key): row.id for row in categories}
@@ -2237,7 +2245,7 @@ async def _holders_of(session: AsyncSession, result_ids: Sequence[int]) -> dict[
         return {}
     rows = await session.execute(
         select(RecordHolder.result_id, RecordHolder.build_id)
-        .where(RecordHolder.result_id.in_(result_ids))
+        .where(_id_in(RecordHolder.result_id, result_ids))
         .order_by(RecordHolder.result_id, RecordHolder.rank, RecordHolder.build_id)
     )
     holders: dict[int, list[int]] = defaultdict(list)
@@ -2278,7 +2286,7 @@ async def _holder_snapshots_of(
         return {}
     rows = await session.execute(
         select(RecordHolder.result_id, RecordHolder.build_id, RecordHolder.metric_snapshot)
-        .where(RecordHolder.result_id.in_(result_ids))
+        .where(_id_in(RecordHolder.result_id, result_ids))
         .order_by(RecordHolder.result_id, RecordHolder.rank, RecordHolder.build_id)
     )
     holders: dict[int, dict[int, dict[str, object]]] = defaultdict(dict)

@@ -8,7 +8,7 @@ from typing import cast
 
 import anyio
 import pytest
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
@@ -32,13 +32,14 @@ from squid.core.records.domain import (
     RecordResolution,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.models import RecordTagRole
+from squid.core.records.domain.models import RecomputeTarget, RecordTagRole
 from squid.core.records.models import (
     MaterializationSource,
     RecordDefinition,
     RecordDefinitionTag,
     RecordHolderHistory,
     RecordLedgerEntry,
+    RecordRecomputeQueueItem,
     RecordResult,
     RulesRevision,
 )
@@ -187,6 +188,67 @@ async def test_publication_updates_results_in_place_and_reports_holder_changes(
     assert latest.holder_build_ids == (build_ids[0],)
     assert isinstance(latest.computed_at, datetime)
     assert latest.computed_at.utcoffset() == timedelta(0)
+
+
+async def test_full_publication_exceeds_asyncpg_argument_limit(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    records = partial(SqlAlchemyUnitOfWork, sessions)
+    build_ids = await _doors(sessions, 1)
+    revision = await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True)
+    batch = replace(_batch(revision, build_ids), full=True)
+    computed = batch.records[0]
+    # Give the synthetic records a newer generation so the publisher reads them
+    # all without writing tens of thousands of unrelated holder histories.
+    async with sessions.begin() as session:
+        await session.execute(
+            text("""
+                INSERT INTO record_titles (base_title, build_kind, category_key, input_generation)
+                SELECT 'smallest', 'door', replace(:category_key, '2x3', width || 'x3'), 2
+                FROM generate_series(3, 32770) AS width
+            """),
+            {"category_key": computed.category.identity.key},
+        )
+
+    batch = _with_records(
+        batch,
+        (
+            computed,
+            *(
+                replace(
+                    computed,
+                    category=replace(
+                        computed.category, identity=CategoryIdentity(DoorShape(f"{width}x3", "Door", (20,)))
+                    ),
+                )
+                for width in range(3, 32771)
+            ),
+        ),
+    )
+    async with records() as uow:
+        await uow.records.request_full_recompute((BuildKind.DOOR,), target=RecomputeTarget.KIND)
+        await uow.commit()
+    async with records() as uow:
+        lease = await uow.records.claim_recompute(limit=100)
+        assert lease.full
+        assert lease.kind is BuildKind.DOOR
+        await uow.commit()
+    async with records() as uow:
+        summary = await uow.records.publish(batch)
+        await uow.records.complete_recompute(lease)
+        await uow.commit()
+
+    assert summary.records == 32769
+    assert summary.changed == 1
+    async with sessions() as session:
+        assert await session.scalar(select(RecordResult.id)) is not None
+        assert (
+            await session.scalar(
+                select(RecordRecomputeQueueItem.id).where(RecordRecomputeQueueItem.build_kind == BuildKind.DOOR)
+            )
+            is None
+        )
 
 
 async def test_retirement_keeps_history_and_revival_keeps_the_record(
