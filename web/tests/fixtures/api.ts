@@ -61,7 +61,14 @@ const builds = [
       medium_url: "https://media.fixture.invalid/medium.webp",
     },
     version_spec: "Java 1.21+",
-    versions: ["Java 1.21", "Java 1.21.1"],
+    versions: ["Java 1.21.0", "Java 1.21.1"],
+    version_ranges: [
+      {
+        first: { edition: "Java", major: 1, minor: 21, patch: 0 },
+        last: { edition: "Java", major: 1, minor: 21, patch: 1 },
+        through_newest: true,
+      },
+    ],
     opening_time: 8,
     closing_time: 10,
     created_at: "2026-08-01T09:00:00Z",
@@ -81,6 +88,12 @@ const builds = [
     preview: { kind: "image", url: "https://media.fixture.invalid/broken.png" },
     version_spec: null,
     versions: ["Bedrock 1.21.50"],
+    version_ranges: [
+      {
+        first: { edition: "Bedrock", major: 1, minor: 21, patch: 50 },
+        last: { edition: "Bedrock", major: 1, minor: 21, patch: 50 },
+      },
+    ],
     opening_time: 12,
     closing_time: 12,
     created_at: "2026-07-20T09:00:00Z",
@@ -98,7 +111,13 @@ const builds = [
     tags: [],
     preview: null,
     version_spec: null,
-    versions: ["Java 1.20"],
+    versions: ["Java 1.20.0"],
+    version_ranges: [
+      {
+        first: { edition: "Java", major: 1, minor: 20, patch: 0 },
+        last: { edition: "Java", major: 1, minor: 20, patch: 0 },
+      },
+    ],
     opening_time: null,
     closing_time: null,
     created_at: "2026-06-10T09:00:00Z",

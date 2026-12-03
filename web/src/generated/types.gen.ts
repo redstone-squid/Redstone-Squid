@@ -264,6 +264,7 @@ export type BuildDetail = {
     preview: PublicBuildPreview | null;
     version_spec: string | null;
     versions: Array<string>;
+    version_ranges: Array<ReleaseRange>;
     opening_time: number | null;
     closing_time: number | null;
     created_at: string | null;
@@ -291,7 +292,7 @@ export type BuildDetail = {
     schematics?: BuildSchematicOverview | null;
     viewer?: BuildViewer | null;
     sponsor?: BuildSponsor | null;
-    compatibility_evidence?: Array<VersionCompatibility>;
+    compatibility_evidence?: Array<CompatibilityRun>;
 };
 
 /**
@@ -723,6 +724,19 @@ export type ComparisonOperator = 'eq' | 'lt' | 'lte' | 'gt' | 'gte';
 export type CompatibilityReportRequest = {
     version: string;
     compatible: boolean;
+};
+
+/**
+ * CompatibilityRun
+ */
+export type CompatibilityRun = {
+    releases: ReleaseRange;
+    origin: string;
+    basis_version?: string | null;
+    reported_at?: string | null;
+    reported_by?: string | null;
+    server_key?: string | null;
+    server_only?: boolean;
 };
 
 /**
@@ -2248,6 +2262,16 @@ export type MinecraftLinkRequest = {
 };
 
 /**
+ * MinecraftVersion
+ */
+export type MinecraftVersion = {
+    edition: 'Java' | 'Bedrock';
+    major: number;
+    minor: number;
+    patch: number;
+};
+
+/**
  * NodeScope
  *
  * Where a permission node's authority applies.
@@ -3067,6 +3091,7 @@ export type PublicBuildSummary = {
     preview: PublicBuildPreview | null;
     version_spec: string | null;
     versions: Array<string>;
+    version_ranges: Array<ReleaseRange>;
     opening_time: number | null;
     closing_time: number | null;
     created_at: string | null;
@@ -3770,6 +3795,15 @@ export type RecordViewer = {
  * RegionAnalysisStatus
  */
 export type RegionAnalysisStatus = 'exact' | 'unsupported' | 'limit_exceeded' | 'timed_out';
+
+/**
+ * ReleaseRange
+ */
+export type ReleaseRange = {
+    first: MinecraftVersion;
+    last: MinecraftVersion;
+    through_newest?: boolean;
+};
 
 /**
  * RendererCapabilities
@@ -5088,19 +5122,6 @@ export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_li
  * The scalar type a suggestion's value carries.
  */
 export type ValueType = 'string' | 'integer';
-
-/**
- * VersionCompatibility
- */
-export type VersionCompatibility = {
-    version: string;
-    origin: string;
-    basis_version?: string | null;
-    reported_at?: string | null;
-    reported_by?: string | null;
-    server_key?: string | null;
-    server_only?: boolean;
-};
 
 /**
  * VersionCorrectionRequest

@@ -3,7 +3,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { BuildDetail, CreditRole, VersionCompatibility } from "@/generated/types.gen";
+  import type { BuildDetail, CreditRole, CompatibilityRun } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import { localizePath } from "@/locales/locale";
@@ -28,10 +28,13 @@
   import RecordRow from "./RecordRow.svelte";
   import {
     buildSize,
+    buildVersions,
     buildVolume,
     categoryLabel,
+    editionLabel,
     galleryItem,
     openingFormula,
+    releaseRangeText,
     timing,
   } from "./presentation";
 
@@ -91,6 +94,7 @@
           },
         ]),
   ]);
+  const versions = $derived(buildVersions(build));
   const compatibility = $derived(build.compatibility_evidence ?? []);
   const specifications = $derived([
     ...("door_dimensions" in details
@@ -108,9 +112,7 @@
     ...("patterns" in details && details.patterns.length > 0
       ? [{ term: m.buildPatterns(), value: formatList(details.patterns) }]
       : []),
-    ...(build.version_spec !== null || (compatibility.length === 0 && build.versions.length > 0)
-      ? [{ term: m.recordVersionScope(), value: build.version_spec ?? formatList(build.versions) }]
-      : []),
+    ...(versions === null ? [] : [{ term: m.recordVersionScope(), value: versions }]),
     // Plain creators are already named under the title; other roles are listed here.
     ...Object.entries(groupBy(build.credits ?? [], (credit) => credit.role))
       .filter(([role]) => role !== "creator")
@@ -133,7 +135,7 @@
       values !== undefined && values.length > 0 ? [{ term, value: formatList(values) }] : [],
     ),
   ]);
-  function compatibilityNote(item: VersionCompatibility): string {
+  function compatibilityNote(item: CompatibilityRun): string {
     let explanation: string;
     switch (item.origin) {
       case "assumed": {
@@ -311,9 +313,9 @@
       {#if compatibility.length > 0}
         <Disclosure summary={m.buildCompatibilityEvidence()}>
           <List>
-            {#each compatibility as item (`${item.version}:${item.origin}:${item.server_key ?? ""}`)}
+            {#each compatibility as item (JSON.stringify(item))}
               <ListItem
-                title={item.version}
+                title={`${editionLabel(item.releases.first.edition)} ${releaseRangeText(item.releases, true)}`}
                 description={compatibilityNote(item)}
                 density="compact"
               />

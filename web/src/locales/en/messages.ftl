@@ -1267,6 +1267,9 @@ build-record-count = { $count ->
    *[other] { $count } records
 }
 build-specifications = Specifications
+build-edition-releases = { $edition } { $releases }
+build-release-range = { $first } – { $last }
+build-releases-onward = { $first }+
 build-compatibility-evidence = Version compatibility
 build-compatibility-assumed = Assumed from { $version }
 build-compatibility-attested = Confirmed compatible

@@ -15,6 +15,7 @@
     buildHref,
     buildName,
     buildSize,
+    buildVersions,
     buildVolume,
     tableLabels,
     timing,
@@ -102,7 +103,7 @@
     {
       id: "versions",
       header: m.recordVersionScope(),
-      value: (build) => build.version_spec ?? formatList(build.versions),
+      value: (build) => buildVersions(build) ?? "",
       hideable: true,
     },
     {

@@ -44,6 +44,7 @@ function build(
     preview: null,
     version_spec: null,
     versions: [],
+    version_ranges: [],
     opening_time: 8,
     closing_time: null,
     created_at: "2026-01-12T00:00:00Z",
@@ -575,7 +576,18 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       ...copper,
       ...base,
       closing_time: 10,
-      version_spec: "Java 1.21+",
+      version_spec: "Java 1.16 - 1.20.4, 1.21+",
+      version_ranges: [
+        {
+          first: { edition: "Java", major: 1, minor: 16, patch: 0 },
+          last: { edition: "Java", major: 1, minor: 20, patch: 4 },
+        },
+        {
+          first: { edition: "Java", major: 1, minor: 21, patch: 0 },
+          last: { edition: "Java", major: 26, minor: 3, patch: 0 },
+          through_newest: true,
+        },
+      ],
       catalogue_name: fixtureName(
         copper.catalogue_name.formal.first_line,
         m.storyFullFlushSeamless(),

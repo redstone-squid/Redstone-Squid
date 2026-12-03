@@ -5,16 +5,20 @@ import type {
   CatalogueName,
   ExpansionBranch,
   ExpansionBuildDimensions,
+  MinecraftVersion,
   PublicBuildCreator,
   PublicBuildDimensions,
   PublicBuildPreview,
   PublicBuildStatus,
+  PublicBuildSummary,
   RecordCriterion,
   RecordFact,
   RecordMetric,
-  RecordRelease,
+  ReleaseRange,
   SeriesRecord,
 } from "@/generated/types.gen";
+import { groupBy } from "es-toolkit";
+import { formatList } from "@/locales/format";
 import { localizePath } from "@/locales/locale";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
@@ -93,8 +97,36 @@ const editionLabels = {
 export const editionLabel = (edition: Edition): string => editionLabels[edition]();
 
 /** A release's number without its edition, such as 1.21.5. */
-export const releaseNumber = ({ major, minor, patch }: RecordRelease): string =>
+export const releaseNumber = ({ major, minor, patch }: Omit<MinecraftVersion, "edition">): string =>
   `${major}.${minor}.${patch}`;
+
+/**
+ * Consecutive releases as one span. A span reaching the newest release reads as open-ended
+ * ("1.21.0+") unless `exact`, which evidence uses because it covers only the listed releases.
+ */
+export function releaseRangeText(range: ReleaseRange, exact = false): string {
+  const [first, last] = [releaseNumber(range.first), releaseNumber(range.last)];
+  if (first === last) return first;
+  return range.through_newest === true && !exact
+    ? m.buildReleasesOnward({ first })
+    : m.buildReleaseRange({ first, last });
+}
+
+/**
+ * A build's releases, each edition named once: "Java 1.16.0 – 1.20.4 and 1.21.2+". Without
+ * ranges, the submitter's own description, which is all there is when it never resolved.
+ */
+export function buildVersions(build: Pick<PublicBuildSummary, "version_ranges" | "version_spec">) {
+  if (build.version_ranges.length === 0) return build.version_spec;
+  return Object.entries(groupBy(build.version_ranges, (range) => range.first.edition))
+    .map(([edition, ranges]) =>
+      m.buildEditionReleases({
+        edition: editionLabel(edition as Edition),
+        releases: formatList(ranges.map((range) => releaseRangeText(range))),
+      }),
+    )
+    .join(" · ");
+}
 
 /** The builds credited under a name, whoever owns them. */
 export const creditedNameHref = (name: string): string =>

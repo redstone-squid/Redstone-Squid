@@ -6770,6 +6770,53 @@ export function buildSpecifications(locale: Locale = getLocale()): string {
   }
 }
 
+/** { $edition } { $releases } */
+export function buildEditionReleases(
+  args: { edition: string | number; releases: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.edition) + " " + formatValue(locale, args.releases);
+    case "zh-CN":
+      return formatValue(locale, args.edition) + " " + formatValue(locale, args.releases);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.edition) + " " + formatValue(locale, args.releases) + "·]"
+      );
+  }
+}
+
+/** { $first } – { $last } */
+export function buildReleaseRange(
+  args: { first: string | number; last: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.first) + " – " + formatValue(locale, args.last);
+    case "zh-CN":
+      return formatValue(locale, args.first) + " – " + formatValue(locale, args.last);
+    case "en-XA":
+      return "[" + formatValue(locale, args.first) + " – " + formatValue(locale, args.last) + "··]";
+  }
+}
+
+/** { $first }+ */
+export function buildReleasesOnward(
+  args: { first: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.first) + "+";
+    case "zh-CN":
+      return formatValue(locale, args.first) + " 及以上";
+    case "en-XA":
+      return "[" + formatValue(locale, args.first) + "+" + "·]";
+  }
+}
+
 /** Version compatibility */
 export function buildCompatibilityEvidence(locale: Locale = getLocale()): string {
   switch (locale) {

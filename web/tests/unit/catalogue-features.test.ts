@@ -16,6 +16,13 @@ import {
   recordFixtures,
 } from "@/workbench/fixtures";
 
+const java = (minor: number, patch: number) =>
+  ({ edition: "Java", major: 1, minor, patch }) as const;
+const only = (minor: number, patch: number) => ({
+  first: java(minor, patch),
+  last: java(minor, patch),
+});
+
 describe("catalogue", () => {
   it.each([
     [
@@ -345,7 +352,7 @@ it("shows extender timings and length without offering an unavailable edit", () 
     build: {
       ...extender,
       version_spec: null,
-      versions: ["Java 1.21"],
+      version_ranges: [{ first: java(21, 0), last: java(21, 4) }],
       details: { ...extender.details, extender_type: "Double piston", retraction_time: 8 },
       viewer: { ...door.viewer, edit_mode: "unavailable" },
     },
@@ -355,9 +362,27 @@ it("shows extender timings and length without offering an unavailable edit", () 
   expect(screen.getByText(m.buildRetraction())).toBeVisible();
   expect(screen.getByText(m.buildExtensionLength())).toBeVisible();
   expect(screen.getByText("Double piston")).toBeVisible();
-  expect(screen.getByText("Java 1.21")).toBeVisible();
+  expect(screen.getByText("Java 1.21.0 – 1.21.4")).toBeVisible();
   expect(screen.queryByRole("button", { name: m.submissionEdit() })).toBeNull();
   expect(screen.queryByRole("button", { name: m.submissionEditBuild() })).toBeNull();
+});
+
+it("names each edition once and ends a span at the newest release open-ended", () => {
+  const { door } = buildDetailScenarios();
+  render(BuildDetailPage, {
+    build: {
+      ...door,
+      version_ranges: [
+        { first: java(16, 0), last: java(20, 4) },
+        { first: java(21, 2), last: java(21, 5), through_newest: true },
+        {
+          first: { ...java(20, 0), edition: "Bedrock" },
+          last: { ...java(20, 0), edition: "Bedrock" },
+        },
+      ],
+    },
+  });
+  expect(screen.getByText("Java 1.16.0 – 1.20.4 and 1.21.2+ · Bedrock 1.20.0")).toBeVisible();
 });
 
 it("distinguishes compatibility reports from inferred and previously listed releases", () => {
@@ -367,37 +392,42 @@ it("distinguishes compatibility reports from inferred and previously listed rele
       ...door,
       version_spec: null,
       compatibility_evidence: [
-        { version: "Java 1.21.1", origin: "assumed", basis_version: "Java 1.21" },
         {
-          version: "Java 1.21.2",
+          releases: { first: java(21, 1), last: java(21, 2), through_newest: true },
+          origin: "assumed",
+          basis_version: "Java 1.21",
+        },
+        {
+          releases: only(21, 3),
           origin: "attested",
           server_key: "copper",
           reported_by: "SB",
           reported_at: "2026-01-14T00:00:00Z",
         },
-        { version: "Java 1.21.3", origin: "incompatible", server_key: "iris", server_only: true },
-        { version: "Java 1.21.4", origin: "submission_date" },
-        { version: "Java 1.21.5", origin: "previously_listed" },
+        { releases: only(21, 4), origin: "incompatible", server_key: "iris", server_only: true },
+        { releases: only(21, 5), origin: "submission_date" },
+        { releases: only(21, 6), origin: "previously_listed" },
       ],
     },
   });
   screen.getByText(m.buildCompatibilityEvidence()).click();
   for (const [version, ...notes] of [
-    ["Java 1.21.1", m.buildCompatibilityAssumed({ version: "Java 1.21" })],
+    // Evidence covers only the listed releases, so even a span to the newest one stays closed.
+    ["Java 1.21.1 – 1.21.2", m.buildCompatibilityAssumed({ version: "Java 1.21" })],
     [
-      "Java 1.21.2",
+      "Java 1.21.3",
       m.buildCompatibilityAttested(),
       m.buildCompatibilityServer({ server: "copper" }),
       m.buildCompatibilityBy({ name: "SB" }),
       m.catalogueDate({ date: "2026-01-14T00:00:00Z" }),
     ],
     [
-      "Java 1.21.3",
+      "Java 1.21.4",
       m.buildCompatibilityIncompatible(),
       m.buildCompatibilityServerOnly({ server: "iris" }),
     ],
-    ["Java 1.21.4", m.buildCompatibilitySubmissionDate()],
-    ["Java 1.21.5", m.buildCompatibilityPreviouslyListed()],
+    ["Java 1.21.5", m.buildCompatibilitySubmissionDate()],
+    ["Java 1.21.6", m.buildCompatibilityPreviouslyListed()],
   ] as const) {
     const row = screen.getByText(version).closest("li");
     for (const note of notes) expect(row).toHaveTextContent(note);
