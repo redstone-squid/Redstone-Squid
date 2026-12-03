@@ -6,7 +6,6 @@ import {
   accountProfileGet,
   accountPublicGet,
   buildsList,
-  creatorAliasLookup,
   creatorCreditClaim,
   creatorNameSummary,
   notificationSubscriptionCreate,
@@ -132,23 +131,11 @@ export async function loadAccountPage(context: Context, id: string) {
       builds: null,
       pagination: null,
       moderation: null,
-      nameFilter: null,
     };
 
-  // `?name=` narrows the builds to one of the names the creator is credited as.
-  const nameFilter = context.url.searchParams.get("name");
-  if (nameFilter !== null && !(profile.aliases ?? []).some((alias) => alias.name === nameFilter))
-    throw new ApiError(404);
-  const nameId =
-    nameFilter === null
-      ? null
-      : (await load(creatorAliasLookup({ client, query: { name: nameFilter } }))).id;
   const [stats, listing, editor] = await Promise.all([
     load(accountCreatorStats({ client, path: { account_id: profile.id } })),
-    buildPage(context, {
-      account_id: [profile.id],
-      ...(nameId === null ? {} : { creator_name_id: [nameId] }),
-    }),
+    buildPage(context, { account_id: [profile.id] }),
     // Clearing sends the revision staff saw, so a later edit by the owner is not lost.
     canModerate
       ? accountProfileGet({ client, path: { account_id: profile.id }, headers: viewerHeaders })
@@ -158,7 +145,7 @@ export async function loadAccountPage(context: Context, id: string) {
   const etag = editor?.data === undefined ? null : editor.response?.headers.get("ETag");
   const moderation =
     etag == null ? null : { etag, confirming: context.url.searchParams.get("confirm") === "clear" };
-  return { ...page, stats, ...listing, moderation, nameFilter };
+  return { ...page, stats, ...listing, moderation };
 }
 
 export async function loadCreditPage(context: Context, name: string) {

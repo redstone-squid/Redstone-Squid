@@ -8999,18 +8999,15 @@ export function creditedNameUnclaimed(locale: Locale = getLocale()): string {
   }
 }
 
-/** Creators credited as { $name } */
-export function creditedNameOwners(
-  args: { name: string | number },
-  locale: Locale = getLocale(),
-): string {
+/** Credited to */
+export function creditedNameOwners(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Creators credited as " + formatValue(locale, args.name);
+      return "Credited to";
     case "zh-CN":
-      return "署名为 " + formatValue(locale, args.name) + " 的创作者";
+      return "署名归属";
     case "en-XA":
-      return "[" + "Çŕéåţöŕš çŕéđîţéđ åš " + formatValue(locale, args.name) + "·········]";
+      return "[" + "Çŕéđîţéđ ţö" + "·····]";
   }
 }
 
@@ -9072,60 +9069,6 @@ export function creditedNameUnowned(args: { count: number }, locale: Locale = ge
         ) +
         "···············]"
       );
-  }
-}
-
-/** Build filters */
-export function creatorBuildsFilters(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Build filters";
-    case "zh-CN":
-      return "作品筛选";
-    case "en-XA":
-      return "[" + "Ɓûîļđ ƒîļţéŕš" + "······]";
-  }
-}
-
-/** Credited as { $name } */
-export function creatorNameFilter(
-  args: { name: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "Credited as " + formatValue(locale, args.name);
-    case "zh-CN":
-      return "署名为 " + formatValue(locale, args.name);
-    case "en-XA":
-      return "[" + "Çŕéđîţéđ åš " + formatValue(locale, args.name) + "·····]";
-  }
-}
-
-/** Stop filtering by { $name } */
-export function creatorNameFilterRemove(
-  args: { name: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "Stop filtering by " + formatValue(locale, args.name);
-    case "zh-CN":
-      return "取消按 " + formatValue(locale, args.name) + " 筛选";
-    case "en-XA":
-      return "[" + "Šţöþ ƒîļţéŕîñĝ ƀý " + formatValue(locale, args.name) + "········]";
-  }
-}
-
-/** Show all builds */
-export function creatorNameFilterClear(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Show all builds";
-    case "zh-CN":
-      return "显示全部作品";
-    case "en-XA":
-      return "[" + "Šĥöŵ åļļ ƀûîļđš" + "······]";
   }
 }
 

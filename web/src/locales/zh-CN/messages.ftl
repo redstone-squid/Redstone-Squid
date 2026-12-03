@@ -1421,13 +1421,9 @@ story-icon-fallback = 缩略图占位
 submission-records-ties-description = 各项指标与现有纪录相同，但完成时间较晚，因此现有纪录保持不变。
 story-build-of-the-week = 本周作品
 credited-name-unclaimed = 未认领的署名
-credited-name-owners = 署名为 { $name } 的创作者
+credited-name-owners = 署名归属
 credited-name-owner-builds = { $count } 个作品
 credited-name-unowned = 还有 { $count } 个作品无人认领。
-creator-builds-filters = 作品筛选
-creator-name-filter = 署名为 { $name }
-creator-name-filter-remove = 取消按 { $name } 筛选
-creator-name-filter-clear = 显示全部作品
 
 records-across-openings = 跨开口尺寸
 records-region-count = { NUMBER($count) } 个开口范围

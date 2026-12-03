@@ -20,13 +20,11 @@ const props = {
   pagination: {},
   signInHref: "/sign-in",
   moderation: null,
-  nameFilter: null,
 };
 
-it("shows public profile details and links alternative credits to the filtered builds", () => {
+it("shows public profile details and links other credited names to their pages", () => {
   render(CreatorProfile, {
     ...props,
-    nameFilter: "SB",
     profile: {
       ...profile,
       display_name: "Space Builder",
@@ -49,13 +47,9 @@ it("shows public profile details and links alternative credits to the filtered b
   );
   expect(about.getByText(/SpaceBuilder/)).toBeVisible();
   expect(about.queryByText("private")).toBeNull();
-  expect(about.getByRole("link", { name: "SB" })).toHaveAttribute(
-    "href",
-    "/creators/123?name=SB#builds",
-  );
+  expect(about.getByRole("link", { name: "SB" })).toHaveAttribute("href", "/credits/SB");
   expect(about.queryByRole("link", { name: "Space Builder" })).toBeNull();
   expect(screen.getByText("they/them")).toBeVisible();
-  expect(screen.getByText(m.creatorNameFilter({ name: "SB" }))).toBeVisible();
   expect(screen.getByRole("link", { name: m.creatorFollow() })).toHaveAttribute("href", "/sign-in");
 });
 

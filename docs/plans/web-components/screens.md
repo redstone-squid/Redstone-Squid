@@ -151,24 +151,24 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 Creator pages are about people: `/creators/[id]` takes a public account ID. A name printed on builds is not a person, since nobody may own it yet or several people may share it, so it has its own page at `/credits/[name]`. "Account" appears only in sign-in and settings.
 
-**P13. Creator `/creators/[id]?view=&page=&name=`**
+**P13. Creator `/creators/[id]?view=&page=`**
 - *Goal:* see what a person has built and what records they hold, and follow them.
 - *Layout:*
   1. Identity: the avatar, name, pronouns and "Joined *month year*", actions at the right, then `RelatedLinks` for builds, records held and past records, which jump to the sections below.
   2. A sidebar beside the lists on wide screens, right after the identity on phones:
-     - About: bio, links, linked Discord and Minecraft names, and "Also credited as" names that differ from the display name. Each name narrows the builds to it (`name=`). Left out when empty.
+     - About: bio, links, linked Discord and Minecraft names, and "Also credited as" names that differ from the display name, each linking to its P17. Left out when empty.
      - Activity: first build, busiest year and records ever held, the facts the counts don't give.
      - Frequent collaborators: up to six creators credited on the same builds, with the shared build count (item 84).
   3. Records held as compact cards (the record's two-line name), six at most, the rest behind a "Show N more" disclosure. A line under them counts records held in the past.
-  4. Builds, newest first: on the first unfiltered page a builds-per-year chart (chart 5) with quiet years as zeros, then cards with a table toggle (`view=table`) and numbered pages. With `name=`, an active-filter chip says "Credited as *name*" and removes it; a name the creator isn't credited as is a 404.
+  4. Builds, newest first: on the first unfiltered page a builds-per-year chart (chart 5) with quiet years as zeros, then cards with a table toggle (`view=table`) and numbered pages.
 - *States:* a hidden profile exposes only its ID, so the page says the profile is hidden and shows no counts or builds; credits keep the printed name. A merged account redirects to the account it merged into. Hidden profiles and any query are `noindex`.
 - *Actions:* follow or unfollow (primary; anonymous visitors get a sign-in link), or "Edit profile" for the owner, linking to A2. Staff: "Clear profile" (X5). Each is a POST form to this page, so none needs JavaScript.
-- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=&creator_name_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
+- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
 
 **P17. Credited name `/credits/[name]?view=&page=&claim=`**
 - *Goal:* see the builds credited under a name, who owns them, and claim it if it is yours.
 - The page is the same whoever owns the credits. Another spelling redirects to the credited one. Names are not followed.
-- *Layout:* P13's body with no About. The header says "Unclaimed name" when nobody owns any credit, otherwise "Credited name". When some credits have owners, "Creators credited as *name*" opens the content column: each owner with their build count, linking to their P13 with `name=`, then how many builds nobody has claimed.
+- *Layout:* P13's body with no About. The header says "Unclaimed name" when nobody owns any credit, otherwise "Credited name". When some credits have owners, "Credited to" opens the content column: each owner with their build count, linking to their P13, then how many builds nobody has claimed.
 - *Actions:* "Is this you?" (primary while credits remain that nobody owns or the viewer has asked for; anonymous visitors go to sign-in and come back to the confirmation). It opens `claim=1`: "Claim *name*?", saying a moderator checks each claim and later builds under the name aren't included, with "Send claim" and "Cancel". The claim covers every credit under the name the viewer doesn't own; picking credits is the moderator's job (X4). Afterwards the header says the claim awaits review and links to Credits.
 - *Data:* `creator-aliases/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=`, claims (items 24–26).
 

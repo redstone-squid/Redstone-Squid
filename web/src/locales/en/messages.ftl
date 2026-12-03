@@ -1485,7 +1485,7 @@ story-icon-fallback = Thumbnail fallback
 submission-records-ties-description = It matches the record on every measure but was completed later, so the record stands.
 story-build-of-the-week = Build of the week
 credited-name-unclaimed = Unclaimed name
-credited-name-owners = Creators credited as { $name }
+credited-name-owners = Credited to
 credited-name-owner-builds = { $count ->
     [one] 1 build
    *[other] { $count } builds
@@ -1494,10 +1494,6 @@ credited-name-unowned = { $count ->
     [one] 1 build isn’t claimed by anyone yet.
    *[other] { $count } builds aren’t claimed by anyone yet.
 }
-creator-builds-filters = Build filters
-creator-name-filter = Credited as { $name }
-creator-name-filter-remove = Stop filtering by { $name }
-creator-name-filter-clear = Show all builds
 
 records-across-openings = Across opening sizes
 records-region-count = { NUMBER($count) } opening regions

@@ -664,8 +664,6 @@ async function routeRequest(request: Request): Promise<Response> {
     records_ever: 0,
     collaborators: [],
   };
-  if (url.pathname === "/v1/creator-aliases/lookup" && url.searchParams.get("name") === "SB")
-    return json({ id: 12, name: "SB" });
   // Space Builder's credits all belong to the fixture account; CircuitSage's belong to nobody.
   if (url.pathname === "/v1/creator-aliases/summary") {
     const name = url.searchParams.get("name")?.toLowerCase();
@@ -805,9 +803,6 @@ async function routeRequest(request: Request): Promise<Response> {
   }
   if (url.pathname === "/v1/builds" && url.searchParams.get("creator_name_id") === "13")
     return json({ items: [builds[0]], total: 1, prev: null, next: null });
-  // The fixture account has no builds credited as SB.
-  if (url.pathname === "/v1/builds" && url.searchParams.get("creator_name_id") === "12")
-    return json({ items: [], total: 0, prev: null, next: null });
   if (
     url.pathname === "/v1/builds" &&
     (url.searchParams.has("creator_name_id") || url.searchParams.has("account_id"))

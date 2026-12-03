@@ -26,6 +26,7 @@
   import Section from "@/ui/patterns/Section.svelte";
   import CreatorPage from "./CreatorPage.svelte";
   import { creatorRoute, type CreatorView } from "./creator-route";
+  import { creditedNameHref } from "./presentation";
 
   /**
    * An account's profile: who they are, then the shared creator body. A hidden profile
@@ -33,8 +34,7 @@
    *
    * Follow and moderation are POST forms answered by the page. `signInHref` is for anonymous
    * visitors, whose `viewer` is null. `moderation` carries the profile's ETag for staff who
-   * may clear it; with `confirming`, the header asks before clearing. `nameFilter` is the
-   * credited name the builds are narrowed to, from "Also credited as".
+   * may clear it; with `confirming`, the header asks before clearing.
    */
   type Props = {
     url: URL;
@@ -45,10 +45,8 @@
     pagination: Omit<ComponentProps<typeof Pagination>, "labels"> | null;
     signInHref: string;
     moderation: { etag: string; confirming: boolean } | null;
-    nameFilter: string | null;
   };
-  let { url, profile, stats, builds, view, pagination, signInHref, moderation, nameFilter }: Props =
-    $props();
+  let { url, profile, stats, builds, view, pagination, signInHref, moderation }: Props = $props();
 
   const nav = $derived(creatorRoute.at(url));
   const name = $derived(profile.display_name ?? profile.aliases?.[0]?.name ?? m.creatorUnnamed());
@@ -175,10 +173,7 @@
           <Layout as="ul" pattern="cluster" gap="xs">
             {#each aliases as alias (alias.name)}
               <li>
-                <Link
-                  href={`${nav.update({ name: alias.name, page: null })}#builds`}
-                  variant="standalone">{alias.name}</Link
-                >
+                <Link href={creditedNameHref(alias.name)} variant="standalone">{alias.name}</Link>
               </li>
             {/each}
           </Layout>
@@ -206,12 +201,5 @@
     {actions}
     notice={moderation?.confirming === true ? confirmClear : undefined}
     about={hasAbout ? about : undefined}
-    buildsFilter={nameFilter === null
-      ? undefined
-      : {
-          label: m.creatorNameFilter({ name: nameFilter }),
-          removeLabel: m.creatorNameFilterRemove({ name: nameFilter }),
-          clearHref: `${nav.update({ name: null, page: null })}#builds`,
-        }}
   />
 {/if}

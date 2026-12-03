@@ -16,6 +16,7 @@
   import Section from "@/ui/patterns/Section.svelte";
   import CreatorPage from "./CreatorPage.svelte";
   import { creatorRoute, type CreatorView } from "./creator-route";
+  import { creatorHref } from "./presentation";
 
   /**
    * The builds credited under a name, and the creators who own those credits, if any. A name
@@ -45,8 +46,6 @@
   const unownedBuilds = $derived(
     new Set(summary.unlinked_credits.map((credit) => credit.build.id)).size,
   );
-  const ownerHref = (owner: CreditedNameSummary["owners"][number]) =>
-    `${localizePath(`/creators/${owner.account_id}`)}?${new URLSearchParams({ name: summary.name })}#builds`;
 </script>
 
 {#snippet avatar()}
@@ -105,14 +104,14 @@
     </Section>
   {/if}
   {#if summary.owners.length > 0}
-    <Section title={m.creditedNameOwners({ name: summary.name })} surface>
+    <Section title={m.creditedNameOwners()} surface>
       <Layout pattern="stack" gap="sm">
         <Layout as="ul" pattern="stack" gap="sm">
           {#each summary.owners as owner (owner.account_id)}
             <Layout as="li" pattern="cluster" gap="xs" wrap={false}>
               <Avatar src={owner.avatar_url} name={owner.name} size="sm" />
               <Layout pattern="stack" gap="none">
-                <Link href={ownerHref(owner)} variant="standalone">{owner.name}</Link>
+                <Link href={creatorHref(owner)} variant="standalone">{owner.name}</Link>
                 <Text size="sm" tone="muted"
                   >{m.creditedNameOwnerBuilds({ count: owner.build_count })}</Text
                 >

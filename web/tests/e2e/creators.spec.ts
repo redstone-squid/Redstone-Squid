@@ -18,12 +18,9 @@ test("introduces a creator, then their records and builds", async ({ page }) => 
     counts.getByRole("link", { name: `${m.creatorRelatedPast("en")} 2` }),
   ).toHaveAttribute("href", "#records-past");
 
-  // Other credited names narrow this page's builds; the display name is not repeated.
+  // Other credited names open their own pages; the display name is not repeated.
   const about = main.getByRole("region", { name: m.creatorAbout("en") });
-  await expect(about.getByRole("link", { name: "SB" })).toHaveAttribute(
-    "href",
-    `${creator}?name=SB#builds`,
-  );
+  await expect(about.getByRole("link", { name: "SB" })).toHaveAttribute("href", "/credits/SB");
   await expect(about.getByRole("link", { name: "Space Builder" })).toHaveCount(0);
 
   const records = main.getByRole("region", { name: m.creatorRecordsHeld("en") });
@@ -100,20 +97,6 @@ test("redirects a merged account to the account it joined", async ({ request }) 
   expect(response.headers().location).toBe(`/zh-cn${creator}?view=table`);
 });
 
-test("narrows a creator's builds to one name they are credited as", async ({ page, request }) => {
-  await page.goto(`${creator}?name=SB`);
-  const builds = page.getByRole("region", { name: m.navBuilds("en") });
-  await expect(builds.getByText(m.creatorNameFilter({ name: "SB" }, "en"))).toBeVisible();
-  await expect(builds.getByText(m.creatorAccountBuildsEmpty("en"))).toBeVisible();
-  await expect(builds.getByRole("link", { name: m.creatorNameFilterClear("en") })).toHaveAttribute(
-    "href",
-    `${creator}#builds`,
-  );
-
-  // A name the creator isn't credited as is not a page.
-  expect((await request.get(`${creator}?name=CircuitSage`)).status()).toBe(404);
-});
-
 test.describe("credited names", () => {
   test("opens a credited name with an encoded comma from a build", async ({ page, request }) => {
     await page.goto("/builds/1");
@@ -130,12 +113,10 @@ test.describe("credited names", () => {
 
   test("keeps a name's page when one creator owns all its credits", async ({ page }) => {
     await page.goto("/credits/Space%20Builder");
-    const owners = page.getByRole("region", {
-      name: m.creditedNameOwners({ name: "Space Builder" }, "en"),
-    });
+    const owners = page.getByRole("region", { name: m.creditedNameOwners("en") });
     await expect(owners.getByRole("link", { name: "Space Builder" })).toHaveAttribute(
       "href",
-      `${creator}?name=Space+Builder#builds`,
+      creator,
     );
     await expect(page.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
   });
@@ -166,12 +147,10 @@ test.describe("credited names", () => {
 
   test("lists the creators sharing a name", async ({ page }) => {
     await page.goto("/credits/Copper");
-    const owners = page.getByRole("region", {
-      name: m.creditedNameOwners({ name: "Copper" }, "en"),
-    });
+    const owners = page.getByRole("region", { name: m.creditedNameOwners("en") });
     await expect(owners.getByRole("link", { name: "Space Builder" })).toHaveAttribute(
       "href",
-      `${creator}?name=Copper#builds`,
+      creator,
     );
     await expect(owners.getByText(m.creditedNameUnowned({ count: 1 }, "en"))).toBeVisible();
     await expect(page.getByText(m.creditedNameUnclaimed("en"))).toHaveCount(0);
@@ -206,7 +185,7 @@ test.describe("claiming a credited name with JavaScript disabled", () => {
 });
 
 // Firefox 1572 crashes when Playwright's named-region queries and axe inspect the same document.
-for (const path of [`${creator}?view=table`, `${creator}?name=SB`, "/credits/Copper"]) {
+for (const path of [`${creator}?view=table`, "/credits/Copper"]) {
   test(`${path} passes axe`, async ({ page }) => {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);

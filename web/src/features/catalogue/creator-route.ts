@@ -3,11 +3,10 @@ import { Route } from "@/navigation/route";
 /** How a creator page lists builds. Cards are the default and leave `view` out of the URL. */
 export type CreatorView = "cards" | "table";
 
-/** The query of creator pages. Only `update` is meaningful: the path varies. */
+/** The query of creator and credited-name pages. Only `update` is meaningful: the path varies. */
 export const creatorRoute = new Route<{
   view: "table";
   page: number;
-  name: string;
   confirm: "clear";
   claim: "1";
 }>("/creators");
