@@ -1,48 +1,33 @@
 ---
 import { ApiError } from "@/api-client/api-error";
-import CreatorProfile from "@/features/catalogue/CreatorProfile.svelte";
 import CreditedName from "@/features/catalogue/CreditedName.svelte";
 import { readCreatorView } from "@/features/catalogue/creator-route";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { isAccountId, loadAccountPage, loadNamePage } from "@/server/creators";
+import { loadCreditPage } from "@/server/creators";
 
 // Astro's route normalization preserves encoded commas but can unwrap literal percent escapes.
 // Decode the original request segment once, since locale rewrites use the normalized path.
 const requestedUrl = new URL(Astro.locals.requestedPath, Astro.url.origin);
 const segment = /\/([^/]+)\/?$/.exec(requestedUrl.pathname)?.[1] ?? "";
-let key: string;
+let name: string;
 try {
-  key = decodeURIComponent(segment);
+  name = decodeURIComponent(segment);
 } catch {
   throw new ApiError(400);
 }
-const page = isAccountId(key) ? await loadAccountPage(Astro, key) : await loadNamePage(Astro, key);
+const page = await loadCreditPage(Astro, name);
 if (page instanceof Response) return page;
 const view = readCreatorView(Astro.url.searchParams);
 ---
 
 <CatalogueLayout title={page.title} canonicalPath={page.canonicalPath} noindex={page.noindex}>
-  {"profile" in page ? (
-    <CreatorProfile
-      url={Astro.url}
-      profile={page.profile}
-      stats={page.stats}
-      builds={page.builds}
-      {view}
-      pagination={page.pagination}
-      signInHref={page.signInHref}
-      moderation={page.moderation}
-      nameFilter={page.nameFilter}
-    />
-  ) : (
-    <CreditedName
-      url={Astro.url}
-      summary={page.summary}
-      builds={page.builds}
-      {view}
-      pagination={page.pagination}
-      signInHref={page.signInHref}
-      claiming={page.claiming}
-    />
-  )}
+  <CreditedName
+    url={Astro.url}
+    summary={page.summary}
+    builds={page.builds}
+    {view}
+    pagination={page.pagination}
+    signInHref={page.signInHref}
+    claiming={page.claiming}
+  />
 </CatalogueLayout>

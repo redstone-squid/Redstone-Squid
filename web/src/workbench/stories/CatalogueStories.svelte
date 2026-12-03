@@ -386,7 +386,7 @@
 {#snippet creditedName(summary: CreditedNameSummary, claiming = false)}
   <div class={pageFrame}>
     <CreditedName
-      url={new URL("https://squid.test/creators/CircuitSage")}
+      url={new URL("https://squid.test/credits/CircuitSage")}
       {summary}
       builds={{ items: summary.stats.build_count === 0 ? [] : creator.builds }}
       view="cards"

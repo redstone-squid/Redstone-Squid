@@ -96,9 +96,13 @@ const editionLabels = {
 } satisfies Record<Edition, () => string>;
 export const editionLabel = (edition: Edition): string => editionLabels[edition]();
 
-/** The creator's page: by account once someone owns the credit, otherwise by the credited name. */
+/** The owner's page once someone owns the credit, otherwise the credited name's. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>
-  localizePath(`/creators/${creator.account_id ?? encodeURIComponent(creator.name)}`);
+  localizePath(
+    creator.account_id == null
+      ? `/credits/${encodeURIComponent(creator.name)}`
+      : `/creators/${creator.account_id}`,
+  );
 
 /**
  * The preview URL when it is safe to show: HTTPS or same-origin. The API should never send

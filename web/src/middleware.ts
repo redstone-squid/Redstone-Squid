@@ -93,7 +93,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
     let response: Response;
     try {
       if (
-        /^\/(?:settings|search|builds|records|creators|me|submissions)(?:\/|$)/.test(
+        /^\/(?:settings|search|builds|records|creators|credits|me|submissions)(?:\/|$)/.test(
           unprefixedPath(pathname),
         )
       ) {

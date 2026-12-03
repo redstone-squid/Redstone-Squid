@@ -1,0 +1,27 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import CreatorProfile from "@/features/catalogue/CreatorProfile.svelte";
+import { readCreatorView } from "@/features/catalogue/creator-route";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { isAccountId, loadAccountPage } from "@/server/creators";
+
+const id = Astro.params.id ?? "";
+if (!isAccountId(id)) throw new ApiError(404);
+const page = await loadAccountPage(Astro, id);
+if (page instanceof Response) return page;
+const view = readCreatorView(Astro.url.searchParams);
+---
+
+<CatalogueLayout title={page.title} canonicalPath={page.canonicalPath} noindex={page.noindex}>
+  <CreatorProfile
+    url={Astro.url}
+    profile={page.profile}
+    stats={page.stats}
+    builds={page.builds}
+    {view}
+    pagination={page.pagination}
+    signInHref={page.signInHref}
+    moderation={page.moderation}
+    nameFilter={page.nameFilter}
+  />
+</CatalogueLayout>

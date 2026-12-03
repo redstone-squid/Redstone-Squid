@@ -18,9 +18,9 @@
   import { creatorRoute, type CreatorView } from "./creator-route";
 
   /**
-   * A name on builds that no single creator owns: either nobody has claimed it yet, or it is
-   * shared, and the page lists the creators credited under it. Names aren't followed, so
-   * there is no follow.
+   * The builds credited under a name, and the creators who own those credits, if any. A name
+   * can belong to nobody yet, to one creator, or be shared. Names aren't followed, so there is
+   * no follow.
    *
    * "Is this you?" stays while credits remain that nobody owns or the viewer has asked for.
    * With `claiming`, a confirmation posts the claim for the whole name; anonymous visitors get

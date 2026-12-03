@@ -20,9 +20,9 @@ import { pageLinks, readPageAddress } from "./pagination";
 import { writeHeaders } from "./session";
 
 /**
- * Loading for `/creators/[key]`, which is a person's page when `key` is an account's public ID
- * and a credited name's page otherwise. Each loader answers the page's POST forms and its
- * redirects with a `Response`, or returns what the page renders.
+ * Loading for `/creators/[id]`, a person's page by public account ID, and `/credits/[name]`,
+ * the builds credited under a name whoever owns them. Each loader answers the page's POST
+ * forms and its redirects with a `Response`, or returns what the page renders.
  */
 
 const ACCOUNT_ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -32,7 +32,7 @@ export const isAccountId = (key: string): boolean => ACCOUNT_ID.test(key);
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
 
 const accountPath = (id: string) => `/creators/${id}`;
-const namePath = (name: string) => `/creators/${encodeURIComponent(name)}`;
+const creditPath = (name: string) => `/credits/${encodeURIComponent(name)}`;
 
 /** One page of builds, numbered, or a 404 for a page past the end. */
 async function buildPage(
@@ -161,31 +161,19 @@ export async function loadAccountPage(context: Context, id: string) {
   return { ...page, stats, ...listing, moderation, nameFilter };
 }
 
-export async function loadNamePage(context: Context, key: string) {
+export async function loadCreditPage(context: Context, name: string) {
   const client = context.locals.api;
   const cookie = apiSessionCookie(context);
   const summary = await load(
     creatorNameSummary({
       client,
-      query: { name: key },
+      query: { name },
       headers: cookie === undefined ? {} : { Cookie: cookie },
     }),
   );
-  // Once one creator owns every credit, their page filtered to this name stands in for it.
-  // A claim can still change that, so the redirect is temporary.
-  if (summary.account_id !== null)
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: localizePath(
-          `${accountPath(summary.account_id)}?${new URLSearchParams({ name: summary.name })}#builds`,
-        ),
-        "Cache-Control": "no-store",
-      },
-    });
-  const path = namePath(summary.name);
+  const path = creditPath(summary.name);
   // Names match ignoring case and Unicode spelling, so send each spelling to the credited one.
-  if (key !== summary.name)
+  if (name !== summary.name)
     return context.redirect(localizePath(`${path}${context.url.search}`), 308);
 
   if (context.request.method === "POST") {
