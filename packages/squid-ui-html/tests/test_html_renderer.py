@@ -41,8 +41,8 @@ def test_renderer_draws_native_controls_and_host_dispatch_metadata() -> None:
     form = FormSpec("Edit", (TextField("Name", "name", required=True),), prefill={"name": 'A&B "door"'})
     document = sl.stack(
         sl.action_controls(
-            sl.action_control("Save", _pressed, key="save"),
-            sl.routed_action_control("Open", "build:1:open", key="open"),
+            sl.action("Save", _pressed, key="save"),
+            sl.routed_action("Open", "build:1:open", key="open"),
             key="actions",
         ),
         sl.choices(

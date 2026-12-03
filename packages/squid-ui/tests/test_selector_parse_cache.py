@@ -30,8 +30,8 @@ def test_repeated_source_reuses_compilation_without_caching_matches() -> None:
 
 
 def test_registry_order_and_mapping_identity_do_not_affect_reuse() -> None:
-    first = parse("Control", types={"Control": s.ActionControl, "Text": s.Paragraph})
-    assert parse("Control", types={"Text": s.Paragraph, "Control": s.ActionControl}) is first
+    first = parse("Control", types={"Control": s.Action, "Text": s.Paragraph})
+    assert parse("Control", types={"Text": s.Paragraph, "Control": s.Action}) is first
 
 
 def test_registry_mutation_preserves_previously_compiled_type_meaning() -> None:

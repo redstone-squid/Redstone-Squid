@@ -133,21 +133,19 @@ def navigation_candidate[R, C](
                 child, replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, str(index)))), context
             )
             for index, child in enumerate(node.items)
-            if disabled_controls
-            or not isinstance(child, sem.ActionControl | sem.RoutedActionControl)
-            or child.available
+            if disabled_controls or not isinstance(child, sem.Action | sem.RoutedAction) or child.available
         )
-    elif isinstance(node, sem.ActionControl | sem.RoutedActionControl):
+    elif isinstance(node, sem.Action | sem.RoutedAction):
         label = "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes)
         payload = ControlRealization(
             label,
-            action=node.key if isinstance(node, sem.ActionControl) else None,
-            route=node.route_id if isinstance(node, sem.RoutedActionControl) else None,
+            action=node.key if isinstance(node, sem.Action) else None,
+            route=node.route_id if isinstance(node, sem.RoutedAction) else None,
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
-            mode=node.mode if isinstance(node, sem.ActionControl) else ActionMode.EXCLUSIVE,
+            mode=node.mode if isinstance(node, sem.Action) else ActionMode.EXCLUSIVE,
         )
-        if isinstance(node, sem.ActionControl):
+        if isinstance(node, sem.Action):
             binding = ActionBinding(
                 node.key,
                 node.on_trigger,

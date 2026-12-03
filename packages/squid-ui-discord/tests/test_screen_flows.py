@@ -25,8 +25,8 @@ class Choice(sd.Screen[str]):
     @override
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         return sl.action_controls(
-            sl.action_control("Choose", self.choose, key="choose"),
-            sl.action_control("Cancel", self.cancel_choice, key="cancel"),
+            sl.action("Choose", self.choose, key="choose"),
+            sl.action("Cancel", self.cancel_choice, key="cancel"),
             key="actions",
         )
 
@@ -61,7 +61,7 @@ class Parent(sd.Screen[str]):
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         return sl.stack(
             sl.paragraph(self.value or "Waiting"),
-            sl.action_controls(sl.action_control("Open", self.open, key="open"), key="actions"),
+            sl.action_controls(sl.action("Open", self.open, key="open"), key="actions"),
         )
 
     @property
@@ -373,7 +373,7 @@ class ReopeningParent(sd.Screen[str]):
 
     @override
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-        return sl.action_controls(sl.action_control("Open", self.open, key="open"), key="actions")
+        return sl.action_controls(sl.action("Open", self.open, key="open"), key="actions")
 
     async def open(self, event: sd.PressEvent) -> None:
         child = Choice()

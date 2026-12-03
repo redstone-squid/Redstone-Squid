@@ -109,12 +109,10 @@ class RedstonerScreen(sd.Screen):
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
         role_mention = sl.mention(self._role_id, kind="role")
         source_channel_mention = sl.mention(self._source_channel_id, kind="channel")
-        actions: list[sl.semantic.ActionControl] = []
+        actions: list[sl.semantic.Action] = []
         if REDSTONER_PANEL_MANAGE in self.grants:
             actions.append(
-                sl.action_control(
-                    tr(t"give-redstoner-deploy-role-controls = Deploy role controls"), self._deploy, key="deploy"
-                )
+                sl.action(tr(t"give-redstoner-deploy-role-controls = Deploy role controls"), self._deploy, key="deploy")
             )
         return (
             sl.section(
@@ -177,7 +175,7 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                         # requester's locale would be misleading for everyone else.
                         sd.v2.text("Redstoner role controls"),
                         sl.action_controls(
-                            sl.routed_action_control(
+                            sl.routed_action(
                                 "I'm not a redstoner",
                                 remove_own_redstoner_role.custom_id(),
                                 key="remove-redstoner",

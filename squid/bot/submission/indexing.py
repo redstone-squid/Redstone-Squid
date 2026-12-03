@@ -45,7 +45,7 @@ async def open_indexing_settings(request: AppRequest) -> None:
         sl.stack(
             sl.paragraph(_DESCRIPTION),
             sl.action_controls(
-                sl.routed_action_control(
+                sl.routed_action(
                     tr(t"discord-indexing-disable = Turn off automatic indexing")
                     if enabled
                     else tr(t"discord-indexing-enable = Turn on automatic indexing"),
@@ -69,7 +69,7 @@ class BuildIndexingStickyMessage(StickyMessage):
                     sl.paragraph(_DESCRIPTION),
                 ),
                 sl.action_controls(
-                    sl.routed_action_control(
+                    sl.routed_action(
                         tr(t"discord-indexing-manage = Manage automatic indexing"),
                         open_indexing_settings.custom_id(),
                         key="manage",

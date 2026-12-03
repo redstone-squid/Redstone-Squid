@@ -73,7 +73,7 @@ async def test_lookup_returns_the_selected_identity_only_after_confirmation(kind
 
         @override
         def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-            return sl.action_controls(sl.action_control("Open", self.open, key="open"), key="actions")
+            return sl.action_controls(sl.action("Open", self.open, key="open"), key="actions")
 
         async def open(self, event: sd.PressEvent) -> None:
             child = LookupScreen(

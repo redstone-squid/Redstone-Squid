@@ -65,7 +65,7 @@ async def apply_history(
         await event.notice(tr(t"edit-history-failed = The edit could not be reversed."))
 
 
-def history_actions(stack: sl.runtime.History) -> tuple[sl.semantic.ActionControl[sd.Request], ...]:
+def history_actions(stack: sl.runtime.History) -> tuple[sl.semantic.Action[sd.Request], ...]:
     """Undo and Redo, each only when it can run, with truthful outcomes for external writes."""
 
     async def undo(event: sd.PressEvent) -> None:
@@ -74,11 +74,11 @@ def history_actions(stack: sl.runtime.History) -> tuple[sl.semantic.ActionContro
     async def redo(event: sd.PressEvent) -> None:
         await apply_history(stack, event, redo=True)
 
-    actions: list[sl.semantic.ActionControl[sd.Request]] = []
+    actions: list[sl.semantic.Action[sd.Request]] = []
     if stack.can_undo:
-        actions.append(sl.action_control(tr(t"edit-history-undo = Undo"), undo, key="edit-undo"))
+        actions.append(sl.action(tr(t"edit-history-undo = Undo"), undo, key="edit-undo"))
     if stack.can_redo:
-        actions.append(sl.action_control(tr(t"edit-history-redo = Redo"), redo, key="edit-redo"))
+        actions.append(sl.action(tr(t"edit-history-redo = Redo"), redo, key="edit-redo"))
     return tuple(actions)
 
 

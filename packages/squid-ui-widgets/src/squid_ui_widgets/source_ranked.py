@@ -9,7 +9,7 @@ from squid_ui.authoring.document import DocumentLike
 from squid_ui.authoring.semantic import ActionControls, LayoutNode, List, ListItem
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import action_control, action_controls, heading, note, stack
+from squid_ui.factories import action, action_controls, heading, note, stack
 from squid_ui.interactions import ActionEvent
 from squid_ui.planning.pagination.navigation import (
     NAV_FACTORY_CONTEXT,
@@ -136,7 +136,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
             heading(self.title) if self.title is not None else None,
             note(message),
             action_controls(
-                action_control(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.load-actions",
             )
             if retry
@@ -213,7 +213,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
             *(self._hook(self.footer, total, name="footer") if self.footer is not None else ()),
             note(status) if status is not None else None,
             action_controls(
-                action_control(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.load-actions",
             )
             if retry

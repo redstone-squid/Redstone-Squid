@@ -130,7 +130,7 @@ class _ReportUpdateNotice(sl.Component[ComponentsV2Target, sd.Request]):
         return nodes
 
 
-type _ListAction = sl.semantic.ActionControl | sl.semantic.Toggle
+type _ListAction = sl.semantic.Action | sl.semantic.Toggle
 
 
 class _ReportUpdateControls(sl.Component[ComponentsV2Target, sd.Request]):
@@ -152,7 +152,7 @@ class _ReportUpdateControls(sl.Component[ComponentsV2Target, sd.Request]):
         status = self.inject(_REPORT_MONITOR).changes.status
         changed = isinstance(status, sl.resources.Ready) and status.value
         return sl.action_controls(
-            sl.action_control(
+            sl.action(
                 tr(t"diagnostics-view-refresh-reports = Refresh reports"),
                 self._refresh,
                 key="refresh",
@@ -296,7 +296,7 @@ class ErrorReportScreen(sd.Screen[int]):
             return (filter_toggle,)
         return (
             filter_toggle,
-            sl.action_control(
+            sl.action(
                 tr(t"diagnostics-view-clear-all = Clear all"), self._confirm_clear, key="clear", tone=sl.Tone.DANGER
             ),
         )

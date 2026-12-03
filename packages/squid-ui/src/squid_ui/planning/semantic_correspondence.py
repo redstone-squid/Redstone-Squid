@@ -44,8 +44,8 @@ def interaction[RenderTargetT, ContextT](value: SemanticValue[RenderTargetT, Con
         return value if NativeTraits.of(value).interaction is not None else None
     match value:
         case (
-            sem.ActionControl()
-            | sem.RoutedActionControl()
+            sem.Action()
+            | sem.RoutedAction()
             | sem.Link()
             | sem.Toggle()
             | sem.FormTrigger()

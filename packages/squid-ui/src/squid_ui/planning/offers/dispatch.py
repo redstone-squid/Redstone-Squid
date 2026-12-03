@@ -116,7 +116,7 @@ def semantic_offers[RenderTargetT, ContextT](
             return _entity_picker_offers(scope, value)
         case sem.Choices() | sem.RoutedChoices():
             return _choices_offers(scope, value)
-        case sem.ActionControl() | sem.RoutedActionControl() | sem.Link() | sem.FormTrigger() | sem.Toggle():
+        case sem.Action() | sem.RoutedAction() | sem.Link() | sem.FormTrigger() | sem.Toggle():
             return _action_control_offers(scope, value)
         case sem.Metric():
             return _metric_offers(scope, value)

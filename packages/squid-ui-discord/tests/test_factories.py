@@ -126,7 +126,7 @@ class TestRefusals:
 
     def test_collections_still_ask_sequences_to_unpack(self) -> None:
         with pytest.raises(TypeError, match=r"unpack it, e\.g\. sl\.action_controls\(\*entries\)"):
-            sl.action_controls([sl.action_control("Vote", _noop, key="vote")], key="votes")  # type: ignore[arg-type]
+            sl.action_controls([sl.action("Vote", _noop, key="vote")], key="votes")  # type: ignore[arg-type]
 
 
 class TestParity:
@@ -202,17 +202,15 @@ class TestParity:
             sl.table(sl.columns(sl.column("A")), sl.table_row("1", "2"), key="k")
 
     def test_controls(self) -> None:
-        assert sl.action_control("Vote", _noop, key="vote") == sl.semantic.ActionControl(
-            "vote", sl.plain("Vote"), _noop
-        )
+        assert sl.action("Vote", _noop, key="vote") == sl.semantic.Action("vote", sl.plain("Vote"), _noop)
         assert sl.link("Docs", "https://example.invalid", key="docs") == sl.semantic.Link(
             "docs", sl.plain("Docs"), "https://example.invalid"
         )
-        assert sl.control_group(sl.action_control("Vote", _noop, key="vote"), key="g") == sl.semantic.ControlGroup(
-            "g", (sl.semantic.ActionControl("vote", sl.plain("Vote"), _noop),)
+        assert sl.control_group(sl.action("Vote", _noop, key="vote"), key="g") == sl.semantic.ControlGroup(
+            "g", (sl.semantic.Action("vote", sl.plain("Vote"), _noop),)
         )
-        assert sl.action_controls(sl.action_control("Vote", _noop, key="vote"), key="a") == sl.semantic.ActionControls(
-            (sl.semantic.ActionControl("vote", sl.plain("Vote"), _noop),), "a"
+        assert sl.action_controls(sl.action("Vote", _noop, key="vote"), key="a") == sl.semantic.ActionControls(
+            (sl.semantic.Action("vote", sl.plain("Vote"), _noop),), "a"
         )
         assert sl.choice("Yes", key="y", description="d") == sl.semantic.Choice("y", sl.plain("Yes"), sl.plain("d"))
         assert sl.choices(sl.choice("Yes", key="y"), key="c", selection=("y",), on_change=_noop) == sl.semantic.Choices(

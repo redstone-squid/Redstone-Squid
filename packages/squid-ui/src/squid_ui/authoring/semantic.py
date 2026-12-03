@@ -649,7 +649,7 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class ActionControl[ContextT = object]:
+class Action[ContextT = object]:
     key: str
     label: TextLike
     on_trigger: PressHandler[ContextT]
@@ -675,7 +675,7 @@ class Link:
 
 
 @dataclass(frozen=True, slots=True)
-class RoutedActionControl:
+class RoutedAction:
     """A control dispatched by a host route rather than an in-memory mounted handler.
 
     For example, a button on a posted card can keep working after a process restart
@@ -698,7 +698,7 @@ class ControlGroup[ContextT = object]:
     STRUCTURE: ClassVar[Structure] = Structure(query=("controls",))
 
     key: str
-    controls: tuple[ActionControl[ContextT] | Link | RoutedActionControl, ...]
+    controls: tuple[Action[ContextT] | Link | RoutedAction, ...]
     label: TextLike | None = None
 
 
@@ -715,12 +715,7 @@ class ActionControls[ContextT = object](Adaptable[RenderTarget, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
 
     items: tuple[
-        ActionControl[ContextT]
-        | Link
-        | RoutedActionControl
-        | Toggle[ContextT]
-        | FormTrigger[ContextT]
-        | ControlGroup[ContextT],
+        Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT] | ControlGroup[ContextT],
         ...,
     ]
     key: str
@@ -1236,7 +1231,7 @@ __all__ = [
     "CLOSED",
     "FIRST_OPTION",
     "UNOPENED",
-    "ActionControl",
+    "Action",
     "ActionControls",
     "Adaptable",
     "Adaptation",
@@ -1306,7 +1301,7 @@ __all__ = [
     "Quote",
     "Region",
     "Roster",
-    "RoutedActionControl",
+    "RoutedAction",
     "RoutedChoices",
     "ScaleEvent",
     "ScaleOwnership",

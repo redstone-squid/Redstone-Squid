@@ -116,15 +116,13 @@ class DoorSizeEditor(SectionEditorScreen):
                 sl.action_controls(
                     None
                     if advanced
-                    else sl.action_control(
+                    else sl.action(
                         tr(t"expandable-size-set = Set expandable size"), sd.on_press(self._basic), key="basic"
                     ),
-                    sl.action_control(
-                        tr(t"expandable-size-advanced = Advanced"), sd.on_press(self._advanced), key="advanced"
-                    ),
+                    sl.action(tr(t"expandable-size-advanced = Advanced"), sd.on_press(self._advanced), key="advanced"),
                     None
                     if current is None
-                    else sl.action_control(
+                    else sl.action(
                         tr(t"expandable-size-clear = Clear expandable size"), self._clear, key="clear_expansion"
                     ),
                     key="expandable-size-actions",
@@ -241,7 +239,7 @@ class AdvancedExpandableSize(sd.Screen[None]):
             )
         rows.append(
             sl.action_controls(
-                sl.action_control(tr(t"draft-editor-done = Done"), sd.on_press(self._done), key="done"),
+                sl.action(tr(t"draft-editor-done = Done"), sd.on_press(self._done), key="done"),
                 key="advanced-size-actions",
             )
         )

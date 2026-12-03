@@ -5,7 +5,7 @@ from collections.abc import Mapping
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import ActionControl, Choices, FormTrigger, RoutedActionControl
+from squid_ui.authoring.semantic import Action, Choices, FormTrigger, RoutedAction
 from squid_ui.content.text import NEUTRAL, TextLike, resolve_text
 from squid_ui_widgets import testing as wt
 
@@ -64,8 +64,8 @@ def test_remove_and_add_are_gated_by_minimum_and_maximum() -> None:
 
     harness = wt.driving(editor.build_component(initial=selected))
 
-    assert not engine.find(harness.nodes, ActionControl, key="collection.add").available
-    assert not engine.find(harness.nodes, ActionControl, key="collection.remove").available
+    assert not engine.find(harness.nodes, Action, key="collection.add").available
+    assert not engine.find(harness.nodes, Action, key="collection.remove").available
 
 
 def test_reorder_moves_the_selected_entry_up_and_down() -> None:
@@ -113,7 +113,7 @@ def test_custom_identity_and_routed_form_parity() -> None:
     render = wt.routed(editor, state)
 
     assert editor.form_for(state, "edit") is not None
-    assert isinstance(engine.find(render.nodes, RoutedActionControl, key="collection.edit"), RoutedActionControl)
+    assert isinstance(engine.find(render.nodes, RoutedAction, key="collection.edit"), RoutedAction)
     assert render.route_for("edit") == sp.TransitionRoute("edit", state, "input")
 
 

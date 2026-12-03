@@ -23,7 +23,7 @@ class Counter(sl.Component):
             sl.heading("Counter"),
             sl.paragraph(str(self.count)),
             sl.action_controls(
-                sl.action_control("Add", self.add, key="add"),
+                sl.action("Add", self.add, key="add"),
                 key="counter-actions",
             ),
         )
@@ -93,7 +93,7 @@ Import `squid_ui as sl` and use the factories directly in `render()`.
 | Children read from top to bottom | `stack` |
 | An untitled region or a region introduced by a heading | `block` or `section`, respectively |
 | Repeated or structured content | `items`, `fields`, `table`, `media` |
-| Actions laid out together | `action_controls` with `action_control`, `link`, or other controls |
+| Actions laid out together | `action_controls` with `action`, `link`, or other controls |
 | Selection from authored options or frontend-resolved entities | `choices` with `choice`, or `entity_picker` with optional `entity_choice` fallback options |
 
 On Discord, `action_controls` can fold eligible actions into a menu. A nested
@@ -143,11 +143,11 @@ Use `squid_ui.selectors` for read-only queries in tests and inspection tools:
 ```python
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import query, select, index_tree
-from squid_ui.authoring.semantic import ActionControl
+from squid_ui.authoring.semantic import Action
 
 # Rendering is explicit. query accepts existing nodes, scenes, or component trees.
 tree = render_component_tree(screen)
-save = select(ActionControl).key("save")
+save = select(Action).key("save")
 match = query(tree, save.qualified_key("editor.save")).one()
 assert match.node.available
 ```
@@ -201,9 +201,9 @@ Pass a CSS-inspired string directly to `query`, or compile it with `parse` for r
 ```python
 from squid_ui.selectors import parse
 
-save = parse('Editor[key="editor"] ActionControl[key="save"]', types={"Editor": Editor})
+save = parse('Editor[key="editor"] Action[key="save"]', types={"Editor": Editor})
 query(tree, save).one()
-query(tree, "ActionControls:has(> ActionControl[available=false])").all()
+query(tree, "ActionControls:has(> Action[available=false])").all()
 query(tree, 'Editor[key="editor"]', types={"Editor": Editor}).one()
 ```
 

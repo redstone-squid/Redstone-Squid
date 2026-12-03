@@ -109,19 +109,19 @@ class ReviewerPanel(InspectablePanel):
             ),
             sl.form(tr(t"layout-review-write-review = Write review"), ReviewForm(self), key="review"),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"layout-review-approve = Approve"),
                     self._approve,
                     key="approve",
                     available=not self.room.closed,
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"layout-review-undo-mine = Undo mine"),
                     self._undo,
                     key="undo",
                     available=self.history.can_undo and not self.room.closed,
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"layout-review-redo-mine = Redo mine"),
                     self._redo,
                     key="redo",
@@ -208,13 +208,13 @@ class ReviewSummary(InspectablePanel):
             sl.heading(tr(t"layout-review-recent-activity = Recent activity")),
             sl.paragraph("\n".join(self.room.activity) or "No reviews yet."),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"layout-review-join-review = Join review"),
                     self._join,
                     key="join",
                     available=self.mode == "live" and not self.room.closed,
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"layout-review-close-room-host-only = Close room · host only"),
                     self._close,
                     key="close",

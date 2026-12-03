@@ -15,11 +15,11 @@ import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import (
-    ActionControl,
+    Action,
     Choices,
     Controlled,
     FormTrigger,
-    RoutedActionControl,
+    RoutedAction,
     RoutedChoices,
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -61,8 +61,8 @@ class Probe:
             *content,
             trigger if isinstance(trigger, FormTrigger) else None,
             sl.action_controls(
-                controls.action_control("Go", "go", key="probe.go"),
-                trigger if isinstance(trigger, RoutedActionControl) else None,
+                controls.action("Go", "go", key="probe.go"),
+                trigger if isinstance(trigger, RoutedAction) else None,
                 key="probe.actions",
             ),
             controls.choices(
@@ -121,7 +121,7 @@ class TestWhatEachShellInjects:
     def test_the_component_shell_injects_handler_backed_controls(self) -> None:
         nodes = wt.mounted(Probe()).nodes
 
-        assert isinstance(engine.find(nodes, ActionControl, key="probe.go"), ActionControl)
+        assert isinstance(engine.find(nodes, Action, key="probe.go"), Action)
         assert isinstance(engine.find(nodes, Choices, key="probe.pick").selection, Controlled)
         assert isinstance(engine.find(nodes, FormTrigger, key="probe.edit"), FormTrigger)
 
@@ -129,10 +129,10 @@ class TestWhatEachShellInjects:
         """Routing IDs replace handlers without changing the machine's control keys."""
         nodes = wt.routed(Probe()).nodes
 
-        assert isinstance(engine.find(nodes, RoutedActionControl, key="probe.go"), RoutedActionControl)
+        assert isinstance(engine.find(nodes, RoutedAction, key="probe.go"), RoutedAction)
         assert isinstance(engine.find(nodes, RoutedChoices, key="probe.pick"), RoutedChoices)
         # A routed form has no in-process submit handler, so it lowers to a plain routed control.
-        assert isinstance(engine.find(nodes, RoutedActionControl, key="probe.edit"), RoutedActionControl)
+        assert isinstance(engine.find(nodes, RoutedAction, key="probe.edit"), RoutedAction)
 
     def test_a_form_trigger_is_content_in_one_shell_and_a_control_in_the_other(self) -> None:
         """Drivers expose forms at different levels of the layout tree.
@@ -142,12 +142,10 @@ class TestWhatEachShellInjects:
         Machines that display forms must place each result in the appropriate container.
         """
         assert isinstance(engine.find(wt.mounted(Probe()).nodes, FormTrigger, key="probe.edit"), FormTrigger)
-        assert isinstance(
-            engine.find(wt.routed(Probe()).nodes, RoutedActionControl, key="probe.edit"), RoutedActionControl
-        )
+        assert isinstance(engine.find(wt.routed(Probe()).nodes, RoutedAction, key="probe.edit"), RoutedAction)
 
     def test_both_shells_expose_the_same_control_keys(self) -> None:
-        keyed = (ActionControl, Choices, FormTrigger, RoutedActionControl, RoutedChoices)
+        keyed = (Action, Choices, FormTrigger, RoutedAction, RoutedChoices)
 
         def keys(nodes: object) -> set[str]:
             return {node.key for node in engine.walk(nodes) if isinstance(node, keyed)}

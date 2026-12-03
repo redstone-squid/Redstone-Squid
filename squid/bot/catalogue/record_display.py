@@ -76,7 +76,7 @@ def record_standings(
         else None,
         sl.action_controls(
             *(
-                sl.action_control(
+                sl.action(
                     tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                     partial(open_build, build_id),
                     key=f"holder-{build_id}",

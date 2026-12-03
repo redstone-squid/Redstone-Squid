@@ -270,10 +270,10 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     def _detail_actions(
         self, build: Build, *, has_schematic: bool
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None:
-        actions: list[sl.semantic.ActionControl] = []
+        actions: list[sl.semantic.Action] = []
         if has_schematic:
             actions.append(
-                sl.action_control(
+                sl.action(
                     tr(t"build-schematic-tools-hide = Hide schematic tools")
                     if self._show_schematics
                     else tr(t"build-schematic-tools-show = Schematic tools"),
@@ -283,7 +283,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             )
         if build.submission_status is BuildStatus.PENDING and BUILD_SUBMISSION_APPROVE in self.grants:
             actions.append(
-                sl.action_control(
+                sl.action(
                     tr(t"bot-submission-build-browse-approve = Approve"),
                     partial(self._request_approve, build.revision),
                     key="approve",
@@ -292,7 +292,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             )
         if build.submission_status is BuildStatus.PENDING and BUILD_SUBMISSION_REJECT in self.grants:
             actions.append(
-                sl.action_control(
+                sl.action(
                     tr(t"bot-submission-build-browse-reject = Reject"),
                     partial(self._request_reject, build.revision),
                     key="reject",
@@ -640,7 +640,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.append(self._record_search_help if self._mode == "records" else self._build_search_help)
             nodes.append(
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         tr(t"catalogue-search-help-close = Close help"), self._toggle_search_help, key="close-help"
                     ),
                     key="help-actions",
@@ -668,7 +668,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _workspace_controls(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
         return sl.action_controls(
-            sl.action_control(
+            sl.action(
                 tr(t"build-browse-all-builds = Builds"),
                 partial(self._switch, "builds"),
                 key="all-builds",
@@ -676,7 +676,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 available=self._mode != "builds",
             ),
             bool(self._records)
-            and sl.action_control(
+            and sl.action(
                 tr(t"build-browse-records = Records"),
                 partial(self._switch, "records"),
                 key="all-records",
@@ -684,7 +684,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 available=self._mode != "records",
             ),
             self._record_tools is not None
-            and sl.action_control(
+            and sl.action(
                 tr(t"build-browse-record-tools = Record tools"),
                 partial(self._switch, "tools"),
                 key="record-tools",
@@ -768,7 +768,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                     sl.action_controls(
                         *(
                             # Buttons rather than toggles: a toggle labels itself "Smallest: Off".
-                            sl.action_control(
+                            sl.action(
                                 label,
                                 partial(self._toggle_record_category, category),
                                 key=category,
@@ -784,7 +784,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                                 )
                             )
                         ),
-                        sl.action_control(
+                        sl.action(
                             tr(t"record-browser-all = All criteria"),
                             partial(self._toggle_record_category, None),
                             key="all-criteria",
@@ -800,7 +800,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.append(
                 sl.action_controls(
                     *(
-                        sl.action_control(
+                        sl.action(
                             label,
                             partial(self._select_record_version, version),
                             key=version.value,
@@ -815,15 +815,15 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         return nodes
 
-    def _search_actions(self) -> tuple[sl.semantic.ActionControl[sd.Request[Any, RedstoneSquid]], ...]:
+    def _search_actions(self) -> tuple[sl.semantic.Action[sd.Request[Any, RedstoneSquid]], ...]:
         return (
-            sl.action_control(
+            sl.action(
                 tr(t"catalogue-search-help = Search help"),
                 self._toggle_search_help,
                 key="search-help",
                 tone=sl.Tone.SUCCESS if self._show_search_help else sl.Tone.NEUTRAL,
             ),
-            sl.action_control(
+            sl.action(
                 tr(t"guided-search-reset = Reset"),
                 self._reset_search,
                 key="reset",
@@ -857,7 +857,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             accounts=self._accounts,
         )
 
-    def _build_actions(self, build: Build) -> tuple[sl.semantic.RoutedActionControl, ...]:
+    def _build_actions(self, build: Build) -> tuple[sl.semantic.RoutedAction, ...]:
         """Edit, for anyone who may edit some of the build; the editor decides how much."""
         assert build.id is not None
         if (
@@ -866,7 +866,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         ):
             return ()
         return (
-            sl.routed_action_control(
+            sl.routed_action(
                 tr(t"bot-submission-build-browse-edit = Edit"),
                 build_controls.edit_build.custom_id(build_id=build.id),
                 key="edit",

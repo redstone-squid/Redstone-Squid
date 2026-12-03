@@ -21,7 +21,7 @@ class Counter(ui.Component):
     def render(self) -> ui.LayoutNode:
         return ui.block(
             ui.paragraph(str(self.value)),
-            ui.action_controls(ui.action_control("Increment", self.increment, key="increment"), key="actions"),
+            ui.action_controls(ui.action("Increment", self.increment, key="increment"), key="actions"),
         )
 
     async def increment(self, _event: ui.PressEvent) -> None:

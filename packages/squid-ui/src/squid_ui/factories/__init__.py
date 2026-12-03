@@ -77,7 +77,7 @@ from squid_ui.factories.content import (
     zoned_timestamp,
 )
 from squid_ui.factories.controls import (
-    action_control,
+    action,
     action_controls,
     choice,
     choices,
@@ -90,7 +90,7 @@ from squid_ui.factories.controls import (
     nav_option,
     navigation,
     rating,
-    routed_action_control,
+    routed_action,
     routed_choices,
     toggle,
 )
@@ -99,7 +99,7 @@ __all__ = [
     "ChildLike",
     "Conditional",
     "TextValue",
-    "action_control",
+    "action",
     "action_controls",
     "article",
     "aside",
@@ -141,7 +141,7 @@ __all__ = [
     "rating",
     "region",
     "roster",
-    "routed_action_control",
+    "routed_action",
     "routed_choices",
     "section",
     "stack",

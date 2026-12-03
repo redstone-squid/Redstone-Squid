@@ -102,7 +102,7 @@ def test_semantic_text_and_action_rows_share_the_production_route(target: Target
         sl.code("print(1)"),
         sl.quote("Quote"),
         sl.fields(sl.field("Label", "Value")),
-        sl.action_controls(*(sl.action_control(f"Action {i}", untouched, key=str(i)) for i in range(7)), key="actions"),
+        sl.action_controls(*(sl.action(f"Action {i}", untouched, key=str(i)) for i in range(7)), key="actions"),
         key="content",
         title="Content",
     )
@@ -232,7 +232,7 @@ def test_classic_count_based_primitive_pages_use_its_own_text_pool() -> None:
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_nested_control_groups_preserve_action_order(target: Target[Any, Any, Any, Any]) -> None:
-    actions = tuple(sl.action_control(f"action-{index}", untouched, key=f"key-{index}") for index in range(3))
+    actions = tuple(sl.action(f"action-{index}", untouched, key=f"key-{index}") for index in range(3))
     node = sl.region(
         sl.action_controls(actions[0], sl.semantic.ControlGroup("nested", (actions[1],)), actions[2], key="actions"),
         key="r",

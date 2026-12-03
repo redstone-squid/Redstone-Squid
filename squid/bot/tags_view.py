@@ -82,7 +82,7 @@ class _ModerationActions(sl.Component[ComponentsV2Target, sd.Request[Any, Redsto
             _tag_fields(self._tag),
             sl.action_controls(
                 *(
-                    sl.action_control(
+                    sl.action(
                         _action_label(action),
                         lambda _event, selected=action: self._request(self._tag, selected),
                         key=action,
@@ -265,7 +265,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _alias_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"tags-choose-restriction = Choose restriction"),
                     self._choose_restriction,
                     key="choose-restriction",

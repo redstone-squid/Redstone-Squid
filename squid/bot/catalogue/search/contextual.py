@@ -248,7 +248,7 @@ class _SearchResults(sd.Screen[Suggestion]):
                 placeholder=tr(t"contextual-search-pick = Select a match to add it"),
             ),
             sl.action_controls(
-                sl.action_control(tr(t"contextual-search-cancel = Cancel search"), self._cancel, key="cancel"),
+                sl.action(tr(t"contextual-search-cancel = Cancel search"), self._cancel, key="cancel"),
                 key="search-actions",
             ),
         )

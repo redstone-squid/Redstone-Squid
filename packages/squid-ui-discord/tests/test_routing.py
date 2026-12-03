@@ -1073,7 +1073,7 @@ class TestDrawing:
         document = sl.section(
             sl.heading("Poll"),
             sl.action_controls(
-                sl.routed_action_control("Close poll", POLL_CLOSE.id(), key="close", tone=sl.Tone.DANGER), key="c"
+                sl.routed_action("Close poll", POLL_CLOSE.id(), key="close", tone=sl.Tone.DANGER), key="c"
             ),
         )
 
@@ -1109,15 +1109,13 @@ class TestDrawing:
             render_static(document)
 
     def test_a_bound_control_still_needs_a_session(self) -> None:
-        document = sl.action_controls(sl.action_control("Press", _press, key="press"), key="c")
+        document = sl.action_controls(sl.action("Press", _press, key="press"), key="c")
 
         with pytest.raises(TypeError, match="require a mounted Discord frontend"):
             render_static([document])
 
     def test_a_routed_scene_round_trips_through_the_codec(self) -> None:
-        document = sl.block(
-            sl.action_controls(sl.routed_action_control("Edit", EDIT_BUILD.id(build_id=3), key="e"), key="c")
-        )
+        document = sl.block(sl.action_controls(sl.routed_action("Edit", EDIT_BUILD.id(build_id=3), key="e"), key="c"))
 
         planned = sl.planning.plan(document, target=squid_ui.ext.discord.DISCORD_V2_DPY27).scene
         payload = sl.scene.Codec.dumps(planned)
@@ -1131,7 +1129,7 @@ class TestDrawing:
         assert row.items == (discord_scene.RoutedButton("Edit", "edit:build:3"),)
 
     def test_the_old_scene_custom_id_field_is_not_accepted(self) -> None:
-        document = sl.action_controls(sl.routed_action_control("Close", POLL_CLOSE.id(), key="close"), key="c")
+        document = sl.action_controls(sl.routed_action("Close", POLL_CLOSE.id(), key="close"), key="c")
         payload = sl.scene.Codec.to_dict(sl.planning.plan(document, target=squid_ui.ext.discord.DISCORD_V2_DPY27).scene)
         routed = payload["body"]["children"][0]["items"][0]
         routed["custom_id"] = routed.pop("route_id")
@@ -1140,7 +1138,7 @@ class TestDrawing:
             sl.scene.Codec.from_dict(payload)
 
     def test_the_html_preview_emits_the_route(self) -> None:
-        document = sl.action_controls(sl.routed_action_control("Close", POLL_CLOSE.id(), key="close"), key="c")
+        document = sl.action_controls(sl.routed_action("Close", POLL_CLOSE.id(), key="close"), key="c")
 
         html = squid_ui.ext.discord.preview.DiscordPreviewRenderer().draw(
             sl.planning.plan(document, target=squid_ui.ext.discord.DISCORD_V2_DPY27).scene

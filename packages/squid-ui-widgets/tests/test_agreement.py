@@ -8,7 +8,7 @@ import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_reactivity.inspection import inspect_cells
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import ActionControl
+from squid_ui.authoring.semantic import Action
 
 
 def _agreement(
@@ -52,7 +52,7 @@ async def test_it_resolves_once_and_reports_participants_in_declared_order() -> 
     assert agreement.approved == ("1", "2")
     assert agreement.resolved
     assert resolved == [("1", "2")], "resolving twice would append a second entry"
-    assert all(not control.available for control in engine.find_all(engine.render_tree(agreement), ActionControl))
+    assert all(not control.available for control in engine.find_all(engine.render_tree(agreement), Action))
 
 
 async def test_withdrawing_removes_only_the_pressing_participant() -> None:

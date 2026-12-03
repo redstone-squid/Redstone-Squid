@@ -12,7 +12,7 @@ from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     ChildLike,
-    action_control,
+    action,
     action_controls,
     choice,
     choices,
@@ -162,7 +162,7 @@ class SearchPicker[ItemT](Component):
                     paragraph(self.label(item)),
                     note(self.description(item)) if self.description is not None else None,
                     action_controls(
-                        action_control(
+                        action(
                             chrome.remove,
                             remove,
                             key=f"{self.key}.remove.{identity}",
@@ -215,7 +215,7 @@ class SearchPicker[ItemT](Component):
         return (
             note(self.copy.failed),
             action_controls(
-                action_control(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
             ),
         )
@@ -252,13 +252,13 @@ class SearchPicker[ItemT](Component):
         )
         navigation = (
             action_controls(
-                action_control(
+                action(
                     chrome.previous,
                     partial(self._move, "previous", self.session.revision),
                     key=f"{self.key}.previous",
                     available=self.session.source.capabilities.backward and batch.has_previous,
                 ),
-                action_control(
+                action(
                     chrome.next,
                     partial(self._move, "next", self.session.revision),
                     key=f"{self.key}.next",
@@ -275,7 +275,7 @@ class SearchPicker[ItemT](Component):
             navigation,
             note(status_text) if status_text is not None else None,
             action_controls(
-                action_control(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
             )
             if retry

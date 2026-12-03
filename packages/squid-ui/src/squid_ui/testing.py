@@ -14,7 +14,7 @@ from pathlib import Path
 from string.templatelib import Template
 from typing import Any
 
-from squid_ui.authoring.semantic import ActionControl, AnyLayoutNode, ChoiceEvent, Choices, FormTrigger
+from squid_ui.authoring.semantic import Action, AnyLayoutNode, ChoiceEvent, Choices, FormTrigger
 from squid_ui.content.text import NEUTRAL, Text, TextLike, resolve_text
 from squid_ui.interactions import (
     ActionMode,
@@ -298,9 +298,9 @@ def submit_event(
 # --- Driving a render ---------------------------------------------------------------------
 
 
-def control(tree: Tree, key: str) -> ActionControl:
+def control(tree: Tree, key: str) -> Action:
     """The single control keyed `key` in `tree`."""
-    return find(tree, ActionControl, key=key)
+    return find(tree, Action, key=key)
 
 
 async def press(
@@ -310,7 +310,7 @@ async def press(
     actor: str = "1",
     responder: ActionResponder | None = None,
 ) -> None:
-    """Render the component and directly invoke the keyed ActionControl handler.
+    """Render the component and directly invoke the keyed Action handler.
 
     This bypasses mounted admission, guards, concurrency modes, and transactions.
     """

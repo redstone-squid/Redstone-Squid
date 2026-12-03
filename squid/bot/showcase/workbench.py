@@ -212,34 +212,30 @@ class Workbench(InspectablePanel):
                 tone=sl.Tone.SUCCESS,
             ),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"layout-workbench-small-sample = Small sample"),
                     self._small,
                     key="small",
                     record=self.history,
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"layout-workbench-oversized-sample = Oversized sample"),
                     self._large,
                     key="large",
                     record=self.history,
                 ),
-                sl.action_control(
-                    tr(t"layout-workbench-undo = Undo"), self._undo, key="undo", available=self.history.can_undo
-                ),
-                sl.action_control(
-                    tr(t"layout-workbench-redo = Redo"), self._redo, key="redo", available=self.history.can_redo
-                ),
+                sl.action(tr(t"layout-workbench-undo = Undo"), self._undo, key="undo", available=self.history.can_undo),
+                sl.action(tr(t"layout-workbench-redo = Redo"), self._redo, key="redo", available=self.history.can_redo),
                 key="editing",
             ),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"layout-workbench-publish-sample = Publish sample"),
                     self._publish,
                     key="publish",
                     available=not draft.publishing,
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"layout-workbench-failure-armed = Failure armed")
                     if self.fail_next
                     else tr(t"layout-workbench-fail-next-publish = Fail next publish"),
@@ -338,7 +334,7 @@ class BuildPreview(InspectablePanel):
             sl.heading(tr(t"layout-workbench-toggle-tags = Add or remove tags")),
             sl.action_controls(
                 *(
-                    sl.action_control(
+                    sl.action(
                         tag,
                         partial(self._tag, tag=tag, selected=tag in tags),
                         key=f"tag-{i}",

@@ -379,11 +379,11 @@ def default_nav(context: NavigationContext) -> Sequence[NavNode]:
 
     def control(
         label: TextLike, binding: Callable[..., Awaitable[None]] | str, key: str, available: bool
-    ) -> sem.ActionControl | sem.RoutedActionControl:
+    ) -> sem.Action | sem.RoutedAction:
         return (
-            sem.RoutedActionControl(key, label, binding, available=available)
+            sem.RoutedAction(key, label, binding, available=available)
             if isinstance(binding, str)
-            else sem.ActionControl(key, label, binding, available=available)
+            else sem.Action(key, label, binding, available=available)
         )
 
     previous = (

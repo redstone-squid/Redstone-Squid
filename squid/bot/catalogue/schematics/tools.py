@@ -90,7 +90,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         videos_enabled = self._schematics.videos is not None and self._schematics.videos.enabled
         return (
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"bot-submission-build-browse-download-schematic = Download"),
                     self._schematic_download,
                     key="schematic-download",
@@ -101,13 +101,13 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
                     key="convert",
                     on_submit=self._convert,
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"schematic-convert-release = Choose conversion release"),
                     sd.on_press(self._choose_conversion_version),
                     key="convert-version",
                 ),
                 self._conversion_version is not None
-                and sl.action_control(
+                and sl.action(
                     tr(t"schematic-convert-original = Keep original version"),
                     self._reset_conversion_version,
                     key="source-version",
@@ -118,23 +118,23 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
                     key="conversion-maintenance",
                     on_submit=self._convert_maintenance,
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"bot-submission-build-browse-render-schematic = Preview image"),
                     self._schematic_render,
                     key="schematic-render",
                 ),
                 videos_enabled
-                and sl.action_control(
+                and sl.action(
                     tr(t"schematic-video-action = Render video"), sd.on_press(self._open_video), key="guided-video"
                 ),
                 videos_enabled
                 and self._video_job_id is not None
-                and sl.action_control(
+                and sl.action(
                     tr(t"schematic-video-refresh = Check video"),
                     sd.on_press(self._refresh_video),
                     key="video-refresh",
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"bot-submission-build-browse-schematic-info = Details"),
                     self._schematic_info,
                     key="schematic-info",

@@ -12,7 +12,7 @@ import pytest
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import ActionControl, Choices, FormTrigger, List
+from squid_ui.authoring.semantic import Action, Choices, FormTrigger, List
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.navigation_controls import page_select_nav
 from squid_ui.ext.discord.primitives import Paginate
@@ -25,7 +25,7 @@ from squid_ui.planning.pagination.navigation import (
 )
 from squid_ui.profiling import ActionStatus, MemoryProfiler, OperationKind
 
-KEYED_CONTROLS = (ActionControl, Choices, FormTrigger)
+KEYED_CONTROLS = (Action, Choices, FormTrigger)
 
 
 def _form() -> sl.forms.FormSpec:
@@ -148,7 +148,7 @@ async def test_one_interaction_through_the_real_funnel_reaches_a_handler(
     for node in engine.walk(tree):
         if not isinstance(node, KEYED_CONTROLS) or node.key not in handlers:
             continue
-        if isinstance(node, ActionControl) and not node.available:
+        if isinstance(node, Action) and not node.available:
             continue
         key = node.key
         if isinstance(node, Choices):

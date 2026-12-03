@@ -283,7 +283,7 @@ async def test_selection_actions_need_something_to_select() -> None:
     tree = render_index(screen)
 
     assert not query(tree, select(object).key("unfollow_selected")).exists()
-    mark_read = query(tree, select(sl.semantic.ActionControl).key("mark_selected_read")).one().node
+    mark_read = query(tree, select(sl.semantic.Action).key("mark_selected_read")).one().node
     assert mark_read.available is False
 
 

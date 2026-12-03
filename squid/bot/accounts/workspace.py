@@ -263,8 +263,8 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             return (sl.status(tr(t"account-workspace-loading-account = Loading account.")),)
         return (self._tabs,)
 
-    def _privacy_control(self) -> sl.semantic.ActionControl[sd.Request]:
-        return sl.action_control(
+    def _privacy_control(self) -> sl.semantic.Action[sd.Request]:
+        return sl.action(
             tr(t"account-workspace-review-privacy-notice = Create account"), self._create_account, key="create-account"
         )
 
@@ -294,7 +294,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             can_refresh
             and sl.note(tr(t"account-refresh-help = Refresh Minecraft after you change your in-game name or skin.")),
         )
-        controls: list[sl.semantic.ActionControl[sd.Request] | sl.semantic.FormTrigger[sd.Request]] = []
+        controls: list[sl.semantic.Action[sd.Request] | sl.semantic.FormTrigger[sd.Request]] = []
         controls.append(
             sl.form(
                 tr(t"account-workspace-link-minecraft-account = Link Minecraft account"),
@@ -305,7 +305,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         )
         if can_refresh:
             controls.append(
-                sl.action_control(
+                sl.action(
                     tr(t"account-workspace-refresh-minecraft = Refresh Minecraft"),
                     self._refresh_identity,
                     key="refresh",
@@ -324,7 +324,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             header,
             sl.action_controls(*controls, key="identity-tools", display=sl.semantic.ControlDisplay.INDIVIDUAL),
             sl.action_controls(
-                sl.routed_action_control(
+                sl.routed_action(
                     tr(t"discord-indexing-manage = Manage automatic indexing"),
                     open_indexing_settings.custom_id(),
                     key="indexing",
@@ -348,12 +348,12 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 ),
             ),
             sl.action_controls(
-                sl.routed_action_control(
+                sl.routed_action(
                     tr(t"account-credits-builds = Your builds"),
                     BuildBrowseScreen.open_creator_builds.custom_id(public_id=account.public_account_id),
                     key="builds",
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"account-search-credit-names = Search credited names"),
                     self._choose_claim,
                     key="search-claims",
@@ -381,7 +381,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 ),
             ),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"account-workspace-create-merge-code = Create merge code"),
                     self._create_merge_code,
                     key="merge-code",

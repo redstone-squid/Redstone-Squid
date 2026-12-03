@@ -262,7 +262,7 @@ its callback body into the submit handler.
 | `View.interaction_check` | `AccessPolicy`; action guards | `Owner`, `Users`, `Everyone`, or async `Check` gates the message root. Guards apply finer action policy. |
 | `View.on_error` | `MessageRoot(on_error=...)` / `MessageRootDefaults(on_error=...)` | One host hook receives the interaction, exception, and action source. Routers configure their own hook. |
 | `DynamicItem` | `Route`, `RouteGroup`, `Router` | Keep stable IDs and aliases; register the router at startup. |
-| Decorated button callback | `sl.action_control(..., on_click=...)` | Reuse the service call, not the live item. Annotate the callback with `sd.PressEvent` and use `event.context` for Discord facts. |
+| Decorated button callback | `sl.action(..., on_click=...)` | Reuse the service call, not the live item. Annotate the callback with `sd.PressEvent` and use `event.context` for Discord facts. |
 | `Modal.on_submit` | `FormSpec` or `sl.forms.Form` plus `SubmitEvent` | Parsing and retry policy move out of the Discord modal class. |
 | Ephemeral edit token | `RenewEphemeral` with an expiry-supervising `MessageRootScheduler` | Interactive edits can renew credentials; unattended authority still expires. |
 

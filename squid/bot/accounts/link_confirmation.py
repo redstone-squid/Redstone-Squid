@@ -122,14 +122,14 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
                 bool(card_fields) and sl.fields(*card_fields),
             ),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     self._accept_label,
                     self._accept,
                     key="accept",
                     tone=sl.Tone.SUCCESS,
                 ),
-                sl.action_control(tr(t"consent-cancel = Cancel"), self._cancel, key="cancel"),
-                sl.action_control(tr(t"consent-privacy-notice = Privacy notice"), self._privacy, key="privacy"),
+                sl.action(tr(t"consent-cancel = Cancel"), self._cancel, key="cancel"),
+                sl.action(tr(t"consent-privacy-notice = Privacy notice"), self._privacy, key="privacy"),
                 key="consent-actions",
             ),
         )

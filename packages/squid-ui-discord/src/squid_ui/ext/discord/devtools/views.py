@@ -221,13 +221,13 @@ class MessageRootInspector(sl.Component):
     # --- Controls -----------------------------------------------------------------------
 
     def _controls(self, *, back: bool) -> sl.semantic.ActionControls:
-        controls: list[sl.semantic.ActionControl] = []
+        controls: list[sl.semantic.Action] = []
         if back:
-            controls.append(sl.action_control("Back", self._back, key="back"))
+            controls.append(sl.action("Back", self._back, key="back"))
         controls.extend(
             (
-                sl.action_control("Refresh", self._refresh, key="refresh", emphasis=sl.semantic.Emphasis.SUBTLE),
-                sl.action_control("Close", self._close, key="close", emphasis=sl.semantic.Emphasis.SUBTLE),
+                sl.action("Refresh", self._refresh, key="refresh", emphasis=sl.semantic.Emphasis.SUBTLE),
+                sl.action("Close", self._close, key="close", emphasis=sl.semantic.Emphasis.SUBTLE),
             )
         )
         return sl.action_controls(*controls, key="controls")
@@ -372,7 +372,7 @@ class OperationalInspector(sl.Component):
                 if self._devtools_runtime.policy.permits(DevToolsAction.REFRESH_MOUNT):
                     children.append(
                         sl.action_controls(
-                            sl.action_control("Refresh root", self._refresh_selected_root, key="refresh-root"),
+                            sl.action("Refresh root", self._refresh_selected_root, key="refresh-root"),
                             key="root-actions",
                         )
                     )
@@ -430,13 +430,13 @@ class OperationalInspector(sl.Component):
                 if self._devtools_runtime.policy.permits(DevToolsAction.CLOSE_SESSION):
                     confirmation = (
                         sl.action_controls(
-                            sl.action_control("Confirm close", self._confirm_close_session, key="confirm-close"),
-                            sl.action_control("Cancel", self._cancel_close_session, key="cancel-close"),
+                            sl.action("Confirm close", self._confirm_close_session, key="confirm-close"),
+                            sl.action("Cancel", self._cancel_close_session, key="cancel-close"),
                             key="confirmation",
                         )
                         if self.confirming_session == session.id
                         else sl.action_controls(
-                            sl.action_control("Close session", self._request_close_session, key="close-session"),
+                            sl.action("Close session", self._request_close_session, key="close-session"),
                             key="session-actions",
                         )
                     )
@@ -486,9 +486,7 @@ class OperationalInspector(sl.Component):
         nodes: list[sl.LayoutNode] = [sl.section(sl.heading("Queues and subscribers"), sl.code("\n".join(lines)))]
         if self._devtools_runtime.policy.permits(DevToolsAction.WAIT_IDLE):
             nodes.append(
-                sl.action_controls(
-                    sl.action_control("Wait for idle", self._wait_idle, key="wait-idle"), key="queue-actions"
-                )
+                sl.action_controls(sl.action("Wait for idle", self._wait_idle, key="wait-idle"), key="queue-actions")
             )
         return (*nodes, self._controls(back=True))
 
@@ -519,7 +517,7 @@ class OperationalInspector(sl.Component):
         if self._devtools_runtime.policy.permits(DevToolsAction.CLEAR_PROFILE):
             nodes.append(
                 sl.action_controls(
-                    sl.action_control("Clear profile", self._clear_profile, key="clear-profile"),
+                    sl.action("Clear profile", self._clear_profile, key="clear-profile"),
                     key="profile-actions",
                 )
             )
@@ -578,19 +576,19 @@ class OperationalInspector(sl.Component):
                         )
                     )
         nodes: list[sl.LayoutNode] = [sl.section(sl.heading("Persistence"), sl.code(body)), *record_nodes]
-        actions: list[sl.semantic.ActionControl] = []
+        actions: list[sl.semantic.Action] = []
         if durable is not None and self._devtools_runtime.policy.permits(DevToolsAction.FLUSH_PERSISTENCE):
-            actions.append(sl.action_control("Flush", self._flush_persistence, key="flush"))
+            actions.append(sl.action("Flush", self._flush_persistence, key="flush"))
         if durable is not None and self._devtools_runtime.policy.permits(DevToolsAction.RECOVER_PERSISTENCE):
             if self.confirming_action == DevToolsAction.RECOVER_PERSISTENCE:
                 actions.extend(
                     (
-                        sl.action_control("Confirm recovery", self._confirm_recovery, key="confirm-recovery"),
-                        sl.action_control("Cancel", self._cancel_action, key="cancel-recovery"),
+                        sl.action("Confirm recovery", self._confirm_recovery, key="confirm-recovery"),
+                        sl.action("Cancel", self._cancel_action, key="cancel-recovery"),
                     )
                 )
             else:
-                actions.append(sl.action_control("Recover", self._request_recovery, key="recover"))
+                actions.append(sl.action("Recover", self._request_recovery, key="recover"))
         if (
             durable is not None
             and self.selected_records
@@ -599,12 +597,12 @@ class OperationalInspector(sl.Component):
             if self.confirming_action == DevToolsAction.PURGE_PERSISTENCE:
                 actions.extend(
                     (
-                        sl.action_control("Confirm purge", self._confirm_purge, key="confirm-purge"),
-                        sl.action_control("Cancel", self._cancel_action, key="cancel-purge"),
+                        sl.action("Confirm purge", self._confirm_purge, key="confirm-purge"),
+                        sl.action("Cancel", self._cancel_action, key="cancel-purge"),
                     )
                 )
             else:
-                actions.append(sl.action_control("Purge selected", self._request_purge, key="purge"))
+                actions.append(sl.action("Purge selected", self._request_purge, key="purge"))
         if actions:
             nodes.append(sl.action_controls(*actions, key="persistence-actions"))
         return (*nodes, self._controls(back=True))
@@ -678,13 +676,13 @@ class OperationalInspector(sl.Component):
         )
 
     def _controls(self, *, back: bool = False) -> sl.semantic.ActionControls:
-        controls: list[sl.semantic.ActionControl] = []
+        controls: list[sl.semantic.Action] = []
         if back:
-            controls.append(sl.action_control("Back", self._back, key="back"))
+            controls.append(sl.action("Back", self._back, key="back"))
         controls.extend(
             (
-                sl.action_control("Refresh", self._refresh, key="refresh", emphasis=sl.semantic.Emphasis.SUBTLE),
-                sl.action_control("Close", self._close, key="close", emphasis=sl.semantic.Emphasis.SUBTLE),
+                sl.action("Refresh", self._refresh, key="refresh", emphasis=sl.semantic.Emphasis.SUBTLE),
+                sl.action("Close", self._close, key="close", emphasis=sl.semantic.Emphasis.SUBTLE),
             )
         )
         return sl.action_controls(*controls, key="controls")

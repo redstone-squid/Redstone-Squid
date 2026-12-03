@@ -56,9 +56,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         ]
         nodes.append(
             sl.action_controls(
-                sl.action_control(
-                    tr(t"inference-candidates-retry = Retry retained inference"), self._retry, key="retry"
-                ),
+                sl.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry, key="retry"),
                 key="recovery",
             )
         )
@@ -105,7 +103,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
                 )
             details.append(
                 sl.action_controls(
-                    sl.action_control(tr(t"inference-candidates-open = Open candidate draft"), self._open, key="open"),
+                    sl.action(tr(t"inference-candidates-open = Open candidate draft"), self._open, key="open"),
                     key="actions",
                 )
             )

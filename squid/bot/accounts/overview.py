@@ -173,7 +173,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
             )
         nodes.append(
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"account-view-edit-page = Edit profile"),
                     self._edit_page,
                     key="edit_page",
@@ -189,7 +189,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
                 ),
                 # Strangers see a filtered projection, so check visibility changes on the real page.
                 self._public_id is not None
-                and sl.routed_action_control(
+                and sl.routed_action(
                     tr(t"account-view-public-page = View public page"),
                     CreatorPage.open.custom_id(public_id=self._public_id),
                     key="public_page",
@@ -204,7 +204,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
                     off_label=tr(t"account-view-hidden-from-page = Hidden"),
                 ),
                 bool(self.identities)
-                and sl.action_control(
+                and sl.action(
                     tr(t"account-view-unlink = Unlink account"),
                     self._unlink,
                     key="unlink",

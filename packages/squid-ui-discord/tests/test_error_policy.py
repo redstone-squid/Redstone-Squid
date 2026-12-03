@@ -20,7 +20,7 @@ class FailingPanel(sd.Screen):
     def render(self) -> sl.LayoutNode:
         return sl.stack(
             sl.paragraph(str(self.count)),
-            sl.action_controls(sl.action_control("Fail", self.fail, key="fail"), key="actions"),
+            sl.action_controls(sl.action("Fail", self.fail, key="fail"), key="actions"),
         )
 
     async def fail(self, event: sl.PressEvent) -> None:

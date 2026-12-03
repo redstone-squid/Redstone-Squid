@@ -122,19 +122,17 @@ class AttachmentReview(sd.Screen[None]):
                 nodes.append(sl.action_controls(*links, key="sources"))
             nodes.append(
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         "Preview original", partial(self._review, build, self.index, "preview", ""), key="preview"
                     ),
-                    sl.action_control(
+                    sl.action(
                         "Publish to Catbox and attach",
                         partial(self._review, build, self.index, "assign", ""),
                         key="assign",
                     ),
                     sl.form("Exclude from this build", ExcludeAttachment(self, build, self.index), key="exclude"),
-                    sl.action_control(
-                        "Other candidate", partial(self._candidate, item["attachment_id"]), key="candidate"
-                    ),
-                    len(failures) > 1 and sl.action_control("Next attachment", self._advance, key="advance"),
+                    sl.action("Other candidate", partial(self._candidate, item["attachment_id"]), key="candidate"),
+                    len(failures) > 1 and sl.action("Next attachment", self._advance, key="advance"),
                     key="review-actions",
                 )
             )
@@ -148,14 +146,12 @@ class AttachmentReview(sd.Screen[None]):
                 (
                     sl.note(f"Last decision · {decision}"),
                     sl.action_controls(
-                        sl.action_control(
-                            "Reopen last decision", partial(self._review, build, -1, "reopen", ""), key="reopen"
-                        ),
+                        sl.action("Reopen last decision", partial(self._review, build, -1, "reopen", ""), key="reopen"),
                         key="history",
                     ),
                 )
             )
-        nodes.append(sl.action_controls(sl.action_control("Next build", self._next, key="next"), key="queue"))
+        nodes.append(sl.action_controls(sl.action("Next build", self._next, key="next"), key="queue"))
         return nodes
 
     async def _candidate(self, attachment_id: str, event: sd.PressEvent) -> None:

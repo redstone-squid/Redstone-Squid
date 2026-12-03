@@ -340,7 +340,7 @@ async def test_overview_previews_the_public_page_strangers_see() -> None:
     panel = _overview(accounts=_seeded(DISCORD), account_id=ACCOUNT_ID, actor_id=AUTHOR_ID)
     await panel.on_load()
 
-    control = find(render_tree(panel), sl.semantic.RoutedActionControl, key="public_page")
+    control = find(render_tree(panel), sl.semantic.RoutedAction, key="public_page")
     assert control.route_id == CreatorPage.open.custom_id(public_id=UUID(int=ACCOUNT_ID))
 
 
@@ -954,7 +954,7 @@ async def test_identity_visibility_needs_a_selected_identity() -> None:
     tree = render_tree(panel)
 
     assert "identity_visibility" not in keys(tree)
-    assert find(tree, sl.semantic.ActionControl, key="unlink").available is False
+    assert find(tree, sl.semantic.Action, key="unlink").available is False
 
 
 def test_linked_account_picker_uses_plain_names_and_visibility() -> None:

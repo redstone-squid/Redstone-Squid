@@ -96,7 +96,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         if len(self.tabs) <= 5:
             selector = action_controls(
                 *(
-                    controls.action_control(
+                    controls.action(
                         tab.label,
                         f"select:{tab.key}",
                         key=f"{self.key}.{tab.key}",

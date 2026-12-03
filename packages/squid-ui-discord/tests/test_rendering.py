@@ -22,7 +22,7 @@ from squid_reactivity.topics import CellAddress
 from squid_ui import Component, ContextKey, PressEvent, state
 from squid_ui.authoring.document import Asset, Document, InlineAsset
 from squid_ui.authoring.semantic import (
-    ActionControl,
+    Action,
     ActionControls,
     Choice,
     Choices,
@@ -951,7 +951,7 @@ def test_semantic_actions_are_namespaced_across_embedded_instances() -> None:
     class Child(Component[ComponentsV2Target]):
         @override
         def render(self):
-            return ActionControls((ActionControl("run", "Run", run),), key="toolbar")
+            return ActionControls((Action("run", "Run", run),), key="toolbar")
 
     class Parent(Component[ComponentsV2Target]):
         def __init__(self) -> None:

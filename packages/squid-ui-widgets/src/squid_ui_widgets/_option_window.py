@@ -53,13 +53,13 @@ class OptionWindow:
         return (
             paragraph(controls.chrome.page_footer(self.page + 1, self.pages)),
             action_controls(
-                controls.action_control(
+                controls.action(
                     controls.chrome.previous,
                     previous,
                     key=f"{key}.previous",
                     available=self.page > 0,
                 ),
-                controls.action_control(
+                controls.action(
                     controls.chrome.next,
                     next,
                     key=f"{key}.next",

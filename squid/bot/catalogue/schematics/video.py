@@ -90,7 +90,7 @@ class VideoEditor(sd.Screen[VideoRenderRequest]):
                 sl.stack(
                     sl.paragraph(f"Tick {item.tick}: {position}"),
                     sl.action_controls(
-                        sl.action_control(
+                        sl.action(
                             tr(t"video-remove-activation = Remove activation"),
                             partial(self._remove, index),
                             key=f"remove-{index}",
@@ -136,8 +136,8 @@ class VideoEditor(sd.Screen[VideoRenderRequest]):
             nodes.append(self.candidates)
         nodes.append(
             sl.action_controls(
-                sl.action_control(tr(t"video-render = Render video"), self._apply, key="render"),
-                sl.action_control(tr(t"video-cancel = Cancel"), self._cancel, key="cancel"),
+                sl.action(tr(t"video-render = Render video"), self._apply, key="render"),
+                sl.action(tr(t"video-cancel = Cancel"), self._cancel, key="cancel"),
                 key="video-actions",
             )
         )
@@ -145,9 +145,7 @@ class VideoEditor(sd.Screen[VideoRenderRequest]):
 
     def _input_detail(self, position: VideoPosition) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         return sl.action_controls(
-            sl.action_control(
-                tr(t"video-use-input = Use this input"), partial(self._use_input, position), key="use-input"
-            ),
+            sl.action(tr(t"video-use-input = Use this input"), partial(self._use_input, position), key="use-input"),
             key="input-actions",
         )
 

@@ -120,8 +120,8 @@ class LookupScreen(sd.Screen[Suggestion]):
             *help_text,
             self.picker,
             sl.action_controls(
-                sl.action_control(self.confirm, self._confirm, key="confirm", available=bool(self.picker.picked)),
-                sl.action_control(tr(t"lookup-cancel = Cancel"), self._cancel, key="cancel"),
+                sl.action(self.confirm, self._confirm, key="confirm", available=bool(self.picker.picked)),
+                sl.action(tr(t"lookup-cancel = Cancel"), self._cancel, key="cancel"),
                 key="lookup-actions",
             ),
         )

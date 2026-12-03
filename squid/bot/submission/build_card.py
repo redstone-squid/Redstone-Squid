@@ -250,9 +250,7 @@ def _attachment_review_action(build: Build) -> sl.LayoutNode[ComponentsV2Target,
         and (build.extra_info.get("attachment_failures") or build.extra_info.get("attachment_resolutions"))
     ):
         return sl.action_controls(
-            sl.routed_action_control(
-                "Review attachments", review_attachments.custom_id(build_id=build.id), key="review"
-            ),
+            sl.routed_action("Review attachments", review_attachments.custom_id(build_id=build.id), key="review"),
             key="attachment-review",
         )
     return None
@@ -273,7 +271,7 @@ def _build_source(build: Build) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Re
             return (
                 note,
                 sl.action_controls(
-                    sl.routed_action_control(
+                    sl.routed_action(
                         "Preview original",
                         preview_build_source.custom_id(channel_id=source.channel_id, message_id=source.id),
                         key="preview",

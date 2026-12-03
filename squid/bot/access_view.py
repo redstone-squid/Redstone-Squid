@@ -182,7 +182,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     sl.heading(tr(t"access-home = What do you want to do?")),
                     sl.action_controls(
                         *(
-                            sl.action_control(label, partial(self._open, key), key=key)
+                            sl.action(label, partial(self._open, key), key=key)
                             for key, label, allowed in tasks
                             if allowed
                         ),
@@ -207,9 +207,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 if not self._may_grant and PERM_SUBJECT_INSPECT in self.grants:
                     nodes.append(
                         sl.action_controls(
-                            sl.action_control(
-                                tr(t"access-find = Find a bot action"), self._choose_permission, key="action"
-                            ),
+                            sl.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="action"),
                             key="find-action",
                         )
                     )
@@ -269,7 +267,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 nodes.append(self._catalogue(leaves, role.name))
             nodes.append(
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         tr(t"access-ui-back-to-bot-roles = Back to bot roles"), partial(self._open, "roles"), key="back"
                     ),
                     key="role-back",
@@ -278,7 +276,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         elif page == "reference":
             nodes.append(
                 sl.action_controls(
-                    sl.action_control(tr(t"access-find = Find a bot action"), self._choose_permission, key="find"),
+                    sl.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="find"),
                     key="find-controls",
                 )
             )
@@ -298,7 +296,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         if page in {"edit", "reference"} and (self._selected_role or self._selected_pattern):
             nodes.append(
                 sl.action_controls(
-                    sl.action_control(tr(t"access-ui-back = Back"), self._go_back, key="back-selection"),
+                    sl.action(tr(t"access-ui-back = Back"), self._go_back, key="back-selection"),
                     key="back-controls",
                 )
             )
@@ -306,7 +304,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.append(
                 sl.action_controls(
                     *(
-                        sl.action_control(label, partial(self._open, key), key="nav-" + key)
+                        sl.action(label, partial(self._open, key), key="nav-" + key)
                         for key, label, allowed in tasks
                         if allowed and key != page
                     ),
@@ -541,8 +539,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     )
                 ),
                 sl.action_controls(
-                    sl.action_control(verb, partial(self._confirm_change, expected=review), key="confirm-change"),
-                    sl.action_control(tr(t"access-ui-back = Back"), self._cancel_change, key="back"),
+                    sl.action(verb, partial(self._confirm_change, expected=review), key="confirm-change"),
+                    sl.action(tr(t"access-ui-back = Back"), self._cancel_change, key="back"),
                     key="review-actions",
                 ),
             )
@@ -643,13 +641,13 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
             sl.action_controls(
                 self._may_grant
-                and sl.action_control(
+                and sl.action(
                     tr(t"access-choose-permission = Change one action"),
                     self._choose_permission,
                     key="choose-permission",
                 ),
                 self._may_manage_roles
-                and sl.action_control(
+                and sl.action(
                     tr(t"access-choose-role = Assign or remove a bot role"), self._choose_role, key="choose-role"
                 ),
                 self._may_grant
@@ -688,7 +686,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 (
                     sl.note(role.name),
                     sl.action_controls(
-                        sl.action_control(
+                        sl.action(
                             tr(t"access-bulk-assign = Choose multiple recipients"),
                             partial(self._assign_selected, role),
                             key="multi-assign",
@@ -788,17 +786,17 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 sl.note(_role_summary(role)),
                 sl.note(f"{len(leaves)} actions granted"),
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         tr(t"access-ui-view-granted-actions = View granted actions"),
                         partial(self._role_actions, role.id),
                         key="view-actions",
                     ),
-                    sl.action_control(
+                    sl.action(
                         tr(t"access-ui-assign-or-remove-this-role = Assign to members or Discord roles"),
                         partial(self._assign_selected, role),
                         key="assign-selected",
                     ),
-                    sl.action_control(
+                    sl.action(
                         tr(t"access-ui-edit-role-settings = Edit role settings"),
                         partial(self._show_role_tools, role.id),
                         key="settings",
@@ -828,11 +826,11 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     on_submit=partial(self._rank_selected, role.id, revision),
                 ),
                 *(
-                    sl.action_control(label, partial(self._pick_role_value, role, operation, revision), key=operation)
+                    sl.action(label, partial(self._pick_role_value, role, operation, revision), key=operation)
                     for operation, label in _ROLE_ACTIONS
                     if operation not in {"rank", "delete"}
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"access-view-delete-role = Delete role"),
                     partial(self._delete_selected, role, revision),
                     key="delete",

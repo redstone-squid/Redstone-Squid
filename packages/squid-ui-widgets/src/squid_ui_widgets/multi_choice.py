@@ -365,7 +365,7 @@ class MultiChoice:
             selection,
             (
                 action_controls(
-                    controls.action_control(
+                    controls.action(
                         controls.chrome.apply,
                         "apply",
                         key=f"{self.key}.apply",

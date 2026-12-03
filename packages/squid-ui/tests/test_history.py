@@ -16,7 +16,7 @@ from squid_reactivity.inspection import inspect_cells
 from squid_reactivity.operations import OperationContext
 from squid_reactivity.transactions import ChangeToken, TransactionContribution, enlist, readonly_transaction
 from squid_ui import Component, Reactive, state
-from squid_ui.authoring.semantic import ActionControl
+from squid_ui.authoring.semantic import Action
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.runtime import (
@@ -77,10 +77,10 @@ def panel() -> tuple[Panel, Workspace]:
     return subject, workspace
 
 
-def controls(stack: History) -> tuple[ActionControl, ActionControl]:
+def controls(stack: History) -> tuple[Action, Action]:
     undo, redo = history_actions(stack).controls
-    assert isinstance(undo, ActionControl)
-    assert isinstance(redo, ActionControl)
+    assert isinstance(undo, Action)
+    assert isinstance(redo, Action)
     return undo, redo
 
 

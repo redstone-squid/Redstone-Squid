@@ -21,17 +21,15 @@ class Rows(sl.Component):
         await event.acknowledge()
 
     async def _reveal(self, event: sl.PressEvent) -> None:
-        event.reveal(sl.element_ref(sl.semantic.ActionControl, "row-2"))
+        event.reveal(sl.element_ref(sl.semantic.Action, "row-2"))
 
     @override
     def render(self) -> sl.LayoutNode:
         return sl.stack(
-            sl.action_controls(sl.action_control("Reveal last", self._reveal, key="reveal"), key="persistent"),
+            sl.action_controls(sl.action("Reveal last", self._reveal, key="reveal"), key="persistent"),
             sl.region(
                 *(
-                    sl.action_controls(
-                        sl.action_control(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}"
-                    ).unbreakable()
+                    sl.action_controls(sl.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}").unbreakable()
                     for i in range(3)
                 ),
                 key="rows",
@@ -92,7 +90,7 @@ async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
     error = anyio.get_cancelled_exc_class() if cancel else ValueError
     with pytest.raises(error), scope.activate(), transaction() as tx:
         event = PressEvent(Actor("reader"), RecordingResponder(), context=object(), _transaction=tx)
-        event.reveal(sl.element_ref(sl.semantic.ActionControl, "row-2"))
+        event.reveal(sl.element_ref(sl.semantic.Action, "row-2"))
         if cancel:
             raise anyio.get_cancelled_exc_class()()
         raise ValueError("action failed")
@@ -122,7 +120,7 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
     await root.send(sd.delivered_to(message))
     scope = root.runtime.placements.for_key("reveal")
     assert scope is not None
-    reference = sl.element_ref(sl.semantic.ActionControl, "row-2")
+    reference = sl.element_ref(sl.semantic.Action, "row-2")
     root.presentation.request_reveal(scope, reference)
     candidate = root._stage()
     root.presentation.request_reveal(scope, reference)
@@ -136,19 +134,19 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
 async def test_latest_commands_win_per_region_and_independent_regions_move_together() -> None:
     class Pair(Rows):
         async def _reveal(self, event: sl.PressEvent) -> None:
-            event.reveal(sl.element_ref(sl.semantic.ActionControl, "left-2"))
-            event.reveal(sl.element_ref(sl.semantic.ActionControl, "right-1"))
-            event.reveal(sl.element_ref(sl.semantic.ActionControl, "left-0"))
+            event.reveal(sl.element_ref(sl.semantic.Action, "left-2"))
+            event.reveal(sl.element_ref(sl.semantic.Action, "right-1"))
+            event.reveal(sl.element_ref(sl.semantic.Action, "left-0"))
 
         @override
         def render(self) -> sl.LayoutNode:
             return sl.stack(
-                sl.action_controls(sl.action_control("Reveal", self._reveal, key="reveal"), key="persistent"),
+                sl.action_controls(sl.action("Reveal", self._reveal, key="reveal"), key="persistent"),
                 *(
                     sl.region(
                         *(
                             sl.action_controls(
-                                sl.action_control(str(i), self._noop, key=f"{name}-{i}"), key=f"{name}-actions-{i}"
+                                sl.action(str(i), self._noop, key=f"{name}-{i}"), key=f"{name}-actions-{i}"
                             ).unbreakable()
                             for i in range(3)
                         ),
@@ -175,13 +173,13 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
         @override
         def render(self) -> sl.LayoutNode:
             return sl.stack(
-                sl.action_controls(sl.action_control("Reveal", self._reveal, key="reveal"), key="persistent"),
+                sl.action_controls(sl.action("Reveal", self._reveal, key="reveal"), key="persistent"),
                 sl.region(
                     sl.paragraph("Introduction").unbreakable(),
                     sl.region(
                         *(
                             sl.action_controls(
-                                sl.action_control(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}"
+                                sl.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}"
                             ).unbreakable()
                             for i in range(3)
                         ),
@@ -226,7 +224,7 @@ async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.Mo
 async def test_absent_target_is_a_one_shot_noop() -> None:
     class Missing(Rows):
         async def _reveal(self, event: sl.PressEvent) -> None:
-            event.reveal(sl.element_ref(sl.semantic.ActionControl, "absent"))
+            event.reveal(sl.element_ref(sl.semantic.Action, "absent"))
 
     async with stage(Missing(), owner=object()) as ui:
         await ui.press("reveal")
@@ -242,7 +240,7 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
         @override
         def render(self) -> sl.LayoutNode:
             return sl.stack(
-                sl.action_controls(sl.action_control("Reveal", self._reveal, key="reveal"), key="persistent"),
+                sl.action_controls(sl.action("Reveal", self._reveal, key="reveal"), key="persistent"),
                 sl.bullets(
                     sl.bullet("a" * 2100, key="first"),
                     sl.bullet("b" * 5000, key="middle"),
@@ -269,6 +267,6 @@ async def test_readonly_action_cannot_queue_a_reveal() -> None:
     with scope.activate(), readonly_transaction() as tx:
         event = PressEvent(Actor("reader"), RecordingResponder(), context=object(), _transaction=tx)
         with pytest.raises(RuntimeError, match="read-only actions"):
-            event.reveal(sl.element_ref(sl.semantic.ActionControl, "row-2"))
+            event.reveal(sl.element_ref(sl.semantic.Action, "row-2"))
     assert not runtime.presentation.pending_reveals
     runtime.finish()

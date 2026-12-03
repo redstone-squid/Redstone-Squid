@@ -56,7 +56,7 @@ def compose[BodyT, PreparationT, ResourceT](
 
 @pytest.mark.parametrize("target", ["v2", "slack", "html"])
 def test_visible_controls_keep_handlers_and_source_references(target: Literal["v2", "slack", "html"]) -> None:
-    control = sl.action_control("Open", forbidden, key="open")
+    control = sl.action("Open", forbidden, key="open")
     node = sl.action_controls(control, key="actions")
     match target:
         case "v2":
@@ -74,7 +74,7 @@ def test_visible_controls_keep_handlers_and_source_references(target: Literal["v
 
 
 def test_controls_in_omitted_content_do_not_produce_live_bindings() -> None:
-    first, second = (sl.action_control(name, forbidden, key=name) for name in ("first", "second"))
+    first, second = (sl.action(name, forbidden, key=name) for name in ("first", "second"))
     content = sl.action_controls(first, second, key="actions")
     choice = alternative(sl.action_controls(second, key="actions"), key="one", fidelity=losses(omit("first")))
     result = compose(
@@ -86,7 +86,7 @@ def test_controls_in_omitted_content_do_not_produce_live_bindings() -> None:
 
 
 def test_control_wire_id_follows_shared_semantics_across_presentation_containers() -> None:
-    button = sl.action_control("Open", forbidden, key="open")
+    button = sl.action("Open", forbidden, key="open")
     source = sl.action_controls(button, key="original")
     rules = V2CompositionRules[RenderTarget, object]()
     keys: list[tuple[str, ...]] = []
@@ -114,7 +114,7 @@ def test_form_trigger_retains_live_schema_and_submission_handler() -> None:
 
 
 def test_slack_rejects_disabled_control_instead_of_enabling_it() -> None:
-    button = sl.action_control("Open", forbidden, key="open")
+    button = sl.action("Open", forbidden, key="open")
     result = compose(
         sl.action_controls(replace(button, available=False), key="actions"),
         SlackCompositionRules[RenderTarget, object](),

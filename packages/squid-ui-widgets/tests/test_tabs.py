@@ -71,7 +71,7 @@ async def test_only_the_selected_tab_embeds_its_component() -> None:
 
     assert "screen: one" in harness.texts()
     assert "screen: two" not in harness.texts()
-    assert {control.key for control in engine.find_all(harness.nodes, sl.semantic.ActionControl)} == {
+    assert {control.key for control in engine.find_all(harness.nodes, sl.semantic.Action)} == {
         "screens.one",
         "screens.two",
     }
@@ -166,8 +166,8 @@ async def test_shared_child_keeps_its_namespace_when_tab_and_position_change() -
 async def test_active_button_tab_is_emphasized_and_inactive_tabs_are_available() -> None:
     harness = wt.driving(_settings())
     for selected, other in (("general", "privacy"), ("privacy", "general")):
-        active = engine.find(harness.nodes, sl.semantic.ActionControl, key=f"settings.{selected}")
-        inactive = engine.find(harness.nodes, sl.semantic.ActionControl, key=f"settings.{other}")
+        active = engine.find(harness.nodes, sl.semantic.Action, key=f"settings.{selected}")
+        inactive = engine.find(harness.nodes, sl.semantic.Action, key=f"settings.{other}")
         assert active.emphasis is sl.semantic.Emphasis.STRONG
         assert not active.available
         assert inactive.emphasis is sl.semantic.Emphasis.NORMAL

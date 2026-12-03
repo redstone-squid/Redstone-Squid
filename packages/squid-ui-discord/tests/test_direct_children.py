@@ -24,7 +24,7 @@ class Counter(sl.Component[ComponentsV2Target, sd.Request]):
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         return sl.block(
             sl.paragraph(str(self.value)),
-            sl.action_controls(sl.action_control("Increment", self.increment, key="increment"), key="actions"),
+            sl.action_controls(sl.action("Increment", self.increment, key="increment"), key="actions"),
         )
 
     async def increment(self, _event: sd.PressEvent) -> None:
@@ -45,8 +45,8 @@ class Parent(sd.Screen):
         return sl.block(
             *(tuple(reversed(children)) if self.reversed else children),
             sl.action_controls(
-                sl.action_control("Reverse", self.reverse, key="reverse"),
-                sl.action_control("Show/hide", self.toggle, key="toggle"),
+                sl.action("Reverse", self.reverse, key="reverse"),
+                sl.action("Show/hide", self.toggle, key="toggle"),
                 key="parent-actions",
             ),
         )

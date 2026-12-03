@@ -4,7 +4,7 @@ from typing import assert_type, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid_ui.authoring.semantic import ActionControl
+from squid_ui.authoring.semantic import Action
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -16,13 +16,13 @@ async def portable(event: sl.PressEvent) -> None:
     assert_type(event.context, object)
 
 
-control = sl.action_control("Discord", discord, key="discord")
-assert_type(control, ActionControl[sd.Request])
+control = sl.action("Discord", discord, key="discord")
+assert_type(control, Action[sd.Request])
 node = sl.stack(sl.action_controls(control, key="actions"))
 compatible: sl.LayoutNode[ComponentsV2Target, sd.Request] = node
 # A portable document must accept every invocation context.
 incompatible: sl.LayoutNode = node  # type: ignore
-portable_node = sl.action_controls(sl.action_control("Portable", portable, key="portable"), key="actions")
+portable_node = sl.action_controls(sl.action("Portable", portable, key="portable"), key="actions")
 portable_on_discord: sl.LayoutNode[ComponentsV2Target, sd.Request] = portable_node
 
 

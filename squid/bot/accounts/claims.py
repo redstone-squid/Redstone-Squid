@@ -119,10 +119,10 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                 for index, page in enumerate(batched(targets, 25, strict=False))
             ]
             credits = sl.region(*pages, key="credit-pages", title="", page_size=1)
-        buttons: list[sl.semantic.ActionControl[sd.Request]] = []
+        buttons: list[sl.semantic.Action[sd.Request]] = []
         if ACCOUNT_CLAIM_APPROVE in self.grants:
             buttons.append(
-                sl.action_control(
+                sl.action(
                     tr(t"claims-view-take-the-name = Reassign credits")
                     if self.selected_id is not None and self.reassign_armed == self.selected_id
                     else tr(t"claims-view-approve = Approve"),
@@ -134,7 +134,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
             )
         if ACCOUNT_CLAIM_REJECT in self.grants:
             buttons.append(
-                sl.action_control(
+                sl.action(
                     tr(t"claims-view-reject = Reject"),
                     self._reject,
                     key="reject",

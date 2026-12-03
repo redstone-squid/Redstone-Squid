@@ -128,7 +128,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 sl.paragraph(Text.join("\n", [_diagnostic_text(item) for item in gap.diagnostics])),
                 sl.note(_record_note(gap.record_id)),
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         tr(t"records-recompute-category = Recompute category"),
                         partial(self._queue_category, gap.record_id),
                         key=f"recompute-{gap.record_id}",
@@ -148,7 +148,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             sl.paragraph(tr(t"records-gap-needs = Needs {needs} on these builds:")),
             sl.action_controls(
                 *(
-                    sl.action_control(
+                    sl.action(
                         tr(t"records-gap-open-build = Open build #{build_id!s}"),
                         partial(self.open_build, build_id),
                         key=f"gap-build-{build_id}",
@@ -161,7 +161,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             else sl.paragraph(", ".join(f"#{build_id}" for build_id in gap.build_ids)),
             sl.note(_record_note(gap.record_id)),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"records-recompute-category = Recompute category"),
                     partial(self._queue_category, gap.record_id),
                     key=f"recompute-{gap.record_id}",
@@ -240,7 +240,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
             sl.action_controls(
                 RECORD_ENTRY_INSPECT in self.grants
-                and sl.action_control(
+                and sl.action(
                     tr(t"records-choose-definition = Recompute a category"),
                     self._choose_record,
                     key="definition",
@@ -264,13 +264,13 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                         )
                     ),
                     sl.action_controls(
-                        sl.action_control(
+                        sl.action(
                             tr(t"records-choose-restriction = Add restriction"),
                             self._choose_restriction,
                             key="restriction",
                         ),
                         bool(self._restrictions)
-                        and sl.action_control(
+                        and sl.action(
                             tr(t"records-apply-restrictions = Apply to existing category"),
                             self._choose_restricted_record,
                             key="restrict-record",
@@ -282,7 +282,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                             on_submit=self._lookup,
                         ),
                         *(
-                            sl.action_control(
+                            sl.action(
                                 _remove_label(item.label),
                                 partial(self._remove_restriction, item.value),
                                 key=f"restriction-{item.value}",

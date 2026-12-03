@@ -41,7 +41,7 @@ async def _submitted(_event: SubmitEvent) -> None: ...
 
 def _mixed(**options: Any) -> sl.LayoutNode:
     return sl.action_controls(
-        sl.action_control("Save", _pressed, key="save"),
+        sl.action("Save", _pressed, key="save"),
         sl.toggle("Alerts", key="alerts", on_change=_ignore),
         sl.form("Edit", FORM, key="edit", on_submit=_submitted),
         sl.link("Docs", "https://example.invalid/docs", key="docs"),
@@ -80,10 +80,10 @@ def test_nested_toggles_and_forms_keep_their_bindings() -> None:
 def test_a_control_group_starts_its_own_row() -> None:
     rows = _v2_rows(
         sl.action_controls(
-            sl.action_control("Back", _pressed, key="back"),
+            sl.action("Back", _pressed, key="back"),
             sl.control_group(
-                sl.action_control("Undo", _pressed, key="undo"),
-                sl.action_control("Redo", _pressed, key="redo"),
+                sl.action("Undo", _pressed, key="undo"),
+                sl.action("Redo", _pressed, key="redo"),
                 key="history",
             ),
             sl.toggle("Alerts", key="alerts", on_change=_ignore),
@@ -97,7 +97,7 @@ def test_a_control_group_starts_its_own_row() -> None:
 def test_more_than_five_buttons_wrap_onto_a_second_row() -> None:
     rows = _v2_rows(
         sl.action_controls(
-            *(sl.action_control(f"A{index}", _pressed, key=f"a{index}") for index in range(4)),
+            *(sl.action(f"A{index}", _pressed, key=f"a{index}") for index in range(4)),
             sl.toggle("Alerts", key="alerts", on_change=_ignore),
             sl.form("Edit", FORM, key="edit", on_submit=_submitted),
             key="actions",

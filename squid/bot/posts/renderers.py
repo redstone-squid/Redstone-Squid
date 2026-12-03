@@ -53,7 +53,7 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         from squid.bot.catalogue.browse import BuildCreatorsScreen
 
         creators = sl.action_controls(
-            sl.routed_action_control(
+            sl.routed_action(
                 tr(t"build-post-creators = Creators"),
                 BuildCreatorsScreen.open.custom_id(build_id=build.id),
                 key="creators",

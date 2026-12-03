@@ -70,9 +70,7 @@ class VoteEmojiEditor(sd.Screen[VoteMenu]):
                             key=f"edit-{index}",
                             on_submit=partial(self._edit, index),
                         ),
-                        sl.action_control(
-                            tr(t"vote-row-remove = Remove"), partial(self._remove, index), key=f"remove-{index}"
-                        ),
+                        sl.action(tr(t"vote-row-remove = Remove"), partial(self._remove, index), key=f"remove-{index}"),
                         key=f"row-{index}",
                     ),
                 )
@@ -80,8 +78,8 @@ class VoteEmojiEditor(sd.Screen[VoteMenu]):
             ),
             sl.action_controls(
                 sl.form(tr(t"vote-row-add = Add emoji"), self._form(), key="add", on_submit=partial(self._edit, None)),
-                sl.action_control(tr(t"vote-rows-save = Save emojis"), self._save, key="save"),
-                sl.action_control(tr(t"vote-rows-cancel = Cancel"), self._cancel, key="cancel"),
+                sl.action(tr(t"vote-rows-save = Save emojis"), self._save, key="save"),
+                sl.action(tr(t"vote-rows-cancel = Cancel"), self._cancel, key="cancel"),
                 key="actions",
             ),
         )

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 from squid_ui import scene
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.presentations import Alternatives, FidelityEffect
-from squid_ui.authoring.semantic import ActionControl, ActionControls, FallbackContent
+from squid_ui.authoring.semantic import Action, ActionControls, FallbackContent
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
@@ -82,7 +82,7 @@ class ActionPage[BodyT: scene.Body]:
     def prepare(
         cls,
         result: PlanResult[BodyT],
-        controls: Mapping[str, ActionControl[Any]],
+        controls: Mapping[str, Action[Any]],
         groups: Mapping[str, Mapping[str, str]] | None = None,
         *,
         slot: int = 0,
@@ -126,7 +126,7 @@ class ActionPage[BodyT: scene.Body]:
     @staticmethod
     def _bind_action(
         slot: ActionSlot,
-        controls: Mapping[str, ActionControl[Any]],
+        controls: Mapping[str, Action[Any]],
         *,
         key: str | None = None,
         placements: PlacementScopes | None = None,
@@ -147,7 +147,7 @@ class ActionPage[BodyT: scene.Body]:
 
     def bind(
         self,
-        controls: Mapping[str, ActionControl[Any]],
+        controls: Mapping[str, Action[Any]],
         frontend: str,
         live: PageBindings,
         placements: PlacementScopes | None = None,
@@ -192,7 +192,7 @@ class ActionAllocation[BodyT: scene.Body]:
     """
 
     source: AllocationSelection[ActionPage[BodyT]]
-    controls: Mapping[str, ActionControl[Any]]
+    controls: Mapping[str, Action[Any]]
     frontend: str
     live: Mapping[int, PageBindings]
     regions: Mapping[OccurrenceId, RegionPages]
@@ -254,10 +254,10 @@ def prepare_action_allocation[BodyT: scene.Body](
     placements: PlacementScopes | None = None,
 ) -> AllocationSelection[PlanResult[BodyT]]:
     """Prepare slots once, then replace only the current callback snapshot on reuse."""
-    controls: dict[str, ActionControl[Any]] = {}
+    controls: dict[str, Action[Any]] = {}
     groups: dict[str, dict[str, str]] = {}
     for reference, unit in graph.units.items():
-        if not isinstance(unit.value, ActionControl):
+        if not isinstance(unit.value, Action):
             continue
         parent = unit.parent
         while parent is not None:

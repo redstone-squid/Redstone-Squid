@@ -258,14 +258,12 @@ class CollectionEditor:
         add = (
             controls.form(add_form, _Action.ADD.value, key=f"{self.key}.add", label=controls.chrome.add)
             if add_form is not None
-            else controls.action_control(controls.chrome.add, _Action.ADD.value, key=f"{self.key}.add", available=False)
+            else controls.action(controls.chrome.add, _Action.ADD.value, key=f"{self.key}.add", available=False)
         )
         edit = (
             controls.form(edit_form, _Action.EDIT.value, key=f"{self.key}.edit", label=controls.chrome.edit)
             if edit_form is not None
-            else controls.action_control(
-                controls.chrome.edit, _Action.EDIT.value, key=f"{self.key}.edit", available=False
-            )
+            else controls.action(controls.chrome.edit, _Action.EDIT.value, key=f"{self.key}.edit", available=False)
         )
         add_node = (
             add
@@ -278,20 +276,20 @@ class CollectionEditor:
             else action_controls(edit, key=f"{self.key}.edit-action", display=ControlDisplay.INDIVIDUAL)
         )
         entry_actions = action_controls(
-            controls.action_control(
+            controls.action(
                 controls.chrome.remove,
                 _Action.REMOVE.value,
                 key=f"{self.key}.remove",
                 tone=Tone.DANGER,
                 available=selected_index is not None and len(state.entries) > self.minimum,
             ),
-            controls.action_control(
+            controls.action(
                 controls.chrome.move_up,
                 _Action.UP.value,
                 key=f"{self.key}.up",
                 available=self.reorder and selected_index is not None and selected_index > 0,
             ),
-            controls.action_control(
+            controls.action(
                 controls.chrome.move_down,
                 _Action.DOWN.value,
                 key=f"{self.key}.down",

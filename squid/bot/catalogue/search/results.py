@@ -161,7 +161,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
             *(
                 (
                     sl.action_controls(
-                        sl.action_control(
+                        sl.action(
                             tr(t"bot-submission-search-view-view-build = Expand"),
                             self._open_build,
                             key="open-build",
@@ -269,7 +269,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             return (
                 self._records,
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         tr(t"search-grouped-build-details = Build details"),
                         self._back_to_build,
                         key="search-build-details",
@@ -285,7 +285,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             return (
                 node,
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         self._records_label,
                         self._back_to_records,
                         key="search-back-records",
@@ -297,7 +297,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             return (
                 node,
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         self._records_label,
                         self._back_to_records,
                         key="search-show-records",
@@ -315,9 +315,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             return sl.stack(
                 sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),
                 sl.action_controls(
-                    sl.action_control(
-                        tr(t"bot-submission-search-view-retry = Retry"), self._retry, key="search-build-retry"
-                    ),
+                    sl.action(tr(t"bot-submission-search-view-retry = Retry"), self._retry, key="search-build-retry"),
                     key="search-build-retry-actions",
                 ),
             )

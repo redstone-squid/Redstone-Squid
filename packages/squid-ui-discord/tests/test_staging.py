@@ -22,7 +22,7 @@ class Editor(sd.Screen[None, object]):
         form = sl.forms.FormSpec("Rename", (sl.forms.TextField(key="name", label="Name"),))
         return sl.stack(
             sl.paragraph(f"{self.name}: {self.count}"),
-            sl.action_controls(sl.action_control("Add", self.add, key="editor.add"), key="editor.actions"),
+            sl.action_controls(sl.action("Add", self.add, key="editor.add"), key="editor.actions"),
             sl.choices(
                 sl.choice("Redstone", key="redstone"),
                 sl.choice("Slime", key="slime"),
@@ -114,9 +114,9 @@ async def test_control_lookup_prefers_full_keys_and_requires_unique_suffixes() -
         @override
         def render(self) -> sl.LayoutNode:
             return sl.action_controls(
-                sl.action_control("Add directly", self.add, key="add"),
-                sl.action_control("Add to first", self.add, key="first.editor.add"),
-                sl.action_control("Add to second", self.add, key="second.editor.add"),
+                sl.action("Add directly", self.add, key="add"),
+                sl.action("Add to first", self.add, key="first.editor.add"),
+                sl.action("Add to second", self.add, key="second.editor.add"),
                 key="actions",
             )
 

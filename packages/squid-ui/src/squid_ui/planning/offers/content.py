@@ -798,7 +798,7 @@ def container_offers[RenderTargetT, ContextT](
         eligible = tuple(
             item
             for item in value.items
-            if isinstance(item, sem.ActionControl)
+            if isinstance(item, sem.Action)
             and item.available
             and (
                 item.allow_grouping

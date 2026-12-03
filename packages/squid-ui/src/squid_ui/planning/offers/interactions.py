@@ -563,11 +563,7 @@ def _choices_offers[RenderTargetT, ContextT](
 
 def _action_control_offers[RenderTargetT, ContextT](
     scope: OfferScope[RenderTargetT, ContextT],
-    value: sem.ActionControl[ContextT]
-    | sem.RoutedActionControl
-    | sem.Link
-    | sem.FormTrigger[ContextT]
-    | sem.Toggle[ContextT],
+    value: sem.Action[ContextT] | sem.RoutedAction | sem.Link | sem.FormTrigger[ContextT] | sem.Toggle[ContextT],
 ) -> Offers[RenderTargetT, ContextT]:
     occurrence = scope.occurrence
     context = scope.context
@@ -590,7 +586,7 @@ def _action_control_offers[RenderTargetT, ContextT](
                 disabled=not value.available,
             )
             binding = ActionBinding(key, FlipToggle(value, on), ActionMode.EXCLUSIVE, label=label)
-        case sem.ActionControl():
+        case sem.Action():
             payload = ControlRealization(
                 label,
                 action=key,
@@ -622,7 +618,7 @@ def _action_control_offers[RenderTargetT, ContextT](
             payload = ControlRealization(
                 label, action=key, style=controls.button_style(value.tone, value.emphasis), mode=value.mode
             )
-        case sem.RoutedActionControl():
+        case sem.RoutedAction():
             payload = ControlRealization(
                 label,
                 route=value.route_id,

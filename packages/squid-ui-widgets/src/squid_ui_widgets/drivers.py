@@ -14,7 +14,7 @@ from typing import Any, Literal, Protocol, overload, override, runtime_checkable
 from squid_reactivity import state
 from squid_ui.authoring.document import DocumentLike
 from squid_ui.authoring.semantic import (
-    ActionControl,
+    Action,
     Choice,
     ChoiceEvent,
     Choices,
@@ -23,18 +23,18 @@ from squid_ui.authoring.semantic import (
     LayoutNode,
     List,
     ListItem,
-    RoutedActionControl,
+    RoutedAction,
     RoutedChoices,
     Tone,
 )
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
-    action_control,
+    action,
     choice,
     choices,
     form,
-    routed_action_control,
+    routed_action,
     routed_choices,
 )
 from squid_ui.interactions import ActionEventView, SubmitEvent
@@ -138,7 +138,7 @@ class MachineControls[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         self, content: Sequence[LayoutNode[RenderTargetT, ContextT]]
     ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]: ...
 
-    def action_control(
+    def action(
         self,
         label: TextLike,
         action_name: str,
@@ -147,7 +147,7 @@ class MachineControls[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
-    ) -> ActionControl[ContextT] | RoutedActionControl: ...
+    ) -> Action[ContextT] | RoutedAction: ...
 
     def choices(
         self,
@@ -171,7 +171,7 @@ class MachineControls[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         label: TextLike,
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
-    ) -> FormTrigger[ContextT] | RoutedActionControl: ...
+    ) -> FormTrigger[ContextT] | RoutedAction: ...
 
     def paged_lines(
         self, lines: Sequence[TextLike], action_name: str, *, key: str, page: int, per: int
@@ -290,7 +290,7 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         """Pass layout children through for normal component expansion."""
         return tuple(content)
 
-    def action_control(
+    def action(
         self,
         label: TextLike,
         action_name: str,
@@ -299,13 +299,13 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
-    ) -> ActionControl[ContextT]:
+    ) -> Action[ContextT]:
         """Bind a mounted action control to machine dispatch."""
 
         async def trigger(event: ActionEventView) -> None:
             await self.owner._dispatch(event, action_name)
 
-        return action_control(label, trigger, key=key, tone=tone, emphasis=emphasis, available=available)
+        return action(label, trigger, key=key, tone=tone, emphasis=emphasis, available=available)
 
     def choices(
         self,
@@ -451,7 +451,7 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
             nodes.append(item)
         return tuple(nodes)
 
-    def action_control(
+    def action(
         self,
         label: TextLike,
         action_name: str,
@@ -460,11 +460,11 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
-    ) -> RoutedActionControl:
+    ) -> RoutedAction:
         """Encode the deterministic next state into a routed control."""
         next_state = self.machine.transition(self.current, action_name)
         route_id = self.route(TransitionRoute(action_name, next_state, "next"))
-        return routed_action_control(label, route_id, key=key, tone=tone, emphasis=emphasis, available=available)
+        return routed_action(label, route_id, key=key, tone=tone, emphasis=emphasis, available=available)
 
     def choices(
         self,
@@ -500,11 +500,11 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         label: TextLike,
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
-    ) -> RoutedActionControl:
+    ) -> RoutedAction:
         """Encode an input-phase route for a form trigger."""
         del spec
         route_id = self.route(TransitionRoute(action_name, self.current, "input"))
-        return routed_action_control(label, route_id, key=key, tone=tone, emphasis=emphasis)
+        return routed_action(label, route_id, key=key, tone=tone, emphasis=emphasis)
 
     def paged_lines(
         self, lines: Sequence[TextLike], action_name: str, *, key: str, page: int, per: int

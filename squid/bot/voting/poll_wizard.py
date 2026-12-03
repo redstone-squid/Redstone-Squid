@@ -469,32 +469,28 @@ class PollScreen(sd.Screen[str]):
             return (
                 self.option_driver,
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         tr(t"poll-choice-rows-save = Use choices"),
                         self._save_options,
                         key="save-options",
                         available=not self.option_editor.errors(self.option_driver.machine_state),
                     ),
-                    sl.action_control(
-                        tr(t"poll-choice-rows-cancel = Cancel"), self._cancel_options, key="cancel-options"
-                    ),
+                    sl.action(tr(t"poll-choice-rows-cancel = Cancel"), self._cancel_options, key="cancel-options"),
                     key="option-actions",
                 ),
             )
         return (self.driver,)
 
-    def _wizard_actions(self) -> tuple[sl.semantic.ActionControl[sd.Request], ...]:
+    def _wizard_actions(self) -> tuple[sl.semantic.Action[sd.Request], ...]:
         return (
             *history_actions(self.history),
-            sl.action_control(
+            sl.action(
                 tr(t"poll-choice-rows-edit = Edit choice rows"),
                 self._edit_options,
                 key="option-rows",
                 available=any(answer.step == "content" for answer in self.driver.machine_state.answers),
             ),
-            sl.action_control(
-                tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._cancel, key="cancel", tone=sl.Tone.DANGER
-            ),
+            sl.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._cancel, key="cancel", tone=sl.Tone.DANGER),
         )
 
     async def _edit_options(self, _event: sd.PressEvent) -> None:

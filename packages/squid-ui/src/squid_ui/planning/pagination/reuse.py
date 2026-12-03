@@ -2,7 +2,7 @@
 
 This comparison follows supported semantic node types. Resources,
 policies, and container structure still participate; only Controlled.value is
-ignored along with ActionControl.on_trigger. Current action handlers must be rebound
+ignored along with Action.on_trigger. Current action handlers must be rebound
 when presenting a reused allocation. Unknown extensions prevent reuse until they supply an explicit contract.
 """
 
@@ -20,8 +20,8 @@ from squid_ui.target_types import Renderable
 type AllocationNode = (
     Renderable[Any, Any]
     | sem.ControlGroup[Any]
-    | sem.ActionControl[Any]
-    | sem.RoutedActionControl
+    | sem.Action[Any]
+    | sem.RoutedAction
     | sem.Link
     | sem.Toggle[Any]
     | sem.FormTrigger[Any]
@@ -81,7 +81,7 @@ class _AllocationComparison:
                 return replace(left, node=sem.Group(())) == replace(right, node=sem.Group(())) and self.same_node(
                     left.node, right.node
                 )
-            case sem.ActionControl(), sem.ActionControl():
+            case sem.Action(), sem.Action():
                 return replace(left, on_trigger=right.on_trigger) == right if self.rebind_actions else left == right
             case sem.ActionControls(), sem.ActionControls():
                 return replace(left, items=()) == replace(right, items=()) and self.same_children(
@@ -141,8 +141,8 @@ class _AllocationComparison:
                 | sem.Grid()
                 | sem.Roster()
                 | sem.Download()
-                | sem.ActionControl()
-                | sem.RoutedActionControl()
+                | sem.Action()
+                | sem.RoutedAction()
                 | sem.Link()
                 | sem.RoutedChoices()
                 | sem.FormTrigger()

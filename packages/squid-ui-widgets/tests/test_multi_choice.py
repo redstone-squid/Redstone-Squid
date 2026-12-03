@@ -5,7 +5,7 @@ import pytest
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import ActionControl, Choices, FormTrigger
+from squid_ui.authoring.semantic import Action, Choices, FormTrigger
 from squid_ui.content.text import NEUTRAL, TextLike, resolve_text
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.selectors import index_tree, query, select
@@ -87,7 +87,7 @@ def test_cardinality_violation_blocks_apply_and_reduces_other_window_capacity() 
     invalid = sp.MultiChoiceState(("left-0", "left-1", "right-0", "right-1"))
     component = pattern.build_component(initial=invalid)
     rendered = component.render()
-    apply = query(index_tree(rendered), select(ActionControl).key("choices.apply")).one().node
+    apply = query(index_tree(rendered), select(Action).key("choices.apply")).one().node
     assert not apply.available
     assert _english(pattern.errors(invalid)) == ("Select no more than 3 options.",)
 
@@ -163,7 +163,7 @@ def test_router_shell_encodes_page_and_apply_state_and_uses_input_for_selection(
     staged = sp.MultiChoiceState(("role-0",), (), ())
     routes.clear()
     rendered = sp.RouteDriver(route).render(pattern, staged)
-    assert query(index_tree(rendered), 'RoutedActionControl[key="choices.apply"]').exists()
+    assert query(index_tree(rendered), 'RoutedAction[key="choices.apply"]').exists()
     apply = next(request for request in routes if request.action == "apply")
     assert apply == sp.TransitionRoute("apply", sp.MultiChoiceState(("role-0",), ("role-0",), ()), "next")
 
@@ -186,7 +186,7 @@ async def test_immediate_policy_commits_valid_changes_without_apply() -> None:
 
     assert harness.state == sp.MultiChoiceState(("role-1",), ("role-1",))
     assert commits == [("role-1",)]
-    assert engine.find_all(harness.nodes, ActionControl, key="choices.apply") == (), "no Apply under IMMEDIATE"
+    assert engine.find_all(harness.nodes, Action, key="choices.apply") == (), "no Apply under IMMEDIATE"
 
 
 def test_immediate_policy_retains_invalid_staging_until_next_valid_change() -> None:

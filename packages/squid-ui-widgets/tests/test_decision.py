@@ -3,7 +3,7 @@
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import ActionControl, Status
+from squid_ui.authoring.semantic import Action, Status
 from squid_ui_widgets import testing as wt
 
 
@@ -31,7 +31,7 @@ def test_choosing_settles_the_decision_and_later_transitions_are_noops() -> None
 def test_deciding_disables_every_option_and_shows_a_status() -> None:
     harness = wt.mounted(_decision(), initial=sp.DecisionState("delete"))
 
-    controls = engine.find_all(harness.nodes, ActionControl)
+    controls = engine.find_all(harness.nodes, Action)
 
     assert controls, "the options are still drawn after deciding"
     assert all(not control.available for control in controls)
@@ -68,7 +68,7 @@ async def test_confirm_wires_two_options_and_carries_the_tone_it_was_given() -> 
     await harness.press("confirm.confirm")
 
     assert seen == ["choose:confirm"]
-    assert all(not control.available for control in engine.find_all(harness.nodes, ActionControl))
+    assert all(not control.available for control in engine.find_all(harness.nodes, Action))
     assert engine.find_all(harness.nodes, Status)
 
 
@@ -84,5 +84,5 @@ def test_the_component_shell_renders_the_prompt_and_both_options_available() -> 
 
     assert harness.texts() == ["Delete this build?"]
     assert harness.labels() == ["Delete", "Keep"]
-    assert all(control.available for control in engine.find_all(harness.nodes, ActionControl))
+    assert all(control.available for control in engine.find_all(harness.nodes, Action))
     assert engine.find_all(harness.nodes, Status) == (), "no verdict before one is chosen"

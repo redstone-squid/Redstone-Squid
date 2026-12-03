@@ -178,7 +178,7 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             destinations = (
                 action_controls(
                     *(
-                        controls.action_control(entry.label, f"open:{entry.key}", key=f"{self.key}.{entry.key}")
+                        controls.action(entry.label, f"open:{entry.key}", key=f"{self.key}.{entry.key}")
                         for entry in entries
                     ),
                     key=f"{self.key}.destinations",
@@ -198,15 +198,9 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 placeholder="Choose a destination",
             )
         chrome = action_controls(
-            controls.action_control(controls.chrome.back, "back", key=f"{self.key}.back", available=bool(state.path)),
-            controls.action_control(
-                controls.chrome.home, "home", key=f"{self.key}.home", available=len(state.path) > 1
-            ),
-            *(
-                [controls.action_control(controls.chrome.close, "close", key=f"{self.key}.close")]
-                if self.show_close
-                else []
-            ),
+            controls.action(controls.chrome.back, "back", key=f"{self.key}.back", available=bool(state.path)),
+            controls.action(controls.chrome.home, "home", key=f"{self.key}.home", available=len(state.path) > 1),
+            *([controls.action(controls.chrome.close, "close", key=f"{self.key}.close")] if self.show_close else []),
             key=f"{self.key}.chrome",
             display=ControlDisplay.INDIVIDUAL,
         )

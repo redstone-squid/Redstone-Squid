@@ -92,7 +92,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                             key=f"edit-{index}",
                             on_submit=partial(self._edit, credits, index, revision),
                         ),
-                        sl.action_control(
+                        sl.action(
                             tr(t"credits-remove = Remove credit"),
                             partial(self._remove, credits, index, revision),
                             key=f"remove-{index}",

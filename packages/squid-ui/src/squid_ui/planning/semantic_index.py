@@ -160,8 +160,8 @@ def _key(value: object) -> str | None:
             | sem.Column()
             | sem.TableRow()
             | sem.Field()
-            | sem.ActionControl()
-            | sem.RoutedActionControl()
+            | sem.Action()
+            | sem.RoutedAction()
             | sem.Link()
             | sem.ControlGroup()
             | sem.ActionControls()
@@ -299,7 +299,7 @@ def semantic_graph[RenderTargetT, ContextT](
                         available = not value.locked and not section.full
                         if value.on_join is not None:
                             visit(
-                                sem.ActionControl(
+                                sem.Action(
                                     f"{value.key}.{slot.key}",
                                     slot.label,
                                     ForwardSelection(value.on_join, slot.key),
@@ -311,7 +311,7 @@ def semantic_graph[RenderTargetT, ContextT](
                             )
                         elif value.routes is not None:
                             visit(
-                                sem.RoutedActionControl(
+                                sem.RoutedAction(
                                     f"{value.key}.{slot.key}",
                                     slot.label,
                                     value.routes[slot.key],
@@ -325,7 +325,7 @@ def semantic_graph[RenderTargetT, ContextT](
                 root = add(value, path, parent, atomic=False)
                 for i, cell in enumerate(value.cells):
                     visit(
-                        sem.ActionControl(
+                        sem.Action(
                             cell.key,
                             cell.label,
                             ForwardSelection(value.on_pick, cell.key),
@@ -426,8 +426,8 @@ def semantic_graph[RenderTargetT, ContextT](
                 | AtomicNode()
                 | sem.Column()
                 | sem.ListItem()
-                | sem.ActionControl()
-                | sem.RoutedActionControl()
+                | sem.Action()
+                | sem.RoutedAction()
                 | sem.Link()
                 | sem.Toggle()
                 | sem.FormTrigger()

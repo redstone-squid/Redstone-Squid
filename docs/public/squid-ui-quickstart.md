@@ -41,7 +41,7 @@ class Counter(sd.Screen):
             sl.heading("Counter"),
             sl.paragraph(f"Count: {self.count}"),
             sl.action_controls(
-                sl.action_control("Add", self.add, key="add"),
+                sl.action("Add", self.add, key="add"),
                 key="counter-actions",
             ),
         )

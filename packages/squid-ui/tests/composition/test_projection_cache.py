@@ -47,7 +47,7 @@ def document(
     return sl.Document(
         (
             sl.region(
-                sl.action_controls(sl.action_control("Open", handler, key="open"), key="actions", display=display),
+                sl.action_controls(sl.action("Open", handler, key="open"), key="actions", display=display),
                 sl.paragraph("Second", key="second"),
                 key="r",
                 title="Region",
@@ -102,7 +102,7 @@ class Outputs:
     regions: Mapping[OccurrenceId, RegionPages] = {}
 
     def __init__(self, result: PlanResult[discord_scene.ComponentsV2]) -> None:
-        controls = {"open": sl.action_control("Open", ignored, key="open")}
+        controls = {"open": sl.action("Open", ignored, key="open")}
         prepared = tuple(ActionPage.prepare(replace(result), controls, slot=index) for index in range(3))
         self.outputs = tuple(page for page, _ in prepared)
         self.live = {page.slot: live for page, live in prepared}
@@ -115,8 +115,8 @@ class Outputs:
 
 
 def test_projection_lru_evicts_and_recomputes_without_mutating_source() -> None:
-    original = plan(sl.action_controls(sl.action_control("Open", ignored, key="open"), key="actions"), target=TARGET)
-    controls: dict[str, sl.semantic.ActionControl[Any]] = {"open": sl.action_control("Open", ignored, key="open")}
+    original = plan(sl.action_controls(sl.action("Open", ignored, key="open"), key="actions"), target=TARGET)
+    controls: dict[str, sl.semantic.Action[Any]] = {"open": sl.action("Open", ignored, key="open")}
     source = Outputs(original)
     allocation = ActionAllocation(source, controls, "projection", source.live, source.regions, capacity=2)
     controls.clear()
@@ -134,8 +134,8 @@ def test_projection_lru_evicts_and_recomputes_without_mutating_source() -> None:
 
 
 def test_failed_binding_does_not_cache_a_projection() -> None:
-    original = plan(sl.action_controls(sl.action_control("Open", ignored, key="open"), key="actions"), target=TARGET)
-    controls = {"open": sl.action_control("Open", FrontendHandler("different", ignored), key="open")}
+    original = plan(sl.action_controls(sl.action("Open", ignored, key="open"), key="actions"), target=TARGET)
+    controls = {"open": sl.action("Open", FrontendHandler("different", ignored), key="open")}
     source = Outputs(original)
     allocation = ActionAllocation(source, controls, "projection", source.live, source.regions)
     for _ in range(2):
@@ -216,7 +216,7 @@ async def test_grouped_callbacks_with_repeated_local_keys_keep_their_scope() -> 
                 called.append(f"{version}:{name}")
 
             return sl.action_controls(
-                sl.action_control("Run", handler, key="run"), key=name, display=sl.semantic.ControlDisplay.GROUPED
+                sl.action("Run", handler, key="run"), key=name, display=sl.semantic.ControlDisplay.GROUPED
             )
 
         return sl.Document((group("left"), group("right")))
@@ -298,10 +298,10 @@ async def test_live_templates_preserve_selected_fallback_handlers() -> None:
     node = sl.Document(
         (
             sl.fallback(
-                sl.action_controls(sl.action_control("Primary", primary, key="action"), key="actions"),
-                sl.action_controls(sl.action_control("Alternate", replacement, key="action"), key="actions"),
+                sl.action_controls(sl.action("Primary", primary, key="action"), key="actions"),
+                sl.action_controls(sl.action("Alternate", replacement, key="action"), key="actions"),
             ),
-            sl.action_controls(sl.action_control("Other", ordinary, key="other"), key="other-actions"),
+            sl.action_controls(sl.action("Other", ordinary, key="other"), key="other-actions"),
         )
     )
     options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "@0")): "fallback-1"})
@@ -328,7 +328,7 @@ async def test_action_templates_release_live_dispatch_policy(display: sl.semanti
     history = History()
     receiver_ref, history_ref = weakref.ref(receiver), weakref.ref(history)
     busy = BusySpec(pending="Working")
-    control = sl.action_control(
+    control = sl.action(
         "Run", receiver.handle, key="run", mode=ActionMode.REBASE, guard=receiver, record=history, busy=busy
     )
     session = PresentationState()
@@ -350,8 +350,8 @@ async def test_action_templates_release_live_dispatch_policy(display: sl.semanti
 
 
 def test_projection_byte_limit_skips_oversized_entries() -> None:
-    original = plan(sl.action_controls(sl.action_control("Open", ignored, key="open"), key="actions"), target=TARGET)
-    controls = {"open": sl.action_control("Open", ignored, key="open")}
+    original = plan(sl.action_controls(sl.action("Open", ignored, key="open"), key="actions"), target=TARGET)
+    controls = {"open": sl.action("Open", ignored, key="open")}
     source = Outputs(original)
     allocation = ActionAllocation(source, controls, "projection", source.live, source.regions, max_bytes=1)
     first = allocation.select()

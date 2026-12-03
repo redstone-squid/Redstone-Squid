@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
 
-def follow_control(target: SubscriptionTarget) -> sl.semantic.ActionControl[sd.Request]:
-    return sl.action_control(
+def follow_control(target: SubscriptionTarget) -> sl.semantic.Action[sd.Request]:
+    return sl.action(
         tr(t"context-follow-creator = Follow creator")
         if target.kind is SubscriptionKind.CREATOR
         else tr(t"context-follow-record = Follow record"),

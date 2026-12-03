@@ -61,7 +61,7 @@ from squid_ui.authoring.semantic import ControlGroup
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike, source_text
 from squid_ui.errors import SquidUiError
-from squid_ui.factories import action_control, control_group
+from squid_ui.factories import action, control_group
 from squid_ui.interactions import ActionEvent
 
 logger = logging.getLogger(__name__)
@@ -1165,8 +1165,8 @@ def history_actions(stack: History, *, key: str = "history", chrome: Chrome = DE
         await stack.redo()
 
     return control_group(
-        action_control(chrome.undo, undo, key=f"{key}.undo", available=stack.can_undo),
-        action_control(chrome.redo, redo, key=f"{key}.redo", available=stack.can_redo),
+        action(chrome.undo, undo, key=f"{key}.undo", available=stack.can_undo),
+        action(chrome.redo, redo, key=f"{key}.redo", available=stack.can_redo),
         key=key,
     )
 

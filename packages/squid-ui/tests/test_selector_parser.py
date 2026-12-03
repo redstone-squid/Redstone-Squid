@@ -16,8 +16,8 @@ def tree() -> object:
             ui.heading("Editor"),
             s.ActionControls(
                 (
-                    s.ActionControl("save", "Save", pressed),
-                    s.ActionControl("cancel", "Cancel", pressed, available=False),
+                    s.Action("save", "Save", pressed),
+                    s.Action("cancel", "Cancel", pressed, available=False),
                 ),
                 key="toolbar",
             ),
@@ -29,20 +29,20 @@ def tree() -> object:
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
-        ('ActionControl[key="save"]', ["save"]),
-        ("ActionControl[available=false]", ["cancel"]),
-        ('ActionControl[label*="av"]', ["save"]),
-        ('Section ActionControl:not([key="cancel"])', ["save"]),
-        ("ActionControls > ActionControl", ["save", "cancel"]),
-        ('ActionControl:is([key="cancel"], [key="save"])', ["save", "cancel"]),
-        ('ActionControl[key="cancel"], ActionControl[key="save"]', ["save", "cancel"]),
-        ("ActionControl, ActionControl", ["save", "cancel"]),
-        ('ActionControls:has(> ActionControl[key="save"])', ["toolbar"]),
-        ("ActionControls:has(:scope > ActionControl)", ["toolbar"]),
+        ('Action[key="save"]', ["save"]),
+        ("Action[available=false]", ["cancel"]),
+        ('Action[label*="av"]', ["save"]),
+        ('Section Action:not([key="cancel"])', ["save"]),
+        ("ActionControls > Action", ["save", "cancel"]),
+        ('Action:is([key="cancel"], [key="save"])', ["save", "cancel"]),
+        ('Action[key="cancel"], Action[key="save"]', ["save", "cancel"]),
+        ("Action, Action", ["save", "cancel"]),
+        ('ActionControls:has(> Action[key="save"])', ["toolbar"]),
+        ("ActionControls:has(:scope > Action)", ["toolbar"]),
         ('Section [key="save"]', ["save"]),
-        ("Section :is(ActionControl)", ["save", "cancel"]),
-        ("ActionControl[guard=null]", ["save", "cancel"]),
-        ("ActionControl[available]", ["save", "cancel"]),
+        ("Section :is(Action)", ["save", "cancel"]),
+        ("Action[guard=null]", ["save", "cancel"]),
+        ("Action[available]", ["save", "cancel"]),
     ],
 )
 def test_css_subset(source: str, expected: list[str]) -> None:
@@ -51,17 +51,17 @@ def test_css_subset(source: str, expected: list[str]) -> None:
 
 
 def test_scoped_has_cannot_match_an_outer_ancestor() -> None:
-    assert not query(index_tree(tree()), parse("Section:has(Stack ActionControl)")).exists()
+    assert not query(index_tree(tree()), parse("Section:has(Stack Action)")).exists()
     assert query(index_tree(tree()), parse('Paragraph[text="Ready"]')).count() == 1
     assert query(index_tree(tree()), parse("Heading[level=2]")).count() == 1
     assert query(index_tree(tree()), parse("Heading[level=2e0]")).count() == 1
-    assert query(index_tree(tree()), parse("Thing", types={"Thing": s.ActionControl})).count() == 2
+    assert query(index_tree(tree()), parse("Thing", types={"Thing": s.Action})).count() == 2
 
 
 def test_parser_and_builder_have_identical_results() -> None:
     captured = index_tree(tree())
-    typed = select(s.Section).descendants(select(s.ActionControl).key("save"))
-    assert query(captured, typed).all() == query(captured, parse('Section ActionControl[key="save"]')).all()
+    typed = select(s.Section).descendants(select(s.Action).key("save"))
+    assert query(captured, typed).all() == query(captured, parse('Section Action[key="save"]')).all()
 
 
 @pytest.mark.parametrize(
@@ -71,18 +71,18 @@ def test_parser_and_builder_have_identical_results() -> None:
         "Unknown",
         "#save",
         ".button",
-        "ActionControl[",
-        "ActionControl[key=save]",
-        'ActionControl[key="save]',
-        "ActionControl,",
-        "ActionControl >",
-        "ActionControl:visible",
-        "ActionControl:has()",
-        "ActionControl)",
-        "ActionControl[label=2]",
+        "Action[",
+        "Action[key=save]",
+        'Action[key="save]',
+        "Action,",
+        "Action >",
+        "Action:visible",
+        "Action:has()",
+        "Action)",
+        "Action[label=2]",
         "__import__(os)",
-        'ActionControl[key="\\q"]',
-        "ActionControl[key=null]",
+        'Action[key="\\q"]',
+        "Action[key=null]",
     ],
 )
 def test_invalid_syntax_has_source_position(source: str) -> None:
@@ -93,7 +93,7 @@ def test_invalid_syntax_has_source_position(source: str) -> None:
 
 def test_nested_pseudo_classes_and_relative_has_lists() -> None:
     captured = index_tree(tree())
-    result = query(captured, parse('ActionControls:not(:has([key="missing"])):has(> Heading, > ActionControl)'))
+    result = query(captured, parse('ActionControls:not(:has([key="missing"])):has(> Heading, > Action)'))
     assert result.one().key == "toolbar"
     with pytest.raises(SelectorSyntaxError, match="nesting"):
         parse(":is(" * 65 + "*" + ")" * 65)
@@ -109,12 +109,12 @@ def test_presence_uses_query_metadata_and_own_text() -> None:
 def test_query_accepts_strings_and_preserves_scope() -> None:
     captured = index_tree(tree())
     section = query(captured, "Section").one()
-    source = 'ActionControl[key="save"]'
+    source = 'Action[key="save"]'
     assert query(captured, source, within=section).all() == query(captured, parse(source), within=section).all()
     assert query(captured, ":scope", within=section, include_scope=True).one() == section
-    assert not query(captured, "Stack ActionControl", within=section).exists()
-    assert query(captured, "Control", types={"Control": s.ActionControl}).count() == 2
+    assert not query(captured, "Stack Action", within=section).exists()
+    assert query(captured, "Control", types={"Control": s.Action}).count() == 2
     with pytest.raises(SelectorSyntaxError, match="unknown type"):
         query(captured, "Control")
     with pytest.raises(SelectorSyntaxError, match="offset"):
-        query(captured, "ActionControl[")
+        query(captured, "Action[")

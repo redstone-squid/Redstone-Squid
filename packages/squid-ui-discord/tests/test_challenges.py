@@ -39,9 +39,7 @@ class _Panel(Component[ComponentsV2Target]):
 
     @override
     def render(self):
-        return sl.action_controls(
-            sl.action_control("Go", self.go, key="go", guard=self.guard, mode=self.mode), key="panel"
-        )
+        return sl.action_controls(sl.action("Go", self.go, key="go", guard=self.guard, mode=self.mode), key="panel")
 
     async def go(self, event: ActionEvent) -> None:
         self.count += 1
@@ -207,8 +205,8 @@ class TestResuming:
             def render(self):
                 guard = sp.guards.confirm("Sure?")
                 return sl.action_controls(
-                    sl.action_control("Go", self.go, key="go", guard=guard),
-                    sl.action_control("Stop", self.stop, key="stop", guard=guard),
+                    sl.action("Go", self.go, key="go", guard=guard),
+                    sl.action("Stop", self.stop, key="stop", guard=guard),
                     key="panel",
                 )
 
@@ -297,7 +295,7 @@ class TestResuming:
             @override
             def render(self):
                 return sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         "Go",
                         self.go,
                         key="go",

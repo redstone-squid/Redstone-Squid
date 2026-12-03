@@ -43,9 +43,7 @@ def catalogue() -> sl.semantic.Items:
             sl.item(
                 sl.item_label(f"Item {key}"),
                 sl.paragraph(f"Detail {key}"),
-                sl.action_controls(
-                    sl.action_control(f"Action {key}", untouched, key=f"action-{key}"), key=f"actions-{key}"
-                ),
+                sl.action_controls(sl.action(f"Action {key}", untouched, key=f"action-{key}"), key=f"actions-{key}"),
                 key=key,
                 summary=f"Summary {key}",
             )

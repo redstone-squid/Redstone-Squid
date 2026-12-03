@@ -150,9 +150,9 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
                 ),
             ),
             sl.action_controls(
-                sl.action_control("Save", _pressed, key="save"),
+                sl.action("Save", _pressed, key="save"),
                 sl.link("Docs", "https://example.invalid/docs", key="docs"),
-                sl.routed_action_control("Durable", "build:1:open", key="open"),
+                sl.routed_action("Durable", "build:1:open", key="open"),
                 key="actions",
             ),
             sl.choices(
@@ -487,7 +487,7 @@ def test_custom_roles_preserve_builtin_target_behavior(base: sl.Tone) -> None:
         return sl.group(
             sl.aside("Aside", tone=tone),
             sl.status("Status", tone=tone),
-            sl.action_controls(sl.action_control("Go", _pressed, key="go", tone=tone), key="actions"),
+            sl.action_controls(sl.action("Go", _pressed, key="go", tone=tone), key="actions"),
         )
 
     builtin = sl.planning.plan(document(base), target=squid_ui.ext.html.target())

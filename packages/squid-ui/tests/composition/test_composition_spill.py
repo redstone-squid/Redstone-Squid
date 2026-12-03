@@ -97,7 +97,7 @@ def test_best_effort_preserves_control_bindings(target: Target[Any, Any, Any, An
     node = sl.best_effort(
         sl.group(
             sl.paragraph("Body"),
-            sl.action_controls(sl.action_control("Keep control", click, key="keep"), key="actions"),
+            sl.action_controls(sl.action("Keep control", click, key="keep"), key="actions"),
         )
     )
     result = plan(node, target=target, strict=True)
@@ -179,7 +179,7 @@ def test_best_effort_cannot_drop_controls_to_meet_a_component_limit() -> None:
     async def click(event: sl.PressEvent) -> None:
         pytest.fail("planning invoked a callback")
 
-    node = sl.best_effort(sl.action_controls(sl.action_control("Keep", click, key="keep"), key="actions"))
+    node = sl.best_effort(sl.action_controls(sl.action("Keep", click, key="keep"), key="actions"))
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=components_v2_target(DISCORD, limits=V2Limits(total_components=0)))
 

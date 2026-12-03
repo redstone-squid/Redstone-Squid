@@ -7,14 +7,14 @@ from typing import Any, Generic, TypeVar, cast
 
 from squid_ui.authoring.document import DocumentLike, as_document
 from squid_ui.authoring.semantic import (
-    ActionControl,
+    Action,
     Choice,
     Choices,
     ControlDisplay,
     Emphasis,
     FormTrigger,
     LayoutNode,
-    RoutedActionControl,
+    RoutedAction,
     RoutedChoices,
     Tone,
 )
@@ -447,7 +447,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                     heading(section.label, level=3),
                     *as_document(nested).children,
                     action_controls(
-                        controls.action_control(controls.chrome.back, "back", key=f"{self.key}.back"),
+                        controls.action(controls.chrome.back, "back", key=f"{self.key}.back"),
                         key=f"{self.key}.workspace",
                         display=ControlDisplay.INDIVIDUAL,
                     ),
@@ -472,7 +472,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                     label=controls.chrome.edit,
                 )
             else:
-                edit = controls.action_control(
+                edit = controls.action(
                     controls.chrome.edit,
                     keyed_action("edit", section.key),
                     key=f"{self.key}.{section.key}",
@@ -489,7 +489,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         dirty = self.dirty_sections(state)
         commit = (
             action_controls(
-                controls.action_control(
+                controls.action(
                     self.commit_label or controls.chrome.save,
                     "save",
                     key=f"{self.key}.save",
@@ -543,7 +543,7 @@ class _NestedControls[ParentStateT, ChildStateT, RenderTargetT: RenderTarget, Co
         """Delegate content validation without changing child identity."""
         return self.parent.content(content)
 
-    def action_control(
+    def action(
         self,
         label: TextLike,
         action_name: str,
@@ -552,9 +552,9 @@ class _NestedControls[ParentStateT, ChildStateT, RenderTargetT: RenderTarget, Co
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
-    ) -> ActionControl[ContextT] | RoutedActionControl:
+    ) -> Action[ContextT] | RoutedAction:
         """Delegate a child action through namespaced action and control keys."""
-        return self.parent.action_control(
+        return self.parent.action(
             label,
             self._action(action_name),
             key=self._key(key),
@@ -602,7 +602,7 @@ class _NestedControls[ParentStateT, ChildStateT, RenderTargetT: RenderTarget, Co
         label: TextLike,
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
-    ) -> FormTrigger[ContextT] | RoutedActionControl:
+    ) -> FormTrigger[ContextT] | RoutedAction:
         """Delegate a child form through namespaced action and control keys."""
         return self.parent.form(
             spec,

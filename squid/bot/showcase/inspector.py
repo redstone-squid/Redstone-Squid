@@ -18,7 +18,7 @@ class InspectablePanel(sd.Screen):
 
     def inspector(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         controls = sl.action_controls(
-            sl.action_control(
+            sl.action(
                 tr(t"layout-inspector-refresh-inspector = Refresh inspector")
                 if self.inspection
                 else tr(t"layout-inspector-inspect = Inspect"),
@@ -27,7 +27,7 @@ class InspectablePanel(sd.Screen):
             ),
             *(
                 (
-                    sl.action_control(
+                    sl.action(
                         tr(t"layout-inspector-hide-inspector = Hide inspector"),
                         self._hide_inspector,
                         key="hide-inspector",

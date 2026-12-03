@@ -49,7 +49,7 @@ def test_message_compiles_text_actions_dates_and_accessible_fallback() -> None:
             sl.paragraph("See [docs](https://example.invalid/docs) & stay safe"),
             sl.timestamp(instant),
             sl.action_controls(
-                sl.action_control("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
+                sl.action("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
                 sl.link("Source", "https://example.invalid/source", key="source"),
                 key="actions",
             ),
@@ -309,7 +309,7 @@ def test_custom_roles_preserve_builtin_target_behavior(base: sl.Tone) -> None:
         return sl.group(
             sl.aside("Aside", tone=tone),
             sl.status("Status", tone=tone),
-            sl.action_controls(sl.action_control("Go", _pressed, key="go", tone=tone), key="actions"),
+            sl.action_controls(sl.action("Go", _pressed, key="go", tone=tone), key="actions"),
         )
 
     builtin = sl.planning.plan(document(base), target=MESSAGE)
@@ -326,14 +326,14 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
     request = PlanRequest(target=MESSAGE)
     first = plan_request(
         sl.Document[SlackMessageTarget](
-            (sl.action_controls(sl.action_control("Run", _pressed, key="run"), key="actions"),), assets=(asset,)
+            (sl.action_controls(sl.action("Run", _pressed, key="run"), key="actions"),), assets=(asset,)
         ),
         request,
         cache=cache,
     )
     second = plan_request(
         sl.Document[SlackMessageTarget](
-            (sl.action_controls(sl.action_control("Run", replacement, key="run"), key="actions"),), assets=(asset,)
+            (sl.action_controls(sl.action("Run", replacement, key="run"), key="actions"),), assets=(asset,)
         ),
         request,
         cache=cache,
@@ -362,8 +362,8 @@ def test_shared_slack_preserves_authored_budget_diagnostics_and_strict_failure()
 
 def test_shared_slack_only_retains_actions_on_the_selected_page() -> None:
     document = sl.region(
-        sl.action_controls(sl.action_control("AAAA", _pressed, key="first"), key="first-actions"),
-        sl.action_controls(sl.action_control("BBBB", _pressed, key="second"), key="second-actions"),
+        sl.action_controls(sl.action("AAAA", _pressed, key="first"), key="first-actions"),
+        sl.action_controls(sl.action("BBBB", _pressed, key="second"), key="second-actions"),
         key="manual",
         title="Actions",
     )

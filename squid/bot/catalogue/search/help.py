@@ -157,7 +157,7 @@ def search_help(
         ),
         sl.action_controls(
             *(
-                sl.action_control(title, partial(apply_example, query), key=f"example-{index}")
+                sl.action(title, partial(apply_example, query), key=f"example-{index}")
                 for index, (title, query) in enumerate(examples)
             ),
             key="example-actions",

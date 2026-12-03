@@ -165,8 +165,8 @@ async def test_stepping_between_items_follows_the_list_order_in_time() -> None:
     await browser._detail.resolve()
     tree = engine.render_tree(browser)
 
-    assert engine.labels(engine.find(tree, sl.semantic.ActionControl, key="browser.item-previous")) == ["Older"]
-    assert engine.labels(engine.find(tree, sl.semantic.ActionControl, key="browser.item-next")) == ["Newer"]
+    assert engine.labels(engine.find(tree, sl.semantic.Action, key="browser.item-previous")) == ["Older"]
+    assert engine.labels(engine.find(tree, sl.semantic.Action, key="browser.item-next")) == ["Newer"]
 
 
 async def test_a_single_item_has_no_step_buttons() -> None:

@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from typing import cast
 
 from squid_ui.authoring.semantic import (
-    ActionControl as SemanticActionControl,
+    Action as SemanticActionControl,
 )
 from squid_ui.authoring.semantic import (
     ActionControls as SemanticActionControls,
@@ -46,7 +46,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.authoring.semantic import Paged as SemanticPaged
 from squid_ui.authoring.semantic import Roster as SemanticRoster
-from squid_ui.authoring.semantic import RoutedActionControl as SemanticRoutedActionControl
+from squid_ui.authoring.semantic import RoutedAction as SemanticRoutedActionControl
 from squid_ui.authoring.semantic import (
     Table as SemanticTable,
 )

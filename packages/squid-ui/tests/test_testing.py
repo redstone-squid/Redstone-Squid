@@ -7,7 +7,7 @@ import pytest
 import squid_ui as sl
 from squid_i18n import tr
 from squid_ui import testing as st
-from squid_ui.authoring.semantic import ActionControl, ActionControls, Choices, Paragraph
+from squid_ui.authoring.semantic import Action, ActionControls, Choices, Paragraph
 from squid_ui.interactions import Visibility
 
 
@@ -16,7 +16,7 @@ async def _pressed(_event: sl.PressEvent) -> None: ...
 
 def _controls(*keys: str) -> ActionControls:
     return ActionControls(
-        tuple(ActionControl(key=key, label=key.title(), on_trigger=_pressed) for key in keys),
+        tuple(Action(key=key, label=key.title(), on_trigger=_pressed) for key in keys),
         key="bar",
     )
 
@@ -57,7 +57,7 @@ class TestQueries:
     def test_find_narrows_by_key_and_returns_the_node(self) -> None:
         tree = sl.stack(_controls("save", "close"))
 
-        assert st.find(tree, ActionControl, key="close").label == "Close"
+        assert st.find(tree, Action, key="close").label == "Close"
 
     def test_find_names_the_available_keys_when_there_is_no_match(self) -> None:
         with pytest.raises(AssertionError, match=r"no Choices keyed 'gone'.*'bar', 'save'"):
@@ -65,13 +65,13 @@ class TestQueries:
 
     def test_find_refuses_a_duplicate_rather_than_reading_past_it(self) -> None:
         """Two controls sharing a key is the defect; returning the first would hide it."""
-        with pytest.raises(AssertionError, match="2 of ActionControl keyed 'save'"):
-            st.find(sl.stack(_controls("save", "save")), ActionControl, key="save")
+        with pytest.raises(AssertionError, match="2 of Action keyed 'save'"):
+            st.find(sl.stack(_controls("save", "save")), Action, key="save")
 
     def test_find_all_returns_render_order(self) -> None:
         tree = sl.stack(_controls("a", "b", "c"))
 
-        assert [control.key for control in st.find_all(tree, ActionControl)] == ["a", "b", "c"]
+        assert [control.key for control in st.find_all(tree, Action)] == ["a", "b", "c"]
 
 
 class TestRenderTree:

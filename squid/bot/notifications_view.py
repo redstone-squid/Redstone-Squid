@@ -240,12 +240,12 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
             )
         selection = (sl.region(*windows, key="follows", title="", page_size=1),) if windows else ()
         actions = sl.action_controls(
-            sl.action_control(
+            sl.action(
                 tr(t"bot-notifications-view-follow-creator = Follow creator"),
                 self._follow_creator,
                 key="follow-creator",
             ),
-            sl.action_control(
+            sl.action(
                 tr(t"bot-notifications-view-follow-record = Follow record"),
                 self._follow_record,
                 key="follow-record",
@@ -257,7 +257,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                 on_submit=partial(self._follow_filter, tag=self.filter_tag),
             ),
             bool(follows)
-            and sl.action_control(
+            and sl.action(
                 tr(t"bot-notifications-view-unfollow-selected = Unfollow selected"),
                 self._unfollow,
                 key="unfollow_selected",
@@ -280,12 +280,12 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
             *selection,
             *((sl.note(self.filter_tag.label),) if self.filter_tag is not None else ()),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"notification-choose-tag = Choose filter tag"),
                     self._choose_filter_tag,
                     key="filter-tag",
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"notification-clear-tag = Clear filter tag"),
                     self._clear_filter_tag,
                     key="clear-filter-tag",
@@ -524,13 +524,13 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
             ),
             *self._selected_details(),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"bot-notifications-view-mark-selected-read = Mark selected read"),
                     self._mark_selected_read,
                     key="mark_selected_read",
                     available=bool(self.selected_inbox_ids),
                 ),
-                sl.action_control(
+                sl.action(
                     tr(t"bot-notifications-view-mark-selected-unread = Mark selected unread"),
                     self._mark_selected_unread,
                     key="mark_selected_unread",

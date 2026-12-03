@@ -54,7 +54,7 @@ class ProfileEditor(sl.Component[ComponentsV2Target, sd.Request]):
             self.editor,
             *history_controls(self.history),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"account-view-cancel = Cancel"),
                     self._cancel,
                     key="cancel-profile-edit",

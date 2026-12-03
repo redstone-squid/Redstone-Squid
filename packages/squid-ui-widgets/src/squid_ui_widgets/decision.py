@@ -114,7 +114,7 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             *controls.content(self.prompt),
             action_controls(
                 *(
-                    controls.action_control(
+                    controls.action(
                         option.label,
                         f"choose:{option.key}",
                         key=f"{self.key}.{option.key}",

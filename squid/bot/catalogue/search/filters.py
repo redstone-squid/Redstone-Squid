@@ -91,7 +91,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         query: CatalogueQuery,
         sort: str,
         on_apply: Callable[[SearchSelection], Awaitable[None]],
-        actions: Callable[[], tuple[sl.semantic.ActionControl[sd.Request[Any, RedstoneSquid]], ...]] | None = None,
+        actions: Callable[[], tuple[sl.semantic.Action[sd.Request[Any, RedstoneSquid]], ...]] | None = None,
         creators: Mapping[str, str] | None = None,
     ) -> None:
         self.service = service
@@ -156,7 +156,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                 key="advanced",
                 on_submit=self._advanced,
             ),
-            sl.action_control(
+            sl.action(
                 tr(t"guided-search-close-filters = Close filters")
                 if self.filter_open
                 else tr(t"guided-search-add-filter = Add filter"),
@@ -164,7 +164,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                 key="field",
                 tone=sl.Tone.SUCCESS if self.filter_open else sl.Tone.NEUTRAL,
             ),
-            sl.action_control(
+            sl.action(
                 tr(t"guided-search-sorting = Sort"),
                 self._toggle_sort,
                 key="sort",
@@ -190,7 +190,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             if total > 1
             else tr(t"guided-search-filter-heading = Filter by {name}")
         )
-        change = sl.action_control(
+        change = sl.action(
             tr(t"guided-search-cancel-batch = Cancel adding filters")
             if total > 1
             else tr(t"guided-search-change-field = Choose another field"),
@@ -257,7 +257,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             replacement = parent.switched_selection(path[-1])
             if replacement is not None:
                 switch.append(
-                    sl.action_control(
+                    sl.action(
                         tr(t"guided-search-use-all = Match all of these values")
                         if parent.operator is BooleanOperator.OR
                         else tr(t"guided-search-use-any = Match any of these values"),
@@ -272,7 +272,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                 key=f"edit-{index}",
                 on_submit=partial(self._edit_clause, index),
             ),
-            sl.action_control(
+            sl.action(
                 tr(t"guided-search-remove-clause = Remove"),
                 partial(self._remove, index),
                 key=f"remove-{index}",

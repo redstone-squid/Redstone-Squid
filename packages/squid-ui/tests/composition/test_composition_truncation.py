@@ -91,7 +91,7 @@ def test_truncation_cannot_discard_or_shorten_a_control() -> None:
     target = replace(
         TARGETS[0], limits=replace(TARGETS[0].limits, components=replace(TARGETS[0].limits.components, button_label=2))
     )
-    node = sl.truncate(sl.action_controls(sl.action_control("Long label", click, key="action"), key="actions"))
+    node = sl.truncate(sl.action_controls(sl.action("Long label", click, key="action"), key="actions"))
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target)
 

@@ -206,8 +206,8 @@ class V2CompositionRules[RenderTargetT, ContextT]:
                     any(
                         isinstance(
                             child.graph.units[child.reference].value,
-                            sem.ActionControl
-                            | sem.RoutedActionControl
+                            sem.Action
+                            | sem.RoutedAction
                             | sem.Link
                             | sem.Toggle
                             | sem.FormTrigger

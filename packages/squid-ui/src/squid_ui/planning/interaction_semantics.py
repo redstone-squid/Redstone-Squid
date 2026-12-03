@@ -35,8 +35,8 @@ class ItemBack[ContextT]:
 
 type Interaction[ContextT] = (
     NativeValue
-    | sem.ActionControl[ContextT]
-    | sem.RoutedActionControl
+    | sem.Action[ContextT]
+    | sem.RoutedAction
     | sem.Link
     | sem.Choices[ContextT]
     | sem.EntityPicker[ContextT]
@@ -88,8 +88,8 @@ def interaction_changes[ContextT](
                 ("destination", other is None or source.option.key != other.option.key),
                 ("available", other is None or source.option.available != other.option.available),
             )
-        case sem.ActionControl():
-            other = target if isinstance(target, sem.ActionControl) else None
+        case sem.Action():
+            other = target if isinstance(target, sem.Action) else None
             changes = (
                 ("on_trigger", other is None or source.on_trigger != other.on_trigger),
                 ("available", other is None or source.available != other.available),
@@ -98,8 +98,8 @@ def interaction_changes[ContextT](
                 ("busy", other is None or source.busy != other.busy),
                 ("record", other is None or source.record != other.record),
             )
-        case sem.RoutedActionControl():
-            other = target if isinstance(target, sem.RoutedActionControl) else None
+        case sem.RoutedAction():
+            other = target if isinstance(target, sem.RoutedAction) else None
             changes = (
                 ("route_id", other is None or source.route_id != other.route_id),
                 ("available", other is None or source.available != other.available),

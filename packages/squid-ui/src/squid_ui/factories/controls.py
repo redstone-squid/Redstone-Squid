@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from squid_i18n import Text
 from squid_ui.authoring.semantic import (
-    ActionControl,
+    Action,
     ActionControls,
     Choice,
     ChoiceEvent,
@@ -26,7 +26,7 @@ from squid_ui.authoring.semantic import (
     Navigation,
     NavigationDisplay,
     NavOption,
-    RoutedActionControl,
+    RoutedAction,
     RoutedChoices,
     ScaleEvent,
     Toggle,
@@ -73,7 +73,7 @@ def form[ContextT](
     return FormTrigger(key, label, resolved, handler, selected_mode, tone, emphasis, guard, record)
 
 
-def action_control[ContextT = object](
+def action[ContextT = object](
     label: TextValue,
     on_trigger: PressHandler[ContextT],
     *,
@@ -86,7 +86,7 @@ def action_control[ContextT = object](
     guard: Guard | None = None,
     busy: BusySpec | None = None,
     record: History | None = None,
-) -> ActionControl[ContextT]:
+) -> Action[ContextT]:
     """A control that runs ``on_trigger``; ``key`` namespaces its custom id.
 
     ``available`` controls the rendered enabled state; ``guard`` checks admission when
@@ -102,7 +102,7 @@ def action_control[ContextT = object](
     if record is not None and mode is ActionMode.PARALLEL_READ:
         message = "a parallel-read action changes nothing, so it has nothing to record"
         raise ValueError(message)
-    return ActionControl(key, label, on_trigger, tone, emphasis, available, allow_grouping, mode, guard, busy, record)
+    return Action(key, label, on_trigger, tone, emphasis, available, allow_grouping, mode, guard, busy, record)
 
 
 def toggle[ContextT = object](
@@ -157,7 +157,7 @@ def link(label: TextValue, url: str, *, key: str, emphasis: Emphasis = Emphasis.
     return Link(key, label, url, emphasis)
 
 
-def routed_action_control(
+def routed_action(
     label: TextValue,
     route_id: str,
     *,
@@ -165,34 +165,29 @@ def routed_action_control(
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
-) -> RoutedActionControl:
+) -> RoutedAction:
     """A control the router dispatches, surviving the process that drew it.
 
     Build ``route_id`` with a `squid_ui.routing.Route` rather than by hand, so an id
     over Discord's budget fails here and not at send time.
     """
     label = Text(label)
-    return RoutedActionControl(key, label, route_id, tone, emphasis, available)
+    return RoutedAction(key, label, route_id, tone, emphasis, available)
 
 
 def control_group[ContextT = object](
-    *entries: Conditional[ActionControl[ContextT] | Link | RoutedActionControl],
+    *entries: Conditional[Action[ContextT] | Link | RoutedAction],
     key: str,
     label: TextValue | None = None,
 ) -> ControlGroup[ContextT]:
     """Controls that belong together and degrade together."""
     label = None if label is None else Text(label)
-    return ControlGroup(key, _collect(entries, (ActionControl, Link, RoutedActionControl), "sl.control_group()"), label)
+    return ControlGroup(key, _collect(entries, (Action, Link, RoutedAction), "sl.control_group()"), label)
 
 
 def action_controls[ContextT](
     *entries: Conditional[
-        ActionControl[ContextT]
-        | Link
-        | RoutedActionControl
-        | Toggle[ContextT]
-        | FormTrigger[ContextT]
-        | ControlGroup[ContextT]
+        Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT] | ControlGroup[ContextT]
     ],
     key: str,
     display: ControlDisplay = ControlDisplay.AUTO,
@@ -206,7 +201,7 @@ def action_controls[ContextT](
     return ActionControls(
         _collect(
             entries,
-            (ActionControl, Link, RoutedActionControl, Toggle, FormTrigger, ControlGroup),
+            (Action, Link, RoutedAction, Toggle, FormTrigger, ControlGroup),
             "sl.action_controls()",
         ),
         key,

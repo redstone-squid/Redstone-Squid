@@ -97,7 +97,7 @@ def _answer(wizard: WizardMachine, state: sp.WizardState, step: str, value: str)
 def _labels(rendered) -> list[object]:
     return [
         sl.text.source_text(match.node.label)
-        for match in query(rendered, select(sl.semantic.ActionControl).union(select(FormTrigger))).all()
+        for match in query(rendered, select(sl.semantic.Action).union(select(FormTrigger))).all()
     ]
 
 
@@ -303,7 +303,7 @@ def _control_rows(rendered: object) -> list[list[str]]:
 
 
 def test_a_step_keeps_back_continue_and_the_screen_controls_in_one_row() -> None:
-    cancel = sl.action_control("Cancel", _leave, key="cancel")
+    cancel = sl.action("Cancel", _leave, key="cancel")
     wizard = sp.Wizard("Build", _review_steps, review=True, actions=lambda: (cancel,))
 
     # The first step's primary control opens a form; it shares the row with Back.
@@ -315,7 +315,7 @@ def test_the_review_note_sits_just_above_finish_and_the_screen_controls() -> Non
     wizard = WizardMachine("Build", _review_steps, review=review)
     state = _answer(wizard, wizard.initial_state, "name", "Ada")
     state = _answer(wizard, state, "kind", "basic")
-    cancel = sl.action_control("Cancel", _leave, key="cancel")
+    cancel = sl.action("Cancel", _leave, key="cancel")
 
     rendered = sp.Wizard("Build", _review_steps, review=review, initial_state=state, actions=lambda: (cancel,)).render()
     tree = index_tree(rendered)

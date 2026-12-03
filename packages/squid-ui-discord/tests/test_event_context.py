@@ -23,7 +23,7 @@ class ContextScreen(sd.Screen):
     @override
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         return sl.stack(
-            sl.action_controls(sl.action_control("Press", self.press, key="press"), key="actions"),
+            sl.action_controls(sl.action("Press", self.press, key="press"), key="actions"),
             sl.choices(
                 *(sl.choice(str(i), key=str(i)) for i in range(6)),
                 on_change=self.choose,
@@ -75,7 +75,7 @@ async def test_frontend_branch_and_portable_fallback_are_selected_before_dispatc
         seen.append("fallback")
 
     callback = sl.handlers(sd.on_press(discord), fallback=fallback)
-    node = sl.action_controls(sl.action_control("Press", callback, key="press"), key="actions")
+    node = sl.action_controls(sl.action("Press", callback, key="press"), key="actions")
     html = plan(node, target=html_target())
     assert html.bindings["press"].handler is fallback
 
@@ -97,7 +97,7 @@ def test_missing_frontend_and_duplicates_fail_before_exposure() -> None:
     with pytest.raises(ValueError, match="repeat"):
         sl.handlers(branch, branch)
     with pytest.raises(TypeError, match="cannot be bound"):
-        plan(sl.action_controls(sl.action_control("Press", branch, key="press"), key="actions"), target=html_target())
+        plan(sl.action_controls(sl.action("Press", branch, key="press"), key="actions"), target=html_target())
 
 
 def test_generated_grouped_action_bindings_validate_frontend_coverage() -> None:
@@ -106,7 +106,7 @@ def test_generated_grouped_action_bindings_validate_frontend_coverage() -> None:
 
     wrong = FrontendHandler("html", portable)
     node = sl.action_controls(
-        *(sl.action_control(str(i), wrong, key=str(i)) for i in range(8)),
+        *(sl.action(str(i), wrong, key=str(i)) for i in range(8)),
         key="group",
         display=sl.semantic.ControlDisplay.GROUPED,
     )
@@ -118,7 +118,7 @@ def test_missing_handler_set_branch_and_wrong_component_frontend_fail_at_mount()
     async def discord(event: sd.PressEvent) -> None:
         pass
 
-    node = sl.action_controls(sl.action_control("Press", sl.handlers(sd.on_press(discord)), key="press"), key="actions")
+    node = sl.action_controls(sl.action("Press", sl.handlers(sd.on_press(discord)), key="press"), key="actions")
     with pytest.raises(TypeError, match="no handler implementation"):
         plan(node, target=html_target())
 

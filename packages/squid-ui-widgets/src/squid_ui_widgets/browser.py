@@ -9,18 +9,18 @@ from squid_reactivity.operations import Failed, Pending
 from squid_reactivity.resources import PendingMode, resource
 from squid_ui.authoring.document import DocumentLike
 from squid_ui.authoring.semantic import (
-    ActionControl,
+    Action,
     ActionControls,
     ChoiceEvent,
     ControlDisplay,
     Link,
     ListItem,
-    RoutedActionControl,
+    RoutedAction,
 )
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
-    action_control,
+    action,
     action_controls,
     bullet,
     bullets,
@@ -100,7 +100,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         label: Callable[[ItemT], TextLike],
         detail: BrowserDetail[ItemT, RenderTargetT, ContextT],
         summary: Callable[[ItemT], TextLike] | None = None,
-        entry_actions: Callable[[ItemT], Sequence[ActionControl | RoutedActionControl | Link]] | None = None,
+        entry_actions: Callable[[ItemT], Sequence[Action | RoutedAction | Link]] | None = None,
         overview: BrowserOverview[ItemT, RenderTargetT, ContextT] | None = None,
         fetch_size: int = 10,
         title: TextLike | None = None,
@@ -219,7 +219,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             heading(self.title) if self.title is not None else None,
             note(message),
             action_controls(
-                action_control(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
             )
             if retry
@@ -272,7 +272,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             *self._navigation(loaded),
             note(status_text) if status_text is not None else None,
             action_controls(
-                action_control(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
             )
             if retry
@@ -339,20 +339,20 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             *detail,
             action_controls(
                 (len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next)
-                and action_control(
+                and action(
                     previous_label,
                     partial(self._move, "previous-item", self.session.revision),
                     key=f"{self.key}.item-previous",
                     available=self.session.can_step(-1) and not self.session.busy,
                 ),
                 (len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next)
-                and action_control(
+                and action(
                     next_label,
                     partial(self._move, "next-item", self.session.revision),
                     key=f"{self.key}.item-next",
                     available=self.session.can_step(1) and not self.session.busy,
                 ),
-                action_control(
+                action(
                     chrome.back,
                     self.on_back or partial(self._back_at, self.session.revision),
                     key=f"{self.key}.back",
@@ -363,7 +363,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             ),
             note(status_text) if status_text is not None else None,
             action_controls(
-                action_control(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
             )
             if retry

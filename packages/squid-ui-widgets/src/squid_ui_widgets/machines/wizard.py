@@ -6,7 +6,7 @@ from types import MappingProxyType
 from typing import Any
 
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ActionControl, ControlDisplay, LayoutNode, Link, RoutedActionControl, Tone
+from squid_ui.authoring.semantic import Action, ControlDisplay, LayoutNode, Link, RoutedAction, Tone
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import action_controls, field, fields, heading, note, progress, stack
 from squid_ui.interactions.forms import Form, FormField, FormLike, FormSpec
@@ -14,7 +14,7 @@ from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
 from squid_ui_widgets.drivers import FormValues, MachineControls, TransitionEvent
 
-type WizardActions[ContextT = object] = Callable[[], Sequence[ActionControl[ContextT] | Link | RoutedActionControl]]
+type WizardActions[ContextT = object] = Callable[[], Sequence[Action[ContextT] | Link | RoutedAction]]
 """Controls of the screen that hosts a wizard, called on each render."""
 
 REVIEW_STEP = "@review"
@@ -313,17 +313,14 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             heading(review.label if review.label is not None else controls.chrome.review, level=3),
             *body,
             action_controls(
-                *(
-                    controls.action_control(step.label, f"goto:{step.key}", key=f"{self.key}.goto.{step.key}")
-                    for step in steps
-                ),
+                *(controls.action(step.label, f"goto:{step.key}", key=f"{self.key}.goto.{step.key}") for step in steps),
                 key=f"{self.key}.review",
             )
             if steps
             else None,
             note(review.note) if review.note is not None else None,
             action_controls(
-                controls.action_control(
+                controls.action(
                     controls.chrome.finish,
                     "finish",
                     key=f"{self.key}.finish",
@@ -336,7 +333,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             ),
         )
 
-    def _host_actions(self) -> Sequence[ActionControl[ContextT] | Link | RoutedActionControl]:
+    def _host_actions(self) -> Sequence[Action[ContextT] | Link | RoutedAction]:
         return () if self.actions is None else self.actions()
 
     def render(
@@ -373,9 +370,9 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 label=controls.chrome.next,
             )
         elif editing:
-            primary = controls.action_control(controls.chrome.review, "review", key=f"{self.key}.primary")
+            primary = controls.action(controls.chrome.review, "review", key=f"{self.key}.primary")
         else:
-            primary = controls.action_control(
+            primary = controls.action(
                 last_label if next_step is None else controls.chrome.next,
                 last_action if next_step is None else "next",
                 key=f"{self.key}.primary",
@@ -387,7 +384,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             heading(current.label, level=3),
             *controls.content(current.content),
             action_controls(
-                controls.action_control(
+                controls.action(
                     controls.chrome.back,
                     "back",
                     key=f"{self.key}.back",

@@ -117,7 +117,7 @@ def test_callback_changes_require_specific_declarations_without_invocation() -> 
     async def replacement(event: sl.PressEvent[object]) -> None:
         raise AssertionError("planning must not invoke handlers")
 
-    button = sl.action_control("Open", original, key="open")
+    button = sl.action("Open", original, key="open")
     content = sl.action_controls(button, key="actions")
     changed = sl.action_controls(replace(button, on_trigger=replacement), key="actions")
     choice = alternative(changed, key="changed", fidelity=equivalent())

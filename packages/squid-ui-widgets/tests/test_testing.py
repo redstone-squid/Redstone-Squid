@@ -37,7 +37,7 @@ class TestMounted:
     async def test_a_press_names_the_available_keys_when_the_control_is_absent(self) -> None:
         harness = wt.mounted(_tabs())
 
-        with pytest.raises(AssertionError, match=r"no ActionControl keyed 'settings.gone'"):
+        with pytest.raises(AssertionError, match=r"no Action keyed 'settings.gone'"):
             await harness.press("settings.gone")
 
     async def test_choosing_settles_a_picker_the_machine_owns(self) -> None:

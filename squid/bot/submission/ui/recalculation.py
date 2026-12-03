@@ -89,8 +89,8 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
             nodes.append(sl.note(md_tr(t"recalculation-reviewed = Build #{build_id}, reviewed revision {revision}.")))
             nodes.append(
                 sl.action_controls(
-                    sl.action_control(tr(t"recalculation-approve = Approve changes"), self._approve, key="approve"),
-                    sl.action_control(tr(t"recalculation-renew = Renew review"), self._renew, key="renew"),
+                    sl.action(tr(t"recalculation-approve = Approve changes"), self._approve, key="approve"),
+                    sl.action(tr(t"recalculation-renew = Renew review"), self._renew, key="renew"),
                     key="review",
                 )
             )

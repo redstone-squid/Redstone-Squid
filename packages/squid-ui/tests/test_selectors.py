@@ -23,24 +23,24 @@ async def pressed(event: ui.PressEvent) -> None: ...
 
 
 def toolbar(*keys: str) -> s.ActionControls:
-    return s.ActionControls(tuple(s.ActionControl(key, key.title(), pressed) for key in keys), key="toolbar")
+    return s.ActionControls(tuple(s.Action(key, key.title(), pressed) for key in keys), key="toolbar")
 
 
 def test_repeated_objects_are_occurrences_and_union_is_in_tree_order() -> None:
     shared = toolbar("save")
     tree = index_tree(ui.stack(shared, shared))
-    controls = select(s.ActionControl)
+    controls = select(s.Action)
     found = query(tree, controls.union(controls.key("save"))).all()
     assert len(found) == 2
     assert found[0].node is found[1].node
     assert found[0].path != found[1].path
-    assert_type(query(tree, controls).all()[0], Match[s.ActionControl])
+    assert_type(query(tree, controls).all()[0], Match[s.Action])
 
 
 def test_relations_and_scope_do_not_escape_the_subtree() -> None:
     tree = index_tree(ui.stack(ui.section(ui.heading("Editor"), toolbar("save")), toolbar("cancel")))
     section = query(tree, select(s.Section)).one()
-    save = select(s.ActionControl).key("save")
+    save = select(s.Action).key("save")
     assert query(tree, select(s.Stack).descendants(save)).exists()
     assert not query(tree, select(s.Stack).children(save)).exists()
     assert query(tree, select(s.ActionControls).children(save)).exists()
@@ -57,9 +57,9 @@ def test_relations_and_scope_do_not_escape_the_subtree() -> None:
 
 
 def test_predicates_text_and_missing_attributes() -> None:
-    control = s.ActionControl("save", tr(t"selector-save = Save {(name := 'Ada')}"), pressed, available=False)
+    control = s.Action("save", tr(t"selector-save = Save {(name := 'Ada')}"), pressed, available=False)
     tree = index_tree(s.ActionControls((control,), key="toolbar"))
-    controls = select(s.ActionControl)
+    controls = select(s.Action)
     assert query(tree, controls.attr("available", value=False)).one().node is control
     assert query(tree, controls.label("Save Ada")).exists()
     assert query(tree, controls.label("Ada", contains=True)).exists()
@@ -75,7 +75,7 @@ def test_predicates_text_and_missing_attributes() -> None:
 
 def test_query_cardinality_has_useful_diagnostics() -> None:
     tree = index_tree(toolbar("save", "save"))
-    save = select(s.ActionControl).key("save")
+    save = select(s.Action).key("save")
     assert query(tree, save).count() == 2
     with pytest.raises(QueryError, match=r"found 2.*") as error:
         query(tree, save).one()
@@ -118,7 +118,7 @@ def test_component_placements_keep_local_keys_and_owner_paths() -> None:
     editors = query(tree, select(Editor)).all()
     assert [match.key for match in editors] == ["primary", "preview"]
     assert editors[0].node is editors[1].node
-    save = select(s.ActionControl).key("save")
+    save = select(s.Action).key("save")
     assert query(tree, save).count() == 2
     primary = query(tree, save, within=editors[0]).one()
     assert primary.owner == "primary"
@@ -129,7 +129,7 @@ def test_component_placements_keep_local_keys_and_owner_paths() -> None:
         index_tree(component)
     # Expanded-node inspection is explicit and cannot recover local keys or owners.
     assert not query(index_tree(rendered.nodes), save).exists()
-    assert query(index_tree(rendered.nodes), select(s.ActionControl).key("primary.save")).exists()
+    assert query(index_tree(rendered.nodes), select(s.Action).key("primary.save")).exists()
 
 
 @pytest.mark.parametrize("incremental", [True, False])
@@ -175,7 +175,7 @@ def test_ui_traversal_does_not_follow_application_records() -> None:
     class ApplicationRecord:
         nested: s.ActionControls
 
-    assert not query(index_tree(ApplicationRecord(toolbar("private"))), select(s.ActionControl)).exists()
+    assert not query(index_tree(ApplicationRecord(toolbar("private"))), select(s.Action)).exists()
 
 
 def test_incomplete_renders_are_not_silently_queried() -> None:
@@ -188,14 +188,14 @@ def test_incomplete_renders_are_not_silently_queried() -> None:
 def test_testing_snapshot_helper_preserves_component_scope() -> None:
     tree = render_index(Screen())
     editor = query(tree, select(Editor).key("primary")).one()
-    assert query(tree, select(s.ActionControl).key("save"), within=editor).one().owner == "primary"
+    assert query(tree, select(s.Action).key("save"), within=editor).one().owner == "primary"
 
 
 def test_authored_alternatives_and_choice_values_are_queryable() -> None:
     alternate = s.FallbackContent(toolbar("full"), (toolbar("compact"),))
     choices = s.Choices("pick", (s.Choice("ada", "Ada"),), selection=s.Controlled((), _ignore))
     tree = index_tree(ui.stack(alternate, choices))
-    assert [match.key for match in query(tree, select(s.ActionControl)).all()] == ["full", "compact"]
+    assert [match.key for match in query(tree, select(s.Action)).all()] == ["full", "compact"]
     assert query(tree, select(s.Choices).children(select(s.Choice).label("Ada"))).one().key == "ada"
 
 
@@ -208,7 +208,7 @@ def test_inspection_does_not_reconstruct_nodes_or_render_components() -> None:
             constructions.append("constructed")
 
     node = Stack((toolbar("save"),))
-    assert query(index_tree(node), select(s.ActionControl)).count() == 1
+    assert query(index_tree(node), select(s.Action)).count() == 1
     assert constructions == ["constructed"]
 
 
@@ -243,7 +243,7 @@ def test_string_query_can_select_custom_component_placements() -> None:
     primary = query(tree, 'Editor[key="primary"]', types={"Editor": Editor}).one()
     assert_type(primary, Match[object])
     assert primary.node is screen.editor
-    assert query(tree, 'ActionControl[key="save"]', within=primary).one().owner == "primary"
+    assert query(tree, 'Action[key="save"]', within=primary).one().owner == "primary"
 
 
 def test_live_queries_publish_only_delivered_trees_and_captures_stay_pinned() -> None:
@@ -270,7 +270,7 @@ def test_live_queries_publish_only_delivered_trees_and_captures_stay_pinned() ->
 
 def test_live_query_reads_invalidate_computed_consumers() -> None:
     root = QueryRoot(toolbar("save"))
-    controls = query(root, select(s.ActionControl))
+    controls = query(root, select(s.Action))
 
     class Counter(Reactive):
         @computed

@@ -140,7 +140,7 @@ class TestContribution:
 
 class TestPreflight:
     def test_a_duplicate_custom_id_fails_before_anything_moves(self) -> None:
-        from squid_ui.authoring.semantic import ActionControls, RoutedActionControl
+        from squid_ui.authoring.semantic import ActionControls, RoutedAction
 
         message = host(controls=[button("shared")])
         assert isinstance(message.view, discord.ui.View)
@@ -148,7 +148,7 @@ class TestPreflight:
 
         with pytest.raises(ExistingLayoutError, match="already used in this message"):
             classic.contribute(
-                ActionControls((RoutedActionControl("r", "Go", "shared"),), key="k"),
+                ActionControls((RoutedAction("r", "Go", "shared"),), key="k"),
                 to=message,
             )
 
@@ -173,12 +173,12 @@ class TestPreflight:
 
     def test_a_component_local_action_cannot_enter_a_host_view(self) -> None:
         """The host view's callbacks stay under its owner."""
-        from squid_ui.authoring.semantic import ActionControl, ActionControls
+        from squid_ui.authoring.semantic import Action, ActionControls
 
         async def press(event) -> None: ...
 
         with pytest.raises(TypeError, match="mounted Discord frontend"):
-            classic.contribute(ActionControls((ActionControl("a", "Press", press),), key="k"), to=host())
+            classic.contribute(ActionControls((Action("a", "Press", press),), key="k"), to=host())
 
 
 class TestEffectiveRows:

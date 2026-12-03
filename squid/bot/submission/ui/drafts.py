@@ -621,7 +621,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             return (
                 sl.status(tr(t"draft-editor-expired = This panel has closed. Your answers are saved.")),
                 sl.action_controls(
-                    sl.routed_action_control(
+                    sl.routed_action(
                         tr(t"draft-editor-reopen = Reopen draft"),
                         DraftEditorScreen.open_draft.custom_id(draft_id=ws.draft.snapshot.id, session=self.session_id),
                         key="reopen",
@@ -663,7 +663,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         if any(file.kind == "schematic" for file in ws.attachments):
             files.append(
                 sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         tr(t"draft-inference-action = Infer from schematic"),
                         self._infer_schematic,
                         key="infer_schematic",
@@ -683,7 +683,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             sl.region(*sections, sl.unbreakable(sl.group(*files)), key="draft-sections", title=""),
             sd.v2.separator(),
         ]
-        preview = ws.render_card is not None and sl.action_control(
+        preview = ws.render_card is not None and sl.action(
             tr(t"draft-editor-preview = Preview"), self._preview, key="preview"
         )
         if phase is Phase.WAITING_FOR_FILES:
@@ -692,7 +692,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     sl.paragraph(tr(t"draft-editor-waiting-hint = This message updates when your files are ready.")),
                     sl.action_controls(
                         preview,
-                        sl.action_control(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
+                        sl.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
                         key="draft-waiting-actions",
                     ),
                 )
@@ -720,9 +720,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 sl.action_controls(
                     preview,
                     ws.draft.edit_source is None
-                    and sl.action_control(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),
+                    and sl.action(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),
                     not owner_submits
-                    and sl.action_control(
+                    and sl.action(
                         tr(t"draft-editor-submit = Submit draft"),
                         self._submit,
                         key="submit",
@@ -745,7 +745,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 (
                     sd.v2.separator(),
                     sl.action_controls(
-                        sl.action_control(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
+                        sl.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
                         key="draft-creating-actions",
                     ),
                 )
@@ -755,7 +755,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 (
                     sd.v2.separator(),
                     sl.action_controls(
-                        sl.routed_action_control(
+                        sl.routed_action(
                             tr(t"draft-editor-edit-build = Edit build"),
                             build_controls.edit_build.custom_id(
                                 build_id=ws.result.result.build_id, session=self.session_id
@@ -838,11 +838,9 @@ class FilesEditorScreen(sd.Screen[None]):
                 sl.action_controls(
                     selected.source is not None
                     and selected.status is IntakeStatus.PENDING
-                    and sl.action_control(tr(t"draft-editor-use-file = Use this file"), self._use_file, key="use_file"),
-                    sl.action_control(
-                        tr(t"draft-editor-replace-file = Replace"), self._replace_file, key="replace_file"
-                    ),
-                    sl.action_control(
+                    and sl.action(tr(t"draft-editor-use-file = Use this file"), self._use_file, key="use_file"),
+                    sl.action(tr(t"draft-editor-replace-file = Replace"), self._replace_file, key="replace_file"),
+                    sl.action(
                         tr(t"draft-editor-remove-file = Remove"),
                         self._remove_file,
                         key="remove_file",
@@ -851,7 +849,7 @@ class FilesEditorScreen(sd.Screen[None]):
                     selected.kind == "schematic"
                     and selected.status is IntakeStatus.READY
                     and schematic_count > 1
-                    and sl.action_control(
+                    and sl.action(
                         tr(t"draft-editor-main-schematic = Use as main schematic"),
                         self._make_main_schematic,
                         key="main_schematic",
@@ -864,7 +862,7 @@ class FilesEditorScreen(sd.Screen[None]):
                 sd.v2.separator(),
                 done_row(
                     self._done,
-                    sl.action_control(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files"),
+                    sl.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files"),
                 ),
             )
         )
@@ -1000,7 +998,7 @@ class DraftEditorsScreen(sd.Screen[None]):
                         ()
                         if manages
                         else (
-                            sl.action_control(
+                            sl.action(
                                 tr(t"draft-editors-leave = Leave draft"), self._leave, key="leave", tone=sl.Tone.DANGER
                             ),
                         )

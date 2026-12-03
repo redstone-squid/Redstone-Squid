@@ -7,7 +7,7 @@ import pytest
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import ActionControl, RoutedActionControl
+from squid_ui.authoring.semantic import Action, RoutedAction
 from squid_ui.selectors import index_tree, query, select
 
 
@@ -166,7 +166,7 @@ def test_nested_forms_keep_router_shell_parity() -> None:
 
     rendered = sp.RouteDriver(route).render(editor, state)
 
-    add = select(RoutedActionControl).attr_ends_with("key", "links.add")
+    add = select(RoutedAction).attr_ends_with("key", "links.add")
     assert query(index_tree(rendered), add).exists()
     request = next(route for route in routes if route.action == "section:links:add")
     assert request.phase == "input"
@@ -187,7 +187,7 @@ def test_editor_render_shows_unsaved_status_and_gates_save_on_validation() -> No
 
     rendered = editor.build_component(initial=staged).render()
     tree = index_tree(rendered)
-    save = query(tree, select(ActionControl).key("editor.save")).one().node
+    save = query(tree, select(Action).key("editor.save")).one().node
 
     assert not save.available
     assert query(tree, "FormTrigger").exists()

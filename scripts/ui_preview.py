@@ -30,7 +30,7 @@ class Counter(sd.Screen):
         return sl.section(
             sl.heading("Counter"),
             sl.paragraph(str(self.count)),
-            sl.action_controls(sl.action_control("Add", self.add, key="add"), key="counter-actions"),
+            sl.action_controls(sl.action("Add", self.add, key="add"), key="counter-actions"),
         )
 
     async def add(self, _event: sl.PressEvent) -> None:

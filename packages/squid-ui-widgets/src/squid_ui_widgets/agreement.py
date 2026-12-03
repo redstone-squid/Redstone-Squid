@@ -9,7 +9,7 @@ from squid_ui.authoring.document import DocumentLike
 from squid_ui.authoring.semantic import ControlDisplay, Emphasis, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
-from squid_ui.factories import action_control, action_controls, bullet, bullets, stack, status
+from squid_ui.factories import action, action_controls, bullet, bullets, stack, status
 from squid_ui.interactions import ActionEvent, ActionMode, PressEvent
 from squid_ui.runtime.definition import Component
 from squid_ui.target_types import RenderTarget
@@ -91,7 +91,7 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
             for participant in self.participants
         )
         controls = [
-            action_control(
+            action(
                 chrome.approve,
                 self._approve,
                 key=f"{self.key}.approve",
@@ -103,7 +103,7 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
         ]
         if self.allow_withdraw:
             controls.append(
-                action_control(
+                action(
                     chrome.withdraw,
                     self._withdraw,
                     key=f"{self.key}.withdraw",

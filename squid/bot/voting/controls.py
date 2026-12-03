@@ -32,7 +32,7 @@ polls = router.group("/polls")
 def poll_controls() -> sl.semantic.ActionControls:
     """The control row an open poll's card ends with."""
     return sl.action_controls(
-        sl.routed_action_control(
+        sl.routed_action(
             tr(t"bot-voting-controls-close-poll = Close poll"), close_poll.custom_id(), key="close", tone=sl.Tone.DANGER
         ),
         key="poll.controls",

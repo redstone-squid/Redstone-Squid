@@ -1,6 +1,6 @@
 """Describe an interface once, then plan its layout for a delivery target.
 
-Factories such as paragraph and action_control build layout nodes: descriptions
+Factories such as paragraph and action build layout nodes: descriptions
 of content and controls, rather than native Discord, HTML, or Slack objects.
 A Document groups those nodes with any files needed to display them. A target
 planner chooses a supported representation and produces a Scene that a renderer
@@ -123,7 +123,7 @@ from squid_ui.factories import (
     ChildLike,
     Conditional,
     TextValue,
-    action_control,
+    action,
     action_controls,
     article,
     aside,
@@ -165,7 +165,7 @@ from squid_ui.factories import (
     rating,
     region,
     roster,
-    routed_action_control,
+    routed_action,
     routed_choices,
     section,
     stack,
@@ -284,7 +284,7 @@ __all__ = [
     "Unknown",
     "UnknownReason",
     "UnsolvableLayoutError",
-    "action_control",
+    "action",
     "action_controls",
     "alternative",
     "alternatives",
@@ -369,7 +369,7 @@ __all__ = [
     "resource",
     "resources",
     "roster",
-    "routed_action_control",
+    "routed_action",
     "routed_choices",
     "routing",
     "runtime",

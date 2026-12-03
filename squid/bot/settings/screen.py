@@ -416,17 +416,17 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
                     placeholder=tr(t"bot-settings-view-choose-a-role = Choose a role"),
                 )
             )
-        actions: list[sl.semantic.ActionControl] = []
+        actions: list[sl.semantic.Action] = []
         if self._editable:
             actions.extend(
                 (
-                    sl.action_control(
+                    sl.action(
                         tr(t"bot-settings-view-edit-emojis = Edit emojis"),
                         self._edit_emojis,
                         key="edit-emojis",
                         emphasis=sl.semantic.Emphasis.STRONG,
                     ),
-                    sl.action_control(
+                    sl.action(
                         tr(t"bot-settings-view-confirm-reset = Confirm reset")
                         if self.confirming_reset
                         else tr(t"bot-settings-view-reset = Reset"),

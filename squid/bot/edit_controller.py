@@ -227,8 +227,8 @@ class EditController:
 
             nodes.append(
                 sl.action_controls(
-                    can_undo and sl.action_control(tr(t"edit-history-undo = Undo"), undo, key="edit-undo"),
-                    can_redo and sl.action_control(tr(t"edit-history-redo = Redo"), redo, key="edit-redo"),
+                    can_undo and sl.action(tr(t"edit-history-undo = Undo"), undo, key="edit-undo"),
+                    can_redo and sl.action(tr(t"edit-history-redo = Redo"), redo, key="edit-redo"),
                     key="saved-edit-history",
                 )
             )
@@ -249,7 +249,7 @@ class EditController:
 
         return (
             sl.action_controls(
-                sl.action_control(tr(t"edits-refresh = Refresh saved values"), refresh, key="refresh-saved"),
+                sl.action(tr(t"edits-refresh = Refresh saved values"), refresh, key="refresh-saved"),
                 key="edit-refresh",
             ),
         )

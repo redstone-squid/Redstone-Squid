@@ -51,7 +51,7 @@ def test_message_renderer_draws_sdk_blocks_and_client_kwargs() -> None:
             sl.heading("Build review"),
             sl.paragraph("Ready for *review*."),
             sl.action_controls(
-                sl.action_control("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
+                sl.action("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
                 sl.link("Source", "https://example.com/build", key="source"),
                 key="actions",
             ),

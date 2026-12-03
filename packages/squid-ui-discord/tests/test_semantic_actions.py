@@ -10,7 +10,7 @@ from squid_ui import fallback, truncate
 from squid_ui.authoring.document import Asset, InlineAsset
 from squid_ui.authoring.presentations import corresponds
 from squid_ui.authoring.semantic import (
-    ActionControl,
+    Action,
     ActionControls,
     ControlDisplay,
     ControlGroup,
@@ -45,8 +45,8 @@ from tests.support.planning import retained_allocation
 async def _act(event: ActionEvent) -> None: ...
 
 
-def _actions(count: int, *, handler: Callable[[ActionEvent], Awaitable[None]] = _act) -> tuple[ActionControl, ...]:
-    return tuple(ActionControl(f"action.{index}", f"Action {index + 1}", handler) for index in range(count))
+def _actions(count: int, *, handler: Callable[[ActionEvent], Awaitable[None]] = _act) -> tuple[Action, ...]:
+    return tuple(Action(f"action.{index}", f"Action {index + 1}", handler) for index in range(count))
 
 
 def _text_variants(*nodes: Node, priority: int = 0) -> Variants[Any]:
@@ -86,9 +86,7 @@ def test_explicit_action_groups_never_merge() -> None:
     document = ActionControls(
         (
             ControlGroup("files", _actions(10)),
-            ControlGroup(
-                "admin", tuple(ActionControl(f"admin.{index}", f"Admin {index}", _act) for index in range(10))
-            ),
+            ControlGroup("admin", tuple(Action(f"admin.{index}", f"Admin {index}", _act) for index in range(10))),
         ),
         key="toolbar",
         display=ControlDisplay.GROUPED,
@@ -107,8 +105,8 @@ def test_explicit_action_groups_never_merge() -> None:
 
 
 def test_strong_actions_and_links_remain_direct_unless_grouping_is_granted() -> None:
-    strong = ActionControl("delete", "Delete", _act, emphasis=Emphasis.STRONG)
-    grouped = ActionControl("archive", "Archive", _act)
+    strong = Action("delete", "Delete", _act, emphasis=Emphasis.STRONG)
+    grouped = Action("archive", "Archive", _act)
     link = Link("docs", "Docs", "https://example.invalid")
 
     result = plan(
@@ -132,7 +130,7 @@ def test_strong_actions_and_links_remain_direct_unless_grouping_is_granted() -> 
 
 
 def test_grouped_route_keeps_the_selected_actions_policy_and_handler() -> None:
-    action = ActionControl("read", "Read", _act, mode=ActionMode.PARALLEL_READ)
+    action = Action("read", "Read", _act, mode=ActionMode.PARALLEL_READ)
     result = plan(ActionControls((action,), key="demo", display=ControlDisplay.GROUPED), target=DISCORD_V2_DPY27)
     picker = next(
         node

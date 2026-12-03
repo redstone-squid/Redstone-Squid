@@ -430,7 +430,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         return (
             sl.status(reason, tone=sl.Tone.WARNING),
             sl.action_controls(
-                sl.routed_action_control(
+                sl.routed_action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
                     build_controls.recover_build_editor.custom_id(build_id=self._build_id, session=self.session_id),
                     key="restart",
@@ -483,13 +483,13 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 sections.append(EditorSection(section.id, Text.join("\n", lines)))
         return sections
 
-    def _actions(self) -> list[sl.semantic.ActionControl]:
+    def _actions(self) -> list[sl.semantic.Action]:
         """The last row: the main step first, then Preview, then the ways out."""
-        actions: list[sl.semantic.ActionControl] = []
+        actions: list[sl.semantic.Action] = []
         if self.confirming:
             actions.extend(
                 (
-                    sl.action_control(
+                    sl.action(
                         tr(t"build-edit-submit-for-review = Submit for review")
                         if self.needs_vote
                         else tr(t"bot-submission-ui-views-apply-changes = Apply changes"),
@@ -497,12 +497,12 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                         key="apply",
                         tone=sl.Tone.SUCCESS,
                     ),
-                    sl.action_control(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"),
+                    sl.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"),
                 )
             )
         else:
             actions.append(
-                sl.action_control(
+                sl.action(
                     tr(t"bot-submission-ui-views-review-changes = Review changes"),
                     self._review,
                     key="review",
@@ -512,24 +512,18 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             )
             if not self.conflict and self.workspace.section("patterns") is not None:
                 actions.append(
-                    sl.action_control(
+                    sl.action(
                         tr(t"build-edit-search-patterns = Search patterns"),
                         sd.on_press(self._search_patterns),
                         key="search-patterns",
                     )
                 )
-        actions.append(
-            sl.action_control(tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview")
-        )
+        actions.append(sl.action(tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"))
         if self.conflict:
             actions.append(
-                sl.action_control(
-                    tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload, key="reload"
-                )
+                sl.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload, key="reload")
             )
-        actions.append(
-            sl.action_control(tr(t"bot-submission-ui-views-cancel = Cancel"), sd.on_press(self._close), key="close")
-        )
+        actions.append(sl.action(tr(t"bot-submission-ui-views-cancel = Cancel"), sd.on_press(self._close), key="close"))
         return actions
 
     @override
@@ -699,7 +693,7 @@ class BuildEditPreview(sd.Screen[None]):
         return (
             self.node,
             sl.action_controls(
-                sl.action_control(tr(t"draft-editor-done = Done"), self._done, key="done"), key="preview-actions"
+                sl.action(tr(t"draft-editor-done = Done"), self._done, key="done"), key="preview-actions"
             ),
         )
 

@@ -1956,8 +1956,8 @@ class TestLifecycle:
             @override
             def render(self):
                 return sl.action_controls(
-                    sl.action_control("Mounted action", self.press, key="mounted"),
-                    sl.routed_action_control("Recover", "route:recover", key="recover"),
+                    sl.action("Mounted action", self.press, key="mounted"),
+                    sl.routed_action("Recover", "route:recover", key="recover"),
                     key="actions",
                 )
 
@@ -2689,7 +2689,7 @@ class TestSend:
             @override
             def render(self):
                 return sl.action_controls(
-                    sl.action_control(
+                    sl.action(
                         "same",
                         self.click,
                         key="same",
@@ -4296,7 +4296,7 @@ class _GuardedPanel(Component[ComponentsV2Target]):
     @override
     def render(self):
         return sl.action_controls(
-            sl.action_control(
+            sl.action(
                 "Go",
                 self.go,
                 key="go",
@@ -4402,7 +4402,7 @@ class TestGuards:
             @override
             def render(self):
                 return sl.action_controls(
-                    sl.action_control("Go", self.go, key="go", guard=sl.guards.once(), mode=self.mode),
+                    sl.action("Go", self.go, key="go", guard=sl.guards.once(), mode=self.mode),
                     key="panel",
                 )
 
@@ -4438,7 +4438,7 @@ class TestGuards:
             def render(self):
                 return sl.action_controls(
                     *(
-                        sl.action_control(f"Act {index}", self.act, key=f"act{index}", guard=sl.guards.once())
+                        sl.action(f"Act {index}", self.act, key=f"act{index}", guard=sl.guards.once())
                         for index in range(8)
                     ),
                     key="crowd",
@@ -4542,7 +4542,7 @@ class TestBusyFeedback:
             @override
             def render(self):
                 return sl.action_controls(
-                    sl.action_control("Go", self.go, key="go", busy=sl.interactions.BusySpec(pending="Working…")),
+                    sl.action("Go", self.go, key="go", busy=sl.interactions.BusySpec(pending="Working…")),
                     key="panel",
                 )
 
@@ -4661,7 +4661,7 @@ class TestBusyFeedback:
             @override
             def render(self):
                 return sl.action_controls(
-                    sl.action_control("Go", self.go, key="go", busy=sl.interactions.BusySpec()), key="panel"
+                    sl.action("Go", self.go, key="go", busy=sl.interactions.BusySpec()), key="panel"
                 )
 
             async def go(self, event: ActionEvent) -> None:
@@ -4698,7 +4698,7 @@ class TestBusyFeedback:
 class _ActionsOnly(Component[ComponentsV2Target]):
     @override
     def render(self):
-        return sl.action_controls(sl.action_control("Go", self.go, key="go"), key="actions")
+        return sl.action_controls(sl.action("Go", self.go, key="go"), key="actions")
 
     async def go(self, event: PressEvent) -> None: ...
 

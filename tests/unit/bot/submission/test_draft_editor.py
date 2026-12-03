@@ -384,7 +384,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
     assert "5 required fields are empty" in text
     assert "Opening size: ⚠️ *Required*" in text
     assert "Build dimensions" not in text
-    assert not find(editor.render(), sl.semantic.ActionControl, key="submit").available
+    assert not find(editor.render(), sl.semantic.Action, key="submit").available
 
     with transaction() as tx:
         await editor.workspace.save_values(
@@ -399,7 +399,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
             },
         )
     assert "Ready to submit." in rendered_text(editor)
-    assert find(editor.render(), sl.semantic.ActionControl, key="submit").available
+    assert find(editor.render(), sl.semantic.Action, key="submit").available
 
 
 async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
@@ -653,7 +653,7 @@ async def test_live_projection_moves_from_creating_to_done() -> None:
     await editor.workspace.reload()
     assert editor.workspace.phase is Phase.DONE
     assert "saved as **#42**" in rendered_text(editor)
-    (button,) = find_all(editor.render(), sl.semantic.RoutedActionControl)
+    (button,) = find_all(editor.render(), sl.semantic.RoutedAction)
     assert button.route_id == "ui:/builds/42/edit"
 
 
@@ -751,7 +751,7 @@ async def test_an_expired_panel_offers_to_reopen_the_draft(monkeypatch: pytest.M
     monkeypatch.setattr(DraftEditorScreen, "expired", property(lambda self: True))
 
     assert rendered_text(editor) == "This panel has closed. Your answers are saved."
-    (reopen,) = find_all(editor.render(), sl.semantic.RoutedActionControl)
+    (reopen,) = find_all(editor.render(), sl.semantic.RoutedAction)
     assert reopen.route_id == f"ui:/drafts/{drafts.current.snapshot.id}"
 
 
@@ -1037,9 +1037,9 @@ async def test_editors_change_answers_but_cannot_submit() -> None:
     owner = await open_editor(services, drafts)
     editor = await open_editor(services, drafts, actor=8)
 
-    assert find(owner.render(), sl.semantic.ActionControl, key="submit")
-    assert not find_all(editor.render(), sl.semantic.ActionControl, key="submit")
-    assert find(editor.render(), sl.semantic.ActionControl, key="editors")
+    assert find(owner.render(), sl.semantic.Action, key="submit")
+    assert not find_all(editor.render(), sl.semantic.Action, key="submit")
+    assert find(editor.render(), sl.semantic.Action, key="editors")
 
 
 async def test_owner_invites_and_removes_editors() -> None:

@@ -98,9 +98,7 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
                     remembered.append(number)
                     await event.acknowledge()
 
-                return sl.action_controls(
-                    sl.action_control(f"Remember {number}", remember, key="remember"), key="actions"
-                )
+                return sl.action_controls(sl.action(f"Remember {number}", remember, key="remember"), key="actions")
 
             return sl.stack(
                 sl.bullets(*(sl.bullet(str(i), key=f"item-{i}") for i in range(5)), key="results", group_size=2),
@@ -109,7 +107,7 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
 
     root = MessageRoot(Screen(), access=Everyone(), timeout=None)
     await root.send(delivered_to(message_harness()))
-    first_button = query(root.runtime.queries, select(sl.semantic.ActionControl).label("Remember 1"))
+    first_button = query(root.runtime.queries, select(sl.semantic.Action).label("Remember 1"))
     captured = first_button.capture()
     assert captured.count() == 1
     await root.dispatch("controls.remember", sd.interaction_harness())
@@ -120,5 +118,5 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
     assert remembered == [1, 2]
     assert not first_button.exists()
     assert captured.count() == 1
-    assert query(root.runtime.queries, select(sl.semantic.ActionControl).label("Remember 2")).count() == 1
+    assert query(root.runtime.queries, select(sl.semantic.Action).label("Remember 2")).count() == 1
     await root.finish()

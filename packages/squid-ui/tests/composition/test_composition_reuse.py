@@ -159,7 +159,7 @@ async def test_callback_only_render_reuses_certificate_and_refreshes_every_page(
         return sl.Document(
             (
                 sl.region(
-                    *(sl.action_controls(sl.action_control(key, handler, key=key), key=f"row-{key}") for key in "abcd"),
+                    *(sl.action_controls(sl.action(key, handler, key=key), key=f"row-{key}") for key in "abcd"),
                     key="r",
                     title="R",
                 ),
@@ -190,7 +190,7 @@ def test_action_display_and_policy_changes_recertify(change: str) -> None:
     async def handler(event: sl.PressEvent) -> None:
         pass
 
-    action = sl.action_control("Action", handler, key="action")
+    action = sl.action("Action", handler, key="action")
     session = PresentationState()
     first = plan(sl.action_controls(action, key="actions"), target=V2, session=session)
     session.apply_updates(first.session_updates)
@@ -214,8 +214,8 @@ async def test_repeated_rebinding_keeps_control_identity_and_selects_frontend() 
 
     session = PresentationState()
     controls = sl.action_controls(
-        sl.action_control("First", original, key="first"),
-        sl.action_control("Second", original, key="second"),
+        sl.action("First", original, key="first"),
+        sl.action("Second", original, key="second"),
         key="actions",
     )
     initial = plan(controls, target=V2, session=session)
@@ -229,7 +229,7 @@ async def test_repeated_rebinding_keeps_control_identity_and_selects_frontend() 
         handler = HandlerSet((FrontendHandler("reuse", changed),), fallback=original)
         current_controls = replace(
             controls,
-            items=(replace(sl.action_control("First", original, key="first"), on_trigger=handler), controls.items[1]),
+            items=(replace(sl.action("First", original, key="first"), on_trigger=handler), controls.items[1]),
         )
         current = plan(current_controls, target=V2, session=session)
         assert current.metrics.reuse == PlanReuse.ALLOCATION

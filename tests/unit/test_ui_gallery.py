@@ -26,8 +26,8 @@ class _Sample(sd.Screen):
         return sl.section(
             sl.heading("Sample"),
             sl.action_controls(
-                sl.action_control("Save", noop, key="save"),
-                sl.action_control("Cancel", noop, key="cancel"),
+                sl.action("Save", noop, key="save"),
+                sl.action("Cancel", noop, key="cancel"),
                 key="actions",
             ),
             sl.toggle("Alerts", key="alerts", on=self.alerts, on_change=self._toggle),

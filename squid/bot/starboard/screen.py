@@ -199,7 +199,7 @@ class StarboardScreen(sd.Screen):
                             identity=lambda item: item.emoji,
                             label=lambda item: item.emoji,
                             detail=lambda item: sl.action_controls(
-                                sl.action_control(
+                                sl.action(
                                     tr(t"starboard-remove-emoji = Remove emoji"),
                                     partial(self._remove_emoji, snapshot, item.emoji),
                                     key="remove-emoji",
@@ -231,7 +231,7 @@ class StarboardScreen(sd.Screen):
                             detail=lambda item: sl.stack(
                                 sl.paragraph(f"<@&{item[0]}> · {item[1]:g}x"),
                                 sl.action_controls(
-                                    sl.action_control(
+                                    sl.action(
                                         tr(t"starboard-remove-weight = Remove weight"),
                                         partial(self._remove_weight, snapshot, item[0]),
                                         key="remove-weight",
@@ -248,7 +248,7 @@ class StarboardScreen(sd.Screen):
             _board_detail(board),
             sp.Tabs(sections, key="board-editor") if sections else sl.note(tr(t"starboard-read-only = Read only")),
             sl.action_controls(
-                sl.action_control(
+                sl.action(
                     tr(t"bot-starboard-screen-delete-board = Delete board"),
                     partial(self._request_delete, snapshot),
                     key="delete-board",

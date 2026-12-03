@@ -94,7 +94,7 @@ class CreatorPage(sd.Screen[None, Any, RedstoneSquid]):
             )
         nodes.append(
             sl.action_controls(
-                sl.routed_action_control(
+                sl.routed_action(
                     tr(t"creator-page-builds = Builds"),
                     BuildBrowseScreen.open_creator_builds.custom_id(public_id=self.public_id),
                     key="builds",

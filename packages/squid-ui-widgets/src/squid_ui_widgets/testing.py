@@ -19,7 +19,7 @@ from typing import Any, cast, overload
 
 from squid_ui import testing as engine
 from squid_ui.authoring.document import DocumentLike, as_document
-from squid_ui.authoring.semantic import ActionControl, AnyLayoutNode, LayoutNode, RoutedActionControl, RoutedChoices
+from squid_ui.authoring.semantic import Action, AnyLayoutNode, LayoutNode, RoutedAction, RoutedChoices
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.planning import PlanResult, Target, plan
 from squid_ui.planning.identity import has_routed_page
@@ -71,7 +71,7 @@ class MachineHarness[StateT, RenderTargetT: RenderTarget = RenderTarget, Context
         """Return semantic keys from the current tree."""
         return engine.keys(self.nodes)
 
-    def control(self, key: str) -> ActionControl:
+    def control(self, key: str) -> Action:
         """The single control keyed `key` in the current render."""
         return engine.control(self.nodes, key)
 
@@ -187,9 +187,7 @@ class RoutedRender[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT 
                 if isinstance(node, SceneNode)
                 for route in node.route_ids()
             ]
-        return [
-            node.route_id for node in engine.walk(self.nodes) if isinstance(node, RoutedActionControl | RoutedChoices)
-        ]
+        return [node.route_id for node in engine.walk(self.nodes) if isinstance(node, RoutedAction | RoutedChoices)]
 
     def route_for(self, action: str) -> TransitionRoute[StateT]:
         """The single route this render asked for under `action`."""

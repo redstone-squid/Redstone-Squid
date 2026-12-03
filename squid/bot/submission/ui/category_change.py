@@ -98,20 +98,20 @@ class BuildCategoryEditor(sd.Screen[int]):
             controls = []
             if isinstance(staged, Door | Extender):
                 controls.append(
-                    sl.action_control(
+                    sl.action(
                         tr(t"build-category-edit-details = Edit new details"), sd.on_press(self._details), key="details"
                     )
                 )
             if isinstance(staged, Door):
                 controls.append(
-                    sl.action_control(
+                    sl.action(
                         tr(t"build-category-edit-timings = Edit door timings"),
                         sd.on_press(self._timings),
                         key="timings",
                     )
                 )
             controls.append(
-                sl.action_control(
+                sl.action(
                     tr(t"build-category-confirm = Change category"),
                     sd.on_press(self._apply),
                     key="confirm",
