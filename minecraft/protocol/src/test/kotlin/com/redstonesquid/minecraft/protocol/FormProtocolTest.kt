@@ -223,6 +223,24 @@ class FormProtocolTest {
     }
 
     @Test
+    fun `fields follow the category's section order`() {
+        val document = manifestDocument().replace(
+            """{"code": "door", "label": "Door", "sections": []}""",
+            """
+            {"code": "door", "label": "Door", "section_order": ["geometry", "identity"], "sections": [
+              {"id": "geometry", "title": "Opening", "fields": [
+                {"id": "opening_width", "label": "Width", "control": "number", "value_kind": "integer",
+                 "origins": ["discord", "web", "paper", "fabric"]}
+              ]}
+            ]}
+            """.trimIndent(),
+        )
+        val manifest = FormProtocolJson.decodeManifest(document)
+
+        assertEquals(listOf("opening_width", "category"), manifest.fieldsFor("door", "fabric").map(FormField::id))
+    }
+
+    @Test
     fun `manifest parser enforces its byte budget before decoding`() {
         val oversized = " ".repeat(MAX_FORM_MANIFEST_BYTES + 1)
         assertFailsWith<IllegalArgumentException> { FormProtocolJson.decodeManifest(oversized) }

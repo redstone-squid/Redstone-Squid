@@ -292,7 +292,7 @@ const blocks = (id: string, label: string, required: boolean) =>
 export function doorManifest(): FormManifestResponse {
   return {
     schema_id: "squid.build-submission",
-    revision: 10,
+    revision: 12,
     minimum_protocol: 1,
     maximum_protocol: 1,
     common_sections: [
@@ -311,15 +311,22 @@ export function doorManifest(): FormManifestResponse {
             required: true,
             constraints: constraints({ min_items: 1, max_items: 20 }),
           }),
+          field("completion", "When it was finished", "text"),
         ],
       },
       {
-        id: "dimensions_versions",
-        title: "Size and version",
+        id: "build_size",
+        title: "Overall size",
         fields: [
           blocks("capture_width", "Build width", false),
           blocks("capture_height", "Build height", false),
           blocks("capture_depth", "Build depth", false),
+        ],
+      },
+      {
+        id: "versions",
+        title: "Minecraft version",
+        fields: [
           field("version_compatibility", "Confirm the build works in", "choice", {
             required: true,
             option_source: "build_compatibility_versions",
@@ -327,8 +334,8 @@ export function doorManifest(): FormManifestResponse {
         ],
       },
       {
-        id: "rights_privacy",
-        title: "Schematic sharing",
+        id: "publishing",
+        title: "Before you submit",
         fields: [
           field("schematic_visibility", "Who can download the schematic", "choice", {
             required: true,
@@ -350,13 +357,6 @@ export function doorManifest(): FormManifestResponse {
               value: "public_download",
             },
           }),
-        ],
-      },
-      {
-        id: "submission_context",
-        title: "About this submission",
-        fields: [
-          field("completion", "When it was finished", "text"),
           field("ai_generated", "AI-generated or AI-assisted", "boolean", {
             required: true,
             default: false,
@@ -368,13 +368,19 @@ export function doorManifest(): FormManifestResponse {
       {
         code: "door",
         label: "Door",
+        section_order: [
+          "door_geometry",
+          "build_size",
+          "door_timing",
+          "versions",
+          "identity",
+          "publishing",
+        ],
         sections: [
           {
             id: "door_geometry",
-            title: "Opening size and door type",
+            title: "Door type and opening",
             fields: [
-              blocks("opening_width", "Clear opening width", true),
-              blocks("opening_height", "Clear opening height", true),
               field("door_orientation", "Door type", "choice", {
                 required: true,
                 options: [
@@ -383,6 +389,8 @@ export function doorManifest(): FormManifestResponse {
                   { value: "trapdoor", label: "Trapdoor", value_type: null },
                 ],
               }),
+              blocks("opening_width", "Clear opening width", true),
+              blocks("opening_height", "Clear opening height", true),
             ],
           },
           {
@@ -410,7 +418,7 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
     viewer: { role: "owner", can_edit: true, can_discard: true },
     id: "story-draft",
     schema_id: "squid.build-submission",
-    schema_revision: 10,
+    schema_revision: 12,
     category: "door",
     revision: 3,
     status: "editing",
@@ -428,11 +436,10 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
     preparation_issues: [],
     progress: {
       sections: [
-        { section_id: "identity", required: 1, filled: 1 },
-        { section_id: "dimensions_versions", required: 1, filled: 0 },
-        { section_id: "rights_privacy", required: 1, filled: 0 },
-        { section_id: "submission_context", required: 1, filled: 1 },
         { section_id: "door_geometry", required: 3, filled: 3 },
+        { section_id: "versions", required: 1, filled: 0 },
+        { section_id: "identity", required: 1, filled: 1 },
+        { section_id: "publishing", required: 2, filled: 1 },
       ],
       missing: ["version_compatibility", "schematic_visibility"],
     },
@@ -489,7 +496,7 @@ export function draftSummaries(): DraftSummaryResponse[] {
     role: "owner",
     inferred: false,
     schema_id: "squid.build-submission",
-    schema_revision: 10,
+    schema_revision: 12,
     category: "door",
     revision: 3,
     status: "editing",

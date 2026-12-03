@@ -47,8 +47,9 @@ CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
 # Older revisions remain immutable for pinned drafts and queued submissions.
 COMPATIBILITY_ATTESTATION_REVISION = 11
-CURRENT_SUBMISSION_SCHEMA_REVISION = COMPATIBILITY_ATTESTATION_REVISION
-_CHECKED_IN_REVISIONS = frozenset({2, 3, 4, 5, 6, 7, 8, 9, 10, COMPATIBILITY_ATTESTATION_REVISION})
+SECTION_ORDER_REVISION = 12
+CURRENT_SUBMISSION_SCHEMA_REVISION = SECTION_ORDER_REVISION
+_CHECKED_IN_REVISIONS = frozenset(range(2, SECTION_ORDER_REVISION + 1))
 
 
 class FormManifestRegistry(Protocol):
@@ -198,317 +199,308 @@ _EDIT_ONLY = frozenset({FormPurpose.EDIT})
 def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest:
     # The manifest is JSON for web clients, so its text is resolved in the requested locale here.
     localize = Text.resolve
-    context_section_id = "submission_context"
-    context_title = (
-        tr(t"submissions-application-forms-origin = About this submission")
-        if revision == 2
-        else tr(t"submissions-about-submission = About this submission")
-    )
     sponsor_label = (
         tr(t"submissions-show-sponsoring-server = Show the sponsoring server on this build")
         if revision == 2
         else tr(t"submissions-credit-minecraft-server = Credit the Minecraft server this submission came from")
     )
-    common = (
-        FormSection(
-            id="identity",
-            title=(
-                localize(tr(t"submissions-name-and-credits = Name and credits"))
-                if revision >= 5
-                else localize(tr(t"submissions-application-forms-build-identity = Name and creators"))
-            ),
-            fields=(
-                FormField(
-                    id="display_name",
-                    label=localize(tr(t"submissions-application-forms-display-name = Build name")),
-                    help_text=localize(
-                        tr(
-                            t"submissions-optional-name-shown = Optional. "
-                            t"Shown next to the title generated from the build's details."
-                        )
-                    ),
-                    control=ControlKind.TEXT,
-                    value_kind=ValueKind.STRING,
-                    constraints=FieldConstraints(max_length=120),
-                ),
-                FormField(
-                    id="description",
-                    label=localize(tr(t"submissions-application-forms-description = Description")),
-                    control=ControlKind.TEXT,
-                    value_kind=ValueKind.STRING,
-                    constraints=FieldConstraints(max_length=4_000),
-                    edit_rules=EditRules(constraints=FieldConstraints(max_length=10_000)),
-                ),
-                FormField(
-                    id="credits" if revision >= 5 else "creators",
-                    label=localize(tr(t"submissions-credits = Credits"))
-                    if revision >= 5
-                    else localize(tr(t"submissions-application-forms-creators = Creators")),
-                    control=ControlKind.CREDITS if revision >= 5 else ControlKind.TEXT,
-                    value_kind=ValueKind.CREDIT_LIST if revision >= 5 else ValueKind.STRING_LIST,
-                    required=True,
-                    repeatable=revision < 5,
-                    constraints=FieldConstraints(min_length=1, max_length=120, min_items=1, max_items=20),
-                    required_capability="typed_credits" if revision >= 5 else "repeatable_text",
-                    # Older saved builds can have no creators; requiring one would block every other edit.
-                    edit_rules=EditRules(
-                        required=False, constraints=FieldConstraints(min_length=1, max_length=120, max_items=100)
-                    ),
-                ),
-            ),
+    display_name = FormField(
+        id="display_name",
+        label=localize(tr(t"submissions-application-forms-display-name = Build name")),
+        help_text=localize(
+            tr(
+                t"submissions-optional-name-shown = Optional. Shown next to the title generated from the build's details."
+            )
         ),
-        FormSection(
-            id="dimensions_versions",
-            title=localize(tr(t"submissions-dimensions-versions = Size and version")),
-            fields=(
-                _integer_field(
-                    "capture_width",
-                    tr(t"submissions-application-forms-build-width = Build width"),
-                    localize,
-                    required=revision < 4,
-                    maximum=512,
-                ),
-                _integer_field(
-                    "capture_height",
-                    tr(t"submissions-application-forms-build-height = Build height"),
-                    localize,
-                    required=revision < 4,
-                    maximum=512,
-                ),
-                _integer_field(
-                    "capture_depth",
-                    tr(t"submissions-application-forms-build-depth = Build depth"),
-                    localize,
-                    required=revision < 4,
-                    maximum=512,
-                ),
-                FormField(
-                    id="source_version",
-                    label=localize(tr(t"submissions-exact-source-minecraft = Minecraft version")),
-                    help_text=(
-                        localize(
-                            tr(
-                                t"submissions-source-version-help = "
-                                t"The version the schematic or world capture was exported from."
-                            )
-                        )
-                        if revision >= 4
-                        else None
-                    ),
-                    control=ControlKind.CHOICE,
-                    value_kind=ValueKind.STRING,
-                    required=True,
-                    option_source="approved_source_versions",
-                    constraints=FieldConstraints(min_length=1, max_length=80),
-                    # Only in-game capture clients know the exported version; Discord submitters are not asked.
-                    origins=(
-                        frozenset(SubmissionOrigin) - {SubmissionOrigin.DISCORD}
-                        if revision >= 4
-                        else frozenset(SubmissionOrigin)
-                    ),
-                    purposes=_SUBMIT_ONLY,
-                ),
-                # A saved build lists every version it was recorded for, not the one it was exported from.
-                FormField(
-                    id="versions",
-                    label=localize(tr(t"build-edit-form-versions = Minecraft versions")),
-                    control=ControlKind.MULTI_CHOICE,
-                    value_kind=ValueKind.STRING_LIST,
-                    option_source="approved_source_versions",
-                    constraints=FieldConstraints(max_length=80, max_items=100),
-                    purposes=_EDIT_ONLY,
-                ),
-                FormField(
-                    id="version_compatibility",
-                    label=localize(tr(t"submissions-compatibility-attestation = Confirm the build works in")),
-                    help_text=localize(
-                        tr(
-                            t"submissions-compatibility-attestation-help = Choose a release or a server you know the build works on."
-                        )
-                    ),
-                    control=ControlKind.CHOICE,
-                    value_kind=ValueKind.STRING,
-                    required=True,
-                    option_source="build_compatibility_versions",
-                    constraints=FieldConstraints(min_length=1, max_length=100),
-                )
-                if revision >= COMPATIBILITY_ATTESTATION_REVISION and purpose is FormPurpose.SUBMIT
-                else FormField(
-                    id="version_compatibility",
-                    label=localize(tr(t"submissions-declared-version-compatibility = Works in versions")),
-                    control=ControlKind.TEXT,
-                    value_kind=ValueKind.STRING,
-                    constraints=FieldConstraints(max_length=500),
-                ),
-            ),
-        ),
-        FormSection(
-            id="tags" if revision >= 10 else "taxonomy",
-            title=localize(tr(t"submissions-restrictions-tags = Restrictions and tags")),
-            fields=(
-                FormField(
-                    id="restrictions",
-                    label=localize(tr(t"submissions-application-forms-known-restrictions = Restrictions")),
-                    control=ControlKind.MULTI_CHOICE,
-                    value_kind=ValueKind.STRING_LIST,
-                    option_source="approved_restrictions",
-                    constraints=FieldConstraints(max_length=64, max_items=40),
-                    edit_rules=EditRules(constraints=FieldConstraints(max_length=64, max_items=400)),
-                ),
-                FormField(
-                    id="restriction_proposals",
-                    label=localize(tr(t"submissions-propose-missing-restrictions = Other restrictions")),
-                    help_text=localize(
-                        tr(
-                            t"submissions-suggestions-unofficial "
-                            t"= Not in the list? Add them here, one per line. Staff review new ones."
-                        )
-                    ),
-                    control=ControlKind.TEXT,
-                    value_kind=ValueKind.STRING_LIST,
-                    repeatable=True,
-                    constraints=FieldConstraints(max_length=200, max_items=5),
-                    required_capability="repeatable_text",
-                    # A saved build's unmatched names are listed by the editor instead.
-                    purposes=_SUBMIT_ONLY,
-                ),
-                *(
-                    tuple(
-                        FormField(
-                            id=field_id,
-                            label=localize(label),
-                            control=ControlKind.TEXT,
-                            value_kind=ValueKind.STRING_LIST,
-                            repeatable=True,
-                            constraints=FieldConstraints(max_length=200, max_items=40),
-                            required_capability="repeatable_text",
-                            purposes=_SUBMIT_ONLY,
-                        )
-                        for field_id, label in (
-                            (
-                                "wiring_restriction_proposals",
-                                tr(t"submissions-propose-wiring-restrictions = Other wiring restrictions"),
-                            ),
-                            (
-                                "animation_restriction_proposals",
-                                tr(t"submissions-propose-animation-restrictions = Other animation restrictions"),
-                            ),
-                            (
-                                "component_restriction_proposals",
-                                tr(t"submissions-propose-component-restrictions = Other component restrictions"),
-                            ),
-                        )
-                    )
-                    if revision >= 7
-                    else ()
-                ),
-                FormField(
-                    id="showcase_tags",
-                    label=localize(tr(t"submissions-application-forms-showcase-tags = Tags")),
-                    control=ControlKind.SHOWCASE_TAGS if revision >= 9 else ControlKind.MULTI_CHOICE,
-                    value_kind=ValueKind.SHOWCASE_TAG_LIST if revision >= 9 else ValueKind.STRING_LIST,
-                    option_source="approved_showcase_tags",
-                    constraints=FieldConstraints(max_items=40)
-                    if revision >= 9
-                    else FieldConstraints(max_length=64, max_items=40),
-                    required_capability="showcase_tag_values" if revision >= 9 else None,
-                ),
-            ),
-        ),
-        FormSection(
-            id="rights_privacy",
-            title=localize(tr(t"submissions-schematic-rights-privacy = Schematic sharing")),
-            fields=(
-                FormField(
-                    id="schematic_visibility",
-                    label=localize(
-                        tr(t"submissions-application-forms-schematic-visibility = Who can download the schematic")
-                    ),
-                    help_text=localize(
-                        tr(
-                            t"submissions-choose-explicitly-publication = "
-                            t"Nothing is published unless you choose Anyone."
-                        )
-                    ),
-                    control=ControlKind.CHOICE,
-                    value_kind=ValueKind.STRING,
-                    required=True,
-                    purposes=_SUBMIT_ONLY,
-                    options=(
-                        ChoiceOption(
-                            "reviewer_only",
-                            localize(tr(t"submissions-application-forms-reviewer-only = Staff reviewers only")),
-                        ),
-                        ChoiceOption(
-                            "public_download",
-                            localize(tr(t"submissions-application-forms-public-download = Anyone")),
-                        ),
-                    ),
-                ),
-                FormField(
-                    id="schematic_license",
-                    label=localize(tr(t"submissions-public-schematic-license = Schematic license")),
-                    control=ControlKind.CHOICE,
-                    value_kind=ValueKind.STRING,
-                    required=True,
-                    options=_license_options(localize),
-                    visible_when=VisibilityRule("schematic_visibility", VisibilityOperator.EQUALS, "public_download"),
-                    purposes=_SUBMIT_ONLY,
-                ),
-                FormField(
-                    id="rights_attestation",
-                    label=localize(
-                        tr(
-                            t"submissions-i-permission-distribute = I "
-                            t"have permission to distribute this schematic under the selected license."
-                        )
-                    ),
-                    control=ControlKind.BOOLEAN,
-                    value_kind=ValueKind.BOOLEAN,
-                    required=True,
-                    constraints=FieldConstraints(must_equal=True),
-                    visible_when=VisibilityRule("schematic_visibility", VisibilityOperator.EQUALS, "public_download"),
-                    purposes=_SUBMIT_ONLY,
-                ),
-            ),
-        ),
-        FormSection(
-            id=context_section_id,
-            title=localize(context_title),
-            # Editing leaves only the completion date, which describes the build, not its submission.
-            edit_title=localize(tr(t"build-edit-form-about = About this build")),
-            fields=(
-                FormField(
-                    id="completion",
-                    label=localize(tr(t"submissions-completion-date-context = When it was finished")),
-                    control=ControlKind.TEXT,
-                    value_kind=ValueKind.STRING,
-                    constraints=FieldConstraints(max_length=200),
-                    edit_rules=EditRules(constraints=FieldConstraints(max_length=100)),
-                ),
-                FormField(
-                    id="ai_generated",
-                    label=localize(tr(t"submissions-ai-generated-ai = AI-generated or AI-assisted")),
-                    control=ControlKind.BOOLEAN,
-                    value_kind=ValueKind.BOOLEAN,
-                    required=True,
-                    default=False,
-                    # Stored on the build, but the shared build patch does not allow changing it.
-                    purposes=_SUBMIT_ONLY,
-                ),
-                FormField(
-                    id="sponsor_attribution",
-                    label=localize(sponsor_label),
-                    control=ControlKind.BOOLEAN,
-                    value_kind=ValueKind.BOOLEAN,
-                    default=False,
-                    origins=frozenset({SubmissionOrigin.PAPER}),
-                    purposes=_SUBMIT_ONLY,
-                ),
-            ),
-        ),
-        _links_and_location(localize, revision),
+        control=ControlKind.TEXT,
+        value_kind=ValueKind.STRING,
+        constraints=FieldConstraints(max_length=120),
     )
+    description = FormField(
+        id="description",
+        label=localize(tr(t"submissions-application-forms-description = Description")),
+        control=ControlKind.TEXT,
+        value_kind=ValueKind.STRING,
+        constraints=FieldConstraints(max_length=4_000),
+        edit_rules=EditRules(constraints=FieldConstraints(max_length=10_000)),
+    )
+    credits = FormField(
+        id="credits" if revision >= 5 else "creators",
+        label=localize(tr(t"submissions-credits = Credits"))
+        if revision >= 5
+        else localize(tr(t"submissions-application-forms-creators = Creators")),
+        control=ControlKind.CREDITS if revision >= 5 else ControlKind.TEXT,
+        value_kind=ValueKind.CREDIT_LIST if revision >= 5 else ValueKind.STRING_LIST,
+        required=True,
+        repeatable=revision < 5,
+        constraints=FieldConstraints(min_length=1, max_length=120, min_items=1, max_items=20),
+        required_capability="typed_credits" if revision >= 5 else "repeatable_text",
+        # Older saved builds can have no creators; requiring one would block every other edit.
+        edit_rules=EditRules(required=False, constraints=FieldConstraints(min_length=1, max_length=120, max_items=100)),
+    )
+    build_size = tuple(
+        _integer_field(field_id, label, localize, required=revision < 4, maximum=512)
+        for field_id, label in (
+            ("capture_width", tr(t"submissions-application-forms-build-width = Build width")),
+            ("capture_height", tr(t"submissions-application-forms-build-height = Build height")),
+            ("capture_depth", tr(t"submissions-application-forms-build-depth = Build depth")),
+        )
+    )
+    versions = (
+        FormField(
+            id="source_version",
+            label=localize(tr(t"submissions-exact-source-minecraft = Minecraft version")),
+            help_text=(
+                localize(
+                    tr(
+                        t"submissions-source-version-help = "
+                        t"The version the schematic or world capture was exported from."
+                    )
+                )
+                if revision >= 4
+                else None
+            ),
+            control=ControlKind.CHOICE,
+            value_kind=ValueKind.STRING,
+            required=True,
+            option_source="approved_source_versions",
+            constraints=FieldConstraints(min_length=1, max_length=80),
+            # Only in-game capture clients know the exported version; Discord submitters are not asked.
+            origins=(
+                frozenset(SubmissionOrigin) - {SubmissionOrigin.DISCORD}
+                if revision >= 4
+                else frozenset(SubmissionOrigin)
+            ),
+            purposes=_SUBMIT_ONLY,
+        ),
+        # A saved build lists every version it was recorded for, not the one it was exported from.
+        FormField(
+            id="versions",
+            label=localize(tr(t"build-edit-form-versions = Minecraft versions")),
+            control=ControlKind.MULTI_CHOICE,
+            value_kind=ValueKind.STRING_LIST,
+            option_source="approved_source_versions",
+            constraints=FieldConstraints(max_length=80, max_items=100),
+            purposes=_EDIT_ONLY,
+        ),
+        FormField(
+            id="version_compatibility",
+            label=localize(tr(t"submissions-compatibility-attestation = Confirm the build works in")),
+            help_text=localize(
+                tr(
+                    t"submissions-compatibility-attestation-help = Choose a release or a server you know the build works on."
+                )
+            ),
+            control=ControlKind.CHOICE,
+            value_kind=ValueKind.STRING,
+            required=True,
+            option_source="build_compatibility_versions",
+            constraints=FieldConstraints(min_length=1, max_length=100),
+        )
+        if revision >= COMPATIBILITY_ATTESTATION_REVISION and purpose is FormPurpose.SUBMIT
+        else FormField(
+            id="version_compatibility",
+            label=localize(tr(t"submissions-declared-version-compatibility = Works in versions")),
+            control=ControlKind.TEXT,
+            value_kind=ValueKind.STRING,
+            constraints=FieldConstraints(max_length=500),
+        ),
+    )
+    tags = FormSection(
+        id="tags" if revision >= 10 else "taxonomy",
+        title=localize(tr(t"submissions-restrictions-tags = Restrictions and tags")),
+        fields=(
+            FormField(
+                id="restrictions",
+                label=localize(tr(t"submissions-application-forms-known-restrictions = Restrictions")),
+                control=ControlKind.MULTI_CHOICE,
+                value_kind=ValueKind.STRING_LIST,
+                option_source="approved_restrictions",
+                constraints=FieldConstraints(max_length=64, max_items=40),
+                edit_rules=EditRules(constraints=FieldConstraints(max_length=64, max_items=400)),
+            ),
+            _proposal_field(
+                "restriction_proposals",
+                tr(t"submissions-propose-missing-restrictions = Other restrictions"),
+                localize,
+                max_items=5,
+                helped=True,
+            ),
+            *(
+                tuple(
+                    _proposal_field(field_id, label, localize, max_items=40)
+                    for field_id, label in (
+                        (
+                            "wiring_restriction_proposals",
+                            tr(t"submissions-propose-wiring-restrictions = Other wiring restrictions"),
+                        ),
+                        (
+                            "animation_restriction_proposals",
+                            tr(t"submissions-propose-animation-restrictions = Other animation restrictions"),
+                        ),
+                        (
+                            "component_restriction_proposals",
+                            tr(t"submissions-propose-component-restrictions = Other component restrictions"),
+                        ),
+                    )
+                )
+                if revision >= 7
+                else ()
+            ),
+            FormField(
+                id="showcase_tags",
+                label=localize(tr(t"submissions-application-forms-showcase-tags = Tags")),
+                control=ControlKind.SHOWCASE_TAGS if revision >= 9 else ControlKind.MULTI_CHOICE,
+                value_kind=ValueKind.SHOWCASE_TAG_LIST if revision >= 9 else ValueKind.STRING_LIST,
+                option_source="approved_showcase_tags",
+                constraints=FieldConstraints(max_items=40)
+                if revision >= 9
+                else FieldConstraints(max_length=64, max_items=40),
+                required_capability="showcase_tag_values" if revision >= 9 else None,
+            ),
+        ),
+    )
+    schematic_rights = (
+        FormField(
+            id="schematic_visibility",
+            label=localize(tr(t"submissions-application-forms-schematic-visibility = Who can download the schematic")),
+            help_text=localize(
+                tr(t"submissions-choose-explicitly-publication = Nothing is published unless you choose Anyone.")
+            ),
+            control=ControlKind.CHOICE,
+            value_kind=ValueKind.STRING,
+            required=True,
+            purposes=_SUBMIT_ONLY,
+            options=(
+                ChoiceOption(
+                    "reviewer_only",
+                    localize(tr(t"submissions-application-forms-reviewer-only = Staff reviewers only")),
+                ),
+                ChoiceOption(
+                    "public_download", localize(tr(t"submissions-application-forms-public-download = Anyone"))
+                ),
+            ),
+        ),
+        FormField(
+            id="schematic_license",
+            label=localize(tr(t"submissions-public-schematic-license = Schematic license")),
+            control=ControlKind.CHOICE,
+            value_kind=ValueKind.STRING,
+            required=True,
+            options=_license_options(localize),
+            visible_when=VisibilityRule("schematic_visibility", VisibilityOperator.EQUALS, "public_download"),
+            purposes=_SUBMIT_ONLY,
+        ),
+        FormField(
+            id="rights_attestation",
+            label=localize(
+                tr(
+                    t"submissions-i-permission-distribute = I "
+                    t"have permission to distribute this schematic under the selected license."
+                )
+            ),
+            control=ControlKind.BOOLEAN,
+            value_kind=ValueKind.BOOLEAN,
+            required=True,
+            constraints=FieldConstraints(must_equal=True),
+            visible_when=VisibilityRule("schematic_visibility", VisibilityOperator.EQUALS, "public_download"),
+            purposes=_SUBMIT_ONLY,
+        ),
+    )
+    completion = FormField(
+        id="completion",
+        label=localize(tr(t"submissions-completion-date-context = When it was finished")),
+        control=ControlKind.TEXT,
+        value_kind=ValueKind.STRING,
+        constraints=FieldConstraints(max_length=200),
+        edit_rules=EditRules(constraints=FieldConstraints(max_length=100)),
+    )
+    disclosures = (
+        FormField(
+            id="ai_generated",
+            label=localize(tr(t"submissions-ai-generated-ai = AI-generated or AI-assisted")),
+            control=ControlKind.BOOLEAN,
+            value_kind=ValueKind.BOOLEAN,
+            required=True,
+            default=False,
+            # Stored on the build, but the shared build patch does not allow changing it.
+            purposes=_SUBMIT_ONLY,
+        ),
+        FormField(
+            id="sponsor_attribution",
+            label=localize(sponsor_label),
+            control=ControlKind.BOOLEAN,
+            value_kind=ValueKind.BOOLEAN,
+            default=False,
+            origins=frozenset({SubmissionOrigin.PAPER}),
+            purposes=_SUBMIT_ONLY,
+        ),
+    )
+    links = _links_and_location(localize, revision)
+
+    if revision >= SECTION_ORDER_REVISION:
+        # The build itself comes first and the paperwork last; each category places these
+        # around its own sections with `section_order`.
+        common = (
+            FormSection(
+                id="identity",
+                title=localize(tr(t"submissions-name-and-credits = Name and credits")),
+                fields=(display_name, description, credits, completion),
+            ),
+            FormSection(
+                id="build_size",
+                title=localize(tr(t"submissions-overall-size = Overall size")),
+                fields=build_size,
+            ),
+            FormSection(
+                id="versions",
+                title=localize(tr(t"submissions-versions = Minecraft version")),
+                fields=versions,
+            ),
+            tags,
+            links,
+            FormSection(
+                id="publishing",
+                title=localize(tr(t"submissions-before-submitting = Before you submit")),
+                fields=(*schematic_rights, *disclosures),
+            ),
+        )
+    else:
+        common = (
+            FormSection(
+                id="identity",
+                title=(
+                    localize(tr(t"submissions-name-and-credits = Name and credits"))
+                    if revision >= 5
+                    else localize(tr(t"submissions-application-forms-build-identity = Name and creators"))
+                ),
+                fields=(display_name, description, credits),
+            ),
+            FormSection(
+                id="dimensions_versions",
+                title=localize(tr(t"submissions-dimensions-versions = Size and version")),
+                fields=(*build_size, *versions),
+            ),
+            tags,
+            FormSection(
+                id="rights_privacy",
+                title=localize(tr(t"submissions-schematic-rights-privacy = Schematic sharing")),
+                fields=schematic_rights,
+            ),
+            FormSection(
+                id="submission_context",
+                title=localize(
+                    tr(t"submissions-application-forms-origin = About this submission")
+                    if revision == 2
+                    else tr(t"submissions-about-submission = About this submission")
+                ),
+                # Editing leaves only the completion date, which describes the build, not its submission.
+                edit_title=localize(tr(t"build-edit-form-about = About this build")),
+                fields=(completion, *disclosures),
+            ),
+            links,
+        )
+    patterns = (_pattern_section(localize),) if revision >= 8 else ()
     return FormManifest(
         schema_id=CURRENT_SUBMISSION_SCHEMA,
         revision=revision,
@@ -517,27 +509,30 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
         common_sections=common,
         categories=(
             _door_form(localize, revision),
-            _extender_form(localize),
-            CategoryForm(
-                "utility",
-                localize(tr(t"submissions-application-forms-utility = Utility")),
-                (_pattern_section(localize),) if revision >= 8 else (),
-            ),
-            CategoryForm(
-                "entrance",
-                localize(tr(t"submissions-application-forms-entrance = Entrance")),
-                (_pattern_section(localize),) if revision >= 8 else (),
-            ),
-            CategoryForm(
-                "other",
-                localize(tr(t"submissions-application-forms-other = Other")),
-                (_pattern_section(localize),) if revision >= 8 else (),
+            _extender_form(localize, revision),
+            *(
+                CategoryForm(
+                    code,
+                    localize(label),
+                    patterns,
+                    ("build_size", *_SECTIONS_AFTER_BUILD) if revision >= SECTION_ORDER_REVISION else (),
+                )
+                for code, label in (
+                    ("utility", tr(t"submissions-application-forms-utility = Utility")),
+                    ("entrance", tr(t"submissions-application-forms-entrance = Entrance")),
+                    ("other", tr(t"submissions-application-forms-other = Other")),
+                )
             ),
         ),
     )
 
 
-def _door_form(localize: Callable[[Text], str], revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION) -> CategoryForm:
+# Revision 12 order after a category's own measurements: versions, classification, then who made
+# the build and the one-off submission questions.
+_SECTIONS_AFTER_BUILD = ("versions", "patterns", "tags", "identity", "links_location", "publishing")
+
+
+def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
     opening_width = (
         tr(t"submissions-application-forms-opening-width = Opening width")
         if revision == 2
@@ -553,51 +548,38 @@ def _door_form(localize: Callable[[Text], str], revision: int = CURRENT_SUBMISSI
         if revision == 2
         else tr(t"submissions-clear-opening-depth = Clear opening depth")
     )
+    opening = (
+        _integer_field("opening_width", opening_width, localize, required=True, maximum=512),
+        _integer_field("opening_height", opening_height, localize, required=True, maximum=512),
+        _integer_field("opening_depth", opening_depth, localize, required=revision < 4, maximum=512),
+    )
+    # The door type decides how the opening is read: width by height is ordered only for doors.
+    door_type = FormField(
+        id="door_orientation",
+        label=localize(tr(t"submissions-application-forms-door-orientation = Door type")),
+        control=ControlKind.CHOICE,
+        value_kind=ValueKind.STRING,
+        required=True,
+        edit_rules=EditRules(required=False),
+        options=(
+            ChoiceOption("door", localize(tr(t"submissions-application-forms-door = Door"))),
+            ChoiceOption("skydoor", localize(tr(t"submissions-application-forms-skydoor = Skydoor"))),
+            ChoiceOption("trapdoor", localize(tr(t"submissions-application-forms-trapdoor = Trapdoor"))),
+        ),
+    )
+    ordered = revision >= SECTION_ORDER_REVISION
     return CategoryForm(
         code="door",
         label=localize(tr(t"submissions-application-forms-door = Door")),
         sections=(
             FormSection(
                 id=DOOR_GEOMETRY_SECTION_ID,
-                title=localize(tr(t"submissions-application-forms-door-geometry = Opening size and door type")),
-                fields=(
-                    _integer_field(
-                        "opening_width",
-                        opening_width,
-                        localize,
-                        required=True,
-                        maximum=512,
-                    ),
-                    _integer_field(
-                        "opening_height",
-                        opening_height,
-                        localize,
-                        required=True,
-                        maximum=512,
-                    ),
-                    _integer_field(
-                        "opening_depth",
-                        opening_depth,
-                        localize,
-                        required=revision < 4,
-                        maximum=512,
-                    ),
-                    FormField(
-                        id="door_orientation",
-                        label=localize(tr(t"submissions-application-forms-door-orientation = Door type")),
-                        control=ControlKind.CHOICE,
-                        value_kind=ValueKind.STRING,
-                        required=True,
-                        edit_rules=EditRules(required=False),
-                        options=(
-                            ChoiceOption("door", localize(tr(t"submissions-application-forms-door = Door"))),
-                            ChoiceOption("skydoor", localize(tr(t"submissions-application-forms-skydoor = Skydoor"))),
-                            ChoiceOption(
-                                "trapdoor", localize(tr(t"submissions-application-forms-trapdoor = Trapdoor"))
-                            ),
-                        ),
-                    ),
+                title=localize(
+                    tr(t"submissions-door-type-opening = Door type and opening")
+                    if ordered
+                    else tr(t"submissions-application-forms-door-geometry = Opening size and door type")
                 ),
+                fields=(door_type, *opening) if ordered else (*opening, door_type),
             ),
             _pattern_section(localize),
             FormSection(
@@ -623,10 +605,13 @@ def _door_form(localize: Callable[[Text], str], revision: int = CURRENT_SUBMISSI
                 ),
             ),
         ),
+        section_order=(DOOR_GEOMETRY_SECTION_ID, "build_size", "door_timing", *_SECTIONS_AFTER_BUILD)
+        if ordered
+        else (),
     )
 
 
-def _extender_form(localize: Callable[[Text], str]) -> CategoryForm:
+def _extender_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
     return CategoryForm(
         code="extender",
         label=localize(tr(t"submissions-application-forms-extender = Extender")),
@@ -680,6 +665,11 @@ def _extender_form(localize: Callable[[Text], str]) -> CategoryForm:
                     ),
                 ),
             ),
+        ),
+        section_order=(
+            ("extender_geometry", "build_size", "extender_timing", *_SECTIONS_AFTER_BUILD)
+            if revision >= SECTION_ORDER_REVISION
+            else ()
         ),
     )
 
@@ -754,22 +744,38 @@ def _pattern_section(localize: Callable[[Text], str]) -> FormSection:
                 constraints=FieldConstraints(max_length=64, max_items=20),
                 edit_rules=EditRules(constraints=FieldConstraints(max_length=64, max_items=50)),
             ),
-            FormField(
-                id="pattern_proposals",
-                label=localize(tr(t"submissions-propose-missing-patterns = Other patterns")),
-                help_text=localize(
-                    tr(
-                        t"submissions-suggestions-unofficial = Not in the list? Add them here, one per line. Staff review new ones."
-                    )
-                ),
-                control=ControlKind.TEXT,
-                value_kind=ValueKind.STRING_LIST,
-                repeatable=True,
-                constraints=FieldConstraints(max_length=200, max_items=5),
-                required_capability="repeatable_text",
-                purposes=_SUBMIT_ONLY,
+            _proposal_field(
+                "pattern_proposals",
+                tr(t"submissions-propose-missing-patterns = Other patterns"),
+                localize,
+                max_items=5,
+                helped=True,
             ),
         ),
+    )
+
+
+def _proposal_field(
+    field_id: str, label: Text, localize: Callable[[Text], str], *, max_items: int, helped: bool = False
+) -> FormField:
+    """A one-per-line list of names missing from a catalogue, which staff review."""
+    return FormField(
+        id=field_id,
+        label=localize(label),
+        help_text=localize(
+            tr(
+                t"submissions-suggestions-unofficial = Not in the list? Add them here, one per line. Staff review new ones."
+            )
+        )
+        if helped
+        else None,
+        control=ControlKind.TEXT,
+        value_kind=ValueKind.STRING_LIST,
+        repeatable=True,
+        constraints=FieldConstraints(max_length=200, max_items=max_items),
+        required_capability="repeatable_text",
+        # A saved build's unmatched names are listed by the editor instead.
+        purposes=_SUBMIT_ONLY,
     )
 
 

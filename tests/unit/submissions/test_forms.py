@@ -192,7 +192,7 @@ async def test_checked_in_registry_retains_v2_and_serves_v3_vocabulary() -> None
 
     assert revision_two is not None
     assert revision_three is not None
-    assert current.revision == 11
+    assert current.revision == 12
     old_context = next(section for section in revision_two.common_sections if section.id == "submission_context")
     new_context = next(section for section in revision_three.common_sections if section.id == "submission_context")
     assert (
@@ -411,8 +411,28 @@ def test_progress_counts_the_required_answers_finalization_asks_for(answers: dic
     assert set(progress.missing) == {field_id for field_id, reason in issues.items() if reason == "required"}
     assert sum(section.required - section.filled for section in progress.sections) == len(progress.missing)
     assert [section.section_id for section in progress.sections] == [
-        section.id for section in manifest.common_sections + manifest.category("door").sections
+        section.id for section in manifest.sections("door")
     ]
+
+
+def test_sections_put_the_build_first_and_submission_questions_last() -> None:
+    current = build_submission_manifest("en")
+    legacy = build_submission_manifest("en", revision=11)
+
+    assert [section.id for section in current.sections("door")] == [
+        "door_geometry",
+        "build_size",
+        "door_timing",
+        "versions",
+        "patterns",
+        "tags",
+        "identity",
+        "links_location",
+        "publishing",
+    ]
+    assert current.sections("door")[0].fields[0].id == "door_orientation"
+    # Pinned revisions keep their common-first order.
+    assert legacy.sections("door") == legacy.common_sections + legacy.category("door").sections
 
 
 def test_progress_skips_optional_fields() -> None:

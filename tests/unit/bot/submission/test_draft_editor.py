@@ -427,7 +427,7 @@ async def test_compatibility_prompt_saves_an_exact_release() -> None:
     services, drafts = setup()
     editor = await open_editor(services, drafts)
     async with stage(editor, owner=object()) as ui:
-        await ui.press("edit_dimensions_versions")
+        await ui.press("edit_versions")
         (root,) = ui.root._lifetime.roots()
         section = root.component
         assert isinstance(section, SectionEditorScreen)
@@ -511,14 +511,19 @@ async def test_saved_ticks_show_as_seconds_and_prefill_the_modal_losslessly() ->
 async def test_public_visibility_reveals_required_license_and_permission() -> None:
     services, drafts = setup()
     ws = (await open_editor(services, drafts)).workspace
-    rights = ws.section("rights_privacy")
+    rights = ws.section("publishing")
     assert rights is not None
-    assert [field.id for field in rights.fields] == ["schematic_visibility"]
+    assert [field.id for field in rights.fields] == ["schematic_visibility", "ai_generated"]
     with transaction() as tx:
         await ws.save_values(tx, {"schematic_visibility": "public_download"})
-    rights = ws.section("rights_privacy")
+    rights = ws.section("publishing")
     assert rights is not None
-    assert [field.id for field in rights.fields] == ["schematic_visibility", "schematic_license", "rights_attestation"]
+    assert [field.id for field in rights.fields] == [
+        "schematic_visibility",
+        "schematic_license",
+        "rights_attestation",
+        "ai_generated",
+    ]
 
 
 async def test_picker_shows_the_current_choice_in_the_second_menu() -> None:
@@ -529,7 +534,7 @@ async def test_picker_shows_the_current_choice_in_the_second_menu() -> None:
     # The stub catalogue lists Java 1.30 down to 1.1, so 1.2 is in the second menu.
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"source_version": "Java 1.2"})
-    child = SectionEditorScreen(editor.workspace, "dimensions_versions")
+    child = SectionEditorScreen(editor.workspace, "versions")
     async with stage(child, owner=object()) as ui:
         text = "\n".join(ui.texts())
         ui.control("pick_source_version_0")
@@ -586,7 +591,7 @@ async def test_door_editor_pages_after_adding_a_schematic() -> None:
         ui.control("preview")
         ui.control("submit")
         ui.control("edit-undo")
-        assert any("Name and credits" in text for text in ui.texts())
+        assert any("Door type and opening" in text for text in ui.texts())
         next_page = next(
             key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key and key.endswith("draft-sections")
         )

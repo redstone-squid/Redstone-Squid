@@ -154,6 +154,9 @@ public data class CategoryForm(
     public val code: String,
     public val label: String,
     public val sections: List<FormSection>,
+    /** Every common and category section ID in renderer order. */
+    @SerialName("section_order")
+    public val sectionOrder: List<String> = emptyList(),
 ) {
     init {
         requireStableId(code, "category code")
@@ -218,12 +221,19 @@ public data class FormManifest(
         }
     }
 
-    /** Common fields followed by category fields for this origin; visibility is evaluated by the caller. */
-    public fun fieldsFor(categoryCode: String, origin: String): List<FormField> {
+    /** Common and category sections in the category's order; common sections first when it sends none. */
+    public fun sectionsFor(categoryCode: String): List<FormSection> {
         val category = categories.singleOrNull { it.code == categoryCode }
             ?: throw IllegalArgumentException("unknown category: $categoryCode")
-        return (commonSections.flatMap(FormSection::fields) + category.fields).filter { it.appliesTo(origin) }
+        val sections = commonSections + category.sections
+        if (category.sectionOrder.isEmpty()) return sections
+        val byId = sections.associateBy(FormSection::id)
+        return category.sectionOrder.map { byId[it] ?: throw IllegalArgumentException("unknown section: $it") }
     }
+
+    /** Fields for this origin in renderer order; visibility is evaluated by the caller. */
+    public fun fieldsFor(categoryCode: String, origin: String): List<FormField> =
+        sectionsFor(categoryCode).flatMap(FormSection::fields).filter { it.appliesTo(origin) }
 }
 
 public data class CapabilityNegotiation(

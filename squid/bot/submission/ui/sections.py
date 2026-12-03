@@ -394,7 +394,7 @@ def form_sections(manifest: FormManifest, category: str, fields: Iterable[FormFi
     visible = {field.id for field in fields}
     sections = (
         FormSection(section.id, section.title, tuple(field for field in section.fields if field.id in visible))
-        for section in (*manifest.common_sections, *manifest.category(category).sections)
+        for section in manifest.sections(category)
     )
     return tuple(section for section in sections if section.fields)
 

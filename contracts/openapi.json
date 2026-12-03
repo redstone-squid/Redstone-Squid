@@ -39858,12 +39858,19 @@
               "$ref": "#/components/schemas/FormSectionResponse"
             },
             "type": "array"
+          },
+          "section_order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
           "code",
           "label",
+          "section_order",
           "sections"
         ],
         "title": "CategoryFormResponse"

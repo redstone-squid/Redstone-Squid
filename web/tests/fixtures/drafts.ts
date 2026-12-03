@@ -16,10 +16,11 @@ import { doorManifest } from "@/workbench/submission-fixtures";
  */
 const drafts = new Map<string, Map<string, StoredDraftResponse>>();
 const manifest = doorManifest();
-const fields = [
-  ...manifest.common_sections,
-  ...manifest.categories.flatMap((category) => category.sections),
-].flatMap((section) => section.fields.map((field) => ({ ...field, section: section.id })));
+const door = manifest.categories.find((category) => category.code === "door");
+const sections = [...manifest.common_sections, ...(door?.sections ?? [])];
+const fields = (door?.section_order ?? [])
+  .flatMap((id) => sections.filter((section) => section.id === id))
+  .flatMap((section) => section.fields.map((field) => ({ ...field, section: section.id })));
 
 function progress(answers: StoredDraftResponse["answers"]): StoredDraftResponse["progress"] {
   const visible = fields.filter(

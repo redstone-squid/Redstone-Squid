@@ -38,15 +38,13 @@ def test_each_projection_shows_only_its_own_fields() -> None:
 def test_both_projections_share_section_order_and_titles() -> None:
     submission, edit = build_submission_manifest(), build_edit_manifest()
 
-    shared = [(section.id, section.title) for section in submission.common_sections if section.id != "rights_privacy"]
-    edited = [(section.id, section.title) for section in edit.common_sections]
+    shared = [(section.id, section.title) for section in submission.sections("door") if section.id != "publishing"]
+    edited = [(section.id, section.title) for section in edit.sections("door")]
 
-    # Only the context section is retitled, because editing leaves just the completion date.
+    # Only the links section is retitled, because editing adds the build's location to it.
     assert [section_id for section_id, _ in edited] == [section_id for section_id, _ in shared]
-    assert dict(edited)["identity"] == dict(shared)["identity"]
-    assert [title for section_id, title in edited if section_id == "submission_context"] == ["About this build"]
+    assert [pair for pair in edited if pair not in shared] == [("links_location", "Links and location")]
     assert dict(shared)["links_location"] == "External links"
-    assert dict(edited)["links_location"] == "Links and location"
 
 
 def test_editing_uses_the_limits_a_saved_build_may_hold() -> None:

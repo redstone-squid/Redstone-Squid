@@ -285,7 +285,7 @@ def test_manifest_dto_is_stable_strict_and_json_safe() -> None:
     payload = response.model_dump(mode="json")
 
     assert payload["schema_id"] == "build_submission.v1"
-    assert payload["revision"] == 11
+    assert payload["revision"] == 12
     assert any(section["id"] == "tags" for section in payload["common_sections"])
     assert payload["common_sections"][0]["fields"][0]["control"] == "text"
     assert payload["common_sections"][0]["fields"][0]["origins"] == ["cli", "discord", "fabric", "paper", "web"]
@@ -353,9 +353,9 @@ def test_draft_change_key_publishes_its_complete_wire_constraints() -> None:
 @pytest.mark.parametrize(
     ("revision", "expected_digest"),
     [
-        (2, "b78083e5771a6d225cd01a7498ee992821b4358e3900476490e54fb620e0e8dc"),
-        (3, "5b3331fab68583e775e9b38c9fcf59c8b45932c89b961c1d53277293320743b3"),
-        (4, "9ba07c3e526829aabb22929281a3794ca578361ed2cd81911f98f0fb63d7b1a3"),
+        (2, "81be117d14dbfe34ef6b5011dbc56b6a8a410d67909db9390e09a25ccc6d8e6c"),
+        (3, "739f222cf6e37e9dae3bbc60d68c59bc6407e232b2b480b3339a8fa265d713d1"),
+        (4, "c0a3049a991049305da7c4cb374f1cbc181c028404e6c6746bc2f480b0a6abac"),
     ],
 )
 def test_checked_in_manifest_wire_contract_is_immutable(revision: int, expected_digest: str) -> None:

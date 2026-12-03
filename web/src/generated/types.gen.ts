@@ -511,6 +511,7 @@ export type CategoryFormResponse = {
     code: string;
     label: string;
     sections: Array<FormSectionResponse>;
+    section_order: Array<string>;
 };
 
 /**

@@ -78,11 +78,11 @@ describe("DraftForm", () => {
     expect(form().visible(license, { schematic_visibility: "public_download" })).toBe(true);
   });
 
-  it("keeps an edit draft to the public answers it started from", () => {
+  it("keeps an edit draft to the public answers it started from, in the category's order", () => {
     const edit = form({ description: "x", opening_time: 8 });
     expect(edit.sections.flatMap((s) => s.fields.map((f) => f.id))).toEqual([
-      "description",
       "opening_time",
+      "description",
     ]);
   });
 
@@ -108,9 +108,9 @@ describe("DraftForm", () => {
         },
       ),
     ).toEqual([
-      { label: "Credits", before: null, after: "Sam (Designer)", kind: "added" },
       { label: "Door type", before: "Door", after: "Skydoor", kind: "changed" },
       { label: "Opening time", before: "8 gt", after: "30 gt", kind: "changed" },
+      { label: "Credits", before: null, after: "Sam (Designer)", kind: "added" },
     ]);
   });
 });

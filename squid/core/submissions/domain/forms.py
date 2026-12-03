@@ -409,6 +409,8 @@ class CategoryForm:
     code: str
     label: str
     sections: tuple[FormSection, ...]
+    section_order: tuple[str, ...] = ()
+    """Every common and category section ID in renderer order. Empty puts common sections first."""
 
     def __post_init__(self) -> None:
         _require_stable_id(self.code, "category code")
@@ -448,7 +450,7 @@ class FormProgress:
 class FormManifest:
     """One form definition, identified by schema_id and revision.
 
-    Each category combines common_sections with its own sections. Field IDs are
+    Each category combines common_sections with its own sections, in the order `sections` gives. Field IDs are
     the keys in a draft's answers, while labels and controls describe how clients
     can present those fields. Protocol bounds describe which client protocol
     versions can use this definition.
@@ -489,6 +491,12 @@ class FormManifest:
                     )
                 )
 
+            section_ids = [section.id for section in (*self.common_sections, *category.sections)]
+            _require_unique(section_ids, f"category {category.code} and common section IDs")
+            if category.section_order and sorted(category.section_order) != sorted(section_ids):
+                message = f"Section order for {category.code} must list each of {sorted(section_ids)} once"
+                raise ValidationError(message)
+
             known_fields = category_ids.union(common_ids)
             for item in (*common_fields, *category_fields):
                 for rule in item.rules:
@@ -503,13 +511,14 @@ class FormManifest:
         Sections left without fields are dropped, so a submission client never sees an empty
         "Links and location" section.
         """
-        return replace(
-            self,
-            common_sections=_sections_for(self.common_sections, purpose),
-            categories=tuple(
-                replace(category, sections=_sections_for(category.sections, purpose)) for category in self.categories
-            ),
-        )
+        common = _sections_for(self.common_sections, purpose)
+        categories: list[CategoryForm] = []
+        for category in self.categories:
+            sections = _sections_for(category.sections, purpose)
+            kept = {section.id for section in (*common, *sections)}
+            order = tuple(section_id for section_id in category.section_order if section_id in kept)
+            categories.append(replace(category, sections=sections, section_order=order))
+        return replace(self, common_sections=common, categories=tuple(categories))
 
     def category(self, code: str) -> CategoryForm:
         """Resolve a category by stable code."""
@@ -523,11 +532,18 @@ class FormManifest:
             public_context={"category": code},
         )
 
+    def sections(self, category: str) -> tuple[FormSection, ...]:
+        """Return common and category sections in renderer order."""
+        form = self.category(category)
+        sections = self.common_sections + form.sections
+        if not form.section_order:
+            return sections
+        by_id = {section.id: section for section in sections}
+        return tuple(by_id[section_id] for section_id in form.section_order)
+
     def fields_for(self, category: str) -> tuple[FormField, ...]:
         """Return common and category fields in renderer order."""
-        return (
-            tuple(item for section in self.common_sections for item in section.fields) + self.category(category).fields
-        )
+        return tuple(item for section in self.sections(category) for item in section.fields)
 
     def unsupported_required_capabilities(
         self,
@@ -579,7 +595,7 @@ class FormManifest:
         normalized = self.apply_defaults(category, answers, origin=origin)
         sections: list[SectionProgress] = []
         missing: list[str] = []
-        for section in self.common_sections + self.category(category).sections:
+        for section in self.sections(category):
             required = [
                 item.id
                 for item in section.fields

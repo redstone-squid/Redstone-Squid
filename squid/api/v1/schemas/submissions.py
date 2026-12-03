@@ -213,13 +213,16 @@ class CategoryFormResponse(StrictSchema):
     code: StableIdentifier
     label: str
     sections: list[FormSectionResponse]
+    section_order: list[str]
+    """Every common and category section ID, in the order clients should show them."""
 
     @classmethod
-    def from_domain(cls, category: CategoryForm) -> CategoryFormResponse:
+    def from_domain(cls, manifest: FormManifest, category: CategoryForm) -> CategoryFormResponse:
         return cls(
             code=category.code,
             label=category.label,
             sections=[FormSectionResponse.from_domain(section) for section in category.sections],
+            section_order=[section.id for section in manifest.sections(category.code)],
         )
 
 
@@ -241,7 +244,7 @@ class FormManifestResponse(StrictSchema):
             minimum_protocol=manifest.minimum_protocol,
             maximum_protocol=manifest.maximum_protocol,
             common_sections=[FormSectionResponse.from_domain(section) for section in manifest.common_sections],
-            categories=[CategoryFormResponse.from_domain(category) for category in manifest.categories],
+            categories=[CategoryFormResponse.from_domain(manifest, category) for category in manifest.categories],
         )
 
 

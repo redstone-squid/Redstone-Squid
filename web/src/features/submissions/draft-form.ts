@@ -82,7 +82,12 @@ export class DraftForm {
     editable?: Answers | null,
   ) {
     const category = manifest.categories.find((item) => item.code === draft.category);
-    this.sections = [...manifest.common_sections, ...(category?.sections ?? [])]
+    const byId = new Map(
+      [...manifest.common_sections, ...(category?.sections ?? [])].map((s) => [s.id, s] as const),
+    );
+    const order = category?.section_order ?? manifest.common_sections.map((s) => s.id);
+    this.sections = order
+      .flatMap((id) => byId.get(id) ?? [])
       .map((section) => ({
         ...section,
         fields: section.fields.filter(
