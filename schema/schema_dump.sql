@@ -326,7 +326,7 @@ BEGIN
             'uploaded_by_account_id','visibility','license_code','rights_attested_at',
             'rights_attested_by_account_id','published_at','withdrawn_at']);
     ELSIF TG_TABLE_NAME = 'creator_aliases' THEN
-        ignored := ARRAY['normalized_name','claimed_at','claim_method','created_at'];
+        ignored := ARRAY['normalized_name','created_at'];
     END IF;
     IF (old_value - ignored) IS NOT DISTINCT FROM (new_value - ignored) THEN
         RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -3284,13 +3284,7 @@ CREATE TABLE public.creator_aliases (
     id integer NOT NULL,
     name text NOT NULL,
     normalized_name text NOT NULL,
-    account_id integer,
-    claimed_at timestamp with time zone,
-    claim_method text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT creator_aliases_claim_complete CHECK (((account_id IS NULL) = (claimed_at IS NULL))),
-    CONSTRAINT creator_aliases_claim_method_check CHECK (((claim_method IS NULL) OR (claim_method = ANY (ARRAY['verified_ign'::text, 'staff_approved'::text, 'migrated'::text])))),
-    CONSTRAINT creator_aliases_claim_method_complete CHECK (((account_id IS NULL) = (claim_method IS NULL))),
     CONSTRAINT creator_aliases_normalized_name_folded CHECK (((normalized_name = btrim(normalized_name)) AND (normalized_name !~ '[A-Z]'::text)))
 );
 
@@ -9910,13 +9904,6 @@ CREATE INDEX creator_alias_claims_resolved_by_idx ON public.creator_alias_claims
 
 
 --
--- Name: creator_aliases_account_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX creator_aliases_account_idx ON public.creator_aliases USING btree (account_id);
-
-
---
 -- Name: creator_aliases_normalized_name_prefix_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -12287,14 +12274,6 @@ ALTER TABLE ONLY public.creator_alias_claims
 
 ALTER TABLE ONLY public.creator_alias_claims
     ADD CONSTRAINT creator_alias_claims_resolved_by_account_id_fkey FOREIGN KEY (resolved_by_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
-
-
---
--- Name: creator_aliases creator_aliases_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.creator_aliases
-    ADD CONSTRAINT creator_aliases_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
 
 
 --
