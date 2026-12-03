@@ -26,6 +26,7 @@ from sqlalchemy import (
     not_,
     or_,
     select,
+    true,
     union,
     update,
 )
@@ -1241,7 +1242,10 @@ class PostgresRecordRepository:
                 matching,
                 and_(
                     matching.c.category_key == category.category_key,
-                    category.version_id.is_not_distinct_from(matching.c.version_id),
+                    # In the all-time scope both sides already constrain version_id to NULL.
+                    true()
+                    if _only_all_time(filters)
+                    else category.version_id.is_not_distinct_from(matching.c.version_id),
                 ),
             )
         return statement
@@ -1256,7 +1260,9 @@ class PostgresRecordRepository:
             """Count the records `filters` match, and their holders, per value of `by`'s columns."""
             categories = (await self._category_rows(filters)).subquery()
             columns = by(categories.c)
-            return [tuple(row) for row in await session.execute(_counted(categories, *columns).group_by(*columns))]
+            return [
+                tuple(row) for row in await session.execute(_counted(categories, filters, *columns).group_by(*columns))
+            ]
 
         ((listed_records, listed_builds),) = await count(lambda _: (), filters)
         kinds = await count(lambda c: (c.build_kind,), replace(filters, build_kinds=(), door_opening=ANY_DOOR_OPENING))
@@ -1301,7 +1307,7 @@ class PostgresRecordRepository:
         """Count the records matching `filters` per creator name credited on a current holder."""
         categories = (await self._category_rows(filters)).subquery()
         rows = await self._session().execute(
-            _counted(categories, CreatorAlias.id, CreatorAlias.name)
+            _counted(categories, filters, CreatorAlias.id, CreatorAlias.name)
             .join(BuildCredit, BuildCredit.build_id == RecordHolder.build_id)
             .join(CreatorAlias, CreatorAlias.id == BuildCredit.alias_id)
             .group_by(CreatorAlias.id)
@@ -1341,7 +1347,7 @@ class PostgresRecordRepository:
         group = (TagDefinition.semantic_kind, TagDefinition.restriction_type)
         published = (TagDefinition.moderation_status == TagModerationStatus.APPROVED, not_(TagDefinition.withdrawn))
         record_tags = (
-            _counted(categories, *columns)
+            _counted(categories, filters, *columns)
             .add_columns(*group)
             .join(tagged, tagged.c.category_key == categories.c.category_key)
             .join(TagDefinition, TagDefinition.id == tagged.c[1])
@@ -1349,7 +1355,7 @@ class PostgresRecordRepository:
             .group_by(TagDefinition.id)
         )
         showcase_tags = (
-            _counted(categories, *columns)
+            _counted(categories, filters, *columns)
             .add_columns(*group)
             .join(TagAssignment, TagAssignment.build_id == RecordHolder.build_id)
             .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
@@ -2016,12 +2022,20 @@ async def _enqueue(
     )
 
 
-def _counted(categories: Subquery, *columns: SQLColumnExpression[Any]) -> Select[*tuple[Any, ...]]:
+def _counted(
+    categories: Subquery, filters: RecordListFilters, *columns: SQLColumnExpression[Any]
+) -> Select[*tuple[Any, ...]]:
     """Select `columns` with the number of `categories`' current records and of builds holding them.
 
     A category's `criteria` names the records that matched its filters, so only those count.
     Callers join further from `RecordHolder` and group by `columns`.
     """
+    # Give PostgreSQL a direct scope predicate instead of a null-safe join filter.
+    version = (
+        Record.version_id.is_(None)
+        if _only_all_time(filters)
+        else Record.version_id.is_not_distinct_from(categories.c.version_id)
+    )
     return (
         select(*columns, func.count(Record.id.distinct()), func.count(RecordHolder.build_id.distinct()))
         .select_from(categories)
@@ -2029,7 +2043,7 @@ def _counted(categories: Subquery, *columns: SQLColumnExpression[Any]) -> Select
             Record,
             and_(
                 Record.category_key == categories.c.category_key,
-                Record.version_id.is_not_distinct_from(categories.c.version_id),
+                version,
                 Record.criterion == any_(categories.c.criteria),
             ),
         )
@@ -2069,6 +2083,12 @@ def _version_conditions(
 ) -> tuple[ColumnElement[bool], ...]:
     keys = (filters.version,) if filters.version is not None else filters.version_scopes
     return tuple(RecordVersionAlias.matches(version_id, key) for key in keys)
+
+
+def _only_all_time(filters: RecordListFilters) -> bool:
+    if filters.version is not None:
+        return filters.version == "all_time"
+    return bool(filters.version_scopes) and all(key == "all_time" for key in filters.version_scopes)
 
 
 def _record_order(sort: RecordListSort) -> KeysetOrder:
