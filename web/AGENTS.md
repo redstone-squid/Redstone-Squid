@@ -1,238 +1,92 @@
 # Website
 
-The public catalogue. Astro renders every page on the server; Svelte islands handle
-interaction. Astro is for pages and layouts; `src/ui` and feature components are Svelte,
-which Astro renders statically unless a page hydrates them with a `client:` directive. The
-site reads the Python API through an SDK generated from `../contracts/openapi.json`. Use bun
-for every command.
-
-When implementing pages, stop and notify the user if there are API changes that should be done, instead of hacking around it.
+The public catalogue: Astro renders every page on the server, Svelte islands add interaction,
+and data comes from the Python API through an SDK generated from `../contracts/openapi.json`
+(`bun run sdk:generate`). Use bun for every command. If a page needs an API change, stop and
+tell the user instead of working around it.
 
 ## Layout
 
-| Directory        | Owns                                                                     | May import                                                                  |
-| ---------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `src/pages`      | Routes: read the request, load data, set the status, choose what to show | anything                                                                    |
-| `src/layouts`    | Document shells (`CatalogueLayout`, `DocumentHead`, `PlaceholderPage`)   | `navigation`, `features`, `ui`, `locales`, `generated`                      |
-| `src/features/x` | Components and browser logic for one area, such as `builds` or `records` | its own directory, `navigation`, `api-client`, `ui`, `locales`, `generated` |
-| `src/workbench`  | The `/design-system` playground, its stories, and fixtures               | everything except `server` and `pages`                                      |
-| `src/server`     | Runtime config and the page API client. Server only                      | `navigation`, `api-client`, `locales`, `generated`                          |
-| `src/api-client` | API errors for both sides, and the islands' write client                 | `locales`, `generated`                                                      |
-| `src/navigation` | Localized links, query updates, and native GET form destinations         | `locales`                                                                   |
-| `src/locales`    | Locales, URL prefixes, catalogs, and the compiled message functions      | `locales`, `generated`                                                      |
-| `src/ui`         | The design system. Knows nothing about the application                   | `ui` only                                                                   |
-| `src/generated`  | The OpenAPI SDK. Run `bun run sdk:generate` after the contract changes   |                                                                             |
+- `src/pages`: routes. Load data in frontmatter, set the status, pass plain props down.
+  `src/pages/records/` is the reference screen.
+- `src/features/<area>`: components and browser logic for one area. They never fetch or read
+  `Astro.locals`.
+- `src/ui`: the design system, which knows nothing about builds, records or the API. See its
+  README before writing a component; a new one needs two real users and a workbench story.
+- `src/layouts`, `src/server` (server only), `src/navigation`, `src/locales`,
+  `src/api-client`, `src/workbench` (`/design-system`), `src/generated` (`*.gen.ts`, never
+  edited by hand).
 
-Import across directories with `@/` (`@/server/api`); only same-directory imports stay
-relative. Generated files end in `.gen.ts`, are rebuilt by a script, and are never edited by
-hand. `scripts/lint/import-boundaries.ts` enforces this table through ESLint. If a rule blocks you,
-move the code to the right layer rather than working around the rule.
+ESLint enforces which layer may import which (`scripts/lint/`); when it blocks you, move the
+code to the right layer. Import across directories with `@/`.
 
 ## Requests
 
-Middleware (`src/middleware.ts`) runs first and sets the request locals:
-
-- `Astro.locals.locale`: `en` or `zh-CN`. Every route exists once, without a locale prefix.
-  Middleware rewrites `/zh-cn/builds` to `/builds`, so never add a `zh-cn` directory or read
-  the locale from the URL. Messages, labels, and `localizePath(path)` default to the current
-  page's locale (the request on the server, `<html lang>` in the browser), so code passes a
-  locale only to render another one, such as language links or tests. `Astro.url` is the
-  unprefixed route, so a link built from it must go through `localizePath`.
-- `Astro.locals.requestedPath`: the prefixed path and query the visitor asked for, kept through
-  rewrites to error pages. Links back to the current page, such as language links, use it.
-- `Astro.locals.theme` and `Astro.locals.contrast`: what the visitor pinned in the footer;
-  undefined follows the device.
-- `Astro.locals.config`: validated runtime URLs.
-- `Astro.locals.api`: a generated SDK client that sends the request locale.
-- `Astro.locals.session`: the `/v1/session` snapshot, loaded only when the visitor sends a
-  session cookie; such responses are `Cache-Control: private, no-store`. Calls made for the
-  visitor, such as sign-out, go through `src/server/session.ts`, which forwards their cookies.
-
-Pages load data in frontmatter and pass plain props down. Feature components never fetch
-or read `Astro.locals`. `src/pages/records/` is the reference: copy it for a new screen.
-
-Load in frontmatter before the response streams. Middleware renders API failures with their
-HTTP status and sends expired sessions to sign-in. Protected pages call `requireSession(Astro)`.
-Listings read their page with `readPageAddress` from `src/server/pagination.ts`, turn the
-API's `next` and `prev` anchors into links with `pageHref`, or into numbered pages with
-`pageLinks` when the total is exact, and pass those to the feature, which renders
-`Pagination`; mark pages after the first `noindex`.
-
-For query-driven navigation, declare a `Route<State>` alongside the feature that owns its
-fields and bind it to the current URL with `route.at(url)`. Use `link` for a fresh
-destination, `update` for same-page changes (null removes a key), and `form` for the action,
-repeated hidden entries, and reset link. Destinations sharing a scope symbol inherit its
-resolved values. Pagination uses `?page=N` in links and explicit offsets in API requests.
-
-## Adding a page
-
-1. Add `src/pages/<route>.astro`. Load data there and wrap the content in `CatalogueLayout`.
-2. Put the components under `src/features/<area>/`. Compose them from `src/ui` first;
-   see `src/ui/README.md`. A new `src/ui` component needs two real users and a story;
-   anything that knows about builds, records, or the API stays in `features/`.
-3. Add its text to the catalogs; see [Text](#text).
-4. Cover the route's public behavior in Playwright. Exercise both locales when localization
-   affects the URL, rendered content, or workflow. Use Vitest for independent logic and
-   edge cases that are easier to exercise without the running site.
-
-## Styling
-
-Components style themselves with Tailwind utilities; pages only compose components, and lint
-rejects `class` attributes in `src/pages`. Components have no outer margins, so the parent
-spaces them: put a form's fields and buttons in `Layout pattern="stack"` ending in
-`FormActions`, never straight inside a bare `<form>`. Colors exist only as theme tokens: `light-dark()`
-pairs of `oklch()` values in `src/ui/themes.css`, mapped to utilities such as `bg-surface` and
-`text-fg-muted` in `src/ui/app.css`. High contrast swaps text, border, and focus tokens for
-their `-more` values, so components get it without changes. Forced colors (Windows
-contrast themes) erase backgrounds and draw every border, so a state shown only by a
-background or border color, such as the current tab, also adds `forced-highlight`. Lint rejects unknown
-classes and arbitrary colors. Classes are joined with `cn`, never merged at runtime, so give each
-cva variant sole ownership of the properties it sets. A style shared by a family of components
-lives in that folder's `styles.ts`, which only `src/ui` imports. Scoped `<style>` blocks are for
-selector-heavy styles inside `src/ui`; features and layouts stay utility-only. See
-`src/ui/README.md`.
-
-Pages cross-fade on navigation (`@view-transition` in `app.css`), and the header holds still
-through its `view-transition-name`. When a card links to a page that shows the same element
-large, such as a build's image, give both the same name so it morphs into place. A name must
-be unique on the page, so a listing names each card after its item.
-
-## Content security policy
-
-`security.csp` in `astro.config.ts` allows only the scripts and `<style>` elements Astro
-bundles, plus images from any HTTPS host. Inline `style` attributes are allowed. Inline event
-attributes are not, and Svelte renders `onload` and `onerror` on an element as one, so use an
-attachment instead. The policy is skipped under `bun run dev`, and browser tests fail on any
-violation. The speculation rules that prefetch pages on hover live in
-`src/layouts/speculation-rules.ts`, which the config hashes into the policy.
+- Middleware sets `Astro.locals` (locale, theme, config, `api`, and `session` when a session
+  cookie is sent, which makes the response private). Protected pages call
+  `requireSession(Astro)`.
+- Every route exists once, unprefixed: middleware rewrites `/zh-cn/...`. Never add a locale
+  directory or read the locale from the URL. `Astro.url` is unprefixed, so links built from it
+  go through `localizePath`; links back to the current page use `Astro.locals.requestedPath`.
+- Query-driven pages declare a `Route<State>` beside their feature (`route.at(url)`, then
+  `link`, `update` or `form`). Listings page with `readPageAddress` and `pageHref` or
+  `pageLinks` from `src/server/pagination.ts`, and mark pages after the first `noindex`.
+- Never delete a public URL: add `old → new` to `src/server/redirects.ts`.
 
 ## JavaScript
 
-A public page's content and navigation must work from the server-rendered HTML: reading,
-links and pagination. A filtered URL renders its results, and each active filter shows with a
-link that removes it. Richer interactions, such as filter controls, filtering as you type,
-toggling columns, or previews, may require JavaScript. Hydrate an island when it makes the
-page clearly better, and don't contort a design to avoid one. Build components from native
-elements (`<a>`, `<form>`, `<details>`) so their static output stays usable. Never put
-`<noscript>` in `src/ui` or feature components, which cannot know whether they will hydrate;
-a page whose island has no fallback may add one `<noscript>` notice beside it.
+Content, links, pagination and filtered URLs must work from the server-rendered HTML, and each
+active filter shows a link that removes it. Anything richer may need JavaScript: hydrate an
+island when it clearly helps, and build from native elements (`<a>`, `<form>`, `<details>`)
+so the static output stays usable. Only a page, never a component, may add a `<noscript>`.
 
 Listing filters follow one rule. Hydrated, a change applies at once and the results update in
-place (`lib/page-swap`); typed text applies on Enter or blur, never on a timer. A single
-choice closes its panel; picking several keeps it open, and changes inside one open panel
-share one history entry. Before hydration each panel is a GET form with an Apply button.
-Choices show how many builds they would list, and choices that list nothing are hidden.
+place (`FilterBar`, `lib/page-swap`); typed text applies on Enter or blur, never on a timer.
+Answering a panel's only question closes it; changes in one open panel share one history
+entry. Choices show how many builds they would list, and empty choices are hidden.
 
-## Routes that move
+## Styling and security
 
-Never delete a public URL. When a page moves, add `old → new` to `src/server/redirects.ts`;
-middleware redirects it in every locale, and tests check the table against `src/pages`.
-
-The service worker (`src/sw.ts`) never caches pages; it only shows `/offline` when a
-navigation fails.
-
-## Performance
-
-Public pages use device fonts, including CJK fallbacks; keep the workbench's specimen font
-imports in the workbench. Run `bun run check:bundle` and `bun run test:lighthouse` after a
-production build for changes that affect page weight or rendering.
+- Tailwind utilities with theme tokens only (`src/ui/themes.css`, `app.css`); pages have no
+  classes. Components have no outer margins; parents space them with `Layout` and `Section`.
+- A state shown only by background or border color also needs `forced-highlight`.
+- View-transition names must be unique on a page, so name listing cards after their item.
+- The CSP bans inline event attributes, and Svelte renders `onload`/`onerror` as one: use an
+  attachment. Astro's `ClientRouter` is unsupported under it. `bun run dev` skips the CSP;
+  browser tests fail on any violation.
+- Pages use device fonts. After changes that affect page weight, run `bun run check:bundle`
+  and `bun run test:lighthouse` on a production build.
 
 ## Libraries
 
-Use these before writing your own. Ask before adding a library that overlaps one of them.
-
-| Need                                                     | Use                                                                    |
-| -------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Accessible interactive primitives (dialogs, menus)       | `bits-ui`, wrapped in `src/ui`                                         |
-| Validating untrusted data: API errors, URLs, JSON input  | `zod`                                                                  |
-| Utilities such as debounce, groupBy, pick, or retry      | `es-toolkit`                                                           |
-| Svelte state helpers: debounced values, watch, listeners | `runed`                                                                |
-| Icons                                                    | `@lucide/svelte`                                                       |
-| Class variants                                           | `class-variance-authority`, inside the component that owns them        |
-| Mocking the API in unit tests                            | `msw`, as in `tests/unit/server-api.test.ts`                           |
-| Fetching from the browser inside an island               | `@tanstack/svelte-query`; pages load data on the server                |
-| Tables with sorting, column visibility, or grouped rows  | `@tanstack/svelte-table`, wrapped in `src/ui`                          |
-| Charts                                                   | `layerchart` (pinned exactly), wrapped in `src/ui`                     |
-| Date arithmetic: durations, time zones, "3 days ago"     | `temporal-polyfill` (Node 24 lacks Temporal); format dates in messages |
-| Syntax highlighting                                      | `shiki`, through `content/CodeBlock` and its `lang` list               |
-| Image lightbox: zoom, pan, swipe                         | `photoswipe`, through `data/Gallery`, loaded when it opens             |
-
-`knip.jsonc` lists libraries installed ahead of their first use; remove an entry once code
-imports it.
-
-Cookies go through `src/server/cookies.ts`, which owns every cookie's name and flags; lint
-rejects `Astro.cookies` and `document.cookie` elsewhere. The API sets its own session cookie.
+Use these before writing your own, and ask before adding one that overlaps:
+bits-ui (primitives, wrapped in `src/ui`), zod (untrusted data), es-toolkit (utilities), runed
+(Svelte state helpers), @lucide/svelte (icons), class-variance-authority (variants),
+@tanstack/svelte-query (island fetching), @tanstack/svelte-table and layerchart (wrapped in
+`src/ui`), temporal-polyfill (date arithmetic), shiki (via `content/CodeBlock`), photoswipe
+(via `data/Gallery`), msw (API mocks in unit tests). Cookies go through
+`src/server/cookies.ts`.
 
 ## Text
 
-Use a subtitle only when it helps visitors interpret the content or decide what to do.
-Delete redundant copy instead of moving it from the header into the page body.
+- Every visible string lives in `src/locales/<locale>/messages.ftl`, with kebab-case IDs
+  prefixed by area, compiled by `bun run i18n:generate`. Format numbers and dates in the
+  message. Pick messages by value with a map checked against the union type, never by building
+  an ID.
+- Domain labels (criteria, kinds, statuses) come from `squid/core/vocabulary.py` via
+  `just export-vocabulary`, as functions in `vocabulary.gen.ts`.
+- After changing English, update every translation and run `bun run i18n:review`. The build
+  fails on unused or unreviewed messages. `/en-xa` shows the pseudo-locale.
+- Write subtitles and workbench descriptions only when they help the reader.
 
-Write workbench descriptions for someone looking at the example. Say what they can see or
-try, such as “Explore a piston door in 3D.” Keep setup details in developer docs and put
-guidance specific to one variant beside that variant. Omit the description when the name
-and example already explain it.
-
-Every visible string lives in the Fluent catalogs `src/locales/<locale>/messages.ftl`, with the
-same IDs in every locale. `bun run i18n:generate` compiles them into `src/locales/messages.gen.ts`,
-one typed function per message. Workbench stories import their own generated module
-(e.g. `messages-forms.gen`) so each island downloads only its examples and shared labels:
-
-```ts
-import * as m from "@/locales/messages.gen";
-
-m.recordHolderCount({ count: holders.length });
-```
-
-- IDs are kebab-case and start with their area (`record-holder-count`).
-- Arguments are typed by how the catalogs use them: a plural selector or `NUMBER()` takes a
-  number, `DATETIME()` a date. Format numbers and dates inside the message, not in code.
-- Domain values such as record criteria, build kinds, and statuses have one label each, in
-  `squid/core/vocabulary.py`, shared with the bot. `just export-vocabulary` writes them to
-  `contracts/vocabulary.json`, which compiles into `src/locales/vocabulary.gen.ts`:
-  `recordCriterionLabel(record.criterion)`.
-- To pick a message by any other value, write a map checked against the union type, such as
-  `{ required: m.trialRequired, ... } satisfies Record<DraftError, unknown>`. Never build a
-  message name from a string.
-- The build fails when a message is not called from `src/`, so delete text with its feature.
-- Open any page under `/en-xa` to see the pseudo-locale: every message is accented,
-  bracketed, and about 40% longer, so hard-coded text and layouts that cannot grow stand out.
-- Each translation's `source-revisions.json` records the English it was reviewed against.
-  When you change English wording, update every translation and run `bun run i18n:review`;
-  the build fails until you do.
-
-## Code documentation
-
-Follow [TSDoc and comments](code-documentation-style.md). Document contracts at the
-declaration and explain surprising decisions beside the code that depends on them.
-
-## Tests
-
-See [tests/AGENTS.md](tests/AGENTS.md), which loads when you work in `tests/`.
+Code comments follow [TSDoc and comments](code-documentation-style.md); tests follow
+[tests/AGENTS.md](tests/AGENTS.md).
 
 ## Checks
 
-Pre-commit runs Prettier on staged web files. Review and restage any formatting
-changes before retrying the commit. Pre-push runs `bun run lint` when the push
-includes web changes. Install the web dependencies with `bun install --frozen-lockfile`
-from `web/` before committing web work.
-
-`bun run lint` runs ESLint, stylelint, and knip. Beyond the TypeScript and Svelte presets:
-
-- `scripts/lint/` holds the custom rules: `squid/import-boundaries` enforces the layer table,
-  `squid/no-raw-text` keeps text in the catalogs, and `squid/no-raw-elements` makes features
-  and layouts use `src/ui` controls and no `<style>` blocks. `squid/stacked-forms` rejects a
-  `<form>` with more than one visible child and no `class`. `arbitrary-values.ts` limits
-  arbitrary Tailwind values to `src/ui`; features and pages also get no gap, margin or padding
-  utilities, so they space parts with `Layout`, `Section` and component padding. Disable a
-  rule on one line only with a reason after `--`.
-- knip fails on unused files, exports, and dependencies. Delete dead code instead of
-  exporting it for later.
-
-From `web/`, format touched files with Prettier and run `bun run lint`, `bun run check`,
-and `bun run test` as applicable. Vitest checks coverage for locale, UI, feature, and
-workbench code. Run `bun run build` before the relevant Playwright tests, such as
-`bunx playwright test tests/e2e --project=chromium-desktop`. Check visual changes on the
-workbench page in `bun run dev`; run `bun run test:review -- --grep <group>` when a change
-could break accessibility or layout. CI runs all of these, so don't run the whole e2e
-suite locally; it is slow.
+Install with `bun install --frozen-lockfile`. Pre-commit runs Prettier and pre-push runs
+`bun run lint`. Run `bun run lint`, `bun run check` and the relevant `bun run test` files;
+run `bun run build` before the relevant Playwright specs
+(`bunx playwright test tests/e2e/<spec> --project=chromium-desktop`), and
+`bun run test:review -- --grep <group>` when a change could affect accessibility or layout.
+Leave the full e2e suite to CI.

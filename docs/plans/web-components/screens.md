@@ -4,7 +4,7 @@ Every screen the site needs to expose squid/core. IDs (P public, A account, S su
 
 Rules that apply to every screen:
 
-- Reading, links, pagination and filtered URLs work from the server-rendered HTML; filter controls may need JavaScript. Richer interactions may need JavaScript ([web/AGENTS.md](../../../web/AGENTS.md#javascript)).
+- Reading, links, pagination and filtered URLs work from the server-rendered HTML; richer interactions, including filter controls, may need JavaScript ([web/AGENTS.md](../../../web/AGENTS.md#javascript)).
 - Listing state lives in the URL.
 - Actions that need a signed-in user link to sign-in when the visitor is anonymous.
 - Staff-only actions are never shown to people who cannot perform them.
@@ -91,7 +91,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
   1. Build-kind tabs with record counts.
-  2. The version scope (all-time default, since too few builds list supported versions), then a row of filter pills, one per question, each showing its value and opening a panel whose changes apply at once ([web/AGENTS.md](../../../web/AGENTS.md#javascript)): opening (doors: the six most common openings, then every opening on a grid with width, height and depth ranges and a shape), door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), and the current holder's creator. then tags (showcase labels). Build size and speed join the row once the API filters them (item 94). P4 reuses the row.
+  2. The version scope (all-time default, since too few builds list supported versions), then a row of filter pills, one per question, each showing its value and opening a panel whose changes apply at once ([web/AGENTS.md](../../../web/AGENTS.md#javascript)): opening (doors: the six most common openings, then every opening on a grid with width, height and depth ranges and a shape), door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), the current holder's creator, then tags (showcase labels). Build size and speed join the row once the API filters them (item 94). P4 reuses the row.
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. Pagination.
 - *Needs:*
