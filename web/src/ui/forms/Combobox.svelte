@@ -15,7 +15,7 @@
 
   /**
    * Choose one value, or several with `multiple`, from a set too long for `ChoiceGroup`,
-   * such as a Minecraft version or tags. Typing filters `options`, or with `load` asks the
+   * such as a Minecraft version or tags. Clicking the input or typing opens the list; typing filters `options`, or with `load` asks the
    * server (debounced, with an abort signal). Chosen values in `multiple` show as removable
    * chips inside the control, and Backspace in the empty input removes the last one.
    * `allowCreate` offers the typed text as a new value, named by `labels.create(text)`.
@@ -69,6 +69,11 @@
   onMount(() => (hydrated = true));
 
   let open = $state(false);
+  // Clicking or tapping the input opens the list; tabbing into it doesn't, so moving through a
+  // form doesn't pop every list open.
+  const openList = () => {
+    if (disabled !== true) open = true;
+  };
   let search = $state("");
   let filtering = $state(false);
   // The list anchors to the whole box, so it spans the chips and the toggle as well.
@@ -230,6 +235,7 @@
             {...attributes}
             {placeholder}
             class={cn(boxInputClass, "min-w-field-xs px-2 py-1")}
+            onclick={openList}
             oninput={(event) => {
               search = event.currentTarget.value;
               filtering = true;
@@ -270,6 +276,7 @@
             {...attributes}
             {placeholder}
             class={cn(boxInputClass, "px-3 py-2")}
+            onclick={openList}
             oninput={(event) => {
               search = event.currentTarget.value;
               filtering = true;

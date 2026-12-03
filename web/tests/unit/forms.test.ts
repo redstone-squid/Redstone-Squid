@@ -350,6 +350,18 @@ describe("Combobox", () => {
     await waitFor(() => expect(input).toHaveValue("1.21.4"));
   });
 
+  it("opens its list on a click but not when tabbed into", async () => {
+    const user = userEvent.setup();
+    render(Combobox, { label: "Version", name: "version", options, labels });
+    const input = screen.getByRole("combobox", { name: "Version" });
+    await user.tab();
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await user.click(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findAllByRole("option", { hidden: true })).toHaveLength(3);
+  });
+
   it("shows chosen values as removable chips and offers to add new ones", async () => {
     const user = userEvent.setup();
     const onchange = vi.fn();
@@ -379,8 +391,8 @@ describe("Combobox", () => {
     const user = userEvent.setup();
     render(Combobox, { label: "Tags", name: "tags", options, multiple: true, labels });
     const input = screen.getByRole("combobox", { name: "Tags" });
+    // A click opens the list with the first option highlighted.
     await user.click(input);
-    await user.keyboard("{ArrowDown}");
     expect(await screen.findAllByRole("option", { hidden: true })).toHaveLength(3);
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("button", { name: "Remove 1.20" })).toBeInTheDocument();
