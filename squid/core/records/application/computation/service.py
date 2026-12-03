@@ -9,6 +9,7 @@ import anyio
 from squid.core.actors import ActingContext, application_operation
 from squid.core.records.application.computation.frontier import compute_frontier_record
 from squid.core.records.application.computation.planning import RecordPlanner
+from squid.core.records.application.computation.progress import monitor_record_rebuild, record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import compute_release_periods
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
@@ -135,7 +136,9 @@ class RecordComputationService:
         # Non-abandoning cancellation keeps the capacity token until arithmetic
         # finishes, so repeated cancelled requests cannot spawn unbounded work.
         def compute_publication() -> ComputationBatch:
-            return replace(self.compute_snapshot(snapshot), release_periods=compute_release_periods(snapshot, self))
+            batch = self.compute_snapshot(snapshot)
+            record_rebuild_checkpoint("computing release history")
+            return replace(batch, release_periods=compute_release_periods(snapshot, self))
 
         return await anyio.to_thread.run_sync(compute_publication, limiter=self._compute_limiter)
 
@@ -191,18 +194,17 @@ class RecordComputationService:
         """Calculate a batch using only detached in-memory inputs."""
         editions: tuple[Edition, ...] = ("Java", "Bedrock")
         plans = tuple(self.planner.plan(snapshot, edition) for edition in editions)
-        records = tuple(
-            record
-            for plan in plans
-            for version_id, category in plan.categories_to_rank
-            for record in self._resolve_category(plan.snapshot, version_id, category)
-        )
+        records: list[ComputedRecordResult] = []
+        for plan in plans:
+            for version_id, category in plan.categories_to_rank:
+                records.extend(self._resolve_category(plan.snapshot, version_id, category))
+                record_rebuild_checkpoint("ranking categories")
         return ComputationBatch(
             rules_revision_id=snapshot.rules_revision_id,
             kind=snapshot.kind,
             input_generation=snapshot.input_generation,
             affected_categories=frozenset(category for plan in plans for category in plan.affected_categories),
-            records=records,
+            records=tuple(records),
             expected_changes=frozenset(category for plan in plans for category in plan.expected_changes or ())
             if snapshot.expected_builds is not None
             else None,
@@ -314,11 +316,17 @@ class RecordComputationService:
                     break
                 with worker_execution("record-maintenance", next(iter(lease.claim_tokens), None)):
                     try:
-                        batch = await self._compute(await self._capture(lease.kind, lease))
-                        async with self._uow_factory() as uow:
-                            summary += await uow.records.publish(batch)
-                            await uow.records.complete_recompute(lease)
-                            await uow.commit()
+                        async with monitor_record_rebuild(lease.kind):
+                            snapshot = await self._capture(lease.kind, lease)
+                            record_rebuild_checkpoint("planning categories")
+                            batch = await self._compute(snapshot)
+                            record_rebuild_checkpoint("preparing publication")
+                            async with self._uow_factory() as uow:
+                                published = await uow.records.publish(batch)
+                                record_rebuild_checkpoint("committing publication")
+                                await uow.records.complete_recompute(lease)
+                                await uow.commit()
+                        summary += published
                     except Exception as error:
                         async with self._uow_factory() as uow:
                             await uow.records.fail_recompute(lease, str(error))

@@ -52,6 +52,7 @@ from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
+from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.history import DoorHolderPeriod
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import holder_metrics
@@ -495,6 +496,7 @@ class PostgresRecordRepository:
         next_sets: dict[ScopedCategory, frozenset[int]] = {}
         newer_categories: set[ScopedCategory] = set()
         for record_id in sorted(record_ids):
+            record_rebuild_checkpoint("publishing records")
             record = records[record_id]
             category = (record.version_id, record.category_key)
             if record.input_generation is not None and record.input_generation > batch.input_generation:
@@ -671,6 +673,7 @@ class PostgresRecordRepository:
                 row.build_ids = sorted(build_ids)
             else:
                 await session.delete(row)
+        record_rebuild_checkpoint("saving publication history")
         session.add_all(drift)
         session.add_all(ledger)
         await session.flush()
@@ -707,6 +710,7 @@ class PostgresRecordRepository:
         # The publisher holds the kind lock. Read the surviving results after generation
         # checks and retirements, including records outside this batch's version.
         for chunk in batched(sorted(updated), _CATEGORY_FILTER_LIMIT, strict=False):
+            record_rebuild_checkpoint("publishing categories")
             previous = await session.execute(
                 delete(PublishedCategory)
                 .where(PublishedCategory.category_key.in_(chunk))
@@ -1926,6 +1930,7 @@ class PostgresRecordRepository:
             by_scope[computed.version_id].append(index)
         definitions: list[RecordDefinition | None] = [None] * len(batch.records)
         for version_id, indexes in by_scope.items():
+            record_rebuild_checkpoint("writing record definitions")
             written = await self._write_definitions(
                 session,
                 rules_revision_id=batch.rules_revision_id,

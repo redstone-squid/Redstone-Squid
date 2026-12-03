@@ -9,6 +9,7 @@ from typing import Protocol
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.computation.planning import RecordPlanner
+from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import evaluate_door_record
@@ -96,12 +97,14 @@ def compute_release_periods(snapshot: RecordSnapshot, calculator: CategoryCalcul
             categories = calculator.planner.scope_categories(scoped, version, edition).categories
             sources = {s.candidate.build_id: s for s in scoped.sources if version in s.version_ids}
             for key, category in categories.items():
+                record_rebuild_checkpoint("computing release history")
                 entrants = _Entrants.from_category(category, sources, scoped, version)
                 for criterion in record_criteria(snapshot.kind):
                     if criterion is RecordCriterion.FRONTIER and not category.dimensions:
                         continue
                     entrants.accumulate(criterion, releases, titles[key, criterion])
         for (key, criterion), outcomes in sorted(titles.items()):
+            record_rebuild_checkpoint("assembling release history")
             for coverage in outcomes.values():
                 periods.extend(coverage.periods(edition, key, criterion))
     return tuple(periods)

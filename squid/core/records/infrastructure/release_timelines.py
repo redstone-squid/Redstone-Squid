@@ -11,6 +11,7 @@ from sqlalchemy import DateTime, Integer, cast, delete, exists, func, insert, li
 from sqlalchemy.dialects.postgresql import MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelinePeriod, TimelineTitle
@@ -30,6 +31,7 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
     changed: list[tuple[TimelineTitle, list[tuple[ReleasePeriod, bytes]]]] = []
     replaced_ids: list[int] = []
     for key, entries in grouped.items():
+        record_rebuild_checkpoint("preparing release timelines")
         # Include the boundaries and the outcome. Sort the hashes so calculator
         # iteration order never forces a rewrite of an otherwise identical title.
         rows = [
@@ -80,6 +82,7 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
     payloads = {digest: period.outcome for _, entries in changed for period, digest in entries}
     outcome_ids: dict[bytes, int] = {}
     for chunk in batched(payloads, 1000, strict=False):
+        record_rebuild_checkpoint("publishing release outcomes")
         rows = await session.execute(
             select(TimelineOutcome.digest, TimelineOutcome.id).where(TimelineOutcome.digest.in_(chunk))
         )
@@ -104,6 +107,7 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
                 current.append(values)
             else:
                 history.append({**values, "held_during": Range(period.held_from, period.held_until)})
+    record_rebuild_checkpoint("writing release timeline periods")
     if current:
         await session.execute(insert(TimelineCurrent), current)
     if history:

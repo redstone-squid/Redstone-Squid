@@ -87,6 +87,11 @@ The bundled collector logs received telemetry. Configure a trace exporter
 in [the collector configuration](../deploy/otel-collector.yaml) for persistent
 storage and search.
 
+Worker readiness checks dependencies and the critical scheduler loops. Record
+refresh health uses the pending queue age, retry count, and active rebuild
+progress age. A claimed rebuild retries if it goes 15 minutes without a
+checkpoint or runs for four hours.
+
 On 10% of catalogue page loads that have a sampled server trace, the browser
 reports time to first byte, time to DOM completion, and the category of its
 first uncaught JavaScript error or unhandled promise rejection, if one occurs.

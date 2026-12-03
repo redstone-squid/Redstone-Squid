@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from whenever import Instant
 
+from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.region_computation import ComputedDoorRegions
 from squid.core.records.application.doors.region_publications import (
@@ -99,6 +100,7 @@ class PostgresDoorRecordRegions:
         attempts: list[DoorRegionAttemptRow] = []
         proofs: dict[tuple[int, int], _Proof] = {}
         for key, item in by_key.items():
+            record_rebuild_checkpoint("publishing door regions")
             # Discovery shares these objects when different restrictions select identical entrants.
             identity = (id(item.sources), id(item.result))
             if identity not in proofs:

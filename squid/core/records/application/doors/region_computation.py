@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 
+from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import DoorRegionResult, analyze_door_regions
@@ -74,6 +75,7 @@ def compute_door_regions(
         # Reuse the proof and immutable evidence within this edition/version snapshot.
         analyzed: dict[tuple[int, ...], tuple[DoorRegionResult, tuple[RangeSource, ...]]] = {}
         for key in sorted(queries):
+            record_rebuild_checkpoint("computing door regions")
             query = queries[key]
             entrants = query.matching_sources(groups.get((query.orientation, query.type_ids), ()), version_id)
             if not entrants:

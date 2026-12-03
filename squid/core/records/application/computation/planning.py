@@ -8,6 +8,7 @@ from squid.core.catalogue.domain import TitleTag
 from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.computation.affected import ScopeCategories, Threshold
+from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.models import (
@@ -60,6 +61,7 @@ class RecordPlanner:
         expected: set[ScopedCategory] = set()
         ranked: list[tuple[int | None, CategoryCandidates]] = []
         for version_id in snapshot.version_ids:
+            record_rebuild_checkpoint("planning categories")
             scope = self.scope_categories(snapshot, version_id, edition)
             targets = {key for version, key in snapshot.targets if version == version_id}
             if snapshot.full:
