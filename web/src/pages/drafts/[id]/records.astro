@@ -1,0 +1,21 @@
+---
+import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+import { submissionDraftRecordPreview } from "@/generated/sdk.gen";
+import { load } from "@/server/api";
+import { requireSession } from "@/server/session";
+
+// The draft editor swaps this region in after each save, reading the generated title from it.
+export const partial = true;
+
+const preview = await load(
+  submissionDraftRecordPreview({
+    client: Astro.locals.api,
+    headers: { Cookie: requireSession(Astro) },
+    path: { draft_id: Astro.params.id ?? "" },
+  }),
+);
+---
+
+<div data-swap="records" data-title={preview.catalogue_name?.inline}>
+  <SubmissionRecords {preview} />
+</div>

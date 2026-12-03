@@ -58,6 +58,36 @@ export async function swapPage(url: URL, mode: HistoryMode | "none"): Promise<vo
   }
 }
 
+/**
+ * Replace the region marked `data-swap="name"` with the same region of `url`, usually a
+ * partial page, without touching history. Returns the new region, or null when the request
+ * fails or lacks the region, which leaves the current one in place. Abort with `signal` when
+ * a newer refresh supersedes this one.
+ */
+export async function swapRegion(
+  url: string,
+  name: string,
+  signal?: AbortSignal,
+): Promise<HTMLElement | null> {
+  const region = document.querySelector<HTMLElement>(`[data-swap="${name}"]`);
+  if (!region) return null;
+  region.setAttribute("aria-busy", "true");
+  try {
+    const response = await fetch(url, { signal });
+    if (!response.ok) return null;
+    const next = new DOMParser().parseFromString(await response.text(), "text/html");
+    const replacement = next.querySelector<HTMLElement>(`[data-swap="${name}"]`);
+    if (replacement === null || signal?.aborted) return null;
+    region.replaceWith(document.adoptNode(replacement));
+    return replacement;
+  } catch (error) {
+    if (!signal?.aborted) console.warn(`Keeping the ${name} region:`, error);
+    return null;
+  } finally {
+    region.removeAttribute("aria-busy");
+  }
+}
+
 // Islands render on the server too, where there is no history to follow.
 if (!import.meta.env.SSR)
   addEventListener("popstate", () => {

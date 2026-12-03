@@ -19,9 +19,8 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.submissionPageTitle("en"));
   await page.getByRole("button", { name: "Door", exact: true }).click();
   await expect(page).toHaveURL(/\/drafts\/[\w-]+$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    m.draftUntitled({ category: "Door" }, "en"),
-  );
+  // A new draft is named after its category until its answers say more.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Door");
   await hydrated(page);
   const saved = page.waitForResponse((response) => response.url().endsWith("/changes"));
   await page.getByRole("textbox", { name: /Build name/ }).fill("Copper Bolt");
@@ -37,6 +36,22 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
       .getByRole("list", { name: m.draftsContinue("en") })
       .getByRole("link", { name: "Copper Bolt" }),
   ).toBeVisible();
+});
+
+test("names the draft from its saved answers until it is given a name", async ({ page }) => {
+  await page.goto("/drafts");
+  await page.getByRole("button", { name: "Door", exact: true }).click();
+  await hydrated(page);
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Door");
+
+  await page.getByRole("textbox", { name: /Clear opening width/ }).fill("3");
+  await page.getByRole("textbox", { name: /Clear opening height/ }).fill("3");
+  await page.getByRole("textbox", { name: /Clear opening height/ }).blur();
+  await expect(heading).toHaveText("3x3 Door");
+
+  await page.getByRole("textbox", { name: /Build name/ }).fill("Copper Bolt");
+  await expect(heading).toHaveText("Copper Bolt");
 });
 
 test("lists what is missing instead of submitting an unfinished draft", async ({ page }) => {

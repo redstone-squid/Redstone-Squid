@@ -5,7 +5,7 @@
 
 <script lang="ts">
   import { isEqual, uniqBy } from "es-toolkit";
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
@@ -38,6 +38,7 @@
   import ErrorSummary from "@/ui/forms/ErrorSummary.svelte";
   import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import { swapRegion } from "@/ui/lib/page-swap";
   import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
@@ -62,7 +63,8 @@
    * order, with autosave. A panel beside the form (after it on narrow screens) counts required
    * answers, links to what still blocks submitting, and holds the submit button. An edit draft
    * (`edit` set) shows its changes to the build instead of files and records. `records` is the
-   * server-rendered record preview of the saved revision as the page loaded it.
+   * server-rendered record preview, a `data-swap="records"` region that is fetched again from
+   * `recordsUrl` after each save, along with the title generated from the saved answers.
    *
    * Submitting saves pending edits first and checks the server's count of missing answers,
    * then starts finalization and follows its result: to the submission or the build, or back
@@ -77,8 +79,22 @@
     edit?: EditTarget;
     files?: { schematics: DraftSchematicResponse[]; media: DraftMediaListResponse };
     records?: Snippet;
+    recordsUrl?: string;
+    /** The catalogue title the saved answers generate, as the page loaded it. */
+    generatedTitle?: string;
   };
-  let { baseUrl, draft, manifest, options, categoryLabel, edit, files, records }: Props = $props();
+  let {
+    baseUrl,
+    draft,
+    manifest,
+    options,
+    categoryLabel,
+    edit,
+    files,
+    records,
+    recordsUrl,
+    generatedTitle,
+  }: Props = $props();
 
   const form = new DraftForm(manifest, draft, options, draft.source_answers);
   const api = new BrowserApi(baseUrl);
@@ -318,13 +334,36 @@
     location.assign(localizePath("/drafts"));
   }
 
-  const title = $derived.by(() => {
-    if (edit) return m.draftEditingTitle({ build: edit.name });
-    const name = values.display_name;
-    return typeof name === "string" && name.trim() !== ""
-      ? name
-      : m.draftUntitled({ category: categoryLabel });
+  // The record preview, and with it the generated title, follows each saved revision.
+  const present = (text: string | undefined) => (text?.trim() === "" ? undefined : text?.trim());
+  let generated = $state(untrack(() => present(generatedTitle)));
+  let previewRevision = untrack(() => draft.revision);
+  let previewRequest: AbortController | undefined;
+  $effect(() => {
+    const url = recordsUrl;
+    if (url === undefined || snapshot.status !== "saved" || sync.revision === previewRevision)
+      return;
+    previewRevision = sync.revision;
+    previewRequest?.abort();
+    const request = new AbortController();
+    previewRequest = request;
+    void swapRegion(url, "records", request.signal).then((region) => {
+      if (region !== null) generated = present(region.dataset.title);
+    });
   });
+
+  const name = $derived(
+    typeof values.display_name === "string" ? present(values.display_name) : undefined,
+  );
+  const title = $derived(
+    edit
+      ? m.draftEditingTitle({ build: edit.name })
+      : (name ?? generated ?? m.draftUntitled({ category: categoryLabel })),
+  );
+  // A chosen name is shown next to the generated title, which then takes the eyebrow.
+  const eyebrow = $derived(
+    !edit && name !== undefined && generated !== undefined ? generated : categoryLabel,
+  );
   const expiresSoon = Date.parse(draft.expires_at) - Date.now() < 24 * 60 * 60 * 1000;
   const changes = $derived(edit ? form.changes(draft.source_answers ?? {}, values) : []);
   const primaryLabel = edit
@@ -346,7 +385,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader {title} eyebrow={categoryLabel}>
+  <PageHeader {title} {eyebrow}>
     {#snippet meta()}
       <Layout pattern="cluster">
         {#if draft.origin !== "web"}<Badge>{submissionOriginLabel(draft.origin)}</Badge>{/if}

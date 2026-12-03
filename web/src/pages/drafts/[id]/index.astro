@@ -87,7 +87,7 @@ const edit = build
 const name = typeof draft.answers.display_name === "string" ? draft.answers.display_name : "";
 const title = edit
   ? m.draftEditingTitle({ build: edit.name })
-  : name || m.draftUntitled({ category: categoryLabel });
+  : name || records?.catalogue_name?.inline || m.draftUntitled({ category: categoryLabel });
 const statusUrl = `${Astro.locals.config.apiBaseUrl}/v1/submissions/drafts/${encodeURIComponent(draft.id)}/status`;
 ---
 
@@ -111,8 +111,14 @@ const statusUrl = `${Astro.locals.config.apiBaseUrl}/v1/submissions/drafts/${enc
         {categoryLabel}
         {edit}
         {files}
+        generatedTitle={records?.catalogue_name?.inline}
+        recordsUrl={localizePath(`/drafts/${encodeURIComponent(draft.id)}/records`)}
       >
-        {records && <SubmissionRecords slot="records" preview={records} />}
+        {records && (
+          <div slot="records" data-swap="records">
+            <SubmissionRecords preview={records} />
+          </div>
+        )}
       </DraftEditor>
     </>
   )}

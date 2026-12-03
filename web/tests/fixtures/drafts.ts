@@ -161,12 +161,18 @@ export async function routeDrafts(
       media: [],
       limits: { max_upload_bytes: 50_000_000, max_images: 8, max_videos: 2, max_output_bytes: 1 },
     });
-  if (rest === "/record-preview")
+  if (rest === "/record-preview") {
+    // Like the server, a door is named after its opening once both sides are known.
+    const { opening_width: width, opening_height: height } = draft.answers;
+    const title =
+      typeof width === "number" && typeof height === "number" ? `${width}x${height} Door` : "Door";
     return json({
       revision: draft.revision,
       evaluated_at: draft.updated_at,
       missing_fields: [],
       records: [],
+      catalogue_name: { formal: { first_line: title, second_line: null }, inline: title },
     } satisfies RecordPreview);
+  }
   return undefined;
 }
