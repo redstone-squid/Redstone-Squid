@@ -429,8 +429,9 @@ describe("records page", () => {
           .filter((link) => link.getAttribute("href")?.startsWith("/builds/")),
       ).toEqual([]);
     }
-    expect(within(first).getByText(m.recordSharedCount({ count: 2 }))).toBeVisible();
-    expect(within(second).getByText(m.recordsSeriesShared())).toBeVisible();
+    // The run is labelled once, at its start.
+    expect(within(first).getByText(m.recordsSeriesShared())).toBeVisible();
+    expect(within(second).queryByText(m.recordsSeriesShared())).toBeNull();
     expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
   });
 

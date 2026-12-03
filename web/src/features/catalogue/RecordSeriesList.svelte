@@ -22,8 +22,8 @@
    * card per size, smallest first, filling rows left to right. The section names what the cards
    * share, so each card only says its size, deciding value and holder.
    *
-   * A record shared by several builds gets a card per holder, up to `HOLDER_LIMIT` and then one
-   * counting the rest, in a run outlined as one group that wraps with the grid. Every card links
+   * A record shared by several builds gets a full card per holder, up to `HOLDER_LIMIT` and then
+   * one counting the rest, in an outlined run labelled "Shared" that wraps with the grid. Every card links
    * to its record, which leads on to the build. Frontier series list their points instead, a row
    * per size.
    */
@@ -67,14 +67,16 @@
           kind={group.build_kind}
         />
       {:else}
-        <!-- Two columns on a phone, so a long series isn't a column of large cards. -->
-        <Layout as="ul" pattern="grid" min="tile-pair">
+        <!-- Two columns on a phone, so a long series isn't a column of large cards. The taller
+             row gap leaves room for a shared run's label. -->
+        <Layout as="ul" pattern="grid" min="tile-pair" rowGap="lg">
           {#each group.records as record (record.record_id)}
             {@const value = recordMeasurements(record)[0]?.value}
             {#each slots(record) as slot (slot.key)}
               <Card
                 as="li"
                 run={slot.run}
+                runLabel={m.recordsSeriesShared()}
                 title={seriesSizeLabel(record)}
                 href={recordHref({ ...record, edition: group.edition })}
                 padding="sm"
@@ -90,12 +92,6 @@
                 {/snippet}
                 {#if slot.more !== undefined}
                   <Text size="sm" tone="muted">{m.recordMoreHolders({ count: slot.more })}</Text>
-                {:else if slot.run === "middle" || slot.run === "last"}
-                  <!-- The run's first card already says the value, the count and since when. -->
-                  <Text size="sm" tone="muted">{m.recordsSeriesShared()}</Text>
-                  {#if slot.holder !== undefined}
-                    <RecordHolder holders={[holderBuild(slot.holder)]} linked={false} />
-                  {/if}
                 {:else}
                   {#if value !== undefined}
                     <Text weight="semibold" numeric
@@ -108,11 +104,6 @@
                     <RecordHolder holders={[holderBuild(slot.holder)]} linked={false} />
                   {:else}
                     <Text size="sm" tone="muted">{m.recordNoneYet()}</Text>
-                  {/if}
-                  {#if slot.run === "first"}
-                    <Text size="xs" tone="muted"
-                      >{m.recordSharedCount({ count: record.holders.length })}</Text
-                    >
                   {/if}
                   {#if record.holder_since !== null}
                     <Text size="xs" tone="muted"

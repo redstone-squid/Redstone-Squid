@@ -11,7 +11,7 @@
 
   /**
    * A record as a card linking to its page: the numbers that decide it, and its holder in the
-   * footer. The title already names the build kind, and a concrete release is shown for release-specific records. Shared records and ties are called out.
+   * footer. The title already names the build kind, and a concrete release is shown for release-specific records. Ties are called out.
    */
   type Props = {
     record: PublicRecordSummary;
@@ -22,9 +22,6 @@
   const tied = $derived(record.tied_build_ids?.length ?? 0);
   const facts = $derived([
     ...(record.refresh_pending === true ? [m.recordRefreshPending()] : []),
-    ...(record.criterion !== "frontier" && record.holders.length > 1
-      ? [m.recordSharedCount({ count: record.holders.length })]
-      : []),
     ...(tied > 0 ? [m.recordTiedCount({ count: tied })] : []),
     ...(record.release == null ? [] : [record.release]),
   ]);

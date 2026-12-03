@@ -953,21 +953,6 @@ export function recordComputed(
   }
 }
 
-/** Shared by { $count } builds */
-export function recordSharedCount(
-  args: { count: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "Shared by " + formatValue(locale, args.count) + " builds";
-    case "zh-CN":
-      return "由 " + formatValue(locale, args.count) + " 个作品共同保持";
-    case "en-XA":
-      return "[" + "Šĥåŕéđ ƀý " + formatValue(locale, args.count) + " ƀûîļđš" + "·······]";
-  }
-}
-
 /** { $count } tied */
 export function recordTiedCount(
   args: { count: string | number },

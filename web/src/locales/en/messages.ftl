@@ -80,7 +80,6 @@ records-edition = Edition
 records-edition-java = Java
 records-edition-bedrock = Bedrock
 record-computed = Computed { DATETIME($date, dateStyle: "medium") }
-record-shared-count = Shared by { $count } builds
 record-tied-count = { $count } tied
 search-title = Search the catalogue
 search-suggestions = Suggestions

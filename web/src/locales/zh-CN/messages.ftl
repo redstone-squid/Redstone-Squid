@@ -70,7 +70,6 @@ records-edition = 游戏版本
 records-edition-java = Java版
 records-edition-bedrock = 基岩版
 record-computed = 计算于 { DATETIME($date, dateStyle: "medium") }
-record-shared-count = 由 { $count } 个作品共同保持
 record-tied-count = { $count } 个并列
 search-title = 搜索目录
 search-suggestions = 建议
