@@ -72,16 +72,17 @@ export function doorSizeQuery(size: DoorSize) {
   };
 }
 
-/** An opening of any depth, with how many listed categories it keeps. */
-export type DoorOpening = { width: number; height: number; categories: number };
+/** An opening of any depth, with how many builds hold its listed records. */
+export type DoorOpening = { width: number; height: number; builds: number };
 
 /** The openings in `counts` of any depth, each width by height once, in the API's order. */
 export function doorOpenings(counts: DoorSizeCount[]): DoorOpening[] {
   const openings = new Map<string, DoorOpening>();
-  for (const { width, height, categories } of counts) {
+  for (const { width, height, builds } of counts) {
     const key = `${String(width)}x${String(height)}`;
-    const opening = openings.get(key) ?? { width, height, categories: 0 };
-    opening.categories += categories;
+    const opening = openings.get(key) ?? { width, height, builds: 0 };
+    // A build has one opening, so its depths never count it twice.
+    opening.builds += builds;
     openings.set(key, opening);
   }
   return openings.values().toArray();
@@ -92,7 +93,7 @@ export function doorOpenings(counts: DoorSizeCount[]): DoorOpening[] {
  * cover most visits while the rest stay one panel away.
  */
 export function commonDoorSizes(openings: DoorOpening[], limit = 6): DoorSize[] {
-  const common = new Set(openings.toSorted((a, b) => b.categories - a.categories).slice(0, limit));
+  const common = new Set(openings.toSorted((a, b) => b.builds - a.builds).slice(0, limit));
   return openings
     .filter((opening) => common.has(opening))
     .map(({ width, height }) => ({

@@ -2486,24 +2486,21 @@ export function recordsCategory(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $count -> [one] { NUMBER($count) } category *[other] { NUMBER($count) } categories } */
-export function recordsCategoryCount(
-  args: { count: number },
-  locale: Locale = getLocale(),
-): string {
+/** { $count -> [one] { NUMBER($count) } build *[other] { NUMBER($count) } builds } */
+export function recordsBuildCount(args: { count: number }, locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return select(
         locale,
         args.count,
         {
-          one: formatNumber(locale, args.count) + " category",
-          other: formatNumber(locale, args.count) + " categories",
+          one: formatNumber(locale, args.count) + " build",
+          other: formatNumber(locale, args.count) + " builds",
         },
         "other",
       );
     case "zh-CN":
-      return "共 " + formatNumber(locale, args.count) + " 个类别";
+      return formatNumber(locale, args.count) + " 个作品";
     case "en-XA":
       return (
         "[" +
@@ -2511,12 +2508,12 @@ export function recordsCategoryCount(
           locale,
           args.count,
           {
-            one: formatNumber(locale, args.count) + " çåţéĝöŕý",
-            other: formatNumber(locale, args.count) + " çåţéĝöŕîéš",
+            one: formatNumber(locale, args.count) + " ƀûîļđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš",
           },
           "other",
         ) +
-        "·····]"
+        "···]"
       );
   }
 }
@@ -2773,7 +2770,7 @@ export function doorSizeGesture(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $width }×{ $height }: { $count -> [one] { NUMBER($count) } category *[other] { NUMBER($count) } categories } */
+/** { $width }×{ $height }: { $count -> [one] { NUMBER($count) } build *[other] { NUMBER($count) } builds } */
 export function doorSizeCell(
   args: { count: number; height: string | number; width: string | number },
   locale: Locale = getLocale(),
@@ -2789,8 +2786,8 @@ export function doorSizeCell(
           locale,
           args.count,
           {
-            one: formatNumber(locale, args.count) + " category",
-            other: formatNumber(locale, args.count) + " categories",
+            one: formatNumber(locale, args.count) + " build",
+            other: formatNumber(locale, args.count) + " builds",
           },
           "other",
         )
@@ -2802,7 +2799,7 @@ export function doorSizeCell(
         formatValue(locale, args.height) +
         "：" +
         formatNumber(locale, args.count) +
-        " 个类别"
+        " 个作品"
       );
     case "en-XA":
       return (
@@ -2815,17 +2812,17 @@ export function doorSizeCell(
           locale,
           args.count,
           {
-            one: formatNumber(locale, args.count) + " çåţéĝöŕý",
-            other: formatNumber(locale, args.count) + " çåţéĝöŕîéš",
+            one: formatNumber(locale, args.count) + " ƀûîļđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš",
           },
           "other",
         ) +
-        "······]"
+        "····]"
       );
   }
 }
 
-/** { $size }: { $count -> [one] { NUMBER($count) } category *[other] { NUMBER($count) } categories } */
+/** { $size }: { $count -> [one] { NUMBER($count) } build *[other] { NUMBER($count) } builds } */
 export function doorSizeSelection(
   args: { count: number; size: string | number },
   locale: Locale = getLocale(),
@@ -2839,14 +2836,14 @@ export function doorSizeSelection(
           locale,
           args.count,
           {
-            one: formatNumber(locale, args.count) + " category",
-            other: formatNumber(locale, args.count) + " categories",
+            one: formatNumber(locale, args.count) + " build",
+            other: formatNumber(locale, args.count) + " builds",
           },
           "other",
         )
       );
     case "zh-CN":
-      return formatValue(locale, args.size) + "：" + formatNumber(locale, args.count) + " 个类别";
+      return formatValue(locale, args.size) + "：" + formatNumber(locale, args.count) + " 个作品";
     case "en-XA":
       return (
         "[" +
@@ -2856,12 +2853,12 @@ export function doorSizeSelection(
           locale,
           args.count,
           {
-            one: formatNumber(locale, args.count) + " çåţéĝöŕý",
-            other: formatNumber(locale, args.count) + " çåţéĝöŕîéš",
+            one: formatNumber(locale, args.count) + " ƀûîļđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš",
           },
           "other",
         ) +
-        "······]"
+        "····]"
       );
   }
 }
@@ -3177,34 +3174,64 @@ export function recordsCriterionCurrent(
   }
 }
 
-/** { $count -> [one] { NUMBER($count) } series *[other] { NUMBER($count) } series } */
-export function recordsSeriesCount(args: { count: number }, locale: Locale = getLocale()): string {
+/** { $records -> [one] { NUMBER($records) } record *[other] { NUMBER($records) } records } held by { $builds -> [one] { NUMBER($builds) } build *[other] { NUMBER($builds) } builds } */
+export function recordsMatching(
+  args: { builds: number; records: number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: formatNumber(locale, args.count) + " series",
-          other: formatNumber(locale, args.count) + " series",
-        },
-        "other",
+      return (
+        select(
+          locale,
+          args.records,
+          {
+            one: formatNumber(locale, args.records) + " record",
+            other: formatNumber(locale, args.records) + " records",
+          },
+          "other",
+        ) +
+        " held by " +
+        select(
+          locale,
+          args.builds,
+          {
+            one: formatNumber(locale, args.builds) + " build",
+            other: formatNumber(locale, args.builds) + " builds",
+          },
+          "other",
+        )
       );
     case "zh-CN":
-      return "共 " + formatNumber(locale, args.count) + " 个系列";
+      return (
+        formatNumber(locale, args.records) +
+        " 项纪录，由 " +
+        formatNumber(locale, args.builds) +
+        " 个作品保持"
+      );
     case "en-XA":
       return (
         "[" +
         select(
           locale,
-          args.count,
+          args.records,
           {
-            one: formatNumber(locale, args.count) + " šéŕîéš",
-            other: formatNumber(locale, args.count) + " šéŕîéš",
+            one: formatNumber(locale, args.records) + " ŕéçöŕđ",
+            other: formatNumber(locale, args.records) + " ŕéçöŕđš",
           },
           "other",
         ) +
-        "···]"
+        " ĥéļđ ƀý " +
+        select(
+          locale,
+          args.builds,
+          {
+            one: formatNumber(locale, args.builds) + " ƀûîļđ",
+            other: formatNumber(locale, args.builds) + " ƀûîļđš",
+          },
+          "other",
+        ) +
+        "··········]"
       );
   }
 }

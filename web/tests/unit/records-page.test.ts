@@ -121,15 +121,15 @@ describe("records page", () => {
 
   it("counts each opening once whatever its depth, and picks the most common", () => {
     const openings = doorOpenings([
-      { width: 2, height: 2, depth: 1, categories: 5 },
-      { width: 3, height: 3, depth: 1, categories: 9 },
-      { width: 3, height: 3, depth: 3, categories: 2 },
-      { width: 30, height: 5, depth: 1, categories: 1 },
+      { width: 2, height: 2, depth: 1, records: 9, builds: 5 },
+      { width: 3, height: 3, depth: 1, records: 14, builds: 9 },
+      { width: 3, height: 3, depth: 3, records: 2, builds: 2 },
+      { width: 30, height: 5, depth: 1, records: 1, builds: 1 },
     ]);
     expect(openings).toEqual([
-      { width: 2, height: 2, categories: 5 },
-      { width: 3, height: 3, categories: 11 },
-      { width: 30, height: 5, categories: 1 },
+      { width: 2, height: 2, builds: 5 },
+      { width: 3, height: 3, builds: 11 },
+      { width: 30, height: 5, builds: 1 },
     ]);
     expect(commonDoorSizes(openings, 2).map(doorSizeLabel)).toEqual(["2×2", "3×3"]);
   });
@@ -223,18 +223,20 @@ describe("records page", () => {
     next: null,
     prev: null,
     choices: {
-      kinds: { door: 2 },
+      matching: { records: 3, builds: 2 },
+      kinds: { door: { records: 3, builds: 2 } },
       criteria: {},
       door_sizes: [
-        { width: 3, height: 3, depth: 1, categories: 2 },
-        { width: 30, height: 5, depth: 1, categories: 1 },
+        { width: 3, height: 3, depth: 1, records: 2, builds: 1 },
+        { width: 30, height: 5, depth: 1, records: 1, builds: 1 },
       ],
-      door_orientations: { Door: 2 },
+      door_orientations: { Door: { records: 3, builds: 2 } },
       tags: [
         {
           slug: "flush",
           name: "Flush",
-          categories: 2,
+          records: 2,
+          builds: 1,
           role: "restriction",
           restriction_type: "wiring-placement",
         },
@@ -374,7 +376,13 @@ describe("records page", () => {
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: { ...page, choices: { ...page.choices, criteria: { smallest: 3, fastest: 2 } } },
+      listing: {
+        ...page,
+        choices: {
+          ...page.choices,
+          criteria: { smallest: { records: 3, builds: 3 }, fastest: { records: 2, builds: 2 } },
+        },
+      },
       pagination: {},
     });
 
@@ -392,12 +400,12 @@ describe("records page", () => {
     ).toEqual([
       [m.recordsCriteriaAll(), "/records/java?view=grid", null],
       [
-        `${recordCriterionLabel("smallest")} ${m.recordsCategoryCount({ count: 3 })}`,
+        `${recordCriterionLabel("smallest")} ${m.recordsBuildCount({ count: 3 })}`,
         "/records/java?view=grid&criterion=smallest&criterion=fastest",
         null,
       ],
       [
-        `${recordCriterionLabel("fastest")} ${m.recordsCategoryCount({ count: 2 })}`,
+        `${recordCriterionLabel("fastest")} ${m.recordsBuildCount({ count: 2 })}`,
         "/records/java?view=grid",
         "true",
       ],
@@ -414,6 +422,7 @@ describe("records page", () => {
       listing: {
         ...listing([]),
         choices: {
+          matching: { records: 0, builds: 0 },
           kinds: {},
           criteria: {},
           door_sizes: [],
@@ -486,7 +495,10 @@ describe("records page", () => {
 
   it("offers one criterion at a time in series and switches view keeping it", () => {
     const url = new URL("https://catalogue.invalid/records/java?criterion=fastest&page=2");
-    const choices = { ...listing([]).choices, criteria: { smallest: 3, fastest: 2 } };
+    const choices = {
+      ...listing([]).choices,
+      criteria: { smallest: { records: 3, builds: 3 }, fastest: { records: 2, builds: 2 } },
+    };
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
@@ -494,7 +506,7 @@ describe("records page", () => {
       pagination: {},
     });
 
-    expect(screen.getByText(m.recordsSeriesCount({ count: 1 }))).toBeVisible();
+    expect(screen.getByText(m.recordsMatching(choices.matching))).toBeVisible();
     const toggle = screen.getByRole("button", {
       name: m.recordsCriterionCurrent({ criterion: recordCriterionLabel("fastest") }),
     });

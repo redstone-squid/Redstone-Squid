@@ -7,27 +7,43 @@ import type { RecordCategoryChoices } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
 const choices: RecordCategoryChoices = {
-  kinds: { door: 2 },
+  matching: { records: 4, builds: 3 },
+  kinds: { door: { records: 4, builds: 3 } },
   criteria: {},
   door_sizes: [
-    { width: 1, height: 1, depth: 1, categories: 3 },
-    { width: 24, height: 2, depth: 1, categories: 1 },
+    { width: 1, height: 1, depth: 1, records: 3, builds: 2 },
+    { width: 24, height: 2, depth: 1, records: 1, builds: 1 },
   ],
-  door_orientations: { Door: 3 },
+  door_orientations: { Door: { records: 4, builds: 3 } },
   tags: [
-    { slug: "regular", name: "Regular", categories: 3, role: "pattern", restriction_type: null },
-    { slug: "funnel", name: "Funnel", categories: 1, role: "pattern", restriction_type: null },
+    {
+      slug: "regular",
+      name: "Regular",
+      records: 3,
+      builds: 2,
+      role: "pattern",
+      restriction_type: null,
+    },
+    {
+      slug: "funnel",
+      name: "Funnel",
+      records: 1,
+      builds: 1,
+      role: "pattern",
+      restriction_type: null,
+    },
     {
       slug: "flush",
       name: "Flush",
-      categories: 2,
+      records: 2,
+      builds: 1,
       role: "restriction",
       restriction_type: "wiring-placement",
     },
   ],
   creators: [
-    { id: 1, name: "Alice", categories: 2 },
-    { id: 2, name: "Bob", categories: 1 },
+    { id: 1, name: "Alice", records: 2, builds: 2 },
+    { id: 2, name: "Bob", records: 1, builds: 1 },
   ],
 };
 

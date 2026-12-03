@@ -574,6 +574,14 @@ export type ChallengePreviewResponse = {
 export type ChannelType = 'text' | 'announcement' | 'forum' | 'media' | 'voice' | 'stage' | 'thread' | 'category' | 'other';
 
 /**
+ * ChoiceCount
+ */
+export type ChoiceCount = {
+    records: number;
+    builds: number;
+};
+
+/**
  * ChoiceOptionResponse
  */
 export type ChoiceOptionResponse = {
@@ -756,7 +764,8 @@ export type CreatorCollaborator = {
 export type CreatorCount = {
     id: number;
     name: string;
-    categories: number;
+    records: number;
+    builds: number;
 };
 
 /**
@@ -1246,7 +1255,8 @@ export type DoorSizeCount = {
     width: number;
     height: number;
     depth: number;
-    categories: number;
+    records: number;
+    builds: number;
 };
 
 /**
@@ -3376,15 +3386,16 @@ export type RecomputeTarget = 'kind' | 'backstop' | 'build' | 'record';
  * RecordCategoryChoices
  */
 export type RecordCategoryChoices = {
+    matching: ChoiceCount;
     kinds: {
-        [key: string]: number;
+        [key: string]: ChoiceCount;
     };
     criteria: {
-        [key: string]: number;
+        [key: string]: ChoiceCount;
     };
     door_sizes: Array<DoorSizeCount>;
     door_orientations: {
-        [key: string]: number;
+        [key: string]: ChoiceCount;
     };
     tags: Array<TagCount>;
     creators: Array<CreatorCount>;
@@ -4721,7 +4732,8 @@ export type TagAuthority = 'official' | 'user';
 export type TagCount = {
     slug: string;
     name: string;
-    categories: number;
+    records: number;
+    builds: number;
     role: TagSemanticKind;
     restriction_type: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
 };

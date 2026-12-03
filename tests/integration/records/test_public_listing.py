@@ -17,6 +17,7 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
+    ChoiceCount,
     CreatorCount,
     DoorOpeningSize,
     DoorSizeCount,
@@ -147,9 +148,11 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert isinstance(sized[0], GroupedRecordResult)
         assert sized[0].door_opening == DoorOpeningSize(3, 3, 1)
         choices = await records.record_category_choices(filters=three)
-        assert choices.kinds == {BuildKind.DOOR: 2}
-        assert choices.door_sizes == (DoorSizeCount(2, 2, 1, 1), DoorSizeCount(3, 3, 1, 1))
-        assert choices.criteria[RecordCriterion.SMALLEST] == 1
+        # Each opening's category has six records, held by one build.
+        assert choices.kinds == {BuildKind.DOOR: ChoiceCount(12, 2)}
+        assert choices.matching == ChoiceCount(6, 1)
+        assert choices.door_sizes == (DoorSizeCount(2, 2, 1, 6, 1), DoorSizeCount(3, 3, 1, 6, 1))
+        assert choices.criteria[RecordCriterion.SMALLEST] == ChoiceCount(1, 1)
         # The criterion filter narrows what is listed but not the criteria on offer.
         only_first = await records.record_category_choices(filters=replace(three, criteria=(RecordCriterion.FIRST,)))
         assert only_first.criteria == choices.criteria
@@ -163,11 +166,11 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         (tagged_category,) = (await records.list_record_categories(filters=tagged, page_size=1)).items
         assert [record.record_id for record in tagged_category] == [two.record_id]
         tagged_choices = await records.record_category_choices(filters=tagged)
-        assert tagged_choices.door_sizes == (DoorSizeCount(2, 2, 1, 1),)
+        assert tagged_choices.door_sizes == (DoorSizeCount(2, 2, 1, 1, 1),)
         # Tag counts keep the tag filter, since adding a tag narrows what is already listed.
-        assert tagged_choices.tags == (TagCount(pattern.slug, "Woven", 1, TagSemanticKind.PATTERN, None),)
+        assert tagged_choices.tags == (TagCount(pattern.slug, "Woven", 1, 1, TagSemanticKind.PATTERN, None),)
         everywhere = (await records.record_category_choices(filters=all_time)).tags
-        assert TagCount(pattern.slug, "Woven", 1, TagSemanticKind.PATTERN, None) in everywhere
+        assert TagCount(pattern.slug, "Woven", 6, 1, TagSemanticKind.PATTERN, None) in everywhere
 
         (period,) = await records.get_record_history(two.record_id)
         assert period.build_ids == (small_id,)
@@ -388,20 +391,21 @@ async def test_pattern_restriction_showcase_and_creator_filters(
 
     async with factory() as uow:
         choices = await uow.records.record_category_choices(filters=replace(smallest, door_orientations=("Trapdoor",)))
-        assert choices.door_orientations == {"Door": 3, "Trapdoor": 1}
-        assert choices.creators == (CreatorCount(bob.id, "Bob", 1),)
+        # The funnel door holds two of the three door records.
+        assert choices.door_orientations == {"Door": ChoiceCount(3, 2), "Trapdoor": ChoiceCount(1, 1)}
+        assert choices.creators == (CreatorCount(bob.id, "Bob", 1, 1),)
         bobs = await uow.records.record_category_choices(filters=replace(smallest, creator_name_ids=(bob.id,)))
-        assert bobs.creators == (CreatorCount(bob.id, "Bob", 3), CreatorCount(alice.id, "Alice", 1))
+        assert bobs.creators == (CreatorCount(bob.id, "Bob", 3, 2), CreatorCount(alice.id, "Alice", 1, 1))
         assert silent.slug not in {tag.slug for tag in choices.tags}
         everything = {tag.slug: tag for tag in (await uow.records.record_category_choices(filters=smallest)).tags}
-        assert everything[silent.slug] == TagCount(silent.slug, "Silent", 1, TagSemanticKind.SHOWCASE, None)
+        assert everything[silent.slug] == TagCount(silent.slug, "Silent", 1, 1, TagSemanticKind.SHOWCASE, None)
         assert everything[no_slime.slug] == TagCount(
-            no_slime.slug, "Slimeless", 1, TagSemanticKind.RESTRICTION, "component"
+            no_slime.slug, "Slimeless", 1, 1, TagSemanticKind.RESTRICTION, "component"
         )
         # Pattern counts ignore the any-pattern filter, so the other patterns stay on offer.
         one = await uow.records.record_category_choices(filters=replace(smallest, any_pattern_slugs=(full.slug,)))
-        counts = {tag.slug: tag.categories for tag in one.tags}
-        assert (counts[full.slug], counts[funnel.slug]) == (2, 2)
+        counts = {tag.slug: (tag.records, tag.builds) for tag in one.tags}
+        assert (counts[full.slug], counts[funnel.slug]) == ((2, 2), (2, 1))
         assert silent.slug in counts
         assert no_slime.slug not in counts
 

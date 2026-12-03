@@ -16,6 +16,7 @@ from sqlalchemy import (
     String,
     Subquery,
     and_,
+    any_,
     case,
     delete,
     exists,
@@ -25,13 +26,13 @@ from sqlalchemy import (
     not_,
     or_,
     select,
-    tuple_,
     union,
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, defer, selectinload
+from sqlalchemy.sql.base import ReadOnlyColumnCollection
 from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
@@ -39,7 +40,6 @@ from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATION_NAMES,
-    DoorOrientationLiteral,
     RestrictionTypeLiteral,
 )
 from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS
@@ -56,6 +56,7 @@ from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.models import (
     ALL_RECORDS,
     CategoryCandidates,
+    ChoiceCount,
     ComputationBatch,
     ComputedRecordResult,
     CreatorCount,
@@ -1247,88 +1248,72 @@ class PostgresRecordRepository:
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         session = self._session()
-        kinds = (await self._category_rows(replace(filters, build_kinds=(), door_opening=ANY_DOOR_OPENING))).subquery()
-        counts = await session.execute(select(kinds.c.build_kind, func.count()).group_by(kinds.c.build_kind))
-        any_criterion = (await self._category_rows(replace(filters, criteria=()))).subquery()
-        unnested = func.unnest(any_criterion.c.criteria).label("criterion")
-        per_criterion = await session.execute(select(unnested, func.count()).group_by(unnested))
-        criteria = {RecordCriterion(name): count for name, count in per_criterion}
-        matching = (await self._category_rows(filters)).subquery()
-        sizes = (await self._category_rows(replace(filters, door_opening=ANY_DOOR_OPENING))).subquery()
-        opening = (sizes.c.door_width, sizes.c.door_height, sizes.c.door_depth)
-        openings = await session.execute(
-            select(*opening, func.count()).where(sizes.c.door_width.is_not(None)).group_by(*opening).order_by(*opening)
+
+        async def count(
+            by: Callable[[ReadOnlyColumnCollection[str, Any]], Sequence[SQLColumnExpression[Any]]],
+            filters: RecordListFilters,
+        ) -> list[tuple[Any, ...]]:
+            """Count the records `filters` match, and their holders, per value of `by`'s columns."""
+            categories = (await self._category_rows(filters)).subquery()
+            columns = by(categories.c)
+            return [tuple(row) for row in await session.execute(_counted(categories, *columns).group_by(*columns))]
+
+        ((listed_records, listed_builds),) = await count(lambda _: (), filters)
+        kinds = await count(lambda c: (c.build_kind,), replace(filters, build_kinds=(), door_opening=ANY_DOOR_OPENING))
+        criteria = {
+            criterion: ChoiceCount(records, builds)
+            for criterion, records, builds in await count(lambda _: (Record.criterion,), replace(filters, criteria=()))
+        }
+        openings = await count(
+            lambda c: (c.door_width, c.door_height, c.door_depth), replace(filters, door_opening=ANY_DOOR_OPENING)
         )
-        tags = await self._category_tag_counts(matching, filters)
+        orientations = {
+            name: ChoiceCount(records, builds)
+            for name, records, builds in await count(
+                lambda c: (_door_orientation(c.category_key),), replace(filters, door_orientations=())
+            )
+        }
+        tags = await self._tag_counts(filters)
         if filters.any_pattern_slugs:
             # Each pattern count says what adding it to the chosen ones would include.
-            loose = replace(filters, any_pattern_slugs=())
-            patterns = await self._category_tag_counts((await self._category_rows(loose)).subquery(), loose)
-            tags = tuple(
-                sorted(
-                    [tag for tag in tags if tag.role is not TagSemanticKind.PATTERN]
-                    + [tag for tag in patterns if tag.role is TagSemanticKind.PATTERN],
-                    key=lambda tag: (-tag.categories, tag.name),
-                )
+            patterns = await self._tag_counts(replace(filters, any_pattern_slugs=()))
+            tags = sorted(
+                [tag for tag in tags if tag.role is not TagSemanticKind.PATTERN]
+                + [tag for tag in patterns if tag.role is TagSemanticKind.PATTERN],
+                key=_most_builds,
             )
         return RecordCategoryChoices(
-            kinds={kind: count for kind, count in counts},
+            matching=ChoiceCount(listed_records, listed_builds),
+            kinds={kind: ChoiceCount(records, builds) for kind, records, builds in kinds},
             criteria={criterion: criteria[criterion] for criterion in RecordCriterion if criterion in criteria},
-            door_sizes=tuple(DoorSizeCount(*row) for row in openings),
-            door_orientations=await self._door_orientation_counts(replace(filters, door_orientations=())),
-            tags=tags,
+            door_sizes=tuple(
+                sorted(
+                    (DoorSizeCount(*row) for row in openings if row[0] is not None),
+                    key=lambda size: (size.width, size.height, size.depth),
+                )
+            ),
+            door_orientations={name: orientations[name] for name in DOOR_ORIENTATION_NAMES if name in orientations},
+            tags=tuple(tags),
             creators=await self._creator_counts(replace(filters, creator_name_ids=())),
         )
 
-    async def _door_orientation_counts(self, filters: RecordListFilters) -> dict[DoorOrientationLiteral, int]:
-        """Count the door categories matching `filters` per orientation."""
-        categories = (await self._category_rows(filters)).subquery()
-        # A door's base key ends with its orientation: door:door|5x5|t[3]|Door:r[...]:p[...].
-        orientation = func.substring(categories.c.category_key, rf"\|({'|'.join(DOOR_ORIENTATION_NAMES)}):r\[").label(
-            "orientation"
-        )
-        rows = await self._session().execute(
-            select(orientation, func.count())
-            .where(categories.c.build_kind == BuildKind.DOOR, orientation.is_not(None))
-            .group_by(orientation)
-        )
-        counts = dict(rows.tuples().all())
-        return {name: counts[name] for name in DOOR_ORIENTATION_NAMES if name in counts}
-
     async def _creator_counts(self, filters: RecordListFilters) -> tuple[CreatorCount, ...]:
-        """Count the categories matching `filters` per creator name credited on a current holder."""
+        """Count the records matching `filters` per creator name credited on a current holder."""
         categories = (await self._category_rows(filters)).subquery()
-        credits = (
-            await self._filtered(
-                select(Record.category_key, Record.version_id, BuildCredit.alias_id)
-                .join(RecordResult, RecordResult.record_id == Record.id)
-                .join(RecordHolder, RecordHolder.result_id == RecordResult.id)
-                .join(BuildCredit, BuildCredit.build_id == RecordHolder.build_id),
-                replace(filters, door_opening=ANY_DOOR_OPENING),
-            )
-        ).subquery()
-        count = func.count(tuple_(categories.c.category_key, categories.c.version_id).distinct())
         rows = await self._session().execute(
-            select(CreatorAlias.id, CreatorAlias.name, count)
-            .select_from(categories)
-            .join(
-                credits,
-                and_(
-                    credits.c.category_key == categories.c.category_key,
-                    credits.c.version_id.is_not_distinct_from(categories.c.version_id),
-                ),
-            )
-            .join(CreatorAlias, CreatorAlias.id == credits.c.alias_id)
+            _counted(categories, CreatorAlias.id, CreatorAlias.name)
+            .join(BuildCredit, BuildCredit.build_id == RecordHolder.build_id)
+            .join(CreatorAlias, CreatorAlias.id == BuildCredit.alias_id)
             .group_by(CreatorAlias.id)
-            .order_by(count.desc(), CreatorAlias.name)
         )
-        return tuple(CreatorCount(*row) for row in rows)
+        return tuple(sorted((CreatorCount(*row) for row in rows), key=_most_builds))
 
-    async def _category_tag_counts(self, categories: Subquery, filters: RecordListFilters) -> tuple[TagCount, ...]:
-        """Count `categories` per published tag, as `RecordResult.matches_tag` matches them.
+    async def _tag_counts(self, filters: RecordListFilters) -> list[TagCount]:
+        """Count the records matching `filters` per published tag, as `RecordResult.matches_tag` matches them.
 
-        Showcase tags count through the builds holding the records that match `filters`.
+        Showcase tags count through the builds holding the records.
         """
+        categories = (await self._category_rows(filters)).subquery()
         # Types live in the category key as t[3,17]; restrictions belong to the result's definition.
         types = select(
             Record.category_key,
@@ -1352,49 +1337,33 @@ class PostgresRecordRepository:
             .where(Record.build_kind == BuildKind.DOOR, RecordDefinitionTag.tag_id.in_(subtypes))
         )
         tagged = union(types, restrictions, expandable_category).subquery()
-        showcased = (
-            await self._filtered(
-                select(Record.category_key, Record.version_id, TagAssignment.tag_id)
-                .join(RecordResult, RecordResult.record_id == Record.id)
-                .join(RecordHolder, RecordHolder.result_id == RecordResult.id)
-                .join(TagAssignment, TagAssignment.build_id == RecordHolder.build_id),
-                replace(filters, door_opening=ANY_DOOR_OPENING),
-            )
-        ).subquery()
-        count = func.count(tuple_(categories.c.category_key, categories.c.version_id).distinct())
-        columns = (
-            TagDefinition.slug,
-            TagDefinition.display_name,
-            count,
-            TagDefinition.semantic_kind,
-            TagDefinition.restriction_type,
-        )
+        columns = (TagDefinition.slug, TagDefinition.display_name)
+        group = (TagDefinition.semantic_kind, TagDefinition.restriction_type)
         published = (TagDefinition.moderation_status == TagModerationStatus.APPROVED, not_(TagDefinition.withdrawn))
         record_tags = (
-            select(*columns)
+            _counted(categories, *columns)
+            .add_columns(*group)
             .join(tagged, tagged.c.category_key == categories.c.category_key)
             .join(TagDefinition, TagDefinition.id == tagged.c[1])
             .where(*published)
             .group_by(TagDefinition.id)
         )
         showcase_tags = (
-            select(*columns)
-            .join(
-                showcased,
-                and_(
-                    showcased.c.category_key == categories.c.category_key,
-                    showcased.c.version_id.is_not_distinct_from(categories.c.version_id),
-                ),
-            )
-            .join(TagDefinition, TagDefinition.id == showcased.c.tag_id)
+            _counted(categories, *columns)
+            .add_columns(*group)
+            .join(TagAssignment, TagAssignment.build_id == RecordHolder.build_id)
+            .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
             .where(*published, TagDefinition.semantic_kind == TagSemanticKind.SHOWCASE)
             .group_by(TagDefinition.id)
         )
         session = self._session()
         rows = [*await session.execute(record_tags), *await session.execute(showcase_tags)]
-        return tuple(
-            TagCount(slug, name, categories, role, cast(RestrictionTypeLiteral | None, group))
-            for slug, name, categories, role, group in sorted(rows, key=lambda row: (-row[2], row[1]))
+        return sorted(
+            (
+                TagCount(slug, name, records, builds, role, cast(RestrictionTypeLiteral | None, restriction_type))
+                for slug, name, records, builds, role, restriction_type in rows
+            ),
+            key=_most_builds,
         )
 
     async def list_holder_changes(
@@ -2045,6 +2014,38 @@ async def _enqueue(
             },
         )
     )
+
+
+def _counted(categories: Subquery, *columns: SQLColumnExpression[Any]) -> Select[*tuple[Any, ...]]:
+    """Select `columns` with the number of `categories`' current records and of builds holding them.
+
+    A category's `criteria` names the records that matched its filters, so only those count.
+    Callers join further from `RecordHolder` and group by `columns`.
+    """
+    return (
+        select(*columns, func.count(Record.id.distinct()), func.count(RecordHolder.build_id.distinct()))
+        .select_from(categories)
+        .join(
+            Record,
+            and_(
+                Record.category_key == categories.c.category_key,
+                Record.version_id.is_not_distinct_from(categories.c.version_id),
+                Record.criterion == any_(categories.c.criteria),
+            ),
+        )
+        .join(RecordResult, RecordResult.record_id == Record.id)
+        .outerjoin(RecordHolder, RecordHolder.result_id == RecordResult.id)
+    )
+
+
+def _door_orientation(category_key: ColumnElement[str]) -> ColumnElement[str]:
+    """A door category's orientation; null for other kinds."""
+    # A door's base key ends with its orientation: door:door|5x5|t[3]|Door:r[...]:p[...].
+    return func.substring(category_key, rf"\|({'|'.join(DOOR_ORIENTATION_NAMES)}):r\[")
+
+
+def _most_builds(choice: TagCount | CreatorCount) -> tuple[int, int, str]:
+    return (-choice.builds, -choice.records, choice.name)
 
 
 def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:

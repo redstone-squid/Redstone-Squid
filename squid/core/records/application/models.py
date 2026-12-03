@@ -349,34 +349,49 @@ class RecordCategorySort(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class RecordCategoryChoices:
-    """What a category listing could be narrowed to.
+class ChoiceCount:
+    """What one filter choice would list: its current records and the builds holding them.
 
-    `kinds` counts categories per build kind, `criteria` per criterion in `RecordCriterion`
-    order, `door_sizes` per door opening, smallest first, `door_orientations` per door
-    orientation, and `creators` per creator name credited on a current holder, most first. Each
-    ignores its own filter so a listing can offer the alternatives.
-
-    `tags` counts the matching categories that carry each published tag, most first. Tag filters
-    stack, so these counts keep them: each is what adding that tag would leave. Pattern counts
-    ignore `any_pattern_slugs`, so each is what adding that pattern to the choice would include.
+    The record count depends on which categories the catalogue happens to hold, so pages lead
+    with builds and show records only as a headline.
     """
 
-    kinds: Mapping[BuildKind, int]
-    criteria: Mapping[RecordCriterion, int]
+    records: int
+    builds: int
+
+
+@dataclass(frozen=True, slots=True)
+class RecordCategoryChoices:
+    """What a category listing could be narrowed to, and what each choice would list.
+
+    `matching` counts the listing itself. `kinds`, `criteria` (in `RecordCriterion` order) and `door_orientations` map each choice
+    to its count; `door_sizes` lists door openings smallest first, and `creators` the creator
+    names credited on a current holder. Each ignores its own filter so a listing can offer the
+    alternatives.
+
+    `tags` lists the published tags on matching records. Tag filters stack, so these counts
+    keep them: each is what adding that tag would leave. Pattern counts ignore
+    `any_pattern_slugs`, so each is what adding that pattern to the choice would include.
+    Tags and creators come most builds first.
+    """
+
+    matching: ChoiceCount
+    kinds: Mapping[BuildKind, ChoiceCount]
+    criteria: Mapping[RecordCriterion, ChoiceCount]
     door_sizes: tuple[DoorSizeCount, ...]
-    door_orientations: Mapping[DoorOrientationLiteral, int]
+    door_orientations: Mapping[DoorOrientationLiteral, ChoiceCount]
     tags: tuple[TagCount, ...]
     creators: tuple[CreatorCount, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class TagCount:
-    """How many listed categories carry one tag; a showcase tag counts through current holders' builds."""
+    """The matching records with one tag; a showcase tag counts through current holders' builds."""
 
     slug: str
     name: str
-    categories: int
+    records: int
+    builds: int
     role: TagSemanticKind
     restriction_type: RestrictionTypeLiteral | None
     """The group of a restriction; None for other roles."""
@@ -384,11 +399,12 @@ class TagCount:
 
 @dataclass(frozen=True, slots=True)
 class CreatorCount:
-    """How many listed categories have a current holder crediting one creator name."""
+    """The matching records whose current holders credit one creator name, and those builds."""
 
     id: int
     name: str
-    categories: int
+    records: int
+    builds: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -402,12 +418,13 @@ class DoorOpeningSize:
 
 @dataclass(frozen=True, slots=True)
 class DoorSizeCount:
-    """How many listed categories have one door opening."""
+    """The matching records with one door opening, and the builds holding them."""
 
     width: int
     height: int
     depth: int
-    categories: int
+    records: int
+    builds: int
 
 
 @dataclass(frozen=True, slots=True)

@@ -207,9 +207,9 @@ offline-body = This page needs a connection. Reconnect and try again.
 records-empty = No records have been published yet.
 records-count = { NUMBER($count) }
 records-category = Category
-records-category-count = { $count ->
-    [one] { NUMBER($count) } category
-   *[other] { NUMBER($count) } categories
+records-build-count = { $count ->
+    [one] { NUMBER($count) } build
+   *[other] { NUMBER($count) } builds
     }
 door-size-any = Any size
 door-size-width = Width
@@ -233,12 +233,12 @@ door-size-all = All sizes
 door-size-grid = Openings by width and height
 door-size-gesture = Pick a size, or drag across sizes to pick a range.
 door-size-cell = { $width }×{ $height }: { $count ->
-    [one] { NUMBER($count) } category
-   *[other] { NUMBER($count) } categories
+    [one] { NUMBER($count) } build
+   *[other] { NUMBER($count) } builds
     }
 door-size-selection = { $size }: { $count ->
-    [one] { NUMBER($count) } category
-   *[other] { NUMBER($count) } categories
+    [one] { NUMBER($count) } build
+   *[other] { NUMBER($count) } builds
     }
 door-size-exact = { NUMBER($width) }×{ NUMBER($height) }
 door-size-exact-deep = { NUMBER($width) }×{ NUMBER($height) }×{ NUMBER($depth) }
@@ -260,9 +260,12 @@ records-view-series = By size
 records-view-grid = By category
 records-criterion = Criterion
 records-criterion-current = Criterion: { $criterion }
-records-series-count = { $count ->
-    [one] { NUMBER($count) } series
-   *[other] { NUMBER($count) } series
+records-matching = { $records ->
+    [one] { NUMBER($records) } record
+   *[other] { NUMBER($records) } records
+    } held by { $builds ->
+    [one] { NUMBER($builds) } build
+   *[other] { NUMBER($builds) } builds
     }
 records-series-length = Length { NUMBER($length) }
 records-criteria = Criteria

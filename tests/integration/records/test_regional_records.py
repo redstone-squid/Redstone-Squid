@@ -182,7 +182,10 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         assert "Smallest 4x4 Door (Infinitely Expandable)" in titles
         assert "Smallest 4x4 Door" not in titles
         choices = await uow.records.record_category_choices(filters=filters)
-        assert {tag.name: tag.categories for tag in choices.tags} == {"Expandable": 2, "Infinitely Expandable": 1}
+        assert {tag.name: (tag.records, tag.builds) for tag in choices.tags} == {
+            "Expandable": (4, 1),
+            "Infinitely Expandable": (2, 1),
+        }
 
         infinite_region = await uow.record_regions.current(DoorRecordQuery(restriction_ids=frozenset({infinite})))
         assert infinite_region is not None

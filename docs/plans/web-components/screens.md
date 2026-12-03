@@ -90,7 +90,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 **P7. Records `/records?kind=&scope=&criterion=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&sort=&page=`**
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
-  1. Build-kind tabs with category counts.
+  1. Build-kind tabs with record counts.
   2. The version scope (all-time default, since too few builds list supported versions), then a row of filter pills, one per question, each showing its value and opening a GET form that applies only on Apply: opening (doors: the six most common openings, then every opening on a grid with width, height and depth ranges and a shape), door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), and the current holder's creator. Tags (showcase labels), build size and speed wait under "More filters". P4 reuses the row.
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. Pagination.

@@ -96,7 +96,7 @@
       label: buildKindLabel(kind),
       href: go({ kind: kind === "door" ? null : kind, ...ANY_DOOR_SIZE, door_type: null }),
       current: kind === state.kind,
-      count: m.recordsCount({ count: listing.choices.kinds[kind] ?? 0 }),
+      count: m.recordsCount({ count: listing.choices.kinds[kind]?.records ?? 0 }),
     })),
   );
   // All-time leads, then the API's aliases and releases. An alias names its release below it.
@@ -159,7 +159,7 @@
     }),
     items: offered.map((criterion) => ({
       label: recordCriterionLabel(criterion),
-      description: m.recordsCategoryCount({ count: listing.choices.criteria[criterion] ?? 0 }),
+      description: m.recordsBuildCount({ count: listing.choices.criteria[criterion]?.builds ?? 0 }),
       href: go({ criterion: criterion === "smallest" ? null : [criterion] }),
       current: state.criteria.includes(criterion),
     })),
@@ -183,7 +183,9 @@
       { kind: "separator" as const },
       ...offered.map((criterion) => ({
         label: recordCriterionLabel(criterion),
-        description: m.recordsCategoryCount({ count: listing.choices.criteria[criterion] ?? 0 }),
+        description: m.recordsBuildCount({
+          count: listing.choices.criteria[criterion]?.builds ?? 0,
+        }),
         href: go({ criterion: toggled(criterion) }),
         current: state.criteria.includes(criterion),
       })),
@@ -223,12 +225,7 @@
     </Layout>
     {@render filters?.()}
     {#if listing.items.length > 0}
-      <ResultsToolbar
-        count={listing.view === "series"
-          ? m.recordsSeriesCount({ count: listing.total })
-          : m.recordsCategoryCount({ count: listing.total })}
-        {sort}
-      >
+      <ResultsToolbar count={m.recordsMatching(listing.choices.matching)} {sort}>
         {#snippet extra()}
           <SegmentedControl label={m.recordsView()} size="sm" items={views} />
           {#if offered.length > 1}

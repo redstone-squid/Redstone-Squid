@@ -41,6 +41,7 @@ from squid.core.records.application.doors.range_publication import RangePublicat
 from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication, RangeRegistration
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
+    ChoiceCount,
     CreatorCount,
     DoorSizeCount,
     PublicRecordDetail,
@@ -112,12 +113,13 @@ _RECORD_JSON = {
 async def test_record_categories_serialize_names_records_and_choices() -> None:
     category = RecordCategorySummary.of((_RECORD,), {})
     choices = RecordCategoryChoices(
-        kinds={BuildKind.DOOR: 3},
-        criteria={RecordCriterion.FASTEST: 3},
-        door_sizes=(DoorSizeCount(2, 3, 1, 3),),
-        door_orientations={"Door": 3},
-        tags=(TagCount("glass", "Glass", 2, TagSemanticKind.RESTRICTION, "component"),),
-        creators=(CreatorCount(7, "Alice", 3),),
+        matching=ChoiceCount(3, 2),
+        kinds={BuildKind.DOOR: ChoiceCount(3, 2)},
+        criteria={RecordCriterion.FASTEST: ChoiceCount(3, 2)},
+        door_sizes=(DoorSizeCount(2, 3, 1, 3, 2),),
+        door_orientations={"Door": ChoiceCount(3, 2)},
+        tags=(TagCount("glass", "Glass", 2, 1, TagSemanticKind.RESTRICTION, "component"),),
+        creators=(CreatorCount(7, "Alice", 3, 2),),
     )
     records = create_autospec(PublicRecordQueryService, instance=True)
     records.list_categories.return_value = (
@@ -154,14 +156,22 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     assert [record["record_id"] for record in item["records"]] == [2222]
     assert body["next"] == {"offset": 1, "cursor": None}
     assert body["choices"] == {
-        "kinds": {"door": 3},
-        "criteria": {"fastest": 3},
-        "door_sizes": [{"width": 2, "height": 3, "depth": 1, "categories": 3}],
-        "door_orientations": {"Door": 3},
+        "matching": {"records": 3, "builds": 2},
+        "kinds": {"door": {"records": 3, "builds": 2}},
+        "criteria": {"fastest": {"records": 3, "builds": 2}},
+        "door_sizes": [{"width": 2, "height": 3, "depth": 1, "records": 3, "builds": 2}],
+        "door_orientations": {"Door": {"records": 3, "builds": 2}},
         "tags": [
-            {"slug": "glass", "name": "Glass", "categories": 2, "role": "restriction", "restriction_type": "component"}
+            {
+                "slug": "glass",
+                "name": "Glass",
+                "records": 2,
+                "builds": 1,
+                "role": "restriction",
+                "restriction_type": "component",
+            }
         ],
-        "creators": [{"id": 7, "name": "Alice", "categories": 3}],
+        "creators": [{"id": 7, "name": "Alice", "records": 3, "builds": 2}],
     }
     kwargs = records.list_categories.call_args.kwargs
     assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME

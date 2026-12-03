@@ -55,7 +55,7 @@
       label: tag.name,
       description: [
         tag.restriction_type === null ? undefined : restrictionTypeLabel(tag.restriction_type),
-        m.recordsCategoryCount({ count: tag.categories }),
+        m.recordsBuildCount({ count: tag.builds }),
       ]
         .filter((part) => part !== undefined)
         .join(" · "),
@@ -112,7 +112,7 @@
       ...DOOR_TYPES.map((type) => ({
         value: type,
         label: doorOrientationLabel(type) ?? type,
-        description: m.recordsCategoryCount({ count: choices.door_orientations[type] ?? 0 }),
+        description: m.recordsBuildCount({ count: choices.door_orientations[type]?.builds ?? 0 }),
       })),
     ]}
   />
@@ -171,7 +171,7 @@
     options={choices.creators.map((choice) => ({
       value: String(choice.id),
       label: choice.name,
-      description: m.recordsCategoryCount({ count: choice.categories }),
+      description: m.recordsBuildCount({ count: choice.builds }),
     }))}
     value={state.creator === null ? "" : String(state.creator)}
     labels={comboboxLabels}

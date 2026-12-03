@@ -44,6 +44,7 @@ from squid.core.records.application.models import (
     ALL_RECORDS,
     CandidateBuild,
     CandidateTag,
+    ChoiceCount,
     ComputationBatch,
     GroupedRecordResult,
     PriorPublication,
@@ -293,7 +294,9 @@ class FakeRuns:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
-        return RecordCategoryChoices(kinds={}, criteria={}, door_sizes=(), door_orientations={}, tags=(), creators=())
+        return RecordCategoryChoices(
+            matching=ChoiceCount(0, 0), kinds={}, criteria={}, door_sizes=(), door_orientations={}, tags=(), creators=()
+        )
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int

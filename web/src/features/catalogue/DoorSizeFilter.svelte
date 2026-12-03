@@ -72,7 +72,7 @@
     },
   });
   const cells = $derived(
-    openings.map((opening) => ({ x: opening.width, y: opening.height, count: opening.categories })),
+    openings.map((opening) => ({ x: opening.width, y: opening.height, count: opening.builds })),
   );
   const shapes = [
     { value: "", label: m.doorSizeAnyShape() },

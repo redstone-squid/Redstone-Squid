@@ -40576,6 +40576,22 @@
         ],
         "title": "ChannelType"
       },
+      "ChoiceCount": {
+        "properties": {
+          "records": {
+            "type": "integer"
+          },
+          "builds": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "builds",
+          "records"
+        ],
+        "title": "ChoiceCount"
+      },
       "ChoiceOptionResponse": {
         "properties": {
           "value": {
@@ -41067,15 +41083,19 @@
           "name": {
             "type": "string"
           },
-          "categories": {
+          "records": {
+            "type": "integer"
+          },
+          "builds": {
             "type": "integer"
           }
         },
         "type": "object",
         "required": [
-          "categories",
+          "builds",
           "id",
-          "name"
+          "name",
+          "records"
         ],
         "title": "CreatorCount"
       },
@@ -42767,15 +42787,19 @@
           "depth": {
             "type": "integer"
           },
-          "categories": {
+          "records": {
+            "type": "integer"
+          },
+          "builds": {
             "type": "integer"
           }
         },
         "type": "object",
         "required": [
-          "categories",
+          "builds",
           "depth",
           "height",
+          "records",
           "width"
         ],
         "title": "DoorSizeCount"
@@ -50696,15 +50720,18 @@
       },
       "RecordCategoryChoices": {
         "properties": {
+          "matching": {
+            "$ref": "#/components/schemas/ChoiceCount"
+          },
           "kinds": {
             "additionalProperties": {
-              "type": "integer"
+              "$ref": "#/components/schemas/ChoiceCount"
             },
             "type": "object"
           },
           "criteria": {
             "additionalProperties": {
-              "type": "integer"
+              "$ref": "#/components/schemas/ChoiceCount"
             },
             "type": "object"
           },
@@ -50716,7 +50743,7 @@
           },
           "door_orientations": {
             "additionalProperties": {
-              "type": "integer"
+              "$ref": "#/components/schemas/ChoiceCount"
             },
             "type": "object"
           },
@@ -50740,6 +50767,7 @@
           "door_orientations",
           "door_sizes",
           "kinds",
+          "matching",
           "tags"
         ],
         "title": "RecordCategoryChoices"
@@ -55475,7 +55503,10 @@
           "name": {
             "type": "string"
           },
-          "categories": {
+          "records": {
+            "type": "integer"
+          },
+          "builds": {
             "type": "integer"
           },
           "role": {
@@ -55497,8 +55528,9 @@
         },
         "type": "object",
         "required": [
-          "categories",
+          "builds",
           "name",
+          "records",
           "restriction_type",
           "role",
           "slug"

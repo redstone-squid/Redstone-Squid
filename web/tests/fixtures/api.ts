@@ -460,25 +460,37 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
     next: null,
     prev: null,
     choices: {
-      kinds: { door: 1, extender: 1 },
+      matching: { records: items.length, builds: items.length },
+      kinds: { door: { records: 1, builds: 1 }, extender: { records: 1, builds: 1 } },
       criteria: Object.fromEntries(
-        items.flatMap((item) => item.records.map((record) => [record.criterion, 1])),
+        items.flatMap((item) =>
+          item.records.map((record) => [record.criterion, { records: 1, builds: 1 }]),
+        ),
       ),
       door_sizes:
         kind === "door"
           ? [
-              { width: 5, height: 5, depth: 1, categories: 1 },
-              { width: 9, height: 9, depth: 1, categories: 1 },
+              { width: 5, height: 5, depth: 1, records: 1, builds: 1 },
+              { width: 9, height: 9, depth: 1, records: 1, builds: 1 },
             ]
           : [],
-      door_orientations: kind === "door" ? { Door: 1, Trapdoor: 1 } : {},
+      door_orientations:
+        kind === "door"
+          ? { Door: { records: 1, builds: 1 }, Trapdoor: { records: 1, builds: 1 } }
+          : {},
       tags:
         items.length > 0
           ? [
-              { slug: "regular", name: "Regular", categories: 1, role: "pattern" as const },
-              { slug: "funnel", name: "Funnel", categories: 1, role: "pattern" as const },
-              { slug: "flush", name: "Flush", categories: 1, role: "restriction" as const },
-              { slug: "zero-tick", name: "Zero tick", categories: 1, role: "showcase" as const },
+              { slug: "regular", name: "Regular", records: 1, builds: 1, role: "pattern" as const },
+              { slug: "funnel", name: "Funnel", records: 1, builds: 1, role: "pattern" as const },
+              { slug: "flush", name: "Flush", records: 1, builds: 1, role: "restriction" as const },
+              {
+                slug: "zero-tick",
+                name: "Zero tick",
+                records: 1,
+                builds: 1,
+                role: "showcase" as const,
+              },
             ].map((tag) => ({
               ...tag,
               restriction_type: tag.role === "restriction" ? ("wiring-placement" as const) : null,
@@ -487,8 +499,8 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
       creators:
         items.length > 0
           ? [
-              { id: 1, name: "Alice", categories: 1 },
-              { id: 2, name: "Bob", categories: 1 },
+              { id: 1, name: "Alice", records: 1, builds: 1 },
+              { id: 2, name: "Bob", records: 1, builds: 1 },
             ]
           : [],
     },
@@ -497,6 +509,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
 
 /** What an empty listing could be narrowed to. */
 const noChoices = {
+  matching: { records: 0, builds: 0 },
   kinds: {},
   criteria: {},
   door_sizes: [],
