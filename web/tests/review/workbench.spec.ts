@@ -3,6 +3,7 @@ import { LOCALES, localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import * as patterns from "@/locales/messages-patterns.gen";
 import * as data from "@/locales/messages-data.gen";
+import * as overlays from "@/locales/messages-overlays.gen";
 import { GROUPS } from "@/workbench/groups";
 import { expect, test } from "@tests/support/test";
 import { captureForReview } from "@tests/support/review-screenshot";
@@ -166,6 +167,31 @@ test("chooses a fixture suggestion using the keyboard", async ({ page }) => {
   await input.press("Enter");
   await expect(input).toHaveValue("Java 1.21.4");
   await expect(input).toHaveAttribute("aria-expanded", "false");
+});
+
+test("searches a picker and steps through its links using the keyboard", async ({ page }) => {
+  await page.goto("/design-system/overlays");
+  const trigger = page.getByRole("button", {
+    name: `${overlays.storyJava("en")} · ${overlays.storyAllTime("en")}`,
+  });
+  await expect(page.locator("astro-island[ssr]").filter({ has: trigger })).toHaveCount(0);
+  await trigger.click();
+  const search = page.getByRole("searchbox", { name: overlays.storyFindVersion("en") });
+  await expect(search).toBeFocused();
+  await search.fill("1.20");
+  const panel = page.getByRole("dialog", { name: overlays.storyVersion("en") }).first();
+  await expect(panel.getByRole("link")).toHaveText(["1.20.6", "1.20.4", "1.20.1"]);
+  await search.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(panel.getByRole("link", { name: "1.20.4" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(search).toBeFocused();
+  // The edition switch keeps the search and lists the other edition's releases in place.
+  await panel.getByText(overlays.storyBedrock("en"), { exact: true }).click();
+  await search.fill("1.21");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/#picker-bedrock-latest$/);
 });
 
 test("shows image fallbacks after hydration", async ({ page }) => {

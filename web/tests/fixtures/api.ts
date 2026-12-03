@@ -19,6 +19,7 @@ import type {
   RecordCategoryPage,
   RecordSeriesPage,
   RecordHolderChange,
+  RecordEditionReleases,
   BrowserProvider,
   PrivacyNoticeDetail,
   SessionSnapshot,
@@ -1046,16 +1047,20 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
   if (url.pathname === "/v1/records/series") return json(recordSeriesPage(url));
-  if (url.pathname === "/v1/records/versions")
-    return json(
-      url.searchParams.get("edition") === "Bedrock"
-        ? []
-        : [
-            { key: "up_to_date", version_id: 7, release: "Java 1.21.7" },
-            { key: "example-server", version_id: 6, release: "Java 1.21.6" },
-            { key: "6", version_id: 6, release: "Java 1.21.6" },
-          ],
-    );
+  if (url.pathname === "/v1/records/versions") {
+    const java1216 = { version_id: 6, major: 1, minor: 21, patch: 6 };
+    return json([
+      {
+        edition: "Java",
+        aliases: [
+          { key: "up_to_date", release: { version_id: 7, major: 1, minor: 21, patch: 7 } },
+          { key: "example-server", release: java1216 },
+        ],
+        releases: [java1216],
+      },
+      { edition: "Bedrock", aliases: [], releases: [] },
+    ] satisfies RecordEditionReleases[]);
+  }
   if (url.pathname === "/v1/records/changes") return json(holderChanges(url));
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
     return json(recordDetail satisfies RecordView);

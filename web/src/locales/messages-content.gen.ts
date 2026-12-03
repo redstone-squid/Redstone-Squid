@@ -452,18 +452,6 @@ export function storySkipToTheHeadingStory(locale: Locale = getLocale()): string
   }
 }
 
-/** Current version */
-export function storyCurrentVersion(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Current version";
-    case "zh-CN":
-      return "当前版本";
-    case "en-XA":
-      return "[" + "Çûŕŕéñţ ṽéŕšîöñ" + "······]";
-  }
-}
-
 /** level 3, size { $size } */
 export function storyHeadingSize(
   args: { size: string | number },
@@ -534,6 +522,7 @@ export {
   story9748Gt,
   storyApproved,
   storyCopperBolt55,
+  storyCurrentVersion,
   storyEdited3DaysAgo,
   storyFastest,
   storyFlush,

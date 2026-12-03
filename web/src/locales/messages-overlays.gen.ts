@@ -214,6 +214,82 @@ export function storyMenuDescription(locale: Locale = getLocale()): string {
   }
 }
 
+/** A list of links to pick one from, searchable once hydrated. */
+export function storyPickerDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A list of links to pick one from, searchable once hydrated.";
+    case "zh-CN":
+      return "从一组链接中选择一项，加载脚本后可搜索。";
+    case "en-XA":
+      return (
+        "[" +
+        "Å ļîšţ öƒ ļîñķš ţö þîçķ öñé ƒŕöɱ, šéåŕçĥåƀļé öñçé ĥýđŕåţéđ." +
+        "························]"
+      );
+  }
+}
+
+/** Sets, with every release once hydrated */
+export function storyPickerSets(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sets, with every release once hydrated";
+    case "zh-CN":
+      return "分组，加载脚本后列出全部发行版本";
+    case "en-XA":
+      return "[" + "Šéţš, ŵîţĥ éṽéŕý ŕéļéåšé öñçé ĥýđŕåţéđ" + "················]";
+  }
+}
+
+/** One short list */
+export function storyPickerList(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "One short list";
+    case "zh-CN":
+      return "一个简短的列表";
+    case "en-XA":
+      return "[" + "Öñé šĥöŕţ ļîšţ" + "······]";
+  }
+}
+
+/** All time */
+export function storyAllTime(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All time";
+    case "zh-CN":
+      return "所有版本";
+    case "en-XA":
+      return "[" + "Åļļ ţîɱé" + "····]";
+  }
+}
+
+/** Find a version */
+export function storyFindVersion(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Find a version";
+    case "zh-CN":
+      return "查找版本";
+    case "en-XA":
+      return "[" + "Ƒîñđ å ṽéŕšîöñ" + "······]";
+  }
+}
+
+/** Every release */
+export function storyEveryRelease(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Every release";
+    case "zh-CN":
+      return "全部发行版本";
+    case "en-XA":
+      return "[" + "Éṽéŕý ŕéļéåšé" + "······]";
+  }
+}
+
 /** actions with icons and a danger item */
 export function storyActionsIconsDanger(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -473,16 +549,21 @@ export function storyShowOnlyBuildsThatMatch(locale: Locale = getLocale()): stri
 export {
   storyAModeratorChecksTheEvidenceBeforeTheRecord,
   storyActions,
+  storyBedrock,
   storyClose,
   storyColumns,
   storyCopperBolt55,
   storyCreator,
+  storyCurrentVersion,
   storyDate,
   storyDone,
   storyEdit,
+  storyEdition,
   storyFastest,
   storyFilters,
+  storyJava,
   storyNewest,
+  storyNoMatches,
   storyRevoke,
   storyRevokeDevice,
   storyRevokeLaptopCli,

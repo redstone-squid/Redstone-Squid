@@ -4,16 +4,33 @@ import type {
   RecordCriterion,
   RecordView,
 } from "@/generated/types.gen";
+import { localizePath } from "@/locales/locale";
 import { Route } from "@/navigation/route";
 import { readOpening } from "./door-opening";
 
 export type Edition = RecordView["edition"];
 
-/** Editions in switcher order. Each has its own catalogue under `/records/<edition>`. */
-export const EDITIONS = ["Java", "Bedrock"] as const satisfies readonly Edition[];
+/** Each edition has its own catalogue under `/records/<edition>`. */
+const EDITIONS = ["Java", "Bedrock"] as const satisfies readonly Edition[];
 
 /** The catalogue of `edition`, unlocalized, such as `/records/java`. */
 export const editionPath = (edition: Edition): string => `/records/${edition.toLowerCase()}`;
+
+/** Every version of `edition` a catalogue lists, for readers whose version picker can't search. */
+export const releasesPath = (edition: Edition): string => `${editionPath(edition)}/releases`;
+
+/**
+ * The records `url` lists, in `edition` at `scope`, starting from the first page. Filters
+ * carry over between editions too, though a tag one edition lacks lists nothing.
+ */
+export function scopeHref(url: URL, edition: Edition, scope: string): string {
+  const params = new URLSearchParams(
+    [...url.searchParams].filter(([key]) => key !== "scope" && key !== "page"),
+  );
+  if (scope !== "all_time") params.set("scope", scope);
+  const path = editionPath(edition);
+  return localizePath(params.size > 0 ? `${path}?${params}` : path);
+}
 
 /** The edition a path segment names, or undefined for any other segment. */
 export const readEdition = (segment: string | undefined): Edition | undefined =>

@@ -5,6 +5,16 @@ import { expect, test } from "@tests/support/test";
 // Fixture records from tests/fixtures/api.ts.
 const fastestDoor = "Fastest Smallest 5×5 seamless door";
 
+/** The edition and version picker's button. */
+const scope = (locale: "en" | "zh-CN", edition: "Java" | "Bedrock", version?: string) =>
+  m.recordsScopeCurrent(
+    {
+      edition: edition === "Java" ? m.recordsEditionJava(locale) : m.recordsEditionBedrock(locale),
+      version: version ?? versionScopeLabel("all_time", locale),
+    },
+    locale,
+  );
+
 test("shows a record's classification and holders", async ({ page }) => {
   await page.goto("/records/java/11-fastest-smallest-observerless-5-5-seamless-door-directional");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(fastestDoor);
@@ -78,7 +88,14 @@ test("opens the records section on Java and switches to Bedrock with the filters
   await page.goto("/zh-cn/records");
   await expect(page).toHaveURL("/zh-cn/records/java");
   await page.getByRole("link", { name: new RegExp(buildKindLabel("extender", "zh-CN")) }).click();
-  await page.getByRole("link", { name: m.recordsEditionBedrock("zh-CN") }).click();
+  const picker = page.getByRole("button", { name: scope("zh-CN", "Java") });
+  await expect(page.locator("astro-island[ssr]").filter({ has: picker })).toHaveCount(0);
+  await picker.click();
+  // Hydrated, the edition switches the list in place, so another edition is one load away.
+  const panel = page.getByRole("dialog", { name: m.recordsScope("zh-CN") });
+  await panel.getByText(m.recordsEditionBedrock("zh-CN"), { exact: true }).click();
+  await expect(panel.getByRole("radio", { name: m.recordsEditionBedrock("zh-CN") })).toBeChecked();
+  await panel.getByRole("link", { name: versionScopeLabel("all_time", "zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records/bedrock?kind=extender");
   await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
 });
@@ -166,22 +183,39 @@ test("narrows records by kind, door size and version scope through links", async
   await page.getByRole("link", { name: new RegExp(buildKindLabel("extender", "zh-CN")) }).click();
   await expect(page).toHaveURL("/zh-cn/records/java?kind=extender");
   await expect(page.getByRole("link", { name: nineByNine, exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: versionScopeLabel("all_time", "zh-CN") }).click();
+  await page.getByRole("button", { name: scope("zh-CN", "Java") }).click();
   await page.getByRole("link", { name: versionScopeLabel("up_to_date", "zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records/java?kind=extender&scope=up_to_date");
   await expect(page).toPassAxe();
 });
 
-test("opens a server alias or a fixed release from the versions menu", async ({ page }) => {
+test("opens a server alias or, once hydrated, a fixed release from the picker", async ({
+  page,
+}) => {
   await page.goto("/records/java");
-  await page
-    .getByRole("button", { name: versionScopeLabel("all_time", "en"), exact: true })
-    .click();
+  await page.getByRole("button", { name: scope("en", "Java") }).click();
   await page.getByRole("link", { name: /example-server/ }).click();
   await expect(page).toHaveURL("/records/java?scope=example-server");
-  await page.getByRole("button", { name: "example-server", exact: true }).click();
-  await page.getByRole("link", { name: "Java 1.21.6", exact: true }).click();
+  const picker = page.getByRole("button", { name: scope("en", "Java", "example-server") });
+  await expect(page.locator("astro-island[ssr]").filter({ has: picker })).toHaveCount(0);
+  await picker.click();
+  await page.getByRole("link", { name: "1.21.6", exact: true }).click();
   await expect(page).toHaveURL("/records/java?scope=6");
+  await expect(page.getByRole("button", { name: scope("en", "Java", "1.21.6") })).toBeVisible();
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the picker leads to every release, keeping the filters", async ({ page }) => {
+    await page.goto("/records/java?kind=extender");
+    await page.getByRole("button", { name: scope("en", "Java") }).click();
+    await page.getByRole("link", { name: m.recordsScopeMore("en") }).click();
+    await expect(page).toHaveURL("/records/java/releases?kind=extender");
+    await expect(page.getByRole("region", { name: "1.21" })).toBeVisible();
+    await page.getByRole("link", { name: "1.21.6", exact: true }).click();
+    await expect(page).toHaveURL("/records/java?kind=extender&scope=6");
+  });
 });
 
 test("applies a typed opening on Enter and shows why the API rejects one", async ({ page }) => {
@@ -216,6 +250,15 @@ test("narrows records to any of the patterns picked in the pattern filter", asyn
   // Picking one of several applies at once and leaves the panel open for more picks.
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL("/records/java?pattern=funnel");
+  await page.keyboard.press("Escape");
+  // The swap replaces the header, whose picker hydrates again with links that keep the pattern.
+  const picker = page.getByRole("button", { name: scope("en", "Java") });
+  await expect(page.locator("astro-island[ssr]").filter({ has: picker })).toHaveCount(0);
+  await picker.click();
+  await expect(page.getByRole("link", { name: "1.21.6", exact: true })).toHaveAttribute(
+    "href",
+    "/records/java?pattern=funnel&scope=6",
+  );
   await page.keyboard.press("Escape");
   // The pill names the pattern, and its clear link lists every category again.
   await page

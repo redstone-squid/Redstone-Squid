@@ -12,6 +12,7 @@ import type {
   RecordCriterion,
   RecordFact,
   RecordMetric,
+  RecordRelease,
   SeriesRecord,
 } from "@/generated/types.gen";
 import { localizePath } from "@/locales/locale";
@@ -90,6 +91,10 @@ const editionLabels = {
   Bedrock: m.recordsEditionBedrock,
 } satisfies Record<Edition, () => string>;
 export const editionLabel = (edition: Edition): string => editionLabels[edition]();
+
+/** A release's number without its edition, such as 1.21.5. */
+export const releaseNumber = ({ major, minor, patch }: RecordRelease): string =>
+  `${major}.${minor}.${patch}`;
 
 /** The builds credited under a name, whoever owns them. */
 export const creditedNameHref = (name: string): string =>

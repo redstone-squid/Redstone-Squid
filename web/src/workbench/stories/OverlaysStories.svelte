@@ -14,6 +14,7 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import Dialog from "@/ui/overlays/Dialog.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
+  import Picker from "@/ui/overlays/Picker.svelte";
   import Popover from "@/ui/overlays/Popover.svelte";
   import Sheet from "@/ui/overlays/Sheet.svelte";
   import Tooltip from "@/ui/overlays/Tooltip.svelte";
@@ -28,6 +29,18 @@
   const columnKeys = ["creator", "version", "date"] as const;
   let columns = $state({ creator: true, version: true, date: false });
   let lastAction = $state("");
+  const release = (name: string, current = false) => ({
+    label: name,
+    href: `#picker-${name}`,
+    current,
+  });
+  const releases = ["1.21.4", "1.21.3", "1.21.1", "1.21", "1.20.6", "1.20.4", "1.20.1", "1.19.4"];
+  const pickerLabels = $derived({
+    sets: m.storyEdition(),
+    search: m.storyFindVersion(),
+    empty: m.storyNoMatches(),
+    more: m.storyEveryRelease(),
+  });
 
   function save(): void {
     saving = true;
@@ -193,6 +206,56 @@
         { label: m.storyNewest(), href: "#menu-newest", current: true },
         { label: m.storyMostVotes(), href: "#menu-votes" },
         { label: m.storyFastest(), href: "#menu-fastest" },
+      ]}
+    />
+  </Variant>
+</Story>
+
+<Story name="Picker" source="overlays/Picker" description={m.storyPickerDescription()}>
+  <Variant label={m.storyPickerSets()}>
+    <Picker
+      label={m.storyVersion()}
+      align="start"
+      trigger={{ label: `${m.storyJava()} · ${m.storyAllTime()}`, size: "sm" }}
+      labels={pickerLabels}
+      sets={[
+        {
+          label: m.storyJava(),
+          href: "#picker-java",
+          current: true,
+          items: [
+            { label: m.storyAllTime(), href: "#picker-java-all", current: true },
+            { label: m.storyCurrentVersion(), description: "1.21.4", href: "#picker-java-latest" },
+          ],
+          rest: releases.map((name) => release(name)),
+          restHref: "#picker-java-releases",
+        },
+        {
+          label: m.storyBedrock(),
+          href: "#picker-bedrock",
+          items: [
+            { label: m.storyAllTime(), href: "#picker-bedrock-all" },
+            {
+              label: m.storyCurrentVersion(),
+              description: "1.21.50",
+              href: "#picker-bedrock-latest",
+            },
+          ],
+          rest: [release("1.21.50"), release("1.20.80")],
+          restHref: "#picker-bedrock-releases",
+        },
+      ]}
+    />
+  </Variant>
+  <Variant label={m.storyPickerList()}>
+    <Picker
+      label={m.storyVersion()}
+      align="start"
+      trigger={{ label: "1.20.1", size: "sm" }}
+      labels={pickerLabels}
+      items={[
+        { label: m.storyAllTime(), href: "#picker-all" },
+        ...releases.slice(4).map((name) => release(name, name === "1.20.1")),
       ]}
     />
   </Variant>

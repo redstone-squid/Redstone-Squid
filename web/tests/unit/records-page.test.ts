@@ -1,9 +1,11 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import OpeningFilter from "@/features/catalogue/OpeningFilter.svelte";
 import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
 import RecordSeriesList from "@/features/catalogue/RecordSeriesList.svelte";
 import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
+import RecordReleases from "@/features/catalogue/RecordReleases.svelte";
+import RecordScopePicker from "@/features/catalogue/RecordScopePicker.svelte";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import { openingLabel } from "@/features/catalogue/door-opening";
 import { HOLDER_LIMIT } from "@/features/catalogue/presentation";
@@ -193,23 +195,15 @@ describe("records page", () => {
     },
   });
 
-  it("keeps the chosen filters in every link and starts again from the first page", () => {
+  it("clears every filter from the empty state", () => {
     const url = new URL(`https://catalogue.invalid/records/java?${threeByThree}&tag=flush&page=2`);
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
       listing: listing([]),
-      versionOptions: [{ key: "up_to_date", version_id: 7, release: "Java 1.21.7" }],
       pagination: {},
     });
 
-    // The versions menu's popover is closed, which hides its links from role queries.
-    expect(
-      screen.getByRole("link", {
-        name: new RegExp(`^${versionScopeLabel("up_to_date")}`),
-        hidden: true,
-      }),
-    ).toHaveAttribute("href", `/records/java?${threeByThree}&tag=flush&scope=up_to_date`);
     expect(screen.getByText(m.recordsNoMatch())).toBeVisible();
     expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
       "href",
@@ -217,19 +211,70 @@ describe("records page", () => {
     );
   });
 
-  it("switches edition with the filters kept and the other edition's release dropped", () => {
-    const url = new URL("https://catalogue.invalid/records/java?kind=extender&scope=7&page=2");
-    render(RecordsPage, {
-      url,
-      state: readRecordsState("Java", url.searchParams),
-      listing: listing([]),
-      pagination: {},
-    });
+  const release = (version_id: number, patch: number) => ({
+    version_id,
+    major: 1,
+    minor: 21,
+    patch,
+  });
+  const editions = [
+    {
+      edition: "Java" as const,
+      aliases: [{ key: "up_to_date", release: release(7, 7) }],
+      releases: [release(7, 7), release(6, 6)],
+    },
+    { edition: "Bedrock" as const, aliases: [], releases: [release(9, 50)] },
+  ];
 
-    const editions = screen.getByRole("navigation", { name: m.recordsEdition() });
-    expect(within(editions).getByRole("link", { name: m.recordsEditionBedrock() })).toHaveAttribute(
+  it("picks a version of either edition, keeping the filters from the first page", async () => {
+    const url = new URL("https://catalogue.invalid/records/java?kind=extender&scope=6&page=2");
+    render(RecordScopePicker, { url, edition: "Java", scope: "6", editions });
+
+    expect(
+      screen.getByRole("button", {
+        name: m.recordsScopeCurrent({ edition: m.recordsEditionJava(), version: "1.21.6" }),
+      }),
+    ).toBeInTheDocument();
+    // The popover is closed, which hides its contents from role queries.
+    const link = (name: string) =>
+      screen.getByRole("link", { name: new RegExp(`^${name}`), hidden: true });
+    expect(link(versionScopeLabel("up_to_date"))).toHaveAttribute(
+      "href",
+      "/records/java?kind=extender&scope=up_to_date",
+    );
+    expect(link("1.21.6")).toHaveAttribute("aria-current", "true");
+
+    // Hydrated, the edition switches the list in place, and a release there is one load away.
+    await fireEvent.click(
+      screen.getByRole("radio", { name: m.recordsEditionBedrock(), hidden: true }),
+    );
+    expect(link(versionScopeLabel("all_time"))).toHaveAttribute(
       "href",
       "/records/bedrock?kind=extender",
+    );
+    expect(link("1.21.50")).toHaveAttribute("href", "/records/bedrock?kind=extender&scope=9");
+  });
+
+  it("lists an edition's releases under their minor version, marking the current one", () => {
+    const url = new URL("https://catalogue.invalid/records/java/releases?kind=extender&scope=6");
+    render(RecordReleases, {
+      url,
+      edition: "Java",
+      releases: [release(7, 7), release(6, 6), { version_id: 3, major: 1, minor: 20, patch: 1 }],
+    });
+
+    const minor = screen.getByRole("region", { name: "1.21" });
+    expect(within(minor).getByRole("link", { name: "1.21.6" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "1.20.1" })).toHaveAttribute(
+      "href",
+      "/records/java?kind=extender&scope=3",
+    );
+    expect(screen.getByRole("link", { name: m.recordsReleasesBack() })).toHaveAttribute(
+      "href",
+      "/records/java?kind=extender&scope=6",
     );
   });
 

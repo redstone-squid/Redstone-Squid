@@ -20,7 +20,7 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
-  import Menu from "@/ui/overlays/Menu.svelte";
+  import Picker from "@/ui/overlays/Picker.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildCard from "./BuildCard.svelte";
@@ -181,10 +181,10 @@
         <Tabs label={m.recordCriteria()} items={criterionTabs} />
       {/if}
       {#if versions.length > 1}
-        <Menu
-          nojs
+        <Picker
           label={m.recordVersionScope()}
           trigger={{ label: versions.find(({ current }) => current)?.label ?? "", size: "sm" }}
+          labels={{ search: m.recordsScopeSearch(), empty: m.recordsScopeEmpty() }}
           items={versions}
         />
       {/if}

@@ -8,16 +8,10 @@
     RecordCategorySort,
     RecordCriterion,
     RecordSeriesPage,
-    RecordVersionOption,
   } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
-  import {
-    buildKindLabel,
-    recordCriterionLabel,
-    versionScopeLabel,
-  } from "@/locales/vocabulary.gen";
+  import { buildKindLabel, recordCriterionLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -29,12 +23,9 @@
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordSeriesList from "./RecordSeriesList.svelte";
-  import { editionLabel } from "./presentation";
   import {
     BUILD_KINDS,
     CRITERION_COLUMNS,
-    EDITIONS,
-    editionPath,
     hasFilters,
     NO_FILTERS,
     RECORD_VIEWS,
@@ -45,9 +36,10 @@
 
   /**
    * The records page: who holds each record, as series of one criterion's records by size, or
-   * as a grid of categories with any criteria side by side. Kind tabs, the version scope, view,
-   * filters, criteria and sort are links or GET forms, so every view has its own URL. The page
-   * passes the filters as `filters`, so only they hydrate.
+   * as a grid of categories with any criteria side by side. Kind tabs, the edition and version
+   * scope, view, filters, criteria and sort are links or GET forms, so every view has its own
+   * URL. The page passes the scope picker as `scope` and the filters as `filters`, so only they
+   * hydrate.
    *
    * `listing.view` must match `state.view`; it says which listing the page loaded.
    */
@@ -55,41 +47,18 @@
     url: URL;
     state: RecordsState;
     listing: (RecordSeriesPage & { view: "series" }) | (RecordCategoryPage & { view: "grid" });
-    versionOptions?: RecordVersionOption[];
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
+    scope?: Snippet;
     filters?: Snippet;
   };
-  let {
-    url,
-    state,
-    listing,
-    pagination,
-    versionOptions = [],
-    lastPage = null,
-    filters,
-  }: Props = $props();
+  let { url, state, listing, pagination, lastPage = null, scope, filters }: Props = $props();
 
   const nav = $derived(recordsRoute(state.edition).at(url));
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
 
-  // Each edition has its own releases, so switching keeps the filters but starts from all time.
-  const editionQuery = $derived(
-    new URLSearchParams(
-      [...url.searchParams].filter(([key]) => key !== "scope" && key !== "page"),
-    ).toString(),
-  );
-  const editions = $derived(
-    EDITIONS.map((edition) => ({
-      label: editionLabel(edition),
-      href: localizePath(
-        editionQuery === "" ? editionPath(edition) : `${editionPath(edition)}?${editionQuery}`,
-      ),
-      current: edition === state.edition,
-    })),
-  );
   const kinds = $derived(
     BUILD_KINDS.map((kind) => ({
       label: buildKindLabel(kind),
@@ -98,23 +67,6 @@
       count: m.recordsCount({ count: listing.choices.kinds[kind]?.records ?? 0 }),
     })),
   );
-  // All-time leads, then the API's aliases and releases. An alias names its release below it.
-  const versions = $derived([
-    {
-      label: versionScopeLabel("all_time"),
-      href: go({ scope: null }),
-      current: state.scope === "all_time",
-    },
-    ...versionOptions.map(({ key, version_id, release }) => {
-      const fixed = key === String(version_id);
-      return {
-        label: fixed ? release : key === "up_to_date" ? versionScopeLabel(key) : key,
-        description: fixed ? undefined : release,
-        href: go({ scope: key }),
-        current: state.scope === key,
-      };
-    }),
-  ]);
   const sortLabels = {
     catalogue: m.recordsSortCatalogue,
     recently_changed: m.recordsSortRecent,
@@ -206,26 +158,13 @@
   <div data-swap="records-header">
     <PageHeader title={m.recordsTitle()}>
       {#snippet actions()}
-        <SegmentedControl label={m.recordsEdition()} size="sm" items={editions} />
+        {@render scope?.()}
       {/snippet}
     </PageHeader>
   </div>
   <Layout pattern="stack" gap="md">
     <div data-swap="records-scope">
-      <Layout pattern="cluster" gap="sm" justify="between" align="center">
-        <Tabs label={m.recordBuildKind()} items={kinds} />
-        {#if versions.length > 1}
-          <Menu
-            nojs
-            label={m.recordVersionScope()}
-            trigger={{
-              label: versions.find(({ current }) => current)?.label ?? state.scope,
-              size: "sm",
-            }}
-            items={versions}
-          />
-        {/if}
-      </Layout>
+      <Tabs label={m.recordBuildKind()} items={kinds} />
     </div>
     {@render filters?.()}
     <div data-swap="records-results">

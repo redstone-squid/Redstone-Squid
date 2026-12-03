@@ -58,6 +58,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Ending a form and reporting its state                     | `forms/FormActions`, `ErrorSummary` after a failed submit, `feedback/SaveStatus`     |
 | A modal task, or a panel from a screen edge               | `overlays/Dialog`, `overlays/Sheet`; give triggers a `fallbackHref`                  |
 | Actions or links behind a button                          | `overlays/Menu`; `nojs` for links and forms that work without JavaScript             |
+| Picking one link from a long set, such as a version       | `overlays/Picker`, searchable once hydrated; `sets` adds a switch such as edition    |
 | Help beside a control, names of icon buttons              | `overlays/Popover`, `overlays/Tooltip` (never the only source of information)        |
 | Filters in the URL, focus after a change, island fetching | `lib/url-state`, `lib/focus`, `lib/query-client`, `lib/page-swap`                    |
 

@@ -1982,7 +1982,7 @@ export const recordsChanges = <ThrowOnError extends boolean = false>(options?: O
 /**
  * ListRecordVersions
  *
- * List release aliases and concrete releases available to browse by edition.
+ * List each edition's release aliases and the releases with published records, newest first.
  */
 export const recordsVersions = <ThrowOnError extends boolean = false>(options?: Options<RecordsVersionsData, ThrowOnError>): RequestResult<RecordsVersionsResponses, RecordsVersionsErrors, ThrowOnError> => (options?.client ?? client).get<RecordsVersionsResponses, RecordsVersionsErrors, ThrowOnError>({ url: '/v1/records/versions', ...options });
 

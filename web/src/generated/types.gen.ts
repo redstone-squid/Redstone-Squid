@@ -3449,6 +3449,15 @@ export type RecordDrift = {
 };
 
 /**
+ * RecordEditionReleases
+ */
+export type RecordEditionReleases = {
+    edition: 'Java' | 'Bedrock';
+    aliases: Array<RecordReleaseAlias>;
+    releases: Array<RecordRelease>;
+};
+
+/**
  * RecordFact
  *
  * A fact a record comparison reads, as gaps name it; timing facts share TimingMethod values.
@@ -3593,6 +3602,24 @@ export type RecordPreview = {
 };
 
 /**
+ * RecordRelease
+ */
+export type RecordRelease = {
+    version_id: number;
+    major: number;
+    minor: number;
+    patch: number;
+};
+
+/**
+ * RecordReleaseAlias
+ */
+export type RecordReleaseAlias = {
+    key: string;
+    release: RecordRelease;
+};
+
+/**
  * RecordResolution
  */
 export type RecordResolution = {
@@ -3683,15 +3710,6 @@ export type RecordSibling = {
  * Whether a current result is settled; `UNRESOLVED` results have gaps.
  */
 export type RecordStatus = 'resolved' | 'unresolved';
-
-/**
- * RecordVersionOption
- */
-export type RecordVersionOption = {
-    key: string;
-    version_id: number;
-    release: string;
-};
 
 /**
  * RecordVersionShortcut
@@ -11346,9 +11364,7 @@ export type RecordsChangesResponse = RecordsChangesResponses[keyof RecordsChange
 export type RecordsVersionsData = {
     body?: never;
     path?: never;
-    query?: {
-        edition?: 'Java' | 'Bedrock';
-    };
+    query?: never;
     url: '/v1/records/versions';
 };
 
@@ -11373,7 +11389,7 @@ export type RecordsVersionsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<RecordVersionOption>;
+    200: Array<RecordEditionReleases>;
 };
 
 export type RecordsVersionsResponse = RecordsVersionsResponses[keyof RecordsVersionsResponses];
@@ -11432,7 +11448,7 @@ export type RecordsSetVersionAliasResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: RecordVersionOption;
+    200: RecordReleaseAlias;
 };
 
 export type RecordsSetVersionAliasResponse = RecordsSetVersionAliasResponses[keyof RecordsSetVersionAliasResponses];

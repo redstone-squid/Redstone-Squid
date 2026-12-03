@@ -1,0 +1,22 @@
+---
+import RecordReleases from "@/features/catalogue/RecordReleases.svelte";
+import { editionLabel } from "@/features/catalogue/presentation";
+import { readEdition, releasesPath } from "@/features/catalogue/records-route";
+import { recordsVersions } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { ApiError } from "@/api-client/api-error";
+
+const edition = readEdition(Astro.params.edition);
+if (edition === undefined) throw new ApiError(404);
+const editions = await load(recordsVersions({ client: Astro.locals.api }));
+const releases = editions.find((each) => each.edition === edition)?.releases ?? [];
+---
+
+<CatalogueLayout
+  title={m.recordsReleasesTitle({ edition: editionLabel(edition) })}
+  canonicalPath={releasesPath(edition)}
+>
+  <RecordReleases url={Astro.url} {edition} {releases} />
+</CatalogueLayout>

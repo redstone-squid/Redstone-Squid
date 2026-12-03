@@ -70,3 +70,19 @@ export type MenuItem =
       disabled?: boolean;
     }
   | { kind: "separator" };
+
+/** A link in a `Picker`. */
+export type PickerItem = { label: string; description?: string; href: string; current?: boolean };
+/**
+ * One list a switch at the top of the panel picks, such as an edition's versions. `href` opens
+ * it without JavaScript. `rest` lists once hydrated after `items`; without JavaScript a link
+ * to `restHref` stands in for it.
+ */
+export type PickerSet = {
+  label: string;
+  href: string;
+  current?: boolean;
+  items: PickerItem[];
+  rest?: PickerItem[];
+  restHref?: string;
+};

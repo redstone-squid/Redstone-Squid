@@ -1,5 +1,6 @@
 ---
 import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
+import RecordScopePicker from "@/features/catalogue/RecordScopePicker.svelte";
 import {
   CRITERION_COLUMNS,
   editionPath,
@@ -53,7 +54,7 @@ async function listingFor() {
 // listing ignores it. The page is still a whole listing, so it answers 200: the filters swap
 // it in place, and the browser would log a 400 as an error.
 let openingError: string | undefined;
-const [loaded, versionOptions] = await Promise.all([
+const [loaded, editions] = await Promise.all([
   listingFor().catch((caught: unknown) => {
     if (!(caught instanceof ApiError) || caught.status !== 400 || state.opening === "")
       throw caught;
@@ -61,7 +62,7 @@ const [loaded, versionOptions] = await Promise.all([
     state = { ...state, opening: "" };
     return listingFor();
   }),
-  load(recordsVersions({ client: Astro.locals.api, query: { edition } })),
+  load(recordsVersions({ client: Astro.locals.api })),
 ]);
 let listing = loaded;
 // Series default to smallest; a kind without smallest records opens on its first criterion.
@@ -82,14 +83,15 @@ if (pastEnd) Astro.response.status = 404;
 ---
 
 <CatalogueLayout title={m.recordsTitle()} canonicalPath={path} noindex={address.offset > 0}>
-  <RecordsPage
-    url={Astro.url}
-    {state}
-    {listing}
-    {pagination}
-    {versionOptions}
-    lastPage={pastEnd ? last : null}
-  >
+  <RecordsPage url={Astro.url} {state} {listing} {pagination} lastPage={pastEnd ? last : null}>
+    <RecordScopePicker
+      slot="scope"
+      client:idle
+      url={Astro.url}
+      {edition}
+      scope={state.scope}
+      {editions}
+    />
     <RecordFilters
       slot="filters"
       client:idle

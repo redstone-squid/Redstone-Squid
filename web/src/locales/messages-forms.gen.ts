@@ -446,18 +446,6 @@ export function storySort(locale: Locale = getLocale()): string {
   }
 }
 
-/** Edition */
-export function storyEdition(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Edition";
-    case "zh-CN":
-      return "游戏版本";
-    case "en-XA":
-      return "[" + "Éđîţîöñ" + "···]";
-  }
-}
-
 /** Choose an edition */
 export function storyChooseAnEdition(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1566,18 +1554,6 @@ export function storyShowOptions(locale: Locale = getLocale()): string {
   }
 }
 
-/** No matches */
-export function storyNoMatches(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No matches";
-    case "zh-CN":
-      return "无匹配项";
-    case "en-XA":
-      return "[" + "Ñö ɱåţçĥéš" + "····]";
-  }
-}
-
 /** Options are unavailable. */
 export function storyOptionsAreUnavailable(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1978,18 +1954,6 @@ export function storyFarm(locale: Locale = getLocale()): string {
   }
 }
 
-/** Java */
-export function storyJava(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Java";
-    case "zh-CN":
-      return "Java 版";
-    case "en-XA":
-      return "[" + "Ĵåṽå" + "··]";
-  }
-}
-
 /** Main */
 export function storyMain(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -2011,18 +1975,6 @@ export function storyTestedOnAJavaServerOrClient(locale: Locale = getLocale()): 
       return "已在 Java 版服务器或客户端上测试。";
     case "en-XA":
       return "[" + "Ţéšţéđ öñ å Ĵåṽå šéŕṽéŕ öŕ çļîéñţ." + "··············]";
-  }
-}
-
-/** Bedrock */
-export function storyBedrock(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Bedrock";
-    case "zh-CN":
-      return "基岩版";
-    case "en-XA":
-      return "[" + "Ɓéđŕöçķ" + "···]";
   }
 }
 
@@ -2411,16 +2363,20 @@ export function storyCompactTag(locale: Locale = getLocale()): string {
 }
 
 export {
+  storyBedrock,
   storyChooseFiles,
   storyCopperBolt,
   storyCreator,
   storyDropFilesHereOr,
+  storyEdition,
   storyError,
   storyFastest,
   storyFlush,
   storyFlushLabel,
+  storyJava,
   storyLoading,
   storyNewest,
+  storyNoMatches,
   storyOpeningTime,
   storyPending,
   storyPublish,

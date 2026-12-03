@@ -936,6 +936,110 @@ export function recordsEditionBedrock(locale: Locale = getLocale()): string {
   }
 }
 
+/** Edition and version */
+export function recordsScope(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Edition and version";
+    case "zh-CN":
+      return "游戏版本与适用版本";
+    case "en-XA":
+      return "[" + "Éđîţîöñ åñđ ṽéŕšîöñ" + "········]";
+  }
+}
+
+/** { $edition } · { $version } */
+export function recordsScopeCurrent(
+  args: { edition: string | number; version: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.edition) + " · " + formatValue(locale, args.version);
+    case "zh-CN":
+      return formatValue(locale, args.edition) + " · " + formatValue(locale, args.version);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.edition) + " · " + formatValue(locale, args.version) + "··]"
+      );
+  }
+}
+
+/** Find a version */
+export function recordsScopeSearch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Find a version";
+    case "zh-CN":
+      return "查找版本";
+    case "en-XA":
+      return "[" + "Ƒîñđ å ṽéŕšîöñ" + "······]";
+  }
+}
+
+/** No version matches. */
+export function recordsScopeEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No version matches.";
+    case "zh-CN":
+      return "没有匹配的版本。";
+    case "en-XA":
+      return "[" + "Ñö ṽéŕšîöñ ɱåţçĥéš." + "········]";
+  }
+}
+
+/** Every release */
+export function recordsScopeMore(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Every release";
+    case "zh-CN":
+      return "全部发行版本";
+    case "en-XA":
+      return "[" + "Éṽéŕý ŕéļéåšé" + "······]";
+  }
+}
+
+/** { $edition } releases */
+export function recordsReleasesTitle(
+  args: { edition: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.edition) + " releases";
+    case "zh-CN":
+      return formatValue(locale, args.edition) + "发行版本";
+    case "en-XA":
+      return "[" + formatValue(locale, args.edition) + " ŕéļéåšéš" + "····]";
+  }
+}
+
+/** Every release with records, newest first. */
+export function recordsReleasesDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Every release with records, newest first.";
+    case "zh-CN":
+      return "所有有纪录的发行版本，由新到旧排列。";
+    case "en-XA":
+      return "[" + "Éṽéŕý ŕéļéåšé ŵîţĥ ŕéçöŕđš, ñéŵéšţ ƒîŕšţ." + "·················]";
+  }
+}
+
+/** Back to records */
+export function recordsReleasesBack(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Back to records";
+    case "zh-CN":
+      return "返回纪录";
+    case "en-XA":
+      return "[" + "Ɓåçķ ţö ŕéçöŕđš" + "······]";
+  }
+}
+
 /** Computed { DATETIME($date, dateStyle: "medium") } */
 export function recordComputed(
   args: { date: Date | string },
@@ -4115,6 +4219,18 @@ export function story2Holders(locale: Locale = getLocale()): string {
   }
 }
 
+/** Current version */
+export function storyCurrentVersion(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Current version";
+    case "zh-CN":
+      return "当前版本";
+    case "en-XA":
+      return "[" + "Çûŕŕéñţ ṽéŕšîöñ" + "······]";
+  }
+}
+
 /** Measured with a tick counter on Java 1.21.4. */
 export function storyMeasuredWithATickCounterOnJava1(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -4475,6 +4591,18 @@ export function storySeamless33FlushDoor(locale: Locale = getLocale()): string {
   }
 }
 
+/** Edition */
+export function storyEdition(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Edition";
+    case "zh-CN":
+      return "游戏版本";
+    case "en-XA":
+      return "[" + "Éđîţîöñ" + "···]";
+  }
+}
+
 /** Title */
 export function storyTitle(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -4484,6 +4612,42 @@ export function storyTitle(locale: Locale = getLocale()): string {
       return "标题";
     case "en-XA":
       return "[" + "Ţîţļé" + "··]";
+  }
+}
+
+/** No matches */
+export function storyNoMatches(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No matches";
+    case "zh-CN":
+      return "无匹配项";
+    case "en-XA":
+      return "[" + "Ñö ɱåţçĥéš" + "····]";
+  }
+}
+
+/** Java */
+export function storyJava(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Java";
+    case "zh-CN":
+      return "Java 版";
+    case "en-XA":
+      return "[" + "Ĵåṽå" + "··]";
+  }
+}
+
+/** Bedrock */
+export function storyBedrock(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Bedrock";
+    case "zh-CN":
+      return "基岩版";
+    case "en-XA":
+      return "[" + "Ɓéđŕöçķ" + "···]";
   }
 }
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import { announce } from "@/ui/feedback/announcer";
 import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
 import Tabs from "@/ui/navigation/Tabs.svelte";
 import Menu from "@/ui/overlays/Menu.svelte";
+import Picker from "@/ui/overlays/Picker.svelte";
 import Popover from "@/ui/overlays/Popover.svelte";
 import DialogHarness from "./fixtures/DialogHarness.svelte";
 import TooltipHarness from "./fixtures/TooltipHarness.svelte";
@@ -157,6 +158,32 @@ describe("Menu", () => {
     expect(within(list).getByText("Simplified Chinese")).not.toHaveAttribute("lang");
     const signOut = within(list).getByText("Sign out");
     expect(signOut.closest("form")).toHaveAttribute("action", "/session/delete");
+  });
+});
+
+describe("Picker", () => {
+  const releases = ["1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2"];
+  const labels = { search: "Find a version", empty: "No version matches." };
+
+  it("narrows a long list by label as you type", async () => {
+    render(Picker, {
+      label: "Version",
+      trigger: { label: "All time" },
+      labels,
+      items: [
+        { label: "All time", href: "#all", current: true },
+        ...releases.map((release) => ({ label: release, href: `#${release}` })),
+      ],
+    });
+    // jsdom never opens a popover, so this types into the closed panel; the browser tests open
+    // it and use the keyboard.
+    const search = screen.getByRole("searchbox", { name: labels.search, hidden: true });
+    await fireEvent.input(search, { target: { value: "1.20" } });
+    expect(
+      screen.getAllByRole("link", { hidden: true }).map((link) => link.textContent.trim()),
+    ).toEqual(["1.20.6", "1.20.4", "1.20.1"]);
+    await fireEvent.input(search, { target: { value: "2.0" } });
+    expect(screen.getByText(labels.empty)).toBeInTheDocument();
   });
 });
 
