@@ -9,6 +9,7 @@ from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.range_analysis import DoorRangeQuery
+from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.models import (
     ALL_RECORDS,
     OpeningRegions,
@@ -65,7 +66,11 @@ class PublicRecordQueryService:
         self, title_id: int, version_id: int, *, at: datetime | None = None, context: ActingContext
     ) -> ReleaseStanding | None:
         async with self._uow_factory() as uow:
-            return await uow.records.get_release_standing(title_id=title_id, version_id=version_id, at=at)
+            standing = await uow.records.get_release_standing(title_id=title_id, version_id=version_id, at=at)
+        if standing is None:
+            return None
+        (standing,) = await self._mention_standing_holders((standing,), context=context)
+        return standing
 
     async def list_release_standings(
         self,
@@ -78,9 +83,48 @@ class PublicRecordQueryService:
         context: ActingContext,
     ) -> Page[ReleaseStanding]:
         async with self._uow_factory() as uow:
-            return await uow.records.list_release_standings(
+            page = await uow.records.list_release_standings(
                 version_id=version_id, kind=kind, criterion=criterion, selector=selector, page_size=page_size
             )
+        return replace(page, items=await self._mention_standing_holders(page.items, context=context))
+
+    async def _mention_standing_holders(
+        self, standings: tuple[ReleaseStanding, ...], *, context: ActingContext
+    ) -> tuple[ReleaseStanding, ...]:
+        ids = dict.fromkeys(id_ for standing in standings for id_ in standing.holder_build_ids)
+        ids.update(
+            dict.fromkeys(id_ for standing in standings for period in standing.history for id_ in period.build_ids)
+        )
+        if not ids:
+            return standings
+        mentions = {
+            build.build_id: build for build in await self._builds.get_public_mentions(tuple(ids), context=context)
+        }
+        return tuple(
+            replace(
+                standing,
+                holders=tuple(mentions[id_] for id_ in standing.holder_build_ids if id_ in mentions),
+                history=tuple(
+                    replace(
+                        period,
+                        holders=tuple(
+                            RecordHolderSummary(
+                                holder.build_id,
+                                holder.catalogue_name,
+                                holder.creators,
+                                holder.preview,
+                                holder.author_name,
+                                ai_generated=holder.ai_generated,
+                            )
+                            for id_ in period.build_ids
+                            if (holder := mentions.get(id_)) is not None
+                        ),
+                    )
+                    for period in standing.history
+                ),
+            )
+            for standing in standings
+        )
 
     async def list_page(
         self,

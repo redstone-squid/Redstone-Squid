@@ -384,6 +384,19 @@ class ReleaseStanding:
     category_key: str
     criterion: RecordCriterion
     outcome: Mapping[str, object]
+    catalogue_name: CatalogueName | None = None
+    holders: tuple[PublicBuildMention, ...] = ()
+    metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
+    history: tuple[RecordHolderPeriod, ...] = ()
+
+    @property
+    def holder_build_ids(self) -> tuple[int, ...]:
+        holders = self.outcome.get("holders")
+        if not isinstance(holders, list):
+            return ()
+        return tuple(
+            id_ for holder in holders if isinstance(holder, dict) and isinstance(id_ := holder.get("build_id"), int)
+        )
 
 
 @dataclass(frozen=True, slots=True)

@@ -218,6 +218,16 @@ test.describe("without JavaScript", () => {
   });
 });
 
+test("browses a release with standings and opens its shared record", async ({ page }) => {
+  await page.goto("/records/java/releases");
+  await page.getByRole("link", { name: "1.21.5", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(scope("en", "Java", "1.21.5"));
+  await page.getByRole("link", { name: fastestDoor }).click();
+  await expect(page).toHaveURL("/records/java/releases/5?title=11");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(fastestDoor);
+  await expect(page.locator('a[href="/builds/1"]')).toBeVisible();
+});
+
 test("applies a typed opening on Enter and shows why the API rejects one", async ({ page }) => {
   await page.goto("/records/java?tag=flush");
   const field = page.getByRole("searchbox", { name: m.doorOpeningLabel("en") });

@@ -6,7 +6,7 @@
   import Picker from "@/ui/overlays/Picker.svelte";
   import type { PickerItem } from "@/ui/overlays/props";
   import { editionLabel, releaseNumber } from "./presentation";
-  import { releasesPath, scopeHref, type Edition } from "./records-route";
+  import { recordReleaseChoices, releasesPath, scopeHref, type Edition } from "./records-route";
 
   /**
    * The records page's edition and version in one picker. Each edition lists all time and its
@@ -17,7 +17,8 @@
   let { url, edition, scope, editions }: Props = $props();
 
   const sets = $derived(
-    editions.map(({ edition: each, aliases, releases }) => {
+    editions.map((entry) => {
+      const { edition: each, aliases } = entry;
       const current = each === edition;
       const item = (key: string, label: string, description?: string): PickerItem => ({
         label,
@@ -39,7 +40,10 @@
             item(key, key === "up_to_date" ? versionScopeLabel(key) : key, releaseNumber(release)),
           ),
         ],
-        rest: releases.map((release) => item(String(release.version_id), releaseNumber(release))),
+        rest: recordReleaseChoices(url, entry).map(({ release, href }) => ({
+          ...item(String(release.version_id), releaseNumber(release)),
+          href,
+        })),
         restHref: localizePath(
           kept.size > 0 ? `${releasesPath(each)}?${kept}` : releasesPath(each),
         ),

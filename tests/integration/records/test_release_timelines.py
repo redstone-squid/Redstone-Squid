@@ -39,11 +39,11 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             held_from=start,
             held_until=switch,
             releases=((first, first + 1), (last, last + 1)),
-            outcome={"holders": [7]},
+            outcome={"holders": [{"build_id": 7}]},
             current=False,
         )
-        successor = replace(original, held_from=switch, held_until=None, outcome={"holders": [10]})
-        live = replace(original, held_from=None, held_until=None, outcome={"holders": [11]}, current=True)
+        successor = replace(original, held_from=switch, held_until=None, outcome={"holders": [{"build_id": 10}]})
+        live = replace(original, held_from=None, held_until=None, outcome={"holders": [{"build_id": 11}]}, current=True)
         publish = partial(replace_release_timelines, session, BuildKind.DOOR)
         lookup = partial(
             release_outcome_at,
@@ -76,6 +76,12 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         historical = await release_standing(session, title_id=shared.title_id, version_id=last, at=start)
         assert historical is not None
         assert historical.outcome == original.outcome
+        current = await release_standing(session, title_id=shared.title_id, version_id=first)
+        assert current is not None
+        assert [(period.build_ids, period.held_from) for period in current.history] == [((10,), switch)]
+        older = await release_standing(session, title_id=shared.title_id, version_id=last)
+        assert older is not None
+        assert [(period.build_ids, period.held_from) for period in older.history] == [((7,), start), ((10,), switch)]
         await publish([original, successor, live])
 
         period_ids = (await session.scalars(select(TimelinePeriod.id).order_by(TimelinePeriod.id))).all()

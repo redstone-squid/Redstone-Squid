@@ -259,8 +259,12 @@ describe("records page", () => {
     const url = new URL("https://catalogue.invalid/records/java/releases?kind=extender&scope=6");
     render(RecordReleases, {
       url,
-      edition: "Java",
-      releases: [release(7, 7), release(6, 6), { version_id: 3, major: 1, minor: 20, patch: 1 }],
+      releases: {
+        edition: "Java",
+        aliases: [],
+        releases: [release(7, 7), release(6, 6), { version_id: 3, major: 1, minor: 20, patch: 1 }],
+        standing_releases: [release(4, 4), release(6, 6)],
+      },
     });
 
     const minor = screen.getByRole("region", { name: "1.21" });
@@ -271,6 +275,10 @@ describe("records page", () => {
     expect(screen.getByRole("link", { name: "1.20.1" })).toHaveAttribute(
       "href",
       "/records/java?kind=extender&scope=3",
+    );
+    expect(screen.getByRole("link", { name: "1.21.4" })).toHaveAttribute(
+      "href",
+      "/records/java/releases/4",
     );
     expect(screen.getByRole("link", { name: m.recordsReleasesBack() })).toHaveAttribute(
       "href",

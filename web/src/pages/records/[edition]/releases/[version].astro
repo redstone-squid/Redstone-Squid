@@ -1,0 +1,188 @@
+---
+import HolderTimeline from "@/features/catalogue/HolderTimeline.svelte";
+import RecordHolder from "@/features/catalogue/RecordHolder.svelte";
+import {
+  editionLabel,
+  holderBuild,
+  recordMeasurements,
+  releaseNumber,
+  valueText,
+} from "@/features/catalogue/presentation";
+import {
+  BUILD_KINDS,
+  CRITERION_COLUMNS,
+  readEdition,
+  releaseStandingsPath,
+  releasesPath,
+} from "@/features/catalogue/records-route";
+import {
+  recordsGetReleaseStanding,
+  recordsListReleaseStandings,
+  recordsVersions,
+} from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import { buildKindLabel, recordCriterionLabel } from "@/locales/vocabulary.gen";
+import { load } from "@/server/api";
+import { ApiError } from "@/api-client/api-error";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import Text from "@/ui/content/Text.svelte";
+import SelectField from "@/ui/forms/SelectField.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+const edition = readEdition(Astro.params.edition);
+const version = Number(Astro.params.version);
+if (edition === undefined || !Number.isInteger(version) || version < 1 || version > 32767)
+  throw new ApiError(404);
+const path = releaseStandingsPath(edition, version);
+const params = Astro.url.searchParams;
+const titleId = params.has("title") ? Number(params.get("title")) : null;
+if (titleId !== null && (!Number.isSafeInteger(titleId) || titleId < 1)) throw new ApiError(404);
+const buildKind = BUILD_KINDS.find((kind) => kind === params.get("kind"));
+const criterion = CRITERION_COLUMNS.find((column) => column === params.get("criterion"));
+const cursor = params.get("cursor") ?? undefined;
+const client = Astro.locals.api;
+const editions = await load(recordsVersions({ client }));
+const release = editions
+  .find((entry) => entry.edition === edition)
+  ?.standing_releases?.find((entry) => entry.version_id === version);
+if (release === undefined) throw new ApiError(404);
+const releaseHeading = m.recordsScopeCurrent({
+  edition: editionLabel(edition),
+  version: releaseNumber(release),
+});
+const listing =
+  titleId === null
+    ? await load(
+        recordsListReleaseStandings({
+          client,
+          path: { version_id: version },
+          query: { build_kind: buildKind, criterion, cursor },
+        }),
+      )
+    : null;
+const detail =
+  titleId === null
+    ? null
+    : await load(
+        recordsGetReleaseStanding({ client, path: { version_id: version, title_id: titleId } }),
+      );
+const title = detail?.catalogue_name?.formal.first_line ?? detail?.category_key ?? releaseHeading;
+const pageHref = (next: string | null | undefined) => {
+  if (!next) return null;
+  const query = new URLSearchParams(params);
+  query.set("cursor", next);
+  return localizePath(`${path}?${query}`);
+};
+---
+
+<CatalogueLayout
+  title={title}
+  canonicalPath={path}
+  noindex={cursor !== undefined || titleId !== null}
+>
+  <Layout pattern="stack" gap="lg">
+    <Layout pattern="cluster" gap="sm">
+      <Button size="sm" href={localizePath(releasesPath(edition))}>
+        {m.recordsScopeMore()}
+      </Button>
+      {detail && (
+        <Button size="sm" href={localizePath(path)}>
+          {releaseHeading}
+        </Button>
+      )}
+    </Layout>
+    <PageHeader
+      {title}
+      eyebrow={detail ? releaseHeading : undefined}
+      description={detail?.catalogue_name?.formal.second_line ?? undefined}
+    />
+    {listing ? (
+      <>
+        <form method="get">
+          <Layout pattern="cluster" gap="sm" align="end">
+            <SelectField
+              label={m.recordBuildKind()}
+              name="kind"
+              value={buildKind ?? ""}
+              options={[
+                { label: m.buildsKindAll(), value: "" },
+                ...BUILD_KINDS.map((kind) => ({ label: buildKindLabel(kind), value: kind })),
+              ]}
+            />
+            <SelectField
+              label={m.recordsCriterion()}
+              name="criterion"
+              value={criterion ?? ""}
+              options={[
+                { label: m.recordsCriteriaAll(), value: "" },
+                ...CRITERION_COLUMNS.map((column) => ({
+                  label: recordCriterionLabel(column),
+                  value: column,
+                })),
+              ]}
+            />
+            <Button type="submit" size="sm">
+              {m.recordsFilterApply()}
+            </Button>
+          </Layout>
+        </form>
+        {listing.items.length === 0 && <Text tone="muted">{m.recordsNoMatch()}</Text>}
+        <ul class="divide-y divide-edge">
+          {listing.items.map((row) => (
+            <li class="grid gap-2 py-3 sm:grid-cols-2">
+              <div>
+                <Link variant="standalone" href={localizePath(`${path}?title=${row.title_id}`)}>
+                  {row.catalogue_name?.formal.first_line ?? row.category_key}
+                </Link>
+                {row.catalogue_name?.formal.second_line && (
+                  <Text tone="muted" size="sm">
+                    {row.catalogue_name.formal.second_line}
+                  </Text>
+                )}
+              </div>
+              <div>
+                {recordMeasurements(row).map(({ label, value }) => (
+                  <Text tone="muted">
+                    {label} {valueText(value)}
+                  </Text>
+                ))}
+                <RecordHolder holders={(row.holders ?? []).map(holderBuild)} />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <Pagination
+          prevHref={pageHref(listing.prev?.cursor)}
+          nextHref={pageHref(listing.next?.cursor)}
+          labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+        />
+      </>
+    ) : (
+      detail && (
+        <>
+          {recordMeasurements(detail).map(({ label, value }) => (
+            <Text tone="muted">
+              {label} {valueText(value)}
+            </Text>
+          ))}
+          <RecordHolder holders={(detail.holders ?? []).map(holderBuild)} />
+          {detail.history && detail.history.length > 0 && (
+            <Section title={m.recordHistory()}>
+              <HolderTimeline
+                history={detail.history}
+                criterion={detail.criterion}
+                label={m.recordHistory()}
+              />
+            </Section>
+          )}
+        </>
+      )
+    )}
+  </Layout>
+</CatalogueLayout>

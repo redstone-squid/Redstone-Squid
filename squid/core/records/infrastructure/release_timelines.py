@@ -17,9 +17,11 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
-from squid.core.records.application.models import ReleaseStanding
+from squid.core.records.application.metrics import holder_metrics
+from squid.core.records.application.models import RecordHolderPeriod, ReleaseStanding
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.infrastructure.catalogue_order import category_order_key
+from squid.core.records.models import Record, RecordDefinition
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelinePeriod, TimelineTitle
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
@@ -154,7 +156,42 @@ async def release_standing(
     session: AsyncSession, *, title_id: int, version_id: int, at: datetime | None = None
 ) -> ReleaseStanding | None:
     row = (await session.execute(_release_rows(version_id, at).where(TimelineTitle.id == title_id))).one_or_none()
-    return _standing(row.TimelineTitle, row.payload, version_id) if row is not None else None
+    if row is None:
+        return None
+    (standing,) = await _name_standings(session, (_standing(row.TimelineTitle, row.payload, version_id),))
+    if at is not None:
+        return standing
+    period = TimelinePeriod
+    held_from = func.greatest(func.lower(period.held_during), Version.released_at, type_=DateTime(timezone=True))
+    held_until = func.upper(period.held_during, type_=DateTime(timezone=True))
+    rows = await session.execute(
+        select(held_from, held_until, TimelineOutcome.payload)
+        .select_from(period)
+        .join(TimelineOutcome, TimelineOutcome.id == period.outcome_id)
+        .join(Version, Version.id == version_id)
+        .where(
+            period.title_id == title_id,
+            period.releases.contains(cast(Version.id, Integer)),
+            or_(held_until.is_(None), held_until > held_from),
+        )
+        .order_by(held_from)
+    )
+    history: list[RecordHolderPeriod] = []
+    for since, until, outcome in rows:
+        old = _standing(row.TimelineTitle, outcome, version_id)
+        if (
+            history
+            and history[-1].held_until == since
+            and (history[-1].build_ids, history[-1].metrics)
+            == (
+                old.holder_build_ids,
+                old.metrics,
+            )
+        ):
+            history[-1] = replace(history[-1], held_until=until)
+        elif old.holder_build_ids:
+            history.append(RecordHolderPeriod(old.holder_build_ids, since, until, old.metrics))
+    return replace(standing, history=tuple(history))
 
 
 async def list_release_standings(
@@ -179,10 +216,54 @@ async def list_release_standings(
         descending=False,
     )
     page = await order.page(session, query, selector, page_size=page_size, total=total)
-    return replace(page, items=tuple(_standing(title, outcome, version_id) for title, outcome in page.items))
+    standings = tuple(_standing(title, outcome, version_id) for title, outcome in page.items)
+    return replace(page, items=await _name_standings(session, standings))
+
+
+async def _name_standings(session: AsyncSession, standings: tuple[ReleaseStanding, ...]) -> tuple[ReleaseStanding, ...]:
+    if not standings:
+        return ()
+    definition_ids = (
+        select(RecordDefinition.id)
+        .join(Record, Record.id == RecordDefinition.record_id)
+        .where(
+            Record.build_kind == TimelineTitle.build_kind,
+            Record.category_key == TimelineTitle.category_key,
+            Record.criterion == TimelineTitle.base_title,
+        )
+        .order_by(Record.version_id.is_not(None), RecordDefinition.id.desc())
+        .limit(1)
+        .correlate(TimelineTitle)
+        .scalar_subquery()
+    )
+    rows = await session.execute(
+        select(TimelineTitle.id, RecordDefinition)
+        .join(RecordDefinition, RecordDefinition.id == definition_ids)
+        .where(TimelineTitle.id.in_([standing.title_id for standing in standings]))
+    )
+    names = {title_id: definition for title_id, definition in rows}
+    return tuple(
+        replace(standing, catalogue_name=name.name_for_category(standing.category_key, standing.criterion))
+        if (name := names.get(standing.title_id)) is not None
+        else standing
+        for standing in standings
+    )
 
 
 def _standing(title: TimelineTitle, outcome: dict[str, object], version_id: int) -> ReleaseStanding:
+    holders = outcome.get("holders")
+    first = holders[0] if isinstance(holders, list) and holders else None
+    measurements = first.get("measurements") if isinstance(first, dict) else None
+    snapshots = (
+        [holder_metrics(title.build_kind, snapshot) for snapshot in measurements if isinstance(snapshot, dict)]
+        if isinstance(measurements, list)
+        else []
+    )
+    metrics = (
+        {name: metric for name, metric in snapshots[0].items() if all(s.get(name) == metric for s in snapshots[1:])}
+        if snapshots
+        else {}
+    )
     return ReleaseStanding(
         title.id,
         version_id,
@@ -191,6 +272,7 @@ def _standing(title: TimelineTitle, outcome: dict[str, object], version_id: int)
         title.category_key,
         RecordCriterion(title.base_title),
         outcome,
+        metrics=metrics,
     )
 
 

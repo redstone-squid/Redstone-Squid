@@ -3831,6 +3831,12 @@ export type ReleaseStanding = {
     outcome: {
         [key: string]: unknown;
     };
+    catalogue_name?: CatalogueName | null;
+    holders?: Array<PublicBuildMention>;
+    metrics?: {
+        [key: string]: RecordMetric;
+    };
+    history?: Array<RecordHolderPeriod>;
 };
 
 /**

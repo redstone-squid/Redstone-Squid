@@ -52081,6 +52081,36 @@
           "outcome": {
             "additionalProperties": {},
             "type": "object"
+          },
+          "catalogue_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildMention"
+            },
+            "type": "array",
+            "default": []
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordMetric"
+            },
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RecordHolderPeriod"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",

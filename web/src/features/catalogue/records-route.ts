@@ -2,6 +2,7 @@ import type {
   BuildKind,
   RecordCategorySort,
   RecordCriterion,
+  RecordEditionReleases,
   RecordView,
 } from "@/generated/types.gen";
 import { localizePath } from "@/locales/locale";
@@ -18,6 +19,31 @@ export const editionPath = (edition: Edition): string => `/records/${edition.toL
 
 /** Every version of `edition` a catalogue lists, for readers whose version picker can't search. */
 export const releasesPath = (edition: Edition): string => `${editionPath(edition)}/releases`;
+
+export const releaseStandingsPath = (edition: Edition, version: number): string =>
+  `${releasesPath(edition)}/${String(version)}`;
+
+/** Offer every release with results and keep published releases on their existing pages. */
+export function recordReleaseChoices(
+  url: URL,
+  { edition, releases, standing_releases = [] }: RecordEditionReleases,
+) {
+  const choices = new Map(
+    standing_releases.map((release) => [
+      release.version_id,
+      { release, href: localizePath(releaseStandingsPath(edition, release.version_id)) },
+    ]),
+  );
+  for (const release of releases) {
+    choices.set(release.version_id, {
+      release,
+      href: scopeHref(url, edition, String(release.version_id)),
+    });
+  }
+  return [...choices.values()].sort(
+    ({ release: a }, { release: b }) => b.major - a.major || b.minor - a.minor || b.patch - a.patch,
+  );
+}
 
 /**
  * The records `url` lists, in `edition` at `scope`, starting from the first page. Filters

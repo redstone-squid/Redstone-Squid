@@ -20,6 +20,7 @@ import type {
   RecordSeriesPage,
   RecordHolderChange,
   RecordEditionReleases,
+  ReleaseStanding,
   BrowserProvider,
   PrivacyNoticeDetail,
   SessionSnapshot,
@@ -1076,9 +1077,27 @@ async function routeRequest(request: Request): Promise<Response> {
           { key: "example-server", release: java1216 },
         ],
         releases: [java1216],
+        standing_releases: [{ version_id: 5, major: 1, minor: 21, patch: 5 }, java1216],
       },
       { edition: "Bedrock", aliases: [], releases: [] },
     ] satisfies RecordEditionReleases[]);
+  }
+  if (url.pathname === "/v1/records/standings/5" || url.pathname === "/v1/records/standings/5/11") {
+    const standing = {
+      title_id: 11,
+      version_id: 5,
+      edition: "Java",
+      build_kind: "door",
+      category_key: records[0].category_key,
+      criterion: records[0].criterion,
+      catalogue_name: records[0].catalogue_name,
+      outcome: {},
+      metrics: records[0].metrics,
+      holders: [{ ...builds[0], build_id: builds[0].id }],
+    } satisfies ReleaseStanding;
+    return url.pathname.endsWith("/11")
+      ? json(standing)
+      : json({ items: [standing], total: 1, next: null, prev: null });
   }
   if (url.pathname === "/v1/records/changes") return json(holderChanges(url));
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
