@@ -4,6 +4,7 @@ Each query uses its queue's claim specification so readiness counts include the
 same retry delays, visibility timeouts, and terminal states as claiming work.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Any
 
@@ -16,6 +17,7 @@ from squid.core.observability import record_gauge
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, ClaimedRowQueue, QueueSpec
 from squid.core.records.infrastructure.doors.range_publications import RANGE_RECOMPUTE_QUEUE_SPEC
 from squid.core.records.infrastructure.repository import RECORD_RECOMPUTE_QUEUE_SPEC
+from squid.core.records.models import RecordRecomputeQueueItem
 from squid.core.schematics.infrastructure.jobs import SCHEMATIC_JOB_SPEC
 from squid.core.schematics.infrastructure.render_jobs import SCHEMATIC_RENDER_QUEUE_SPEC
 from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
@@ -23,6 +25,8 @@ from squid.core.search.infrastructure.embeddings import SEARCH_EMBEDDING_QUEUE_S
 from squid.core.search.infrastructure.projection import SEARCH_PROJECTION_QUEUE_SPEC
 from squid.core.sync.infrastructure.repository import DISCORD_SYNC_QUEUE_SPEC
 from squid.core.worker_context import worker_scope
+
+logger = logging.getLogger(__name__)
 
 VISIBILITY_TIMEOUT_SECONDS = int(VISIBILITY_TIMEOUT.total_seconds())
 
@@ -104,6 +108,7 @@ class PostgresQueueHealthMonitor:
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
+        self._record_recompute_stalled = False
 
     async def record(self, *, context: ActingContext) -> None:
         with worker_scope(context):
@@ -118,6 +123,26 @@ class PostgresQueueHealthMonitor:
                         )
                     )
                 ).one()
+                record_age, record_attempts = (
+                    await session.execute(
+                        select(
+                            extract("epoch", func.now() - func.min(RecordRecomputeQueueItem.enqueued_at)),
+                            func.max(RecordRecomputeQueueItem.attempts),
+                        )
+                    )
+                ).one()
+            oldest_pending = float(record_age or 0)
+            max_attempts = int(record_attempts or 0)
+            record_gauge("squid.records.oldest_pending_recompute_age", oldest_pending)
+            record_gauge("squid.records.pending_recompute_max_attempts", max_attempts)
+            stalled = oldest_pending >= 3600 or max_attempts >= 3
+            if stalled and not self._record_recompute_stalled:
+                logger.warning(
+                    "Record refresh queue is stalled (oldest pending %.0fs, max attempts %d)",
+                    oldest_pending,
+                    max_attempts,
+                )
+            self._record_recompute_stalled = stalled
             record_gauge("squid.search.missing_current_records", missing)
             record_gauge("squid.search.oldest_pending_record_age", float(age or 0))
             for row in rows:

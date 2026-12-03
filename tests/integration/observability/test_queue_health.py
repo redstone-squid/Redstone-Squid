@@ -1,12 +1,17 @@
 """Queue-health labels and claim/backoff counts against the migrated schema."""
 
 from functools import partial
+from logging import WARNING
 
+import pytest
+from pytest_mock import MockerFixture
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.core.actors import ActingContext
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT
+from squid.worker import queue_health
+from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT, PostgresQueueHealthMonitor
 from tests.support.unit_of_work import transact
 
 EXPECTED_QUEUES = {
@@ -69,3 +74,28 @@ async def test_a_backed_off_row_is_neither_ready_nor_in_flight(
 
     row = (await _health(migrated_session_factory))["discord_sync"]
     assert (row.ready, row.in_flight, row.dead_letters) == (0, 0, 0)
+
+
+async def test_record_recompute_monitor_warns_during_backoff(
+    migrated_session_factory: async_sessionmaker[AsyncSession], mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        await session.execute(
+            text("""
+            INSERT INTO record_recompute_queue
+                (scope_key, build_kind, target, reasons, attempts, available_at)
+            VALUES ('door', 'door', 'kind', '["requested"]', 3, now() + interval '1 hour')
+            ON CONFLICT (scope_key) DO UPDATE
+                SET attempts = excluded.attempts, available_at = excluded.available_at
+        """)
+        )
+    gauge = mocker.patch.object(queue_health, "record_gauge")
+    monitor = PostgresQueueHealthMonitor(migrated_session_factory)
+    context = ActingContext.worker("queue-health")
+
+    with caplog.at_level(WARNING, logger=queue_health.__name__):
+        await monitor.record(context=context)
+        await monitor.record(context=context)
+
+    gauge.assert_any_call("squid.records.pending_recompute_max_attempts", 3)
+    assert sum("Record refresh queue is stalled" in message for message in caplog.messages) == 1
