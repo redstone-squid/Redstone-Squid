@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { scaleLinear } from "d3-scale";
+  import { scaleSymlog } from "d3-scale";
   import { Axis, ChartCore, Grid, Svg } from "layerchart";
   import { IsMounted } from "runed";
   import { cn } from "@/ui/cn";
@@ -10,6 +10,8 @@
   /**
    * A frontier where lower is better on both axes, drawn as a staircase: from each point the
    * best `y` holds until the next point's `x`, then drops. Pass `marks` in frontier order.
+   * Both axes are logarithmic, since a frontier's sizes and times often span orders of
+   * magnitude; zero is still drawn.
    *
    * A point with a `tiebreak` keeps the previous point's `y`, so it sits on a flat stretch of
    * the line; it is drawn hollow, captioned with its tiebreak when there is room, and keyed in
@@ -24,8 +26,9 @@
     title: string;
     description: string;
     marks: FrontierMark[];
-    x: ChartAxis<number>;
-    y: ChartAxis<number>;
+    /** Ticks fall on 1, 2, 3 or 5 of a power of ten times `tickUnit`, such as 20 for seconds. */
+    x: ChartAxis<number> & { tickUnit?: number };
+    y: ChartAxis<number> & { tickUnit?: number };
     table?: ChartTable;
     height?: "sm" | "md" | "lg";
     interactive?: boolean;
@@ -62,19 +65,39 @@
 
   const knownX = $derived(marks.flatMap((mark) => (mark.x === null ? [] : [mark.x])));
   const knownY = $derived(marks.flatMap((mark) => (mark.y === null ? [] : [mark.y])));
-  // From zero, so distances read as sizes, with room past the last point for its step's tail.
-  const xDomain = $derived.by((): [number, number] => {
-    if (x.domain !== undefined) return x.domain;
-    const high = Math.max(1, ...knownX);
-    return [
-      0,
-      scaleLinear()
-        .domain([0, high * 1.1])
-        .nice()
-        .domain()[1] ?? high,
-    ];
-  });
-  const yDomain = $derived<[number, number]>(y.domain ?? [0, Math.max(1, ...knownY)]);
+  // Symlog rather than log so a zero, such as an instant door, still has a place. The domain
+  // hugs the data instead of starting at zero, which would waste the decades below the
+  // smallest point; past the last size there is room for its step's tail.
+  const around = (values: number[], below: number, above: number): [number, number] =>
+    values.length === 0 ? [1, 10] : [Math.min(...values) / below, Math.max(1, ...values) * above];
+  const xDomain = $derived(x.domain ?? around(knownX, 1.15, 1.3));
+  const yDomain = $derived(y.domain ?? around(knownY, 1.3, 1.3));
+
+  /**
+   * Log ticks in `unit`s, from the densest steps per power of ten whose neighbours stay `gap`
+   * pixels apart over an axis `length` pixels long, and zero when the domain holds it.
+   */
+  function logTicks(
+    [low, high]: [number, number],
+    unit: number,
+    length: number,
+    gap: number,
+  ): number[] {
+    const perRatio = length / Math.log(high / Math.max(low, unit));
+    const tiers = [[1, 1.5, 2, 3, 4, 5, 7], [1, 2, 3, 5], [1, 2, 5], [1, 3], [1]];
+    const steps = tiers.find((tier) => {
+      const closest = Math.min(...tier.map((step, i) => (tier[i + 1] ?? 10) / step));
+      return Math.log(closest) * perRatio >= gap;
+    }) ?? [1];
+    const ticks = low <= 0 ? [0] : [];
+    for (let power = Math.floor(Math.log10(Math.max(1, low) / unit)); ; power++) {
+      // Rounded so 0.1 × 3 × 20 lands on 6 and not 6.000000000000001.
+      const values = steps.map((step) => Number((step * 10 ** power * unit).toPrecision(12)));
+      if (values[0] === undefined || values[0] > high) break;
+      ticks.push(...values.filter((value) => value >= low && value <= high));
+    }
+    return ticks;
+  }
 
   // The caption may not fit on the plot, so the tiebreak is always in the spoken name.
   const describe = (mark: FrontierMark) =>
@@ -149,10 +172,10 @@
       {width}
       height={plotHeight}
       data={marks}
-      xScale={scaleLinear()}
+      xScale={scaleSymlog()}
+      yScale={scaleSymlog()}
       {xDomain}
       {yDomain}
-      yNice
       {padding}
       tooltipContext={false}
       class="w-full!"
@@ -166,6 +189,7 @@
           mark.y === null ? yLane : (context.yScale(mark.y) as number)}
         {@const unknown = (mark: FrontierMark) => mark.x === null || mark.y === null}
         {@const last = marks.at(-1)}
+        {@const yTicks = logTicks(yDomain, y.tickUnit ?? 1, context.height, 28)}
         {@const nearest = (event: PointerEvent | MouseEvent) => {
           const svg = (event.currentTarget as SVGElement).ownerSVGElement;
           const box = svg?.getBoundingClientRect();
@@ -179,10 +203,10 @@
           return distances.indexOf(Math.min(...distances));
         }}
         <Svg viewBox={`0 0 ${width} ${plotHeight}`} class="size-full overflow-visible">
-          <Grid y classes={{ line: "stroke-line" }} />
+          <Grid y {yTicks} classes={{ line: "stroke-line" }} />
           <Axis
             placement="left"
-            ticks={Math.max(2, Math.round(plotHeight / 60))}
+            ticks={yTicks}
             format={formatY}
             label={y.label}
             labelPlacement="start"
@@ -190,10 +214,7 @@
           />
           <Axis
             placement="bottom"
-            ticks={(scale) =>
-              (scale.ticks?.(Math.max(2, Math.floor(width / 100))) ?? []).filter((tick: number) =>
-                Number.isInteger(tick),
-              )}
+            ticks={logTicks(xDomain, x.tickUnit ?? 1, context.width, 56)}
             format={formatX}
             label={x.label}
             rule
@@ -310,10 +331,11 @@
                 {@render marker()}
               {/if}
               <!-- A rough width for xs text: caption only when the neighbours leave room. -->
+              <!-- Above the step at the bottom of the plot, so it clears the axis. -->
               {#if hollow && room > caption.length * 3.5 + 12}
                 <text
                   x={px(mark)}
-                  y={py(mark) + 18}
+                  y={py(mark) + (py(mark) > context.height - 30 ? -18 : 18)}
                   dy="0.32em"
                   text-anchor="middle"
                   class="pointer-events-none fill-fg-muted text-xs">{caption}</text

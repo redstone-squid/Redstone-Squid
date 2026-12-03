@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RecordView } from "@/generated/types.gen";
-  import { durationText, timeUnit } from "@/locales/durations";
+  import { durationText, TICKS_PER_SECOND, timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
   import FrontierChart from "@/ui/chart/FrontierChart.svelte";
@@ -78,7 +78,11 @@
   description={m.recordFrontierChartDescription()}
   {marks}
   x={{ label: m.recordFrontierVolumeAxis() }}
-  y={{ label: speed, format: (ticks) => durationText(ticks, unit) }}
+  y={{
+    label: speed,
+    format: (ticks) => durationText(ticks, unit),
+    tickUnit: unit === "seconds" ? TICKS_PER_SECOND : 1,
+  }}
   interactive
   labels={{
     showData: m.catalogueShowData(),
