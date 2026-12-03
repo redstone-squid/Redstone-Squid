@@ -6992,7 +6992,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:233"
+      "squid/core/builds/domain/models.py:194"
     ]
   },
   "builds-build-data-invalid": {
@@ -7010,7 +7010,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/models.py:250"
+      "squid/core/builds/models.py:253"
     ]
   },
   "builds-check-id-action": {
@@ -7133,7 +7133,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:257"
+      "squid/core/builds/domain/models.py:218"
     ]
   },
   "builds-restriction-does-not-exist": {
