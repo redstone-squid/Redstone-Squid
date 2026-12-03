@@ -4,8 +4,10 @@ from sqlalchemy import CheckConstraint, Integer, SmallInteger, Text, UniqueConst
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
+from squid.core.errors import DataIntegrityError
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC
+from squid.core.versions.domain import MinecraftVersion
 
 
 class Version(Base):
@@ -39,6 +41,13 @@ class Version(Base):
     def number(self) -> tuple[int, int, int]:
         """The release number, which orders releases of one edition."""
         return self.major_version, self.minor_version, self.patch_number
+
+    @property
+    def release(self) -> MinecraftVersion:
+        if self.edition != "Java" and self.edition != "Bedrock":
+            msg = f"Unsupported Minecraft edition in database: {self.edition!r}"
+            raise DataIntegrityError(msg, context={"edition": self.edition})
+        return MinecraftVersion(self.edition, *self.number)
 
     @property
     def name(self) -> str:

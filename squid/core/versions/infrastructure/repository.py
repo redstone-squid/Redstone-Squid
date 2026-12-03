@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.errors import ConflictError, DataIntegrityError
+from squid.core.errors import ConflictError
 from squid.core.i18n import tr
 from squid.core.records.models import Record, RecordVersionAlias
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry, parse_version_string
@@ -140,27 +140,15 @@ class VersionRepository:
                 raise VersionExistsError(str(version)) from error
             raise
 
-    @classmethod
-    def _to_entry(cls, row: Version) -> VersionEntry:
+    @staticmethod
+    def _to_entry(row: Version) -> VersionEntry:
         return VersionEntry(
             id=row.id,
-            version=MinecraftVersion(
-                edition=cls._to_edition(row.edition),
-                major=row.major_version,
-                minor=row.minor_version,
-                patch=row.patch_number,
-            ),
+            version=row.release,
             data_version=row.data_version,
             released_at=row.released_at,
             breaks_compatibility=row.breaks_compatibility,
         )
-
-    @staticmethod
-    def _to_edition(value: str) -> Edition:
-        if value == "Java" or value == "Bedrock":
-            return value
-        msg = f"Unsupported Minecraft edition in database: {value!r}"
-        raise DataIntegrityError(msg, context={"edition": value})
 
     async def data_version_for(self, version_label: str) -> int | None:
         """Return the data version, or None for an invalid label, unknown release, or missing value."""
