@@ -416,11 +416,9 @@ describe("records page", () => {
     const section = screen.getByRole("region", { name: "Seamless door" });
     const [first, second, three] = within(section).getAllByRole("listitem");
     if (!first || !second || !three) throw new Error("The series needs a card per holder.");
-    // Each shared holder's card links to the record and previews its own build.
-    for (const [card, buildId] of [
-      [first, mention.build_id],
-      [second, 99],
-    ] as const) {
+    // A shared holder's card, preview included, leads to the record, which leads on to the
+    // build.
+    for (const card of [first, second]) {
       expect(within(card).getByRole("link", { name: "2×2" })).toHaveAttribute(
         "href",
         "/records/java/1-smallest-2-2-seamless-door",
@@ -428,9 +426,8 @@ describe("records page", () => {
       expect(
         within(card)
           .getAllByRole("link")
-          .map((link) => link.getAttribute("href"))
-          .filter((href) => href?.startsWith("/builds/")),
-      ).toEqual([`/builds/${String(buildId)}`]);
+          .filter((link) => link.getAttribute("href")?.startsWith("/builds/")),
+      ).toEqual([]);
     }
     expect(within(first).getByText(m.recordSharedCount({ count: 2 }))).toBeVisible();
     expect(within(second).getByText(m.recordsSeriesShared())).toBeVisible();

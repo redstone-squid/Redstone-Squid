@@ -11,13 +11,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import {
-    buildHref,
-    buildName,
-    holderBuild,
-    recordHref,
-    recordMeasurements,
-  } from "./presentation";
+  import { buildName, holderBuild, recordHref, recordMeasurements } from "./presentation";
   import type { Edition } from "./records-route";
 
   /**
@@ -53,12 +47,7 @@
 
 {#snippet thumbnail()}
   {#if holders[0]}
-    <BuildPreview
-      build={holderBuild(holders[0])}
-      href={buildHref(holders[0].build_id)}
-      thumbnail="square"
-      class="size-10 rounded-xs"
-    />
+    <BuildPreview build={holderBuild(holders[0])} thumbnail="square" class="size-10 rounded-xs" />
   {/if}
 {/snippet}
 {#snippet status()}

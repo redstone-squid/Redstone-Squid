@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { PublicBuildMention, RecordSeries, SeriesRecord } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import Card from "@/ui/data/Card.svelte";
@@ -9,8 +8,6 @@
   import Section from "@/ui/patterns/Section.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import {
-    buildHref,
-    buildName,
     HOLDER_LIMIT,
     holderBuild,
     recordHref,
@@ -26,9 +23,9 @@
    * share, so each card only says its size, deciding value and holder.
    *
    * A record shared by several builds gets a card per holder, up to `HOLDER_LIMIT` and then one
-   * counting the rest, in a run outlined as one group that wraps with the grid. Each holder's
-   * preview links to its build; the rest of every card links to the record. Frontier series
-   * list their points instead, a row per size.
+   * counting the rest, in a run outlined as one group that wraps with the grid. Every card links
+   * to its record, which leads on to the build. Frontier series list their points instead, a row
+   * per size.
    */
   type Props = { series: RecordSeries[] };
   let { series }: Props = $props();
@@ -84,19 +81,11 @@
               >
                 {#snippet media()}
                   {#if slot.holder !== undefined}
-                    <!-- Raised above the card's stretched record link. -->
-                    <Link
-                      href={buildHref(slot.holder.build_id)}
-                      class="relative z-sticky block"
-                      aria-label={buildName(holderBuild(slot.holder))}
-                      title={buildName(holderBuild(slot.holder))}
-                    >
-                      <BuildPreview
-                        build={holderBuild(slot.holder)}
-                        thumbnail="wide"
-                        class="w-full"
-                      />
-                    </Link>
+                    <BuildPreview
+                      build={holderBuild(slot.holder)}
+                      thumbnail="wide"
+                      class="w-full"
+                    />
                   {/if}
                 {/snippet}
                 {#if slot.more !== undefined}
