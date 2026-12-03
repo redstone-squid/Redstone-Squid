@@ -37,6 +37,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/enqueue_vote_session_sync.sql
 \ir public/TRIGGER_FUNCTIONS/finish_build_edit_trigger.sql
 \ir public/FUNCTIONS/get_quantified_version_names.sql
+\ir public/TRIGGER_FUNCTIONS/invalidate_record_choice_cache.sql
 \ir public/FUNCTIONS/minecraft_spec_excludes.sql
 \ir public/FUNCTIONS/publish_domain_event.sql
 \ir public/TRIGGER_FUNCTIONS/record_submission_decision.sql
@@ -173,6 +174,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/published_record_categories_id_seq.sql
 \ir public/TABLES/record_category_memberships.sql
 \ir public/SEQUENCES/record_category_memberships_id_seq.sql
+\ir public/TABLES/record_choice_cache.sql
 \ir public/TABLES/record_computation_runs.sql
 \ir public/SEQUENCES/record_computation_runs_id_seq.sql
 \ir public/TABLES/record_drift.sql

@@ -201,7 +201,9 @@ class RecordRunRepository(Protocol):
         self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
     ) -> Page[tuple[str, tuple[GroupedRecordResult, ...]]]: ...
 
-    async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
+    async def record_category_choices(
+        self, *, filters: RecordListFilters, use_cache: bool = False
+    ) -> RecordCategoryChoices: ...
 
     async def list_holder_changes(self, *, filters: RecordListFilters, limit: int) -> tuple[RecordHolderChange, ...]:
         """Return the latest holder changes of live records, newest first."""

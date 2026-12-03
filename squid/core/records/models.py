@@ -289,6 +289,19 @@ class Record(Base, kw_only=True):
         )
 
 
+class RecordChoiceCache(Base, kw_only=True):
+    """The count payloads for the default all-time door listings."""
+
+    __tablename__ = "record_choice_cache"
+    __table_args__ = (CheckConstraint("id", name="record_choice_cache_singleton"),)
+
+    id: Mapped[bool] = mapped_column(Boolean, primary_key=True)
+    generation: Mapped[int] = mapped_column(BigInteger)
+    invalidated_by: Mapped[str | None] = mapped_column(Text)
+    java: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    bedrock: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+
+
 class PublishedCategory(Base, kw_only=True):
     """One live category in a catalogue version scope."""
 

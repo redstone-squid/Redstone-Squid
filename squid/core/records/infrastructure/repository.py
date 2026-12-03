@@ -8,6 +8,7 @@ from itertools import batched, pairwise
 from re import fullmatch
 from typing import Any, cast
 
+from pydantic import TypeAdapter
 from sqlalchemy import (
     BigInteger,
     ColumnElement,
@@ -113,6 +114,7 @@ from squid.core.records.models import (
     PublishedCategory,
     Record,
     RecordCategoryMembership,
+    RecordChoiceCache,
     RecordDefinition,
     RecordDefinitionTag,
     RecordHolder,
@@ -134,6 +136,8 @@ from squid.core.versions.models import Version
 
 # Adopted with the original catalogue rules. Editing the guide does not activate a revision.
 RULES_SOURCE_DIGEST = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
+_RECORD_CHOICES = TypeAdapter(RecordCategoryChoices)
+
 RANKING_VERSION = "14"
 TITLE_FORMAT_VERSION = "5"
 
@@ -1268,7 +1272,41 @@ class PostgresRecordRepository:
             ),
         )
 
-    async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
+    async def record_category_choices(
+        self, *, filters: RecordListFilters = ALL_RECORDS, use_cache: bool = False
+    ) -> RecordCategoryChoices:
+        """Optionally reuse default counts for a read unit of work that commits cache fills."""
+        default = RecordListFilters(
+            edition=filters.edition,
+            version="all_time",
+            build_kinds=(BuildKind.DOOR,),
+            criteria=(RecordCriterion.SMALLEST,),
+        )
+        if (
+            not use_cache
+            or filters.edition is None
+            or not _only_all_time(filters)
+            or replace(filters, version="all_time", version_scopes=()) != default
+        ):
+            return await self._compute_category_choices(filters)
+
+        session = self._session()
+        column = RecordChoiceCache.java if filters.edition == "Java" else RecordChoiceCache.bedrock
+        generation, cached = (await session.execute(select(RecordChoiceCache.generation, column))).one()
+        if cached is not None:
+            return _RECORD_CHOICES.validate_python(cached)
+
+        choices = await self._compute_category_choices(filters)
+        # A concurrent invalidation or cache fill wins. Never publish an older snapshot
+        # under the new generation.
+        await session.execute(
+            update(RecordChoiceCache)
+            .where(RecordChoiceCache.generation == generation, column.is_(None))
+            .values({column: _RECORD_CHOICES.dump_python(choices, mode="json")})
+        )
+        return choices
+
+    async def _compute_category_choices(self, filters: RecordListFilters) -> RecordCategoryChoices:
         # Keep the aggregates in one statement so PostgreSQL can reuse their input rows.
         # Each count drops its own filter, and kind counts also drop the opening filter.
         def matching_rows(rows: CTE) -> CTE:

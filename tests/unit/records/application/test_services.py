@@ -293,7 +293,9 @@ class FakeRuns:
     ) -> Page[tuple[str, tuple[GroupedRecordResult, ...]]]:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
-    async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
+    async def record_category_choices(
+        self, *, filters: RecordListFilters = ALL_RECORDS, use_cache: bool = False
+    ) -> RecordCategoryChoices:
         return RecordCategoryChoices(
             matching=ChoiceCount(0, 0), kinds={}, criteria={}, door_sizes=(), door_orientations={}, tags=(), creators=()
         )

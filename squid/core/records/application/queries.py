@@ -140,7 +140,8 @@ class PublicRecordQueryService:
             page = await uow.records.list_record_series(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
-            choices = await uow.records.record_category_choices(filters=filters)
+            choices = await uow.records.record_category_choices(filters=filters, use_cache=True)
+            await uow.commit()
         holder_ids = tuple(
             dict.fromkeys(
                 build_id for _, records in page.items for record in records for build_id in record.holder_build_ids

@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -30,7 +30,7 @@ from squid.core.records.application.models import (
     TagCount,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
-from squid.core.records.models import RecordResult
+from squid.core.records.models import RecordChoiceCache, RecordResult
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
 from squid_i18n import localization_scope
@@ -530,3 +530,29 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         ((_, (two, three)),) = (await uow.records.list_record_series(filters=frontier, page_size=1)).items
         # Listings skip the rest of the evidence, but series show each size's frontier.
         assert [[p.volume for p in f.points] if f else None for f in (two.frontier, three.frontier)] == [[32], [48]]
+
+    default = replace(smallest, edition="Java", build_kinds=(BuildKind.DOOR,))
+    async with factory() as uow:
+        choices = await uow.records.record_category_choices(filters=default, use_cache=True)
+        await uow.commit()
+    async with sessions() as session:
+        cached = (await session.scalars(select(RecordChoiceCache))).one()
+        assert cached.java is not None
+        assert cached.bedrock is None
+        generation = cached.generation
+
+    async with factory() as uow:
+        assert await uow.records.record_category_choices(filters=default, use_cache=True) == choices
+
+    async with sessions.begin() as session:
+        await session.execute(
+            update(TagDefinition).where(TagDefinition.stable_key == "woven").values(display_name="Mesh")
+        )
+    async with sessions() as session:
+        cached = (await session.scalars(select(RecordChoiceCache))).one()
+        assert cached.java is None
+        assert cached.generation == generation + 1
+    async with factory() as uow:
+        refreshed = await uow.records.record_category_choices(filters=default, use_cache=True)
+        assert any(tag.name == "Mesh" for tag in refreshed.tags)
+        await uow.commit()
