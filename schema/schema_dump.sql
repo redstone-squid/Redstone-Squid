@@ -11688,20 +11688,6 @@ CREATE TRIGGER search_documents_enqueue_dependents_update AFTER UPDATE ON public
 
 
 --
--- Name: search_embedding_queue search_embedding_queue_work_activity; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER search_embedding_queue_work_activity AFTER INSERT OR DELETE OR UPDATE ON public.search_embedding_queue FOR EACH ROW EXECUTE FUNCTION public.record_work_activity('queue', 'document_id');
-
-
---
--- Name: search_projection_queue search_projection_queue_work_activity; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER search_projection_queue_work_activity AFTER INSERT OR DELETE OR UPDATE ON public.search_projection_queue FOR EACH ROW EXECUTE FUNCTION public.record_work_activity('queue', 'id');
-
-
---
 -- Name: starboard_entries starboard_entries_enqueue_discord_sync; Type: TRIGGER; Schema: public; Owner: -
 --
 

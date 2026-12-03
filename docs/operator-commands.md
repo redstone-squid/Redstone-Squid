@@ -44,4 +44,4 @@ FROM trace_work_activity((
 ORDER BY t.id;
 ```
 
-The operator and effective actor identify the caller of each transition. A new worker execution gets its own invocation ID on every attempt. Missing identity denotes work outside an attributed invocation, including older producers during rollout. Collection starts when the migration runs. Access to these records belongs with internal audit access.
+The operator and effective actor identify the caller of each transition. A new worker execution gets its own invocation ID on every attempt. Missing identity denotes work outside an attributed invocation, including older producers during rollout. The worker deletes activity older than 30 days, so older traces stop early. Search queues are not recorded. Access to these records belongs with internal audit access.
