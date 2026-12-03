@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral, OpeningShape
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral, OpeningChoice
 from squid.core.builds.models import BuildCredit, Door
 from squid.core.i18n import localization_for
 from squid.core.pagination import PageSelector
@@ -21,7 +21,6 @@ from squid.core.records.application.models import (
     ChoiceCount,
     CreatorCount,
     DoorOpeningSize,
-    DoorSizeCount,
     GroupedRecordResult,
     RecordHolderChangeKind,
     RecordListFilters,
@@ -143,7 +142,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert {record.category_key for record in first_category} == {two.category_key}
         criteria = [record.criterion for record in first_category]
         assert criteria == sorted(criteria, key=list(RecordCriterion).index)
-        three = replace(all_time, door_opening=DoorOpeningFilter(min_width=3, max_width=3, max_height=3))
+        three = replace(all_time, door_opening=DoorOpeningFilter.parse("3x1-3"))
         (sized,) = (await records.list_record_categories(filters=three, page_size=5)).items
         assert sized[0].category_key.startswith("door:door|3x3|")
         assert isinstance(sized[0], GroupedRecordResult)
@@ -152,14 +151,14 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         # Each opening's category has six records, held by one build.
         assert choices.kinds == {BuildKind.DOOR: ChoiceCount(12, 2)}
         assert choices.matching == ChoiceCount(6, 1)
-        assert choices.door_sizes == (DoorSizeCount(2, 2, 1, 6, 1), DoorSizeCount(3, 3, 1, 6, 1))
+        assert choices.openings == (OpeningChoice("2x2", 1), OpeningChoice("3x3", 1), OpeningChoice("nxn", 2))
         assert choices.criteria[RecordCriterion.SMALLEST] == ChoiceCount(1, 1)
         # The criterion filter narrows what is listed but not the criteria on offer.
         only_first = await records.record_category_choices(filters=replace(three, criteria=(RecordCriterion.FIRST,)))
         assert only_first.criteria == choices.criteria
-        square = replace(all_time, door_opening=DoorOpeningFilter(min_width=2, min_depth=1, shape=OpeningShape.SQUARE))
+        square = replace(all_time, door_opening=DoorOpeningFilter.parse("2+x2+x1, square"))
         assert (await records.list_record_categories(filters=square, page_size=5)).total == 2
-        wide = replace(all_time, door_opening=DoorOpeningFilter(shape=OpeningShape.WIDE))
+        wide = replace(all_time, door_opening=DoorOpeningFilter.parse("wide"))
         assert (await records.list_record_categories(filters=wide, page_size=5)).total == 0
         assert await records.count_published_records(filters=wide) == 0
 
@@ -167,7 +166,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         (tagged_category,) = (await records.list_record_categories(filters=tagged, page_size=1)).items
         assert [record.record_id for record in tagged_category] == [two.record_id]
         tagged_choices = await records.record_category_choices(filters=tagged)
-        assert tagged_choices.door_sizes == (DoorSizeCount(2, 2, 1, 1, 1),)
+        assert tagged_choices.openings == (OpeningChoice("2x2", 1), OpeningChoice("nxn", 1))
         # Tag counts keep the tag filter, since adding a tag narrows what is already listed.
         assert tagged_choices.tags == (TagCount(pattern.slug, "Woven", 1, 1, TagSemanticKind.PATTERN, None),)
         everywhere = (await records.record_category_choices(filters=all_time)).tags

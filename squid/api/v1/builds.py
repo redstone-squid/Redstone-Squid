@@ -54,7 +54,7 @@ from squid.core.builds.application import (
     PublicBuildSummary,
 )
 from squid.core.builds.application.edits import BUILD_EDIT, build_target, patch_values
-from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter
+from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningChoice
 from squid.core.builds.errors import (
     BuildNotFoundError,
     BuildRevisionRequiredError,
@@ -416,6 +416,40 @@ async def get_build_media(
 
 
 @get(
+    "/openings",
+    responses=responses(400, 422, 503),
+    operation_id="builds_openings",
+    security=[ANONYMOUS, SERVICE, WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def list_build_openings(
+    build_queries: BuildQueries,
+    caller: CurrentCaller,
+    category: FromQuery[list[BuildCategory] | None] = None,
+    version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    tag_id: FromQuery[list[int] | None] = None,
+    tag_slug: FromQuery[list[str] | None] = None,
+    account_id: FromQuery[list[UUID] | None] = None,
+    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+) -> list[OpeningChoice]:
+    """Suggest door openings for the approved builds these filters list, each with its build count.
+
+    The common sizes come first, smallest first, then patterns such as nxn and nx(n+1). Pass a
+    suggestion's expression as opening to /v1/builds to list it. Suggestions without builds are
+    left out.
+    """
+    filters = BuildListFilters(
+        tuple(dict.fromkeys(category or ())),
+        tuple(dict.fromkeys(version_id or ())),
+        tag_ids=tuple(dict.fromkeys(tag_id or ())),
+        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
+        public_account_ids=tuple(dict.fromkeys(account_id or ())),
+        creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
+    )
+    return list(await build_queries.opening_choices(filters, context=caller.context()))
+
+
+@get(
     "/",
     responses=responses(400, 401, 403, 422, 503),
     response_class=ListResponse,
@@ -443,7 +477,7 @@ async def list_builds(
 ) -> Response[Page[PublicBuildSummary]]:
     """List builds in a named order, approved ones unless another status is selected.
 
-    Every tag_id and tag_slug must match. Door opening bounds and shape keep only doors. account_id and creator_name_id select builds with a
+    Every tag_id and tag_slug must match. An opening keeps only doors. account_id and creator_name_id select builds with a
     matching credit in any role. With submitted_by=me the caller sees their own builds in every status;
     other unpublished listings require build.submission.view_pending permission. Text search
     lives at /v1/search.
@@ -542,6 +576,7 @@ router = Router(
         get_mirrored_image,
         get_thumbnail,
         get_retained_thumbnail,
+        list_build_openings,
         list_builds,
         report_compatibility,
     ],

@@ -42,9 +42,10 @@ from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATION_NAMES,
+    FLIPPABLE_ORIENTATIONS,
 )
 from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS
-from squid.core.builds.infrastructure.listing import door_opening_conditions
+from squid.core.builds.infrastructure.listing import count_opening_choices, door_opening_conditions
 from squid.core.builds.models import BuildCredit
 from squid.core.errors import NotFoundError, ServiceUnavailableError, ValidationError
 from squid.core.events.infrastructure.repository import publish_domain_event
@@ -62,7 +63,6 @@ from squid.core.records.application.models import (
     ComputedRecordResult,
     CreatorCount,
     DoorOpeningSize,
-    DoorSizeCount,
     GroupedRecordResult,
     PriorPublication,
     PublishedRecordResult,
@@ -1234,7 +1234,9 @@ class PostgresRecordRepository:
         for kind in filters.build_kinds:
             statement = statement.where(category.build_kind == kind)
         statement = statement.where(*_version_conditions(category.version_id, filters))
-        statement = statement.where(*door_opening_conditions(filters.door_opening, *opening))
+        statement = statement.where(
+            *door_opening_conditions(filters.door_opening, *opening, flippable=_flippable(category.category_key))
+        )
         if not filters.narrows_records:
             return statement
         # The publication already records which criteria exist. Only time-based sort
@@ -1337,6 +1339,17 @@ class PostgresRecordRepository:
         )
 
         door_orientation = _door_orientation(rows.c.category_key)
+        openings = (
+            select(
+                rows.c.door_width.label("width"),
+                rows.c.door_height.label("height"),
+                rows.c.door_depth.label("depth"),
+                func.coalesce(_flippable(rows.c.category_key), false()).label("flippable"),
+                rows.c.build_id,
+            )
+            .where(rows.c.matches_kind, rows.c.matches_criterion, rows.c.matches_orientation)
+            .subquery()
+        )
         statement = select(
             _choice_array(_choice_counts(matching)),
             _choice_array(
@@ -1350,16 +1363,6 @@ class PostgresRecordRepository:
                 .group_by(rows.c.criterion)
             ),
             _choice_array(
-                _choice_counts(rows, rows.c.door_width, rows.c.door_height, rows.c.door_depth)
-                .where(
-                    rows.c.matches_kind,
-                    rows.c.matches_criterion,
-                    rows.c.matches_orientation,
-                    rows.c.door_width.is_not(None),
-                )
-                .group_by(rows.c.door_width, rows.c.door_height, rows.c.door_depth)
-            ),
-            _choice_array(
                 _choice_counts(rows, door_orientation)
                 .where(rows.c.matches_kind, rows.c.matches_criterion, rows.c.matches_opening)
                 .group_by(door_orientation)
@@ -1368,7 +1371,7 @@ class PostgresRecordRepository:
             _choice_array(creators),
             _choice_array(patterns) if patterns is not None else literal(None),
         )
-        totals, kinds, criteria, openings, orientations, tags, creators, patterns = (
+        totals, kinds, criteria, orientations, tags, creators, patterns = (
             await self._session().execute(statement)
         ).one()
         by_orientation = {name: ChoiceCount(records, builds) for name, records, builds in orientations or ()}
@@ -1379,7 +1382,7 @@ class PostgresRecordRepository:
             matching=ChoiceCount(*totals[0]),
             kinds={BuildKind(kind): ChoiceCount(records, builds) for kind, records, builds in kinds or ()},
             criteria={criterion: by_criterion[criterion] for criterion in RecordCriterion if criterion in by_criterion},
-            door_sizes=tuple(DoorSizeCount(*row) for row in sorted(openings or ())),
+            openings=await count_opening_choices(self._session(), openings),
             door_orientations={name: by_orientation[name] for name in DOOR_ORIENTATION_NAMES if name in by_orientation},
             tags=tuple(
                 sorted(
@@ -1417,7 +1420,11 @@ class PostgresRecordRepository:
                 and_(
                     true(),
                     *door_opening_conditions(
-                        filters.door_opening, category.door_width, category.door_height, category.door_depth
+                        filters.door_opening,
+                        category.door_width,
+                        category.door_height,
+                        category.door_depth,
+                        flippable=_flippable(category.category_key),
                     ),
                 ).label("matches_opening"),
                 (Record.door_orientation_in(filters.door_orientations) if filters.door_orientations else true()).label(
@@ -1515,6 +1522,7 @@ class PostgresRecordRepository:
             PublishedCategory.door_width,
             PublishedCategory.door_height,
             PublishedCategory.door_depth,
+            flippable=_flippable(PublishedCategory.category_key),
         ):
             statement = statement.where(
                 select(PublishedCategory.category_key)
@@ -2152,10 +2160,15 @@ def _choice_tag_counts(rows: CTE, *, patterns: bool | None) -> Select[*tuple[Any
     return record_tags.union_all(showcase_tags)
 
 
-def _door_orientation(category_key: ColumnElement[str]) -> ColumnElement[str]:
+def _door_orientation(category_key: SQLColumnExpression[str]) -> ColumnElement[str]:
     """A door category's orientation; null for other kinds."""
     # A door's base key ends with its orientation: door:door|5x5|t[3]|Door:r[...]:p[...].
     return func.substring(category_key, rf"\|({'|'.join(DOOR_ORIENTATION_NAMES)}):r\[")
+
+
+def _flippable(category_key: SQLColumnExpression[str]) -> ColumnElement[bool]:
+    """Whether a category's door opening reads the same either way round."""
+    return _door_orientation(category_key).in_(FLIPPABLE_ORIENTATIONS)
 
 
 def _most_builds(choice: TagCount | CreatorCount) -> tuple[int, int, str]:

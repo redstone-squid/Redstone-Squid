@@ -10,6 +10,7 @@ import pytest
 from litestar import Litestar, get, post
 from litestar.di import Provide
 
+from squid.api.errors import exception_handlers
 from squid.api.security import ANONYMOUS
 from squid.api.v1.records import (
     get_door_ranges,
@@ -23,7 +24,7 @@ from squid.api.v1.records import (
 from squid.api.v1.schemas.builds import door_opening_filter
 from squid.core.builds.application import PublicBuildDimensions, PublicBuildPreview, PublicBuildSummary, PublicBuildTag
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildStatus
-from squid.core.builds.domain import BuildCategory, DoorOpeningFilter, OpeningShape
+from squid.core.builds.domain import BuildCategory, DoorOpeningFilter, OpeningChoice
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
@@ -43,7 +44,6 @@ from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
     ChoiceCount,
     CreatorCount,
-    DoorSizeCount,
     PublicRecordDetail,
     PublicRecordSummary,
     PublishedRecordResult,
@@ -116,7 +116,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         matching=ChoiceCount(3, 2),
         kinds={BuildKind.DOOR: ChoiceCount(3, 2)},
         criteria={RecordCriterion.FASTEST: ChoiceCount(3, 2)},
-        door_sizes=(DoorSizeCount(2, 3, 1, 3, 2),),
+        openings=(OpeningChoice("2x3", 2),),
         door_orientations={"Door": ChoiceCount(3, 2)},
         tags=(TagCount("glass", "Glass", 2, 1, TagSemanticKind.RESTRICTION, "component"),),
         creators=(CreatorCount(7, "Alice", 3, 2),),
@@ -129,7 +129,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     handler = get("/categories", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(
         list_record_categories.fn
     )
-    app = Litestar([handler], dependencies=_DEPENDENCIES)
+    app = Litestar([handler], dependencies=_DEPENDENCIES, exception_handlers=exception_handlers())
 
     # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
@@ -137,9 +137,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         response = await client.get(
             "/categories",
             params={
-                "door_width_min": 2,
-                "door_height_max": 3,
-                "door_shape": "tall",
+                "opening": "2+x1-3, tall",
                 "any_pattern_slug": ["full", "funnel"],
                 "unrestricted": "true",
                 "creator_name_id": 7,
@@ -147,7 +145,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
                 "offset": 1,
             },
         )
-        rejected = await client.get("/categories", params={"door_width_min": 0})
+        rejected = await client.get("/categories", params={"opening": "3x3x3x3"})
 
     assert response.status_code == 200
     body = response.json()
@@ -159,7 +157,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         "matching": {"records": 3, "builds": 2},
         "kinds": {"door": {"records": 3, "builds": 2}},
         "criteria": {"fastest": {"records": 3, "builds": 2}},
-        "door_sizes": [{"width": 2, "height": 3, "depth": 1, "records": 3, "builds": 2}],
+        "openings": [{"expression": "2x3", "builds": 2}],
         "door_orientations": {"Door": {"records": 3, "builds": 2}},
         "tags": [
             {
@@ -178,7 +176,7 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
     assert kwargs["selector"] == PageSelector(offset=1)
     assert kwargs["filters"] == RecordListFilters(
-        door_opening=DoorOpeningFilter(min_width=2, max_height=3, shape=OpeningShape.TALL),
+        door_opening=DoorOpeningFilter.parse("2+x1-3, tall"),
         any_pattern_slugs=("full", "funnel"),
         unrestricted=True,
         creator_name_ids=(7,),

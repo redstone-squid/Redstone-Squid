@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Table,
     delete,
+    false,
     func,
     literal,
     select,
@@ -44,13 +45,16 @@ from squid.core.builds.application.queries import (
 )
 from squid.core.builds.application.tags import validate_tag_editions
 from squid.core.builds.domain import (
+    ANY_DOOR_OPENING,
     EMPTY_BUILD_FILTERS,
+    FLIPPABLE_ORIENTATIONS,
     BuildCategory,
     BuildListFilters,
     BuildStatus,
     Credit,
     CreditRole,
     Info,
+    OpeningChoice,
     UnresolvedTags,
 )
 from squid.core.builds.domain.compatibility import BuildEditions
@@ -58,7 +62,7 @@ from squid.core.builds.domain.events import BuildEdited
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError, InvalidBuildError
 from squid.core.builds.history import BuildEditActor, BuildEditContext, HistoryOperation
 from squid.core.builds.infrastructure.edit_scope import build_edit_scope
-from squid.core.builds.infrastructure.listing import filter_build_listing
+from squid.core.builds.infrastructure.listing import count_opening_choices, filter_build_listing
 from squid.core.builds.infrastructure.loading import BuildLoader
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
@@ -469,6 +473,26 @@ class BuildRepository:
             filters=filters,
         )
         return await session.scalar(statement) or 0
+
+    async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]:
+        """The suggested openings among the approved builds `filters` lists, whatever their opening."""
+        entrance, door = Entrance.__table__, Door.__table__
+        rows = filter_build_listing(
+            select(
+                entrance.c.door_width.label("width"),
+                entrance.c.door_height.label("height"),
+                func.coalesce(entrance.c.door_depth, 1).label("depth"),
+                func.coalesce(door.c.orientation.in_(FLIPPABLE_ORIENTATIONS), false()).label("flippable"),
+                Build.id.label("build_id"),
+            )
+            .select_from(Build)
+            .join(entrance, entrance.c.build_id == Build.id)
+            .join(door, door.c.build_id == Build.id),
+            statuses=frozenset({BuildStatus.APPROVED}),
+            submitter_account_id=None,
+            filters=replace(filters, door_opening=ANY_DOOR_OPENING),
+        )
+        return await count_opening_choices(self._session(), rows.subquery())
 
     async def creator_stats(self, filters: BuildListFilters) -> CreatorStats:
         session = self._session()

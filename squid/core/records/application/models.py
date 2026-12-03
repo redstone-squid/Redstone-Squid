@@ -8,7 +8,13 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Self
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
-from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral, RestrictionTypeLiteral
+from squid.core.builds.domain import (
+    ANY_DOOR_OPENING,
+    DoorOpeningFilter,
+    DoorOrientationLiteral,
+    OpeningChoice,
+    RestrictionTypeLiteral,
+)
 from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS, DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -365,7 +371,7 @@ class RecordCategoryChoices:
     """What a category listing could be narrowed to, and what each choice would list.
 
     `matching` counts the listing itself. `kinds`, `criteria` (in `RecordCriterion` order) and `door_orientations` map each choice
-    to its count; `door_sizes` lists door openings smallest first, and `creators` the creator
+    to its count; `openings` lists suggested door openings, and `creators` the creator
     names credited on a current holder. Each ignores its own filter so a listing can offer the
     alternatives.
 
@@ -378,7 +384,7 @@ class RecordCategoryChoices:
     matching: ChoiceCount
     kinds: Mapping[BuildKind, ChoiceCount]
     criteria: Mapping[RecordCriterion, ChoiceCount]
-    door_sizes: tuple[DoorSizeCount, ...]
+    openings: tuple[OpeningChoice, ...]
     door_orientations: Mapping[DoorOrientationLiteral, ChoiceCount]
     tags: tuple[TagCount, ...]
     creators: tuple[CreatorCount, ...]
@@ -414,17 +420,6 @@ class DoorOpeningSize:
     width: int
     height: int
     depth: int
-
-
-@dataclass(frozen=True, slots=True)
-class DoorSizeCount:
-    """The matching records with one door opening, and the builds holding them."""
-
-    width: int
-    height: int
-    depth: int
-    records: int
-    builds: int
 
 
 @dataclass(frozen=True, slots=True)

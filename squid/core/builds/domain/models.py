@@ -21,8 +21,9 @@ from whenever import Instant
 
 from squid.core.builds.domain.credits import Credit, StagedCredits
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.errors import DataIntegrityError, ErrorCode, InvalidStateError, ValidationError
+from squid.core.errors import DataIntegrityError, InvalidStateError
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.sponsors import PublicSponsor
 from squid_i18n import md_tr
@@ -48,6 +49,8 @@ BuildCategoryLiteral = Literal["Door", "Extender", "Utility", "Entrance", "Other
 BUILD_TYPES: Sequence[BuildCategoryLiteral] = cast(Sequence[BuildCategoryLiteral], get_args(BuildCategoryLiteral))
 DoorOrientationLiteral = Literal["Door", "Skydoor", "Trapdoor"]
 DOOR_ORIENTATION_NAMES = cast(Sequence[DoorOrientationLiteral], get_args(DoorOrientationLiteral))
+FLIPPABLE_ORIENTATIONS: tuple[DoorOrientationLiteral, ...] = ("Skydoor", "Trapdoor")
+"""Orientations whose openings read the same either way round, so 3x4 is also 4x3."""
 RestrictionTypeLiteral = Literal["wiring-placement", "animated", "component", "miscellaneous"]
 RESTRICTIONS = cast(Sequence[RestrictionTypeLiteral], get_args(RestrictionTypeLiteral))
 # `build_links.media_type` is plain text with no CHECK constraint, so widening this needs no
@@ -148,48 +151,6 @@ class BuildCategory(StrEnum):
     UTILITY = "Utility"
     ENTRANCE = "Entrance"
     OTHER = "Other"
-
-
-class OpeningShape(StrEnum):
-    """How a door opening's width compares with its height."""
-
-    SQUARE = "square"
-    WIDE = "wide"
-    TALL = "tall"
-
-
-@dataclass(frozen=True, slots=True)
-class DoorOpeningFilter:
-    """Door openings to keep, as inclusive bounds in blocks. `None` leaves a bound open.
-
-    An opening with no recorded depth is 1 deep. A filter that sets nothing keeps everything;
-    setting any bound or a shape keeps only doors with a known opening.
-    """
-
-    min_width: int | None = None
-    max_width: int | None = None
-    min_height: int | None = None
-    max_height: int | None = None
-    min_depth: int | None = None
-    max_depth: int | None = None
-    shape: OpeningShape | None = None
-
-    def __post_init__(self) -> None:
-        for axis, low, high in self.bounds():
-            if low is not None and high is not None and low > high:
-                msg = f"min_{axis} exceeds max_{axis}"
-                raise ValidationError(msg, code=ErrorCode.INVALID_QUERY)
-
-    def bounds(self) -> tuple[tuple[Literal["width", "height", "depth"], int | None, int | None], ...]:
-        """Each axis with its minimum and maximum."""
-        return (
-            ("width", self.min_width, self.max_width),
-            ("height", self.min_height, self.max_height),
-            ("depth", self.min_depth, self.max_depth),
-        )
-
-
-ANY_DOOR_OPENING = DoorOpeningFilter()
 
 
 @dataclass(frozen=True, slots=True)

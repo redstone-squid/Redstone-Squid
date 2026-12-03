@@ -9,7 +9,7 @@ from typing import Protocol
 from uuid import UUID
 
 from squid.core.actors import ActingContext, WorkerActor
-from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus
+from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
@@ -280,6 +280,8 @@ class BuildQueryRepository(Protocol):
         submitter_account_id: int | None,
     ) -> int: ...
 
+    async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]: ...
+
     async def get_pending(self) -> list[Build]: ...
 
 
@@ -442,6 +444,14 @@ class BuildQueryService:
                     selector=selector,
                     page_size=page_size,
                 )
+
+    async def opening_choices(
+        self, filters: BuildListFilters = EMPTY_BUILD_FILTERS, *, context: ActingContext
+    ) -> tuple[OpeningChoice, ...]:
+        """Suggest door openings for the approved builds `filters` lists, with each one's build count."""
+        with context.scope():
+            async with self._uow_factory() as uow:
+                return await uow.builds.opening_choices(filters)
 
     async def semantic(self, query: str, *, context: ActingContext) -> Build | None:
         """Return the nearest indexed build, or None if no match can be loaded."""

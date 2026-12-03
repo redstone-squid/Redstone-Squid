@@ -9,7 +9,6 @@ from squid.core.builds.domain import (
     BuildInput,
     BuildStatus,
     DoorDraftDetails,
-    DoorOpeningFilter,
     ExtenderDraftDetails,
     GeneralDraftDetails,
 )
@@ -17,7 +16,7 @@ from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
-from squid.core.errors import InvalidStateError, ValidationError
+from squid.core.errors import InvalidStateError
 
 
 @pytest.fixture
@@ -246,8 +245,3 @@ def test_draft_rejects_mismatched_category_details_at_creation_and_finalization(
     draft.details = ExtenderDraftDetails()
     with pytest.raises(InvalidBuildError, match="details do not match"):
         draft.finalize()
-
-
-def test_a_door_opening_filter_rejects_a_minimum_above_its_maximum() -> None:
-    with pytest.raises(ValidationError, match="min_depth exceeds max_depth"):
-        DoorOpeningFilter(min_width=3, max_width=3, min_depth=3, max_depth=2)

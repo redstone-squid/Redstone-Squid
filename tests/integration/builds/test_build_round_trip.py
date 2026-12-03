@@ -31,7 +31,8 @@ from squid.core.builds.domain import (
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
-    OpeningShape,
+    DoorOrientationLiteral,
+    OpeningChoice,
     ShowcaseTag,
 )
 from squid.core.builds.domain.credits import name_credits
@@ -907,19 +908,25 @@ async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
 async def test_listing_filters_doors_by_opening(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Bounds and shape keep doors whose opening matches; an unknown opening or another kind never matches."""
+    """An opening expression keeps doors whose opening matches; trapdoors also match flipped.
+
+    An unknown opening or another kind never matches.
+    """
     account_id = await _seed_catalogue(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
     builds: dict[str, Build] = {}
-    for name, (width, height, depth) in {
-        "square": (3, 3, None),
-        "deep": (3, 3, 2),
-        "wide": (4, 2, 1),
-        "unknown": (None, None, None),
-    }.items():
+    openings: dict[str, tuple[int | None, int | None, int | None, DoorOrientationLiteral | None]] = {
+        "square": (3, 3, None, "Door"),
+        "deep": (3, 3, 2, "Door"),
+        "wide": (4, 2, 1, "Door"),
+        "trapdoor": (3, 4, 1, "Trapdoor"),
+        "unknown": (None, None, None, None),
+    }
+    for name, (width, height, depth, orientation) in openings.items():
         door = _make_build(BuildCategory.DOOR, account_id)
         assert isinstance(door, Door)
         door.door_width, door.door_height, door.door_depth = width, height, depth
+        door.orientation = orientation
         builds[name] = door
     builds["entrance"] = Entrance(submitter_account_id=account_id, door_width=3, door_height=3)
     builds["extender"] = _make_build(BuildCategory.EXTENDER, account_id)
@@ -928,18 +935,37 @@ async def test_listing_filters_doors_by_opening(
         await _resolve_and_save(migrated_session_factory, repository, build)
     names = {build.id: name for name, build in builds.items()}
 
-    async def listed(**bounds: Any) -> set[str]:
-        filters = BuildListFilters(door_opening=DoorOpeningFilter(**bounds))
+    async def listed(expression: str) -> set[str]:
+        filters = BuildListFilters(door_opening=DoorOpeningFilter.parse(expression))
         async with repository() as uow:
             page = await uow.builds.list_page(statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10)
         return {names[build.id] for build in page.items}
 
-    assert await listed() == set(builds)
-    assert await listed(min_width=3, max_width=3, min_height=3, max_height=3) == {"square", "deep"}
-    assert await listed(max_depth=1) == {"square", "wide"}
-    assert await listed(min_depth=2) == {"deep"}
-    assert await listed(shape=OpeningShape.WIDE) == {"wide"}
-    assert await listed(min_width=4, shape=OpeningShape.SQUARE) == set()
+    assert await listed("") == set(builds)
+    assert await listed("3x3") == {"square", "deep"}
+    assert await listed("3x3x1") == {"square"}
+    assert await listed("any x any x 2+") == {"deep"}
+    assert await listed("wide") == {"wide", "trapdoor"}
+    assert await listed("tall") == {"trapdoor"}
+    assert await listed("4x3") == {"trapdoor"}
+    assert await listed("nx(n-1)") == {"trapdoor"}
+    assert await listed("2n x n") == {"wide"}
+    assert await listed("nxn, n>=4") == set()
+    assert await listed("3+x3+") == {"square", "deep", "trapdoor"}
+
+    async with repository() as uow:
+        choices = await uow.builds.opening_choices(BuildListFilters())
+    # The trapdoor's 3x4 is also 4x3, so it counts toward n-1 and wide as well.
+    assert choices == (
+        OpeningChoice("3x3", 2),
+        OpeningChoice("3x4", 1),
+        OpeningChoice("4x2", 1),
+        OpeningChoice("nxn", 2),
+        OpeningChoice("nx(n+1)", 1),
+        OpeningChoice("nx(n-1)", 1),
+        OpeningChoice("wide", 2),
+        OpeningChoice("tall", 1),
+    )
 
 
 # --- Property-based round trip -----------------------------------------------

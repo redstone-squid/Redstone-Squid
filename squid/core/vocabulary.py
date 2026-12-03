@@ -11,9 +11,9 @@ from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.models import (
     BuildStatus,
     DoorOrientationLiteral,
-    OpeningShape,
     RestrictionTypeLiteral,
 )
+from squid.core.builds.domain.opening_filter import OpeningShape
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.submissions.domain.forms import SubmissionOrigin

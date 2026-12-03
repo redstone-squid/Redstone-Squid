@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 from whenever import Instant
 
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain import BuildCategory, OpeningChoice
 from squid.core.events.models import DomainEvent
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.models import (
@@ -22,7 +22,6 @@ from squid.core.records.application.models import (
     CategoryCandidates,
     ComputationBatch,
     ComputedRecordResult,
-    DoorSizeCount,
     HolderHistoryEntry,
     PriorPublication,
 )
@@ -221,7 +220,11 @@ async def test_retirement_keeps_history_and_revival_keeps_the_record(
 
     await transact(records, lambda uow: uow.records.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
-        assert (await uow.records.record_category_choices()).door_sizes == (DoorSizeCount(2, 3, 1, 1, 1),)
+        assert (await uow.records.record_category_choices()).openings == (
+            OpeningChoice("2x3", 1),
+            OpeningChoice("nx(n+1)", 1),
+            OpeningChoice("tall", 1),
+        )
         revived = await uow.records.get_latest_record(live.record_id)
         prior = await uow.records.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None

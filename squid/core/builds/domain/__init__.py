@@ -9,10 +9,10 @@ from squid.core.builds.domain.credits import (
     name_credits,
 )
 from squid.core.builds.domain.models import (
-    ANY_DOOR_OPENING,
     BUILD_TYPES,
     DOOR_ORIENTATION_NAMES,
     EMPTY_BUILD_FILTERS,
+    FLIPPABLE_ORIENTATIONS,
     RECORD_CATEGORIES,
     RESTRICTIONS,
     BuildCategory,
@@ -21,19 +21,18 @@ from squid.core.builds.domain.models import (
     BuildListFilters,
     BuildStatus,
     DoorDraftDetails,
-    DoorOpeningFilter,
     DoorOrientationLiteral,
     EditAccess,
     ExtenderDraftDetails,
     GeneralDraftDetails,
     Info,
     MediaTypeLiteral,
-    OpeningShape,
     RecordCategoryLiteral,
     RestrictionTypeLiteral,
     parse_time_string,
     sort_restrictions,
 )
+from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter, OpeningChoice, OpeningShape
 from squid.core.builds.domain.showcase import ShowcaseTag, read_showcase_tags
 from squid.core.builds.domain.tags import (
     RESTRICTION_FIELDS,
@@ -47,6 +46,7 @@ __all__ = [
     "BUILD_TYPES",
     "DOOR_ORIENTATION_NAMES",
     "EMPTY_BUILD_FILTERS",
+    "FLIPPABLE_ORIENTATIONS",
     "RECORD_CATEGORIES",
     "RESTRICTIONS",
     "RESTRICTION_FIELDS",
@@ -67,6 +67,7 @@ __all__ = [
     "GeneralDraftDetails",
     "Info",
     "MediaTypeLiteral",
+    "OpeningChoice",
     "OpeningShape",
     "RecordCategoryLiteral",
     "RestrictionField",

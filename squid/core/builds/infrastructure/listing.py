@@ -1,16 +1,27 @@
 """Predicates shared by authoritative catalogue listings and indexed build search."""
 
+import operator
+from collections.abc import Iterator
+from functools import reduce
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, SQLColumnExpression, func, select
+from sqlalchemy import ColumnElement, Select, SQLColumnExpression, Subquery, and_, func, literal, or_, select, true
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
-from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningShape
-from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Entrance
+from squid.core.builds.domain import (
+    FLIPPABLE_ORIENTATIONS,
+    BuildCategory,
+    BuildListFilters,
+    BuildStatus,
+    DoorOpeningFilter,
+)
+from squid.core.builds.domain.opening_filter import OpeningChoice, suggested_openings
+from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door, Entrance
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
 
 
-def filter_build_listing[S: Select[Any]](
+def filter_build_listing[S: Select[*tuple[Any, ...]]](
     statement: S,
     *,
     statuses: frozenset[BuildStatus],
@@ -51,13 +62,20 @@ def filter_build_listing[S: Select[Any]](
             )
             .exists()
         )
-    entrance = Entrance.__table__.c
+    entrance, door = Entrance.__table__, Door.__table__
     if conditions := door_opening_conditions(
-        filters.door_opening, entrance.door_width, entrance.door_height, func.coalesce(entrance.door_depth, 1)
+        filters.door_opening,
+        entrance.c.door_width,
+        entrance.c.door_height,
+        func.coalesce(entrance.c.door_depth, 1),
+        flippable=door.c.orientation.in_(FLIPPABLE_ORIENTATIONS),
     ):
         statement = statement.where(
             Build.category == BuildCategory.DOOR,
-            select(entrance.build_id).where(entrance.build_id == Build.id, *conditions).exists(),
+            select(entrance.c.build_id)
+            .join(door, door.c.build_id == entrance.c.build_id)
+            .where(entrance.c.build_id == Build.id, *conditions)
+            .exists(),
         )
     requested_tags = [select(TagDefinition.id).where(TagDefinition.id == tag_id) for tag_id in filters.tag_ids]
     requested_tags.extend(
@@ -73,29 +91,102 @@ def filter_build_listing[S: Select[Any]](
     return statement
 
 
+async def count_opening_choices(session: AsyncSession, rows: Subquery) -> tuple[OpeningChoice, ...]:
+    """The suggested openings for a listing's `rows`, keeping those with builds.
+
+    `rows` has `width`, `height`, `depth`, `flippable` and `build_id` columns, with every
+    filter applied except the opening.
+    """
+    known = and_(rows.c.width.is_not(None), rows.c.height.is_not(None))
+    builds = func.count(rows.c.build_id.distinct())
+    sizes = await session.execute(
+        select(rows.c.width, rows.c.height, rows.c.flippable, builds)
+        .where(known)
+        .group_by(rows.c.width, rows.c.height, rows.c.flippable)
+    )
+    expressions = suggested_openings({(width, height, flippable): count for width, height, flippable, count in sizes})
+    counts = (
+        await session.execute(
+            select(
+                *(
+                    builds.filter(
+                        and_(
+                            true(),
+                            *door_opening_conditions(
+                                DoorOpeningFilter.parse(expression),
+                                rows.c.width,
+                                rows.c.height,
+                                rows.c.depth,
+                                flippable=rows.c.flippable,
+                            ),
+                        )
+                    )
+                    for expression in expressions
+                )
+            )
+        )
+    ).one()
+    return tuple(
+        OpeningChoice(expression, count) for expression, count in zip(expressions, counts, strict=True) if count
+    )
+
+
 def door_opening_conditions(
     opening: DoorOpeningFilter,
     width: SQLColumnExpression[int | None],
     height: SQLColumnExpression[int | None],
     depth: SQLColumnExpression[int | None],
+    *,
+    flippable: ColumnElement[bool],
 ) -> list[ColumnElement[bool]]:
-    """SQL conditions keeping the openings `opening` allows; none when it allows everything."""
-    columns = {"width": width, "height": height, "depth": depth}
-    conditions: list[ColumnElement[bool]] = []
-    for axis, low, high in opening.bounds():
-        if low is not None:
-            conditions.append(columns[axis] >= low)
-        if high is not None:
-            conditions.append(columns[axis] <= high)
-    match opening.shape:
-        case OpeningShape.SQUARE:
-            conditions.append(width == height)
-        case OpeningShape.WIDE:
-            conditions.append(width > height)
-        case OpeningShape.TALL:
-            conditions.append(width < height)
-        case None:
-            pass
-    if conditions:
-        conditions += [width.is_not(None), height.is_not(None)]
-    return conditions
+    """SQL conditions keeping the openings `opening` allows; none when it allows everything.
+
+    Where `flippable` holds, an opening also matches with its width and height swapped.
+    """
+    if opening.is_any:
+        return []
+    upright = and_(true(), *_opening_set(opening, width, height, depth))
+    flipped = and_(flippable, *_opening_set(opening, height, width, depth))
+    return [width.is_not(None), height.is_not(None), or_(upright, flipped)]
+
+
+def _opening_set(
+    opening: DoorOpeningFilter,
+    width: SQLColumnExpression[int | None],
+    height: SQLColumnExpression[int | None],
+    depth: SQLColumnExpression[int | None],
+) -> Iterator[ColumnElement[bool]]:
+    """`OpeningGrid.contains` and `OpeningCondition.contains` as integer arithmetic."""
+    axes = (width, height, depth)
+    if (grid := opening.grid) is not None:
+        varying: set[int] = set()
+        for step in grid.steps:
+            # Filters only step forward, so the pivot's offset counts the steps taken.
+            pivot = next(axis for axis, delta in enumerate(step.delta) if delta)
+            stride = step.delta[pivot]
+            taken = axes[pivot] - grid.origin[pivot]
+            yield taken >= 0
+            if stride != 1:
+                yield taken % stride == 0
+            if step.last is not None:
+                yield taken <= step.last * stride
+            for axis, delta in enumerate(step.delta):
+                if delta:
+                    varying.add(axis)
+                if delta and axis != pivot:
+                    yield (axes[axis] - grid.origin[axis]) * stride == taken * delta
+        yield from (axes[axis] == grid.origin[axis] for axis in range(3) if axis not in varying)
+    for condition in opening.conditions:
+        value = sum(
+            (
+                coefficient
+                * reduce(
+                    operator.mul,
+                    (axis for axis, power in zip(axes, powers, strict=True) for _ in range(power)),
+                    literal(1),
+                )
+                for powers, coefficient in condition.terms
+            ),
+            literal(0),
+        )
+        yield value == 0 if condition.sign == 0 else value > 0 if condition.sign > 0 else value < 0

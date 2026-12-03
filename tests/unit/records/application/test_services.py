@@ -298,7 +298,7 @@ class FakeRuns:
         self, *, filters: RecordListFilters = ALL_RECORDS, use_cache: bool = False
     ) -> RecordCategoryChoices:
         return RecordCategoryChoices(
-            matching=ChoiceCount(0, 0), kinds={}, criteria={}, door_sizes=(), door_orientations={}, tags=(), creators=()
+            matching=ChoiceCount(0, 0), kinds={}, criteria={}, openings=(), door_orientations={}, tags=(), creators=()
         )
 
     async def list_holder_changes(
