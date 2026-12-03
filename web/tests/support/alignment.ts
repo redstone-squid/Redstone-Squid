@@ -5,8 +5,8 @@ import type { Page } from "@playwright/test";
  * whose label wraps, or a submit button that sits level with a field's label instead of its
  * box. A row is the children of one flex or grid container that share a line. Only children
  * holding a field (input, select, textarea, combobox) or a single button are compared, so a
- * card's corner tools beside its fields pass. Workbench specimens (`data-specimen`) are
- * independent and never compared with each other.
+ * card's corner tools beside its fields pass. Workbench specimens (`data-specimen`) and
+ * sidebars (`aside`), such as a form's submit panel, are independent and never compared.
  *
  * Returns one line per misaligned row, naming its container and each child's offset.
  */
@@ -29,7 +29,7 @@ export async function misalignedRows(page: Page): Promise<string[]> {
       return top;
     };
     const controlTop = (item: Element): number | undefined => {
-      if (item.matches("[data-specimen]")) return undefined;
+      if (item.matches("[data-specimen], aside")) return undefined;
       const field = [...item.querySelectorAll(FIELD)].find(visible);
       if (field) return boxTop(field, item);
       const buttons = item.matches("button, a[href]")

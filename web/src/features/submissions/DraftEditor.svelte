@@ -32,12 +32,12 @@
   import Diff from "@/ui/data/Diff.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
+  import Progress from "@/ui/feedback/Progress.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
   import ErrorSummary from "@/ui/forms/ErrorSummary.svelte";
   import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import NavList from "@/ui/navigation/NavList.svelte";
   import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
@@ -58,11 +58,11 @@
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
 
   /**
-   * The draft editor: the draft's form in its manifest sections, with a section index that
-   * counts required answers, autosave, the schematic and media, and a submit panel that lists
-   * what still blocks submitting. An edit draft (`edit` set) shows its changes to the build
-   * instead of files and records. `records` is the server-rendered record preview of the
-   * saved revision as the page loaded it.
+   * The draft editor: the schematic and media, then the form's sections in the manifest's
+   * order, with autosave. A panel beside the form (after it on narrow screens) counts required
+   * answers, links to what still blocks submitting, and holds the submit button. An edit draft
+   * (`edit` set) shows its changes to the build instead of files and records. `records` is the
+   * server-rendered record preview of the saved revision as the page loaded it.
    *
    * Submitting saves pending edits first and checks the server's count of missing answers,
    * then starts finalization and follows its result: to the submission or the build, or back
@@ -132,30 +132,39 @@
 
   // One line per problem, in form order: values that won't save, missing answers, then the
   // server's issues. The same problem reported twice is listed once.
-  const blockers = $derived.by(() => {
-    const labelled = (field: Field | undefined, message: string) =>
-      field ? m.draftIssueSummary({ field: field.label, message }) : message;
-    return uniqBy(
+  const blockers = $derived(
+    uniqBy(
       [
         ...[...local].map(([id, message]) => ({
           fieldId: fieldAnchor(id),
-          message: labelled(form.field(id), message),
+          field: form.field(id),
+          message,
+          missing: false,
         })),
         ...missing.map((field) => ({
           fieldId: fieldAnchor(field.id),
-          message: labelled(field, m.draftIssueRequired()),
+          field,
+          message: m.draftIssueRequired(),
+          missing: true,
         })),
         ...issues.map((issue) => {
           const field = form.field(issue.field_id);
           return {
             fieldId: form.target(issue),
-            message: labelled(field, form.issue(issue.reason, field)),
+            field,
+            message: form.issue(issue.reason, field),
+            missing: false,
           };
         }),
       ],
       (blocker) => `${blocker.fieldId}:${blocker.message}`,
-    );
-  });
+    ).map(({ fieldId, field, message, missing }) => ({
+      fieldId,
+      message: field ? m.draftIssueSummary({ field: field.label, message }) : message,
+      // Before a submit attempt the panel lists a missing answer by its field alone.
+      checklist: field && missing ? field.label : undefined,
+    })),
+  );
 
   const required = $derived(
     (snapshot.progress?.sections ?? []).reduce(
@@ -166,34 +175,21 @@
       { filled: 0, required: 0 },
     ),
   );
-  const navGroups = $derived([
-    {
-      items: [
-        ...(files ? [{ label: m.draftFilesTitle(), href: `#${FILES_ANCHOR}` }] : []),
-        ...sections.map((section) => {
-          const progress = snapshot.progress?.sections.find(
-            (item) => item.section_id === section.id,
-          );
-          return {
-            label: section.title,
-            href: `#${sectionAnchor(section.id)}`,
-            count:
-              progress && progress.required > 0
-                ? m.draftSectionProgress({ filled: progress.filled, required: progress.required })
-                : undefined,
-          };
-        }),
-        { label: edit ? m.draftChangesTitle() : m.draftSubmitTitle(), href: `#${SUBMIT_ANCHOR}` },
-      ],
-    },
-  ]);
-
-  /** Fields in a section, with runs of number fields grouped so they share a row. */
+  /**
+   * Fields in a section, with runs of number fields grouped so a size reads as one row, and
+   * timings paired so opening and closing sit side by side.
+   */
   function rows(fields: Field[]): Field[][] {
     const grouped: Field[][] = [];
     for (const field of fields) {
       const last = grouped.at(-1);
-      if (field.control === "number" && last?.[0]?.control === "number") last.push(field);
+      const kind = last?.[0]?.control;
+      if (
+        last &&
+        kind === field.control &&
+        (kind === "number" || (kind === "duration" && last.length < 2))
+      )
+        last.push(field);
       else grouped.push([field]);
     }
     return grouped;
@@ -400,9 +396,6 @@
   {#if expiresSoon}
     <Notice tone="warning">{m.draftExpiresSoon({ date: new Date(draft.expires_at) })}</Notice>
   {/if}
-  {#if reviewNote}
-    <Notice>{reviewNote}</Notice>
-  {/if}
   {#if draft.inferred}
     <Notice title={m.draftInferredTitle()}>
       <Layout pattern="stack" gap="sm">
@@ -415,15 +408,67 @@
     </Notice>
   {/if}
 
-  <SplitLayout
-    sidebarLabel={m.draftSections()}
-    sticky
-    collapse="sheet"
-    trigger={{ label: m.draftSections(), variant: "secondary", size: "sm" }}
-    closeLabel={m.draftClose()}
-  >
+  <SplitLayout sidebarLabel={m.draftSubmitTitle()} side="end" sticky collapse="stack-below">
     {#snippet sidebar()}
-      <NavList label={m.draftJumpToSection()} groups={navGroups} />
+      <Section id={SUBMIT_ANCHOR} title={m.draftSubmitTitle()} surface>
+        <Layout pattern="stack">
+          {#if snapshot.progress && required.required > 0}
+            <Progress
+              kind="meter"
+              label={m.draftRequiredProgress({
+                filled: required.filled,
+                required: required.required,
+              })}
+              value={required.filled}
+              max={required.required}
+              tone={required.filled === required.required ? "success" : "accent"}
+            />
+          {/if}
+          {#if attempted}
+            {#key summaryKey}
+              <ErrorSummary title={m.draftBlockersTitle()} errors={blockers} />
+            {/key}
+          {/if}
+          {#if !attempted || blockers.length === 0}
+            {#if blockers.length > 0}
+              <Layout pattern="stack" gap="xs">
+                <Text weight="semibold">{m.draftChecklistTitle()}</Text>
+                <Layout as="ul" pattern="stack" gap="2xs" aria-label={m.draftChecklistTitle()}>
+                  {#each blockers as blocker (`${blocker.fieldId}:${blocker.message}`)}
+                    <li>
+                      <Link href={`#${blocker.fieldId}`}
+                        >{blocker.checklist ?? blocker.message}</Link
+                      >
+                    </li>
+                  {/each}
+                </Layout>
+              </Layout>
+            {:else}
+              <Text tone="muted">{m.draftChecklistDone()}</Text>
+            {/if}
+          {/if}
+          {#if stale}
+            <Notice tone="warning" role="alert" title={m.draftStaleTitle()}>
+              {m.draftStaleBody()}
+              {#snippet actions()}
+                <Button size="sm" onclick={() => void rebase()}>{m.draftStaleRebase()}</Button>
+              {/snippet}
+            </Notice>
+          {/if}
+          {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
+          {#if owner && draft.viewer.can_edit}
+            <FormActions note={reviewNote ?? m.draftSubmitNote()}>
+              {#snippet primary()}
+                <Button variant="primary" pending={submitting} onclick={() => void submit()}>
+                  {primaryLabel}
+                </Button>
+              {/snippet}
+            </FormActions>
+          {:else if draft.viewer.can_edit}
+            <Text tone="muted">{m.draftOwnerSubmits()}</Text>
+          {/if}
+        </Layout>
+      </Section>
     {/snippet}
     <Layout pattern="stack" gap="xl">
       {#if files}
@@ -491,64 +536,30 @@
         </Section>
       {/each}
 
-      <Section
-        id={SUBMIT_ANCHOR}
-        title={edit ? m.draftChangesTitle() : m.draftSubmitTitle()}
-        surface
-      >
-        <Layout pattern="stack">
-          {#key summaryKey}
-            <ErrorSummary title={m.draftBlockersTitle()} errors={attempted ? blockers : []} />
-          {/key}
-          {#if stale}
-            <Notice tone="warning" role="alert" title={m.draftStaleTitle()}>
-              {m.draftStaleBody()}
-              {#snippet actions()}
-                <Button size="sm" onclick={() => void rebase()}>{m.draftStaleRebase()}</Button>
-              {/snippet}
-            </Notice>
-          {/if}
-          {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
-          {#if edit}
-            {#if changes.length > 0}
-              <Diff
-                rows={changes}
-                caption={m.draftChangesCaption({ build: edit.name })}
-                labels={{
-                  field: m.submissionDiffField(),
-                  before: m.draftDiffBefore(),
-                  after: m.draftDiffAfter(),
-                  empty: m.submissionDiffEmpty(),
-                  added: m.submissionDiffAdded(),
-                  removed: m.submissionDiffRemoved(),
-                  changed: m.submissionDiffChanged(),
-                  unchanged: m.submissionDiffUnchanged(),
-                }}
-              />
-            {:else}
-              <Text tone="muted">{m.draftNoChanges()}</Text>
-            {/if}
+      {#if edit}
+        <Section title={m.draftChangesTitle()} surface>
+          {#if changes.length > 0}
+            <Diff
+              rows={changes}
+              caption={m.draftChangesCaption({ build: edit.name })}
+              labels={{
+                field: m.submissionDiffField(),
+                before: m.draftDiffBefore(),
+                after: m.draftDiffAfter(),
+                empty: m.submissionDiffEmpty(),
+                added: m.submissionDiffAdded(),
+                removed: m.submissionDiffRemoved(),
+                changed: m.submissionDiffChanged(),
+                unchanged: m.submissionDiffUnchanged(),
+              }}
+            />
           {:else}
-            {#if snapshot.progress && required.required > 0}
-              <Text tone="muted">
-                {m.draftRequiredProgress({ filled: required.filled, required: required.required })}
-              </Text>
-            {/if}
-            {@render records?.()}
+            <Text tone="muted">{m.draftNoChanges()}</Text>
           {/if}
-          {#if owner && draft.viewer.can_edit}
-            <FormActions note={edit ? undefined : m.draftSubmitNote()}>
-              {#snippet primary()}
-                <Button variant="primary" pending={submitting} onclick={() => void submit()}>
-                  {primaryLabel}
-                </Button>
-              {/snippet}
-            </FormActions>
-          {:else if draft.viewer.can_edit}
-            <Text tone="muted">{m.draftOwnerSubmits()}</Text>
-          {/if}
-        </Layout>
-      </Section>
+        </Section>
+      {:else}
+        {@render records?.()}
+      {/if}
     </Layout>
   </SplitLayout>
 </Layout>

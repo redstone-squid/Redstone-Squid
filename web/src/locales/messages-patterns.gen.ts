@@ -1502,6 +1502,18 @@ export function storySections(locale: Locale = getLocale()): string {
   }
 }
 
+/** stack below, sidebar at the end */
+export function storyStackBelowEnd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "stack below, sidebar at the end";
+    case "zh-CN":
+      return "堆叠在下方，侧栏在末尾";
+    case "en-XA":
+      return "[" + "šţåçķ ƀéļöŵ, šîđéƀåŕ åţ ţĥé éñđ" + "·············]";
+  }
+}
+
 /** sheet, sidebar at the end, sticky */
 export function storySheetEndSticky(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1821,6 +1833,7 @@ export {
   storySortNewest,
   storySortOrder,
   storyStaffWillReview,
+  storySubmitForReview,
   storySuggestionCount,
   storySuggestionsAreUnavailable,
   storyTable,

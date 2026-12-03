@@ -712,6 +712,10 @@
   <FlashNotice tone="info" message={m.storyDraftDiscarded()} />
 </Story>
 
+{#snippet submitPanel()}
+  <Button variant="primary">{m.storySubmitForReview()}</Button>
+{/snippet}
+
 {#snippet sideNav()}
   <NavList
     label={m.storyBuildSections()}
@@ -757,6 +761,20 @@
     <div class={resizableFrame}>
       <SplitLayout sidebarLabel={m.storySections()} sidebar={sideNav}>
         <Section title={m.storyGeneral()} level={3}>
+          <p class="text-sm">{m.storyAFastFlush55Door()}</p>
+        </Section>
+      </SplitLayout>
+    </div>
+  </Variant>
+  <Variant label={m.storyStackBelowEnd()}>
+    <div class={resizableFrame}>
+      <SplitLayout
+        sidebarLabel={m.storySubmitForReview()}
+        side="end"
+        collapse="stack-below"
+        sidebar={submitPanel}
+      >
+        <Section title={m.storyMedia()} level={3}>
           <p class="text-sm">{m.storyAFastFlush55Door()}</p>
         </Section>
       </SplitLayout>

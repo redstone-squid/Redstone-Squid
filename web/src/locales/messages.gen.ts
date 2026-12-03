@@ -9235,23 +9235,6 @@ export function draftRequiredProgress(
   }
 }
 
-/** { $filled }/{ $required } */
-export function draftSectionProgress(
-  args: { filled: string | number; required: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return formatValue(locale, args.filled) + "/" + formatValue(locale, args.required);
-    case "zh-CN":
-      return formatValue(locale, args.filled) + "/" + formatValue(locale, args.required);
-    case "en-XA":
-      return (
-        "[" + formatValue(locale, args.filled) + "/" + formatValue(locale, args.required) + "·]"
-      );
-  }
-}
-
 /** Edited { DATETIME($date, dateStyle: "medium", timeStyle: "short") } */
 export function draftEdited(args: { date: Date | string }, locale: Locale = getLocale()): string {
   switch (locale) {
@@ -9312,30 +9295,6 @@ export function draftNeedsJavascript(locale: Locale = getLocale()): string {
         "Ţĥé đŕåƒţ éđîţöŕ ñééđš ĴåṽåŠçŕîþţ. Ţûŕñ îţ öñ ţö éđîţ åñđ šûƀɱîţ ţĥîš đŕåƒţ." +
         "·······························]"
       );
-  }
-}
-
-/** Jump to a section */
-export function draftJumpToSection(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Jump to a section";
-    case "zh-CN":
-      return "跳转到章节";
-    case "en-XA":
-      return "[" + "Ĵûɱþ ţö å šéçţîöñ" + "·······]";
-  }
-}
-
-/** Sections */
-export function draftSections(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Sections";
-    case "zh-CN":
-      return "章节";
-    case "en-XA":
-      return "[" + "Šéçţîöñš" + "····]";
   }
 }
 
@@ -10541,6 +10500,30 @@ export function draftBlockersTitle(locale: Locale = getLocale()): string {
       return "提交前需要处理";
     case "en-XA":
       return "[" + "Ɓéƒöŕé ýöû çåñ šûƀɱîţ" + "·········]";
+  }
+}
+
+/** Still needed */
+export function draftChecklistTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Still needed";
+    case "zh-CN":
+      return "还需填写";
+    case "en-XA":
+      return "[" + "Šţîļļ ñééđéđ" + "·····]";
+  }
+}
+
+/** Every required answer is filled in. */
+export function draftChecklistDone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Every required answer is filled in.";
+    case "zh-CN":
+      return "所有必填内容都已填写。";
+    case "en-XA":
+      return "[" + "Éṽéŕý ŕéǫûîŕéđ åñšŵéŕ îš ƒîļļéđ îñ." + "··············]";
   }
 }
 
