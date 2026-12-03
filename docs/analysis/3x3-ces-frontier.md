@@ -69,3 +69,28 @@ in log opening time. A constant opening-time curve of 12.5 ticks falls
 inside the approximate 95% profile confidence set. Since any `ρ` can
 approach that constant curve as `α` approaches zero, the data give no
 bounded 95% profile interval for `ρ`.
+
+## Reverse min–max scaling
+
+![Measured doors and the CES fit on reverse min–max axes](3x3-ces-normalized.png)
+
+For the same 111 doors, use `X = (5733 − V) / (5733 − 63)` and
+`Y = (540 − T) / (540 − 5)`. A value of 1 represents the smallest
+volume or fastest opening, and 0 represents the largest or slowest.
+Fit `A [α X^ρ + (1 − α) Y^ρ]^(1/ρ) = 1` with positive `ρ` so
+the CES expression is defined at the zero endpoints.
+
+Solve the equation for predicted `Y` at each observed `X`, convert
+it to game ticks, and use nonlinear least squares to minimize the
+sum of squared log-time residuals. The optimizer starts at several
+values of the parameters and constrains predicted `Y` to [0, 1]
+over the observed volume range. Using the same residuals as in
+the previous fit makes the prediction errors comparable.
+
+The estimates are `A = 1.0140`, `α = 0.0509`, and `ρ ≈ 214`.
+The curve predicts about 46 ticks at 63 blocks, 15.3 ticks at 72 blocks,
+and 12.3 ticks at 180 blocks. It explains 2.17% of the variation in log
+opening time, compared with 2.16% for the preceding fit. A flat curve
+still falls within the approximate 95% profile confidence set, so the
+large exponent gives little evidence of a well-determined tradeoff.
+The exponent here applies to the normalized coordinates.
