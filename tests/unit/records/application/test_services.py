@@ -24,6 +24,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionTiming,
 )
 from squid.core.builds.domain.expansion_evaluation import PointStatus
+from squid.core.builds.domain.openings import OpeningGrid
 from squid.core.errors import DataIntegrityError, ServiceUnavailableError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.permissions.application.services import PermissionService
@@ -81,7 +82,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordTagRole
-from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion, OpeningGrid
+from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
