@@ -98,7 +98,7 @@ def test_importance_preserves_the_more_important_sibling(target: Target[Any, Any
 
 
 def test_lossless_pagination_precedes_omission() -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.paragraph("Keep", key="required"),
         sl.paragraph("Also", key="also"),
         sl.optional(sl.paragraph("Extra", key="extra")),

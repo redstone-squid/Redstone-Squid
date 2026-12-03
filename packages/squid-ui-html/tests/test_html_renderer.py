@@ -48,7 +48,7 @@ def test_renderer_draws_native_controls_and_host_dispatch_metadata() -> None:
         sl.choices(
             *(sl.choice(str(index), key=str(index)) for index in range(30)), key="choice", maximum=3, on_change=_ignore
         ),
-        sl.form("Submit", form, key="edit", on_submit=_submitted),
+        sl.form_trigger("Submit", form, key="edit", on_submit=_submitted),
     )
     result = sl.planning.plan(document, target=squid_ui.ext.html.target(), localization=sl.text.Localization("en-GB"))
 
@@ -206,8 +206,8 @@ def test_separately_authored_markdown_fragments_stay_separate_in_html() -> None:
 
 def test_semantic_accents_use_scoped_palette_colours() -> None:
     document = sl.group(
-        sl.block("outer", accent=sl.Tone.SUCCESS),
-        sl.themed(sl.Palette(success=0x112233), sl.section(sl.heading("inner"), accent=sl.Tone.SUCCESS)),
+        sl.section("outer", accent=sl.Tone.SUCCESS),
+        sl.themed(sl.Palette(success=0x112233), sl.section(title=sl.heading("inner"), accent=sl.Tone.SUCCESS)),
         sl.article(sl.heading("brand"), accent=sl.AccentRole.BRAND),
     )
     result = sl.planning.plan(

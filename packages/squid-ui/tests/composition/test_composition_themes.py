@@ -45,16 +45,16 @@ def colours(body: scene.Body) -> list[int | None]:
 def test_palette_scopes_survive_alternatives_without_leaking(
     target: Target[Any, Any, Any, Any], automatic: bool
 ) -> None:
-    source = sl.block(sl.paragraph("alternative", key="text"), key="box")
+    source = sl.section(sl.paragraph("alternative", key="text"), key="box")
     alternate = sl.alternatives(sl.alternative(source, key="same", fidelity=sl.equivalent()), content=source, key="alt")
     node = sl.group(
         sl.themed(
             Palette(brand=0x112233),
-            sl.block(sl.paragraph("outer")),
+            sl.section(sl.paragraph("outer")),
             sl.themed(Palette(brand=0x445566), alternate),
-            sl.block(sl.paragraph("outer again")),
+            sl.section(sl.paragraph("outer again")),
         ),
-        sl.block(sl.paragraph("sibling")),
+        sl.section(sl.paragraph("sibling")),
     )
     result = plan(
         node, target=target, palette=Palette(brand=0x778899), composition=CompositionOptions(automatic=automatic)
@@ -67,7 +67,7 @@ def test_palette_changes_invalidate_delivered_allocation(target: Target[Any, Any
     session = PresentationState()
 
     def content(colour: int) -> sl.DocumentLike:
-        return sl.themed(Palette(brand=colour), sl.region(sl.block(sl.paragraph("body")), key="r", title="R"))
+        return sl.themed(Palette(brand=colour), sl.paginated(sl.section(sl.paragraph("body")), key="r", title="R"))
 
     first = plan(content(0x112233), target=target, session=session)
     session.apply_updates(first.session_updates)
@@ -86,7 +86,7 @@ def test_slack_accepts_themed_portable_content(home: bool) -> None:
     target: Target[Any, Any, Any, Any] = (
         squid_ui.ext.slack.home_target(adapter=adapter) if home else squid_ui.ext.slack.message_target(adapter=adapter)
     )
-    node = sl.themed(Palette(brand=0x112233), sl.region(sl.paragraph("body"), key="r", title="R"))
+    node = sl.themed(Palette(brand=0x112233), sl.paginated(sl.paragraph("body"), key="r", title="R"))
     result = plan(node, target=target)
     assert result.certificate is CertificateScope.FAMILY
 
@@ -101,7 +101,7 @@ def test_slack_accepts_themed_portable_content(home: bool) -> None:
     ids=lambda target: target.id,
 )
 def test_status_and_progress_use_shared_pagination(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.status("Ready", tone=sl.Tone.SUCCESS), sl.progress(3, maximum=7, label="Work"), key="r", title="R"
     )
     result = plan(node, target=target)
@@ -123,7 +123,7 @@ def test_status_and_progress_use_shared_pagination(target: Target[Any, Any, Any,
 def test_html_status_resolves_its_colour_from_the_nearest_palette() -> None:
     palette = Palette(success=0x123456)
     result = plan(
-        sl.themed(palette, sl.region(sl.status("Ready", tone=sl.Tone.SUCCESS), key="r", title="R")),
+        sl.themed(palette, sl.paginated(sl.status("Ready", tone=sl.Tone.SUCCESS), key="r", title="R")),
         target=squid_ui.ext.html.target(),
     )
     status = result.scene.body.children[0]

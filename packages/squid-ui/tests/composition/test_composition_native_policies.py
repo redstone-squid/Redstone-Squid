@@ -56,7 +56,7 @@ def test_native_break_annotations_forbid_partial_groups(unbreakable: bool) -> No
         children = (native.Break((first, second), unbreakable=True),)
     else:
         children = (native.Break((first,), keep_with_next=True), second)
-    node = sl.region(*children, key="r", title="R")
+    node = sl.paginated(*children, key="r", title="R")
     result = plan(node, target=TARGET)
     assert result.certificate is CertificateScope.FAMILY
     identity = OccurrenceId(("root", "r"))
@@ -102,7 +102,7 @@ def test_controlled_native_pages_reuse_through_budget_and_break_wrappers() -> No
 
 
 def test_classic_rejects_native_character_reservations_with_a_capability_reason() -> None:
-    node = sl.region(native.Budget((native.Text("Body"),), minimum=0, preferred=10), key="r", title="R")
+    node = sl.paginated(native.Budget((native.Text("Body"),), minimum=0, preferred=10), key="r", title="R")
     with pytest.raises(CompositionUnsupportedError) as error:
         plan(node, target=classic_target(ADAPTER))
     assert "Budget requires one shared character axis" in str(error.value.diagnostics)

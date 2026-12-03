@@ -130,7 +130,9 @@ class AttachmentReview(sd.Screen[None]):
                         partial(self._review, build, self.index, "assign", ""),
                         key="assign",
                     ),
-                    sl.form("Exclude from this build", ExcludeAttachment(self, build, self.index), key="exclude"),
+                    sl.form_trigger(
+                        "Exclude from this build", ExcludeAttachment(self, build, self.index), key="exclude"
+                    ),
                     sl.action("Other candidate", partial(self._candidate, item["attachment_id"]), key="candidate"),
                     len(failures) > 1 and sl.action("Next attachment", self._advance, key="advance"),
                     key="review-actions",

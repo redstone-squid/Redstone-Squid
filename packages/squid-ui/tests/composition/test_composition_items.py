@@ -41,7 +41,7 @@ def catalogue() -> sl.semantic.Items:
     return sl.items(
         *(
             sl.item(
-                sl.item_label(f"Item {key}"),
+                f"Item {key}",
                 sl.paragraph(f"Detail {key}"),
                 sl.action_controls(sl.action(f"Action {key}", untouched, key=f"action-{key}"), key=f"actions-{key}"),
                 key=key,
@@ -96,7 +96,7 @@ async def test_controlled_item_selection_delegates_without_publishing_a_new_sele
 
     session = PresentationState()
     node = sl.items(
-        sl.item(sl.item_label("First"), sl.paragraph("Body"), key="a"),
+        sl.item("First", sl.paragraph("Body"), key="a"),
         key="catalog",
         opened=None,
         on_change=changed,
@@ -111,9 +111,7 @@ async def test_controlled_item_selection_delegates_without_publishing_a_new_sele
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 async def test_initial_opened_display_does_not_override_a_later_back_action(target: Target[Any, Any, Any, Any]) -> None:
     session = PresentationState()
-    node = sl.items(
-        sl.item(sl.item_label("First"), sl.paragraph("Body"), key="a"), key="catalog", display=ItemDisplay.OPENED
-    )
+    node = sl.items(sl.item("First", sl.paragraph("Body"), key="a"), key="catalog", display=ItemDisplay.OPENED)
     first = plan(node, target=target, session=session)
     assert "catalog.back" in first.bindings and not session.node_values
     await first.bindings["catalog.back"].handler(PressEvent(Actor("reader"), Mock(spec=ActionResponder), context=None))
@@ -125,7 +123,7 @@ async def test_initial_opened_display_does_not_override_a_later_back_action(targ
 def test_opened_item_heading_and_back_repeat_on_every_detail_page(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.items(
         sl.item(
-            sl.item_label("First"),
+            "First",
             sl.paragraph("first body", key="a"),
             sl.paragraph("second body", key="b"),
             key="entry",
@@ -157,9 +155,7 @@ def test_switching_items_retains_hidden_nested_page_positions(target: Target[Any
     session = PresentationState()
     node = sl.items(
         *(
-            sl.item(
-                sl.item_label(key), sl.bullets("first body", "second body", key=f"{key}-pages", page_size=1), key=key
-            )
+            sl.item(key, sl.bullets("first body", "second body", key=f"{key}-pages", page_size=1), key=key)
             for key in ("a", "b")
         ),
         key="catalog",

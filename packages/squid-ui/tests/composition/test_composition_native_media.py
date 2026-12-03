@@ -33,7 +33,7 @@ def test_native_gallery_and_file_share_one_attachment_without_losing_metadata(ex
     item = native.GalleryItem(
         f"attachment://{asset.name}" if explicit_url else "", sl.strong("Preview"), spoiler=True, asset_name=asset.name
     )
-    node = sl.region(
+    node = sl.paginated(
         native.Gallery((item,)), native.File(asset.key, asset.name, asset.media_type, spoiler=True), key="r", title="R"
     )
     result = plan(Document((node,), assets=(asset,)), target=TARGET, strict=True)
@@ -53,7 +53,7 @@ def test_collection_packs_target_galleries_and_can_page_at_image_boundaries() ->
     node = native.MediaCollection(tuple(native.GalleryItem(f"https://example.com/{i}.png", str(i)) for i in range(5)))
     target = components_v2_target(ADAPTER, limits=V2Limits(gallery_items=2))
     identity = OccurrenceId(("root", "r"))
-    document = sl.region(node, key="r", title="R")
+    document = sl.paginated(node, key="r", title="R")
     complete = plan(document, target=target)
     assert [
         len(gallery.items) for gallery in complete.scene.body.children if isinstance(gallery, discord_scene.Gallery)
@@ -83,7 +83,8 @@ def test_exact_gallery_cannot_be_split_or_empty_to_evade_native_limits(count: in
     node = native.Gallery(tuple(f"https://example.com/{i}.png" for i in range(count)))
     with pytest.raises(CompositionInfeasibleError):
         plan(
-            sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER, limits=V2Limits(gallery_items=2))
+            sl.paginated(node, key="r", title="R"),
+            target=components_v2_target(ADAPTER, limits=V2Limits(gallery_items=2)),
         )
 
 
@@ -109,7 +110,7 @@ def test_native_media_rejects_missing_or_mismatched_assets(mismatch: str) -> Non
             asset_name=asset.name if mismatch == "gallery_url" else "wrong.png",
         )
         node = native.Gallery((item,))
-    document = Document((sl.region(node, key="r", title="R"),), assets=() if mismatch == "missing" else (asset,))
+    document = Document((sl.paginated(node, key="r", title="R"),), assets=() if mismatch == "missing" else (asset,))
     with pytest.raises(CompositionInfeasibleError):
         plan(document, target=TARGET)
 
@@ -117,10 +118,10 @@ def test_native_media_rejects_missing_or_mismatched_assets(mismatch: str) -> Non
 def test_changed_gallery_metadata_invalidates_retained_allocation() -> None:
     session = PresentationState()
     original = native.GalleryItem("https://example.com/image.png", "Before")
-    first = plan(sl.region(native.Gallery((original,)), key="r", title="R"), target=TARGET, session=session)
+    first = plan(sl.paginated(native.Gallery((original,)), key="r", title="R"), target=TARGET, session=session)
     session.apply_updates(first.session_updates)
     second = plan(
-        sl.region(native.Gallery((replace(original, description="After", spoiler=True),)), key="r", title="R"),
+        sl.paginated(native.Gallery((replace(original, description="After", spoiler=True),)), key="r", title="R"),
         target=TARGET,
         session=session,
     )
@@ -134,7 +135,7 @@ def test_native_gallery_reports_its_classic_capability_boundary() -> None:
     target: Target[Any, Any, Any, Any] = classic_target(ADAPTER)
     with pytest.raises(CompositionUnsupportedError) as error:
         plan(
-            sl.region(native.Gallery(("https://example.com/1.png",)), key="r", title="R"),
+            sl.paginated(native.Gallery(("https://example.com/1.png",)), key="r", title="R"),
             target=target,
         )
     assert "native Components V2 layout on another target" in str(error.value.diagnostics)

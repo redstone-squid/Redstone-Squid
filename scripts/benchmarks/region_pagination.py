@@ -14,8 +14,8 @@ from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.presentation_state import PresentationState
 
 
-def region(key: str, count: int) -> sl.semantic.Region:
-    return sl.region(*(sl.paragraph("x" * 80, key=str(i)) for i in range(count)), key=key, title=key)
+def region(key: str, count: int) -> sl.semantic.Paginated:
+    return sl.paginated(*(sl.paragraph("x" * 80, key=str(i)) for i in range(count)), key=key, title=key)
 
 
 def main() -> None:
@@ -27,11 +27,11 @@ def main() -> None:
         ("many-items", region("r", 100), {r: tuple(range(10, 101, 10))}),
         (
             "nested",
-            sl.region(region("r", 20), sl.paragraph("tail", key="tail"), key="outer", title="Outer"),
+            sl.paginated(region("r", 20), sl.paragraph("tail", key="tail"), key="outer", title="Outer"),
             {outer: (1, 2), inner: (5, 10, 15, 20)},
         ),
         ("competing-limits", region("r", 12), {}),
-        ("long-text", sl.region(sl.paragraph("word " * 1500, key="text"), key="r", title="Text"), {}),
+        ("long-text", sl.paginated(sl.paragraph("word " * 1500, key="text"), key="r", title="Text"), {}),
     )
     print("scenario,cold_ms,hinted_ms,turn_ms,cold_work,hinted_work,completion")
     for name, document, partitions in scenarios:

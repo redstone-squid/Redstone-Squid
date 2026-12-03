@@ -230,7 +230,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 names = self._recipient_names()
                 nodes.append(sl.note(", ".join(names)))
                 nodes.append(
-                    sl.form(
+                    sl.form_trigger(
                         tr(t"access-apply-role = Apply role assignment"),
                         self._batch_form(role, names),
                         key="apply-role",
@@ -548,12 +548,12 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             slug = self._pending_delete[0]
             return (
                 sl.section(
-                    sl.heading(tr(t"access-view-delete-internal-role = Delete internal role")),
                     sl.paragraph(
                         md_tr(
                             t"access-view-delete-and-its-assignments = Delete **{slug}** and its assignments?",
                         )
                     ),
+                    title=sl.heading(tr(t"access-view-delete-internal-role = Delete internal role")),
                 ),
                 self._decision,
             )
@@ -651,7 +651,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     tr(t"access-choose-role = Assign or remove a bot role"), self._choose_role, key="choose-role"
                 ),
                 self._may_grant
-                and sl.form(
+                and sl.form_trigger(
                     tr(t"access-custom-pattern = Advanced permission pattern"),
                     self._rule_form(),
                     key="custom-pattern",
@@ -668,7 +668,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.extend(
                 (
                     sl.note(CATALOGUE[pattern].description if pattern in CATALOGUE else pattern),
-                    sl.form(
+                    sl.form_trigger(
                         tr(t"access-view-change-direct-rule = Set or remove this permission"),
                         _without(_RuleForm().spec(), "pattern"),
                         key="rule",
@@ -693,7 +693,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                         ),
                         key="recipient-actions",
                     ),
-                    sl.form(
+                    sl.form_trigger(
                         tr(t"access-view-change-role-assignment = Assign or remove this role"),
                         _without(_AssignmentForm().spec(), "slug"),
                         key="assignment",
@@ -766,7 +766,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _role_forms(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
         return (
             sl.action_controls(
-                sl.form(
+                sl.form_trigger(
                     tr(t"access-view-create-internal-role = Create a bot role"),
                     self._create_role_form(),
                     key="create-role",
@@ -807,7 +807,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         return (
             _role_detail(role, roles),
             sl.action_controls(
-                sl.form(
+                sl.form_trigger(
                     tr(t"access-view-set-rank = Set rank"),
                     sl.forms.FormSpec[sd.Request[Any, RedstoneSquid]](
                         role.name,
@@ -838,7 +838,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 ),
                 key="role-actions",
             ),
-            sl.form(
+            sl.form_trigger(
                 tr(t"access-custom-pattern = Advanced permission pattern"),
                 _RolePatternForm().spec(),
                 key="custom-pattern",

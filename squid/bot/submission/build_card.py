@@ -162,7 +162,6 @@ def build_card(
     restrictions = _build_restrictions(build)
     description = build.description
     return sl.section(
-        sl.heading(build_label(build, formal=True, render_name=user_inline_text)),
         sl.note(user_inline_text(heading.second_line)) if heading.second_line else None,
         sl.note(user_inline_text(build.display_name)) if build.display_name else None,
         restrictions and sl.paragraph(restrictions),
@@ -197,6 +196,7 @@ def build_card(
             for index, items in enumerate(batched(media, V2Limits().gallery_items, strict=False))
         ),
         *_build_source(build),
+        title=sl.heading(build_label(build, formal=True, render_name=user_inline_text)),
         accent=_status_tone(build.submission_status, build_id=build.id),
         thumbnail=thumbnail,
     )
@@ -213,7 +213,7 @@ def _field_section(
     entries = tuple(
         sl.field(name, value, fallbacks=fallbacks.get(name, ())) for name, value in fields.items() if name in names
     )
-    return sl.section(sl.heading(title), sl.fields(*leading, *entries)) if leading or entries else None
+    return sl.section(sl.fields(*leading, *entries), title=sl.heading(title)) if leading or entries else None
 
 
 def _build_resources(

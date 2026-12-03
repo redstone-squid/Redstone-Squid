@@ -700,7 +700,7 @@ async def test_build_pending_colour_can_change_without_changing_other_warnings(d
     layout = sl.themed(
         sl.Palette(warning=0x654321, roles={"build.pending": 0x123456}),
         card,
-        sl.block("General warning", accent=sl.Tone.WARNING),
+        sl.section("General warning", accent=sl.Tone.WARNING),
     )
     payload = render_payload([layout]).layout.to_components()
     assert [item["accent_color"] for item in payload] == [0x123456, 0x654321]

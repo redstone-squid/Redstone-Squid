@@ -27,7 +27,7 @@ class Rows(sl.Component):
     def render(self) -> sl.LayoutNode:
         return sl.stack(
             sl.action_controls(sl.action("Reveal last", self._reveal, key="reveal"), key="persistent"),
-            sl.region(
+            sl.paginated(
                 *(
                     sl.action_controls(sl.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}").unbreakable()
                     for i in range(3)
@@ -143,7 +143,7 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
             return sl.stack(
                 sl.action_controls(sl.action("Reveal", self._reveal, key="reveal"), key="persistent"),
                 *(
-                    sl.region(
+                    sl.paginated(
                         *(
                             sl.action_controls(
                                 sl.action(str(i), self._noop, key=f"{name}-{i}"), key=f"{name}-actions-{i}"
@@ -174,9 +174,9 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
         def render(self) -> sl.LayoutNode:
             return sl.stack(
                 sl.action_controls(sl.action("Reveal", self._reveal, key="reveal"), key="persistent"),
-                sl.region(
+                sl.paginated(
                     sl.paragraph("Introduction").unbreakable(),
-                    sl.region(
+                    sl.paginated(
                         *(
                             sl.action_controls(
                                 sl.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}"

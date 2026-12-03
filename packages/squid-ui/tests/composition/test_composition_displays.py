@@ -48,7 +48,7 @@ ZONED = ZonedDateTime(INSTANT, "Europe/Brussels")
 def test_displays_have_shared_pages_and_exact_target_metadata(target: Target[Any, Any, Any, Any]) -> None:
     identity = OccurrenceId(("root", "r"))
     result = plan(
-        sl.region(
+        sl.paginated(
             sl.metric(12.5, "Delay", unit="ticks"),
             sl.timestamp(INSTANT, style=TimeStyle.RELATIVE, label="Updated"),
             sl.zoned_timestamp(ZONED, label="Local"),
@@ -104,7 +104,7 @@ def test_display_text_cannot_escape_a_hard_resource_cap(target: Target[Any, Any,
             else content
         )
         with pytest.raises(CompositionInfeasibleError):
-            plan(sl.region(constrained, key="r", title="R"), target=target)
+            plan(sl.paginated(constrained, key="r", title="R"), target=target)
 
 
 @pytest.mark.parametrize("target", TARGETS[:3], ids=lambda target: target.id)
@@ -113,7 +113,7 @@ def test_aside_continuations_preserve_palette_and_reuse(target: Target[Any, Any,
     identity = OccurrenceId(("root", "r"))
 
     def document(tone: sl.Tone) -> sl.DocumentLike:
-        return sl.region(sl.aside(sl.paragraph("A"), sl.paragraph("B"), tone=tone), key="r", title="R")
+        return sl.paginated(sl.aside(sl.paragraph("A"), sl.paragraph("B"), tone=tone), key="r", title="R")
 
     options = CompositionOptions(automatic=True, partitions={identity: (1, 2)})
     palette = Palette(warning=0x123456, success=0x654321)
@@ -141,14 +141,14 @@ def test_aside_continuations_preserve_palette_and_reuse(target: Target[Any, Any,
 
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
 def test_slack_preserves_aside_content_without_an_accent(target: Target[Any, Any, Any, Any]) -> None:
-    result = plan(sl.region(sl.aside("Warning", tone=sl.Tone.WARNING), key="r", title="R"), target=target)
+    result = plan(sl.paginated(sl.aside("Warning", tone=sl.Tone.WARNING), key="r", title="R"), target=target)
     assert "Warning" in scene.Codec.dumps(result.scene)
 
 
 @pytest.mark.parametrize("target", TARGETS[:2], ids=lambda target: target.id)
 def test_native_time_prefixes_remain_authored_markdown(target: Target[Any, Any, Any, Any]) -> None:
     result = plan(
-        sl.region(native.Time(INSTANT, "F", "**Starts:** "), native.ZonedTime(ZONED, "Local: "), key="r", title="R"),
+        sl.paginated(native.Time(INSTANT, "F", "**Starts:** "), native.ZonedTime(ZONED, "Local: "), key="r", title="R"),
         target=target,
     )
     assert result.certificate is CertificateScope.FAMILY

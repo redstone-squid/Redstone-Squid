@@ -29,7 +29,7 @@ class ContextScreen(sd.Screen):
                 on_change=self.choose,
                 key="choose",
             ),
-            sl.form(
+            sl.form_trigger(
                 "Submit",
                 sl.forms.FormSpec("Name", (sl.forms.TextField(key="name", label="Name"),)),
                 key="form",
@@ -148,7 +148,7 @@ async def test_invalid_form_keeps_context_and_retry_authority() -> None:
     class FormPanel(sd.Screen):
         @override
         def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-            return sl.form(
+            return sl.form_trigger(
                 "Submit",
                 sl.forms.FormSpec(
                     "Number",

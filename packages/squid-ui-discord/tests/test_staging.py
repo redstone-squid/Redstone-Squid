@@ -33,7 +33,7 @@ class Editor(sd.Screen[None, object]):
                 on_change=self.filter,
                 key="editor.filter",
             ),
-            sl.form("Rename", form, key="editor.rename", on_submit=self.rename),
+            sl.form_trigger("Rename", form, key="editor.rename", on_submit=self.rename),
         )
 
     async def add(self, _event: sl.PressEvent) -> None:

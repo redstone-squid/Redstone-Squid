@@ -59,7 +59,7 @@ def test_table_continuations_on_three_targets() -> None:
 
 
 def test_wrappers_preserve_legal_breaks_and_repeated_chrome() -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.stack(sl.paragraph("A"), sl.paragraph("B")).unbreakable(),
         sl.paragraph("C").keep_with_next(),
         sl.paragraph("D"),
@@ -87,7 +87,7 @@ def test_wrappers_preserve_legal_breaks_and_repeated_chrome() -> None:
 
 
 def test_navigation_is_real_target_content() -> None:
-    node = sl.region(sl.paragraph("Body"), sl.paragraph("Next"), key="region", title="Region")
+    node = sl.paginated(sl.paragraph("Body"), sl.paragraph("Next"), key="region", title="Region")
     rules, context = SlackCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(1000))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("region"))
     candidate = select_composition(occurrence, rules, context, selections={})

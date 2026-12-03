@@ -14,8 +14,8 @@ from squid_ui.authoring.semantic import (
     AnyLayoutNode,
     Contextual,
     LayoutNode,
+    Paginated,
     PreparedSlot,
-    Region,
 )
 from squid_ui.authoring.semantic import (
     Choices as SemanticChoices,
@@ -204,7 +204,7 @@ def _namespace[RenderTargetT, ContextT = object](
             case Contextual(key=key):
                 keyed = replace(node, key=f"{prefix}.{key}")
                 return map_layout_children(keyed, "$", lambda child, _path: (rewrite(child),))
-            case SemanticDetails(key=key) | SemanticItems(key=key) | Region(key=key):
+            case SemanticDetails(key=key) | SemanticItems(key=key) | Paginated(key=key):
                 keyed = replace(node, key=f"{prefix}.{key}")
                 return map_layout_children(keyed, "$", lambda child, _path: (rewrite(child),))
             case (

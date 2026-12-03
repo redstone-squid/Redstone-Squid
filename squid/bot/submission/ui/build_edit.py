@@ -417,7 +417,9 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 sl.action_controls(*self._actions(), key="build-edit-actions"),
             )
         )
-        nodes.append(sl.block(*children, accent=sl.Tone.WARNING if self.conflict or ws.notice else sl.AccentRole.BRAND))
+        nodes.append(
+            sl.section(*children, accent=sl.Tone.WARNING if self.conflict or ws.notice else sl.AccentRole.BRAND)
+        )
         nodes.extend(ws.history_controls())
         if self.controller.refresh_failed or (not ws.patch().attributes() and not ws.history.can_redo):
             nodes.extend(self.controller.controls())

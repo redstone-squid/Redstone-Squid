@@ -57,7 +57,7 @@ def test_parallel_read_form_cannot_declare_history_recording() -> None:
     stack = sl.runtime.History()
 
     with pytest.raises(ValueError, match="nothing to record"):
-        sl.form(
+        sl.form_trigger(
             "Inspect",
             ProfileForm(),
             key="inspect",
@@ -408,7 +408,7 @@ def test_form_trigger_plans_as_content_with_a_submission_binding() -> None:
     target = _target("html")
     spec = sl.forms.FormSpec("Edit", (sl.forms.TextField(key="name", label="Name"),))
 
-    result = sl.planning.plan(sl.form("Edit", spec, key="edit", on_submit=_submitted), target=target)
+    result = sl.planning.plan(sl.form_trigger("Edit", spec, key="edit", on_submit=_submitted), target=target)
 
     row = result.scene.expect_body(discord_scene.ComponentsV2).children[0]
     assert isinstance(row, discord_scene.Row)
@@ -431,7 +431,7 @@ def test_extension_field_without_a_fallback_is_a_planning_error() -> None:
     spec = sl.forms.FormSpec("Native", (NativeOnlyField(key="native", label="Native"),))
 
     with pytest.raises(sl.errors.LayoutInvariantError, match=r"forms\.native-only"):
-        sl.planning.plan(sl.form("Open form", spec, key="native", on_submit=_submitted), target=target)
+        sl.planning.plan(sl.form_trigger("Open form", spec, key="native", on_submit=_submitted), target=target)
 
 
 def test_extension_field_uses_its_portable_fallback() -> None:
@@ -447,7 +447,7 @@ def test_extension_field_uses_its_portable_fallback() -> None:
         ),
     )
 
-    result = sl.planning.plan(sl.form("Open form", spec, key="native", on_submit=_submitted), target=target)
+    result = sl.planning.plan(sl.form_trigger("Open form", spec, key="native", on_submit=_submitted), target=target)
 
     assert isinstance(result.scene.expect_body(discord_scene.ComponentsV2).children[0], discord_scene.Row)
 

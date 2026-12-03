@@ -363,7 +363,7 @@ def _review(answers: sp.WizardAnswers) -> sl.LayoutNode[ComponentsV2Target, sd.R
         (str(index), label, emoji or "")
         for index, (emoji, label) in enumerate(map(_split_option_line, options), start=1)
     )
-    return sl.section(poll_question(draft.question), choices, sl.fields(*fields))
+    return sl.section(choices, sl.fields(*fields), title=poll_question(draft.question))
 
 
 class PollScreen(sd.Screen[str]):

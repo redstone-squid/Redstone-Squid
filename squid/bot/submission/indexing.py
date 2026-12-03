@@ -65,8 +65,8 @@ class BuildIndexingStickyMessage(StickyMessage):
         return render_payload(
             [
                 sl.section(
-                    sl.heading(tr(t"discord-indexing-heading = Automatically index my Discord builds")),
                     sl.paragraph(_DESCRIPTION),
+                    title=sl.heading(tr(t"discord-indexing-heading = Automatically index my Discord builds")),
                 ),
                 sl.action_controls(
                     sl.routed_action(

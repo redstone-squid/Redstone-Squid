@@ -41,7 +41,7 @@ async def untouched(event: sl.PressEvent) -> None:
 async def test_disclosure_only_binds_visible_controls_and_rebuilds_on_open(target: Target[Any, Any, Any, Any]) -> None:
     session = PresentationState()
     node = sl.details(
-        sl.summary("More"),
+        "More",
         sl.action_controls(sl.action("Hidden action", untouched, key="hidden"), key="actions"),
         key="details",
     )
@@ -73,7 +73,7 @@ async def test_controlled_disclosure_delegates_without_mutating_session(target: 
         changed.append(event.opened)
 
     session = PresentationState()
-    node = sl.details(sl.summary("More"), sl.paragraph("Body"), key="details", open=False, on_change=on_change)
+    node = sl.details("More", sl.paragraph("Body"), key="details", open=False, on_change=on_change)
     result = plan(node, target=target, session=session)
     await result.bindings["details.toggle"].handler(
         PressEvent(Actor("reader"), Mock(spec=ActionResponder), context=None)
@@ -84,9 +84,9 @@ async def test_controlled_disclosure_delegates_without_mutating_session(target: 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_repeated_disclosure_toggle_stays_available_on_continuation_pages(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.details(
-            sl.summary("More"),
+            "More",
             sl.paragraph("first body", key="a"),
             sl.paragraph("second body", key="b"),
             key="details",
@@ -110,9 +110,7 @@ def test_hidden_pager_retains_its_last_delivered_cursor_without_staging_new_posi
     target: Target[Any, Any, Any, Any],
 ) -> None:
     session = PresentationState()
-    node = sl.details(
-        sl.summary("More"), sl.bullets("first body", "second body", key="items", page_size=1), key="details"
-    )
+    node = sl.details("More", sl.bullets("first body", "second body", key="items", page_size=1), key="details")
     closed = plan(node, target=target, session=session)
     session.apply_updates(closed.session_updates)
     assert not session.cursors and not closed.scene.pagers

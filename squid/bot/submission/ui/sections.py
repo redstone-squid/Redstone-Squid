@@ -232,7 +232,7 @@ class SectionEditorScreen(sd.Screen[None]):
                     )
                 )
         children.extend((sd.v2.separator(), done_row(self._done)))
-        return (sl.block(*children, accent=sl.AccentRole.BRAND), *self.workspace.history_controls())
+        return (sl.section(*children, accent=sl.AccentRole.BRAND), *self.workspace.history_controls())
 
     def _picker(self, field: FormField, value: JSONValue, chosen: ShowcaseTagEditor | None = None) -> list[Any]:
         """A catalogue field's current choice and its option menus.
@@ -255,7 +255,7 @@ class SectionEditorScreen(sd.Screen[None]):
         elif chosen is None:
             lines.append(_value_text(self.workspace, field, value))
         header = [sd.v2.text(Text.join("\n", lines)), *((chosen,) if chosen is not None and selected else ())]
-        search = sl.form(
+        search = sl.form_trigger(
             tr(t"draft-options-search = Search choices"),
             sl.forms.FormSpec[sd.Request](
                 field.label,
@@ -313,7 +313,7 @@ class SectionEditorScreen(sd.Screen[None]):
         return [
             *header,
             search,
-            sl.region(
+            sl.paginated(
                 *windows,
                 key=f"picker_{field.id}",
                 title="",

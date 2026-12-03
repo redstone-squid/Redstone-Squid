@@ -91,7 +91,7 @@ class TestRegionPagination:
 
     def test_a_section_pages_heterogeneous_children(self) -> None:
         document = sl.paged(
-            sl.section(sl.heading("Report"), *(sl.paragraph(f"{index}: " + "x" * 30) for index in range(6))),
+            sl.section(*(sl.paragraph(f"{index}: " + "x" * 30) for index in range(6)), title=sl.heading("Report")),
             key="report",
             chars=80,
         )
@@ -108,7 +108,7 @@ class TestRegionPagination:
 
     def test_keep_with_next_moves_a_heading_to_its_content(self) -> None:
         document = sl.paged(
-            sl.block(
+            sl.section(
                 sl.paragraph("a" * 45),
                 sl.keep_with_next(sl.heading("Next")),
                 sl.paragraph("b" * 35),
@@ -127,7 +127,7 @@ class TestRegionPagination:
 
     def test_unbreakable_rejects_an_oversized_group(self) -> None:
         document = sl.paged(
-            sl.block(sl.unbreakable(sl.group(sl.paragraph("a" * 30), sl.paragraph("b" * 30)))),
+            sl.section(sl.unbreakable(sl.group(sl.paragraph("a" * 30), sl.paragraph("b" * 30)))),
             key="atomic",
             chars=50,
         )
@@ -136,7 +136,7 @@ class TestRegionPagination:
             sl.planning.plan(document, target=DISCORD_V2_DPY27)
 
     def test_an_oversized_text_child_splits_losslessly(self) -> None:
-        document = sl.paged(sl.block(sl.paragraph("x" * 120)), key="prose", chars=50)
+        document = sl.paged(sl.section(sl.paragraph("x" * 120)), key="prose", chars=50)
 
         first = sl.planning.plan(document, target=DISCORD_V2_DPY27)
         assert first.certificate is CertificateScope.FAMILY
@@ -149,7 +149,7 @@ class TestRegionPagination:
 
     def test_widows_keep_three_children_on_the_last_page(self) -> None:
         document = sl.paged(
-            sl.block(*(sl.paragraph(str(index) * 20) for index in range(5))),
+            sl.section(*(sl.paragraph(str(index) * 20) for index in range(5))),
             key="widows",
             chars=65,
             widows=3,
@@ -161,7 +161,7 @@ class TestRegionPagination:
 
     def test_a_large_region_preserves_all_children_with_bounded_search(self) -> None:
         document = sl.paged(
-            sl.block(*(sl.paragraph("x" * 10) for _ in range(100))),
+            sl.section(*(sl.paragraph("x" * 10) for _ in range(100))),
             key="large-region",
             chars=100,
         )

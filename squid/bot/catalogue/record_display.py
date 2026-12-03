@@ -66,7 +66,6 @@ def record_standings(
     scope = release or VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
     others = tuple(build_id for build_id in holders if build_id != current_holder)
     return sl.section(
-        sl.heading(render_line(heading.first_line)),
         sl.paragraph(render_line(heading.second_line)) if heading.second_line else None,
         sl.note(Text(t"{BUILD_KINDS[build_kind]} · {scope}") if build_kind else scope),
         sl.paragraph(rule) if (rule := _comparison_rule(criterion)) else None,
@@ -88,6 +87,7 @@ def record_standings(
         if others
         else None,
         sl.note(tr(t"record-browse-no-holders = No record holders yet.")) if not holders else None,
+        title=sl.heading(render_line(heading.first_line)),
     )
 
 

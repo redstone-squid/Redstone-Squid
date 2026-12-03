@@ -46,7 +46,7 @@ IMAGE = "https://example.invalid/lead.png"
 @pytest.mark.parametrize("article", [False, True])
 def test_thumbnail_repeats_with_its_heading_on_every_page(target: Target[Any, Any, Any, Any], article: bool) -> None:
     shell = sl.article if article else sl.section
-    node = sl.region(
+    node = sl.paginated(
         shell(
             sl.heading("Details"),
             sl.paragraph("first body", key="a"),
@@ -93,8 +93,8 @@ def test_thumbnail_repeats_with_its_heading_on_every_page(target: Target[Any, An
 
 @pytest.mark.parametrize("target", [TARGETS[0], *TARGETS[3:]], ids=lambda target: target.id)
 def test_thumbnail_cost_respects_reserved_capacity(target: Target[Any, Any, Any, Any]) -> None:
-    section = sl.section(sl.heading("Details"), sl.paragraph("body"))
-    node = sl.region(section, key="r", title="R")
+    section = sl.section(sl.paragraph("body"), title=sl.heading("Details"))
+    node = sl.paginated(section, key="r", title="R")
     with_image = replace(node, children=(replace(section, thumbnail=IMAGE),))
     before = plan(node, target=target)
     after = plan(with_image, target=target)
@@ -109,8 +109,8 @@ def test_thumbnail_cost_respects_reserved_capacity(target: Target[Any, Any, Any,
 
 
 def test_nested_v2_section_keeps_its_thumbnail_inside_the_enclosing_panel() -> None:
-    node = sl.region(
-        sl.block(sl.section(sl.heading("Details"), sl.paragraph("body"), thumbnail=IMAGE)), key="r", title="R"
+    node = sl.paginated(
+        sl.section(sl.section(sl.paragraph("body"), title=sl.heading("Details"), thumbnail=IMAGE)), key="r", title="R"
     )
     result = plan(node, target=TARGETS[0])
     panel = result.scene.body.children[0]
@@ -121,8 +121,8 @@ def test_nested_v2_section_keeps_its_thumbnail_inside_the_enclosing_panel() -> N
 
 
 def test_classic_rejects_a_thumbnail_that_cannot_belong_to_its_own_embed() -> None:
-    node = sl.region(
-        sl.block(sl.section(sl.heading("Details"), sl.paragraph("body"), thumbnail=IMAGE)), key="r", title="R"
+    node = sl.paginated(
+        sl.section(sl.section(sl.paragraph("body"), title=sl.heading("Details"), thumbnail=IMAGE)), key="r", title="R"
     )
     with pytest.raises(CompositionUnsupportedError) as caught:
         plan(node, target=TARGETS[1])
@@ -131,7 +131,7 @@ def test_classic_rejects_a_thumbnail_that_cannot_belong_to_its_own_embed() -> No
 
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
 def test_slack_preserves_section_content_without_an_accent(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(sl.section(sl.heading("Details"), thumbnail=IMAGE, accent=0x123456), key="r", title="R")
+    node = sl.paginated(sl.section(title=sl.heading("Details"), thumbnail=IMAGE, accent=0x123456), key="r", title="R")
     result = plan(node, target=target)
     assert "Details" in scene.Codec.dumps(result.scene)
     assert IMAGE in scene.Codec.dumps(result.scene)
@@ -142,7 +142,9 @@ def test_thumbnail_changes_invalidate_a_delivered_allocation(target: Target[Any,
     session = PresentationState()
 
     def content(image: str) -> sl.DocumentLike:
-        return sl.region(sl.section(sl.heading("Details"), sl.paragraph("body"), thumbnail=image), key="r", title="R")
+        return sl.paginated(
+            sl.section(sl.paragraph("body"), title=sl.heading("Details"), thumbnail=image), key="r", title="R"
+        )
 
     first = plan(content(IMAGE), target=target, session=session)
     session.apply_updates(first.session_updates)

@@ -109,7 +109,7 @@ def test_declared_forms_are_validated_during_message_planning(target: AnyTarget)
         ),
     )
     with pytest.raises(LayoutInvariantError, match=r"choice.*1-25"):
-        plan(sl.form("Choose", spec, key="choose", on_submit=_submit), target=target)
+        plan(sl.form_trigger("Choose", spec, key="choose", on_submit=_submit), target=target)
 
 
 class _Panel(sl.Component[ComponentsV2Target]):
@@ -118,7 +118,7 @@ class _Panel(sl.Component[ComponentsV2Target]):
 
     @override
     def render(self) -> sl.LayoutNode:
-        return sl.form("Open", self.spec, key="open", on_submit=_submit)
+        return sl.form_trigger("Open", self.spec, key="open", on_submit=_submit)
 
 
 async def test_declared_form_opens_the_prepared_plan_without_replanning() -> None:
@@ -157,9 +157,9 @@ async def test_dynamic_form_uses_current_values_instead_of_a_declared_plan_with_
 def test_cached_message_replans_forms_when_defaults_change() -> None:
     cache: PartitionHintCache = PartitionHintCache()
     spec = FormSpec("Name", (TextField(key="name", label="Name", default="Ada"),))
-    first = plan(sl.form("Open", spec, key="open", on_submit=_submit), target=DISCORD_V2_DPY27, cache=cache)
+    first = plan(sl.form_trigger("Open", spec, key="open", on_submit=_submit), target=DISCORD_V2_DPY27, cache=cache)
     second = plan(
-        sl.form("Open", spec.with_prefill({"name": "Grace"}), key="open", on_submit=_submit),
+        sl.form_trigger("Open", spec.with_prefill({"name": "Grace"}), key="open", on_submit=_submit),
         target=DISCORD_V2_DPY27,
         cache=cache,
     )
@@ -190,7 +190,7 @@ def test_declared_form_respects_target_text_limits_and_strict_mode() -> None:
     target = replace(
         DISCORD_V2_DPY27, limits=replace(DISCORD_V2_DPY27.limits, components=replace(COMPONENT_LIMITS, modal_title=5))
     )
-    document = sl.form("Open", spec, key="open", on_submit=_submit)
+    document = sl.form_trigger("Open", spec, key="open", on_submit=_submit)
     prepared = plan(document, target=target).form_plans["open"]
     assert isinstance(prepared, DiscordFormPlan)
     assert prepared.title == "Long…"

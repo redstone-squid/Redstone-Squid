@@ -642,7 +642,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             Phase.DONE: sl.Tone.SUCCESS,
             Phase.EXPIRED: sl.Tone.DANGER,
         }[phase]
-        return (sl.block(*children, accent=accent), *ws.edits.controls())
+        return (sl.section(*children, accent=accent), *ws.edits.controls())
 
     def _overview(self, phase: Phase) -> list[Any]:
         """Page through draft sections while keeping submission actions visible."""
@@ -680,7 +680,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 )
             )
         children: list[Any] = [
-            sl.region(*sections, sl.unbreakable(sl.group(*files)), key="draft-sections", title=""),
+            sl.paginated(*sections, sl.unbreakable(sl.group(*files)), key="draft-sections", title=""),
             sd.v2.separator(),
         ]
         preview = ws.render_card is not None and sl.action(
@@ -866,7 +866,7 @@ class FilesEditorScreen(sd.Screen[None]):
                 ),
             )
         )
-        return (sl.block(*children, accent=sl.AccentRole.BRAND), *self.workspace.edits.controls())
+        return (sl.section(*children, accent=sl.AccentRole.BRAND), *self.workspace.edits.controls())
 
     def _selected_id(self) -> UUID | None:
         """The selected file, if it is still on the draft."""
@@ -1006,7 +1006,7 @@ class DraftEditorsScreen(sd.Screen[None]):
                 ),
             )
         )
-        return (sl.block(*children, accent=sl.AccentRole.BRAND),)
+        return (sl.section(*children, accent=sl.AccentRole.BRAND),)
 
     async def _invite(self, event: sl.EntityEvent[sd.Request]) -> None:
         target = event.selected[0]

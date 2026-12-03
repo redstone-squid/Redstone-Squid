@@ -30,7 +30,7 @@ def run(scenario: str, enabled: bool, count: int = 60) -> tuple[float, int, int,
     options = CompositionOptions(automatic=True, partitions={OccurrenceId(("root", "r")): (6, 12)})
     document = sl.Document(
         (
-            sl.region(*paragraphs, key="r", title="Region"),
+            sl.paginated(*paragraphs, key="r", title="Region"),
             sl.action_controls(sl.action("Run", handler, key="run"), key="actions"),
         )
     )
@@ -44,7 +44,7 @@ def run(scenario: str, enabled: bool, count: int = 60) -> tuple[float, int, int,
                 children = (*paragraphs[:-1], sl.paragraph(f"Edited {index}", key="11"))
             document = sl.Document(
                 (
-                    sl.region(*children, key="r", title="Region"),
+                    sl.paginated(*children, key="r", title="Region"),
                     sl.action_controls(sl.action("Run", Receiver(index).handle, key="run"), key="actions"),
                 )
             )

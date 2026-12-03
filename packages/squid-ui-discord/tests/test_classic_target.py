@@ -172,7 +172,7 @@ class TestIndependentTextPools:
 class TestPagedRegions:
     def test_a_paged_region_plans_against_the_classic_component_budget(self) -> None:
         """`sl.paged` is not mode-gated, so the region breaker may not read a V2-only cap."""
-        document = sl.region(
+        document = sl.paginated(
             *(sl.paragraph(f"{index}: " + "x" * 10) for index in range(6)),
             key="report",
             title="Report",

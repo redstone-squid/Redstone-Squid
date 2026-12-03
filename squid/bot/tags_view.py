@@ -202,7 +202,6 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             tag_name = tag.display_name
             return (
                 sl.section(
-                    sl.heading(tr(t"bot-tags-view-confirm-tag-moderation = Confirm tag moderation")),
                     sl.paragraph(
                         md_tr(t"""
                         bot-tags-view-confirm-action = {{ {action} ->
@@ -212,6 +211,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                         }}
                         """)
                     ),
+                    title=sl.heading(tr(t"bot-tags-view-confirm-tag-moderation = Confirm tag moderation")),
                 ),
                 self._decision,
             )
@@ -219,13 +219,13 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             return (sl.status(tr(t"bot-tags-view-loading-tags = Loading tags.")),)
         return (
             sl.section(
-                sl.heading(tr(t"tags-workspace-heading = Tags")),
                 sl.paragraph(
                     md_tr(
                         t"tags-workspace-help = Browse the tag library and propose new tags. "
                         t"To tag one of your builds, open the build and choose **Edit**."
                     )
                 ),
+                title=sl.heading(tr(t"tags-workspace-heading = Tags")),
             ),
             self._tabs,
             *self.edits.refresh_controls(),
@@ -243,7 +243,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         return (
             sl.action_controls(
-                sl.form(
+                sl.form_trigger(
                     tr(t"bot-tags-view-propose-tag = Propose tag"),
                     self._proposal_form(),
                     key="propose",
@@ -277,7 +277,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             item, revision = self._restriction
             nodes.append(sl.note(item.label))
             nodes.append(
-                sl.form(
+                sl.form_trigger(
                     tr(t"bot-tags-view-add-restriction-alias = Add restriction alias"),
                     sl.forms.FormSpec[sd.Request[Any, RedstoneSquid]](
                         item.label,

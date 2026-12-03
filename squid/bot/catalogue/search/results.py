@@ -151,8 +151,8 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
                 return (_record_heading(self.hit), self._full_build)
             return self._full_build
         detail = self._build_node or sl.section(
-            sl.heading(_hit_label(self.hit)),
             sl.paragraph(_detail_text(self.hit)).truncate(),
+            title=sl.heading(_hit_label(self.hit)),
             accent=sl.Tone.SUCCESS,
         )
         build_id = _build_id(self.hit)
@@ -255,8 +255,8 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         build_id = self._holder_id or int(self.hit.source_id)
         if self._load_build is None or self._render_build is None:
             return sl.section(
-                sl.heading(build_label(self.hit)),
                 sl.paragraph(_detail_text(self.hit)),
+                title=sl.heading(build_label(self.hit)),
             )
         build = await self._load_build(build_id, context=ActingContext.current())
         if build is None or build.submission_status is not BuildStatus.APPROVED:
@@ -558,8 +558,8 @@ def _build_id(hit: SearchHit) -> int | None:
 def _record_heading(hit: RecordSearchHit) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
     """Name the record a result matched above the holder build that it opens."""
     return sl.section(
-        sl.heading(hit.catalogue_name.formal.first_line),
         sl.note(hit.catalogue_name.formal.second_line) if hit.catalogue_name.formal.second_line else None,
+        title=sl.heading(hit.catalogue_name.formal.first_line),
         accent=sl.Tone.SUCCESS,
     )
 

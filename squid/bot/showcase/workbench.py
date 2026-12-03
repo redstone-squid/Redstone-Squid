@@ -205,7 +205,7 @@ class Workbench(InspectablePanel):
                 sl.field(tr(t"layout-workbench-draft = Draft"), draft.build.title),
                 sl.field(tr(t"layout-workbench-publication = Publication"), draft.publication_text()),
             ),
-            sl.form(
+            sl.form_trigger(
                 tr(t"layout-workbench-edit-build = Edit build"),
                 BuildForm(draft, self.history),
                 key="edit",
@@ -248,7 +248,7 @@ class Workbench(InspectablePanel):
             sl.note(self.notice),
             self.inspector(),
         )
-        return sl.section(heading, *children, accent=sl.AccentRole.BRAND)
+        return sl.section(*children, title=heading, accent=sl.AccentRole.BRAND)
 
     @override
     def inspection_state(self) -> str:
@@ -353,7 +353,7 @@ class BuildPreview(InspectablePanel):
             ),
             self.inspector(),
         )
-        return sl.section(heading, *children, accent=sl.Tone.SUCCESS)
+        return sl.section(*children, title=heading, accent=sl.Tone.SUCCESS)
 
     @override
     def inspection_state(self) -> str:

@@ -102,8 +102,7 @@ class OfferScope[RenderTargetT, ContextT]:
         inside_panel = False
         for ancestor in occurrence.ancestors():
             inside_panel |= (
-                isinstance(ancestor, sem.Block | sem.Section | sem.Article | sem.Aside)
-                or NativeTraits.of(ancestor).panel
+                isinstance(ancestor, sem.Section | sem.Article | sem.Aside) or NativeTraits.of(ancestor).panel
             )
             if isinstance(ancestor, sem.Truncated):
                 keep = ancestor.keep

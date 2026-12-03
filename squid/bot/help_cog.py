@@ -133,8 +133,7 @@ class HelpScreen(sd.Screen):
             and item.parent.qualified_name == command.qualified_name
         )
         return sl.section(
-            sl.heading(heading),
-            sl.region(
+            sl.paginated(
                 sl.paragraph(description, key="description"),
                 sl.bullets(
                     *(sl.bullet(f"/{child.qualified_name}") for child in children),
@@ -145,6 +144,7 @@ class HelpScreen(sd.Screen):
                 key=f"help:{qualified_name}",
                 title=heading,
             ),
+            title=sl.heading(heading),
         )
 
     @override
@@ -152,8 +152,8 @@ class HelpScreen(sd.Screen):
         if self._needle is not None and self._focused is None:
             needle = self._needle
             body: sl.LayoutNode[ComponentsV2Target, sd.Request] = sl.section(
-                sl.heading(tr(t"help-command-not-found = Command not found")),
                 sl.paragraph(md_tr(t"help-command-unavailable = No command named `{needle}` is available.")),
+                title=sl.heading(tr(t"help-command-not-found = Command not found")),
             )
         elif self._focused is not None:
             body = self._detail(self._focused)

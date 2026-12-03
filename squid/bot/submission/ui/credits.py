@@ -60,7 +60,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                         else []
                     ),
                     sl.action_controls(
-                        sl.form(
+                        sl.form_trigger(
                             tr(t"credits-edit = Edit credit"),
                             sl.forms.FormSpec[sd.Request](
                                 credit.name[:45],
@@ -102,10 +102,10 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                 ).unbreakable()
             )
         if rows:
-            nodes.append(sl.region(*rows, key="credits", title="", page_size=5))
+            nodes.append(sl.paginated(*rows, key="credits", title="", page_size=5))
         nodes.append(
             sl.action_controls(
-                sl.form(
+                sl.form_trigger(
                     tr(t"credits-add-name = Add name or Minecraft player"),
                     sl.forms.FormSpec[sd.Request](
                         tr(t"credits-add = Add credit"),
@@ -145,7 +145,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                     key="add-name",
                     on_submit=partial(self._add, credits, revision),
                 ),
-                sl.form(
+                sl.form_trigger(
                     tr(t"credits-add-discord = Choose Discord user"),
                     sl.forms.FormSpec[sd.Request](
                         tr(t"credits-add = Add credit"),
@@ -161,7 +161,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                     key="add-discord",
                     on_submit=partial(self._add_discord, credits, revision),
                 ),
-                sl.form(
+                sl.form_trigger(
                     tr(t"credits-add-reference = Add identity reference"),
                     _IdentityReferenceForm().spec(),
                     key="identity-reference",

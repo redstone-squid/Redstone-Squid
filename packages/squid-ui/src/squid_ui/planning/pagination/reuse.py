@@ -57,7 +57,7 @@ class _AllocationComparison:
         if type(left) is not type(right):
             return False
         match left, right:
-            case sem.Region(), sem.Region():
+            case sem.Paginated(), sem.Paginated():
                 return (
                     replace(left, children=(), header=(), footer=(), page=self._page_configuration(left.page))
                     == replace(right, children=(), header=(), footer=(), page=self._page_configuration(right.page))

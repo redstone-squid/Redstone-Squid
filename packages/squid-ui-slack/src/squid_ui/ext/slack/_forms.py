@@ -36,7 +36,7 @@ def modal_form(rendered: DocumentLike[Any]) -> sem.FormTrigger:
     document = as_document(rendered)
     roots = tuple(child for child in document.children if isinstance(child, sem.FormTrigger))
     if len(roots) != 1:
-        message = "Slack modal planning requires exactly one top-level sl.form()"
+        message = "Slack modal planning requires exactly one top-level sl.form_trigger()"
         raise LayoutInvariantError(message)
     if any(_nested_form(child) for child in document.children if child is not roots[0]):
         message = "Slack modal forms must be top-level, not nested in surrounding content"

@@ -43,7 +43,7 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 def test_independent_pages_preserve_content_and_reuse_delivered_allocation(target: Target[Any, Any, Any, Any]) -> None:
     document = sl.group(
         *(
-            sl.region(*(sl.paragraph(f"{key}{i}", key=str(i)) for i in range(2)), key=key, title=key)
+            sl.paginated(*(sl.paragraph(f"{key}{i}", key=str(i)) for i in range(2)), key=key, title=key)
             for key in ("left", "right")
         ),
         key="body",
@@ -80,7 +80,7 @@ def test_production_list_uses_shared_search(target: Target[Any, Any, Any, Any]) 
 def test_classic_content_and_embed_pools_are_independent() -> None:
     target = replace(classic_target(DISCORD), limits=ClassicLimits(content=8, embed_text=20))
     result = plan(
-        sl.group(sl.paragraph("outside"), sl.block(sl.paragraph("inside"))),
+        sl.group(sl.paragraph("outside"), sl.section(sl.paragraph("inside"))),
         target=target,
         composition=CompositionOptions(automatic=True),
     )
@@ -96,7 +96,7 @@ async def untouched(event: sl.PressEvent) -> None:
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_semantic_text_and_action_rows_share_the_production_route(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.heading("Heading"),
         sl.note("Note"),
         sl.code("print(1)"),
@@ -120,11 +120,11 @@ def test_semantic_text_and_action_rows_share_the_production_route(target: Target
 
 @pytest.mark.parametrize("target", TARGETS[:3], ids=lambda target: target.id)
 def test_section_heading_repeats_when_its_body_fragments(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.section(
-            sl.heading("Details"),
             sl.paragraph("one", key="one"),
             sl.paragraph("two", key="two"),
+            title=sl.heading("Details"),
             key="section",
             accent=None,
         ),
@@ -141,12 +141,15 @@ def test_section_heading_repeats_when_its_body_fragments(target: Target[Any, Any
 
 def test_modal_regions_explain_the_form_surface_constraint() -> None:
     with pytest.raises(sl.LayoutInvariantError, match="one top-level"):
-        plan(sl.region(sl.paragraph("body"), key="r", title="R"), target=squid_ui.ext.slack.modal_target(adapter=SLACK))
+        plan(
+            sl.paginated(sl.paragraph("body"), key="r", title="R"),
+            target=squid_ui.ext.slack.modal_target(adapter=SLACK),
+        )
 
 
 def test_legacy_fallback_in_a_region_retains_the_primary_without_loss() -> None:
     result = plan(
-        sl.region(sl.fallback(sl.paragraph("full"), sl.paragraph("short")), key="r", title="R"),
+        sl.paginated(sl.fallback(sl.paragraph("full"), sl.paragraph("short")), key="r", title="R"),
         target=TARGETS[0],
         strict=True,
     )
@@ -158,7 +161,7 @@ def test_legacy_fallback_in_a_region_retains_the_primary_without_loss() -> None:
 @pytest.mark.parametrize("target", [TARGETS[0], TARGETS[1], TARGETS[2]], ids=lambda target: target.id)
 def test_node_value_changes_invalidate_retained_output(target: Target[Any, Any, Any, Any]) -> None:
     session = PresentationState()
-    node = sl.region(sl.details(sl.summary("More"), "Hidden body", key="more"), key="r", title="R")
+    node = sl.paginated(sl.details("More", "Hidden body", key="more"), key="r", title="R")
     first = plan(node, target=target, session=session, nav=default_nav)
     session.apply_updates(first.session_updates)
     session.set_node_value("more", value=True)
@@ -169,7 +172,7 @@ def test_node_value_changes_invalidate_retained_output(target: Target[Any, Any, 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_images_and_choices_remain_bound_to_their_visible_page(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.figure("https://example.invalid/image.png", caption="Image caption"),
         sl.choices(sl.choice("First", key="first"), sl.choice("Second", key="second"), key="choose", on_change=_ignore),
         key="r",
@@ -210,7 +213,7 @@ def test_slack_list_continuations_do_not_insert_extra_separators() -> None:
 @pytest.mark.parametrize("target", TARGETS[:3], ids=lambda target: target.id)
 def test_repeated_media_deduplicates_its_attachment(target: Target[Any, Any, Any, Any]) -> None:
     asset = sl.document.Asset("image", "image.png", "image/png", sl.document.InlineAsset(b"image"))
-    node = sl.region(
+    node = sl.paginated(
         sl.semantic.Media((sl.semantic.MediaItem("one", asset), sl.semantic.MediaItem("two", asset)), key="gallery"),
         key="r",
         title="R",
@@ -233,7 +236,7 @@ def test_classic_count_based_primitive_pages_use_its_own_text_pool() -> None:
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_nested_control_groups_preserve_action_order(target: Target[Any, Any, Any, Any]) -> None:
     actions = tuple(sl.action(f"action-{index}", untouched, key=f"key-{index}") for index in range(3))
-    node = sl.region(
+    node = sl.paginated(
         sl.action_controls(actions[0], sl.semantic.ControlGroup("nested", (actions[1],)), actions[2], key="actions"),
         key="r",
         title="R",

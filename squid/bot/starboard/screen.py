@@ -131,12 +131,12 @@ class StarboardScreen(sd.Screen):
             board_name = self._deleting.config().name
             return (
                 sl.section(
-                    sl.heading(tr(t"bot-starboard-screen-delete-starboard = Delete starboard")),
                     sl.paragraph(
                         md_tr(
                             t"starboard-delete-confirmation = Delete **{board_name}** and stop mirroring new entries?",
                         )
                     ),
+                    title=sl.heading(tr(t"bot-starboard-screen-delete-starboard = Delete starboard")),
                 ),
                 self._decision,
             )
@@ -147,15 +147,15 @@ class StarboardScreen(sd.Screen):
     def _create_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
         return (
             sl.section(
-                sl.heading(tr(t"starboard-create-heading = Highlight community favourites")),
                 sl.paragraph(
                     tr(
                         t"starboard-create-help = Create a starboard, then choose which reactions count and where "
                         t"highlighted messages appear."
                     )
                 ),
+                title=sl.heading(tr(t"starboard-create-heading = Highlight community favourites")),
             ),
-            sl.form(
+            sl.form_trigger(
                 tr(t"bot-starboard-screen-create-starboard = Create starboard"),
                 _CreateBoardForm().spec(),
                 key="create-board",
@@ -187,7 +187,7 @@ class StarboardScreen(sd.Screen):
                     "emojis",
                     tr(t"bot-starboard-screen-emojis = Emojis"),
                     (
-                        sl.form(
+                        sl.form_trigger(
                             tr(t"starboard-add-emoji = Add or replace emoji"),
                             _EditEmojiForm().spec(),
                             key="edit-emoji",
@@ -217,7 +217,7 @@ class StarboardScreen(sd.Screen):
                     "weights",
                     tr(t"bot-starboard-screen-role-weights = Role weights"),
                     (
-                        sl.form(
+                        sl.form_trigger(
                             tr(t"bot-starboard-screen-edit-role-weight = Edit role weight"),
                             _EditWeightForm().spec(),
                             key="edit-weight",

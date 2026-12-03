@@ -100,7 +100,7 @@ def test_cards_are_indivisible_and_checked_alternatives_preserve_their_metadata(
     identity = OccurrenceId(("root", "r"))
     with pytest.raises(LayoutInvariantError):
         plan(
-            sl.region(card, key="r", title="R"),
+            sl.paginated(card, key="r", title="R"),
             target=TARGET,
             composition=CompositionOptions(automatic=True, partitions={identity: (1, 2)}),
         )
@@ -112,7 +112,7 @@ def test_cards_are_indivisible_and_checked_alternatives_preserve_their_metadata(
 def test_card_slots_cannot_contain_local_pagers() -> None:
     card = native.Card(title=native.Text("First\nSecond", overflow=Paginate(key="title", per=1)))
     with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.region(card, key="r", title="R"), target=TARGET)
+        plan(sl.paginated(card, key="r", title="R"), target=TARGET)
     assert "embed text cannot contain pager controls" in str(error.value.diagnostics)
 
 
@@ -151,7 +151,7 @@ def test_native_content_repeats_on_keyed_document_pages() -> None:
 def test_classic_native_structures_report_the_v2_capability_boundary() -> None:
     target: Target[Any, Any, Any, Any] = components_v2_target(ADAPTER)
     with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.region(native.Card(title="Title"), key="r", title="R"), target=target)
+        plan(sl.paginated(native.Card(title="Title"), key="r", title="R"), target=target)
     assert "native classic embed on another target" in str(error.value.diagnostics)
 
 

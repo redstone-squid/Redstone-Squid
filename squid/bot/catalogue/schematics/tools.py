@@ -95,7 +95,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
                     self._schematic_download,
                     key="schematic-download",
                 ),
-                sl.form(
+                sl.form_trigger(
                     tr(t"bot-submission-build-browse-convert-schematic = Other format or version"),
                     _ConvertForm().spec(),
                     key="convert",
@@ -112,7 +112,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
                     self._reset_conversion_version,
                     key="source-version",
                 ),
-                sl.form(
+                sl.form_trigger(
                     tr(t"schematic-conversion-maintenance = Conversion maintenance"),
                     _ConversionMaintenanceForm().spec(),
                     key="conversion-maintenance",

@@ -20,7 +20,7 @@ from squid_ui.target_types import Renderable, RenderTarget
 
 
 @dataclass(frozen=True, slots=True)
-class RootRegion[RenderTargetT = RenderTarget](sem.Region[RenderTargetT]):
+class RootRegion[RenderTargetT = RenderTarget](sem.Paginated[RenderTargetT]):
     """A keyed document's layout pages, using its existing public pager key."""
 
 

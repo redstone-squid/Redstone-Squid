@@ -93,7 +93,7 @@ def test_navigation_selection_changes_invalidate_retained_allocations(target: Ta
 def test_destination_pages_are_independent_of_content_pages(target: Target[Any, Any, Any, Any]) -> None:
     session = PresentationState()
     node = sl.group(
-        sl.region(sl.paragraph("first body", key="a"), sl.paragraph("second body", key="b"), key="r", title="R"),
+        sl.paginated(sl.paragraph("first body", key="a"), sl.paragraph("second body", key="b"), key="r", title="R"),
         sl.navigation(
             *(sl.nav_option(f"Destination {index}", key=str(index)) for index in range(4)),
             key="destinations",

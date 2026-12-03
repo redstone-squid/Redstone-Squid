@@ -32,7 +32,7 @@ async def preview_build_source(request: AppRequest, channel_id: int, message_id:
 
     excerpt = truncate_display_text(" ".join(message.content.split()), 300)
     card: sl.LayoutNode[ComponentsV2Target, sd.Request] = sl.section(
-        sl.heading("Original message preview"),
         *message_preview(content=sl.plain(excerpt) if excerpt else None, jump_url=message.jump_url),
+        title=sl.heading("Original message preview"),
     )
     await request.respond(card, audience="personal")

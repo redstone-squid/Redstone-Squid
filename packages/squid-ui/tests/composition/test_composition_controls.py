@@ -104,7 +104,9 @@ def test_control_wire_id_follows_shared_semantics_across_presentation_containers
 
 def test_form_trigger_retains_live_schema_and_submission_handler() -> None:
     spec = sl.forms.FormSpec("Edit", (sl.forms.TextField(key="name", label="Name"),))
-    result = compose(sl.form("Edit", spec, key="edit", on_submit=submitted), V2CompositionRules[RenderTarget, object]())
+    result = compose(
+        sl.form_trigger("Edit", spec, key="edit", on_submit=submitted), V2CompositionRules[RenderTarget, object]()
+    )
     assert isinstance(result, BuiltComposition)
     form = next(iter(result.forms.values()))
     assert form.spec == spec and form.on_submit is submitted
@@ -133,9 +135,9 @@ def test_region_page_ownership_is_not_invoked_or_rewritten(routed: bool) -> None
 
     if routed:
         owner = sl.RoutedPage(8, route)
-        region = sl.region(sl.paragraph("All content"), key="region", title="Region", page=owner)
+        region = sl.paginated(sl.paragraph("All content"), key="region", title="Region", page=owner)
     else:
-        region = sl.region(sl.paragraph("All content"), key="region", title="Region", page=8, on_change=changed)
+        region = sl.paginated(sl.paragraph("All content"), key="region", title="Region", page=8, on_change=changed)
     result = compose(region, V2CompositionRules[RenderTarget, object]())
     assert isinstance(result, BuiltComposition)
     assert isinstance(region.page, sl.RoutedPage | sl.semantic.Controlled)

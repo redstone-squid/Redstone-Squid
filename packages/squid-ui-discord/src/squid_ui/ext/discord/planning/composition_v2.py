@@ -117,7 +117,11 @@ class V2CompositionRules[RenderTargetT, ContextT]:
             if offer.effects or offer.atomic is not None or offer.binding is not None or offer.form is not None:
                 return None
             if offer.region is not None:
-                if not top_level or type(value) is not sem.Region or not isinstance(offer.region.owner, Uncontrolled):
+                if (
+                    not top_level
+                    or type(value) is not sem.Paginated
+                    or not isinstance(offer.region.owner, Uncontrolled)
+                ):
                     return None
             elif not isinstance(
                 value, sem.Group | sem.Stack | StructuralGroup | sem.Paragraph | sem.Heading | sem.Note

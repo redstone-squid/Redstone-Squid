@@ -11,7 +11,7 @@ import pytest
 
 from squid_i18n import Text as DeferredText
 from squid_i18n import md, tr
-from squid_ui import Palette, Role, Tone, fallback, form
+from squid_ui import Palette, Role, Tone, fallback, form_trigger
 from squid_ui.authoring.presentations import corresponds, losses, omit, ref
 from squid_ui.authoring.semantic import (
     Action,
@@ -159,13 +159,13 @@ def test_partition_hint_rebinds_the_current_form_handler(monkeypatch) -> None:
     cache = PartitionHintCache()
     spec = FormSpec("Edit", (TextField(key="name", label="Name"),))
     first = plan(
-        form("Edit", spec, key="edit", on_submit=_submitted_first),
+        form_trigger("Edit", spec, key="edit", on_submit=_submitted_first),
         target=DISCORD_V2_DPY27,
         cache=cache,
     )
 
     hit = plan(
-        form("Edit", spec, key="edit", on_submit=_submitted_second),
+        form_trigger("Edit", spec, key="edit", on_submit=_submitted_second),
         target=DISCORD_V2_DPY27,
         cache=cache,
     )

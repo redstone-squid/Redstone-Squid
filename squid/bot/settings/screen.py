@@ -262,9 +262,9 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
         )
         children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
             sl.section(
-                sl.heading(tr(t"bot-settings-view-server-settings = Server settings")),
                 description and sl.paragraph(description).truncate(),
                 sl.fields(*(sl.field(field.name, field.value) for field in self._server_fields())),
+                title=sl.heading(tr(t"bot-settings-view-server-settings = Server settings")),
             )
         ]
         if self._editable:
@@ -394,9 +394,9 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
         kind_label = KIND_LABELS[self.kind]
         children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
             sl.section(
-                sl.heading(md_tr(t"bot-settings-view-voting-2 = Voting — {kind_label}")),
                 sl.fields(*(sl.field(field.name, field.value) for field in self._voting_fields())),
                 scope_note and sl.note(scope_note),
+                title=sl.heading(md_tr(t"bot-settings-view-voting-2 = Voting — {kind_label}")),
             ),
             sl.choices(
                 *(sl.choice(label, key=kind.value) for kind, label in KIND_LABELS.items()),

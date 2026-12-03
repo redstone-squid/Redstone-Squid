@@ -35,7 +35,7 @@ SLACK = squid_ui.ext.slack.message_target(adapter=AdapterProfile(SlackAdapter, "
 
 @pytest.mark.parametrize("target", ["v2", "slack", "html"])
 def test_public_automatic_planning_and_page_selection(target: Literal["v2", "slack", "html"]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.table(
             sl.columns(sl.column("Name", key="name")),
             *(sl.table_row(f"Row {i}", key=str(i)) for i in range(3)),
@@ -76,7 +76,7 @@ def test_public_automatic_planning_and_page_selection(target: Literal["v2", "sla
 
 
 def test_default_allowance_returns_a_certified_larger_layout() -> None:
-    node = sl.region(*(sl.paragraph(f"{i:02d}" + "x" * 78, key=str(i)) for i in range(30)), key="r", title="R")
+    node = sl.paginated(*(sl.paragraph(f"{i:02d}" + "x" * 78, key=str(i)) for i in range(30)), key="r", title="R")
     result = sl.planning.plan(
         node, target=replace(V2, limits=V2Limits(total_text=330)), composition=CompositionOptions(automatic=True)
     )
@@ -91,7 +91,7 @@ def test_default_allowance_returns_a_certified_larger_layout() -> None:
 
 
 def test_exhaustion_has_one_debug_log_and_a_structured_note(caplog: pytest.LogCaptureFixture) -> None:
-    node = sl.region(*(sl.paragraph("x" * 10, key=str(i)) for i in range(8)), key="r", title="R")
+    node = sl.paginated(*(sl.paragraph("x" * 10, key=str(i)) for i in range(8)), key="r", title="R")
     with caplog.at_level(logging.DEBUG, logger="squid_ui.planning.composition_planner"):
         result = sl.planning.plan(
             node,
@@ -123,7 +123,7 @@ def test_bindings_remain_page_local_and_no_state_is_published() -> None:
     async def second(event: sl.PressEvent[object]) -> None:
         pytest.fail("planning invoked a handler")
 
-    node = sl.region(
+    node = sl.paginated(
         sl.action_controls(sl.action("First", handlers(FrontendHandler("joint.discord", first)), key="a"), key="first"),
         sl.action_controls(
             sl.action("Second", handlers(FrontendHandler("joint.discord", second)), key="b"), key="second"
@@ -146,7 +146,7 @@ def test_bindings_remain_page_local_and_no_state_is_published() -> None:
 
 
 def test_reservations_and_custom_chrome_are_certified() -> None:
-    node = sl.region(sl.paragraph("aaaa"), sl.paragraph("bbbb"), key="r", title="R")
+    node = sl.paginated(sl.paragraph("aaaa"), sl.paragraph("bbbb"), key="r", title="R")
     identity = OccurrenceId(("root", "r"))
     result = sl.planning.plan(
         node,
@@ -203,7 +203,7 @@ def test_shared_downloads_retain_the_delivery_asset(target: Any) -> None:
 
 
 def test_explicit_options_do_not_replay_an_implicit_plan() -> None:
-    document = sl.region(sl.paragraph("Body"), key="r", title="R")
+    document = sl.paginated(sl.paragraph("Body"), key="r", title="R")
     session = PresentationState()
     snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
     implicit = sl.planning.plan(document, target=V2, session=session, snapshot=snapshot)

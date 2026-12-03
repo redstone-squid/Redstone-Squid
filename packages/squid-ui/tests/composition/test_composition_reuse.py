@@ -28,8 +28,8 @@ REGION = OccurrenceId(("root", "r"))
 OPTIONS = CompositionOptions(automatic=True, partitions={REGION: (2, 4)})
 
 
-def content() -> sl.semantic.Region:
-    return sl.region(*(sl.paragraph(key, key=key) for key in "abcd"), key="r", title="R")
+def content() -> sl.semantic.Paginated:
+    return sl.paginated(*(sl.paragraph(key, key=key) for key in "abcd"), key="r", title="R")
 
 
 def test_partition_store_is_bounded_and_immutable() -> None:
@@ -158,7 +158,7 @@ async def test_callback_only_render_reuses_certificate_and_refreshes_every_page(
 
         return sl.Document(
             (
-                sl.region(
+                sl.paginated(
                     *(sl.action_controls(sl.action(key, handler, key=key), key=f"row-{key}") for key in "abcd"),
                     key="r",
                     title="R",

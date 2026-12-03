@@ -74,7 +74,7 @@ class BadgeAdapter:
 def test_registered_extension_participates_in_regions_and_delivers_its_resource() -> None:
     target = components_v2_target(replace(ADAPTER, extensions={KIND.name: BadgeAdapter()}))
     node = native.Extension(KIND, 1, "Ready", native.Text("Ready", overflow=Never()))
-    result = plan(sl.region(node, key="r", title="R"), target=target)
+    result = plan(sl.paginated(node, key="r", title="R"), target=target)
     assert result.certificate is CertificateScope.FAMILY
     extension = result.scene.body.children[0]
     assert isinstance(extension, discord_scene.Extension)
@@ -87,7 +87,7 @@ def test_registered_extension_participates_in_regions_and_delivers_its_resource(
 
 def test_extension_uses_its_authored_fallback_without_a_native_adapter() -> None:
     node = native.Extension(KIND, 1, "Ready", native.Text("Portable", overflow=Never()))
-    result = plan(sl.region(node, key="r", title="R"), target=classic_target(ADAPTER))
+    result = plan(sl.paginated(node, key="r", title="R"), target=classic_target(ADAPTER))
     assert result.certificate is CertificateScope.FAMILY
     assert "Portable" in scene.Codec.dumps(result.scene)
 
@@ -107,7 +107,7 @@ def test_opaque_cost_is_checked_against_independent_native_measurement() -> None
     node = badge("Ready")
     node = replace(node, factory=lambda: "longer than the declared text")
     with pytest.raises(DrawInvariantError, match="independent measurement"):
-        plan(sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER))
+        plan(sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER))
 
 
 @pytest.mark.parametrize("placement", ["role", "slot", "capability"])
@@ -131,7 +131,9 @@ def test_opaque_contract_prevents_illegal_placements_and_missing_capabilities(pl
             ),
         )
     with pytest.raises(CompositionUnsupportedError if placement == "capability" else CompositionInfeasibleError):
-        plan(sl.region(sl.paragraph("Body"), key="r", title="R", header=(node,)), target=components_v2_target(ADAPTER))
+        plan(
+            sl.paginated(sl.paragraph("Body"), key="r", title="R", header=(node,)), target=components_v2_target(ADAPTER)
+        )
 
 
 def test_opaque_row_and_accessory_contracts_count_native_components() -> None:
@@ -139,7 +141,7 @@ def test_opaque_row_and_accessory_contracts_count_native_components() -> None:
         native.Row((badge("Button", placements=frozenset({"row"})),)),
         native.Section((native.Text("Text"),), badge("Accessory", placements=frozenset({"accessory"}))),
     )
-    result = plan(sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER))
+    result = plan(sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER))
     assert result.cost.get(Axis.COMPONENTS) == 5
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_components=4)))
@@ -147,7 +149,7 @@ def test_opaque_row_and_accessory_contracts_count_native_components() -> None:
 
 def test_legacy_raw_cost_does_not_silently_become_a_composition_contract() -> None:
     with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.region(native.RawItem(object), key="r", title="R"), target=components_v2_target(ADAPTER))
+        plan(sl.paginated(native.RawItem(object), key="r", title="R"), target=components_v2_target(ADAPTER))
     assert "composition contract" in str(error.value.diagnostics.violations)
 
 

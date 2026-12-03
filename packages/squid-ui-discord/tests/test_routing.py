@@ -1071,10 +1071,10 @@ class TestProfiling:
 class TestDrawing:
     def test_a_sessionless_document_may_carry_a_routed_control(self) -> None:
         document = sl.section(
-            sl.heading("Poll"),
             sl.action_controls(
                 sl.routed_action("Close poll", POLL_CLOSE.id(), key="close", tone=sl.Tone.DANGER), key="c"
             ),
+            title=sl.heading("Poll"),
         )
 
         view = sd.static_view([document])
@@ -1115,7 +1115,7 @@ class TestDrawing:
             render_static([document])
 
     def test_a_routed_scene_round_trips_through_the_codec(self) -> None:
-        document = sl.block(sl.action_controls(sl.routed_action("Edit", EDIT_BUILD.id(build_id=3), key="e"), key="c"))
+        document = sl.section(sl.action_controls(sl.routed_action("Edit", EDIT_BUILD.id(build_id=3), key="e"), key="c"))
 
         planned = sl.planning.plan(document, target=squid_ui.ext.discord.DISCORD_V2_DPY27).scene
         payload = sl.scene.Codec.dumps(planned)

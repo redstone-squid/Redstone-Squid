@@ -56,7 +56,7 @@ class VideoEditor(sd.Screen[VideoRenderRequest]):
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
             sl.heading(tr(t"video-editor-title = Video recipe")),
             sl.note(f"{self.seconds}s · {self.orbit:g}°"),
-            sl.form(
+            sl.form_trigger(
                 tr(t"video-settings = Clip settings"),
                 sl.forms.FormSpec[sd.Request](
                     tr(t"video-settings = Clip settings"),
@@ -100,7 +100,7 @@ class VideoEditor(sd.Screen[VideoRenderRequest]):
                 )
             )
         nodes.append(
-            sl.form(
+            sl.form_trigger(
                 tr(t"video-add-activation = Add activation"),
                 sl.forms.FormSpec[sd.Request](
                     tr(t"video-add-activation = Add activation"),

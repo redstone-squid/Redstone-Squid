@@ -98,7 +98,7 @@ def test_truncation_cannot_discard_or_shorten_a_control() -> None:
 
 def test_lossless_pagination_precedes_shortening() -> None:
     target = components_v2_target(DISCORD, limits=V2Limits(total_text=30))
-    node = sl.region(sl.truncate(sl.paragraph("x" * 40, key="body")), key="r", title="R")
+    node = sl.paginated(sl.truncate(sl.paragraph("x" * 40, key="body")), key="r", title="R")
     result = plan(node, target=target)
     assert result.certificate is CertificateScope.FAMILY
     region = OccurrenceId(("root", "r"))
@@ -126,7 +126,7 @@ def test_importance_preserves_the_higher_priority_prose(reverse: bool) -> None:
 
 
 def test_native_truncate_policy_is_available_in_shared_regions() -> None:
-    result = plan(sl.region(native.Text("abcdefghijklmnopqrst"), key="r", title="R"), target=TARGETS[0])
+    result = plan(sl.paginated(native.Text("abcdefghijklmnopqrst"), key="r", title="R"), target=TARGETS[0])
     assert result.certificate is CertificateScope.FAMILY
     assert "abcdefghi…" in scene.Codec.dumps(result.scene)
 

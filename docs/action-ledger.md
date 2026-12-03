@@ -56,7 +56,7 @@ Modal submissions use the same declarative binding; the entry is reserved only w
 enters its transaction, not when the form-opening button is pressed:
 
 ```python
-sl.form(
+sl.form_trigger(
     "Rename",
     rename_form,
     key="rename",

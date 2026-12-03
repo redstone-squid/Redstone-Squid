@@ -29,7 +29,7 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 def test_single_text_condensation_and_spill_keep_their_existing_loss_permission(
     target: Target[Any, Any, Any, Any], overflow: Condense | Spill
 ) -> None:
-    node = sl.region(native.Text("abcdefghijk", overflow=overflow), key="r", title="R")
+    node = sl.paginated(native.Text("abcdefghijk", overflow=overflow), key="r", title="R")
     result = plan(node, target=target)
     assert result.certificate is CertificateScope.FAMILY
     if isinstance(overflow, Condense):
@@ -45,18 +45,18 @@ def test_single_text_condensation_and_spill_keep_their_existing_loss_permission(
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_native_text_replacements_retain_the_preferred_fitting_rung(target: Target[Any, Any, Any, Any]) -> None:
     node = native.Text("Too long to fit here", overflow=alts("First rung", "Second"))
-    result = plan(sl.region(node, key="r", title="R"), target=target)
+    result = plan(sl.paginated(node, key="r", title="R"), target=target)
     assert result.certificate is CertificateScope.FAMILY
     assert "First rung" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Replacement"]
     with pytest.raises(CompositionInfeasibleError):
-        plan(sl.region(node, key="r", title="R"), target=target, strict=True)
+        plan(sl.paginated(node, key="r", title="R"), target=target, strict=True)
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_exhausted_text_ladder_shortens_its_last_rung(target: Target[Any, Any, Any, Any]) -> None:
     node = native.Text("The preferred content is long", overflow=alts("Another long replacement"))
-    result = plan(sl.region(node, key="r", title="R"), target=target)
+    result = plan(sl.paginated(node, key="r", title="R"), target=target)
     assert "Another l…" in scene.Codec.dumps(result.scene)
     assert {event.message for event in result.report.events} == {"Replacement", "Shortening"}
 
@@ -64,14 +64,14 @@ def test_exhausted_text_ladder_shortens_its_last_rung(target: Target[Any, Any, A
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_fitting_primary_is_lossless_even_with_native_alternates(target: Target[Any, Any, Any, Any]) -> None:
     node = native.Text("Preferred", overflow=alts("Compact"))
-    result = plan(sl.region(node, key="r", title="R"), target=target, strict=True)
+    result = plan(sl.paginated(node, key="r", title="R"), target=target, strict=True)
     assert "Preferred" in scene.Codec.dumps(result.scene)
     assert not result.report.events
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_native_drop_removes_whole_text_and_preserves_other_content(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         native.Heading("Too long to fit", overflow=Drop()), native.Text("Kept", overflow=Never()), key="r", title="R"
     )
     result = plan(node, target=target)

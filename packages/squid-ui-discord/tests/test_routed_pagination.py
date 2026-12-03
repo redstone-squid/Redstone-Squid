@@ -220,7 +220,7 @@ async def test_semantic_region_uses_its_controlled_owner(target: Target) -> None
     async def change(event: sl.PageEvent) -> None:
         seen.append(event.page)
 
-    document = sl.region(
+    document = sl.paginated(
         *(sl.aside(sl.paragraph(str(index) * 20)) for index in range(4)),
         key="region",
         title="Region",

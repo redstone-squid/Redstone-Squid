@@ -149,7 +149,6 @@ def _key(value: object) -> str | None:
         case (
             sem.Group()
             | sem.Stack()
-            | sem.Block()
             | sem.Section()
             | sem.Paragraph()
             | sem.Table()
@@ -173,7 +172,7 @@ def _key(value: object) -> str | None:
             | sem.Items()
             | sem.Toggle()
             | sem.RoutedChoices()
-            | sem.Region()
+            | sem.Paginated()
             | sem.Paged()
             | sem.Download()
             | sem.Media()
@@ -397,11 +396,11 @@ def semantic_graph[RenderTargetT, ContextT](
                     visit(control, root, i)
             case sem.Container():
                 root = add(cast(SemanticValue[RenderTargetT, ContextT], value), path, parent, atomic=False)
-                if isinstance(value, sem.Section | sem.Article):
+                if isinstance(value, sem.Section | sem.Article) and value.heading is not None:
                     visit(value.heading, root, 0, name="@heading")
                 for i, child in enumerate(value.children):
                     visit(child, root, i)
-                if isinstance(value, sem.Region):
+                if isinstance(value, sem.Paginated):
                     for part, children in (
                         (StructuralGroup("header"), value.header),
                         (StructuralGroup("footer"), value.footer),

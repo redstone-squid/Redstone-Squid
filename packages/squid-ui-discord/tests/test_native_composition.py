@@ -24,7 +24,7 @@ def test_native_items_prepare_once_and_publish_only_visible_resources() -> None:
         return discord.ui.Container(*(discord.ui.TextDisplay(label) for _ in range(10)))
 
     result = plan(
-        sl.region(
+        sl.paginated(
             NativeItem(lambda: factory("first"), fallback=Text("first")),
             NativeItem(lambda: factory("second"), fallback=Text("second")),
             key="native",

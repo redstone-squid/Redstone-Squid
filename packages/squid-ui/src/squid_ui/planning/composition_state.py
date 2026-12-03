@@ -10,7 +10,7 @@ from urllib.parse import quote
 from squid_ui import scene
 from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import SemanticRef
-from squid_ui.authoring.semantic import Details, Grid, Group, Items, List, Navigation, Paged, Region
+from squid_ui.authoring.semantic import Details, Grid, Group, Items, List, Navigation, Paged, Paginated
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import ElementRef, Known, RegionRef
@@ -182,12 +182,12 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             authored = graph.units.get(SemanticRef(region.source_prefix))
             owner = (
                 authored.value.page
-                if authored is not None and isinstance(authored.value, Region | Paged | List)
+                if authored is not None and isinstance(authored.value, Paginated | Paged | List)
                 else region.owner
             )
             content = (
                 replace(authored.value, page=FIRST_PAGE)
-                if authored is not None and isinstance(authored.value, Region | Paged | List)
+                if authored is not None and isinstance(authored.value, Paginated | Paged | List)
                 else None
             )
             if (
@@ -309,7 +309,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                     *(f"{unit.value.key}.{item.key}.detail" for item in unit.value.items),
                 )
                 retained.update(key for key in keys if key in request.presentation.cursors)
-            if not isinstance(unit.value, Region | Paged | List | Navigation | Grid) and not (
+            if not isinstance(unit.value, Paginated | Paged | List | Navigation | Grid) and not (
                 NativeTraits.of(unit.value).pagination is not None
             ):
                 continue
@@ -322,7 +322,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 )
                 if isinstance(ancestor.value, ItemBranch):
                     hidden |= opened_item(ancestor.value.items, request.presentation) != ancestor.value.item.key
-                nested_region |= isinstance(ancestor.value, Region)
+                nested_region |= isinstance(ancestor.value, Paginated)
                 parent = ancestor.parent
             if hidden:
                 if (pagination := NativeTraits.of(unit.value).pagination) is not None:
@@ -332,7 +332,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 else:
                     key = (
                         region_cursor_key(SemanticOccurrence(OccurrenceId(reference.keys), graph, reference))
-                        if isinstance(unit.value, Region) or (isinstance(unit.value, Paged) and nested_region)
+                        if isinstance(unit.value, Paginated) or (isinstance(unit.value, Paged) and nested_region)
                         else f"{unit.value.key}.destinations"
                         if isinstance(unit.value, Navigation)
                         else f"{unit.value.key}.cells"

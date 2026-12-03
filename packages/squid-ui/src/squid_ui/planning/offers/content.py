@@ -659,12 +659,11 @@ def container_offers[RenderTargetT, ContextT](
     | sem.Truncated[RenderTargetT, ContextT]
     | sem.Spilled[RenderTargetT, ContextT]
     | sem.BestEffort[RenderTargetT, ContextT]
-    | sem.Region[RenderTargetT, ContextT]
+    | sem.Paginated[RenderTargetT, ContextT]
     | sem.Paged[RenderTargetT, ContextT]
     | sem.Budgeted[RenderTargetT, ContextT]
     | NativeValue
     | StructuralGroup
-    | sem.Block[RenderTargetT, ContextT]
     | Budget[RenderTargetT, ContextT]
     | sem.Unbreakable[RenderTargetT, ContextT]
     | sem.KeepWithNext[RenderTargetT, ContextT],
@@ -673,7 +672,7 @@ def container_offers[RenderTargetT, ContextT](
     context = scope.context
     refs = list(occurrence.graph.children.get(occurrence.reference, ()))
     context.work.consume(len(refs))
-    if isinstance(value, sem.Region):
+    if isinstance(value, sem.Paginated):
         refs.sort(key=lambda ref: -1 if ref.keys[-1] == "@header" else 1 if ref.keys[-1] == "@footer" else 0)
     placement = occurrence.placement
     if isinstance(value, StructuralGroup):
@@ -688,10 +687,10 @@ def container_offers[RenderTargetT, ContextT](
             ref,
             Placement.HEADER
             if (isinstance(value, RootRegion) and NativeTraits.of(occurrence.graph.units[ref].value).content_axis)
-            or (isinstance(value, sem.Region) and ref.keys[-1] == "@header")
+            or (isinstance(value, sem.Paginated) and ref.keys[-1] == "@header")
             or (isinstance(value, sem.Section | sem.Article | RosterSection) and ref.keys[-1] == "@heading")
             else Placement.FOOTER
-            if (isinstance(value, sem.Region) and ref.keys[-1] == "@footer")
+            if (isinstance(value, sem.Paginated) and ref.keys[-1] == "@footer")
             or (isinstance(value, RosterSection) and ref.keys[-1] != "@members")
             else placement,
             occurrence.origin,
@@ -707,8 +706,10 @@ def container_offers[RenderTargetT, ContextT](
             thumbnail=value.thumbnail,
             heading="".join(
                 tree.plain(node) for node in resolve_text(value.heading.content, context.localization).nodes
-            ),
-            kind="section" if isinstance(value, sem.Section) else "article",
+            )
+            if value.heading is not None
+            else None,
+            kind=("section" if value.heading is not None else "block") if isinstance(value, sem.Section) else "article",
         )
     elif isinstance(value, sem.Aside):
         payload = PanelRealization(
@@ -716,11 +717,6 @@ def container_offers[RenderTargetT, ContextT](
             framed=scope.policy.panels and (scope.policy.nested_panels or not scope.inside_panel),
             kind="aside",
             tone=value.tone.base.value,
-        )
-    elif isinstance(value, sem.Block):
-        payload = PanelRealization(
-            resolve_accent(value.accent, context.palette),
-            framed=scope.policy.panels and (scope.policy.nested_panels or not scope.inside_panel),
         )
     elif isinstance(value, sem.ActionControls | sem.ControlGroup):
         payload = ActionsRealization()
@@ -731,14 +727,14 @@ def container_offers[RenderTargetT, ContextT](
     else:
         payload = FlowRealization()
     region = None
-    if isinstance(value, sem.Region | sem.Paged):
+    if isinstance(value, sem.Paginated | sem.Paged):
         nested_region = any(
-            isinstance(ancestor, sem.Region) and not isinstance(ancestor, RootRegion)
+            isinstance(ancestor, sem.Paginated) and not isinstance(ancestor, RootRegion)
             for ancestor in occurrence.ancestors()
         )
         cursor_key = (
             region_cursor_key(occurrence)
-            if (isinstance(value, sem.Region) or nested_region) and not isinstance(value, RootRegion)
+            if (isinstance(value, sem.Paginated) or nested_region) and not isinstance(value, RootRegion)
             else value.key
         )
         region = RegionContract(
@@ -754,7 +750,7 @@ def container_offers[RenderTargetT, ContextT](
             value.widows if isinstance(value, sem.Paged) else 1,
             value.page,
             cursor_key,
-            per=value.page_size if isinstance(value, sem.Region) else None,
+            per=value.page_size if isinstance(value, sem.Paginated) else None,
         )
     container = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,

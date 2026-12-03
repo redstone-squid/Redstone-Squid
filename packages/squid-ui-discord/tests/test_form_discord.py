@@ -302,7 +302,7 @@ class DurationPanel(sl.Component[ComponentsV2Target]):
 
     @override
     def render(self) -> sl.LayoutNode:
-        return sl.form("Duration", self.spec, key="duration", on_submit=self.submitted)
+        return sl.form_trigger("Duration", self.spec, key="duration", on_submit=self.submitted)
 
     async def submitted(self, event: sl.SubmitEvent) -> None:
         self.events.append(event)
@@ -520,7 +520,7 @@ async def test_descriptor_form_hooks_keep_invalid_attempts_out_of_on_submit(cust
     class Panel(sl.Component[ComponentsV2Target]):
         @override
         def render(self) -> sl.LayoutNode:
-            return sl.form("Duration", form, key="duration")
+            return sl.form_trigger("Duration", form, key="duration")
 
     root = MessageRoot(Panel(), access=Everyone(), timeout=None)
     commit_render(root)

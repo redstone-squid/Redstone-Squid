@@ -16,7 +16,7 @@ from squid_ui.factories import (
     action_controls,
     choice,
     choices,
-    form,
+    form_trigger,
     heading,
     note,
     paragraph,
@@ -182,7 +182,7 @@ class SearchPicker[ItemT](Component):
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
         label = self.search_label or chrome.search
         search_form = FormSpec(label, (TextField(key="query", label=label, default=self.query or ""),))
-        search_control = form(
+        search_control = form_trigger(
             label,
             search_form,
             key=f"{self.key}.search",

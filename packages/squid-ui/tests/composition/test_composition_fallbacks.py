@@ -149,9 +149,10 @@ def test_checked_container_does_not_erase_nested_replacement_effects(target: Tar
 def test_classic_fields_preserve_embed_slots_across_continuation_pages() -> None:
     limits = ClassicLimits()
     target = classic_target(DISCORD, limits=replace(limits, embeds=replace(limits.embeds, fields=2)))
-    node = sl.region(
+    node = sl.paginated(
         sl.section(
-            sl.heading("Fields"), sl.fields(*(sl.field(str(index), "value", key=str(index)) for index in range(5)))
+            sl.fields(*(sl.field(str(index), "value", key=str(index)) for index in range(5))),
+            title=sl.heading("Fields"),
         ),
         key="r",
         title="R",
@@ -181,8 +182,10 @@ def test_classic_field_replacements_obey_native_value_limits() -> None:
 
 def test_classic_field_text_counts_against_the_authored_embed_budget() -> None:
     fields = sl.fields(sl.field("A", "Long", key="a"))
-    result = plan(sl.region(budget(fields, limits={DiscordAxis.EMBED_TEXT: 5}), key="r", title="R"), target=TARGETS[1])
+    result = plan(
+        sl.paginated(budget(fields, limits={DiscordAxis.EMBED_TEXT: 5}), key="r", title="R"), target=TARGETS[1]
+    )
     assert result.cost.get(DiscordAxis.EMBED_TEXT) == 5
     assert not result.scene.body.content
     with pytest.raises(CompositionInfeasibleError):
-        plan(sl.region(budget(fields, limits={DiscordAxis.EMBED_TEXT: 4}), key="r", title="R"), target=TARGETS[1])
+        plan(sl.paginated(budget(fields, limits={DiscordAxis.EMBED_TEXT: 4}), key="r", title="R"), target=TARGETS[1])

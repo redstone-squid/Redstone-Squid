@@ -794,7 +794,7 @@ class Nest(Component[ComponentsV2Target]):
         nodes: list[sl.LayoutNode[ComponentsV2Target]] = [Row((Button(label="x", on_click=self._click, key="click"),))]
         if self.child is not None:
             nodes.append(self.child.keyed(f"level{self.depth}" + "_padding" * 4))
-        return sl.block(*nodes)
+        return sl.section(*nodes)
 
     async def _click(self, event: PressEvent) -> None: ...
 
@@ -1021,7 +1021,7 @@ class TestRenderItem:
         """Nothing half-built survives the call: the renderer's view is discarded here."""
         host = discord.ui.LayoutView(timeout=None)
 
-        host.add_item(sd.render_item(sl.section(sl.heading("Title"), sl.paragraph("Body"))))
+        host.add_item(sd.render_item(sl.section(sl.paragraph("Body"), title=sl.heading("Title"))))
 
         assert len(host.children) == 1
         assert host.children[0]._view is host

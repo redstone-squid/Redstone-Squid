@@ -116,7 +116,7 @@ def test_modal_renderer_maps_every_portable_field_family() -> None:
         ),
     )
     result = sl.planning.plan(
-        sl.form("Save", spec, key="edit-build", on_submit=_submitted),
+        sl.form_trigger("Save", spec, key="edit-build", on_submit=_submitted),
         target=ss.SLACK_MODAL_SDK343,
     )
 

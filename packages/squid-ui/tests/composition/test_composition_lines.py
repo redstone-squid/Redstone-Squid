@@ -68,7 +68,7 @@ def test_line_drop_is_whole_collection_omission(target: Target[Any, Any, Any, An
 def test_region_pagination_precedes_static_spill_and_preserves_entry_order() -> None:
     entries = tuple(f"entry-{index}" for index in range(6))
     result = plan(
-        sl.region(native.Lines(entries), key="r", title="R"),
+        sl.paginated(native.Lines(entries), key="r", title="R"),
         target=components_v2_target(ADAPTER, limits=V2Limits(total_text=35)),
     )
     assert result.certificate is CertificateScope.FAMILY
@@ -181,7 +181,7 @@ def test_never_does_not_activate_line_replacement_ladders() -> None:
 def test_line_replacement_does_not_outrank_lossless_region_pages() -> None:
     node = native.Lines((Alt("a" * 25, ("A",)), Alt("b" * 25, ("B",))))
     result = plan(
-        sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER, limits=V2Limits(total_text=40))
+        sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER, limits=V2Limits(total_text=40))
     )
     assert result.certificate is CertificateScope.FAMILY
     identity = next(iter(retained_allocation(result).regions))

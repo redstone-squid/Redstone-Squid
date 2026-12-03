@@ -42,7 +42,7 @@ def test_exact_replay_skips_preparation_and_only_delivery_commits() -> None:
 
 
 def test_mutated_position_mapping_invalidates_exact_replay() -> None:
-    document = sl.Document((sl.region(sl.paragraph("First"), sl.paragraph("Second"), key="r", title="Region"),))
+    document = sl.Document((sl.paginated(sl.paragraph("First"), sl.paragraph("Second"), key="r", title="Region"),))
     options = CompositionOptions(automatic=True, partitions={OccurrenceId(("root", "r")): (1, 2)})
     session = PresentationState()
     snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
@@ -88,7 +88,7 @@ def test_generated_edits_match_cold_planning(edits: list[tuple[int, bool, int, b
         children = tuple(sl.paragraph(f"Item {key}: {version}", key=str(key)) for key in range(2))
         if reverse:
             children = children[::-1]
-        document = sl.Document((sl.region(*children, key="r", title="Region"),))
+        document = sl.Document((sl.paginated(*children, key="r", title="Region"),))
         options = CompositionOptions(
             automatic=True,
             partitions={OccurrenceId(("root", "r")): (1, 2)},

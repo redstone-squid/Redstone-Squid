@@ -227,7 +227,7 @@ class SourceScope[RenderTargetT, ContextT]:
     def page_boundary(self, presentation: SemanticRef) -> SemanticRef:
         """Locate a preserved pager in the authored graph, across nested alternatives."""
         value = self.checked.presentation.units[presentation].value
-        if not isinstance(value, sem.Region | sem.Paged | sem.List | sem.Navigation | sem.Items | sem.Grid) and not (
+        if not isinstance(value, sem.Paginated | sem.Paged | sem.List | sem.Navigation | sem.Items | sem.Grid) and not (
             NativeTraits.of(value).pagination is not None
         ):
             message = "page boundary resolution needs a pagination scope"
@@ -294,7 +294,7 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                 | sem.Unbreakable
                 | sem.KeepWithNext
                 | sem.Paged
-                | sem.Region
+                | sem.Paginated
                 | sem.List
                 | sem.Navigation
                 | sem.Items
@@ -339,7 +339,7 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                         constraint.widows,
                         constraint.footer,
                     ) == (other.key, other.page, other.chars, other.min_fill, other.widows, other.footer)
-                case sem.Region() as constraint, sem.Region() as other:
+                case sem.Paginated() as constraint, sem.Paginated() as other:
                     preserved = (constraint.key, constraint.page, constraint.header, constraint.footer) == (
                         other.key,
                         other.page,

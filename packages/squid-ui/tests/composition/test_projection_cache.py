@@ -46,7 +46,7 @@ def document(
 ) -> sl.Document:
     return sl.Document(
         (
-            sl.region(
+            sl.paginated(
                 sl.action_controls(sl.action("Open", handler, key="open"), key="actions", display=display),
                 sl.paragraph("Second", key="second"),
                 key="r",

@@ -47,7 +47,7 @@ if TYPE_CHECKING:
 from squid_ui.factories._inputs import Conditional, TextValue, _collect
 
 
-def form[ContextT](
+def form_trigger[ContextT](
     label: TextValue,
     spec: FormLike[ContextT],
     *,

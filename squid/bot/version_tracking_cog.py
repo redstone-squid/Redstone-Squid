@@ -100,7 +100,7 @@ class VersionScreen(sd.Screen):
         ]
         if VERSION_ENTRY_CREATE in self.grants:
             nodes.append(
-                sl.form(
+                sl.form_trigger(
                     tr(t"bot-version-tracking-add-version = Add version"),
                     _AddVersionForm().spec(),
                     key="add-version",

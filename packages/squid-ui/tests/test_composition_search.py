@@ -44,7 +44,7 @@ def finish[R, B, P, C](built: BuiltComposition[R, B, P, C], context: PlanningCon
 def test_joint_sibling_pages_are_certified_and_cursor_independent() -> None:
     node = sl.stack(
         *(
-            sl.region(*(sl.paragraph(text, key=str(i)) for i, text in enumerate(values)), key=key, title=key)
+            sl.paginated(*(sl.paragraph(text, key=str(i)) for i, text in enumerate(values)), key=key, title=key)
             for key, values in (("left", ("a" * 12, "b" * 12, "c")), ("right", ("d" * 12, "e" * 12, "f")))
         ),
         key="root",
@@ -68,7 +68,7 @@ def test_joint_sibling_pages_are_certified_and_cursor_independent() -> None:
 
 
 def test_native_table_keeps_presentation_across_pages() -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.table(
             sl.columns(sl.column("Name", key="name")),
             *(sl.table_row(str(i), key=str(i)) for i in range(4)),
@@ -91,7 +91,7 @@ def test_native_table_keeps_presentation_across_pages() -> None:
 
 
 def test_html_has_no_invented_global_message_budget() -> None:
-    node = sl.region(*(sl.paragraph("long " * 1000, key=str(i)) for i in range(5)), key="region", title="Region")
+    node = sl.paginated(*(sl.paragraph("long " * 1000, key=str(i)) for i in range(5)), key="region", title="Region")
     result = search_composition(
         occurrence(node),
         HtmlCompositionRules[RenderTarget, object](),
@@ -103,8 +103,8 @@ def test_html_has_no_invented_global_message_budget() -> None:
 
 
 def test_nested_regions_only_certify_visible_combinations() -> None:
-    node = sl.region(
-        sl.region(sl.paragraph("a"), sl.paragraph("b"), key="inner", title="Inner"),
+    node = sl.paginated(
+        sl.paginated(sl.paragraph("a"), sl.paragraph("b"), key="inner", title="Inner"),
         sl.paragraph("c"),
         key="outer",
         title="Outer",
@@ -125,7 +125,7 @@ def test_nested_regions_only_certify_visible_combinations() -> None:
 def test_shared_resources_are_deduplicated_in_actual_visible_pages(tmp_path: Path) -> None:
     asset = sl.file(tmp_path / "unread.schem")
     node = sl.stack(
-        *(sl.region(sl.download(asset, key="file"), sl.paragraph("text"), key=key, title=key) for key in ("a", "b")),
+        *(sl.paginated(sl.download(asset, key="file"), sl.paragraph("text"), key=key, title=key) for key in ("a", "b")),
         key="root",
     )
     limits = V2Limits(attachments=1)
@@ -140,7 +140,7 @@ def test_shared_resources_are_deduplicated_in_actual_visible_pages(tmp_path: Pat
 
 
 def test_hard_and_soft_allocation_minimums_are_distinct() -> None:
-    node = sl.stack(*(sl.region(sl.paragraph("a"), key=key, title=key) for key in ("a", "b")), key="root")
+    node = sl.stack(*(sl.paginated(sl.paragraph("a"), key=key, title=key) for key in ("a", "b")), key="root")
     policies = {
         OccurrenceId(("root", key)): RegionPolicy(goals=(AllocationGoal(Axis.DISPLAY_TEXT, 10),)) for key in ("a", "b")
     }
@@ -163,7 +163,7 @@ def test_hard_and_soft_allocation_minimums_are_distinct() -> None:
 
 def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
     empty = search_composition(
-        occurrence(sl.region(key="empty", title="Empty")),
+        occurrence(sl.paginated(key="empty", title="Empty")),
         V2CompositionRules[RenderTarget, object](),
         PlanningContext(WorkBudget(1000)),
         finalize=finish,
@@ -171,7 +171,7 @@ def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
     assert len(empty.allocation.pages) == 1
     with pytest.raises(CompositionInfeasibleError):
         search_composition(
-            occurrence(sl.region(sl.paragraph("x" * 100), key="r", title="R")),
+            occurrence(sl.paginated(sl.paragraph("x" * 100), key="r", title="R")),
             V2CompositionRules[RenderTarget, object](V2Limits(total_text=10)),
             PlanningContext(WorkBudget(10000)),
             finalize=finish,
@@ -179,7 +179,7 @@ def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
 
 
 def test_budget_exhaustion_keeps_only_fully_certified_families() -> None:
-    node = sl.region(*(sl.paragraph("x" * 10, key=str(i)) for i in range(6)), key="region", title="Region")
+    node = sl.paginated(*(sl.paragraph("x" * 10, key=str(i)) for i in range(6)), key="region", title="Region")
     rules = V2CompositionRules[RenderTarget, object](V2Limits(total_text=35))
     statuses: set[str] = set()
     for budget in (1, 100, 500, 1000, 3000, 10000, 50000):
@@ -203,7 +203,7 @@ def preferred_region(
         sl.alternative(sl.paragraph(value, key="text"), key=str(i), fidelity=sl.equivalent(), preference=preferences[i])
         for i, value in enumerate(values)
     )
-    return sl.region(
+    return sl.paginated(
         sl.alternatives(
             *(reversed(choices) if reverse else choices), content=sl.paragraph(values[0], key="text"), key="choice"
         ),
@@ -300,7 +300,7 @@ def test_partitions_match_exhaustive_multiaxis_oracle() -> None:
     lengths = ((90, 30, 70), (40, 80))
     node = sl.stack(
         *(
-            sl.region(
+            sl.paginated(
                 *(sl.paragraph("x" * size, key=str(i)) for i, size in enumerate(sizes)),
                 key=str(region),
                 title=str(region),
@@ -381,7 +381,7 @@ def test_character_hints_survive_wrappers_and_hard_budget_floors() -> None:
 def test_resource_conflicts_only_reject_pages_where_uses_coexist() -> None:
     asset = sl.file(b"a", filename="first.schem")
     changed = replace(asset, name="second.schem")
-    node = sl.region(sl.download(asset, key="a"), sl.download(changed, key="b"), key="r", title="R")
+    node = sl.paginated(sl.download(asset, key="a"), sl.download(changed, key="b"), key="r", title="R")
     result = search_composition(
         occurrence(node),
         V2CompositionRules[RenderTarget, object](),
@@ -397,7 +397,7 @@ def test_resource_conflicts_only_reject_pages_where_uses_coexist() -> None:
 
 def test_unbreakable_and_keep_with_next_survive_budget_wrappers() -> None:
     joined = sl.paragraph("aaa").keep_with_next().budget(min=0, prefer=30)
-    node = sl.region(joined, sl.paragraph("bbb"), sl.paragraph("ccc"), key="r", title="R")
+    node = sl.paginated(joined, sl.paragraph("bbb"), sl.paragraph("ccc"), key="r", title="R")
     result = search_composition(
         occurrence(node),
         V2CompositionRules[RenderTarget, object](),
@@ -423,7 +423,7 @@ def test_shared_asset_oracle_does_not_prune_a_costlier_standalone_offer() -> Non
     for index, asset in enumerate(assets):
         source = sl.download(asset, key="file")
         regions.append(
-            sl.region(
+            sl.paginated(
                 sl.alternatives(
                     sl.alternative(source, key="a", fidelity=sl.equivalent()),
                     sl.alternative(
@@ -465,7 +465,7 @@ def test_shared_asset_oracle_does_not_prune_a_costlier_standalone_offer() -> Non
 
 def test_existing_budget_floor_and_new_hard_goal_share_one_capacity() -> None:
     node = sl.stack(
-        sl.paragraph("a").budget(min=9, prefer=10), sl.region(sl.paragraph("b"), key="r", title="R"), key="root"
+        sl.paragraph("a").budget(min=9, prefer=10), sl.paginated(sl.paragraph("b"), key="r", title="R"), key="root"
     )
     limits = V2Limits(total_text=17)
     with pytest.raises(CompositionInfeasibleError):
@@ -482,8 +482,8 @@ def test_existing_budget_floor_and_new_hard_goal_share_one_capacity() -> None:
 
 def test_hidden_nested_assets_do_not_create_a_false_union_overflow() -> None:
     assets = (sl.file(b"a", filename="a.schem"), sl.file(b"b", filename="b.schem"))
-    node = sl.region(
-        *(sl.region(sl.download(asset, key="file"), key=str(i), title=str(i)) for i, asset in enumerate(assets)),
+    node = sl.paginated(
+        *(sl.paginated(sl.download(asset, key="file"), key=str(i), title=str(i)) for i, asset in enumerate(assets)),
         key="outer",
         title="Outer",
     )
@@ -526,7 +526,7 @@ def test_conditional_choices_only_charge_active_dissatisfaction(inner_fits: bool
 
 
 def test_enclosing_floor_does_not_double_reserve_a_nested_hard_goal() -> None:
-    node = sl.region(sl.paragraph("a"), key="r", title="R").budget(min=9, prefer=10)
+    node = sl.paginated(sl.paragraph("a"), key="r", title="R").budget(min=9, prefer=10)
     limits = V2Limits(total_text=9)
     result = search_composition(
         occurrence(node),

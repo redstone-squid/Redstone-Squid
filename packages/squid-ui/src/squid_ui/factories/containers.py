@@ -8,7 +8,6 @@ from squid_ui.authoring.document import DocumentLike, as_document
 from squid_ui.authoring.semantic import (
     Article,
     Aside,
-    Block,
     Cluster,
     Contextual,
     Details,
@@ -16,7 +15,7 @@ from squid_ui.authoring.semantic import (
     Heading,
     LayoutNode,
     OpenEvent,
-    Region,
+    Paginated,
     Section,
     Stack,
     Summary,
@@ -65,25 +64,22 @@ def themed[RenderTargetT = RenderTarget, ContextT = object](
     return Themed(_children(children, "sl.themed()"), palette)
 
 
-def block[RenderTargetT = RenderTarget, ContextT = object](
-    *children: ChildLike[RenderTargetT, ContextT], accent: Accent = INHERIT, key: str | None = None
-) -> Block[RenderTargetT, ContextT]:
-    """An untitled region; ``accent`` is a house-colour override."""
-    return Block(_children(children, "sl.block()"), accent, key)
-
-
 def section[RenderTargetT = RenderTarget, ContextT = object](
-    heading: Heading,
     *children: ChildLike[RenderTargetT, ContextT],
+    title: TextValue | Heading | None = None,
     accent: Accent = INHERIT,
     thumbnail: str | None = None,
     key: str | None = None,
 ) -> Section[RenderTargetT, ContextT]:
-    """A titled block of related content.
+    """Group related content, such as a build's measurements and description.
 
-    On Discord V2 a top-level section frames its heading and body in one container.
-    Nested sections keep their headings and share the outer frame. A thumbnail sits beside the heading.
+    Discord V2 puts a top-level section in a frame. Nested sections share that
+    frame and keep their titles. A thumbnail goes beside the title.
     """
+    if thumbnail is not None and title is None:
+        message = "a section thumbnail needs a title"
+        raise ValueError(message)
+    heading = title if isinstance(title, Heading) else Heading(Text(title)) if title is not None else None
     return Section(heading, _children(children, "sl.section()"), accent, thumbnail, key)
 
 
@@ -105,7 +101,7 @@ def aside[RenderTargetT = RenderTarget, ContextT = object](
 
 
 def details[RenderTargetT = RenderTarget, ContextT = object](
-    summary: Summary,
+    label: TextValue,
     *children: ChildLike[RenderTargetT, ContextT],
     key: str,
     open: bool = False,
@@ -115,32 +111,26 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
 
     Without ``on_change``, the runtime remembers whether the reader opened it.
     """
-    return Details(key, summary, _children(children, "sl.details()"), layout_owner(open, on_change))
+    return Details(key, Summary(Text(label)), _children(children, "sl.details()"), layout_owner(open, on_change))
 
 
-def summary(content: TextValue) -> Summary:
-    """The control text that identifies a `details` region."""
-    content = Text(content)
-    return Summary(content)
-
-
-def region[RenderTargetT = RenderTarget, ContextT = object](
+def paginated[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
     key: str,
-    title: TextValue,
+    title: TextValue | None = None,
     header: Sequence[LayoutNode[RenderTargetT, ContextT]] = (),
     footer: Sequence[LayoutNode[RenderTargetT, ContextT]] = (),
     page: int | InitialPage | RoutedPage = 0,
     on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
     page_size: int | None = None,
-) -> Region[RenderTargetT, ContextT]:
+) -> Paginated[RenderTargetT, ContextT]:
     """Allocate space jointly; page_size caps content units, including unbreakable rows.
 
     ``page`` is where it opens; with ``on_change`` the application keeps the page.
     """
-    title = Text(title)
-    return Region(
-        _children(children, "sl.region()"),
+    title = Text(title) if title is not None else Text("")
+    return Paginated(
+        _children(children, "sl.paginated()"),
         key,
         title,
         tuple(header),

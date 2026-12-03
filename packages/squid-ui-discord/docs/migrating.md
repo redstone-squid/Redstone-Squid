@@ -238,7 +238,7 @@ class DurationPanel(sl.Component):
         )
 
     def render(self) -> sl.LayoutNode:
-        return sl.form("Duration", self.spec, key="duration", on_submit=self.submitted)
+        return sl.form_trigger("Duration", self.spec, key="duration", on_submit=self.submitted)
 
     async def submitted(self, event: sl.SubmitEvent) -> None:
         if not event.errors:

@@ -45,7 +45,7 @@ def test_native_section_preserves_accessory_and_measures_its_cost(
     accessory: native.Thumbnail | native.Button | native.LinkButton | native.RoutedButton | native.PremiumButton,
 ) -> None:
     node = native.Section((native.Text("Body", overflow=Never()),), accessory)
-    result = plan(sl.region(node, key="r", title="R"), target=TARGET, strict=True)
+    result = plan(sl.paginated(node, key="r", title="R"), target=TARGET, strict=True)
     assert result.certificate is CertificateScope.FAMILY
     (section,) = result.scene.body.children
     assert isinstance(section, discord_scene.Section)
@@ -60,7 +60,7 @@ def test_native_section_preserves_accessory_and_measures_its_cost(
 def test_exact_sections_reject_invalid_authored_slot_counts(count: int) -> None:
     node = native.Section(tuple(native.Text("Body") for _ in range(count)), native.Thumbnail("https://example.com"))
     with pytest.raises(CompositionInfeasibleError):
-        plan(sl.region(node, key="r", title="R"), target=TARGET)
+        plan(sl.paginated(node, key="r", title="R"), target=TARGET)
 
 
 def test_panel_continuations_preserve_metadata_and_only_bind_visible_accessories() -> None:
@@ -74,7 +74,7 @@ def test_panel_continuations_preserve_metadata_and_only_bind_visible_accessories
     )
     identity = OccurrenceId(("root", "r"))
     result = plan(
-        sl.region(panel, key="r", title="R"),
+        sl.paginated(panel, key="r", title="R"),
         target=TARGET,
         composition=CompositionOptions(automatic=True, partitions={identity: (1, 2)}),
     )
@@ -88,7 +88,7 @@ def test_panel_continuations_preserve_metadata_and_only_bind_visible_accessories
 
 
 def test_separators_preserve_spacing_and_visibility() -> None:
-    result = plan(sl.region(native.Sep(large=True, visible=False), key="r", title="R"), target=TARGET)
+    result = plan(sl.paginated(native.Sep(large=True, visible=False), key="r", title="R"), target=TARGET)
     assert result.scene.body.children == (discord_scene.Separator(large=True, visible=False),)
 
 
@@ -104,14 +104,14 @@ def test_invalid_native_placement_or_accessible_text_is_not_certified(
     node: native.Panel | native.Thumbnail | native.Section,
 ) -> None:
     with pytest.raises(CompositionInfeasibleError):
-        plan(sl.region(node, key="r", title="R"), target=TARGET)
+        plan(sl.paginated(node, key="r", title="R"), target=TARGET)
 
 
 def test_section_cannot_be_split_to_evade_component_limits() -> None:
     node = native.Section((native.Text("Body", overflow=Never()),), native.Button("Open", untouched, "open"))
     with pytest.raises(CompositionInfeasibleError):
         plan(
-            sl.region(node, key="r", title="R"),
+            sl.paginated(node, key="r", title="R"),
             target=components_v2_target(ADAPTER, limits=V2Limits(total_components=2)),
         )
 
@@ -121,7 +121,7 @@ def test_section_slots_cannot_contain_their_own_pager_chrome() -> None:
         (native.Text("Body", overflow=Paginate(key="body")),), native.Thumbnail("https://example.com")
     )
     with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.region(node, key="r", title="R"), target=TARGET)
+        plan(sl.paginated(node, key="r", title="R"), target=TARGET)
     assert "pagination cannot be nested in a Section" in str(error.value.diagnostics)
 
 
@@ -140,10 +140,10 @@ def test_checked_alternative_must_preserve_exact_section_boundary() -> None:
 def test_accessory_changes_invalidate_retained_allocation() -> None:
     session = PresentationState()
     node = native.Section((native.Text("Body"),), native.Thumbnail("https://example.com/first.png"))
-    first = plan(sl.region(node, key="r", title="R"), target=TARGET, session=session)
+    first = plan(sl.paginated(node, key="r", title="R"), target=TARGET, session=session)
     session.apply_updates(first.session_updates)
     changed = replace(node, accessory=native.Button("Open", untouched, "open"))
-    second = plan(sl.region(changed, key="r", title="R"), target=TARGET, session=session)
+    second = plan(sl.paginated(changed, key="r", title="R"), target=TARGET, session=session)
     assert retained_allocation(second) is not retained_allocation(first)
     assert second.bindings["open"].handler is untouched
 
@@ -151,5 +151,5 @@ def test_accessory_changes_invalidate_retained_allocation() -> None:
 def test_native_v2_layout_has_a_concrete_classic_capability_error() -> None:
     target: Target[Any, Any, Any, Any] = classic_target(ADAPTER)
     with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.region(native.Panel((native.Text("Body"),)), key="r", title="R"), target=target)
+        plan(sl.paginated(native.Panel((native.Text("Body"),)), key="r", title="R"), target=target)
     assert "native Components V2 layout on another target" in str(error.value.diagnostics)

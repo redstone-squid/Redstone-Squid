@@ -28,9 +28,9 @@ class Counter(sd.Screen):
     @override
     def render(self) -> sl.LayoutNode:
         return sl.section(
-            sl.heading("Counter"),
             sl.paragraph(str(self.count)),
             sl.action_controls(sl.action("Add", self.add, key="add"), key="counter-actions"),
+            title=sl.heading("Counter"),
         )
 
     async def add(self, _event: sl.PressEvent) -> None:

@@ -135,7 +135,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             nodes.append(sl.paragraph(self.query.parsed.normalized))
         if clauses:
             nodes.append(
-                sl.region(
+                sl.paginated(
                     *(sl.unbreakable(self._clause_row(index, item)) for index, item in enumerate(clauses)),
                     key="clauses",
                     title="",
@@ -150,7 +150,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
 
     def _controls(self) -> GuidedNode:
         return sl.action_controls(
-            sl.form(
+            sl.form_trigger(
                 tr(t"guided-search-edit-query = Type a query"),
                 self._query_form(self.query.text),
                 key="advanced",
@@ -197,7 +197,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             self._change_field,
             key="change-field",
         )
-        presence = sl.form(
+        presence = sl.form_trigger(
             tr(t"guided-search-check-presence = Check presence"),
             self._presence_form(field),
             key=f"{field.name}.presence",
@@ -220,7 +220,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         return (
             heading,
             sl.action_controls(
-                sl.form(
+                sl.form_trigger(
                     tr(t"guided-search-selected-field = Set {name} filter"),
                     self._field_form(field),
                     key=f"{field.name}.value",
@@ -266,7 +266,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                     )
                 )
         return sl.action_controls(
-            sl.form(
+            sl.form_trigger(
                 filter_label(item, self.creators),
                 form,
                 key=f"edit-{index}",

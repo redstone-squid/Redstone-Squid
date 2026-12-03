@@ -41,9 +41,9 @@ class InspectablePanel(sd.Screen):
         if not self.inspection:
             return controls
         return sl.section(
-            sl.heading(tr(t"layout-inspector-developer-snapshot = Developer snapshot")),
             sl.paragraph(self.inspection),
             controls,
+            title=sl.heading(tr(t"layout-inspector-developer-snapshot = Developer snapshot")),
         )
 
     async def _inspect(self, event: sl.PressEvent[sd.Request]) -> None:

@@ -44,7 +44,6 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
     def render(self) -> list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]:
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
             sl.section(
-                sl.heading(tr(t"inference-candidates-heading = Inferred candidates")),
                 sl.paragraph(
                     self.notice
                     or tr(
@@ -52,6 +51,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
                         t"require review."
                     )
                 ),
+                title=sl.heading(tr(t"inference-candidates-heading = Inferred candidates")),
             )
         ]
         nodes.append(
@@ -88,7 +88,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
                     on_change=self._select,
                 ).unbreakable()
             )
-        nodes.append(sl.region(*windows, key="candidates", title=""))
+        nodes.append(sl.paginated(*windows, key="candidates", title=""))
         current = next((item for item in self.candidates if str(item.id) == self.selected), None)
         details: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
         if current is not None:

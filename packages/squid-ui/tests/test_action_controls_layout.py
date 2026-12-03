@@ -43,7 +43,7 @@ def _mixed(**options: Any) -> sl.LayoutNode:
     return sl.action_controls(
         sl.action("Save", _pressed, key="save"),
         sl.toggle("Alerts", key="alerts", on_change=_ignore),
-        sl.form("Edit", FORM, key="edit", on_submit=_submitted),
+        sl.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
         sl.link("Docs", "https://example.invalid/docs", key="docs"),
         key="actions",
         **options,
@@ -99,7 +99,7 @@ def test_more_than_five_buttons_wrap_onto_a_second_row() -> None:
         sl.action_controls(
             *(sl.action(f"A{index}", _pressed, key=f"a{index}") for index in range(4)),
             sl.toggle("Alerts", key="alerts", on_change=_ignore),
-            sl.form("Edit", FORM, key="edit", on_submit=_submitted),
+            sl.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
             key="actions",
         )
     )
@@ -148,7 +148,7 @@ class _Preferences(sl.Component):
     def render(self) -> sl.LayoutNode:
         return sl.action_controls(
             sl.toggle("Alerts", key="alerts", on_change=_ignore),
-            sl.form("Edit", FORM, key="edit", on_submit=_submitted),
+            sl.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
             key="actions",
         )
 
@@ -159,7 +159,7 @@ class _TwoPreferences(sl.Component):
 
     @override
     def render(self) -> sl.LayoutNode:
-        return sl.block(self.first.keyed("first"), self.second.keyed("second"))
+        return sl.section(self.first.keyed("first"), self.second.keyed("second"))
 
 
 def test_embedded_components_scope_their_nested_toggle_and_form_keys() -> None:

@@ -44,7 +44,7 @@ async def join(event: sl.SelectionEvent) -> None:
 def test_roster_pages_repeat_localized_slot_context_and_join_controls(target: Target[Any, Any, Any, Any]) -> None:
     members = tuple(RosterEntry(str(index), f"Member {index}", "tank") for index in range(4))
     placement = place_roster(members, (RosterSlot("tank", "Tank", capacity=8),))
-    node = sl.region(sl.roster(placement, key="raid", on_join=join), key="r", title="R")
+    node = sl.paginated(sl.roster(placement, key="raid", on_join=join), key="r", title="R")
     identity = OccurrenceId(("root", "r"))
     result = plan(
         node,
@@ -112,7 +112,7 @@ def test_full_rejecting_slots_disable_join_without_discarding_slot_counts(target
 def test_locked_roster_reports_slack_disabled_control_capability(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.roster(place_roster((), (RosterSlot("tank", "Tank"),)), key="raid", on_join=join, locked=True)
     with pytest.raises(CompositionUnsupportedError):
-        plan(sl.region(node, key="r", title="R"), target=target)
+        plan(sl.paginated(node, key="r", title="R"), target=target)
 
 
 def test_roster_spill_counts_omitted_members_and_keeps_the_join_control() -> None:

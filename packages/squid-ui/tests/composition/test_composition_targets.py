@@ -43,8 +43,8 @@ from squid_ui.target_types import RenderTarget
 def test_v2_shares_an_unread_attachment_across_sibling_regions(tmp_path: Path) -> None:
     asset = sl.file(tmp_path / "not-fetched.schem")
     node = sl.stack(
-        sl.region(sl.download(asset, key="file"), key="left", title="Left"),
-        sl.region(sl.download(asset, key="file"), key="right", title="Right"),
+        sl.paginated(sl.download(asset, key="file"), key="left", title="Left"),
+        sl.paginated(sl.download(asset, key="file"), key="right", title="Right"),
         key="root",
     )
     rules = V2CompositionRules[RenderTarget, object](V2Limits(attachments=1))
@@ -62,8 +62,8 @@ def test_v2_shares_an_unread_attachment_across_sibling_regions(tmp_path: Path) -
 def test_v2_repeated_header_and_container_costs_remain_per_occurrence() -> None:
     node = sl.stack(
         *(
-            sl.block(
-                sl.region(
+            sl.section(
+                sl.paginated(
                     sl.paragraph("Body"),
                     header=(sl.paragraph("Header"),),
                     footer=(sl.paragraph("Footer"),),
@@ -87,7 +87,7 @@ def test_v2_repeated_header_and_container_costs_remain_per_occurrence() -> None:
 
 
 def test_v2_checks_container_nesting_in_the_composed_context() -> None:
-    node = sl.block(primitives.Panel((primitives.Text("Nested"),)), key="outer")
+    node = sl.section(primitives.Panel((primitives.Text("Nested"),)), key="outer")
     rules, context = V2CompositionRules[ComponentsV2Target, object](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("outer"))
     candidate = select_composition(occurrence, rules, context, selections={})
@@ -157,7 +157,7 @@ def test_independent_validation_detects_changed_text_even_at_equal_cost() -> Non
 
 
 def test_v2_validation_checks_container_metadata() -> None:
-    node = sl.block(sl.paragraph("Content"), accent=0x112233, key="panel")
+    node = sl.section(sl.paragraph("Content"), accent=0x112233, key="panel")
     rules, context = V2CompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("panel"))
     candidate = select_composition(occurrence, rules, context, selections={})

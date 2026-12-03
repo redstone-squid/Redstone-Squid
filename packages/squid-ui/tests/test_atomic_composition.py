@@ -148,7 +148,7 @@ def test_atomic_capabilities_are_checked_before_preparing_output() -> None:
 
 def test_atomic_placement_constraints_apply_to_repeated_chrome() -> None:
     rules = BadgeRules(placements=frozenset({Placement.CONTENT}))
-    region = sl.region(sl.paragraph("Body"), key="region", title="Region", header=(Badge("badge", "Header"),))
+    region = sl.paginated(sl.paragraph("Body"), key="region", title="Region", header=(Badge("badge", "Header"),))
     with pytest.raises(CompositionRejectedError):
         sl.planning.plan(region, target=TARGET, composition=FixedComposition(rules))
     assert rules.calls == []
@@ -187,7 +187,7 @@ def test_composition_search_rejects_the_cost_of_atoms_that_must_coexist() -> Non
 
 
 def test_composition_search_can_split_atoms_across_pages() -> None:
-    content = sl.region(Badge("first", "a" * 2500), Badge("second", "b" * 2500), key="badges", title="Badges")
+    content = sl.paginated(Badge("first", "a" * 2500), Badge("second", "b" * 2500), key="badges", title="Badges")
     result = sl.planning.plan(content, target=TARGET, composition=AutomaticComposition(BadgeRules()))
 
     assert result.certificate is CertificateScope.FAMILY

@@ -55,7 +55,7 @@ async def test_native_entity_picker_keeps_controlled_defaults_and_dispatch(targe
         changes.append(event)
 
     session = PresentationState()
-    node = sl.region(
+    node = sl.paginated(
         sl.entity_picker(key="people", entity_type=EntityType.USER, selection=(ADA,), on_change=changed),
         key="r",
         title="R",
@@ -97,7 +97,7 @@ async def test_slack_role_fallback_dispatches_typed_entities(target: Target[Any,
     async def changed(event: sl.EntityEvent) -> None:
         received.append(event)
 
-    node = sl.region(
+    node = sl.paginated(
         sl.entity_picker(
             sl.entity_choice(role, "Reviewer"),
             key="roles",
@@ -121,7 +121,9 @@ async def test_slack_role_fallback_dispatches_typed_entities(target: Target[Any,
 
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
 def test_slack_missing_native_family_has_a_specific_diagnostic(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(sl.entity_picker(key="roles", entity_type=EntityType.ROLE, on_change=_ignore), key="r", title="R")
+    node = sl.paginated(
+        sl.entity_picker(key="roles", entity_type=EntityType.ROLE, on_change=_ignore), key="r", title="R"
+    )
     with pytest.raises(CompositionUnsupportedError) as caught:
         plan(node, target=target)
     assert "Slack role discovery" in str(caught.value.diagnostics.violations)
@@ -129,7 +131,7 @@ def test_slack_missing_native_family_has_a_specific_diagnostic(target: Target[An
 
 @pytest.mark.parametrize("target", [*TARGETS[:2], *TARGETS[3:]], ids=lambda target: target.id)
 def test_native_entity_cardinality_obeys_reduced_limits(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.entity_picker(key="people", entity_type=EntityType.USER, maximum=2, on_change=_ignore), key="r", title="R"
     )
     limited = replace(
@@ -142,7 +144,7 @@ def test_native_entity_cardinality_obeys_reduced_limits(target: Target[Any, Any,
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
 def test_slack_conversation_filters_survive_shared_composition(target: Target[Any, Any, Any, Any]) -> None:
     filters = (ConversationType.WORKSPACE_PUBLIC, ConversationType.DIRECT)
-    node = sl.region(
+    node = sl.paginated(
         sl.entity_picker(
             key="rooms", entity_type=EntityType.CONVERSATION, conversation_types=filters, on_change=_ignore
         ),
@@ -159,7 +161,7 @@ def test_slack_conversation_filters_survive_shared_composition(target: Target[An
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_hidden_entity_picker_has_no_binding(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.region(
+    node = sl.paginated(
         sl.paragraph("body", key="text"),
         sl.entity_picker(key="people", entity_type=EntityType.USER, on_change=_ignore),
         key="r",

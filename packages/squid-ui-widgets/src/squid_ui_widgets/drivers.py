@@ -33,7 +33,7 @@ from squid_ui.factories import (
     action,
     choice,
     choices,
-    form,
+    form_trigger,
     routed_action,
     routed_choices,
 )
@@ -353,7 +353,7 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         async def submitted(event: SubmitEvent) -> None:
             await self.owner._dispatch(event, action_name, submitted=event.values)
 
-        return form(label, resolved, key=key, on_submit=submitted, tone=tone, emphasis=emphasis)
+        return form_trigger(label, resolved, key=key, on_submit=submitted, tone=tone, emphasis=emphasis)
 
     def paged_lines(
         self, lines: Sequence[TextLike], action_name: str, *, key: str, page: int, per: int

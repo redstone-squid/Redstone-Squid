@@ -124,7 +124,6 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             label=lambda gap: truncate_display_text(gap.title, 80),
             summary=lambda gap: gap.title,
             detail=lambda gap: sl.section(
-                sl.heading(gap.title),
                 sl.paragraph(Text.join("\n", [_diagnostic_text(item) for item in gap.diagnostics])),
                 sl.note(_record_note(gap.record_id)),
                 sl.action_controls(
@@ -135,6 +134,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     ),
                     key="diagnostic-actions",
                 ),
+                title=sl.heading(gap.title),
             ),
             fetch_size=15,
             title=tr(t"bot-submission-records-record-title-diagnostics = Unrecognised record titles"),
@@ -144,7 +144,6 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _gap_detail(self, gap: RecordGap) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
         needs = _needed_facts(gap)
         return sl.section(
-            sl.heading(gap.catalogue_name.inline),
             sl.paragraph(tr(t"records-gap-needs = Needs {needs} on these builds:")),
             sl.action_controls(
                 *(
@@ -168,6 +167,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 ),
                 key="diagnostic-actions",
             ),
+            title=sl.heading(gap.catalogue_name.inline),
         )
 
     @requires_grant(RECORD_ENTRY_INSPECT)
@@ -246,7 +246,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     key="definition",
                 ),
                 RECORD_ENTRY_REBUILD in self.grants
-                and sl.form(
+                and sl.form_trigger(
                     tr(t"bot-submission-records-rebuild-records = Rebuild all records"),
                     _RebuildForm().spec(),
                     key="rebuild",
@@ -275,7 +275,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                             self._choose_restricted_record,
                             key="restrict-record",
                         ),
-                        sl.form(
+                        sl.form_trigger(
                             tr(t"records-exact-category = Look up exact category"),
                             _LookupForm().spec(),
                             key="lookup",

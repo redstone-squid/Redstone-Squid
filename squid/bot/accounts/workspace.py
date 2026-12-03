@@ -272,7 +272,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         self, title: sl.TextLike, help_text: sl.TextLike
     ) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
-            sl.section(sl.heading(title), sl.paragraph(help_text)),
+            sl.section(sl.paragraph(help_text), title=sl.heading(title)),
             sl.action_controls(self._privacy_control(), key="account-setup"),
         )
 
@@ -285,7 +285,6 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             and bool(account.identities_for(IdentityProvider.JAVA))
         )
         header = sl.section(
-            sl.heading(tr(t"account-link-heading = Connect Minecraft")),
             sl.paragraph(
                 md_tr(
                     t"account-link-help = Run `/link` in Minecraft on the community server, then enter the code here."
@@ -293,10 +292,11 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             ),
             can_refresh
             and sl.note(tr(t"account-refresh-help = Refresh Minecraft after you change your in-game name or skin.")),
+            title=sl.heading(tr(t"account-link-heading = Connect Minecraft")),
         )
         controls: list[sl.semantic.Action[sd.Request] | sl.semantic.FormTrigger[sd.Request]] = []
         controls.append(
-            sl.form(
+            sl.form_trigger(
                 tr(t"account-workspace-link-minecraft-account = Link Minecraft account"),
                 _LinkForm().spec(),
                 key="link",
@@ -313,7 +313,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             )
         if ACCOUNT_IDENTITY_REFRESH_ANY in self.grants:
             controls.append(
-                sl.form(
+                sl.form_trigger(
                     tr(t"account-refresh-member-action = Refresh member"),
                     _RefreshMemberForm().spec(),
                     key="staff-refresh",
@@ -339,13 +339,13 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
     def _claim_nodes(self, account: Account) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
             sl.section(
-                sl.heading(tr(t"account-claim-heading = Claim credit for your builds")),
                 sl.paragraph(
                     tr(
                         t"account-claim-help = If your builds are credited to another name you used, "
                         t"submit a claim. Staff review it before adding the credit to your account."
                     )
                 ),
+                title=sl.heading(tr(t"account-claim-heading = Claim credit for your builds")),
             ),
             sl.action_controls(
                 sl.routed_action(
@@ -358,7 +358,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                     self._choose_claim,
                     key="search-claims",
                 ),
-                sl.form(
+                sl.form_trigger(
                     tr(t"account-workspace-claim-creator-credit = Enter a name manually"),
                     _ClaimForm().spec(),
                     key="claim",
@@ -372,13 +372,13 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
     def _merge_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
             sl.section(
-                sl.heading(tr(t"account-merge-heading = Merge Squid accounts")),
                 sl.paragraph(
                     tr(
                         t"account-merge-help = Create a code on the account you're moving. "
                         t"Enter it on the account you want to keep to preview the transfer."
                     )
                 ),
+                title=sl.heading(tr(t"account-merge-heading = Merge Squid accounts")),
             ),
             sl.action_controls(
                 sl.action(
@@ -386,7 +386,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                     self._create_merge_code,
                     key="merge-code",
                 ),
-                sl.form(
+                sl.form_trigger(
                     tr(t"account-merge-preview-action = Enter merge code"),
                     _MergeForm().spec(),
                     key="merge",

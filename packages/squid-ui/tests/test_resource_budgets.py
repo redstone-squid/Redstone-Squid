@@ -170,7 +170,7 @@ def test_supported_axis_with_zero_usage_passes_a_zero_limit() -> None:
 
 
 def test_physical_containers_count_toward_component_budget() -> None:
-    result = on_target(budget(sl.block(sl.paragraph("abc")), limits={Axis.COMPONENTS: 1}), "v2")
+    result = on_target(budget(sl.section(sl.paragraph("abc")), limits={Axis.COMPONENTS: 1}), "v2")
     assert result.violations == (CapacityExceeded(OccurrenceId(("root",)), Axis.COMPONENTS, 2, 1),)
 
 

@@ -48,17 +48,11 @@ from squid_ui.target_types import RenderTarget
 
 
 def item[RenderTargetT = RenderTarget, ContextT = object](
-    label: ItemLabel, *children: ChildLike[RenderTargetT, ContextT], key: str, summary: TextValue | None = None
+    label: TextValue, *children: ChildLike[RenderTargetT, ContextT], key: str, summary: TextValue | None = None
 ) -> Item[RenderTargetT, ContextT]:
     """One entry of an `items` collection."""
     summary = None if summary is None else Text(summary)
-    return Item(key, label, _children(children, "sl.item()"), summary)
-
-
-def item_label(content: TextValue) -> ItemLabel:
-    """The identity shown for one `items` entry."""
-    content = Text(content)
-    return ItemLabel(content)
+    return Item(key, ItemLabel(Text(label)), _children(children, "sl.item()"), summary)
 
 
 def items[RenderTargetT = RenderTarget, ContextT = object](

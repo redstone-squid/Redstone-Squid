@@ -116,7 +116,6 @@ class RedstonerScreen(sd.Screen):
             )
         return (
             sl.section(
-                sl.heading(tr(t"give-redstoner-redstoner-automation = Redstoner automation")),
                 sl.fields(
                     sl.field(
                         tr(t"give-redstoner-role = Role"),
@@ -128,6 +127,7 @@ class RedstonerScreen(sd.Screen):
                     ),
                     sl.field(tr(t"give-redstoner-server = Server"), str(self._guild_id)),
                 ),
+                title=sl.heading(tr(t"give-redstoner-redstoner-automation = Redstoner automation")),
             ),
             sl.action_controls(*actions, key="redstoner-admin-actions"),
         )

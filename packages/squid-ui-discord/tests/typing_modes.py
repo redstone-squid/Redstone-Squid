@@ -32,7 +32,7 @@ assert_type(sl.stack(sl.stack(sl.stack(Panel[object](())), "text"), None), Stack
 assert_type(sl.truncate(sl.stack(Panel[object](()))), sl.semantic.Truncated[ComponentsV2Target])
 assert_type(sl.stack(Panel[object](())).truncate(), sl.semantic.Truncated[ComponentsV2Target])
 assert_type(sl.stack(Panel[object](())).truncate().budget(min=1, prefer=2), sl.semantic.Budgeted[ComponentsV2Target])
-assert_type(sl.section(sl.heading("h"), sl.aside(Panel[object](()))), sl.semantic.Section[ComponentsV2Target])
+assert_type(sl.section(sl.aside(Panel[object](())), title=sl.heading("h")), sl.semantic.Section[ComponentsV2Target])
 
 # --- which makes the mismatch a type error where the author wrote it ----------------------
 
@@ -45,7 +45,7 @@ plan(v2_only, target=classic())  # pyright: ignore[reportArgumentType]  # pyrefl
 plan(classic_only, target=v2())  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[no-matching-overload, bad-argument-type]
 
 # Keep target restrictions through several container layers.
-buried = sl.stack(sl.section(sl.heading("h"), sl.aside(sl.stack(Panel(())))))
+buried = sl.stack(sl.section(sl.aside(sl.stack(Panel(()))), title=sl.heading("h")))
 plan(buried, target=classic())  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[no-matching-overload, bad-argument-type]
 plan(buried, target=v2())
 # The method form of a wrapper keeps the restriction too.
@@ -62,7 +62,7 @@ def boundaries(
     wrapped = v2_child.keyed("child")
     assert_type(wrapped, Boundary[ComponentsV2Target])
     assert_type(portable_child.keyed("portable"), Boundary[sl.RenderTarget])
-    nested = sl.stack(sl.section(sl.heading("child"), wrapped))
+    nested = sl.stack(sl.section(wrapped, title=sl.heading("child")))
     assert_type(nested, Stack[ComponentsV2Target])
     plan(nested, target=v2())
     plan(nested, target=classic())  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]

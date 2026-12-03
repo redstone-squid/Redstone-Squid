@@ -136,12 +136,12 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
         extra_media = media[1:]
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
             sl.section(
-                sl.heading(self._profile.display_name or tr(t"account-view-creator-profile = Creator profile")),
                 # Shorten the bio before reducing the identity fields or footer.
                 self._profile.bio and sl.paragraph(self._profile.bio).truncate(),
                 sl.fields(*fields),
                 bool(extra_media) and sl.media(*extra_media, key="media"),
                 footer and sl.note(footer),
+                title=sl.heading(self._profile.display_name or tr(t"account-view-creator-profile = Creator profile")),
                 thumbnail=media[0] if media else None,
             )
         ]

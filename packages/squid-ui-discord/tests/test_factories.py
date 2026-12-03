@@ -24,19 +24,19 @@ def _responder() -> sl.interactions.ActionResponder:
 
 class TestNormalization:
     def test_omitted_children_are_skipped(self) -> None:
-        node = sl.section(sl.heading("H"), sl.paragraph("kept"), None, False, sl.paragraph("also kept"))  # noqa: FBT003
+        node = sl.section(sl.paragraph("kept"), None, False, sl.paragraph("also kept"), title=sl.heading("H"))  # noqa: FBT003
 
         assert node.children == (sl.semantic.Paragraph(sl.plain("kept")), sl.semantic.Paragraph(sl.plain("also kept")))
 
     def test_conditional_children_compose_with_and(self) -> None:
         shows_extra = False
 
-        node = sl.section(sl.heading("H"), sl.paragraph("always"), shows_extra and sl.paragraph("sometimes"))
+        node = sl.section(sl.paragraph("always"), shows_extra and sl.paragraph("sometimes"), title=sl.heading("H"))
 
         assert node.children == (sl.semantic.Paragraph(sl.plain("always")),)
 
     def test_text_is_promoted_to_a_paragraph(self) -> None:
-        node = sl.section(sl.heading("H"), "bare markdown", sl.plain("literal"))
+        node = sl.section("bare markdown", sl.plain("literal"), title=sl.heading("H"))
 
         assert node.children == (
             sl.semantic.Paragraph(sl.plain("bare markdown")),
@@ -46,7 +46,7 @@ class TestNormalization:
     def test_t_strings_remain_literal_until_target_rendering(self) -> None:
         hostile = "*not bold*"
 
-        node = sl.section(sl.heading("H"), t"value: {hostile}")
+        node = sl.section(t"value: {hostile}", title=sl.heading("H"))
 
         assert node.children == (sl.semantic.Paragraph(sl.plain(t"value: {hostile}")),)
         promoted = node.children[0]
@@ -57,12 +57,12 @@ class TestNormalization:
     def test_t_strings_are_resolved_in_configuration_text_too(self) -> None:
         name = "a_b"
 
-        assert sl.section(sl.heading(t"{name}")).heading == sl.semantic.Heading(sl.plain(t"{name}"))
+        assert sl.section(title=sl.heading(t"{name}")).heading == sl.semantic.Heading(sl.plain(t"{name}"))
 
     def test_an_empty_string_condition_is_skipped_rather_than_promoted(self) -> None:
         description = ""
 
-        node = sl.section(sl.heading("H"), description and sl.paragraph(description))
+        node = sl.section(description and sl.paragraph(description), title=sl.heading("H"))
 
         assert node.children == ()
 
@@ -91,21 +91,21 @@ class TestAdaptationMethods:
 class TestRefusals:
     def test_true_is_rejected_rather_than_skipped(self) -> None:
         with pytest.raises(TypeError, match="True is not content"):
-            sl.section(sl.heading("H"), sl.paragraph("a"), True)  # type: ignore[bad-argument-type]  # noqa: FBT003
+            sl.section(sl.paragraph("a"), True, title=sl.heading("H"))  # type: ignore[bad-argument-type]  # noqa: FBT003
 
     def test_a_sequence_asks_to_be_unpacked(self) -> None:
         rows = [sl.paragraph("a"), sl.paragraph("b")]
 
         with pytest.raises(TypeError, match=r"unpack it, e\.g\. sl\.section\(\*entries\)"):
-            sl.section(sl.heading("H"), rows)  # type: ignore[arg-type]
+            sl.section(rows, title=sl.heading("H"))  # type: ignore[arg-type]
 
     def test_a_generator_asks_to_be_unpacked(self) -> None:
         with pytest.raises(TypeError, match="unpack it"):
-            sl.section(sl.heading("H"), (sl.paragraph(str(index)) for index in range(2)))  # type: ignore[arg-type]
+            sl.section((sl.paragraph(str(index)) for index in range(2)), title=sl.heading("H"))  # type: ignore[arg-type]
 
     def test_a_mapping_names_its_own_unpacking(self) -> None:
         with pytest.raises(TypeError, match=r"unpack what you meant.*mapping\.values\(\)"):
-            sl.section(sl.heading("H"), {"a": sl.paragraph("a")})  # type: ignore[arg-type]
+            sl.section({"a": sl.paragraph("a")}, title=sl.heading("H"))  # type: ignore[arg-type]
 
     def test_a_component_is_accepted_as_content(self) -> None:
         class Child(sl.Component[ComponentsV2Target]):
@@ -114,11 +114,11 @@ class TestRefusals:
                 return sl.paragraph("child")
 
         child = Child()
-        assert sl.section(sl.heading("H"), child).children == (child,)
+        assert sl.section(child, title=sl.heading("H")).children == (child,)
 
     def test_a_foreign_value_names_its_position(self) -> None:
         with pytest.raises(TypeError, match=r"sl\.section\(\) argument 1: int is not content"):
-            sl.section(sl.heading("H"), sl.paragraph("a"), 3)  # type: ignore[arg-type]
+            sl.section(sl.paragraph("a"), 3, title=sl.heading("H"))  # type: ignore[arg-type]
 
     def test_collections_refuse_foreign_elements(self) -> None:
         with pytest.raises(TypeError, match=r"sl\.action_controls\(\) argument 0: text is not an entry here"):
@@ -136,8 +136,8 @@ class TestParity:
         assert sl.group("a") == sl.semantic.Group((sl.semantic.Paragraph(sl.plain("a")),))
         assert sl.stack("a") == sl.semantic.Stack((sl.semantic.Paragraph(sl.plain("a")),))
         assert sl.cluster("a") == sl.semantic.Cluster((sl.semantic.Paragraph(sl.plain("a")),))
-        assert sl.block("a") == sl.semantic.Block((sl.semantic.Paragraph(sl.plain("a")),))
-        assert sl.section(sl.heading("H"), "a") == sl.semantic.Section(
+        assert sl.section("a") == sl.semantic.Section(None, (sl.semantic.Paragraph(sl.plain("a")),))
+        assert sl.section("a", title=sl.heading("H")) == sl.semantic.Section(
             sl.semantic.Heading(sl.plain("H")), (sl.semantic.Paragraph(sl.plain("a")),)
         )
         assert sl.article(sl.heading("H"), "a") == sl.semantic.Article(
@@ -146,13 +146,13 @@ class TestParity:
         assert sl.aside("a", tone=sl.Tone.WARNING) == sl.semantic.Aside(
             (sl.semantic.Paragraph(sl.plain("a")),), sl.Tone.WARNING
         )
-        assert sl.details(sl.summary("S"), "a", key="k", open=True) == sl.semantic.Details(
+        assert sl.details("S", "a", key="k", open=True) == sl.semantic.Details(
             "k",
             sl.semantic.Summary(sl.plain("S")),
             (sl.semantic.Paragraph(sl.plain("a")),),
             sl.semantic.Uncontrolled(initial=True),
         )
-        assert sl.item(sl.item_label("L"), "a", key="k") == sl.semantic.Item(
+        assert sl.item("L", "a", key="k") == sl.semantic.Item(
             "k", sl.semantic.ItemLabel(sl.plain("L")), (sl.semantic.Paragraph(sl.plain("a")),)
         )
 
@@ -189,7 +189,7 @@ class TestParity:
             (sl.semantic.TableRow("", (sl.plain("1"), sl.plain("2"))),),
             "k",
         )
-        assert sl.items(sl.item(sl.item_label("L"), key="i"), key="k") == sl.semantic.Items(
+        assert sl.items(sl.item("L", key="i"), key="k") == sl.semantic.Items(
             "k", (sl.semantic.Item("i", sl.semantic.ItemLabel(sl.plain("L")), ()),)
         )
 

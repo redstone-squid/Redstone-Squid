@@ -399,7 +399,7 @@ def test_paginated_code_skips_cuts_that_cannot_fit() -> None:
     )
 )
 def test_paginated_documents_fit_on_every_page(body):
-    card_node = section(sl.heading("Title"), truncate(paragraph("intro")), fields(field("k", "v")))
+    card_node = section(truncate(paragraph("intro")), fields(field("k", "v")), title=sl.heading("Title"))
     result = plan(
         sl.group(card_node, Code(body, overflow=Paginate())),
         target=components_v2_target(AdapterProfile(DiscordAdapter, "pagination-tests", "1")),

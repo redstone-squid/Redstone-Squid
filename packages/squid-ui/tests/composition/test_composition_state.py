@@ -31,8 +31,8 @@ REGION = OccurrenceId(("root", "r"))
 OPTIONS = CompositionOptions(automatic=True, partitions={REGION: (2, 4)})
 
 
-def content() -> sl.semantic.Region:
-    return sl.region(*(sl.paragraph(key, key=key) for key in "abcd"), key="r", title="R")
+def content() -> sl.semantic.Paginated:
+    return sl.paginated(*(sl.paragraph(key, key=key) for key in "abcd"), key="r", title="R")
 
 
 def test_navigation_is_certified_and_cursor_only_selection_reuses_allocation(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -71,8 +71,8 @@ def test_v2_certifies_independent_regions_by_scanning_each_page() -> None:
     right = OccurrenceId(("root", "body", "right"))
     document = sl.group(
         sl.heading("Shared header"),
-        sl.region(*(sl.paragraph(f"Left {i}", key=str(i)) for i in range(6)), key="left", title="Left"),
-        sl.region(*(sl.paragraph(f"Right {i}", key=str(i)) for i in range(7)), key="right", title="Right"),
+        sl.paginated(*(sl.paragraph(f"Left {i}", key=str(i)) for i in range(6)), key="left", title="Left"),
+        sl.paginated(*(sl.paragraph(f"Right {i}", key=str(i)) for i in range(7)), key="right", title="Right"),
         key="body",
     )
     options = CompositionOptions(automatic=True, partitions={left: tuple(range(1, 7)), right: tuple(range(1, 8))})
@@ -102,7 +102,7 @@ def test_v2_certifies_independent_regions_by_scanning_each_page() -> None:
 def test_v2_independent_pages_reject_a_combination_that_exceeds_the_shared_limit() -> None:
     left, right = (OccurrenceId(("root", key)) for key in ("left", "right"))
     document = tuple(
-        sl.region(sl.paragraph(key), sl.paragraph("x" * 125), key=key, title=key) for key in ("left", "right")
+        sl.paginated(sl.paragraph(key), sl.paragraph("x" * 125), key=key, title=key) for key in ("left", "right")
     )
     target = replace(V2, limits=V2Limits(total_text=235))
     options = CompositionOptions(automatic=True, partitions={left: (1, 2), right: (1, 2)})
@@ -121,7 +121,7 @@ def test_deleted_anchor_recovers_after_repartition_and_stages_history() -> None:
         composition=OPTIONS,
     )
     session.apply_updates(first.session_updates)
-    updated = sl.region(*(sl.paragraph(key, key=key) for key in "adb"), key="r", title="R")
+    updated = sl.paginated(*(sl.paragraph(key, key=key) for key in "adb"), key="r", title="R")
     second = plan(
         updated,
         target=V2,
@@ -196,7 +196,7 @@ def test_hidden_child_recovers_from_its_last_displayed_history() -> None:
     inner = OccurrenceId(("root", "outer", "r"))
     outer = OccurrenceId(("root", "outer"))
     options = CompositionOptions(automatic=True, partitions={outer: (1, 2), inner: (2, 4)})
-    node = sl.region(content(), sl.paragraph("Other page", key="other"), key="outer", title="Outer")
+    node = sl.paginated(content(), sl.paragraph("Other page", key="other"), key="outer", title="Outer")
     session = PresentationState()
     first = plan(
         node,
@@ -253,7 +253,7 @@ def test_explicit_search_allowance_is_enforced() -> None:
 
 def test_document_assets_share_attachment_capacity_with_downloads() -> None:
     asset = sl.file(b"payload", filename="shared.txt")
-    node = sl.region(sl.download(asset, key="download"), key="r", title="Files")
+    node = sl.paginated(sl.download(asset, key="download"), key="r", title="Files")
     result = plan(sl.Document((node,), assets=(asset,)), target=V2, nav=default_nav)
     assert len(result.scene.assets) == 1
     assert result.cost.get(Axis.ATTACHMENTS) == 1
@@ -325,7 +325,7 @@ def test_recovery_follows_source_order_when_a_presentation_omits_the_anchor() ->
         content=source,
         key="choice",
     )
-    document = sl.region(alternatives, key="r", title="R")
+    document = sl.paginated(alternatives, key="r", title="R")
     session = PresentationState()
     choice = OccurrenceId(("root", "r", "choice"))
     full = replace(OPTIONS, selections={choice: "full"})

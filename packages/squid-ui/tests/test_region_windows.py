@@ -15,7 +15,7 @@ async def _ignore(_event: object) -> None: ...
 
 
 def test_region_can_page_atomic_control_windows() -> None:
-    document = sl.region(
+    document = sl.paginated(
         *(
             sl.unbreakable(sl.choices(sl.choice(f"Choice {i}", key=str(i)), key=f"window-{i}", on_change=_ignore))
             for i in range(3)
@@ -37,7 +37,7 @@ def test_region_can_page_atomic_control_windows() -> None:
 
 def test_region_window_size_is_positive() -> None:
     with pytest.raises(ValueError, match="page_size must be positive"):
-        sl.region(key="windows", title="", page_size=0)
+        sl.paginated(key="windows", title="", page_size=0)
 
 
 @pytest.mark.parametrize("kind,key", [(sl.semantic.Action, "row-2"), (sl.semantic.ActionControls, "actions-2")])
@@ -50,7 +50,7 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
             async def pressed(event: sl.PressEvent) -> None:
                 await event.acknowledge()
 
-            return sl.region(
+            return sl.paginated(
                 *(
                     sl.action_controls(sl.action(str(i), pressed, key=f"row-{i}"), key=f"actions-{i}").unbreakable()
                     for i in range(3)

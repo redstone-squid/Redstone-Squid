@@ -107,7 +107,7 @@ class ReviewerPanel(InspectablePanel):
                 sl.field(tr(t"layout-review-your-decision = Your decision"), review.decision),
                 sl.field(tr(t"layout-review-your-comment = Your comment"), review.comment or "—"),
             ),
-            sl.form(tr(t"layout-review-write-review = Write review"), ReviewForm(self), key="review"),
+            sl.form_trigger(tr(t"layout-review-write-review = Write review"), ReviewForm(self), key="review"),
             sl.action_controls(
                 sl.action(
                     tr(t"layout-review-approve = Approve"),
@@ -132,7 +132,7 @@ class ReviewerPanel(InspectablePanel):
             sl.note(self.notice),
             self.inspector(),
         )
-        return sl.section(heading, *children, accent=sl.Tone.SUCCESS)
+        return sl.section(*children, title=heading, accent=sl.Tone.SUCCESS)
 
     @override
     def inspection_state(self) -> str:
@@ -224,7 +224,7 @@ class ReviewSummary(InspectablePanel):
             ),
             self.inspector(),
         )
-        return sl.section(heading, *children, accent=sl.AccentRole.BRAND)
+        return sl.section(*children, title=heading, accent=sl.AccentRole.BRAND)
 
     @override
     def inspection_state(self) -> str:

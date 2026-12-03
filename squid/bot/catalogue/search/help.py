@@ -168,7 +168,7 @@ def search_help(
             sp.Tab(
                 "fields",
                 tr(t"search-reference-fields = What you can search"),
-                sl.section(sl.heading(tr(t"search-reference-fields = What you can search")), _reference(fields)),
+                sl.section(_reference(fields), title=sl.heading(tr(t"search-reference-fields = What you can search"))),
             ),
             sp.Tab(
                 "examples",
@@ -187,7 +187,6 @@ def search_help(
                 "syntax",
                 tr(t"search-reference-syntax = Combining filters"),
                 sl.section(
-                    sl.heading(tr(t"search-reference-syntax = Combining filters")),
                     sl.paragraph(
                         Text.join(
                             "\n",
@@ -217,6 +216,7 @@ def search_help(
                             ),
                         )
                     ),
+                    title=sl.heading(tr(t"search-reference-syntax = Combining filters")),
                 ),
             ),
         ),

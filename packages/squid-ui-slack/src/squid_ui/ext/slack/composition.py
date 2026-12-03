@@ -123,7 +123,7 @@ class SlackCompositionRules[
         | OfferDiscovery[RenderTargetT, ContextT, Realization]
     ):
         if self.modal is not None and isinstance(
-            occurrence.graph.units[occurrence.reference].value, sem.Region | sem.Paged
+            occurrence.graph.units[occurrence.reference].value, sem.Paginated | sem.Paged
         ):
             return ()
         discovered = semantic_offers(

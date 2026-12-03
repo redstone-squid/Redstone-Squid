@@ -308,10 +308,10 @@ def test_nested_sections_flatten_inside_the_outer_discord_container() -> None:
 
 def test_palette_resolves_inherited_exact_and_explicitly_absent_accents() -> None:
     document = (
-        sl.block("inherited"),
-        sl.block("absent", accent=None),
-        sl.block("exact", accent=0x123456),
-        sl.section(sl.heading("brand"), accent=sl.AccentRole.BRAND),
+        sl.section("inherited"),
+        sl.section("absent", accent=None),
+        sl.section("exact", accent=0x123456),
+        sl.section(title=sl.heading("brand"), accent=sl.AccentRole.BRAND),
         sl.article(sl.heading("warning"), accent=sl.Tone.WARNING),
         sl.aside("semantic", tone=sl.Tone.WARNING),
     )
@@ -338,9 +338,9 @@ def test_palette_resolves_inherited_exact_and_explicitly_absent_accents() -> Non
 
 def test_palette_scope_is_dynamic_and_does_not_leak_to_siblings() -> None:
     document = (
-        sl.block("outer before", accent=sl.Tone.INFO),
-        sl.themed(sl.Palette(info=0x222222), sl.block("inner", accent=sl.Tone.INFO)),
-        sl.block("outer after", accent=sl.Tone.INFO),
+        sl.section("outer before", accent=sl.Tone.INFO),
+        sl.themed(sl.Palette(info=0x222222), sl.section("inner", accent=sl.Tone.INFO)),
+        sl.section("outer after", accent=sl.Tone.INFO),
     )
 
     panels = (
@@ -416,7 +416,7 @@ def test_custom_roles_preserve_builtin_target_behavior(target: Target, base: sl.
 
     def document(tone: sl.Tone | sl.Role) -> sl.LayoutNode:
         return sl.group(
-            sl.block("accent", accent=tone),
+            sl.section("accent", accent=tone),
             sl.status("status", tone=tone),
             sl.action_controls(
                 *(sl.action(f"Action {i}", pressed, key=str(i), tone=tone) for i in range(6)),
@@ -435,7 +435,7 @@ def test_custom_role_marker_and_scoped_colour_are_resolved_before_scene_encoding
     pending = sl.Role("build.pending", sl.Tone.WARNING, marker="⏳ ")
     document = sl.themed(
         sl.Palette(roles={pending.name: 0x123456}),
-        sl.block(sl.status("Pending", tone=pending), accent=pending),
+        sl.section(sl.status("Pending", tone=pending), accent=pending),
     )
     result = plan(document, target=DISCORD_V2_DPY27)
     panel = result.scene.expect_body(discord_scene.ComponentsV2).children[0]

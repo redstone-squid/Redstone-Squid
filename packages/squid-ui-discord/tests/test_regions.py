@@ -30,8 +30,8 @@ def target(components: int) -> Target:
     return DISCORD_V2_DPY27.reserve(ResourceCost({Axis.COMPONENTS: 40 - components}))
 
 
-def region(key: str, count: int) -> sl.semantic.Region:
-    return sl.region(*(sl.paragraph(f"{key}-{index}", key=str(index)) for index in range(count)), key=key, title=key)
+def region(key: str, count: int) -> sl.semantic.Paginated:
+    return sl.paginated(*(sl.paragraph(f"{key}-{index}", key=str(index)) for index in range(count)), key=key, title=key)
 
 
 def test_siblings_have_independent_stable_allocations() -> None:
@@ -61,14 +61,14 @@ def test_content_keys_preserve_position_when_siblings_move() -> None:
     )
     session.apply_updates(first.session_updates)
     anchor = session.cursor("$/items").position.anchor
-    updated = sl.region(sl.paragraph("new", key="new"), *original.children, key="items", title="items")
+    updated = sl.paginated(sl.paragraph("new", key="new"), *original.children, key="items", title="items")
     result = plan(updated, target=target(6), nav=default_nav, session=session)
     assert result.report.regions[0].anchor == anchor
     assert session.cursor("$/items").position.anchor == anchor
 
 
 def test_nested_regions_keep_hidden_positions_and_only_publish_visible_controls() -> None:
-    document = sl.region(region("one", 7), region("two", 7), key="outer", title="Outer")
+    document = sl.paginated(region("one", 7), region("two", 7), key="outer", title="Outer")
     session = PresentationState()
     first = plan(
         document, target=target(10), nav=default_nav, session=session, positions={"$/outer/one": PagePosition(page=1)}
@@ -85,7 +85,7 @@ def test_nested_regions_keep_hidden_positions_and_only_publish_visible_controls(
 
 
 def test_persistent_controls_are_reserved_on_every_page() -> None:
-    document = sl.region(
+    document = sl.paginated(
         *region("body", 7).children,
         key="items",
         title="Items",
@@ -114,7 +114,7 @@ def test_authored_alternatives_participate_in_allocation() -> None:
         content=source,
         key="presentation",
     )
-    document = sl.region(sl.unbreakable(content), key="reference", title="Reference")
+    document = sl.paginated(sl.unbreakable(content), key="reference", title="Reference")
     result = plan(document, target=target(5), nav=default_nav)
     first = result.scene.expect_body(discord_scene.ComponentsV2).children[0]
     assert isinstance(first, discord_scene.Text)
@@ -130,13 +130,13 @@ def test_authored_alternatives_participate_in_allocation() -> None:
 def test_duplicate_identity_and_impossible_atoms_are_distinct_from_budget_exhaustion() -> None:
     with pytest.raises(LayoutInvariantError, match="duplicate semantic identity"):
         plan(
-            sl.region(sl.paragraph("a", key="same"), sl.paragraph("b", key="same"), key="r", title="R"),
+            sl.paginated(sl.paragraph("a", key="same"), sl.paragraph("b", key="same"), key="r", title="R"),
             target=target(10),
             nav=default_nav,
         )
     with pytest.raises(UnsolvableLayoutError):
         plan(
-            sl.region(sl.unbreakable(sl.stack(*(sl.paragraph(str(i)) for i in range(8)))), key="r", title="R"),
+            sl.paginated(sl.unbreakable(sl.stack(*(sl.paragraph(str(i)) for i in range(8)))), key="r", title="R"),
             target=target(5),
             nav=default_nav,
         )
@@ -173,8 +173,8 @@ class RecoveringScreen(sl.Component[ComponentsV2Target, sd.Request]):
     keys: str = state("abcdef")
 
     @override
-    def render(self) -> sl.semantic.Region:
-        return sl.region(
+    def render(self) -> sl.semantic.Paginated:
+        return sl.paginated(
             *(sl.paragraph(key, key=key) for key in self.keys),
             key="items",
             title="Items",
@@ -247,7 +247,7 @@ async def test_region_controls_use_the_existing_stale_generation_policy() -> Non
 
 
 def test_keyed_groups_can_break_without_a_second_identity_wrapper() -> None:
-    document = sl.region(
+    document = sl.paginated(
         sl.stack(*(sl.paragraph(str(i), key=str(i)) for i in range(7)), key="group"), key="root", title="Root"
     )
     result = plan(document, target=target(6), nav=default_nav)
@@ -281,12 +281,14 @@ def test_controlled_and_routed_regions_keep_application_ownership() -> None:
         raise AssertionError("planning must not call application handlers")
 
     session = PresentationState()
-    controlled = sl.region(*region("body", 7).children, key="controlled", title="Controlled", page=2, on_change=changed)
+    controlled = sl.paginated(
+        *region("body", 7).children, key="controlled", title="Controlled", page=2, on_change=changed
+    )
     result = plan(controlled, target=target(6), nav=default_nav, session=session)
     session.apply_updates(result.session_updates)
     assert result.report.regions[0].page == 2
     assert "$/controlled" not in session.cursors
-    routed = sl.region(
+    routed = sl.paginated(
         *region("body", 7).children, key="routed", title="Routed", page=RoutedPage(1, lambda index: f"page:{index}")
     )
     result = plan(routed, target=target(6), nav=default_nav, session=session)
@@ -296,7 +298,7 @@ def test_controlled_and_routed_regions_keep_application_ownership() -> None:
 
 
 def test_sections_preserve_their_shell_around_nested_regions() -> None:
-    document = sl.section(sl.heading("Details"), region("one", 7), key="details", accent=None)
+    document = sl.section(region("one", 7), title=sl.heading("Details"), key="details", accent=None)
     result = plan(document, target=target(8), nav=default_nav)
     panel = result.scene.expect_body(discord_scene.ComponentsV2).children[0]
     assert isinstance(panel, discord_scene.Panel)
@@ -307,7 +309,7 @@ def test_sections_preserve_their_shell_around_nested_regions() -> None:
 
 
 def test_legacy_paged_content_can_participate_in_joint_allocation() -> None:
-    document = sl.region(
+    document = sl.paginated(
         sl.paged(sl.stack(*(sl.paragraph("x" * 20, key=str(i)) for i in range(4))), key="legacy", chars=25),
         sl.paragraph("summary"),
         key="outer",
@@ -318,7 +320,7 @@ def test_legacy_paged_content_can_participate_in_joint_allocation() -> None:
 
 
 def test_keep_with_next_constrains_legal_page_boundaries() -> None:
-    content = sl.region(
+    content = sl.paginated(
         sl.keep_with_next(sl.paragraph("heading", key="heading")),
         sl.paragraph("body", key="body"),
         *(sl.paragraph(str(i), key=str(i)) for i in range(5)),
@@ -351,7 +353,7 @@ def test_existing_local_pager_is_measured_across_all_pages(controlled: bool) -> 
 
     pager = primitives.Paginate(key="local", per=1, on_change=changed if controlled else None)
     lines = primitives.Lines(("short", "longer text"), overflow=pager)
-    document = sl.region(lines, sl.paragraph("persistent"), key="outer", title="Outer")
+    document = sl.paginated(lines, sl.paragraph("persistent"), key="outer", title="Outer")
     first = plan(document, target=target(10), nav=default_nav)
     assert [(pager.key, pager.pages) for pager in first.scene.pagers] == [("local", 2)]
     assert first.cost.get(Axis.DISPLAY_TEXT) >= len("longer text") + len("persistent")
@@ -369,7 +371,7 @@ def test_existing_local_pager_is_measured_across_all_pages(controlled: bool) -> 
 def test_joint_envelopes_respect_text_and_component_limits_together() -> None:
     constrained = target(16).reserve(ResourceCost({Axis.DISPLAY_TEXT: 4000 - 200}))
     document = tuple(
-        sl.region(*(sl.paragraph("x" * 60, key=str(i)) for i in range(4)), key=key, title=key)
+        sl.paginated(*(sl.paragraph("x" * 60, key=str(i)) for i in range(4)), key=key, title=key)
         for key in ("left", "right")
     )
     first = plan(document, target=constrained, nav=default_nav)

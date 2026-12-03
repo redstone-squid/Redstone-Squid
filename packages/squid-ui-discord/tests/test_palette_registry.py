@@ -10,7 +10,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 class Panel(sl.Component[ComponentsV2Target]):
     @override
     def render(self) -> tuple[sl.LayoutNode, ...]:
-        return (sl.section(sl.heading("Panel")),)
+        return (sl.section(title=sl.heading("Panel")),)
 
 
 def test_registry_changes_do_not_retheme_a_live_root() -> None:

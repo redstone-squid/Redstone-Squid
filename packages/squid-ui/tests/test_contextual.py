@@ -289,7 +289,7 @@ def test_generated_footer_changes_real_page_allocation_before_certification() ->
         return sl.paragraph("f" * (10 * count))
 
     document = sl.budget(
-        sl.region(
+        sl.paginated(
             sl.bullets(*(sl.bullet("x" * 30, key=f"item-{i}") for i in range(4)), key="items", page_size=2),
             key="body",
             title="",

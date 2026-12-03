@@ -101,7 +101,6 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
         (
             sl.group(
                 sl.section(
-                    sl.heading("Overview"),
                     sl.paragraph("Summary"),
                     sl.bullets("One", "Two", key="bullets"),
                     sl.fields(sl.field("Author", "Ada"), sl.field("Version", "1")),
@@ -121,12 +120,13 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
                         sl.media_item("https://example.invalid/two.png", description="Two"),
                         key="gallery",
                     ),
-                    sl.details(sl.summary("More"), sl.paragraph("Details"), key="details"),
+                    sl.details("More", sl.paragraph("Details"), key="details"),
                     sl.status("Healthy", tone=sl.Tone.SUCCESS),
                     sl.progress(3, maximum=4, label="Complete"),
                     sl.metric(4, "Ticks", unit="gt"),
                     sl.timestamp(instant, label="Updated"),
                     sl.zoned_timestamp(ZonedDateTime(instant, "Europe/Berlin"), label="Local"),
+                    title=sl.heading("Overview"),
                     thumbnail="https://example.invalid/thumb.png",
                 ),
                 sl.aside(sl.note("Caveat"), tone=sl.Tone.WARNING),
@@ -139,8 +139,8 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
                     on_pick=_selected,
                 ),
                 sl.items(
-                    sl.item(sl.item_label("First"), sl.paragraph("First body"), key="first"),
-                    sl.item(sl.item_label("Second"), sl.paragraph("Second body"), key="second"),
+                    sl.item("First", sl.paragraph("First body"), key="first"),
+                    sl.item("Second", sl.paragraph("Second body"), key="second"),
                     key="items",
                 ),
                 sl.navigation(
@@ -246,7 +246,7 @@ def test_html_planner_renders_portable_forms_inline_with_prefill(shared: bool) -
     )
 
     result = sl.planning.plan(
-        sl.form("Save", spec, key="edit", on_submit=_submitted),
+        sl.form_trigger("Save", spec, key="edit", on_submit=_submitted),
         target=squid_ui.ext.html.target(),
         composition=sl.planning.CompositionOptions(automatic=True) if shared else None,
     )
@@ -365,7 +365,7 @@ def test_stale_remembered_selections_are_dropped_by_html_planning() -> None:
     session.node_values["entries"] = "gone"
     session.node_values["nav"] = "gone"
     document = sl.group(
-        sl.items(sl.item(sl.item_label("One"), sl.paragraph("first"), key="one"), key="entries"),
+        sl.items(sl.item("One", sl.paragraph("first"), key="one"), key="entries"),
         sl.navigation(sl.nav_option("Home", key="home"), sl.nav_option("Away", key="away"), key="nav"),
     )
 

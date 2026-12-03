@@ -81,13 +81,13 @@ def test_native_variant_cannot_remove_a_pagination_owner() -> None:
         content=source,
     )
     with pytest.raises(LayoutInvariantError, match="boundary"):
-        plan(sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER))
+        plan(sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER))
 
 
 def test_uncontracted_lossy_variant_names_the_missing_contract_in_regions() -> None:
     node = native.Variants((native.Variant((native.Text("other"),), fidelity=native.Fidelity.LOSSY),))
     with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.region(node, key="r", title="R"), target=components_v2_target(ADAPTER))
+        plan(sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER))
     assert "Variant.contract" in str(error.value.diagnostics.violations)
 
 

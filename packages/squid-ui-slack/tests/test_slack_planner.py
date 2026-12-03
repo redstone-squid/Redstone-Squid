@@ -144,7 +144,7 @@ def test_unsupported_native_entity_family_requires_an_enumerated_fallback() -> N
 def test_message_form_is_a_modal_trigger_button_with_form_binding(shared: bool) -> None:
     spec = forms.FormSpec("Edit build", (forms.TextField("Name", "name"),))
     result = sl.planning.plan(
-        sl.form("Edit", spec, key="edit", on_submit=_submitted),
+        sl.form_trigger("Edit", spec, key="edit", on_submit=_submitted),
         target=MESSAGE,
         composition=sl.planning.CompositionOptions(automatic=True) if shared else None,
     )
@@ -180,7 +180,7 @@ def test_modal_requires_one_top_level_form_and_maps_portable_fields(shared: bool
         sl.Document(
             (
                 sl.paragraph("Review this build."),
-                sl.form("Save", spec, key="edit-build", on_submit=_submitted),
+                sl.form_trigger("Save", spec, key="edit-build", on_submit=_submitted),
             )
         ),
         target=MODAL,
@@ -211,7 +211,7 @@ def test_modal_requires_one_top_level_form_and_maps_portable_fields(shared: bool
     [
         sl.paragraph("No form"),
         sl.stack(
-            sl.form(
+            sl.form_trigger(
                 "Nested",
                 forms.FormSpec("Nested", (forms.TextField("Name", "name"),)),
                 key="nested",
@@ -220,13 +220,13 @@ def test_modal_requires_one_top_level_form_and_maps_portable_fields(shared: bool
         ),
         sl.Document(
             (
-                sl.form(
+                sl.form_trigger(
                     "One",
                     forms.FormSpec("One", (forms.TextField("Name", "name"),)),
                     key="one",
                     on_submit=_submitted,
                 ),
-                sl.form(
+                sl.form_trigger(
                     "Two",
                     forms.FormSpec("Two", (forms.TextField("Name", "name"),)),
                     key="two",
@@ -361,7 +361,7 @@ def test_shared_slack_preserves_authored_budget_diagnostics_and_strict_failure()
 
 
 def test_shared_slack_only_retains_actions_on_the_selected_page() -> None:
-    document = sl.region(
+    document = sl.paginated(
         sl.action_controls(sl.action("AAAA", _pressed, key="first"), key="first-actions"),
         sl.action_controls(sl.action("BBBB", _pressed, key="second"), key="second-actions"),
         key="manual",

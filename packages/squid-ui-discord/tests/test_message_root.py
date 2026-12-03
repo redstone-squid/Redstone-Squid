@@ -43,7 +43,7 @@ from squid_ui import (
     resource,
     state,
 )
-from squid_ui import form as sl_form
+from squid_ui import form_trigger as sl_form
 from squid_ui.authoring.document import Asset, InlineAsset
 from squid_ui.authoring.semantic import Paragraph
 from squid_ui.chrome import LOCALIZATION_CONTEXT, Chrome
@@ -2128,7 +2128,7 @@ class TestDeliveryAtomicity:
         class Report(Component[ComponentsV2Target]):
             @override
             def render(self):
-                return sl.details(sl.summary("Debug details"), sl.paragraph("hidden body"), key="debug")
+                return sl.details("Debug details", sl.paragraph("hidden body"), key="debug")
 
         message_root = MessageRoot(Report(), access=Everyone(), timeout=None)
         commit_render(message_root)

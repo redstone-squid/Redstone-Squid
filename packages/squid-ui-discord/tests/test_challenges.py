@@ -15,7 +15,7 @@ import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_reactivity.transactions import readonly_transaction, transaction
 from squid_ui import ActionEvent, Component, state
-from squid_ui import form as sl_form
+from squid_ui import form_trigger as sl_form
 from squid_ui.ext.discord import Everyone, MessageRoot, delivery
 from squid_ui.ext.discord.challenges import ChallengeRunner, DialogPresenter
 from squid_ui.ext.discord.messages.contracts import ChallengeRequest

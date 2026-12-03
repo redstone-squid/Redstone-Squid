@@ -116,7 +116,7 @@ class MessageRootInspector(sl.Component):
         else:
             body = sl.paragraph("Nothing is mounted. Open a panel and run this again.")
 
-        nodes: list[sl.LayoutNode] = [sl.section(sl.heading(f"Message roots — {len(snapshots)}"), body)]
+        nodes: list[sl.LayoutNode] = [sl.section(body, title=sl.heading(f"Message roots — {len(snapshots)}"))]
         if missing:
             nodes.insert(0, sl.status(sl.md(t"MessageRoot `{self.focus}` is no longer live."), tone=sl.Tone.WARNING))
         if snapshots:
@@ -171,51 +171,51 @@ class MessageRootInspector(sl.Component):
         if snapshot.handler_keys:
             children.append(
                 sl.section(
-                    sl.heading("Handlers"),
                     sl.note(f"generation {snapshot.generation}"),
                     sl.code("\n".join(snapshot.handler_keys)),
+                    title=sl.heading("Handlers"),
                 )
             )
         children.extend(self._plan_section(snapshot))
-        children.append(sl.section(sl.heading("Preparation"), sl.code(dump_lines(preparation(message_root)))))
+        children.append(sl.section(sl.code(dump_lines(preparation(message_root))), title=sl.heading("Preparation")))
         children.append(
             sl.section(
-                sl.heading("Component state"),
                 sl.note("declared fields; collaborators omitted"),
                 sl.code(dump(component_state(message_root))),
+                title=sl.heading("Component state"),
             )
         )
         children.append(
             sl.section(
-                sl.heading("Reactivity"),
                 sl.note("cell versions and what each computed last read"),
                 sl.code(dump_lines(reactivity(message_root))),
+                title=sl.heading("Reactivity"),
             )
         )
         children.append(
             sl.section(
-                sl.heading("Presentation"),
                 sl.note("cursors, node values, declared cells"),
                 sl.code(dump(presentation_state(message_root.presentation))),
+                title=sl.heading("Presentation"),
             )
         )
         return [
-            sl.section(sl.heading(f"MessageRoot {snapshot.id}"), *children),
+            sl.section(*children, title=sl.heading(f"MessageRoot {snapshot.id}")),
             self._controls(back=True),
         ]
 
     def _plan_section(self, snapshot: squid_ui.ext.discord.MessageRootSnapshot) -> Iterable[sl.LayoutNode]:
         if snapshot.report is None or snapshot.metrics is None:
-            yield sl.section(sl.heading("Plan"), sl.note("nothing has been committed yet"))
+            yield sl.section(sl.note("nothing has been committed yet"), title=sl.heading("Plan"))
             return
         metrics = snapshot.metrics
         yield sl.section(
-            sl.heading("Plan"),
             sl.note(
                 f"{metrics.work_used} work units · {metrics.target_evaluations} target evaluations · "
                 f"cache {'hit' if metrics.cache_hit else 'miss'}"
             ),
             sl.code(plan_text(snapshot)),
+            title=sl.heading("Plan"),
         )
 
     # --- Controls -----------------------------------------------------------------------
@@ -308,7 +308,6 @@ class OperationalInspector(sl.Component):
         ]
         return [
             sl.section(
-                sl.heading("Operational dashboard"),
                 sl.code("\n".join(counts)),
                 sl.download(
                     operational_attachment(snapshot),
@@ -316,6 +315,7 @@ class OperationalInspector(sl.Component):
                     key="operational-snapshot",
                     description="Bounded JSON diagnostics from this refresh",
                 ),
+                title=sl.heading("Operational dashboard"),
             ),
             self._controls(),
         ]
@@ -334,7 +334,6 @@ class OperationalInspector(sl.Component):
                 )
                 children: list[sl.LayoutNode] = [
                     sl.section(
-                        sl.heading(f"MessageRoot {self.message_root_id}"),
                         sl.bullets(
                             *root_summary(detail.snapshot),
                             sl.md(t"**Middleware**\n{dump(detail.middleware)}"),
@@ -343,19 +342,20 @@ class OperationalInspector(sl.Component):
                             sl.md(t"**History**\n{histories}"),
                             key="root_detail",
                         ),
+                        title=sl.heading(f"MessageRoot {self.message_root_id}"),
                     ),
                 ]
                 children.extend(
                     (
-                        sl.section(sl.heading("Plan"), sl.code(plan_text(detail.snapshot))),
+                        sl.section(sl.code(plan_text(detail.snapshot)), title=sl.heading("Plan")),
                         sl.section(
-                            sl.heading("Component state"),
                             sl.code(dump(component_state(message_root))),
+                            title=sl.heading("Component state"),
                         ),
-                        sl.section(sl.heading("Reactivity"), sl.code(dump_lines(reactivity(message_root)))),
+                        sl.section(sl.code(dump_lines(reactivity(message_root))), title=sl.heading("Reactivity")),
                         sl.section(
-                            sl.heading("Presentation"),
                             sl.code(dump(presentation_state(message_root.presentation))),
+                            title=sl.heading("Presentation"),
                         ),
                     )
                 )
@@ -389,8 +389,8 @@ class OperationalInspector(sl.Component):
         ]
         nodes: list[sl.LayoutNode] = [
             sl.section(
-                sl.heading("Message roots"),
                 sl.bullets(*rows, key="roots", page_size=8) if rows else sl.paragraph("No message roots."),
+                title=sl.heading("Message roots"),
             ),
         ]
         if snapshot.message_roots:
@@ -416,7 +416,6 @@ class OperationalInspector(sl.Component):
             if session is not None:
                 detail_nodes: list[sl.LayoutNode] = [
                     sl.section(
-                        sl.heading(f"Session {session.id}"),
                         sl.bullets(
                             sl.md(t"**Id**\n`{session.id}`"),
                             sl.md(t"**Key**\n`{session.key}`"),
@@ -425,6 +424,7 @@ class OperationalInspector(sl.Component):
                             sl.md(t"**Mounts**\n{dump(session.message_roots)}"),
                             key="session_detail",
                         ),
+                        title=sl.heading(f"Session {session.id}"),
                     ),
                 ]
                 if self._devtools_runtime.policy.permits(DevToolsAction.CLOSE_SESSION):
@@ -454,8 +454,8 @@ class OperationalInspector(sl.Component):
         ]
         nodes: list[sl.LayoutNode] = [
             sl.section(
-                sl.heading("Live sessions"),
                 sl.bullets(*rows, key="sessions", page_size=8) if rows else sl.paragraph("No live sessions."),
+                title=sl.heading("Live sessions"),
             ),
         ]
         if snapshot.sessions:
@@ -483,7 +483,7 @@ class OperationalInspector(sl.Component):
                 f"  {topic.topic} subscribers={topic.subscribers} queued={topic.queued} in_flight={topic.in_flight}"
                 for topic in snapshot.topics.topics
             )
-        nodes: list[sl.LayoutNode] = [sl.section(sl.heading("Queues and subscribers"), sl.code("\n".join(lines)))]
+        nodes: list[sl.LayoutNode] = [sl.section(sl.code("\n".join(lines)), title=sl.heading("Queues and subscribers"))]
         if self._devtools_runtime.policy.permits(DevToolsAction.WAIT_IDLE):
             nodes.append(
                 sl.action_controls(sl.action("Wait for idle", self._wait_idle, key="wait-idle"), key="queue-actions")
@@ -508,10 +508,10 @@ class OperationalInspector(sl.Component):
         )
         traces = sorted({trace.trace_id: trace for trace in retained}.values(), key=lambda trace: trace.started)[-12:]
         nodes: list[sl.LayoutNode] = [
-            sl.section(sl.heading("Profiler"), sl.code("\n".join(lines))),
+            sl.section(sl.code("\n".join(lines)), title=sl.heading("Profiler")),
             sl.section(
-                sl.heading("Recent traces"),
                 sl.code("\n".join(trace_summary(trace) for trace in traces) or "No retained traces."),
+                title=sl.heading("Recent traces"),
             ),
         ]
         if self._devtools_runtime.policy.permits(DevToolsAction.CLEAR_PROFILE):
@@ -560,7 +560,7 @@ class OperationalInspector(sl.Component):
                         for record in records
                     )
                 )
-                record_nodes.append(sl.section(sl.heading("Persisted records"), sl.code(record_lines)))
+                record_nodes.append(sl.section(sl.code(record_lines), title=sl.heading("Persisted records")))
                 if records and self._devtools_runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE):
                     record_nodes.append(
                         sl.choices(
@@ -575,7 +575,7 @@ class OperationalInspector(sl.Component):
                             maximum=min(25, len(records)),
                         )
                     )
-        nodes: list[sl.LayoutNode] = [sl.section(sl.heading("Persistence"), sl.code(body)), *record_nodes]
+        nodes: list[sl.LayoutNode] = [sl.section(sl.code(body), title=sl.heading("Persistence")), *record_nodes]
         actions: list[sl.semantic.Action] = []
         if durable is not None and self._devtools_runtime.policy.permits(DevToolsAction.FLUSH_PERSISTENCE):
             actions.append(sl.action("Flush", self._flush_persistence, key="flush"))
@@ -634,7 +634,7 @@ class OperationalInspector(sl.Component):
                     if route.middleware:
                         lines.append(f"         middleware: {' -> '.join(route.middleware)}")
             body = "No routers are installed on this client." if not lines else "\n".join(lines)
-        return (sl.section(sl.heading("Routed controls"), sl.code(body)), self._controls(back=True))
+        return (sl.section(sl.code(body), title=sl.heading("Routed controls")), self._controls(back=True))
 
     def _activity(self, snapshot: OperationalSnapshot) -> Sequence[sl.LayoutNode]:
         events = () if self._action_ledger is None else self._action_ledger.events[-20:]
@@ -655,8 +655,8 @@ class OperationalInspector(sl.Component):
             "No retained dispatches." if not dispatches else "\n".join(trace_summary(trace) for trace in dispatches)
         )
         return (
-            sl.section(sl.heading("Action results"), sl.code(event_text)),
-            sl.section(sl.heading("Dispatch timeline"), sl.code(timeline)),
+            sl.section(sl.code(event_text), title=sl.heading("Action results")),
+            sl.section(sl.code(timeline), title=sl.heading("Dispatch timeline")),
             self._controls(back=True),
         )
 

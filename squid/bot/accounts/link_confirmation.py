@@ -117,9 +117,9 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
         card_fields = tuple(sl.field(field.name, field.value) for field in self._fields)
         return (
             sl.section(
-                sl.heading(self._title),
                 sl.paragraph(self._summary).truncate(),
                 bool(card_fields) and sl.fields(*card_fields),
+                title=sl.heading(self._title),
             ),
             sl.action_controls(
                 sl.action(

@@ -307,13 +307,13 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         build_id = self._build_id
         if self._pending_review == "approve":
             return sl.section(
-                sl.heading(tr(t"build-review-approve-title = Approve build #{build_id!s}?")),
                 sl.paragraph(tr(t"build-review-approve-effect = The build becomes visible in the public catalogue.")),
+                title=sl.heading(tr(t"build-review-approve-title = Approve build #{build_id!s}?")),
                 accent=sl.Tone.SUCCESS,
             )
         return sl.section(
-            sl.heading(tr(t"build-review-reject-title = Reject build #{build_id!s}?")),
             sl.paragraph(tr(t"build-review-reject-effect = The build is rejected and leaves the catalogue.")),
+            title=sl.heading(tr(t"build-review-reject-title = Reject build #{build_id!s}?")),
             accent=sl.Tone.DANGER,
         )
 
@@ -691,7 +691,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 emphasis=sl.semantic.Emphasis.STRONG if self._mode == "tools" else sl.semantic.Emphasis.NORMAL,
                 available=self._mode != "tools",
             ),
-            sl.form(
+            sl.form_trigger(
                 tr(t"bot-submission-build-browse-open-by-id = Open by ID"),
                 _OpenBuildForm().spec(),
                 key="open-id",

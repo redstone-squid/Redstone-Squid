@@ -201,7 +201,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
 class Container[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTargetT, ContextT]):
     """A node that arranges ``children`` without adding semantics of its own.
 
-    Section and Article also carry a heading, and Region carries header and footer slots.
+    Section and Article also carry a heading, and Paginated carries header and footer slots.
     """
 
     __slots__ = ()
@@ -280,16 +280,6 @@ class Themed[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTa
 
 
 @dataclass(frozen=True, slots=True)
-class Block[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
-    """An untitled semantic region with a palette role, exact colour, or inherited accent."""
-
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
-    accent: Accent = INHERIT
-
-    key: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
 class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
     """A titled block of related content.
 
@@ -302,7 +292,7 @@ class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderT
 
     STRUCTURE: ClassVar[Structure] = Structure(layout=("children",), query=("heading", "children"))
 
-    heading: Heading
+    heading: Heading | None
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     accent: Accent = INHERIT
     thumbnail: str | None = None
@@ -962,7 +952,7 @@ class KeepWithNext[RenderTargetT = RenderTarget, ContextT = object](
 
 
 @dataclass(frozen=True, slots=True)
-class Region[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
+class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
     """A jointly allocated page region with persistent content and independent position.
 
     Headers and footers repeat within this region. Nested regions retain their own
@@ -1022,7 +1012,6 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | Stack[RenderTargetT, ContextT]
     | Cluster[RenderTargetT, ContextT]
     | Themed[RenderTargetT, ContextT]
-    | Block[RenderTargetT, ContextT]
     | Section[RenderTargetT, ContextT]
     | Article[RenderTargetT, ContextT]
     | Aside[RenderTargetT, ContextT]
@@ -1069,7 +1058,7 @@ type Adaptation[RenderTargetT = RenderTarget, ContextT = object] = (
     | Unbreakable[RenderTargetT, ContextT]
     | KeepWithNext[RenderTargetT, ContextT]
     | Paged[RenderTargetT, ContextT]
-    | Region[RenderTargetT, ContextT]
+    | Paginated[RenderTargetT, ContextT]
 )
 type AnyLayoutNode = LayoutNode[Any, Any]
 """A node whose dialect is deliberately not tracked.
@@ -1239,7 +1228,6 @@ __all__ = [
     "Article",
     "Aside",
     "BestEffort",
-    "Block",
     "Budgeted",
     "Choice",
     "ChoiceEvent",
@@ -1295,11 +1283,11 @@ __all__ = [
     "OptionalContent",
     "Ownership",
     "Paged",
+    "Paginated",
     "Paragraph",
     "PortableNode",
     "ProgressBar",
     "Quote",
-    "Region",
     "Roster",
     "RoutedAction",
     "RoutedChoices",

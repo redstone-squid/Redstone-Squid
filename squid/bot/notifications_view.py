@@ -148,11 +148,11 @@ class NotificationPreferencesControls(sl.Component[ComponentsV2Target, sd.Reques
         suspension_note = self.suspension_note()
         return (
             sl.section(
-                sl.heading(tr(t"notifications-delivery-heading = Where notifications arrive")),
                 sl.paragraph(
                     tr(t"notifications-delivery-help = Choose your delivery channels. Changes save immediately.")
                 ),
                 suspension_note and sl.note(suspension_note),
+                title=sl.heading(tr(t"notifications-delivery-heading = Where notifications arrive")),
             ),
             sl.action_controls(
                 sl.toggle(
@@ -238,7 +238,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                     maximum=len(shown),
                 ).unbreakable()
             )
-        selection = (sl.region(*windows, key="follows", title="", page_size=1),) if windows else ()
+        selection = (sl.paginated(*windows, key="follows", title="", page_size=1),) if windows else ()
         actions = sl.action_controls(
             sl.action(
                 tr(t"bot-notifications-view-follow-creator = Follow creator"),
@@ -250,7 +250,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                 self._follow_record,
                 key="follow-record",
             ),
-            sl.form(
+            sl.form_trigger(
                 tr(t"bot-notifications-view-follow-matching-records = Follow matching records"),
                 self._filter_form(),
                 key="follow-filter",
@@ -268,7 +268,6 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
         )
         return (
             sl.section(
-                sl.heading(tr(t"notifications-following-heading = Your follows")),
                 sl.paragraph(
                     tr(
                         t"notifications-following-help = Follow creators or records to hear about new builds and records."
@@ -276,6 +275,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                 ),
                 not self._settings.follows
                 and sl.note(tr(t"notifications-following-empty = Nothing followed yet. Add your first follow below.")),
+                title=sl.heading(tr(t"notifications-following-heading = Your follows")),
             ),
             *selection,
             *((sl.note(self.filter_tag.label),) if self.filter_tag is not None else ()),
@@ -490,20 +490,20 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
         if not self._inbox:
             return (
                 sl.section(
-                    sl.heading(tr(t"notifications-inbox-empty = Your inbox is empty")),
                     sl.paragraph(
                         tr(t"notifications-inbox-empty-help = Follow creators or records in Following to get updates.")
                     ),
+                    title=sl.heading(tr(t"notifications-inbox-empty = Your inbox is empty")),
                 ),
             )
         return (
             sl.section(
-                sl.heading(tr(t"notifications-inbox-heading = Recent notifications")),
                 sl.note(
                     tr(
                         t"notifications-inbox-help = Select a notification to see details and open its build, or select several to change their read state."
                     )
                 ),
+                title=sl.heading(tr(t"notifications-inbox-heading = Recent notifications")),
             ),
             sl.choices(
                 *(

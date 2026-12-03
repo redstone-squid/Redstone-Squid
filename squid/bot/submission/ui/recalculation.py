@@ -59,7 +59,6 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         ]
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
             sl.section(
-                sl.heading(tr(t"recalculation-heading = Review recalculation")),
                 sl.paragraph(
                     self.notice
                     or (
@@ -68,6 +67,7 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
                         else tr(t"recalculation-choose-target = Choose a target build to review the changes.")
                     )
                 ),
+                title=sl.heading(tr(t"recalculation-heading = Review recalculation")),
             )
         ]
         if proposal.build_id is None:

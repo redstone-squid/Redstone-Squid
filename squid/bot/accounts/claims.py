@@ -118,7 +118,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                 )
                 for index, page in enumerate(batched(targets, 25, strict=False))
             ]
-            credits = sl.region(*pages, key="credit-pages", title="", page_size=1)
+            credits = sl.paginated(*pages, key="credit-pages", title="", page_size=1)
         buttons: list[sl.semantic.Action[sd.Request]] = []
         if ACCOUNT_CLAIM_APPROVE in self.grants:
             buttons.append(
@@ -141,7 +141,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                     available=self.selected is not None,
                 )
             )
-        panel = sl.block(
+        panel = sl.section(
             sd.v2.heading(tr(t"claims-review-heading = Creator credit claims awaiting review")),
             body,
             choices,
