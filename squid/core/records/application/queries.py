@@ -17,11 +17,11 @@ from squid.core.records.application.models import (
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCategorySummary,
+    RecordEditionReleases,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
     RecordSeries,
-    RecordVersionOption,
 )
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
@@ -35,7 +35,6 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.versions.domain import Edition
 
 
 class PublicRecordQueryService:
@@ -45,9 +44,9 @@ class PublicRecordQueryService:
         self._uow_factory = uow_factory
         self._builds = builds
 
-    async def version_options(self, edition: Edition, *, context: ActingContext) -> tuple[RecordVersionOption, ...]:
+    async def releases(self, *, context: ActingContext) -> tuple[RecordEditionReleases, ...]:
         async with self._uow_factory() as uow:
-            return await uow.records.list_version_options(edition)
+            return await uow.records.list_releases()
 
     async def release_standing(
         self, record_id: int, version_id: int, *, context: ActingContext

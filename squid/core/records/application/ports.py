@@ -24,6 +24,7 @@ from squid.core.records.application.models import (
     RecordCategoryChoices,
     RecordCategorySort,
     RecordDrift,
+    RecordEditionReleases,
     RecordGap,
     RecordHolderChange,
     RecordHolderPeriod,
@@ -31,8 +32,8 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
+    RecordReleaseAlias,
     RecordSibling,
-    RecordVersionOption,
     ScopedCategory,
 )
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
@@ -133,9 +134,9 @@ class RecordRunRepository(Protocol):
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]: ...
 
-    async def list_version_options(self, edition: Edition) -> tuple[RecordVersionOption, ...]: ...
+    async def list_releases(self) -> tuple[RecordEditionReleases, ...]: ...
 
-    async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordVersionOption: ...
+    async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordReleaseAlias: ...
 
     async def version_alias_id(self, edition: Edition, name: str) -> int | None: ...
 

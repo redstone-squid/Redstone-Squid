@@ -285,12 +285,30 @@ class RecordStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class RecordVersionOption:
-    """A fixed release or a shortcut to one, selectable in the public catalogue."""
+class RecordRelease:
+    """A release by its number, such as 1.21.5 for major 1, minor 21 and patch 5."""
+
+    version_id: int
+    major: int
+    minor: int
+    patch: int
+
+
+@dataclass(frozen=True, slots=True)
+class RecordReleaseAlias:
+    """A named shortcut to a release, such as up_to_date or a server's name."""
 
     key: str
-    version_id: int
-    release: str
+    release: RecordRelease
+
+
+@dataclass(frozen=True, slots=True)
+class RecordEditionReleases:
+    """An edition's aliases, and its releases with published records, newest first."""
+
+    edition: Edition
+    aliases: tuple[RecordReleaseAlias, ...]
+    releases: tuple[RecordRelease, ...]
 
 
 @dataclass(frozen=True, slots=True)

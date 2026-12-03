@@ -56,6 +56,7 @@ from squid.core.records.application.models import (
     RecordCategoryChoices,
     RecordCategorySort,
     RecordDrift,
+    RecordEditionReleases,
     RecordGap,
     RecordHolderChange,
     RecordHolderChangeKind,
@@ -64,8 +65,8 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
+    RecordReleaseAlias,
     RecordSibling,
-    RecordVersionOption,
     ScopedCategory,
 )
 from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
@@ -173,10 +174,10 @@ class FakeRuns:
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
         return {} if self.current_version_id is None else {self.current_version_id: "Java 1.21.7"}
 
-    async def list_version_options(self, edition: str) -> tuple[RecordVersionOption, ...]:
+    async def list_releases(self) -> tuple[RecordEditionReleases, ...]:
         return ()
 
-    async def set_version_alias(self, edition: str, name: str, version_id: int) -> RecordVersionOption:
+    async def set_version_alias(self, edition: str, name: str, version_id: int) -> RecordReleaseAlias:
         raise NotImplementedError
 
     async def version_alias_id(self, edition: str, name: str) -> int | None:

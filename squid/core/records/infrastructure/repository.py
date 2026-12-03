@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from itertools import batched, pairwise
 from re import fullmatch
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 from pydantic import TypeAdapter
 from sqlalchemy import (
@@ -71,6 +71,7 @@ from squid.core.records.application.models import (
     RecordCategoryChoices,
     RecordCategorySort,
     RecordDrift,
+    RecordEditionReleases,
     RecordGap,
     RecordHolderChange,
     RecordHolderPeriod,
@@ -78,9 +79,10 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
+    RecordRelease,
+    RecordReleaseAlias,
     RecordSibling,
     RecordStatus,
-    RecordVersionOption,
     ScopedCategory,
     TagCount,
 )
@@ -254,31 +256,37 @@ class PostgresRecordRepository:
         )
         return {release.id: release.name for release in releases}
 
-    async def list_version_options(self, edition: Edition) -> tuple[RecordVersionOption, ...]:
-        """List configured aliases and releases with catalogue records, newest first."""
+    async def list_releases(self) -> tuple[RecordEditionReleases, ...]:
+        """List each edition's aliases, up_to_date first, and its releases with published records."""
         session = self._session()
         aliases = (
             await session.execute(
                 select(RecordVersionAlias.name, Version)
                 .join(Version, Version.id == RecordVersionAlias.version_id)
-                .where(RecordVersionAlias.edition == edition)
                 .order_by((RecordVersionAlias.name == "up_to_date").desc(), RecordVersionAlias.name)
             )
         ).all()
-        releases = await session.scalars(
-            select(Version)
-            .where(
-                Version.edition == edition,
-                exists().where(PublishedCategory.version_id == Version.id),
+        releases = (
+            await session.scalars(
+                select(Version)
+                .where(exists().where(PublishedCategory.version_id == Version.id))
+                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
             )
-            .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
-        )
-        return (
-            *(RecordVersionOption(name, release.id, release.name) for name, release in aliases),
-            *(RecordVersionOption(str(release.id), release.id, release.name) for release in releases),
+        ).all()
+        return tuple(
+            RecordEditionReleases(
+                edition,
+                tuple(
+                    RecordReleaseAlias(name, RecordRelease(release.id, *release.number))
+                    for name, release in aliases
+                    if release.edition == edition
+                ),
+                tuple(RecordRelease(release.id, *release.number) for release in releases if release.edition == edition),
+            )
+            for edition in get_args(Edition)
         )
 
-    async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordVersionOption:
+    async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordReleaseAlias:
         """Assign a custom alias and queue publication if its target changed."""
         if fullmatch(r"[a-z][a-z0-9_-]{0,63}", name) is None or name in {"all_time", "up_to_date"}:
             raise ValidationError(context={"reason": "invalid_record_alias", "alias": name})
@@ -301,7 +309,7 @@ class PostgresRecordRepository:
         if changed is not None:
             for kind in RECORD_KINDS:
                 await _enqueue(session, kind, RecomputeTarget.KIND, "record_version_alias_changed")
-        return RecordVersionOption(name, release.id, release.name)
+        return RecordReleaseAlias(name, RecordRelease(release.id, *release.number))
 
     async def version_alias_id(self, edition: Edition, name: str) -> int | None:
         return await self._session().scalar(

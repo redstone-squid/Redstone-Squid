@@ -58,13 +58,14 @@ from squid.core.records.application.models import (
     RecordCategorySort,
     RecordCategorySummary,
     RecordDrift,
+    RecordEditionReleases,
     RecordHolderChange,
     RecordInspection,
     RecordListFilters,
     RecordListSort,
+    RecordReleaseAlias,
     RecordSeries,
     RecordStatus,
-    RecordVersionOption,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.errors import RecordNotFoundError
@@ -447,11 +448,9 @@ async def list_holder_changes(
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
 )
-async def list_record_versions(
-    records: PublicRecords, caller: CurrentCaller, edition: FromQuery[Edition] = "Java"
-) -> tuple[RecordVersionOption, ...]:
-    """List release aliases and concrete releases available to browse by edition."""
-    return await records.version_options(edition, context=caller.context())
+async def list_record_versions(records: PublicRecords, caller: CurrentCaller) -> tuple[RecordEditionReleases, ...]:
+    """List each edition's release aliases and the releases with published records, newest first."""
+    return await records.releases(context=caller.context())
 
 
 @dataclass
@@ -476,7 +475,7 @@ async def set_record_version_alias(
     administration: RecordAdministration,
     caller: CurrentCaller,
     edition: FromQuery[Edition] = "Java",
-) -> RecordVersionOption:
+) -> RecordReleaseAlias:
     """Assign or move a custom alias for an edition."""
     return await administration.set_version_alias(edition, name, data.version_id, context=caller.context())
 

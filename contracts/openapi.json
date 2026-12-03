@@ -20572,26 +20572,8 @@
           "records"
         ],
         "summary": "ListRecordVersions",
-        "description": "List release aliases and concrete releases available to browse by edition.",
+        "description": "List each edition's release aliases and the releases with published records, newest first.",
         "operationId": "records_versions",
-        "parameters": [
-          {
-            "name": "edition",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "Java",
-                "Bedrock"
-              ],
-              "default": "Java"
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
         "responses": {
           "200": {
             "description": "Request fulfilled, document follows",
@@ -20604,7 +20586,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/RecordVersionOption"
+                    "$ref": "#/components/schemas/RecordEditionReleases"
                   },
                   "type": "array"
                 }
@@ -20737,7 +20719,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecordVersionOption"
+                  "$ref": "#/components/schemas/RecordReleaseAlias"
                 }
               }
             }
@@ -50386,6 +50368,36 @@
         ],
         "title": "RecordDrift"
       },
+      "RecordEditionReleases": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/RecordReleaseAlias"
+            },
+            "type": "array"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/RecordRelease"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aliases",
+          "edition",
+          "releases"
+        ],
+        "title": "RecordEditionReleases"
+      },
       "RecordFact": {
         "type": "string",
         "enum": [
@@ -50838,6 +50850,46 @@
         ],
         "title": "RecordPreview"
       },
+      "RecordRelease": {
+        "properties": {
+          "version_id": {
+            "type": "integer"
+          },
+          "major": {
+            "type": "integer"
+          },
+          "minor": {
+            "type": "integer"
+          },
+          "patch": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "major",
+          "minor",
+          "patch",
+          "version_id"
+        ],
+        "title": "RecordRelease"
+      },
+      "RecordReleaseAlias": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "release": {
+            "$ref": "#/components/schemas/RecordRelease"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "release"
+        ],
+        "title": "RecordReleaseAlias"
+      },
       "RecordResolution": {
         "properties": {
           "holder_ids": {
@@ -51161,26 +51213,6 @@
         ],
         "title": "RecordStatus",
         "description": "Whether a current result is settled; `UNRESOLVED` results have gaps."
-      },
-      "RecordVersionOption": {
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "version_id": {
-            "type": "integer"
-          },
-          "release": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "release",
-          "version_id"
-        ],
-        "title": "RecordVersionOption"
       },
       "RecordVersionShortcut": {
         "type": "string",

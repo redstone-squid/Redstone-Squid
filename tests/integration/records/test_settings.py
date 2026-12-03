@@ -17,7 +17,14 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
 from squid.core.records.application.doors.range_publication import RangePublicationService
-from squid.core.records.application.models import CandidateBuild, ComputationBatch, RecordListFilters
+from squid.core.records.application.models import (
+    CandidateBuild,
+    ComputationBatch,
+    RecordEditionReleases,
+    RecordListFilters,
+    RecordRelease,
+    RecordReleaseAlias,
+)
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordVersionAlias
@@ -220,6 +227,19 @@ async def test_moving_a_server_alias_preserves_the_original_release_record(
     original = await smallest("example-server")
     assert original == await smallest(str(older_id)) == await smallest("another-server")
     assert original[1] == older_id
+    # The catalogue offers aliases with up_to_date first, then releases newest first.
+    async with factory() as uow:
+        java, _ = await uow.records.list_releases()
+    older_release, newer_release = RecordRelease(older_id, 42, 0, 0), RecordRelease(newer_id, 42, 1, 0)
+    assert java == RecordEditionReleases(
+        "Java",
+        (
+            RecordReleaseAlias("up_to_date", newer_release),
+            RecordReleaseAlias("another-server", older_release),
+            RecordReleaseAlias("example-server", older_release),
+        ),
+        (newer_release, older_release),
+    )
     current = await smallest("up_to_date")
     assert current[1] == newer_id
     assert current[2] != original[2]

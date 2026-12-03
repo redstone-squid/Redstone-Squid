@@ -17,7 +17,7 @@ from squid.core.records.application.models import (
     RecordGap,
     RecordInspection,
     RecordNameDiagnostic,
-    RecordVersionOption,
+    RecordReleaseAlias,
 )
 from squid.core.records.application.ports import (
     RecordUnitOfWork,
@@ -62,7 +62,7 @@ class RecordAdministrationService:
     @application_operation
     async def set_version_alias(
         self, edition: Edition, name: str, version_id: int, *, context: ActingContext
-    ) -> RecordVersionOption:
+    ) -> RecordReleaseAlias:
         await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
         async with self._uow_factory() as uow:
             alias = await uow.records.set_version_alias(edition, name, version_id)
