@@ -13,6 +13,8 @@
    * `run` marks the card's place in a run of cards that belong together in a `Layout` grid,
    * such as one record's holders. The run's cards share one outline that spans the grid gap and
    * stays open where the run wraps to the next row; `first` and `last` close its ends.
+   * `runLabel` names the run in a tag on the first card's edge of the outline. The tag rises
+   * into the gap above, so give the grid a row gap of at least `gap-y-6`.
    */
   type Props = {
     as?: "article" | "li" | "div";
@@ -25,6 +27,7 @@
     media?: Snippet;
     footer?: Snippet;
     run?: "first" | "middle" | "last";
+    runLabel?: string;
     class?: string;
     children?: Snippet;
   };
@@ -39,6 +42,7 @@
     media,
     footer,
     run,
+    runLabel,
     class: className,
     children,
   }: Props = $props();
@@ -56,6 +60,13 @@
 {:else}
   <svelte:element this={as} data-card-run={run} class="relative min-w-0">
     {@render card("div", "h-full")}
+    {#if run === "first" && runLabel !== undefined}
+      <span
+        data-card-run-label
+        class="pointer-events-none absolute z-sticky rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs leading-none text-fg-muted"
+        >{runLabel}</span
+      >
+    {/if}
   </svelte:element>
 {/if}
 
@@ -98,7 +109,8 @@
   /*
    * A run's outline sits just outside its cards, so they keep the size of the cards beside
    * them, and reaches halfway across the grid gap to join its neighbours'. Its corners follow
-   * the cards' at that distance.
+   * the cards' at that distance. It is filled, so the ring and the gaps read as one tray behind
+   * the cards.
    */
   [data-card-run]::before {
     --run-offset: var(--spacing);
@@ -108,6 +120,7 @@
     inset-block: calc(var(--run-offset) * -1);
     inset-inline: calc(var(--spacing) * -2);
     border-block: 1px solid var(--color-line-strong);
+    background: var(--color-surface-muted);
     pointer-events: none;
   }
   [data-card-run="first"]::before {
@@ -121,6 +134,13 @@
     border-inline-end: 1px solid var(--color-line-strong);
     border-start-end-radius: var(--run-radius);
     border-end-end-radius: var(--run-radius);
+  }
+
+  /* The label sits on the outline's top edge, clear of the rounded corner. */
+  [data-card-run-label] {
+    inset-block-start: calc(var(--spacing) * -1);
+    inset-inline-start: calc(var(--radius-md) + var(--spacing) * 2);
+    translate: 0 -50%;
   }
 
   /* The title link stretches over the card; other controls stay clickable on top. */

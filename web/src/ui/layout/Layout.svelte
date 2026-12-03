@@ -26,6 +26,15 @@
         lg: "gap-6",
         xl: "gap-8",
       },
+      rowGap: {
+        none: "",
+        "2xs": "gap-y-1",
+        xs: "gap-y-2",
+        sm: "gap-y-3",
+        md: "gap-y-4",
+        lg: "gap-y-6",
+        xl: "gap-y-8",
+      },
       align: {
         none: "",
         start: "items-start",
@@ -43,6 +52,8 @@
   type Pattern = NonNullable<Variants["pattern"]>;
   type Options = {
     gap?: NonNullable<Variants["gap"]>;
+    /** Replaces `gap` between rows only. */
+    rowGap?: Exclude<NonNullable<Variants["rowGap"]>, "none">;
     min?: Exclude<NonNullable<Variants["min"]>, "none">;
     align?: Exclude<NonNullable<Variants["align"]>, "none">;
     justify?: Exclude<NonNullable<Variants["justify"]>, "none">;
@@ -79,6 +90,7 @@
     as = "div",
     pattern = "stack",
     gap,
+    rowGap,
     min,
     align,
     justify,
@@ -96,6 +108,7 @@
     layoutStyles({
       pattern,
       gap: gap ?? defaults.gap ?? "none",
+      rowGap: rowGap ?? "none",
       min: pattern === "grid" ? (min ?? defaults.min) : "none",
       align: align ?? defaults.align ?? "none",
       justify: justify ?? defaults.justify ?? "none",
