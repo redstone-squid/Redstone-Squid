@@ -97,7 +97,8 @@ class StrictSchema(BaseModel):
 class ChoiceOptionResponse(StrictSchema):
     """One stable selectable value and its localized display label."""
 
-    value: StableIdentifier
+    # Tag options use stable keys, but version options are names such as "Java 1.21.4".
+    value: Annotated[str, Field(min_length=1, max_length=120)]
     label: str
     value_type: OptionValueType | None
     """The value a showcase tag option takes with it; null when it takes none."""

@@ -40579,7 +40579,9 @@
       "ChoiceOptionResponse": {
         "properties": {
           "value": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
           },
           "label": {
             "type": "string"

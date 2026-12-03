@@ -13,6 +13,7 @@ from whenever import Instant
 
 from squid.api.security import ANONYMOUS, Caller, current_caller
 from squid.api.v1.schemas.submissions import (
+    ChoiceOptionResponse,
     DraftChangeRequest,
     DraftCreateRequest,
     FormManifestResponse,
@@ -650,3 +651,9 @@ def test_finalization_response_does_not_expose_worker_or_target_internals() -> N
 async def test_submission_caller_rejects_incomplete_or_inconsistent_origin(caller: Caller) -> None:
     with pytest.raises(AuthenticationError):
         await authenticated_submission_caller(make_request({"type": "http", "user": caller}))
+
+
+def test_choice_option_response_accepts_version_names() -> None:
+    response = ChoiceOptionResponse.from_domain(ChoiceOption("Java 26.3.0", "Java 26.3.0"))
+
+    assert response.value == "Java 26.3.0"
