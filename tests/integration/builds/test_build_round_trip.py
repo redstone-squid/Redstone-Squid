@@ -539,13 +539,10 @@ async def test_creator_stats_rank_collaborators_by_shared_builds(
     assert by_name.collaborators == expected
 
 
-async def test_credit_ownership_names_the_sole_owner_once_every_credit_is_claimed(
+async def test_credit_ownership_moves_unlinked_credits_to_the_owner_once_claimed(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """A name with an unowned credit has no owner to redirect to until a claim covers it.
-
-    A claim covers only credits the claimant does not already own.
-    """
+    """A claim covers only the credits under a name that the claimant does not already own."""
     account_id = await _seed_catalogue(migrated_session_factory)
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
     async with migrated_session_factory.begin() as session:
@@ -570,7 +567,6 @@ async def test_credit_ownership_names_the_sole_owner_once_every_credit_is_claime
         alias = await uow.accounts.get_alias_by_name("Solo")
         assert alias is not None
         ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=creator_id)
-        assert ownership.account_id is None
         assert [(owner.account_id, owner.build_count) for owner in ownership.owners] == [(public_id, 1)]
         assert [credit.credit_id for credit in ownership.unlinked] == [credit_id]
         assert ownership.pending_credit_ids == frozenset()
@@ -592,7 +588,6 @@ async def test_credit_ownership_names_the_sole_owner_once_every_credit_is_claime
     )
     async with factory() as uow:
         claimed = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
-    assert claimed.account_id == public_id
     assert [(owner.account_id, owner.name, owner.build_count) for owner in claimed.owners] == [(public_id, "Solo", 2)]
     assert claimed.unlinked == ()
     with pytest.raises(ValidationError):

@@ -906,7 +906,6 @@ export type CreditedNameSummary = {
     id: number;
     name: string;
     stats: CreatorStats;
-    account_id: string | null;
     owners: Array<CreditedNameOwnerDetail>;
     unlinked_credits: Array<UnlinkedCreditDetail>;
     viewer: CreditedNameViewer | null;

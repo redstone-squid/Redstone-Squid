@@ -219,8 +219,6 @@ class CreditedNameOwner:
 class CreditedNameOwnership:
     """Who the published credits under one creator name belong to."""
 
-    account_id: UUID | None
-    """The public account owning every credit, or None when any credit has no visible owner."""
     owners: tuple[CreditedNameOwner, ...]
     """Visible owners, most builds first. Hidden profiles are left out."""
     unlinked: tuple[UnlinkedCredit, ...]

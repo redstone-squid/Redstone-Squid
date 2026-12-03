@@ -41503,17 +41503,6 @@
           "stats": {
             "$ref": "#/components/schemas/CreatorStats"
           },
-          "account_id": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "owners": {
             "items": {
               "$ref": "#/components/schemas/CreditedNameOwnerDetail"
@@ -41539,7 +41528,6 @@
         },
         "type": "object",
         "required": [
-          "account_id",
           "id",
           "name",
           "owners",

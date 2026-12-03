@@ -566,11 +566,9 @@ class AccountRepository:
             .where(BuildCredit.alias_id == alias_id, Build.submission_status == BuildStatus.APPROVED)
             .order_by(BuildCredit.build_id.desc(), BuildCredit.position)
         )
-        visible_owners: set[uuid.UUID | None] = set()
         builds_by_owner: dict[uuid.UUID, set[int]] = {}
         unlinked: list[UnlinkedCredit] = []
         for credit_id, build_id, role, owner, public_id in rows:
-            visible_owners.add(public_id)
             if public_id is not None:
                 builds_by_owner.setdefault(public_id, set()).add(build_id)
             if owner is None:
@@ -592,9 +590,7 @@ class AccountRepository:
                 )
             )
             pending = frozenset(uuid.UUID(key) for selected in claims for key in selected)
-        # One owner shared by every credit; a None among them means some credit has no visible owner.
-        account = next(iter(visible_owners)) if len(visible_owners) == 1 else None
-        return CreditedNameOwnership(account, tuple(named), tuple(unlinked), pending)
+        return CreditedNameOwnership(tuple(named), tuple(unlinked), pending)
 
     async def account_id_for_public_id(self, public_id: uuid.UUID) -> int | None:
         """Return the account a public ID names, following merge redirects."""

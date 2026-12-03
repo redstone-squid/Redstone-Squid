@@ -102,8 +102,6 @@ class CreditedNameSummary:
     id: int
     name: str
     stats: CreatorStats
-    account_id: UUID | None
-    """The visible account owning every credit under the name; its profile replaces this page."""
     owners: tuple[CreditedNameOwnerDetail, ...]
     """Visible creators owning some credits under the name, most builds first."""
     unlinked_credits: tuple[UnlinkedCreditDetail, ...]
@@ -141,7 +139,6 @@ async def creator_name_summary(
         alias.id,
         alias.name,
         stats,
-        ownership.account_id,
         tuple(
             CreditedNameOwnerDetail(owner.account_id, owner.name, owner.avatar_url, owner.build_count)
             for owner in ownership.owners

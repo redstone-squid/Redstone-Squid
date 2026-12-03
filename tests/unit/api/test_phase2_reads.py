@@ -133,7 +133,6 @@ class CreditedNameAccountsFake(AccountFake):
     async def credit_ownership(self, alias_id: int, *, context: ActingContext) -> CreditedNameOwnership:
         """Build 5 is public; build 6 has since been withdrawn from the catalogue."""
         return CreditedNameOwnership(
-            None,
             (CreditedNameOwner(CREATOR_PUBLIC_ID, "Builder", None, 2),),
             (
                 UnlinkedCredit(VISIBLE_CREDIT, 5, CreditRole.CREATOR),
@@ -482,7 +481,6 @@ def test_credited_name_offers_only_public_unlinked_credits(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["account_id"] is None
     assert body["owners"] == [
         {"account_id": str(CREATOR_PUBLIC_ID), "name": "Builder", "avatar_url": None, "build_count": 2}
     ]

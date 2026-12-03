@@ -679,7 +679,6 @@ async function routeRequest(request: Request): Promise<Response> {
         id: 9,
         name: "Space Builder",
         stats: { ...stats, collaborators: [] },
-        account_id: profileId,
         owners: [
           { account_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
         ],
@@ -692,7 +691,6 @@ async function routeRequest(request: Request): Promise<Response> {
         id: 11,
         name: "Copper",
         stats: { ...stats, build_count: 2 },
-        account_id: null,
         owners: [
           { account_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
         ],
@@ -710,7 +708,6 @@ async function routeRequest(request: Request): Promise<Response> {
         id: 13,
         name,
         stats,
-        account_id: null,
         owners: [],
         unlinked_credits: [
           {
@@ -726,7 +723,6 @@ async function routeRequest(request: Request): Promise<Response> {
         id: 7,
         name: "CircuitSage",
         stats,
-        account_id: null,
         owners: [],
         unlinked_credits: [
           {

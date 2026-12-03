@@ -353,7 +353,7 @@ class FakeAccountRepository:
             and claim.status is ClaimStatus.PENDING
             for key in claim.selected_credits
         )
-        return CreditedNameOwnership(None, (), (), pending)
+        return CreditedNameOwnership((), (), pending)
 
     async def get_alias_by_name(self, name: str) -> CreatorAlias | None:
         return next(
