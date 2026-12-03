@@ -123,6 +123,29 @@ describe("ChoiceGroup", () => {
     await user.click(screen.getByRole("checkbox", { name: "Flush" }));
     expect(onchange).toHaveBeenLastCalledWith(["seamless"]);
   });
+
+  it("narrows a long list by label while hidden picks still submit", async () => {
+    const user = userEvent.setup();
+    const many = ["Alice", "Bob", "Carol", "Dan", "Erin", "Frank", "Grace", "Heidi", "Ivan"];
+    render(ChoiceGroup, {
+      type: "checkbox",
+      label: "Creator",
+      name: "creator",
+      options: many.map((name) => ({ value: name, label: name })),
+      value: ["Alice"],
+      search: { label: "Search creators", empty: "Nothing matches" },
+    });
+    await user.type(screen.getByRole("searchbox", { name: "Search creators" }), "ra");
+    expect(screen.getAllByRole("checkbox").map((box) => box.getAttribute("value"))).toEqual([
+      "Frank",
+      "Grace",
+    ]);
+    const form = document.body.appendChild(document.createElement("form"));
+    form.append(screen.getByRole("group", { name: "Creator" }));
+    expect(new FormData(form).getAll("creator")).toEqual(["Alice"]);
+    await user.type(screen.getByRole("searchbox", { name: "Search creators" }), "zz");
+    expect(screen.getByText("Nothing matches")).toBeVisible();
+  });
 });
 
 describe("RangeField", () => {
