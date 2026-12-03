@@ -210,9 +210,7 @@ describe("records page", () => {
       ),
     );
     for (const creator of holder.creators) {
-      expect(within(cell).getAllByRole("link", { name: creator.name, exact: true })).toHaveLength(
-        HOLDER_LIMIT,
-      );
+      expect(within(cell).getAllByRole("link", { name: creator.name })).toHaveLength(HOLDER_LIMIT);
     }
     expect(within(cell).getByText(m.recordMoreHolders({ count: 2 }))).toBeVisible();
   });
@@ -485,7 +483,7 @@ describe("records page", () => {
         .filter((href) => href?.startsWith("/builds/")),
     ).toEqual([`/builds/${String(mention.build_id)}`]);
     for (const creator of holder.creators) {
-      expect(within(two).getAllByRole("link", { name: creator.name, exact: true })).toHaveLength(2);
+      expect(within(two).getAllByRole("link", { name: creator.name })).toHaveLength(2);
     }
     expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
   });
