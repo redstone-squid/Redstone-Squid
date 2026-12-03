@@ -52238,6 +52238,16 @@
                 "type": "null"
               }
             ]
+          },
+          "frontier": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -13,7 +13,7 @@ from squid.core.records.application.computation.progress import record_rebuild_c
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import evaluate_door_record
-from squid.core.records.application.measurements import fixed_metric_snapshot
+from squid.core.records.application.measurements import configuration_metric_snapshot, fixed_metric_snapshot
 from squid.core.records.application.models import CandidateBuild, CategoryCandidates
 from squid.core.records.domain.comparison import ranked_timings
 from squid.core.records.domain.credit import BuildCredit
@@ -116,6 +116,8 @@ class _Entrants:
     methods: tuple[str, ...]
     complete: bool
     frontier_complete: bool
+    opening: tuple[int, int, int] | None
+    has_family: bool
 
     @classmethod
     def from_category(
@@ -139,7 +141,14 @@ class _Entrants:
             for c in candidates
             if c.fixed_volume is not None and ranked_timings(c, methods) is not None
         )
-        return cls(candidates, methods, complete, frontier_complete)
+        return cls(
+            candidates,
+            methods,
+            complete,
+            frontier_complete,
+            query.opening if query is not None else None,
+            any(sources[c.build_id].parameterization is not None for c in category.candidates),
+        )
 
     def accumulate(self, criterion: RecordCriterion, releases: set[int], coverage: dict[str, _Coverage]) -> None:
         dated: dict[datetime, list[Candidate]] = defaultdict(list)
@@ -178,15 +187,23 @@ class _Entrants:
         points = credit.frontier(frontier) if frontier is not None else None
         builds = points.as_record() if points is not None else credit.record(resolution)
         holders = set(resolution.holder_ids)
-        metrics: dict[int, list[dict[str, object]]] = defaultdict(list)
+        winners: dict[int, list[Candidate]] = defaultdict(list)
         for candidate in candidates:
             if candidate.entrant_id in holders:
-                measurements = metrics[candidate.build_id]
-                measurement = fixed_metric_snapshot(criterion, candidate)
-                if measurement not in measurements:
-                    measurements.append(measurement)
+                winners[candidate.build_id].append(candidate)
+        measurements = [
+            {
+                "build_id": build,
+                "measurements": [
+                    configuration_metric_snapshot(criterion, self.opening, winners[build])
+                    if self.opening is not None and (self.has_family or points is not None)
+                    else fixed_metric_snapshot(criterion, winners[build][0])
+                ],
+            }
+            for build in builds.holder_ids
+        ]
         result: dict[str, object] = {
-            "holders": [{"build_id": build, "measurements": metrics[build]} for build in builds.holder_ids],
+            "holders": measurements,
             "ties": list(builds.tied_ids),
             "gaps": sorted((gap.build_id, gap.field.value) for gap in builds.gaps),
             "history_complete": self.frontier_complete if points is not None else self.complete,

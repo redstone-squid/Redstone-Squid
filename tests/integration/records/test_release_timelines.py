@@ -71,13 +71,22 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert await lookup(version_id=first) == live.outcome
 
         list_page = partial(list_release_standings, session, version_id=first, kind=BuildKind.DOOR, page_size=1)
-        additional = replace(live, criterion=RecordCriterion.FASTEST)
+        additional = replace(
+            live,
+            criterion=RecordCriterion.FRONTIER,
+            outcome={
+                "holders": [{"build_id": 11}],
+                "points": [{"volume": 30, "timings": [2], "holders": [11], "ties": []}],
+            },
+        )
         await publish([original, successor, live, additional])
         first_page = await list_page(selector=FIRST_PAGE, criterion=None)
         assert first_page.total == 2
         assert first_page.next is not None
         second_page = await list_page(selector=PageSelector(cursor=first_page.next.cursor), criterion=None)
         assert first_page.items[0].title_id != second_page.items[0].title_id
+        (frontier,) = (standing.frontier for standing in (*first_page.items, *second_page.items) if standing.frontier)
+        assert frontier.points[0].holder_ids == (11,)
         smallest = await list_page(selector=FIRST_PAGE, criterion=RecordCriterion.SMALLEST)
         assert smallest.total == 1
         flipped = await list_page(selector=FIRST_PAGE, criterion=None, opening=DoorOpeningFilter.parse("3x2"))

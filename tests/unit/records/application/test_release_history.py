@@ -6,6 +6,7 @@ from squid.core.builds.domain.expansion import ExpansionParameter
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.release_history import ReleasePeriod, compute_release_periods
 from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
 from tests.unit.records.application.test_live import branch, family, fixed
@@ -95,6 +96,11 @@ def test_family_frontier_current_matches_live_configuration_standings() -> None:
         if not period.current:
             continue
         record = records[period.criterion]
+        candidates = {c.build_id: c for c in record.category.candidates}
+        assert period.outcome["holders"] == [
+            {"build_id": build, "measurements": [metric_snapshot(record, candidates[build])]}
+            for build in record.resolution.holder_ids
+        ]
         assert period.outcome["gaps"] == sorted((gap.build_id, gap.field.value) for gap in record.resolution.gaps)
         assert period.outcome["ties"] == list(record.resolution.tied_ids)
         assert period.outcome["history_complete"] is record.history_complete

@@ -1,5 +1,6 @@
 ---
 import HolderTimeline from "@/features/catalogue/HolderTimeline.svelte";
+import RecordFrontierChart from "@/features/catalogue/RecordFrontierChart.svelte";
 import { readOpening } from "@/features/catalogue/door-opening";
 import RecordHolder from "@/features/catalogue/RecordHolder.svelte";
 import {
@@ -219,6 +220,7 @@ const pageHref = (next: string | null | undefined) => {
             </Text>
           ))}
           <RecordHolder holders={(detail.holders ?? []).map(holderBuild)} />
+          {detail.frontier && <RecordFrontierChart record={detail} client:visible />}
           {detail.history && detail.history.length > 0 && (
             <Section title={m.recordHistory()}>
               <HolderTimeline

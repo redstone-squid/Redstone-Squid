@@ -1,5 +1,6 @@
 """Measurements shown for a record holder or a prospective competitor."""
 
+from collections.abc import Sequence
 from itertools import zip_longest
 from typing import cast
 
@@ -23,26 +24,34 @@ def metric_snapshot(
             if c.build_id == candidate.build_id
             and (c.id in winners or (include_competitor and candidate.build_id not in computed.resolution.holder_ids))
         )
-        metrics = tuple(fixed_metric_snapshot(computed.criterion, c.as_candidate()) for c in configurations)
-        snapshot: dict[str, object] = {
-            "opening": list(computed.door_evidence.evaluation.opening),
-            "configuration_ids": [c.id for c in configurations],
-        }
-        # A measurement is known only when every possible winning configuration agrees.
-        for key in ("volume", "completion_at"):
-            values = [metric[key] for metric in metrics if key in metric]
-            if values:
-                snapshot[key] = values[0] if all(value == values[0] for value in values) else None
-        timings = [metric["timing"] for metric in metrics]
-        if timings:
-            snapshot["timing"] = None
-            if all(isinstance(timing, list) for timing in timings):
-                vectors = cast(list[list[int | None]], timings)
-                snapshot["timing"] = [
-                    first if all(value == first for value in rest) else None for first, *rest in zip_longest(*vectors)
-                ]
-        return snapshot
+        return configuration_metric_snapshot(
+            computed.criterion, evaluation.opening, tuple(c.as_candidate() for c in configurations)
+        )
     return fixed_metric_snapshot(computed.criterion, candidate)
+
+
+def configuration_metric_snapshot(
+    criterion: RecordCriterion, opening: tuple[int, int, int], configurations: Sequence[Candidate]
+) -> dict[str, object]:
+    """Keep the measurements that a build's winning configurations agree on at this opening."""
+    metrics = tuple(fixed_metric_snapshot(criterion, candidate) for candidate in configurations)
+    snapshot: dict[str, object] = {
+        "opening": list(opening),
+        "configuration_ids": [candidate.entrant_id for candidate in configurations],
+    }
+    for key in ("volume", "completion_at"):
+        values = [metric[key] for metric in metrics if key in metric]
+        if values:
+            snapshot[key] = values[0] if all(value == values[0] for value in values) else None
+    timings = [metric["timing"] for metric in metrics]
+    if timings:
+        snapshot["timing"] = None
+        if all(isinstance(timing, list) for timing in timings):
+            vectors = cast(list[list[int | None]], timings)
+            snapshot["timing"] = [
+                first if all(value == first for value in rest) else None for first, *rest in zip_longest(*vectors)
+            ]
+    return snapshot
 
 
 def fixed_metric_snapshot(criterion: RecordCriterion, candidate: Candidate) -> dict[str, object]:

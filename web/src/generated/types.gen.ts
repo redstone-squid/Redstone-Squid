@@ -3851,6 +3851,7 @@ export type ReleaseStanding = {
     retired_at?: string | null;
     previous_publication_at?: string | null;
     release?: RecordRelease | null;
+    frontier?: FrontierResolution | null;
 };
 
 /**

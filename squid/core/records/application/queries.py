@@ -119,6 +119,15 @@ class PublicRecordQueryService:
             replace(
                 standing,
                 holders=tuple(mentions[id_] for id_ in standing.holder_build_ids if id_ in mentions),
+                frontier=replace(
+                    standing.frontier,
+                    points=tuple(
+                        replace(point, holder_ids=tuple(id_ for id_ in point.holder_ids if id_ in mentions))
+                        for point in standing.frontier.points
+                    ),
+                )
+                if standing.frontier is not None
+                else None,
                 history=tuple(
                     replace(
                         period,

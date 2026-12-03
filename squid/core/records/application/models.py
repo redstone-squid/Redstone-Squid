@@ -401,6 +401,7 @@ class ReleaseStanding:
     retired_at: datetime | None = None
     previous_publication_at: datetime | None = None
     release: RecordRelease | None = None
+    frontier: FrontierResolution | None = None
 
     @property
     def holder_build_ids(self) -> tuple[int, ...]:

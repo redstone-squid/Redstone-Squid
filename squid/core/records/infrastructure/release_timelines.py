@@ -9,6 +9,7 @@ from datetime import datetime
 from itertools import batched
 from typing import cast as type_cast
 
+from pydantic import TypeAdapter
 from sqlalchemy import DateTime, Integer, Select, cast, delete, exists, func, insert, literal, or_, select
 from sqlalchemy.dialects.postgresql import MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,11 +24,13 @@ from squid.core.records.application.computation.release_history import ReleasePe
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.models import RecordHolderPeriod, RecordRelease, ReleaseStanding
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.catalogue_order import (
     category_opening_flippable,
     category_order_key,
     door_opening,
 )
+from squid.core.records.infrastructure.frontier import FRONTIER
 from squid.core.records.models import ComputationRun, Record, RecordDefinition, RecordLedgerEntry
 from squid.core.records.timeline_models import (
     TimelineCurrent,
@@ -39,6 +42,8 @@ from squid.core.records.timeline_models import (
 )
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
+
+_FRONTIER_POINTS = TypeAdapter(tuple[FrontierPoint, ...])
 
 
 async def replace_release_timelines(
@@ -452,6 +457,25 @@ def _standing(title: TimelineTitle, outcome: dict[str, object], version_id: int)
         if snapshots
         else {}
     )
+    points = outcome.get("points")
+    legacy_frontier = outcome.get("published_frontier")
+    frontier = None
+    if isinstance(points, list):
+        frontier = FrontierResolution(
+            _FRONTIER_POINTS.validate_python(
+                [
+                    {
+                        "volume": point["volume"],
+                        "timings": point["timings"],
+                        "holder_ids": point["holders"],
+                        "tied_ids": point["ties"],
+                    }
+                    for point in points
+                ]
+            )
+        )
+    elif legacy_frontier:
+        frontier = FRONTIER.validate_python(legacy_frontier).standings
     return ReleaseStanding(
         title.id,
         version_id,
@@ -461,6 +485,7 @@ def _standing(title: TimelineTitle, outcome: dict[str, object], version_id: int)
         RecordCriterion(title.base_title),
         outcome,
         metrics=metrics,
+        frontier=frontier,
     )
 
 
