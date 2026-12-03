@@ -7,10 +7,11 @@ from types import MappingProxyType
 from typing import Any
 
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlDisplay, FormTrigger, Tone
+from squid_ui.authoring.semantic import ControlOverflow, FormTrigger, Tone
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import action_controls, choice, heading, stack, status
+from squid_ui.factories import actions as build_actions
+from squid_ui.factories import choice, heading, stack, status
 from squid_ui.interactions.forms import Form, FormLike, FormSpec
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
 from squid_ui_widgets._option_window import OptionWindow
@@ -268,14 +269,14 @@ class CollectionEditor:
         add_node = (
             add
             if isinstance(add, FormTrigger)
-            else action_controls(add, key=f"{self.key}.add-action", display=ControlDisplay.INDIVIDUAL)
+            else build_actions(add, key=f"{self.key}.add-action", overflow=ControlOverflow.WRAP)
         )
         edit_node = (
             edit
             if isinstance(edit, FormTrigger)
-            else action_controls(edit, key=f"{self.key}.edit-action", display=ControlDisplay.INDIVIDUAL)
+            else build_actions(edit, key=f"{self.key}.edit-action", overflow=ControlOverflow.WRAP)
         )
-        entry_actions = action_controls(
+        entry_actions = build_actions(
             controls.action(
                 controls.chrome.remove,
                 _Action.REMOVE.value,
@@ -296,7 +297,7 @@ class CollectionEditor:
                 available=(self.reorder and selected_index is not None and selected_index < len(state.entries) - 1),
             ),
             key=f"{self.key}.entry-actions",
-            display=ControlDisplay.INDIVIDUAL,
+            overflow=ControlOverflow.WRAP,
         )
         return stack(
             heading(self.title),

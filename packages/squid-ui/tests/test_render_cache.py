@@ -40,7 +40,7 @@ class Root(ui.Component):
 
     @override
     def render(self) -> ui.LayoutNode:
-        return ui.block(*(child.keyed(str(index)) for index, child in enumerate(self.children)))
+        return ui.section(*(child.keyed(str(index)) for index, child in enumerate(self.children)))
 
 
 def commit(runtime: ComponentRuntime, *, incremental: bool = True) -> None:

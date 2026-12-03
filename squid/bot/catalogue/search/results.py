@@ -160,13 +160,14 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
             detail,
             *(
                 (
-                    sl.action_controls(
+                    sl.actions(
                         sl.action(
                             tr(t"bot-submission-search-view-view-build = Expand"),
                             self._open_build,
                             key="open-build",
                         ),
                         key="build-actions",
+                        overflow="menu",
                     ),
                 )
                 if build_id is not None
@@ -268,13 +269,14 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         if self._show_records and self._holder_id is None:
             return (
                 self._records,
-                sl.action_controls(
+                sl.actions(
                     sl.action(
                         tr(t"search-grouped-build-details = Build details"),
                         self._back_to_build,
                         key="search-build-details",
                     ),
                     key="search-build-detail-actions",
+                    overflow="menu",
                 ),
             )
         if self._holder_id is not None:
@@ -284,25 +286,27 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         if self._holder_id is not None:
             return (
                 node,
-                sl.action_controls(
+                sl.actions(
                     sl.action(
                         self._records_label,
                         self._back_to_records,
                         key="search-back-records",
                     ),
                     key="search-holder-actions",
+                    overflow="menu",
                 ),
             )
         if self.hit.records:
             return (
                 node,
-                sl.action_controls(
+                sl.actions(
                     sl.action(
                         self._records_label,
                         self._back_to_records,
                         key="search-show-records",
                     ),
                     key="search-record-actions",
+                    overflow="menu",
                 ),
             )
         return (node,)
@@ -314,9 +318,10 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         if isinstance(state, sl.resources.Failed):
             return sl.stack(
                 sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),
-                sl.action_controls(
+                sl.actions(
                     sl.action(tr(t"bot-submission-search-view-retry = Retry"), self._retry, key="search-build-retry"),
                     key="search-build-retry-actions",
+                    overflow="menu",
                 ),
             )
         return sl.note(tr(t"search-grouped-loading-build = Loading build…"))

@@ -121,7 +121,7 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
                 bool(card_fields) and sl.fields(*card_fields),
                 title=sl.heading(self._title),
             ),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     self._accept_label,
                     self._accept,
@@ -131,6 +131,7 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
                 sl.action(tr(t"consent-cancel = Cancel"), self._cancel, key="cancel"),
                 sl.action(tr(t"consent-privacy-notice = Privacy notice"), self._privacy, key="privacy"),
                 key="consent-actions",
+                overflow="menu",
             ),
         )
 

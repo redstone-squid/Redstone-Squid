@@ -118,7 +118,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                     tone=sl.Tone.WARNING,
                 )
             )
-            nodes.append(sl.action_controls(*controls, key="category-actions"))
+            nodes.append(sl.actions(*controls, key="category-actions", overflow="menu"))
         return (sd.v2.panel(*nodes),)
 
     async def _choose(self, event: sd.SelectionEvent) -> None:

@@ -48,10 +48,11 @@ def test_message_compiles_text_actions_dates_and_accessible_fallback() -> None:
             sl.heading("Build **review**"),
             sl.paragraph("See [docs](https://example.invalid/docs) & stay safe"),
             sl.timestamp(instant),
-            sl.action_controls(
+            sl.actions(
                 sl.action("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
                 sl.link("Source", "https://example.invalid/source", key="source"),
                 key="actions",
+                overflow="menu",
             ),
         ),
         target=MESSAGE,
@@ -309,7 +310,7 @@ def test_custom_roles_preserve_builtin_target_behavior(base: sl.Tone) -> None:
         return sl.group(
             sl.aside("Aside", tone=tone),
             sl.status("Status", tone=tone),
-            sl.action_controls(sl.action("Go", _pressed, key="go", tone=tone), key="actions"),
+            sl.actions(sl.action("Go", _pressed, key="go", tone=tone), key="actions", overflow="menu"),
         )
 
     builtin = sl.planning.plan(document(base), target=MESSAGE)
@@ -326,14 +327,14 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
     request = PlanRequest(target=MESSAGE)
     first = plan_request(
         sl.Document[SlackMessageTarget](
-            (sl.action_controls(sl.action("Run", _pressed, key="run"), key="actions"),), assets=(asset,)
+            (sl.actions(sl.action("Run", _pressed, key="run"), key="actions", overflow="menu"),), assets=(asset,)
         ),
         request,
         cache=cache,
     )
     second = plan_request(
         sl.Document[SlackMessageTarget](
-            (sl.action_controls(sl.action("Run", replacement, key="run"), key="actions"),), assets=(asset,)
+            (sl.actions(sl.action("Run", replacement, key="run"), key="actions", overflow="menu"),), assets=(asset,)
         ),
         request,
         cache=cache,
@@ -362,8 +363,8 @@ def test_shared_slack_preserves_authored_budget_diagnostics_and_strict_failure()
 
 def test_shared_slack_only_retains_actions_on_the_selected_page() -> None:
     document = sl.paginated(
-        sl.action_controls(sl.action("AAAA", _pressed, key="first"), key="first-actions"),
-        sl.action_controls(sl.action("BBBB", _pressed, key="second"), key="second-actions"),
+        sl.actions(sl.action("AAAA", _pressed, key="first"), key="first-actions", overflow="menu"),
+        sl.actions(sl.action("BBBB", _pressed, key="second"), key="second-actions", overflow="menu"),
         key="manual",
         title="Actions",
     )

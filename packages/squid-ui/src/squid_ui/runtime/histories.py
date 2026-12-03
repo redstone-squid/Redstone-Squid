@@ -57,11 +57,11 @@ from squid_reactivity.transactions import (
     enlist,
     fresh_transaction,
 )
-from squid_ui.authoring.semantic import ControlGroup
+from squid_ui.authoring.semantic import ActionRow
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike, source_text
 from squid_ui.errors import SquidUiError
-from squid_ui.factories import action, control_group
+from squid_ui.factories import action, action_row
 from squid_ui.interactions import ActionEvent
 
 logger = logging.getLogger(__name__)
@@ -1155,7 +1155,7 @@ def history(*, limit: int = 20, compensation_outbox: CompensationOutbox | None =
     return HistoryField(limit, compensation_outbox)
 
 
-def history_actions(stack: History, *, key: str = "history", chrome: Chrome = DEFAULT_CHROME) -> ControlGroup:
+def history_actions(stack: History, *, key: str = "history", chrome: Chrome = DEFAULT_CHROME) -> ActionRow:
     """Build ordinary controls for the history's current LIFO entries."""
 
     async def undo(event: ActionEvent) -> None:
@@ -1164,7 +1164,7 @@ def history_actions(stack: History, *, key: str = "history", chrome: Chrome = DE
     async def redo(event: ActionEvent) -> None:
         await stack.redo()
 
-    return control_group(
+    return action_row(
         action(chrome.undo, undo, key=f"{key}.undo", available=stack.can_undo),
         action(chrome.redo, redo, key=f"{key}.redo", available=stack.can_redo),
         key=key,

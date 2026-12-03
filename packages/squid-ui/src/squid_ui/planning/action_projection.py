@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 from squid_ui import scene
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.presentations import Alternatives, FidelityEffect
-from squid_ui.authoring.semantic import Action, ActionControls, FallbackContent
+from squid_ui.authoring.semantic import Action, Actions, FallbackContent
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
@@ -271,7 +271,7 @@ def prepare_action_allocation[BodyT: scene.Body](
         else:
             key = control_key(SemanticOccurrence(OccurrenceId(reference.keys), graph, reference))
             controls[key] = unit.value
-            if unit.parent is not None and isinstance(graph.units[unit.parent].value, ActionControls):
+            if unit.parent is not None and isinstance(graph.units[unit.parent].value, Actions):
                 group = SemanticOccurrence(OccurrenceId(unit.parent.keys), graph, unit.parent)
                 groups.setdefault(grouped_control_key(group), {})[unit.value.key] = key
     if isinstance(allocation, ActionAllocation):

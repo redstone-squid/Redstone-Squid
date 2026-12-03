@@ -1955,10 +1955,11 @@ class TestLifecycle:
         class Recoverable(Component[ComponentsV2Target]):
             @override
             def render(self):
-                return sl.action_controls(
+                return sl.actions(
                     sl.action("Mounted action", self.press, key="mounted"),
                     sl.routed_action("Recover", "route:recover", key="recover"),
                     key="actions",
+                    overflow="menu",
                 )
 
             async def press(self, event: PressEvent) -> None: ...
@@ -2688,7 +2689,7 @@ class TestSend:
 
             @override
             def render(self):
-                return sl.action_controls(
+                return sl.actions(
                     sl.action(
                         "same",
                         self.click,
@@ -2696,6 +2697,7 @@ class TestSend:
                         guard=sl.guards.when(lambda event: self.allowed, reason="Closed."),
                     ),
                     key="guarded",
+                    overflow="menu",
                 )
 
         component = Guarded()
@@ -4295,7 +4297,7 @@ class _GuardedPanel(Component[ComponentsV2Target]):
 
     @override
     def render(self):
-        return sl.action_controls(
+        return sl.actions(
             sl.action(
                 "Go",
                 self.go,
@@ -4305,6 +4307,7 @@ class _GuardedPanel(Component[ComponentsV2Target]):
                 mode=self.mode,
             ),
             key="panel",
+            overflow="menu",
         )
 
     async def go(self, event: ActionEvent) -> None:
@@ -4401,9 +4404,10 @@ class TestGuards:
 
             @override
             def render(self):
-                return sl.action_controls(
+                return sl.actions(
                     sl.action("Go", self.go, key="go", guard=sl.guards.once(), mode=self.mode),
                     key="panel",
+                    overflow="menu",
                 )
 
             async def go(self, event: ActionEvent) -> None:
@@ -4436,13 +4440,13 @@ class TestGuards:
 
             @override
             def render(self):
-                return sl.action_controls(
+                return sl.actions(
                     *(
                         sl.action(f"Act {index}", self.act, key=f"act{index}", guard=sl.guards.once())
                         for index in range(8)
                     ),
                     key="crowd",
-                    display=sl.semantic.ControlDisplay.GROUPED,
+                    overflow=sl.semantic.ControlOverflow.MENU_FIRST,
                 )
 
             async def act(self, event: ActionEvent) -> None:
@@ -4541,9 +4545,10 @@ class TestBusyFeedback:
         class Idle(Component[ComponentsV2Target]):
             @override
             def render(self):
-                return sl.action_controls(
+                return sl.actions(
                     sl.action("Go", self.go, key="go", busy=sl.interactions.BusySpec(pending="Working…")),
                     key="panel",
+                    overflow="menu",
                 )
 
             async def go(self, event: ActionEvent) -> None:
@@ -4660,8 +4665,8 @@ class TestBusyFeedback:
         class Idle(Component[ComponentsV2Target]):
             @override
             def render(self):
-                return sl.action_controls(
-                    sl.action("Go", self.go, key="go", busy=sl.interactions.BusySpec()), key="panel"
+                return sl.actions(
+                    sl.action("Go", self.go, key="go", busy=sl.interactions.BusySpec()), key="panel", overflow="menu"
                 )
 
             async def go(self, event: ActionEvent) -> None:
@@ -4698,7 +4703,7 @@ class TestBusyFeedback:
 class _ActionsOnly(Component[ComponentsV2Target]):
     @override
     def render(self):
-        return sl.action_controls(sl.action("Go", self.go, key="go"), key="actions")
+        return sl.actions(sl.action("Go", self.go, key="go"), key="actions", overflow="menu")
 
     async def go(self, event: PressEvent) -> None: ...
 
@@ -4710,7 +4715,7 @@ class _OverlongText(Component[ComponentsV2Target]):
 
 
 async def test_an_ordinary_layout_choice_is_not_logged_as_degraded(caplog: pytest.LogCaptureFixture) -> None:
-    # The planner reports which strategy it chose for every ActionControls, even the preferred one.
+    # The planner reports which strategy it chose for every Actions, even the preferred one.
     with caplog.at_level("WARNING", logger="squid_ui.ext.discord.messages.root"):
         commit_render(MessageRoot(_ActionsOnly(), access=Everyone(), timeout=None))
 

@@ -40,7 +40,7 @@ def test_region_window_size_is_positive() -> None:
         sl.paginated(key="windows", title="", page_size=0)
 
 
-@pytest.mark.parametrize("kind,key", [(sl.semantic.Action, "row-2"), (sl.semantic.ActionControls, "actions-2")])
+@pytest.mark.parametrize("kind,key", [(sl.semantic.Action, "row-2"), (sl.semantic.Actions, "actions-2")])
 async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_delivery(
     kind: type[object], key: str
 ) -> None:
@@ -52,7 +52,9 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
 
             return sl.paginated(
                 *(
-                    sl.action_controls(sl.action(str(i), pressed, key=f"row-{i}"), key=f"actions-{i}").unbreakable()
+                    sl.actions(
+                        sl.action(str(i), pressed, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
+                    ).unbreakable()
                     for i in range(3)
                 ),
                 key="rows",

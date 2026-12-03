@@ -273,7 +273,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
     ) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
             sl.section(sl.paragraph(help_text), title=sl.heading(title)),
-            sl.action_controls(self._privacy_control(), key="account-setup"),
+            sl.actions(self._privacy_control(), key="account-setup", overflow="menu"),
         )
 
     def _identity_nodes(self) -> list[sl.LayoutNode[ComponentsV2Target, AppRequest]]:
@@ -322,14 +322,15 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             )
         nodes: list[sl.LayoutNode[ComponentsV2Target, AppRequest]] = [
             header,
-            sl.action_controls(*controls, key="identity-tools", display=sl.semantic.ControlDisplay.INDIVIDUAL),
-            sl.action_controls(
+            sl.actions(*controls, key="identity-tools", overflow=sl.semantic.ControlOverflow.WRAP),
+            sl.actions(
                 sl.routed_action(
                     tr(t"discord-indexing-manage = Manage automatic indexing"),
                     open_indexing_settings.custom_id(),
                     key="indexing",
                 ),
                 key="indexing-settings",
+                overflow="menu",
             ),
         ]
         if account is not None and account.id is not None:  # pyright: ignore[reportUnnecessaryComparison]
@@ -347,7 +348,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 ),
                 title=sl.heading(tr(t"account-claim-heading = Claim credit for your builds")),
             ),
-            sl.action_controls(
+            sl.actions(
                 sl.routed_action(
                     tr(t"account-credits-builds = Your builds"),
                     BuildBrowseScreen.open_creator_builds.custom_id(public_id=account.public_account_id),
@@ -365,7 +366,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                     on_submit=self._claim,
                 ),
                 key="claim-actions",
-                display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                overflow=sl.semantic.ControlOverflow.WRAP,
             ),
         )
 
@@ -380,7 +381,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 ),
                 title=sl.heading(tr(t"account-merge-heading = Merge Squid accounts")),
             ),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"account-workspace-create-merge-code = Create merge code"),
                     self._create_merge_code,
@@ -393,7 +394,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                     on_submit=self._request_merge,
                 ),
                 key="merge-code-actions",
-                display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                overflow=sl.semantic.ControlOverflow.WRAP,
             ),
         )
 

@@ -21,7 +21,7 @@ class Counter(sd.Screen[None]):
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         return sl.stack(
             sl.paragraph(f"Count {self.shared.count}"),
-            sl.action_controls(sl.action("Bump", self.bump, key="bump"), key="actions"),
+            sl.actions(sl.action("Bump", self.bump, key="bump"), key="actions", overflow="menu"),
         )
 
     async def bump(self, event: sd.PressEvent) -> None:

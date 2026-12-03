@@ -63,7 +63,7 @@ class VoteEmojiEditor(sd.Screen[VoteMenu]):
             *(
                 sl.stack(
                     sl.paragraph(f"{alias.emoji} — {option.label or option.choice.value}"),
-                    sl.action_controls(
+                    sl.actions(
                         sl.form_trigger(
                             tr(t"vote-row-edit = Edit"),
                             self._form((option, alias)),
@@ -72,17 +72,19 @@ class VoteEmojiEditor(sd.Screen[VoteMenu]):
                         ),
                         sl.action(tr(t"vote-row-remove = Remove"), partial(self._remove, index), key=f"remove-{index}"),
                         key=f"row-{index}",
+                        overflow="menu",
                     ),
                 )
                 for index, (option, alias) in enumerate(self.rows)
             ),
-            sl.action_controls(
+            sl.actions(
                 sl.form_trigger(
                     tr(t"vote-row-add = Add emoji"), self._form(), key="add", on_submit=partial(self._edit, None)
                 ),
                 sl.action(tr(t"vote-rows-save = Save emojis"), self._save, key="save"),
                 sl.action(tr(t"vote-rows-cancel = Cancel"), self._cancel, key="cancel"),
                 key="actions",
+                overflow="menu",
             ),
         )
 

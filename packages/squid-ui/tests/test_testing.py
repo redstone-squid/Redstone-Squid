@@ -7,15 +7,15 @@ import pytest
 import squid_ui as sl
 from squid_i18n import tr
 from squid_ui import testing as st
-from squid_ui.authoring.semantic import Action, ActionControls, Choices, Paragraph
+from squid_ui.authoring.semantic import Action, Actions, Choices, Paragraph
 from squid_ui.interactions import Visibility
 
 
 async def _pressed(_event: sl.PressEvent) -> None: ...
 
 
-def _controls(*keys: str) -> ActionControls:
-    return ActionControls(
+def _controls(*keys: str) -> Actions:
+    return Actions(
         tuple(Action(key=key, label=key.title(), on_trigger=_pressed) for key in keys),
         key="bar",
     )
@@ -23,7 +23,7 @@ def _controls(*keys: str) -> ActionControls:
 
 class TestWalk:
     def test_it_reaches_controls_the_layout_child_fields_do_not_name(self) -> None:
-        """Inspect controls as well as layout children; structural rewriting deliberately skips ActionControls.items."""
+        """Inspect controls as well as layout children; structural rewriting deliberately skips Actions.items."""
         tree = sl.stack(sl.paragraph("body"), _controls("save", "close"))
 
         assert st.keys(tree) == ["bar", "save", "close"]

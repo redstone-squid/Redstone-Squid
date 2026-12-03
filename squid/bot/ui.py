@@ -211,7 +211,7 @@ def text_node(
     # on an overlong message. This is the bot's most-used reply path, so it clips.
     node: ui.LayoutNode[ComponentsV2Target, sd.Request] = ui.paragraph(content).truncate()
     if accent_colour is not None:
-        node = ui.block(node, accent=accent_colour)
+        node = ui.section(node, accent=accent_colour)
     return node
 
 
@@ -240,6 +240,6 @@ def link_node(
     return ui.section(
         ui.heading(title),
         description and ui.paragraph(description).truncate(),
-        ui.action_controls(ui.link(label, url, key="open-link"), key="link"),
+        ui.actions(ui.link(label, url, key="open-link"), key="link", overflow="menu"),
         accent=ui.Tone.SUCCESS,
     )

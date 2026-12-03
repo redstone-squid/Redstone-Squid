@@ -84,7 +84,7 @@ class OverflowingScreen(squid_discord.Screen):
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, squid_discord.Request], ...]:
         if self.expanded:
             return tuple(sl.paragraph(f"private content {index}") for index in range(41))
-        return (sl.action_controls(sl.action("Expand", self.expand, key="expand"), key="actions"),)
+        return (sl.actions(sl.action("Expand", self.expand, key="expand"), key="actions", overflow="menu"),)
 
     reported: bool = False
 

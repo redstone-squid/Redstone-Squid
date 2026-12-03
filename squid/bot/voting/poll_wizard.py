@@ -468,7 +468,7 @@ class PollScreen(sd.Screen[str]):
         if self.editing_options:
             return (
                 self.option_driver,
-                sl.action_controls(
+                sl.actions(
                     sl.action(
                         tr(t"poll-choice-rows-save = Use choices"),
                         self._save_options,
@@ -477,6 +477,7 @@ class PollScreen(sd.Screen[str]):
                     ),
                     sl.action(tr(t"poll-choice-rows-cancel = Cancel"), self._cancel_options, key="cancel-options"),
                     key="option-actions",
+                    overflow="menu",
                 ),
             )
         return (self.driver,)

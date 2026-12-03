@@ -436,7 +436,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
                     ),
                 )
             )
-        children.append(sl.action_controls(*actions, key="voting-actions"))
+        children.append(sl.actions(*actions, key="voting-actions", overflow="menu"))
         return children
 
     def emoji_preset_text(self) -> str:

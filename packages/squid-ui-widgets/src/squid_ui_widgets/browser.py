@@ -10,9 +10,9 @@ from squid_reactivity.resources import PendingMode, resource
 from squid_ui.authoring.document import DocumentLike
 from squid_ui.authoring.semantic import (
     Action,
-    ActionControls,
+    Actions,
     ChoiceEvent,
-    ControlDisplay,
+    ControlOverflow,
     Link,
     ListItem,
     RoutedAction,
@@ -21,7 +21,6 @@ from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
     action,
-    action_controls,
     bullet,
     bullets,
     choice,
@@ -29,6 +28,9 @@ from squid_ui.factories import (
     heading,
     note,
     stack,
+)
+from squid_ui.factories import (
+    actions as build_actions,
 )
 from squid_ui.interactions import ActionEvent, ActionEventView
 from squid_ui.layout import element_ref
@@ -218,9 +220,10 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         return stack(
             heading(self.title) if self.title is not None else None,
             note(message),
-            action_controls(
+            build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
+                overflow="menu",
             )
             if retry
             else None,
@@ -271,9 +274,10 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             picker,
             *self._navigation(loaded),
             note(status_text) if status_text is not None else None,
-            action_controls(
+            build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
+                overflow="menu",
             )
             if retry
             else None,
@@ -304,7 +308,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             else None
         )
         if state is None:
-            return (ActionControls((size,), key=f"{self.key}.size-controls"),) if size is not None else ()
+            return (Actions((size,), key=f"{self.key}.size-controls"),) if size is not None else ()
         return tuple(
             nav(
                 NavigationContext(
@@ -337,7 +341,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         return stack(
             heading(self.title) if self.title is not None else None,
             *detail,
-            action_controls(
+            build_actions(
                 (len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next)
                 and action(
                     previous_label,
@@ -359,12 +363,13 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 ),
                 *entry_actions,
                 key=f"{self.key}.detail-navigation",
-                display=ControlDisplay.INDIVIDUAL,
+                overflow=ControlOverflow.WRAP,
             ),
             note(status_text) if status_text is not None else None,
-            action_controls(
+            build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
+                overflow="menu",
             )
             if retry
             else None,

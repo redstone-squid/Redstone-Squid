@@ -129,7 +129,7 @@ class RedstonerScreen(sd.Screen):
                 ),
                 title=sl.heading(tr(t"give-redstoner-redstoner-automation = Redstoner automation")),
             ),
-            sl.action_controls(*actions, key="redstoner-admin-actions"),
+            sl.actions(*actions, key="redstoner-admin-actions", overflow="menu"),
         )
 
     @requires_grant(
@@ -174,7 +174,7 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                         # One persistent panel is shared by the whole channel, so a
                         # requester's locale would be misleading for everyone else.
                         sd.v2.text("Redstoner role controls"),
-                        sl.action_controls(
+                        sl.actions(
                             sl.routed_action(
                                 "I'm not a redstoner",
                                 remove_own_redstoner_role.custom_id(),
@@ -182,6 +182,7 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                                 tone=sl.Tone.DANGER,
                             ),
                             key="redstoner-actions",
+                            overflow="menu",
                         ),
                     ]
                 )

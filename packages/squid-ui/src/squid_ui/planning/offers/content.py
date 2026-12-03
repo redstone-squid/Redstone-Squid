@@ -47,6 +47,7 @@ from squid_ui.planning.realizations import (
     ProgressRealization,
     Realization,
     ReferencedText,
+    RowRealization,
     SelectRealization,
     StatusRealization,
     TableForm,
@@ -654,8 +655,8 @@ def container_offers[RenderTargetT, ContextT](
     | sem.Figure
     | sem.Cluster[RenderTargetT, ContextT]
     | sem.Themed[RenderTargetT, ContextT]
-    | sem.ActionControls[ContextT]
-    | sem.ControlGroup[ContextT]
+    | sem.Actions[ContextT]
+    | sem.ActionRow[ContextT]
     | sem.Truncated[RenderTargetT, ContextT]
     | sem.Spilled[RenderTargetT, ContextT]
     | sem.BestEffort[RenderTargetT, ContextT]
@@ -708,7 +709,7 @@ def container_offers[RenderTargetT, ContextT](
                 tree.plain(node) for node in resolve_text(value.heading.content, context.localization).nodes
             )
             if value.heading is not None
-            else None,
+            else "",
             kind=("section" if value.heading is not None else "block") if isinstance(value, sem.Section) else "article",
         )
     elif isinstance(value, sem.Aside):
@@ -718,7 +719,9 @@ def container_offers[RenderTargetT, ContextT](
             kind="aside",
             tone=value.tone.base.value,
         )
-    elif isinstance(value, sem.ActionControls | sem.ControlGroup):
+    elif isinstance(value, sem.ActionRow) and children:
+        payload = RowRealization()
+    elif isinstance(value, sem.Actions):
         payload = ActionsRealization()
     elif isinstance(value, sem.Fields):
         payload = FieldsRealization()
@@ -758,13 +761,13 @@ def container_offers[RenderTargetT, ContextT](
         payload,
         children,
         flow=not (
-            isinstance(value, sem.Unbreakable | sem.Figure)
+            isinstance(value, sem.Unbreakable | sem.Figure | sem.ActionRow)
             or (isinstance(value, RosterSection) and value.count == 0)
             or NativeTraits.of(value).unbreakable
         ),
         keep_with_next=isinstance(value, sem.KeepWithNext) or NativeTraits.of(value).keep_with_next,
         region=region,
-        preference_priority=int(value.flexibility) if isinstance(value, sem.ActionControls) else None,
+        preference_priority=int(value.flexibility) if isinstance(value, sem.Actions) else None,
     )
     if isinstance(value, sem.Fields) and scope.spill and value.fields:
         order = sorted(range(len(children)), key=lambda index: (value.fields[index].importance, -index))
@@ -790,7 +793,7 @@ def container_offers[RenderTargetT, ContextT](
             replace(spilled_fields[-1], key="spill-empty", payload=FieldsRealization(), preference=len(children) + 1)
         )
         return tuple(spilled_fields)
-    if isinstance(value, sem.ActionControls) and value.display != sem.ControlDisplay.INDIVIDUAL:
+    if isinstance(value, sem.Actions) and value.overflow != sem.ControlOverflow.WRAP:
         eligible = tuple(
             item
             for item in value.items
@@ -802,7 +805,7 @@ def container_offers[RenderTargetT, ContextT](
                 else item.emphasis != sem.Emphasis.STRONG and item.tone.base in (sem.Tone.NEUTRAL, sem.Tone.INFO)
             )
         )
-        if eligible and (len(eligible) > 1 or value.display == sem.ControlDisplay.GROUPED):
+        if eligible and (len(eligible) > 1 or value.overflow == sem.ControlOverflow.MENU_FIRST):
             key = grouped_control_key(occurrence)
             routes = {
                 item.key: ActionBinding(
@@ -830,7 +833,7 @@ def container_offers[RenderTargetT, ContextT](
                 children=tuple(child for child in children if child.graph.units[child.reference].value not in eligible),
                 interaction=True,
                 binding=ActionBinding(key, RouteSelection(routes), ActionMode.EXCLUSIVE, routes=routes),
-                preference=0 if value.display == sem.ControlDisplay.GROUPED else 1,
+                preference=0 if value.overflow == sem.ControlOverflow.MENU_FIRST else 1,
                 preference_priority=int(value.flexibility),
             )
             select_limit = scope.policy.select_options_per_page or 25
@@ -857,7 +860,7 @@ def container_offers[RenderTargetT, ContextT](
                     )
             return (
                 (replace(container, preference=1), grouped)
-                if value.display == sem.ControlDisplay.GROUPED
+                if value.overflow == sem.ControlOverflow.MENU_FIRST
                 else (container, grouped)
             )
     return (container,)

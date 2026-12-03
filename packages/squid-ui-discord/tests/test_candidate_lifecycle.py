@@ -7,7 +7,8 @@ from typing import Any, override
 import anyio
 import pytest
 
-from squid_ui import Component, LayoutNode, PressEvent, action, action_controls, state
+from squid_ui import Component, LayoutNode, PressEvent, action, state
+from squid_ui import actions as build_actions
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, RenewEphemeral, delivery
 from squid_ui.ext.discord.messages.candidates import _Candidate, _DeliveryReport, _LifecycleCandidate, _PlannedCandidate
@@ -292,7 +293,9 @@ async def test_controls_work_after_a_component_mount_failure(monkeypatch: pytest
 
         @override
         def render(self) -> LayoutNode[ComponentsV2Target]:
-            return action_controls(action(str(self.count), self.increment, key="increment"), key="counter")
+            return build_actions(
+                action(str(self.count), self.increment, key="increment"), key="counter", overflow="menu"
+            )
 
         async def increment(self, event: PressEvent) -> None:
             self.count += 1

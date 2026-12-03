@@ -40,10 +40,10 @@ if TYPE_CHECKING:
     from squid_ui.runtime.histories import History
 
 
-class ControlDisplay(StrEnum):
-    AUTO = "auto"
-    INDIVIDUAL = "individual"
-    GROUPED = "grouped"
+class ControlOverflow(StrEnum):
+    WRAP = "wrap"
+    MENU = "menu"
+    MENU_FIRST = "menu_first"
 
 
 class NavigationDisplay(StrEnum):
@@ -684,20 +684,19 @@ class RoutedAction:
 
 
 @dataclass(frozen=True, slots=True)
-class ControlGroup[ContextT = object]:
+class ActionRow[ContextT = object](Adaptable[RenderTarget, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("controls",))
 
-    key: str
-    controls: tuple[Action[ContextT] | Link | RoutedAction, ...]
-    label: TextLike | None = None
+    key: str | None
+    controls: tuple[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT], ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ActionControls[ContextT = object](Adaptable[RenderTarget, ContextT]):
+class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """A set of controls that the planner lays out together.
 
     Shown as buttons, the controls keep their order and share rows, so a toggle or form can sit
-    beside the actions it belongs with. Each `ControlGroup` starts on a new row. When space is
+    beside the actions it belongs with. When space is
     short, the planner may fold plain actions into a select menu; links, routed controls,
     toggles, and forms always stay buttons.
     """
@@ -705,11 +704,11 @@ class ActionControls[ContextT = object](Adaptable[RenderTarget, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
 
     items: tuple[
-        Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT] | ControlGroup[ContextT],
+        Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT],
         ...,
     ]
     key: str
-    display: ControlDisplay = ControlDisplay.AUTO
+    overflow: ControlOverflow = ControlOverflow.MENU
     flexibility: Flexibility = Flexibility.NORMAL
 
 
@@ -1037,7 +1036,8 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | Timestamp
     | ZonedTimestamp
     | FormTrigger[ContextT]
-    | ActionControls[ContextT]
+    | ActionRow[ContextT]
+    | Actions[ContextT]
     | Choices[ContextT]
     | EntityPicker[ContextT]
     | RoutedChoices
@@ -1221,7 +1221,8 @@ __all__ = [
     "FIRST_OPTION",
     "UNOPENED",
     "Action",
-    "ActionControls",
+    "ActionRow",
+    "Actions",
     "Adaptable",
     "Adaptation",
     "AnyLayoutNode",
@@ -1238,8 +1239,7 @@ __all__ = [
     "Column",
     "Columns",
     "Contextual",
-    "ControlDisplay",
-    "ControlGroup",
+    "ControlOverflow",
     "Controlled",
     "DetailLevel",
     "Details",

@@ -24,10 +24,11 @@ class _Sample(sd.Screen):
             del event
 
         return sl.section(
-            sl.action_controls(
+            sl.actions(
                 sl.action("Save", noop, key="save"),
                 sl.action("Cancel", noop, key="cancel"),
                 key="actions",
+                overflow="menu",
             ),
             sl.toggle("Alerts", key="alerts", on=self.alerts, on_change=self._toggle),
             title=sl.heading("Sample"),

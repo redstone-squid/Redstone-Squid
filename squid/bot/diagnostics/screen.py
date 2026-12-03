@@ -151,7 +151,7 @@ class _ReportUpdateControls(sl.Component[ComponentsV2Target, sd.Request]):
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         status = self.inject(_REPORT_MONITOR).changes.status
         changed = isinstance(status, sl.resources.Ready) and status.value
-        return sl.action_controls(
+        return sl.actions(
             sl.action(
                 tr(t"diagnostics-view-refresh-reports = Refresh reports"),
                 self._refresh,
@@ -160,6 +160,7 @@ class _ReportUpdateControls(sl.Component[ComponentsV2Target, sd.Request]):
             ),
             *self._list_actions(),
             key="report-updates",
+            overflow="menu",
         )
 
 

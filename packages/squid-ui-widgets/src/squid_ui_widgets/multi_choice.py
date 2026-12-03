@@ -5,10 +5,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import Choice, ControlDisplay, Tone, fallback
+from squid_ui.authoring.semantic import Choice, ControlOverflow, Tone, fallback
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import action_controls, heading, paragraph, stack, status
+from squid_ui.factories import actions as build_actions
+from squid_ui.factories import heading, paragraph, stack, status
 from squid_ui.interactions.forms import ChoiceOption, FormSpec, MultiChoiceField
 from squid_ui_widgets._actions import (
     MachineKeySegment,
@@ -354,7 +355,7 @@ class MultiChoice:
                 key=f"{self.key}.modal",
                 label=controls.chrome.multi_choice_select_options,
             )
-            selection = fallback(direct, action_controls(trigger, key=f"{self.key}.modal-action"))
+            selection = fallback(direct, build_actions(trigger, key=f"{self.key}.modal-action", overflow="menu"))
         else:
             selection = direct
         errors = self.errors(state, chrome=controls.chrome)
@@ -364,7 +365,7 @@ class MultiChoice:
             *(status(message, tone=Tone.DANGER) for message in errors),
             selection,
             (
-                action_controls(
+                build_actions(
                     controls.action(
                         controls.chrome.apply,
                         "apply",
@@ -372,7 +373,7 @@ class MultiChoice:
                         available=not errors and state.staged != state.committed,
                     ),
                     key=f"{self.key}.commit",
-                    display=ControlDisplay.INDIVIDUAL,
+                    overflow=ControlOverflow.WRAP,
                 )
                 if self.commit is CommitMode.EXPLICIT
                 else None

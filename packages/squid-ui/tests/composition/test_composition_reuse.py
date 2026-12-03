@@ -159,7 +159,10 @@ async def test_callback_only_render_reuses_certificate_and_refreshes_every_page(
         return sl.Document(
             (
                 sl.paginated(
-                    *(sl.action_controls(sl.action(key, handler, key=key), key=f"row-{key}") for key in "abcd"),
+                    *(
+                        sl.actions(sl.action(key, handler, key=key), key=f"row-{key}", overflow="menu")
+                        for key in "abcd"
+                    ),
                     key="r",
                     title="R",
                 ),
@@ -192,7 +195,7 @@ def test_action_display_and_policy_changes_recertify(change: str) -> None:
 
     action = sl.action("Action", handler, key="action")
     session = PresentationState()
-    first = plan(sl.action_controls(action, key="actions"), target=V2, session=session)
+    first = plan(sl.actions(action, key="actions", overflow="menu"), target=V2, session=session)
     session.apply_updates(first.session_updates)
     changed = (
         replace(action, label="Changed")
@@ -201,7 +204,7 @@ def test_action_display_and_policy_changes_recertify(change: str) -> None:
         if change == "available"
         else replace(action, mode=ActionMode.IMMEDIATE)
     )
-    result = plan(sl.action_controls(changed, key="actions"), target=V2, session=session)
+    result = plan(sl.actions(changed, key="actions", overflow="menu"), target=V2, session=session)
     assert result.metrics.reuse == PlanReuse.MISS
     assert result.metrics.target_evaluations > 0
 
@@ -213,10 +216,11 @@ async def test_repeated_rebinding_keeps_control_identity_and_selects_frontend() 
         called.append("original")
 
     session = PresentationState()
-    controls = sl.action_controls(
+    controls = sl.actions(
         sl.action("First", original, key="first"),
         sl.action("Second", original, key="second"),
         key="actions",
+        overflow="menu",
     )
     initial = plan(controls, target=V2, session=session)
     session.apply_updates(initial.session_updates)

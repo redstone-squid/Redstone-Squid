@@ -301,7 +301,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             )
         if not actions:
             return None
-        return sl.action_controls(*actions, key="build-actions", display=sl.semantic.ControlDisplay.INDIVIDUAL)
+        return sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP)
 
     def _review_prompt(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
         build_id = self._build_id
@@ -639,11 +639,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._show_search_help:
             nodes.append(self._record_search_help if self._mode == "records" else self._build_search_help)
             nodes.append(
-                sl.action_controls(
+                sl.actions(
                     sl.action(
                         tr(t"catalogue-search-help-close = Close help"), self._toggle_search_help, key="close-help"
                     ),
                     key="help-actions",
+                    overflow="menu",
                 )
             )
         if self._selected is not None:
@@ -667,7 +668,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         return self._records.get(version)
 
     def _workspace_controls(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
-        return sl.action_controls(
+        return sl.actions(
             sl.action(
                 tr(t"build-browse-all-builds = Builds"),
                 partial(self._switch, "builds"),
@@ -698,7 +699,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 on_submit=self._open_id,
             ),
             key="catalogue-views",
-            display=sl.semantic.ControlDisplay.INDIVIDUAL,
+            overflow=sl.semantic.ControlOverflow.WRAP,
         )
 
     async def _switch(self, mode: Literal["builds", "records", "tools"], event: sl.ActionEventView) -> None:
@@ -765,7 +766,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             titles = self._query.record_titles
             nodes.extend(
                 (
-                    sl.action_controls(
+                    sl.actions(
                         *(
                             # Buttons rather than toggles: a toggle labels itself "Smallest: Off".
                             sl.action(
@@ -792,13 +793,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                             available=titles is not None,
                         ),
                         key="record-categories",
-                        display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                        overflow=sl.semantic.ControlOverflow.WRAP,
                     ),
                 )
             )
             versions = self._query.record_versions
             nodes.append(
-                sl.action_controls(
+                sl.actions(
                     *(
                         sl.action(
                             label,
@@ -810,7 +811,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                         for version, label in VERSION_SCOPES.items()
                     ),
                     key="record-versions",
-                    display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                    overflow=sl.semantic.ControlOverflow.WRAP,
                 )
             )
         return nodes

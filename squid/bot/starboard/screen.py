@@ -198,7 +198,7 @@ class StarboardScreen(sd.Screen):
                             key="emojis",
                             identity=lambda item: item.emoji,
                             label=lambda item: item.emoji,
-                            detail=lambda item: sl.action_controls(
+                            detail=lambda item: sl.actions(
                                 sl.action(
                                     tr(t"starboard-remove-emoji = Remove emoji"),
                                     partial(self._remove_emoji, snapshot, item.emoji),
@@ -206,6 +206,7 @@ class StarboardScreen(sd.Screen):
                                     tone=sl.Tone.DANGER,
                                 ),
                                 key="emoji-actions",
+                                overflow="menu",
                             ),
                         ),
                     ),
@@ -230,7 +231,7 @@ class StarboardScreen(sd.Screen):
                             label=lambda item: self._role_label(item[0]),
                             detail=lambda item: sl.stack(
                                 sl.paragraph(f"<@&{item[0]}> · {item[1]:g}x"),
-                                sl.action_controls(
+                                sl.actions(
                                     sl.action(
                                         tr(t"starboard-remove-weight = Remove weight"),
                                         partial(self._remove_weight, snapshot, item[0]),
@@ -238,6 +239,7 @@ class StarboardScreen(sd.Screen):
                                         tone=sl.Tone.DANGER,
                                     ),
                                     key="weight-actions",
+                                    overflow="menu",
                                 ),
                             ),
                         ),
@@ -247,7 +249,7 @@ class StarboardScreen(sd.Screen):
         return (
             _board_detail(board),
             sp.Tabs(sections, key="board-editor") if sections else sl.note(tr(t"starboard-read-only = Read only")),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"bot-starboard-screen-delete-board = Delete board"),
                     partial(self._request_delete, snapshot),
@@ -255,6 +257,7 @@ class StarboardScreen(sd.Screen):
                     tone=sl.Tone.DANGER,
                 ),
                 key="board-actions",
+                overflow="menu",
             )
             if STARBOARD_BOARD_DELETE in self.grants
             else sl.note(""),

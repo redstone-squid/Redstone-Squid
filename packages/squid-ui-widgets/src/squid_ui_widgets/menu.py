@@ -6,9 +6,10 @@ from string.templatelib import Template
 
 from squid_i18n import Text as TextExpression
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlDisplay, LayoutNode
+from squid_ui.authoring.semantic import ControlOverflow, LayoutNode
 from squid_ui.content.text import TextLike
-from squid_ui.factories import action_controls, choice, heading, stack
+from squid_ui.factories import actions as build_actions
+from squid_ui.factories import choice, heading, stack
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key, slug
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls
@@ -176,13 +177,13 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         current, entries = self._resolve_path(state.path)
         if len(entries) <= 5:
             destinations = (
-                action_controls(
+                build_actions(
                     *(
                         controls.action(entry.label, f"open:{entry.key}", key=f"{self.key}.{entry.key}")
                         for entry in entries
                     ),
                     key=f"{self.key}.destinations",
-                    display=ControlDisplay.INDIVIDUAL,
+                    overflow=ControlOverflow.WRAP,
                 )
                 if entries
                 else None
@@ -197,12 +198,12 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 maximum=1,
                 placeholder="Choose a destination",
             )
-        chrome = action_controls(
+        chrome = build_actions(
             controls.action(controls.chrome.back, "back", key=f"{self.key}.back", available=bool(state.path)),
             controls.action(controls.chrome.home, "home", key=f"{self.key}.home", available=len(state.path) > 1),
             *([controls.action(controls.chrome.close, "close", key=f"{self.key}.close")] if self.show_close else []),
             key=f"{self.key}.chrome",
-            display=ControlDisplay.INDIVIDUAL,
+            overflow=ControlOverflow.WRAP,
         )
         return stack(
             heading(self.title),

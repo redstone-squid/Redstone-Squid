@@ -2,18 +2,18 @@
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from squid_i18n import Text
 from squid_ui.authoring.semantic import (
     Action,
-    ActionControls,
+    ActionRow,
+    Actions,
     Choice,
     ChoiceEvent,
     Choices,
-    ControlDisplay,
-    ControlGroup,
     Controlled,
+    ControlOverflow,
     Download,
     Emphasis,
     EntityChoice,
@@ -175,37 +175,34 @@ def routed_action(
     return RoutedAction(key, label, route_id, tone, emphasis, available)
 
 
-def control_group[ContextT = object](
-    *entries: Conditional[Action[ContextT] | Link | RoutedAction],
-    key: str,
-    label: TextValue | None = None,
-) -> ControlGroup[ContextT]:
-    """Controls that belong together and degrade together."""
-    label = None if label is None else Text(label)
-    return ControlGroup(key, _collect(entries, (Action, Link, RoutedAction), "sl.control_group()"), label)
+def action_row[ContextT = object](
+    *entries: Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]],
+    key: str | None = None,
+) -> ActionRow[ContextT]:
+    """Show controls side by side, such as Save and Cancel.
 
-
-def action_controls[ContextT](
-    *entries: Conditional[
-        Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT] | ControlGroup[ContextT]
-    ],
-    key: str,
-    display: ControlDisplay = ControlDisplay.AUTO,
-    flexibility: Flexibility = Flexibility.NORMAL,
-) -> ActionControls[ContextT]:
-    """Lay out controls in the given order. ``key`` identifies their presentation.
-
-    On Discord, individual buttons share rows of up to five. A nested ``control_group``
-    starts a separate row. AUTO lets eligible actions fold into a menu when space is tight.
+    Each control stays visible. On Discord, a row can hold up to five buttons.
+    Use separate rows for separate steps. An empty row uses no space.
     """
-    return ActionControls(
-        _collect(
-            entries,
-            (Action, Link, RoutedAction, Toggle, FormTrigger, ControlGroup),
-            "sl.action_controls()",
-        ),
+    return ActionRow(key, _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger), "sl.action_row()"))
+
+
+def actions[ContextT](
+    *entries: Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]],
+    key: str,
+    overflow: Literal["wrap", "menu", "menu_first"] | ControlOverflow,
+    flexibility: Flexibility = Flexibility.NORMAL,
+) -> Actions[ContextT]:
+    """Lay out a set of commands that can use more than one row.
+
+    Use "wrap" to keep each command visible, or "menu" to let eligible actions
+    move into a menu when space is tight. "menu_first" prefers a menu when one
+    is available. Forms, toggles, and links keep their own controls.
+    """
+    return Actions(
+        _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger), "sl.actions()"),
         key,
-        display,
+        ControlOverflow(overflow),
         flexibility,
     )
 

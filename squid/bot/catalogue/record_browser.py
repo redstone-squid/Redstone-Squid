@@ -88,9 +88,10 @@ def record_browser(
             release=record.release,
             details=(
                 *details,
-                sl.action_controls(
+                sl.actions(
                     follow_control(SubscriptionTarget(SubscriptionKind.RECORD, record_id=record.record_id)),
                     key="record-follow",
+                    overflow="menu",
                 ),
             ),
         )

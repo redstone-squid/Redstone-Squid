@@ -90,11 +90,11 @@ class TestContribution:
         assert result.payload.content == "@here"
 
     def test_squid_controls_go_into_rows_after_the_hosts(self) -> None:
-        from squid_ui.authoring.semantic import ActionControls, Link
+        from squid_ui.authoring.semantic import Actions, Link
 
         host_view_message = host(controls=[button("host")])
         result = classic.contribute(
-            [Paragraph("body"), ActionControls((Link("d", "Docs", "https://example.invalid"),), key="k")],
+            [Paragraph("body"), Actions((Link("d", "Docs", "https://example.invalid"),), key="k")],
             to=host_view_message,
         )
         view = result.payload.view
@@ -105,12 +105,10 @@ class TestContribution:
 
     def test_the_host_view_is_mutated_rather_than_cloned(self) -> None:
         """A control's callback registration belongs to the view that owns it."""
-        from squid_ui.authoring.semantic import ActionControls, Link
+        from squid_ui.authoring.semantic import Actions, Link
 
         message = host(controls=[button("host")])
-        result = classic.contribute(
-            ActionControls((Link("d", "Docs", "https://example.invalid"),), key="k"), to=message
-        )
+        result = classic.contribute(Actions((Link("d", "Docs", "https://example.invalid"),), key="k"), to=message)
 
         assert result.payload.view is message.view
 
@@ -124,12 +122,10 @@ class TestContribution:
         assert result.payload.embeds is not message.embeds
 
     def test_removal_is_identity_based(self) -> None:
-        from squid_ui.authoring.semantic import ActionControls, Link
+        from squid_ui.authoring.semantic import Actions, Link
 
         message = host(controls=[button("host")])
-        result = classic.contribute(
-            ActionControls((Link("d", "Docs", "https://example.invalid"),), key="k"), to=message
-        )
+        result = classic.contribute(Actions((Link("d", "Docs", "https://example.invalid"),), key="k"), to=message)
         result.remove()
 
         assert labels(message.view) == ["host"]
@@ -142,7 +138,7 @@ class TestContribution:
 
 class TestPreflight:
     def test_a_duplicate_custom_id_fails_before_anything_moves(self) -> None:
-        from squid_ui.authoring.semantic import ActionControls, RoutedAction
+        from squid_ui.authoring.semantic import Actions, RoutedAction
 
         message = host(controls=[button("shared")])
         assert isinstance(message.view, discord.ui.View)
@@ -150,7 +146,7 @@ class TestPreflight:
 
         with pytest.raises(ExistingLayoutError, match="already used in this message"):
             classic.contribute(
-                ActionControls((RoutedAction("r", "Go", "shared"),), key="k"),
+                Actions((RoutedAction("r", "Go", "shared"),), key="k"),
                 to=message,
             )
 
@@ -175,12 +171,12 @@ class TestPreflight:
 
     def test_a_component_local_action_cannot_enter_a_host_view(self) -> None:
         """The host view's callbacks stay under its owner."""
-        from squid_ui.authoring.semantic import Action, ActionControls
+        from squid_ui.authoring.semantic import Action, Actions
 
         async def press(event) -> None: ...
 
         with pytest.raises(TypeError, match="mounted Discord frontend"):
-            classic.contribute(ActionControls((Action("a", "Press", press),), key="k"), to=host())
+            classic.contribute(Actions((Action("a", "Press", press),), key="k"), to=host())
 
 
 class TestEffectiveRows:

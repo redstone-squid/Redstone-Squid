@@ -6,7 +6,7 @@ import discord
 import pytest
 
 from squid_ui import scene
-from squid_ui.authoring.semantic import ActionControls, Link, Note, Paragraph
+from squid_ui.authoring.semantic import Actions, Link, Note, Paragraph
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import DISCORD_V1_DPY27, classic
@@ -34,7 +34,7 @@ class TestDrawing:
     def test_controls_become_a_real_view_with_explicit_rows(self) -> None:
         """Not a `LayoutView`: an ActionRow-only one would still flag the message V2."""
         presentation = classic.render_static(
-            [Paragraph("hi"), ActionControls((Link("d", "Docs", "https://example.invalid"),), key="k")]
+            [Paragraph("hi"), Actions((Link("d", "Docs", "https://example.invalid"),), key="k")]
         )
         view = presentation.view
 

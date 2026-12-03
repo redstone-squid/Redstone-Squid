@@ -42,7 +42,7 @@ async def test_disclosure_only_binds_visible_controls_and_rebuilds_on_open(targe
     session = PresentationState()
     node = sl.details(
         "More",
-        sl.action_controls(sl.action("Hidden action", untouched, key="hidden"), key="actions"),
+        sl.actions(sl.action("Hidden action", untouched, key="hidden"), key="actions", overflow="menu"),
         key="details",
     )
     closed = plan(node, target=target, session=session)

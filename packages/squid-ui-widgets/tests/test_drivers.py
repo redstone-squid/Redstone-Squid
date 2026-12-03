@@ -60,10 +60,11 @@ class Probe:
         return sl.stack(
             *content,
             trigger if isinstance(trigger, FormTrigger) else None,
-            sl.action_controls(
+            sl.actions(
                 controls.action("Go", "go", key="probe.go"),
                 trigger if isinstance(trigger, RoutedAction) else None,
                 key="probe.actions",
+                overflow="menu",
             ),
             controls.choices(
                 (sl.semantic.Choice("one", "One"), sl.semantic.Choice("two", "Two")),

@@ -85,7 +85,7 @@ def history_actions(stack: sl.runtime.History) -> tuple[sl.semantic.Action[sd.Re
 def history_controls(stack: sl.runtime.History) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
     """Render `history_actions` as their own row, or nothing when neither can run."""
     actions = history_actions(stack)
-    return (sl.action_controls(*actions, key="edit-history"),) if actions else ()
+    return (sl.actions(*actions, key="edit-history", overflow="menu"),) if actions else ()
 
 
 def track_local_edits[StateT, ValueT](

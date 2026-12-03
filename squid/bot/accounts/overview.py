@@ -172,7 +172,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
                 )
             )
         nodes.append(
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"account-view-edit-page = Edit profile"),
                     self._edit_page,
@@ -213,7 +213,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
                     guard=sp.guards.confirm(self._unlink_warning()),
                 ),
                 key="profile-actions",
-                display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                overflow=sl.semantic.ControlOverflow.WRAP,
             )
         )
         nodes.extend(self.edits.refresh_controls())

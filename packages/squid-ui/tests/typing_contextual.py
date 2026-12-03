@@ -27,7 +27,7 @@ def interactive(_ctx: sl.LayoutContext) -> sl.LayoutNode[ComponentsV2Target, sd.
     async def pressed(event: sl.PressEvent[sd.Request]) -> None:
         await event.acknowledge()
 
-    return sl.action_controls(sl.action("Open", pressed, key="open"), key="actions")
+    return sl.actions(sl.action("Open", pressed, key="open"), key="actions", overflow="menu")
 
 
 plain = sl.context(footer, key="footer")

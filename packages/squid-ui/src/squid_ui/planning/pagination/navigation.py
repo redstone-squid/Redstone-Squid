@@ -393,7 +393,7 @@ def default_nav(context: NavigationContext) -> Sequence[NavNode]:
     )
     size = (context.fetch_size,) if context.fetch_size is not None else ()
     return (
-        sem.ActionControls(
+        sem.Actions(
             (*previous, control(state.next_label, context.on_next, state.next_key, state.has_next), *size),
             key=f"{state.next_key}.navigation",
         ),

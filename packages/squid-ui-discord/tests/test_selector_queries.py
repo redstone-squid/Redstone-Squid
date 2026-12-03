@@ -57,7 +57,7 @@ class Counter(sd.Screen[None, object]):
     def render(self) -> sl.LayoutNode:
         return sl.stack(
             sl.paragraph(f"Count {self.count}"),
-            sl.action_controls(sl.action("Add", self.add, key="add"), key="actions"),
+            sl.actions(sl.action("Add", self.add, key="add"), key="actions", overflow="menu"),
         )
 
     async def add(self, _event: sl.PressEvent) -> None:

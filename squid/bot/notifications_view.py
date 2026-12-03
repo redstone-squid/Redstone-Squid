@@ -154,7 +154,7 @@ class NotificationPreferencesControls(sl.Component[ComponentsV2Target, sd.Reques
                 suspension_note and sl.note(suspension_note),
                 title=sl.heading(tr(t"notifications-delivery-heading = Where notifications arrive")),
             ),
-            sl.action_controls(
+            sl.actions(
                 sl.toggle(
                     tr(t"bot-notifications-view-web-inbox = Web inbox"),
                     key="web",
@@ -170,6 +170,7 @@ class NotificationPreferencesControls(sl.Component[ComponentsV2Target, sd.Reques
                     tone=sl.Tone.SUCCESS if self.dm_enabled else sl.Tone.NEUTRAL,
                 ),
                 key="delivery",
+                overflow="menu",
             ),
         )
 
@@ -239,7 +240,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                 ).unbreakable()
             )
         selection = (sl.paginated(*windows, key="follows", title="", page_size=1),) if windows else ()
-        actions = sl.action_controls(
+        actions = sl.actions(
             sl.action(
                 tr(t"bot-notifications-view-follow-creator = Follow creator"),
                 self._follow_creator,
@@ -265,6 +266,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                 available=bool(self.selected_ids),
             ),
             key="subscription-actions",
+            overflow="menu",
         )
         return (
             sl.section(
@@ -279,7 +281,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
             ),
             *selection,
             *((sl.note(self.filter_tag.label),) if self.filter_tag is not None else ()),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"notification-choose-tag = Choose filter tag"),
                     self._choose_filter_tag,
@@ -292,6 +294,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                     available=self.filter_tag is not None,
                 ),
                 key="filter-tag-actions",
+                overflow="menu",
             ),
             actions,
         )
@@ -523,7 +526,7 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
                 maximum=len(self._inbox),
             ),
             *self._selected_details(),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"bot-notifications-view-mark-selected-read = Mark selected read"),
                     self._mark_selected_read,
@@ -537,6 +540,7 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
                     available=bool(self.selected_inbox_ids),
                 ),
                 key="inbox-actions",
+                overflow="menu",
             ),
         )
 

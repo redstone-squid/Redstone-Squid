@@ -211,7 +211,7 @@ class Workbench(InspectablePanel):
                 key="edit",
                 tone=sl.Tone.SUCCESS,
             ),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"layout-workbench-small-sample = Small sample"),
                     self._small,
@@ -227,8 +227,9 @@ class Workbench(InspectablePanel):
                 sl.action(tr(t"layout-workbench-undo = Undo"), self._undo, key="undo", available=self.history.can_undo),
                 sl.action(tr(t"layout-workbench-redo = Redo"), self._redo, key="redo", available=self.history.can_redo),
                 key="editing",
+                overflow="menu",
             ),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"layout-workbench-publish-sample = Publish sample"),
                     self._publish,
@@ -244,6 +245,7 @@ class Workbench(InspectablePanel):
                     available=not draft.publishing,
                 ),
                 key="publishing",
+                overflow="menu",
             ),
             sl.note(self.notice),
             self.inspector(),
@@ -332,7 +334,7 @@ class BuildPreview(InspectablePanel):
                 overflow=primitives.Paginate(key="records", per=4),
             ),
             sl.heading(tr(t"layout-workbench-toggle-tags = Add or remove tags")),
-            sl.action_controls(
+            sl.actions(
                 *(
                     sl.action(
                         tag,
@@ -343,6 +345,7 @@ class BuildPreview(InspectablePanel):
                     for i, tag in enumerate(_TAGS[:count], 1)
                 ),
                 key="tags",
+                overflow="menu",
             ),
             *history_controls(self.history),
             sl.note(

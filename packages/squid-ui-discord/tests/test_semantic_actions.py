@@ -1,4 +1,4 @@
-"""Discord ActionControls adaptation, routing, and sticky presentation state."""
+"""Discord Actions adaptation, routing, and sticky presentation state."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -11,9 +11,8 @@ from squid_ui.authoring.document import Asset, InlineAsset
 from squid_ui.authoring.presentations import corresponds
 from squid_ui.authoring.semantic import (
     Action,
-    ActionControls,
-    ControlDisplay,
-    ControlGroup,
+    Actions,
+    ControlOverflow,
     Download,
     Emphasis,
     Flexibility,
@@ -76,20 +75,20 @@ def _visible_action_keys(result: Any) -> set[str]:
 
 
 def test_thirty_six_actions_remain_reachable_across_certified_pages() -> None:
-    result = plan(ActionControls(_actions(36), key="demo"), target=DISCORD_V2_DPY27)
+    result = plan(Actions(_actions(36), key="demo"), target=DISCORD_V2_DPY27)
     assert _visible_action_keys(result) == {f"action.{index}" for index in range(36)}
     assert result.report.search is not None
     assert result.report.search.completion in (SearchCompletion.COMPLETE, SearchCompletion.EXHAUSTED)
 
 
 def test_explicit_action_groups_never_merge() -> None:
-    document = ActionControls(
-        (
-            ControlGroup("files", _actions(10)),
-            ControlGroup("admin", tuple(Action(f"admin.{index}", f"Admin {index}", _act) for index in range(10))),
+    document = (
+        Actions(_actions(10), key="files", overflow=ControlOverflow.WRAP),
+        Actions(
+            tuple(Action(f"admin.{i}", f"Admin {i}", _act) for i in range(10)),
+            key="admin",
+            overflow=ControlOverflow.WRAP,
         ),
-        key="toolbar",
-        display=ControlDisplay.GROUPED,
     )
 
     result = plan(document, target=DISCORD_V2_DPY27)
@@ -110,7 +109,7 @@ def test_strong_actions_and_links_remain_direct_unless_grouping_is_granted() -> 
     link = Link("docs", "Docs", "https://example.invalid")
 
     result = plan(
-        ActionControls((strong, grouped, link), key="mixed", display=ControlDisplay.GROUPED),
+        Actions((strong, grouped, link), key="mixed", overflow=ControlOverflow.MENU_FIRST),
         target=DISCORD_V2_DPY27,
     )
 
@@ -131,7 +130,7 @@ def test_strong_actions_and_links_remain_direct_unless_grouping_is_granted() -> 
 
 def test_grouped_route_keeps_the_selected_actions_policy_and_handler() -> None:
     action = Action("read", "Read", _act, mode=ActionMode.PARALLEL_READ)
-    result = plan(ActionControls((action,), key="demo", display=ControlDisplay.GROUPED), target=DISCORD_V2_DPY27)
+    result = plan(Actions((action,), key="demo", overflow=ControlOverflow.MENU_FIRST), target=DISCORD_V2_DPY27)
     picker = next(
         node
         for node in result.scene.expect_body(discord_scene.ComponentsV2).children
@@ -149,11 +148,11 @@ def test_grouped_route_keeps_the_selected_actions_policy_and_handler() -> None:
 def test_actions_choose_a_global_fit_instead_of_root_pagination() -> None:
     dense_document = (
         *(Paragraph(f"component {index}") for index in range(35)),
-        ActionControls(_actions(5), key="demo"),
+        Actions(_actions(5), key="demo"),
     )
 
     dense = plan(dense_document, target=DISCORD_V2_DPY27)
-    roomy = plan(ActionControls(_actions(5), key="demo"), target=DISCORD_V2_DPY27)
+    roomy = plan(Actions(_actions(5), key="demo"), target=DISCORD_V2_DPY27)
 
     assert not dense.scene.pagers
     assert (
@@ -177,7 +176,7 @@ def test_actions_find_a_global_fit_alongside_a_local_pager() -> None:
     document = (
         *(Paragraph(f"component {index}") for index in range(33)),
         Lines(("first", "second"), overflow=Paginate(key="local", per=1)),
-        ActionControls(_actions(5), key="demo"),
+        Actions(_actions(5), key="demo"),
     )
 
     result = plan(document, target=DISCORD_V2_DPY27)
@@ -192,11 +191,11 @@ def test_actions_find_a_global_fit_alongside_a_local_pager() -> None:
 
 def test_inactive_fallbacks_do_not_replace_the_primary_or_publish_effects() -> None:
     session = PresentationState()
-    inactive = Stack(tuple(ActionControls(_actions(1), key=f"inactive-{index}") for index in range(9)))
+    inactive = Stack(tuple(Actions(_actions(1), key=f"inactive-{index}") for index in range(9)))
     document = (
         *(Paragraph(f"component {index}") for index in range(35)),
         fallback(Paragraph("primary"), inactive),
-        ActionControls(_actions(5), key="visible", flexibility=Flexibility.STABLE),
+        Actions(_actions(5), key="visible", flexibility=Flexibility.STABLE),
     )
 
     result = plan(document, target=DISCORD_V2_DPY27, session=session)
@@ -213,7 +212,7 @@ def test_fallback_axes_are_discovered_when_their_rung_becomes_reachable() -> Non
         *(Paragraph(f"component {index}") for index in range(35)),
         fallback(
             Stack(tuple(Paragraph(f"primary {index}") for index in range(10))),
-            ActionControls(_actions(5), key="fallback-actions"),
+            Actions(_actions(5), key="fallback-actions"),
         ),
     )
 
@@ -238,7 +237,7 @@ def test_degraded_global_fit_prefers_less_loss_before_display_preference() -> No
     document = (
         Text("x" * 5000, overflow=alts("summary")),
         structural_fallback,
-        ActionControls(_actions(5), key="demo"),
+        Actions(_actions(5), key="demo"),
     )
 
     result = plan(document, target=DISCORD_V2_DPY27)
@@ -256,31 +255,31 @@ def test_degraded_global_fit_prefers_less_loss_before_display_preference() -> No
 
 @pytest.mark.parametrize("count", [5, 36, 76])
 def test_action_counts_preserve_every_control(count: int) -> None:
-    result = plan(ActionControls(_actions(count), key="demo"), target=DISCORD_V2_DPY27)
+    result = plan(Actions(_actions(count), key="demo"), target=DISCORD_V2_DPY27)
     assert _visible_action_keys(result) == {f"action.{index}" for index in range(count)}
 
 
 @pytest.mark.parametrize(("initial", "changed"), [(5, 5), (5, 36), (36, 5), (36, 76), (76, 36)])
 def test_changed_actions_recertify_the_current_controls(initial: int, changed: int) -> None:
     session = PresentationState()
-    first = plan(ActionControls(_actions(initial), key="demo"), target=DISCORD_V2_DPY27, session=session)
+    first = plan(Actions(_actions(initial), key="demo"), target=DISCORD_V2_DPY27, session=session)
     session.apply_updates(first.session_updates)
-    result = plan(ActionControls(_actions(changed), key="demo"), target=DISCORD_V2_DPY27, session=session)
+    result = plan(Actions(_actions(changed), key="demo"), target=DISCORD_V2_DPY27, session=session)
     assert _visible_action_keys(result) == {f"action.{index}" for index in range(changed)}
 
 
 def test_reordering_actions_preserves_every_control() -> None:
     session = PresentationState()
     actions = _actions(36)
-    first = plan(ActionControls(actions, key="demo"), target=DISCORD_V2_DPY27, session=session)
+    first = plan(Actions(actions, key="demo"), target=DISCORD_V2_DPY27, session=session)
     session.apply_updates(first.session_updates)
-    result = plan(ActionControls(tuple(reversed(actions)), key="demo"), target=DISCORD_V2_DPY27, session=session)
+    result = plan(Actions(tuple(reversed(actions)), key="demo"), target=DISCORD_V2_DPY27, session=session)
     assert _visible_action_keys(result) == {f"action.{index}" for index in range(36)}
 
 
 def test_large_action_groups_reuse_the_committed_allocation_for_page_turns() -> None:
     session = PresentationState()
-    document = ActionControls(_actions(76), key="demo")
+    document = Actions(_actions(76), key="demo")
     first = plan(document, target=DISCORD_V2_DPY27, session=session)
     session.apply_updates(first.session_updates)
     assert first.scene.pagers[0].pages is not None
@@ -292,7 +291,7 @@ def test_large_action_groups_reuse_the_committed_allocation_for_page_turns() -> 
 
 
 def test_search_budget_exhaustion_reports_the_best_incumbent() -> None:
-    document = (truncate(Paragraph("x" * 5000)), ActionControls(_actions(5), key="demo"))
+    document = (truncate(Paragraph("x" * 5000)), Actions(_actions(5), key="demo"))
 
     with pytest.raises(CompositionSearchExhaustedError):
         plan(document, target=DISCORD_V2_DPY27, search_budget=1)
@@ -320,7 +319,7 @@ def test_search_budget_exhaustion_reports_the_best_incumbent() -> None:
 
 
 def test_a_complete_search_reports_its_shared_work_budget() -> None:
-    result = plan(ActionControls(_actions(5), key="demo"), target=DISCORD_V2_DPY27, search_budget=50_000)
+    result = plan(Actions(_actions(5), key="demo"), target=DISCORD_V2_DPY27, search_budget=50_000)
     assert result.report.search is not None
     assert result.report.search.completion is SearchCompletion.COMPLETE
     assert result.report.search.optimal
@@ -335,7 +334,7 @@ def test_an_unopened_branch_leaves_no_trace_of_itself() -> None:
     """A hidden branch is not lowered at all, so it cannot stage anything on the way past."""
     hidden = Stack(
         (
-            ActionControls(_actions(3), key="hidden-actions"),
+            Actions(_actions(3), key="hidden-actions"),
             List(tuple(ListItem(str(index), f"hidden {index}") for index in range(40)), key="hidden-list"),
             Download(
                 "hidden-download",
@@ -360,14 +359,14 @@ def test_opening_a_fallback_abandons_the_decisions_under_the_old_branch() -> Non
     """Selected effects and bindings belong only to the active replacement branches."""
     inner = fallback(
         Stack(tuple(Paragraph(f"inner primary {index}") for index in range(8))),
-        ActionControls(_actions(5), key="inner-actions"),
+        Actions(_actions(5), key="inner-actions"),
     )
     document = (
         *(Paragraph(f"component {index}") for index in range(33)),
         fallback(
             Stack(
                 (
-                    ActionControls(_actions(5), key="outer-actions"),
+                    Actions(_actions(5), key="outer-actions"),
                     *(Paragraph(f"outer {index}") for index in range(10)),
                 )
             ),
@@ -398,7 +397,7 @@ def test_a_strategy_and_a_ladder_rung_are_weighed_against_each_other(ladder_prio
             Text("compact", overflow=Never()),
             priority=ladder_priority,
         ),
-        ActionControls(_actions(5), key="demo"),
+        Actions(_actions(5), key="demo"),
     )
 
     result = plan(document, target=DISCORD_V2_DPY27)

@@ -98,7 +98,9 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
                     remembered.append(number)
                     await event.acknowledge()
 
-                return sl.action_controls(sl.action(f"Remember {number}", remember, key="remember"), key="actions")
+                return sl.actions(
+                    sl.action(f"Remember {number}", remember, key="remember"), key="actions", overflow="menu"
+                )
 
             return sl.stack(
                 sl.bullets(*(sl.bullet(str(i), key=f"item-{i}") for i in range(5)), key="results", group_size=2),

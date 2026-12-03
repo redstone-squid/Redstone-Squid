@@ -31,7 +31,7 @@ def run(scenario: str, enabled: bool, count: int = 60) -> tuple[float, int, int,
     document = sl.Document(
         (
             sl.paginated(*paragraphs, key="r", title="Region"),
-            sl.action_controls(sl.action("Run", handler, key="run"), key="actions"),
+            sl.actions(sl.action("Run", handler, key="run"), key="actions", overflow="menu"),
         )
     )
     for index in range(count + 1):
@@ -45,7 +45,7 @@ def run(scenario: str, enabled: bool, count: int = 60) -> tuple[float, int, int,
             document = sl.Document(
                 (
                     sl.paginated(*children, key="r", title="Region"),
-                    sl.action_controls(sl.action("Run", Receiver(index).handle, key="run"), key="actions"),
+                    sl.actions(sl.action("Run", Receiver(index).handle, key="run"), key="actions", overflow="menu"),
                 )
             )
         positions = {"$/r": PagePosition(page=index % 2)} if scenario == "page-turn" else None

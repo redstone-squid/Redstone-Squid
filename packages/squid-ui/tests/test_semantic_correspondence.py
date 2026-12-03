@@ -118,8 +118,8 @@ def test_callback_changes_require_specific_declarations_without_invocation() -> 
         raise AssertionError("planning must not invoke handlers")
 
     button = sl.action("Open", original, key="open")
-    content = sl.action_controls(button, key="actions")
-    changed = sl.action_controls(replace(button, on_trigger=replacement), key="actions")
+    content = sl.actions(button, key="actions", overflow="menu")
+    changed = sl.actions(replace(button, on_trigger=replacement), key="actions", overflow="menu")
     choice = alternative(changed, key="changed", fidelity=equivalent())
     group = alternatives(choice, content=content, key="toolbar")
     with pytest.raises(LayoutInvariantError, match="undeclared interaction"):
@@ -131,8 +131,8 @@ def test_callback_changes_require_specific_declarations_without_invocation() -> 
 
 
 def test_changed_link_destination_is_behavior() -> None:
-    content = sl.action_controls(sl.link("Docs", "https://example.com/old", key="docs"), key="links")
-    changed = sl.action_controls(sl.link("Docs", "https://example.com/new", key="docs"), key="links")
+    content = sl.actions(sl.link("Docs", "https://example.com/old", key="docs"), key="links", overflow="menu")
+    changed = sl.actions(sl.link("Docs", "https://example.com/new", key="docs"), key="links", overflow="menu")
     choice = alternative(changed, key="new", fidelity=equivalent())
     with pytest.raises(LayoutInvariantError, match="undeclared interaction"):
         check_alternative(alternatives(choice, content=content, key="toolbar"), choice)

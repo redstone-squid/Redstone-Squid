@@ -14,7 +14,7 @@ def tree() -> object:
     return ui.stack(
         ui.section(
             ui.heading("Editor"),
-            s.ActionControls(
+            s.Actions(
                 (
                     s.Action("save", "Save", pressed),
                     s.Action("cancel", "Cancel", pressed, available=False),
@@ -33,12 +33,12 @@ def tree() -> object:
         ("Action[available=false]", ["cancel"]),
         ('Action[label*="av"]', ["save"]),
         ('Section Action:not([key="cancel"])', ["save"]),
-        ("ActionControls > Action", ["save", "cancel"]),
+        ("Actions > Action", ["save", "cancel"]),
         ('Action:is([key="cancel"], [key="save"])', ["save", "cancel"]),
         ('Action[key="cancel"], Action[key="save"]', ["save", "cancel"]),
         ("Action, Action", ["save", "cancel"]),
-        ('ActionControls:has(> Action[key="save"])', ["toolbar"]),
-        ("ActionControls:has(:scope > Action)", ["toolbar"]),
+        ('Actions:has(> Action[key="save"])', ["toolbar"]),
+        ("Actions:has(:scope > Action)", ["toolbar"]),
         ('Section [key="save"]', ["save"]),
         ("Section :is(Action)", ["save", "cancel"]),
         ("Action[guard=null]", ["save", "cancel"]),
@@ -93,7 +93,7 @@ def test_invalid_syntax_has_source_position(source: str) -> None:
 
 def test_nested_pseudo_classes_and_relative_has_lists() -> None:
     captured = index_tree(tree())
-    result = query(captured, parse('ActionControls:not(:has([key="missing"])):has(> Heading, > Action)'))
+    result = query(captured, parse('Actions:not(:has([key="missing"])):has(> Heading, > Action)'))
     assert result.one().key == "toolbar"
     with pytest.raises(SelectorSyntaxError, match="nesting"):
         parse(":is(" * 65 + "*" + ")" * 65)

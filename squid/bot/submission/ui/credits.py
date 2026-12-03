@@ -59,7 +59,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                         if credit.proposed_account_id
                         else []
                     ),
-                    sl.action_controls(
+                    sl.actions(
                         sl.form_trigger(
                             tr(t"credits-edit = Edit credit"),
                             sl.forms.FormSpec[sd.Request](
@@ -98,13 +98,14 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                             key=f"remove-{index}",
                         ),
                         key=f"credit-{index}",
+                        overflow="menu",
                     ),
                 ).unbreakable()
             )
         if rows:
             nodes.append(sl.paginated(*rows, key="credits", title="", page_size=5))
         nodes.append(
-            sl.action_controls(
+            sl.actions(
                 sl.form_trigger(
                     tr(t"credits-add-name = Add name or Minecraft player"),
                     sl.forms.FormSpec[sd.Request](
@@ -168,6 +169,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                     on_submit=partial(self._add_reference, credits, revision),
                 ),
                 key="add-credit",
+                overflow="menu",
             )
         )
         if self.matches and revision == self.match_revision:

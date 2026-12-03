@@ -6,9 +6,10 @@ from types import MappingProxyType
 from typing import Any
 
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import Action, ControlDisplay, LayoutNode, Link, RoutedAction, Tone
+from squid_ui.authoring.semantic import Action, ControlOverflow, LayoutNode, Link, RoutedAction, Tone
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import action_controls, field, fields, heading, note, progress, stack
+from squid_ui.factories import actions as build_actions
+from squid_ui.factories import field, fields, heading, note, progress, stack
 from squid_ui.interactions.forms import Form, FormField, FormLike, FormSpec
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
@@ -312,14 +313,15 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             heading(self.title),
             heading(review.label if review.label is not None else controls.chrome.review, level=3),
             *body,
-            action_controls(
+            build_actions(
                 *(controls.action(step.label, f"goto:{step.key}", key=f"{self.key}.goto.{step.key}") for step in steps),
                 key=f"{self.key}.review",
+                overflow="menu",
             )
             if steps
             else None,
             note(review.note) if review.note is not None else None,
-            action_controls(
+            build_actions(
                 controls.action(
                     controls.chrome.finish,
                     "finish",
@@ -329,7 +331,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 ),
                 *self._host_actions(),
                 key=f"{self.key}.chrome",
-                display=ControlDisplay.INDIVIDUAL,
+                overflow=ControlOverflow.WRAP,
             ),
         )
 
@@ -383,7 +385,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             progress(index + 1, maximum=len(live), label=controls.chrome.step_progress(index + 1, len(live))),
             heading(current.label, level=3),
             *controls.content(current.content),
-            action_controls(
+            build_actions(
                 controls.action(
                     controls.chrome.back,
                     "back",
@@ -393,7 +395,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 primary,
                 *self._host_actions(),
                 key=f"{self.key}.chrome",
-                display=ControlDisplay.INDIVIDUAL,
+                overflow=ControlOverflow.WRAP,
             ),
         )
 

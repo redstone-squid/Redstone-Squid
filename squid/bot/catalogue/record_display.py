@@ -73,7 +73,7 @@ def record_standings(
         sl.note(tr(t"search-grouped-tied-holders = Tied holders"))
         if len(holders) > 1 and criterion is not RecordCriterion.FRONTIER
         else None,
-        sl.action_controls(
+        sl.actions(
             *(
                 sl.action(
                     tr(t"record-browse-open-holder = Open build #{build_id!s}"),
@@ -83,6 +83,7 @@ def record_standings(
                 for build_id in others
             ),
             key="record-holders",
+            overflow="menu",
         )
         if others
         else None,

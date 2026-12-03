@@ -50,10 +50,11 @@ def test_message_renderer_draws_sdk_blocks_and_client_kwargs() -> None:
         sl.stack(
             sl.heading("Build review"),
             sl.paragraph("Ready for *review*."),
-            sl.action_controls(
+            sl.actions(
                 sl.action("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
                 sl.link("Source", "https://example.com/build", key="source"),
                 key="actions",
+                overflow="menu",
             ),
         ),
         target=ss.SLACK_MESSAGE_SDK343,

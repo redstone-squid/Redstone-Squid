@@ -80,7 +80,7 @@ class _ModerationActions(sl.Component[ComponentsV2Target, sd.Request[Any, Redsto
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
         return (
             _tag_fields(self._tag),
-            sl.action_controls(
+            sl.actions(
                 *(
                     sl.action(
                         _action_label(action),
@@ -91,6 +91,7 @@ class _ModerationActions(sl.Component[ComponentsV2Target, sd.Request[Any, Redsto
                     for action in self._actions
                 ),
                 key="moderation-actions",
+                overflow="menu",
             ),
         )
 
@@ -242,7 +243,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 ),
             )
         return (
-            sl.action_controls(
+            sl.actions(
                 sl.form_trigger(
                     tr(t"bot-tags-view-propose-tag = Propose tag"),
                     self._proposal_form(),
@@ -250,6 +251,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     on_submit=self._propose,
                 ),
                 key="contribution-forms",
+                overflow="menu",
             ),
         )
 
@@ -264,13 +266,14 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _alias_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"tags-choose-restriction = Choose restriction"),
                     self._choose_restriction,
                     key="choose-restriction",
                 ),
                 key="restriction-actions",
+                overflow="menu",
             )
         ]
         if self._restriction is not None:

@@ -19,9 +19,9 @@ class Counter(ui.Component):
 
     @override
     def render(self) -> ui.LayoutNode:
-        return ui.block(
+        return ui.section(
             ui.paragraph(str(self.value)),
-            ui.action_controls(ui.action("Increment", self.increment, key="increment"), key="actions"),
+            ui.actions(ui.action("Increment", self.increment, key="increment"), key="actions", overflow="menu"),
         )
 
     async def increment(self, _event: ui.PressEvent) -> None:
@@ -44,7 +44,7 @@ class Parent(ui.Component):
 
     @override
     def render(self) -> ui.LayoutNode:
-        return ui.block(*self.children)
+        return ui.section(*self.children)
 
 
 def _commit(runtime: ComponentRuntime) -> None:
@@ -138,7 +138,7 @@ def test_invalid_explicit_keys_are_rejected(key: str) -> None:
 
 
 def test_duplicate_keys_are_rejected_across_nested_containers() -> None:
-    parent = Parent(Counter().keyed("same"), ui.block(Counter().keyed("same")))
+    parent = Parent(Counter().keyed("same"), ui.section(Counter().keyed("same")))
     with pytest.raises(ui.LayoutInvariantError, match="duplicate Boundary key"):
         render_component_tree(parent)
 

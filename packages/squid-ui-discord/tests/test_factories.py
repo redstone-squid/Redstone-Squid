@@ -121,12 +121,12 @@ class TestRefusals:
             sl.section(sl.paragraph("a"), 3, title=sl.heading("H"))  # type: ignore[arg-type]
 
     def test_collections_refuse_foreign_elements(self) -> None:
-        with pytest.raises(TypeError, match=r"sl\.action_controls\(\) argument 0: text is not an entry here"):
-            sl.action_controls("Vote", key="votes")  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match=r"sl\.actions\(\) argument 0: text is not an entry here"):
+            sl.actions("Vote", key="votes", overflow="menu")  # type: ignore[arg-type]
 
     def test_collections_still_ask_sequences_to_unpack(self) -> None:
-        with pytest.raises(TypeError, match=r"unpack it, e\.g\. sl\.action_controls\(\*entries\)"):
-            sl.action_controls([sl.action("Vote", _noop, key="vote")], key="votes")  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match=r"unpack it, e\.g\. sl\.actions\(\*entries\)"):
+            sl.actions([sl.action("Vote", _noop, key="vote")], key="votes", overflow="menu")  # type: ignore[arg-type]
 
 
 class TestParity:
@@ -206,10 +206,10 @@ class TestParity:
         assert sl.link("Docs", "https://example.invalid", key="docs") == sl.semantic.Link(
             "docs", sl.plain("Docs"), "https://example.invalid"
         )
-        assert sl.control_group(sl.action("Vote", _noop, key="vote"), key="g") == sl.semantic.ControlGroup(
+        assert sl.action_row(sl.action("Vote", _noop, key="vote"), key="g") == sl.semantic.ActionRow(
             "g", (sl.semantic.Action("vote", sl.plain("Vote"), _noop),)
         )
-        assert sl.action_controls(sl.action("Vote", _noop, key="vote"), key="a") == sl.semantic.ActionControls(
+        assert sl.actions(sl.action("Vote", _noop, key="vote"), key="a", overflow="menu") == sl.semantic.Actions(
             (sl.semantic.Action("vote", sl.plain("Vote"), _noop),), "a"
         )
         assert sl.choice("Yes", key="y", description="d") == sl.semantic.Choice("y", sl.plain("Yes"), sl.plain("d"))

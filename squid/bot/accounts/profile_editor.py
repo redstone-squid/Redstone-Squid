@@ -53,13 +53,14 @@ class ProfileEditor(sl.Component[ComponentsV2Target, sd.Request]):
         return (
             self.editor,
             *history_controls(self.history),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"account-view-cancel = Cancel"),
                     self._cancel,
                     key="cancel-profile-edit",
                 ),
                 key="profile-editor-actions",
+                overflow="menu",
             ),
         )
 

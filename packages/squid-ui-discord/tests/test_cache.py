@@ -15,7 +15,7 @@ from squid_ui import Palette, Role, Tone, fallback, form_trigger
 from squid_ui.authoring.presentations import corresponds, losses, omit, ref
 from squid_ui.authoring.semantic import (
     Action,
-    ActionControls,
+    Actions,
     Heading,
     List,
     ListItem,
@@ -111,13 +111,13 @@ def test_cache_hit_reuses_structure_and_rebinds_current_handler() -> None:
     cache = PartitionHintCache()
     session = PresentationState()
     first = plan(
-        ActionControls((Action("run", "Run", _first),), key="tools"),
+        Actions((Action("run", "Run", _first),), key="tools"),
         target=DISCORD_V2_DPY27,
         session=session,
         cache=cache,
     )
     second = plan(
-        ActionControls((Action("run", "Run", _second),), key="tools"),
+        Actions((Action("run", "Run", _second),), key="tools"),
         target=DISCORD_V2_DPY27,
         session=session,
         cache=cache,
@@ -135,7 +135,7 @@ def test_partition_hint_recertifies_the_selected_controls(monkeypatch) -> None:
     def document(handler):
         return (
             *(Paragraph(f"component {index}") for index in range(35)),
-            ActionControls(
+            Actions(
                 tuple(Action(f"run.{index}", f"Run {index}", handler) for index in range(5)),
                 key="tools",
             ),
@@ -228,7 +228,7 @@ def test_cached_fallback_hint_recertifies_the_current_callback() -> None:
             *(Paragraph(f"component {index}") for index in range(35)),
             fallback(
                 Stack(tuple(Paragraph(f"primary {index}") for index in range(10))),
-                ActionControls((Action("run", "Run", handler),), key="fallback-actions"),
+                Actions((Action("run", "Run", handler),), key="fallback-actions"),
             ),
         )
 
@@ -315,7 +315,7 @@ def test_shared_pagination_stages_equivalent_cursors_with_or_without_a_cache() -
 
 @pytest.mark.parametrize("automatic", [False, True])
 def test_exact_memo_skips_cache_key_lowering_and_binding_collection(monkeypatch, automatic: bool) -> None:
-    document = ActionControls((Action("run", "Run", _first),), key="tools")
+    document = Actions((Action("run", "Run", _first),), key="tools")
     session = PresentationState()
     snapshot = ExactPlanCache()
     options = CompositionOptions(automatic=automatic)

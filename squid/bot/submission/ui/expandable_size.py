@@ -113,7 +113,7 @@ class DoorSizeEditor(SectionEditorScreen):
             *super().render(),
             sd.v2.panel(
                 sd.v2.text(expandable_size_text(current)),
-                sl.action_controls(
+                sl.actions(
                     None
                     if advanced
                     else sl.action(
@@ -126,6 +126,7 @@ class DoorSizeEditor(SectionEditorScreen):
                         tr(t"expandable-size-clear = Clear expandable size"), self._clear, key="clear_expansion"
                     ),
                     key="expandable-size-actions",
+                    overflow="menu",
                 ),
             ),
         )
@@ -238,9 +239,10 @@ class AdvancedExpandableSize(sd.Screen[None]):
                 )
             )
         rows.append(
-            sl.action_controls(
+            sl.actions(
                 sl.action(tr(t"draft-editor-done = Done"), sd.on_press(self._done), key="done"),
                 key="advanced-size-actions",
+                overflow="menu",
             )
         )
         return (sd.v2.panel(*rows),)

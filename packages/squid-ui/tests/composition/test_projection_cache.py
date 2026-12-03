@@ -42,12 +42,12 @@ async def page_changed(event: sl.PageEvent) -> None:
 
 
 def document(
-    handler: PressHandler, page: int = 0, *, display: sl.semantic.ControlDisplay = sl.semantic.ControlDisplay.AUTO
+    handler: PressHandler, page: int = 0, *, display: sl.semantic.ControlOverflow = sl.semantic.ControlOverflow.MENU
 ) -> sl.Document:
     return sl.Document(
         (
             sl.paginated(
-                sl.action_controls(sl.action("Open", handler, key="open"), key="actions", display=display),
+                sl.actions(sl.action("Open", handler, key="open"), key="actions", overflow=display),
                 sl.paragraph("Second", key="second"),
                 key="r",
                 title="Region",
@@ -115,7 +115,7 @@ class Outputs:
 
 
 def test_projection_lru_evicts_and_recomputes_without_mutating_source() -> None:
-    original = plan(sl.action_controls(sl.action("Open", ignored, key="open"), key="actions"), target=TARGET)
+    original = plan(sl.actions(sl.action("Open", ignored, key="open"), key="actions", overflow="menu"), target=TARGET)
     controls: dict[str, sl.semantic.Action[Any]] = {"open": sl.action("Open", ignored, key="open")}
     source = Outputs(original)
     allocation = ActionAllocation(source, controls, "projection", source.live, source.regions, capacity=2)
@@ -134,7 +134,7 @@ def test_projection_lru_evicts_and_recomputes_without_mutating_source() -> None:
 
 
 def test_failed_binding_does_not_cache_a_projection() -> None:
-    original = plan(sl.action_controls(sl.action("Open", ignored, key="open"), key="actions"), target=TARGET)
+    original = plan(sl.actions(sl.action("Open", ignored, key="open"), key="actions", overflow="menu"), target=TARGET)
     controls = {"open": sl.action("Open", FrontendHandler("different", ignored), key="open")}
     source = Outputs(original)
     allocation = ActionAllocation(source, controls, "projection", source.live, source.regions)
@@ -173,8 +173,8 @@ def test_rebinding_prepares_the_authored_snapshot_once() -> None:
         assert session.retained_composition is retained
 
 
-@pytest.mark.parametrize("display", [sl.semantic.ControlDisplay.INDIVIDUAL, sl.semantic.ControlDisplay.GROUPED])
-async def test_reused_layout_releases_superseded_callback_receivers(display: sl.semantic.ControlDisplay) -> None:
+@pytest.mark.parametrize("display", [sl.semantic.ControlOverflow.WRAP, sl.semantic.ControlOverflow.MENU_FIRST])
+async def test_reused_layout_releases_superseded_callback_receivers(display: sl.semantic.ControlOverflow) -> None:
     class Receiver:
         def __init__(self, name: str) -> None:
             self.name = name
@@ -211,12 +211,12 @@ async def test_grouped_callbacks_with_repeated_local_keys_keep_their_scope() -> 
     called: list[str] = []
 
     def grouped(version: str) -> sl.Document:
-        def group(name: str) -> sl.semantic.ActionControls:
+        def group(name: str) -> sl.semantic.Actions:
             async def handler(event: sl.PressEvent) -> None:
                 called.append(f"{version}:{name}")
 
-            return sl.action_controls(
-                sl.action("Run", handler, key="run"), key=name, display=sl.semantic.ControlDisplay.GROUPED
+            return sl.actions(
+                sl.action("Run", handler, key="run"), key=name, overflow=sl.semantic.ControlOverflow.MENU_FIRST
             )
 
         return sl.Document((group("left"), group("right")))
@@ -298,10 +298,10 @@ async def test_live_templates_preserve_selected_fallback_handlers() -> None:
     node = sl.Document(
         (
             sl.fallback(
-                sl.action_controls(sl.action("Primary", primary, key="action"), key="actions"),
-                sl.action_controls(sl.action("Alternate", replacement, key="action"), key="actions"),
+                sl.actions(sl.action("Primary", primary, key="action"), key="actions", overflow="menu"),
+                sl.actions(sl.action("Alternate", replacement, key="action"), key="actions", overflow="menu"),
             ),
-            sl.action_controls(sl.action("Other", ordinary, key="other"), key="other-actions"),
+            sl.actions(sl.action("Other", ordinary, key="other"), key="other-actions", overflow="menu"),
         )
     )
     options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "@0")): "fallback-1"})
@@ -315,8 +315,8 @@ async def test_live_templates_preserve_selected_fallback_handlers() -> None:
     assert sorted(calls) == ["ordinary", "replacement"]
 
 
-@pytest.mark.parametrize("display", [sl.semantic.ControlDisplay.INDIVIDUAL, sl.semantic.ControlDisplay.GROUPED])
-async def test_action_templates_release_live_dispatch_policy(display: sl.semantic.ControlDisplay) -> None:
+@pytest.mark.parametrize("display", [sl.semantic.ControlOverflow.WRAP, sl.semantic.ControlOverflow.MENU_FIRST])
+async def test_action_templates_release_live_dispatch_policy(display: sl.semantic.ControlOverflow) -> None:
     class Receiver:
         async def handle(self, event: sl.PressEvent) -> None:
             pass
@@ -332,7 +332,7 @@ async def test_action_templates_release_live_dispatch_policy(display: sl.semanti
         "Run", receiver.handle, key="run", mode=ActionMode.REBASE, guard=receiver, record=history, busy=busy
     )
     session = PresentationState()
-    result = plan(sl.action_controls(control, key="actions", display=display), target=TARGET, session=session)
+    result = plan(sl.actions(control, key="actions", overflow=display), target=TARGET, session=session)
     allocation = retained_allocation(result)
     assert isinstance(allocation, ActionAllocation)
     templates = allocation.source
@@ -350,7 +350,7 @@ async def test_action_templates_release_live_dispatch_policy(display: sl.semanti
 
 
 def test_projection_byte_limit_skips_oversized_entries() -> None:
-    original = plan(sl.action_controls(sl.action("Open", ignored, key="open"), key="actions"), target=TARGET)
+    original = plan(sl.actions(sl.action("Open", ignored, key="open"), key="actions", overflow="menu"), target=TARGET)
     controls = {"open": sl.action("Open", ignored, key="open")}
     source = Outputs(original)
     allocation = ActionAllocation(source, controls, "projection", source.live, source.regions, max_bytes=1)

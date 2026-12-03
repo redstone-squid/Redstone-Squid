@@ -126,7 +126,7 @@ def navigation_candidate[R, C](
     binding = None
     if isinstance(node, sem.Paragraph):
         payload = TextRealization(resolve_text(node.content, context.localization).nodes)
-    elif isinstance(node, sem.ActionControls):
+    elif isinstance(node, sem.Actions):
         payload = ActionsRealization(navigation=True)
         children = tuple(
             navigation_candidate(

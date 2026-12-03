@@ -18,11 +18,11 @@ async def portable(event: sl.PressEvent) -> None:
 
 control = sl.action("Discord", discord, key="discord")
 assert_type(control, Action[sd.Request])
-node = sl.stack(sl.action_controls(control, key="actions"))
+node = sl.stack(sl.actions(control, key="actions", overflow="menu"))
 compatible: sl.LayoutNode[ComponentsV2Target, sd.Request] = node
 # A portable document must accept every invocation context.
 incompatible: sl.LayoutNode = node  # type: ignore
-portable_node = sl.action_controls(sl.action("Portable", portable, key="portable"), key="actions")
+portable_node = sl.actions(sl.action("Portable", portable, key="portable"), key="actions", overflow="menu")
 portable_on_discord: sl.LayoutNode[ComponentsV2Target, sd.Request] = portable_node
 
 

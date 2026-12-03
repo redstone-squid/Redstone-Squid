@@ -106,9 +106,10 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
     semantic.Timestamp: lambda: sl.timestamp(_INSTANT),
     semantic.ZonedTimestamp: lambda: sl.zoned_timestamp(ZonedDateTime(_INSTANT, "Europe/Berlin")),
     semantic.FormTrigger: lambda: sl.form_trigger("Edit", _FORM, key="form", on_submit=_submitted),
-    semantic.ActionControls: lambda: sl.action_controls(
+    semantic.Actions: lambda: sl.actions(
         sl.action("Go", _pressed, key="go"),
         key="actions",
+        overflow="menu",
     ),
     semantic.Choices: lambda: sl.choices(sl.choice("Yes", key="yes"), key="choices", on_change=_ignore),
     semantic.EntityPicker: lambda: sl.entity_picker(

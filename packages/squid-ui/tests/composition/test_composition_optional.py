@@ -56,7 +56,7 @@ def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[A
         sl.optional(
             sl.stack(
                 sl.paragraph("Optional body", key="body"),
-                sl.action_controls(sl.action("Optional action", untouched, key="action"), key="actions"),
+                sl.actions(sl.action("Optional action", untouched, key="action"), key="actions", overflow="menu"),
                 key="extra",
             )
         ),

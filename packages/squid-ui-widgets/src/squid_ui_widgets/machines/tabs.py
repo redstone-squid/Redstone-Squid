@@ -4,9 +4,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlDisplay, Emphasis, LayoutNode
+from squid_ui.authoring.semantic import ControlOverflow, Emphasis, LayoutNode
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import action_controls, choice, heading, stack
+from squid_ui.factories import actions as build_actions
+from squid_ui.factories import choice, heading, stack
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
 from squid_ui_widgets.drivers import FormValues, MachineControls
@@ -94,7 +95,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """Render the selected tab and an adaptive selector."""
         current = next((tab for tab in self.tabs if tab.key == state.selected), self.tabs[0])
         if len(self.tabs) <= 5:
-            selector = action_controls(
+            selector = build_actions(
                 *(
                     controls.action(
                         tab.label,
@@ -106,7 +107,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                     for tab in self.tabs
                 ),
                 key=self.key,
-                display=ControlDisplay.INDIVIDUAL,
+                overflow=ControlOverflow.WRAP,
             )
         else:
             selector = controls.choices(

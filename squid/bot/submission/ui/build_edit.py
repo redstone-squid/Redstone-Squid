@@ -414,7 +414,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         children.extend(
             (
                 sd.v2.separator(),
-                sl.action_controls(*self._actions(), key="build-edit-actions"),
+                sl.action_row(*self._actions(), key="build-edit-actions"),
             )
         )
         nodes.append(
@@ -431,13 +431,14 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
 
         return (
             sl.status(reason, tone=sl.Tone.WARNING),
-            sl.action_controls(
+            sl.actions(
                 sl.routed_action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
                     build_controls.recover_build_editor.custom_id(build_id=self._build_id, session=self.session_id),
                     key="restart",
                 ),
                 key="build-edit-recovery",
+                overflow="menu",
             ),
         )
 
@@ -694,8 +695,10 @@ class BuildEditPreview(sd.Screen[None]):
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
         return (
             self.node,
-            sl.action_controls(
-                sl.action(tr(t"draft-editor-done = Done"), self._done, key="done"), key="preview-actions"
+            sl.actions(
+                sl.action(tr(t"draft-editor-done = Done"), self._done, key="done"),
+                key="preview-actions",
+                overflow="menu",
             ),
         )
 

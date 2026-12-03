@@ -119,10 +119,11 @@ class LookupScreen(sd.Screen[Suggestion]):
             sl.heading(self.title),
             *help_text,
             self.picker,
-            sl.action_controls(
+            sl.actions(
                 sl.action(self.confirm, self._confirm, key="confirm", available=bool(self.picker.picked)),
                 sl.action(tr(t"lookup-cancel = Cancel"), self._cancel, key="cancel"),
                 key="lookup-actions",
+                overflow="menu",
             ),
         )
 

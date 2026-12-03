@@ -19,7 +19,7 @@ from squid_ui.target_types import Renderable
 
 type AllocationNode = (
     Renderable[Any, Any]
-    | sem.ControlGroup[Any]
+    | sem.ActionRow[Any]
     | sem.Action[Any]
     | sem.RoutedAction
     | sem.Link
@@ -83,11 +83,11 @@ class _AllocationComparison:
                 )
             case sem.Action(), sem.Action():
                 return replace(left, on_trigger=right.on_trigger) == right if self.rebind_actions else left == right
-            case sem.ActionControls(), sem.ActionControls():
+            case sem.Actions(), sem.Actions():
                 return replace(left, items=()) == replace(right, items=()) and self.same_children(
                     left.items, right.items
                 )
-            case sem.ControlGroup(), sem.ControlGroup():
+            case sem.ActionRow(), sem.ActionRow():
                 return replace(left, controls=()) == replace(right, controls=()) and self.same_children(
                     left.controls, right.controls
                 )

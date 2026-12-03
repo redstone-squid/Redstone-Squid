@@ -124,9 +124,13 @@ def test_bindings_remain_page_local_and_no_state_is_published() -> None:
         pytest.fail("planning invoked a handler")
 
     node = sl.paginated(
-        sl.action_controls(sl.action("First", handlers(FrontendHandler("joint.discord", first)), key="a"), key="first"),
-        sl.action_controls(
-            sl.action("Second", handlers(FrontendHandler("joint.discord", second)), key="b"), key="second"
+        sl.actions(
+            sl.action("First", handlers(FrontendHandler("joint.discord", first)), key="a"), key="first", overflow="menu"
+        ),
+        sl.actions(
+            sl.action("Second", handlers(FrontendHandler("joint.discord", second)), key="b"),
+            key="second",
+            overflow="menu",
         ),
         key="r",
         title="R",

@@ -151,7 +151,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         if not self._claims:
             # With no claims there is nothing to select, so the actions could never be used.
             return (panel,)
-        return (panel, sl.action_controls(*buttons, key="claim-actions"))
+        return (panel, sl.actions(*buttons, key="claim-actions", overflow="menu"))
 
     async def _select_claim(self, event: sd.ChoiceEvent) -> None:
         self.included = None

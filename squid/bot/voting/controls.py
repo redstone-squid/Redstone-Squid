@@ -29,13 +29,14 @@ if TYPE_CHECKING:
 polls = router.group("/polls")
 
 
-def poll_controls() -> sl.semantic.ActionControls:
+def poll_controls() -> sl.semantic.Actions:
     """The control row an open poll's card ends with."""
-    return sl.action_controls(
+    return sl.actions(
         sl.routed_action(
             tr(t"bot-voting-controls-close-poll = Close poll"), close_poll.custom_id(), key="close", tone=sl.Tone.DANGER
         ),
         key="poll.controls",
+        overflow="menu",
     )
 
 

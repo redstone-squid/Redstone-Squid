@@ -17,7 +17,7 @@ class InspectablePanel(sd.Screen):
         return ""
 
     def inspector(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-        controls = sl.action_controls(
+        controls = sl.actions(
             sl.action(
                 tr(t"layout-inspector-refresh-inspector = Refresh inspector")
                 if self.inspection
@@ -37,6 +37,7 @@ class InspectablePanel(sd.Screen):
                 else ()
             ),
             key="inspection-actions",
+            overflow="menu",
         )
         if not self.inspection:
             return controls

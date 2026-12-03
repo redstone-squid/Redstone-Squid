@@ -249,9 +249,10 @@ def _attachment_review_action(build: Build) -> sl.LayoutNode[ComponentsV2Target,
         and build.submission_status is BuildStatus.APPROVED
         and (build.extra_info.get("attachment_failures") or build.extra_info.get("attachment_resolutions"))
     ):
-        return sl.action_controls(
+        return sl.actions(
             sl.routed_action("Review attachments", review_attachments.custom_id(build_id=build.id), key="review"),
             key="attachment-review",
+            overflow="menu",
         )
     return None
 
@@ -270,7 +271,7 @@ def _build_source(build: Build) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Re
         if source.channel_id is not None and source.guild_id is not None and (jump_url := source.link):
             return (
                 note,
-                sl.action_controls(
+                sl.actions(
                     sl.routed_action(
                         "Preview original",
                         preview_build_source.custom_id(channel_id=source.channel_id, message_id=source.id),
@@ -278,6 +279,7 @@ def _build_source(build: Build) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Re
                     ),
                     sl.link("Original Discord message", jump_url, key="jump"),
                     key="source-actions",
+                    overflow="menu",
                 ),
             )
     return (note,)

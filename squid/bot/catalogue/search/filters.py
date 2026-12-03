@@ -149,7 +149,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         return tuple(nodes)
 
     def _controls(self) -> GuidedNode:
-        return sl.action_controls(
+        return sl.actions(
             sl.form_trigger(
                 tr(t"guided-search-edit-query = Type a query"),
                 self._query_form(self.query.text),
@@ -172,7 +172,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             ),
             *(self.actions() if self.actions is not None else ()),
             key="search-controls",
-            display=sl.semantic.ControlDisplay.INDIVIDUAL,
+            overflow=sl.semantic.ControlOverflow.WRAP,
         )
 
     def _filter_panel(self) -> tuple[GuidedNode, ...]:
@@ -204,7 +204,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             on_submit=partial(self._add_presence, field),
         )
         if field.name in VALUE_SOURCES and self.filter_picker is not None:
-            return (heading, self.filter_picker, sl.action_controls(presence, change, key="filter-step"))
+            return (heading, self.filter_picker, sl.actions(presence, change, key="filter-step", overflow="menu"))
         values = _menu_values(field, self.scope)
         if values:
             return (
@@ -215,11 +215,11 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                     maximum=len(values),
                     on_change=partial(self._choose_menu_value, field),
                 ),
-                sl.action_controls(presence, change, key="filter-step"),
+                sl.actions(presence, change, key="filter-step", overflow="menu"),
             )
         return (
             heading,
-            sl.action_controls(
+            sl.actions(
                 sl.form_trigger(
                     tr(t"guided-search-selected-field = Set {name} filter"),
                     self._field_form(field),
@@ -229,7 +229,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                 presence,
                 change,
                 key="filter-step",
-                display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                overflow=sl.semantic.ControlOverflow.WRAP,
             ),
         )
 
@@ -265,7 +265,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                         key=f"switch-{index}",
                     )
                 )
-        return sl.action_controls(
+        return sl.actions(
             sl.form_trigger(
                 filter_label(item, self.creators),
                 form,
@@ -279,7 +279,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             ),
             *switch,
             key=f"clause-{index}",
-            display=sl.semantic.ControlDisplay.INDIVIDUAL,
+            overflow=sl.semantic.ControlOverflow.WRAP,
         )
 
     async def _switch_selection(

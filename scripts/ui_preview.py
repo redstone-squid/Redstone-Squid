@@ -29,7 +29,7 @@ class Counter(sd.Screen):
     def render(self) -> sl.LayoutNode:
         return sl.section(
             sl.paragraph(str(self.count)),
-            sl.action_controls(sl.action("Add", self.add, key="add"), key="counter-actions"),
+            sl.actions(sl.action("Add", self.add, key="add"), key="counter-actions", overflow="menu"),
             title=sl.heading("Counter"),
         )
 

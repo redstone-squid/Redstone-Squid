@@ -181,7 +181,7 @@ class HelpScreen(sd.Screen):
             )
         return (
             body,
-            sl.action_controls(*links, key="help-links"),
+            sl.actions(*links, key="help-links", overflow="menu"),
         )
 
 

@@ -105,7 +105,7 @@ def test_finish_releases_live_planning_generations() -> None:
     runtime = ComponentRuntime(Panel())
     receiver = Receiver()
     reference = weakref.ref(receiver)
-    document = ui.Document((ui.action_controls(ui.action("Run", receiver.handle, key="run"), key="actions"),))
+    document = ui.Document((ui.actions(ui.action("Run", receiver.handle, key="run"), key="actions", overflow="menu"),))
     result = ui.planning.plan(
         document, target=DISCORD_V2_DPY27, session=runtime.presentation, snapshot=runtime.exact_plan_cache
     )

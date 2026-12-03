@@ -119,9 +119,9 @@ class AttachmentReview(sd.Screen[None]):
                 if message.guild_id and message.link
             ]
             if links:
-                nodes.append(sl.action_controls(*links, key="sources"))
+                nodes.append(sl.actions(*links, key="sources", overflow="menu"))
             nodes.append(
-                sl.action_controls(
+                sl.actions(
                     sl.action(
                         "Preview original", partial(self._review, build, self.index, "preview", ""), key="preview"
                     ),
@@ -136,6 +136,7 @@ class AttachmentReview(sd.Screen[None]):
                     sl.action("Other candidate", partial(self._candidate, item["attachment_id"]), key="candidate"),
                     len(failures) > 1 and sl.action("Next attachment", self._advance, key="advance"),
                     key="review-actions",
+                    overflow="menu",
                 )
             )
         else:
@@ -147,13 +148,14 @@ class AttachmentReview(sd.Screen[None]):
             nodes.extend(
                 (
                     sl.note(f"Last decision · {decision}"),
-                    sl.action_controls(
+                    sl.actions(
                         sl.action("Reopen last decision", partial(self._review, build, -1, "reopen", ""), key="reopen"),
                         key="history",
+                        overflow="menu",
                     ),
                 )
             )
-        nodes.append(sl.action_controls(sl.action("Next build", self._next, key="next"), key="queue"))
+        nodes.append(sl.actions(sl.action("Next build", self._next, key="next"), key="queue", overflow="menu"))
         return nodes
 
     async def _candidate(self, attachment_id: str, event: sd.PressEvent) -> None:

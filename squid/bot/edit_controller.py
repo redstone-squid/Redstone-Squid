@@ -226,10 +226,11 @@ class EditController:
                 await self._apply_history(event, self.redo)
 
             nodes.append(
-                sl.action_controls(
+                sl.actions(
                     can_undo and sl.action(tr(t"edit-history-undo = Undo"), undo, key="edit-undo"),
                     can_redo and sl.action(tr(t"edit-history-redo = Redo"), redo, key="edit-redo"),
                     key="saved-edit-history",
+                    overflow="menu",
                 )
             )
         return (*nodes, *self.refresh_controls())
@@ -248,9 +249,10 @@ class EditController:
             await self.refresh()
 
         return (
-            sl.action_controls(
+            sl.actions(
                 sl.action(tr(t"edits-refresh = Refresh saved values"), refresh, key="refresh-saved"),
                 key="edit-refresh",
+                overflow="menu",
             ),
         )
 

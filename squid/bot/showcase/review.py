@@ -108,7 +108,7 @@ class ReviewerPanel(InspectablePanel):
                 sl.field(tr(t"layout-review-your-comment = Your comment"), review.comment or "—"),
             ),
             sl.form_trigger(tr(t"layout-review-write-review = Write review"), ReviewForm(self), key="review"),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"layout-review-approve = Approve"),
                     self._approve,
@@ -128,6 +128,7 @@ class ReviewerPanel(InspectablePanel):
                     available=self.history.can_redo and not self.room.closed,
                 ),
                 key="review-actions",
+                overflow="menu",
             ),
             sl.note(self.notice),
             self.inspector(),
@@ -207,7 +208,7 @@ class ReviewSummary(InspectablePanel):
             else sl.note(tr(t"layout-review-waiting-for-reviewers = Waiting for reviewers.")),
             sl.heading(tr(t"layout-review-recent-activity = Recent activity")),
             sl.paragraph("\n".join(self.room.activity) or "No reviews yet."),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"layout-review-join-review = Join review"),
                     self._join,
@@ -221,6 +222,7 @@ class ReviewSummary(InspectablePanel):
                     available=not self.room.closed,
                 ),
                 key="room-actions",
+                overflow="menu",
             ),
             self.inspector(),
         )

@@ -620,13 +620,14 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             # The message can no longer be edited, so replace progress that would go stale.
             return (
                 sl.status(tr(t"draft-editor-expired = This panel has closed. Your answers are saved.")),
-                sl.action_controls(
+                sl.actions(
                     sl.routed_action(
                         tr(t"draft-editor-reopen = Reopen draft"),
                         DraftEditorScreen.open_draft.custom_id(draft_id=ws.draft.snapshot.id, session=self.session_id),
                         key="reopen",
                     ),
                     key="draft-reopen",
+                    overflow="menu",
                 ),
             )
         if not ws.loaded:
@@ -662,13 +663,14 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         ]
         if any(file.kind == "schematic" for file in ws.attachments):
             files.append(
-                sl.action_controls(
+                sl.actions(
                     sl.action(
                         tr(t"draft-inference-action = Infer from schematic"),
                         self._infer_schematic,
                         key="infer_schematic",
                     ),
                     key="draft-inference-actions",
+                    overflow="menu",
                 )
             )
         if ws.notice and ws.hallway_report is not None:
@@ -690,10 +692,11 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             children.extend(
                 (
                     sl.paragraph(tr(t"draft-editor-waiting-hint = This message updates when your files are ready.")),
-                    sl.action_controls(
+                    sl.actions(
                         preview,
                         sl.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
                         key="draft-waiting-actions",
+                        overflow="menu",
                     ),
                 )
             )
@@ -717,7 +720,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         children.extend(
             (
                 sl.paragraph(footer),
-                sl.action_controls(
+                sl.actions(
                     preview,
                     ws.draft.edit_source is None
                     and sl.action(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),
@@ -730,6 +733,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         available=missing == 0,
                     ),
                     key="draft-submit-actions",
+                    overflow="menu",
                 ),
             )
         )
@@ -744,9 +748,10 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             children.extend(
                 (
                     sd.v2.separator(),
-                    sl.action_controls(
+                    sl.actions(
                         sl.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
                         key="draft-creating-actions",
+                        overflow="menu",
                     ),
                 )
             )
@@ -754,7 +759,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             children.extend(
                 (
                     sd.v2.separator(),
-                    sl.action_controls(
+                    sl.actions(
                         sl.routed_action(
                             tr(t"draft-editor-edit-build = Edit build"),
                             build_controls.edit_build.custom_id(
@@ -763,6 +768,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                             key="edit_build",
                         ),
                         key="draft-done-actions",
+                        overflow="menu",
                     ),
                 )
             )
@@ -835,7 +841,7 @@ class FilesEditorScreen(sd.Screen[None]):
             )
         if selected is not None:
             children.append(
-                sl.action_controls(
+                sl.actions(
                     selected.source is not None
                     and selected.status is IntakeStatus.PENDING
                     and sl.action(tr(t"draft-editor-use-file = Use this file"), self._use_file, key="use_file"),
@@ -855,6 +861,7 @@ class FilesEditorScreen(sd.Screen[None]):
                         key="main_schematic",
                     ),
                     key="file-actions",
+                    overflow="menu",
                 )
             )
         children.extend(

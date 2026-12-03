@@ -7,13 +7,12 @@ from typing import override
 from squid_reactivity import state
 from squid_reactivity.operations import Failed, Pending
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ChoiceEvent, ControlDisplay, LayoutNode, Tone
+from squid_ui.authoring.semantic import ChoiceEvent, ControlOverflow, LayoutNode, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     ChildLike,
     action,
-    action_controls,
     choice,
     choices,
     form_trigger,
@@ -21,6 +20,9 @@ from squid_ui.factories import (
     note,
     paragraph,
     stack,
+)
+from squid_ui.factories import (
+    actions as build_actions,
 )
 from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
@@ -161,7 +163,7 @@ class SearchPicker[ItemT](Component):
                 stack(
                     paragraph(self.label(item)),
                     note(self.description(item)) if self.description is not None else None,
-                    action_controls(
+                    build_actions(
                         action(
                             chrome.remove,
                             remove,
@@ -170,7 +172,7 @@ class SearchPicker[ItemT](Component):
                             available=len(self.picked) > self.minimum,
                         ),
                         key=f"{self.key}.remove-row.{identity}",
-                        display=ControlDisplay.INDIVIDUAL,
+                        overflow=ControlOverflow.WRAP,
                     ),
                 )
             )
@@ -214,9 +216,10 @@ class SearchPicker[ItemT](Component):
         assert self.session is not None
         return (
             note(self.copy.failed),
-            action_controls(
+            build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
+                overflow="menu",
             ),
         )
 
@@ -251,7 +254,7 @@ class SearchPicker[ItemT](Component):
             else note(chrome.no_results)
         )
         navigation = (
-            action_controls(
+            build_actions(
                 action(
                     chrome.previous,
                     partial(self._move, "previous", self.session.revision),
@@ -265,6 +268,7 @@ class SearchPicker[ItemT](Component):
                     available=batch.has_next,
                 ),
                 key=f"{self.key}.navigation",
+                overflow="menu",
             )
             if batch.has_previous or batch.has_next
             else None
@@ -274,9 +278,10 @@ class SearchPicker[ItemT](Component):
             picker,
             navigation,
             note(status_text) if status_text is not None else None,
-            action_controls(
+            build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.retry-row",
+                overflow="menu",
             )
             if retry
             else None,

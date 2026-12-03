@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from typing import override
 
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlDisplay, Emphasis, Tone
+from squid_ui.authoring.semantic import ControlOverflow, Emphasis, Tone
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import action_controls, stack, status
+from squid_ui.factories import actions as build_actions
+from squid_ui.factories import stack, status
 from squid_ui.palette import Role
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
@@ -112,7 +113,7 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         selected = next((option for option in options if option.key == state.decided), None)
         return stack(
             *controls.content(self.prompt),
-            action_controls(
+            build_actions(
                 *(
                     controls.action(
                         option.label,
@@ -125,7 +126,7 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                     for option in options
                 ),
                 key=f"{self.key}.options",
-                display=ControlDisplay.INDIVIDUAL,
+                overflow=ControlOverflow.WRAP,
             ),
             status(controls.chrome.decided(selected.label), tone=selected.tone) if selected is not None else None,
         )

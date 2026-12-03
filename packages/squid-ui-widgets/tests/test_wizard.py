@@ -298,7 +298,7 @@ async def _leave(_event: sl.PressEvent) -> None: ...
 def _control_rows(rendered: object) -> list[list[str]]:
     return [
         [engine.labels(item)[0] for item in match.node.items]
-        for match in query(rendered, select(sl.semantic.ActionControls)).all()
+        for match in query(rendered, select(sl.semantic.Actions)).all()
     ]
 
 
@@ -320,7 +320,7 @@ def test_the_review_note_sits_just_above_finish_and_the_screen_controls() -> Non
     rendered = sp.Wizard("Build", _review_steps, review=review, initial_state=state, actions=lambda: (cancel,)).render()
     tree = index_tree(rendered)
     note = query(tree, "Note").one()
-    finish_row = query(tree, 'ActionControls[key$=".chrome"]').one()
+    finish_row = query(tree, 'Actions[key$=".chrome"]').one()
 
     assert note.precedes(finish_row)
     assert _control_rows(rendered)[-1] == ["Finish", "Cancel"]

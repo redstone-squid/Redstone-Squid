@@ -116,7 +116,7 @@ class InputPreparation:
                 | sem.Choices()
                 | sem.EntityPicker()
                 | sem.RoutedChoices()
-                | sem.ControlGroup()
+                | sem.ActionRow()
                 | TextPresentation()
             ):
                 if self.shortening_depth and isinstance(
@@ -126,7 +126,7 @@ class InputPreparation:
                     self.text_choices += min(self.policy.text_ladder, length)
                     self.combinations = max(self.combinations, self.text_choices)
                 return node
-            case sem.ActionControls():
+            case sem.Actions():
                 self.combinations = max(self.combinations, len(node.items) * 16)
                 return node
             case NativeNode() if self.native is None and (fallback := NativeTraits.of(node).fallback) is not None:

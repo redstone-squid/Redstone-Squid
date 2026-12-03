@@ -220,7 +220,7 @@ class MessageRootInspector(sl.Component):
 
     # --- Controls -----------------------------------------------------------------------
 
-    def _controls(self, *, back: bool) -> sl.semantic.ActionControls:
+    def _controls(self, *, back: bool) -> sl.semantic.Actions:
         controls: list[sl.semantic.Action] = []
         if back:
             controls.append(sl.action("Back", self._back, key="back"))
@@ -230,7 +230,7 @@ class MessageRootInspector(sl.Component):
                 sl.action("Close", self._close, key="close", emphasis=sl.semantic.Emphasis.SUBTLE),
             )
         )
-        return sl.action_controls(*controls, key="controls")
+        return sl.actions(*controls, key="controls", overflow="menu")
 
     async def _open(self, event: sl.ChoiceEvent) -> None:
         self.focus = event.selected[0]
@@ -371,9 +371,10 @@ class OperationalInspector(sl.Component):
                     )
                 if self._devtools_runtime.policy.permits(DevToolsAction.REFRESH_MOUNT):
                     children.append(
-                        sl.action_controls(
+                        sl.actions(
                             sl.action("Refresh root", self._refresh_selected_root, key="refresh-root"),
                             key="root-actions",
+                            overflow="menu",
                         )
                     )
                 return (*children, self._controls(back=True))
@@ -429,15 +430,17 @@ class OperationalInspector(sl.Component):
                 ]
                 if self._devtools_runtime.policy.permits(DevToolsAction.CLOSE_SESSION):
                     confirmation = (
-                        sl.action_controls(
+                        sl.actions(
                             sl.action("Confirm close", self._confirm_close_session, key="confirm-close"),
                             sl.action("Cancel", self._cancel_close_session, key="cancel-close"),
                             key="confirmation",
+                            overflow="menu",
                         )
                         if self.confirming_session == session.id
-                        else sl.action_controls(
+                        else sl.actions(
                             sl.action("Close session", self._request_close_session, key="close-session"),
                             key="session-actions",
+                            overflow="menu",
                         )
                     )
                     detail_nodes.append(confirmation)
@@ -486,7 +489,9 @@ class OperationalInspector(sl.Component):
         nodes: list[sl.LayoutNode] = [sl.section(sl.code("\n".join(lines)), title=sl.heading("Queues and subscribers"))]
         if self._devtools_runtime.policy.permits(DevToolsAction.WAIT_IDLE):
             nodes.append(
-                sl.action_controls(sl.action("Wait for idle", self._wait_idle, key="wait-idle"), key="queue-actions")
+                sl.actions(
+                    sl.action("Wait for idle", self._wait_idle, key="wait-idle"), key="queue-actions", overflow="menu"
+                )
             )
         return (*nodes, self._controls(back=True))
 
@@ -516,9 +521,10 @@ class OperationalInspector(sl.Component):
         ]
         if self._devtools_runtime.policy.permits(DevToolsAction.CLEAR_PROFILE):
             nodes.append(
-                sl.action_controls(
+                sl.actions(
                     sl.action("Clear profile", self._clear_profile, key="clear-profile"),
                     key="profile-actions",
+                    overflow="menu",
                 )
             )
         return (*nodes, self._controls(back=True))
@@ -604,7 +610,7 @@ class OperationalInspector(sl.Component):
             else:
                 actions.append(sl.action("Purge selected", self._request_purge, key="purge"))
         if actions:
-            nodes.append(sl.action_controls(*actions, key="persistence-actions"))
+            nodes.append(sl.actions(*actions, key="persistence-actions", overflow="menu"))
         return (*nodes, self._controls(back=True))
 
     def _routes(self) -> Sequence[sl.LayoutNode]:
@@ -675,7 +681,7 @@ class OperationalInspector(sl.Component):
             on_change=self._select_section,
         )
 
-    def _controls(self, *, back: bool = False) -> sl.semantic.ActionControls:
+    def _controls(self, *, back: bool = False) -> sl.semantic.Actions:
         controls: list[sl.semantic.Action] = []
         if back:
             controls.append(sl.action("Back", self._back, key="back"))
@@ -685,7 +691,7 @@ class OperationalInspector(sl.Component):
                 sl.action("Close", self._close, key="close", emphasis=sl.semantic.Emphasis.SUBTLE),
             )
         )
-        return sl.action_controls(*controls, key="controls")
+        return sl.actions(*controls, key="controls", overflow="menu")
 
     async def _select_section(self, event: sl.ChoiceEvent) -> None:
         self.section = event.selected[0]

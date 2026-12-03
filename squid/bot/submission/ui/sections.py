@@ -379,12 +379,13 @@ def closed_detail(
 
 def done_row(
     on_done: PressHandler[sd.Request], *before: sl.semantic.Action[sd.Request]
-) -> sl.semantic.ActionControls[sd.Request]:
+) -> sl.semantic.Actions[sd.Request]:
     """The closing controls of an editor message: any `before` actions, then a highlighted Done."""
-    return sl.action_controls(
+    return sl.actions(
         *before,
         sl.action(tr(t"draft-editor-done = Done"), on_done, key="done", emphasis=sl.semantic.Emphasis.STRONG),
         key="done-row",
+        overflow="menu",
     )
 
 

@@ -52,13 +52,14 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         # Imported here because the catalogue imports squid.bot.app, which imports this module.
         from squid.bot.catalogue.browse import BuildCreatorsScreen
 
-        creators = sl.action_controls(
+        creators = sl.actions(
             sl.routed_action(
                 tr(t"build-post-creators = Creators"),
                 BuildCreatorsScreen.open.custom_id(build_id=build.id),
                 key="creators",
             ),
             key="build-post-actions",
+            overflow="menu",
         )
         payload = render_payload([card, creators] if build.credits else [card])
         configured = await self.bot.services.settings.get_many(

@@ -6,10 +6,11 @@ from typing import Literal, override
 
 from squid_reactivity import state
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlDisplay, Emphasis, Tone
+from squid_ui.authoring.semantic import ControlOverflow, Emphasis, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
-from squid_ui.factories import action, action_controls, bullet, bullets, stack, status
+from squid_ui.factories import action, bullet, bullets, stack, status
+from squid_ui.factories import actions as build_actions
 from squid_ui.interactions import ActionEvent, ActionMode, PressEvent
 from squid_ui.runtime.definition import Component
 from squid_ui.target_types import RenderTarget
@@ -119,7 +120,7 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
                 tone=Tone.SUCCESS if self.resolved else Tone.INFO,
                 emphasis=Emphasis.STRONG if self.resolved else Emphasis.NORMAL,
             ),
-            action_controls(*controls, key=f"{self.key}.controls", display=ControlDisplay.INDIVIDUAL),
+            build_actions(*controls, key=f"{self.key}.controls", overflow=ControlOverflow.WRAP),
         )
 
     def _participant(self, actor_id: str) -> bool:

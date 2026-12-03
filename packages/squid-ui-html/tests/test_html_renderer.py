@@ -40,10 +40,11 @@ def _html_scene(*children: html_scene.HtmlNode, locale: str | None = "en-GB") ->
 def test_renderer_draws_native_controls_and_host_dispatch_metadata() -> None:
     form = FormSpec("Edit", (TextField("Name", "name", required=True),), prefill={"name": 'A&B "door"'})
     document = sl.stack(
-        sl.action_controls(
+        sl.actions(
             sl.action("Save", _pressed, key="save"),
             sl.routed_action("Open", "build:1:open", key="open"),
             key="actions",
+            overflow="menu",
         ),
         sl.choices(
             *(sl.choice(str(index), key=str(index)) for index in range(30)), key="choice", maximum=3, on_change=_ignore

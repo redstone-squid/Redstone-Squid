@@ -6,10 +6,11 @@ from typing import override
 
 from squid_reactivity.operations import Failed, Pending
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ActionControls, LayoutNode, List, ListItem
+from squid_ui.authoring.semantic import Actions, LayoutNode, List, ListItem
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import action, action_controls, heading, note, stack
+from squid_ui.factories import action, heading, note, stack
+from squid_ui.factories import actions as build_actions
 from squid_ui.interactions import ActionEvent
 from squid_ui.planning.pagination.navigation import (
     NAV_FACTORY_CONTEXT,
@@ -135,9 +136,10 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         return stack(
             heading(self.title) if self.title is not None else None,
             note(message),
-            action_controls(
+            build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.load-actions",
+                overflow="menu",
             )
             if retry
             else None,
@@ -207,14 +209,15 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
             *body,
             note(numeric_footer) if navigation_state is not None and numeric_footer is not None else None,
             *navigation,
-            ActionControls((size,), key=f"{self.key}.size-controls")
+            Actions((size,), key=f"{self.key}.size-controls")
             if navigation_state is None and size is not None
             else None,
             *(self._hook(self.footer, total, name="footer") if self.footer is not None else ()),
             note(status) if status is not None else None,
-            action_controls(
+            build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
                 key=f"{self.key}.load-actions",
+                overflow="menu",
             )
             if retry
             else None,

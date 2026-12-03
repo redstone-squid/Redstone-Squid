@@ -4,7 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from squid_ui.authoring.semantic import Choice, LayoutNode
-from squid_ui.factories import action_controls, paragraph
+from squid_ui.factories import actions as build_actions
+from squid_ui.factories import paragraph
 from squid_ui.planning.pagination.cursors import content_fingerprint
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
 from squid_ui_widgets.drivers import MachineControls
@@ -52,7 +53,7 @@ class OptionWindow:
             return ()
         return (
             paragraph(controls.chrome.page_footer(self.page + 1, self.pages)),
-            action_controls(
+            build_actions(
                 controls.action(
                     controls.chrome.previous,
                     previous,
@@ -66,5 +67,6 @@ class OptionWindow:
                     available=self.page < self.pages - 1,
                 ),
                 key=f"{key}.pager",
+                overflow="menu",
             ),
         )

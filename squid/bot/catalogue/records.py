@@ -126,13 +126,14 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             detail=lambda gap: sl.section(
                 sl.paragraph(Text.join("\n", [_diagnostic_text(item) for item in gap.diagnostics])),
                 sl.note(_record_note(gap.record_id)),
-                sl.action_controls(
+                sl.actions(
                     sl.action(
                         tr(t"records-recompute-category = Recompute category"),
                         partial(self._queue_category, gap.record_id),
                         key=f"recompute-{gap.record_id}",
                     ),
                     key="diagnostic-actions",
+                    overflow="menu",
                 ),
                 title=sl.heading(gap.title),
             ),
@@ -145,7 +146,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         needs = _needed_facts(gap)
         return sl.section(
             sl.paragraph(tr(t"records-gap-needs = Needs {needs} on these builds:")),
-            sl.action_controls(
+            sl.actions(
                 *(
                     sl.action(
                         tr(t"records-gap-open-build = Open build #{build_id!s}"),
@@ -155,17 +156,19 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     for build_id in dict.fromkeys(gap.build_ids[:5])
                 ),
                 key="gap-builds",
+                overflow="menu",
             )
             if self.open_build is not None and gap.build_ids
             else sl.paragraph(", ".join(f"#{build_id}" for build_id in gap.build_ids)),
             sl.note(_record_note(gap.record_id)),
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"records-recompute-category = Recompute category"),
                     partial(self._queue_category, gap.record_id),
                     key=f"recompute-{gap.record_id}",
                 ),
                 key="diagnostic-actions",
+                overflow="menu",
             ),
             title=sl.heading(gap.catalogue_name.inline),
         )
@@ -238,7 +241,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     t"Current-version records follow the latest catalogued release for each edition."
                 )
             ),
-            sl.action_controls(
+            sl.actions(
                 RECORD_ENTRY_INSPECT in self.grants
                 and sl.action(
                     tr(t"records-choose-definition = Recompute a category"),
@@ -253,7 +256,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     on_submit=self._rebuild,
                 ),
                 key="maintenance-forms",
-                display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                overflow=sl.semantic.ControlOverflow.WRAP,
             ),
             *(
                 (
@@ -263,7 +266,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                             t"records-category-purpose = Choose restrictions, then apply them to an existing category or enter a new opening."
                         )
                     ),
-                    sl.action_controls(
+                    sl.actions(
                         sl.action(
                             tr(t"records-choose-restriction = Add restriction"),
                             self._choose_restriction,
@@ -290,7 +293,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                             for item in self._restrictions
                         ),
                         key="exact-category",
-                        display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                        overflow=sl.semantic.ControlOverflow.WRAP,
                     ),
                 )
                 if RECORD_ENTRY_INSPECT in self.grants

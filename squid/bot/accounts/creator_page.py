@@ -93,7 +93,7 @@ class CreatorPage(sd.Screen[None, Any, RedstoneSquid]):
                 )
             )
         nodes.append(
-            sl.action_controls(
+            sl.actions(
                 sl.routed_action(
                     tr(t"creator-page-builds = Builds"),
                     BuildBrowseScreen.open_creator_builds.custom_id(public_id=self.public_id),
@@ -103,7 +103,7 @@ class CreatorPage(sd.Screen[None, Any, RedstoneSquid]):
                 not profile.hidden
                 and follow_control(SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=self.public_id)),
                 key="creator-actions",
-                display=sl.semantic.ControlDisplay.INDIVIDUAL,
+                overflow=sl.semantic.ControlOverflow.WRAP,
             )
         )
         return tuple(nodes)

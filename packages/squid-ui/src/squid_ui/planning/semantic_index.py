@@ -88,7 +88,7 @@ type EmbeddedValue[ContextT] = (
     | sem.ListItem
     | sem.MediaItem
     | RosterMembers
-    | sem.ControlGroup[ContextT]
+    | sem.ActionRow[ContextT]
     | Interaction[ContextT]
 )
 type SemanticValue[RenderTargetT, ContextT] = (
@@ -162,8 +162,8 @@ def _key(value: object) -> str | None:
             | sem.Action()
             | sem.RoutedAction()
             | sem.Link()
-            | sem.ControlGroup()
-            | sem.ActionControls()
+            | sem.ActionRow()
+            | sem.Actions()
             | sem.FormTrigger()
             | sem.Choices()
             | sem.EntityPicker()
@@ -384,14 +384,12 @@ def semantic_graph[RenderTargetT, ContextT](
                     for i, child in enumerate(item.children):
                         visit(child, branch, i)
                 add(ItemBack(value), (*path, "@back"), root, atomic=True)
-            case sem.ActionControls():
+            case sem.Actions():
                 root = add(value, path, parent, atomic=False)
                 for i, control in enumerate(value.items):
                     visit(control, root, i)
-            case sem.ControlGroup():
+            case sem.ActionRow():
                 root = add(value, path, parent, atomic=False)
-                if value.label is not None:
-                    add(sem.Paragraph(value.label), (*path, "@label"), root, atomic=True)
                 for i, control in enumerate(value.controls):
                     visit(control, root, i)
             case sem.Container():

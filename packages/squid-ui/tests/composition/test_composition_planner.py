@@ -102,7 +102,7 @@ def test_opt_in_does_not_replay_a_cached_callback_or_publish_session_state() -> 
     session = PresentationState()
     for handler in (first, second):
         result = sl.planning.plan(
-            sl.action_controls(sl.action("Open", handler, key="open"), key="actions"),
+            sl.actions(sl.action("Open", handler, key="open"), key="actions", overflow="menu"),
             target=squid_ui.ext.html.target(),
             composition=CompositionOptions(),
             cache=cache,

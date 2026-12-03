@@ -7,8 +7,9 @@ from typing import cast
 from squid_ui.authoring.semantic import (
     Action as SemanticActionControl,
 )
+from squid_ui.authoring.semantic import ActionRow as SemanticActionRow
 from squid_ui.authoring.semantic import (
-    ActionControls as SemanticActionControls,
+    Actions as SemanticActionControls,
 )
 from squid_ui.authoring.semantic import (
     AnyLayoutNode,
@@ -20,7 +21,6 @@ from squid_ui.authoring.semantic import (
 from squid_ui.authoring.semantic import (
     Choices as SemanticChoices,
 )
-from squid_ui.authoring.semantic import ControlGroup as SemanticControlGroup
 from squid_ui.authoring.semantic import (
     Details as SemanticDetails,
 )
@@ -157,12 +157,7 @@ def _map_many_at[RenderTargetT, ContextT = object](
 
 
 type _SemanticActionItem = (
-    SemanticActionControl
-    | SemanticLink
-    | SemanticRoutedActionControl
-    | SemanticToggle
-    | SemanticFormTrigger
-    | SemanticControlGroup
+    SemanticActionControl | SemanticLink | SemanticRoutedActionControl | SemanticToggle | SemanticFormTrigger
 )
 
 
@@ -175,18 +170,7 @@ def _namespace[RenderTargetT, ContextT = object](
     change the identity of any existing action.
     """
 
-    def rewrite_semantic_control(
-        item: SemanticActionControl | SemanticLink | SemanticRoutedActionControl,
-    ) -> SemanticActionControl | SemanticLink | SemanticRoutedActionControl:
-        return replace(item, key=f"{prefix}.{item.key}")
-
     def rewrite_semantic_action(item: _SemanticActionItem) -> _SemanticActionItem:
-        if isinstance(item, SemanticControlGroup):
-            return replace(
-                item,
-                key=f"{prefix}.{item.key}",
-                controls=tuple(rewrite_semantic_control(control) for control in item.controls),
-            )
         return replace(item, key=f"{prefix}.{item.key}")
 
     def rewrite(node: AnyLayoutNode) -> AnyLayoutNode:
@@ -195,6 +179,12 @@ def _namespace[RenderTargetT, ContextT = object](
         if isinstance(node, NativeValue):
             node = cast(AnyLayoutNode, node.semantics.namespace(node, prefix))
         match node:
+            case SemanticActionRow(controls=controls, key=key):
+                return replace(
+                    node,
+                    key=f"{prefix}.{key}" if key is not None else None,
+                    controls=tuple(rewrite_semantic_action(control) for control in controls),
+                )
             case SemanticActionControls(items=items, key=key):
                 return replace(
                     node,

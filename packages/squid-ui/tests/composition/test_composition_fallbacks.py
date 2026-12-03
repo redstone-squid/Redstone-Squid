@@ -74,8 +74,8 @@ def test_unselected_fallback_never_publishes_callbacks(target: Target[Any, Any, 
         pass
 
     node = sl.fallback(
-        sl.action_controls(sl.action("Primary", primary, key="action"), key="actions"),
-        sl.action_controls(sl.action("Alternate", replacement, key="action"), key="actions"),
+        sl.actions(sl.action("Primary", primary, key="action"), key="actions", overflow="menu"),
+        sl.actions(sl.action("Alternate", replacement, key="action"), key="actions", overflow="menu"),
     )
     options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "@0")): "fallback-1"})
     session = PresentationState()

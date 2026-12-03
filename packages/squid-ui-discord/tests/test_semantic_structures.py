@@ -418,10 +418,10 @@ def test_custom_roles_preserve_builtin_target_behavior(target: Target, base: sl.
         return sl.group(
             sl.section("accent", accent=tone),
             sl.status("status", tone=tone),
-            sl.action_controls(
+            sl.actions(
                 *(sl.action(f"Action {i}", pressed, key=str(i), tone=tone) for i in range(6)),
                 key="actions",
-                display=sl.semantic.ControlDisplay.GROUPED,
+                overflow=sl.semantic.ControlOverflow.MENU_FIRST,
             ),
         )
 

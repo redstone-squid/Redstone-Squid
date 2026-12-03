@@ -89,7 +89,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
             return ()
         videos_enabled = self._schematics.videos is not None and self._schematics.videos.enabled
         return (
-            sl.action_controls(
+            sl.actions(
                 sl.action(
                     tr(t"bot-submission-build-browse-download-schematic = Download"),
                     self._schematic_download,
@@ -140,6 +140,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
                     key="schematic-info",
                 ),
                 key="schematic-actions",
+                overflow="menu",
             ),
         )
 

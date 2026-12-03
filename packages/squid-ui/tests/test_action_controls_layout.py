@@ -1,6 +1,6 @@
-"""How `action_controls` lays out actions, links, toggles, and forms on each target.
+"""How `actions` lays out actions, links, toggles, and forms on each target.
 
-Before toggles and forms could join `action_controls`, each one took a row of its own, and links
+Before toggles and forms could join `actions`, each one took a row of its own, and links
 moved behind the actions. These tests pin the order and row sharing that replaced that.
 """
 
@@ -11,7 +11,7 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.html
 import squid_ui.ext.slack
-from squid_ui.authoring.semantic import ControlDisplay
+from squid_ui.authoring.semantic import ControlOverflow
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
@@ -39,14 +39,14 @@ async def _pressed(_event: ActionEvent) -> None: ...
 async def _submitted(_event: SubmitEvent) -> None: ...
 
 
-def _mixed(**options: Any) -> sl.LayoutNode:
-    return sl.action_controls(
+def _mixed(*, overflow: ControlOverflow = ControlOverflow.WRAP) -> sl.LayoutNode:
+    return sl.actions(
         sl.action("Save", _pressed, key="save"),
         sl.toggle("Alerts", key="alerts", on_change=_ignore),
         sl.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
         sl.link("Docs", "https://example.invalid/docs", key="docs"),
         key="actions",
-        **options,
+        overflow=overflow,
     )
 
 
@@ -79,15 +79,14 @@ def test_nested_toggles_and_forms_keep_their_bindings() -> None:
 
 def test_a_control_group_starts_its_own_row() -> None:
     rows = _v2_rows(
-        sl.action_controls(
-            sl.action("Back", _pressed, key="back"),
-            sl.control_group(
+        sl.stack(
+            sl.action_row(sl.action("Back", _pressed, key="back")),
+            sl.action_row(
                 sl.action("Undo", _pressed, key="undo"),
                 sl.action("Redo", _pressed, key="redo"),
                 key="history",
             ),
-            sl.toggle("Alerts", key="alerts", on_change=_ignore),
-            key="actions",
+            sl.action_row(sl.toggle("Alerts", key="alerts", on_change=_ignore)),
         )
     )
 
@@ -96,11 +95,12 @@ def test_a_control_group_starts_its_own_row() -> None:
 
 def test_more_than_five_buttons_wrap_onto_a_second_row() -> None:
     rows = _v2_rows(
-        sl.action_controls(
+        sl.actions(
             *(sl.action(f"A{index}", _pressed, key=f"a{index}") for index in range(4)),
             sl.toggle("Alerts", key="alerts", on_change=_ignore),
             sl.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
             key="actions",
+            overflow="menu",
         )
     )
 
@@ -108,7 +108,7 @@ def test_more_than_five_buttons_wrap_onto_a_second_row() -> None:
 
 
 def test_folding_into_a_menu_keeps_toggles_and_forms_as_buttons() -> None:
-    body = sl.planning.plan(_mixed(display=ControlDisplay.GROUPED), target=V2).scene.body
+    body = sl.planning.plan(_mixed(overflow=ControlOverflow.MENU_FIRST), target=V2).scene.body
     assert isinstance(body, discord_scene.ComponentsV2)
 
     menus = [child for child in body.children if isinstance(child, discord_scene.Select)]
@@ -138,18 +138,25 @@ def test_slack_shows_one_button_per_control_and_no_form_fields() -> None:
     assert [button.label.content for button in buttons] == ["Save", "Alerts: Off", "Edit", "Docs"]
 
 
-@pytest.mark.parametrize("entry", [sl.toggle("Alerts", key="alerts", on_change=_ignore), sl.control_group(key="empty")])
-def test_the_factory_accepts_toggles_and_control_groups(entry: Any) -> None:
-    assert sl.action_controls(entry, key="actions").items == (entry,)
+@pytest.mark.parametrize("target", [V2, CLASSIC])
+def test_a_fixed_row_rejects_six_buttons(target: Any) -> None:
+    row = sl.action_row(*(sl.action(f"A{i}", _pressed, key=f"a{i}") for i in range(6)))
+    with pytest.raises(sl.LayoutError):
+        sl.planning.plan(row, target=target)
+
+
+def test_empty_fixed_row_uses_no_space() -> None:
+    assert _v2_rows(sl.stack(sl.paragraph("Body"), sl.action_row())) == []
 
 
 class _Preferences(sl.Component):
     @override
     def render(self) -> sl.LayoutNode:
-        return sl.action_controls(
+        return sl.actions(
             sl.toggle("Alerts", key="alerts", on_change=_ignore),
             sl.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
             key="actions",
+            overflow="menu",
         )
 
 

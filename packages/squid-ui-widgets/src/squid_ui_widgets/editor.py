@@ -10,7 +10,7 @@ from squid_ui.authoring.semantic import (
     Action,
     Choice,
     Choices,
-    ControlDisplay,
+    ControlOverflow,
     Emphasis,
     FormTrigger,
     LayoutNode,
@@ -19,7 +19,8 @@ from squid_ui.authoring.semantic import (
     Tone,
 )
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import action_controls, heading, paragraph, stack, status
+from squid_ui.factories import actions as build_actions
+from squid_ui.factories import heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormField, FormIssue, FormLike, FormSpec
 from squid_ui.palette import Role
 from squid_ui.target_types import RenderTarget
@@ -446,10 +447,10 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                     heading(self.title),
                     heading(section.label, level=3),
                     *as_document(nested).children,
-                    action_controls(
+                    build_actions(
                         controls.action(controls.chrome.back, "back", key=f"{self.key}.back"),
                         key=f"{self.key}.workspace",
-                        display=ControlDisplay.INDIVIDUAL,
+                        overflow=ControlOverflow.WRAP,
                     ),
                 )
 
@@ -481,14 +482,14 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 stack(
                     heading(section.label, level=3),
                     paragraph(section.summary(value)),
-                    action_controls(edit, key=f"{self.key}.{section.key}.actions"),
+                    build_actions(edit, key=f"{self.key}.{section.key}.actions", overflow="menu"),
                 )
             )
 
         issues = self.issues(state)
         dirty = self.dirty_sections(state)
         commit = (
-            action_controls(
+            build_actions(
                 controls.action(
                     self.commit_label or controls.chrome.save,
                     "save",
@@ -496,7 +497,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                     available=not issues,
                 ),
                 key=f"{self.key}.commit",
-                display=ControlDisplay.INDIVIDUAL,
+                overflow=ControlOverflow.WRAP,
             )
             if self.commit is CommitMode.EXPLICIT and dirty
             else None

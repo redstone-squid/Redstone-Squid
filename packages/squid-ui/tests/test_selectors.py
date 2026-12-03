@@ -22,8 +22,8 @@ async def _ignore(_event: object) -> None: ...
 async def pressed(event: ui.PressEvent) -> None: ...
 
 
-def toolbar(*keys: str) -> s.ActionControls:
-    return s.ActionControls(tuple(s.Action(key, key.title(), pressed) for key in keys), key="toolbar")
+def toolbar(*keys: str) -> s.Actions:
+    return s.Actions(tuple(s.Action(key, key.title(), pressed) for key in keys), key="toolbar")
 
 
 def test_repeated_objects_are_occurrences_and_union_is_in_tree_order() -> None:
@@ -43,7 +43,7 @@ def test_relations_and_scope_do_not_escape_the_subtree() -> None:
     save = select(s.Action).key("save")
     assert query(tree, select(s.Stack).descendants(save)).exists()
     assert not query(tree, select(s.Stack).children(save)).exists()
-    assert query(tree, select(s.ActionControls).children(save)).exists()
+    assert query(tree, select(s.Actions).children(save)).exists()
     assert not query(tree, select(s.Stack).descendants(save), within=section).exists()
     assert query(tree, scope().descendants(save), within=section).count() == 1
     assert not query(tree, select(s.Section), within=section).exists()
@@ -51,14 +51,14 @@ def test_relations_and_scope_do_not_escape_the_subtree() -> None:
     assert not query(tree, select(s.Section).has(select(s.Stack).descendants(save))).exists()
     assert query(tree, select(s.Section).has(save)).one() == section
     assert not query(tree, select(s.Section).has(save, direct=True)).exists()
-    assert query(tree, select(s.Section).has(select(s.ActionControls), direct=True)).exists()
+    assert query(tree, select(s.Section).has(select(s.Actions), direct=True)).exists()
     with pytest.raises(ValueError, match="different tree index"):
         query(index_tree(toolbar("save")), save, within=section)
 
 
 def test_predicates_text_and_missing_attributes() -> None:
     control = s.Action("save", tr(t"selector-save = Save {(name := 'Ada')}"), pressed, available=False)
-    tree = index_tree(s.ActionControls((control,), key="toolbar"))
+    tree = index_tree(s.Actions((control,), key="toolbar"))
     controls = select(s.Action)
     assert query(tree, controls.attr("available", value=False)).one().node is control
     assert query(tree, controls.label("Save Ada")).exists()
@@ -173,7 +173,7 @@ def test_explicit_adapters_handle_cycles_without_deduplicating_siblings() -> Non
 def test_ui_traversal_does_not_follow_application_records() -> None:
     @dataclass
     class ApplicationRecord:
-        nested: s.ActionControls
+        nested: s.Actions
 
     assert not query(index_tree(ApplicationRecord(toolbar("private"))), select(s.Action)).exists()
 
