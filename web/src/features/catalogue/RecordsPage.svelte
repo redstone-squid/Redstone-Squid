@@ -30,7 +30,6 @@
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordSeriesList from "./RecordSeriesList.svelte";
   import { editionLabel } from "./presentation";
-  import { ANY_DOOR_SIZE } from "./door-size";
   import {
     BUILD_KINDS,
     CRITERION_COLUMNS,
@@ -94,7 +93,7 @@
   const kinds = $derived(
     BUILD_KINDS.map((kind) => ({
       label: buildKindLabel(kind),
-      href: go({ kind: kind === "door" ? null : kind, ...ANY_DOOR_SIZE, door_type: null }),
+      href: go({ kind: kind === "door" ? null : kind, opening: null, door_type: null }),
       current: kind === state.kind,
       count: m.recordsCount({ count: listing.choices.kinds[kind]?.records ?? 0 }),
     })),

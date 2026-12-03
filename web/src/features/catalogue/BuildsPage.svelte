@@ -21,7 +21,6 @@
     type BuildSort,
     type BuildsState,
   } from "./builds-route";
-  import { ANY_DOOR_SIZE, isAnyDoorSize } from "./door-size";
   import { categoryLabel } from "./presentation";
   import { BUILD_KINDS } from "./records-route";
   import { searchRoute } from "./search-route";
@@ -51,7 +50,7 @@
   const kinds = $derived(
     [null, ...BUILD_KINDS].map((kind) => ({
       label: kind === null ? m.buildsKindAll() : buildKindLabel(kind),
-      href: go({ kind, ...ANY_DOOR_SIZE }),
+      href: go({ kind, opening: null }),
       current: kind === state.kind,
     })),
   );
@@ -71,8 +70,8 @@
     })),
   });
 
-  const filtered = $derived(!isAnyDoorSize(state.size) || state.tags.length > 0);
-  const clearFilters = $derived(go({ ...ANY_DOOR_SIZE, tag: null }));
+  const filtered = $derived(state.opening !== "" || state.tags.length > 0);
+  const clearFilters = $derived(go({ opening: null, tag: null }));
   const query = $derived(buildsSearchQuery(state, tagNames));
 </script>
 

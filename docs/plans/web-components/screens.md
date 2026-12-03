@@ -47,11 +47,11 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - Field reference by `group`: label, aliases, type and unit, scopes, sortable, and examples as links. Tag-backed fields link to P12 instead of repeating the definition.
 - *Data:* item 18.
 
-**P4. Builds `/builds?q=&kind=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&min_time=&max_time=&min_build_width=&max_build_width=&version=&creator=&sort=&page=`**
+**P4. Builds `/builds?q=&kind=&opening=&tag=&min_time=&max_time=&min_build_width=&max_build_width=&version=&creator=&sort=&page=`**
 - *Goal:* find builds without learning the query language. P4 covers most of what P2's Builds tab can ask; P2's search bar is a quicker way to ask it.
 - *Layout:* kind tabs as on P7, then P7's row of filter pills, `ResultsToolbar` with the count and sort, `BuildCard`s and numbered `Pagination`. The header's Builds link goes here.
 - *Needs:*
-  - Filters, each a pill with its value: words, opening size (doors, P7's picker), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
+  - Filters, each a pill with its value: words, opening (doors, P7's opening row), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
   - Sorts: newest (default), fastest opening, smallest volume, recently updated, and relevance while words are entered.
   - A card names its record when the build holds one; most builds don't.
   - Only the unfiltered first page is indexed.
@@ -87,11 +87,11 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *States:* the first revision reads "Published" with no diff. Hidden actors show as "a member", and system edits name the system.
 - *Data:* `builds/{id}/history` (item 8).
 
-**P7. Records `/records?kind=&scope=&criterion=&min_width=&max_width=&min_height=&max_height=&min_depth=&max_depth=&shape=&tag=&sort=&page=`**
+**P7. Records `/records?kind=&scope=&criterion=&opening=&tag=&sort=&page=`**
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
   1. Build-kind tabs with record counts.
-  2. The version scope (all-time default, since too few builds list supported versions), then a row of filter pills, one per question, each showing its value and opening a panel whose changes apply at once ([web/AGENTS.md](../../../web/AGENTS.md#javascript)): opening (doors: the six most common openings, then every opening on a grid with width, height and depth ranges and a shape), door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), the current holder's creator, then tags (showcase labels). Build size and speed join the row once the API filters them (item 94). P4 reuses the row.
+  2. The version scope (all-time default, since too few builds list supported versions), then, for doors, the opening on a row of its own: an expression field (`3x3`, `4+x4+`, `nx(n+1), n>=3`, `wide`) above the suggested sizes and patterns with their build counts. Then a row of filter pills, one per question, each showing its value and opening a panel whose changes apply at once ([web/AGENTS.md](../../../web/AGENTS.md#javascript)): door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), the current holder's creator, then tags (showcase labels). Build size and speed join the row once the API filters them (item 94). P4 reuses the row.
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. Pagination.
 - *Needs:*

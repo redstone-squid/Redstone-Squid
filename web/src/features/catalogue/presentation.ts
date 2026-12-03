@@ -19,7 +19,7 @@ import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/local
 import type { TimeText } from "@/ui/content/types";
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, buildStatusLabel, recordFactLabel } from "@/locales/vocabulary.gen";
-import { doorOpeningName } from "./door-size";
+import { doorOpeningName } from "./door-opening";
 import { editionPath, type Edition } from "./records-route";
 
 /**

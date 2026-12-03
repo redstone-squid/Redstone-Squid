@@ -11,8 +11,7 @@
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
-  import { ANY_DOOR_SIZE, doorSizeLabel, isAnyDoorSize } from "./door-size";
-  import DoorSizeFilter from "./DoorSizeFilter.svelte";
+  import OpeningFilter from "./OpeningFilter.svelte";
   import {
     DOOR_TYPES,
     hasFilters,
@@ -23,12 +22,18 @@
   } from "./records-route";
 
   /**
-   * The records listing's filters, one pill per question: opening and door type for doors,
-   * then pattern, restrictions, creator and tags. Each choice says how many builds it would
+   * The records listing's filters: for doors, the opening on a row of its own, then one pill
+   * per question: door type for doors, pattern, restrictions, creator and tags. Each choice says how many builds it would
    * list, and a choice that lists nothing is left out. Hydrated, the `FilterBar` applies each
    * change in place and hands back the new choices.
    */
-  type Props = { url: URL; state: RecordsState; choices: RecordCategoryChoices };
+  type Props = {
+    url: URL;
+    state: RecordsState;
+    choices: RecordCategoryChoices;
+    /** Why the API rejected the opening expression; the listing then ignores it. */
+    openingError?: string;
+  };
   let props: Props = $props();
 
   // The bar keeps its own address and choices, since swapping the results doesn't reload it.
@@ -36,6 +41,8 @@
   let url = $state(props.url);
   // svelte-ignore state_referenced_locally
   let choices = $state(props.choices);
+  // svelte-ignore state_referenced_locally
+  let openingError = $state(props.openingError);
   const filters = $derived(readRecordsState(props.state.edition, url.searchParams));
 
   const nav = $derived(recordsRoute(filters.edition).at(url));
@@ -73,7 +80,7 @@
     DOOR_TYPES.filter((type) => type in choices.door_orientations || type === filters.doorType),
   );
   const shown = $derived({
-    opening: door && (choices.door_sizes.length > 0 || !isAnyDoorSize(filters.size)),
+    opening: door,
     doorType: door && (doorTypes.length > 1 || filters.doorType !== null),
     pattern: patterns.length > 1 || filters.patterns.length > 0,
     restrictions:
@@ -187,23 +194,21 @@
 
 <FilterBar
   name="records"
-  data={choices}
+  data={{ choices, openingError }}
   onswap={(next, data) => {
     url = next;
-    choices = data;
+    choices = data.choices;
+    openingError = data.openingError;
   }}
 >
   {#if shown.opening}
-    <FilterButton
-      label={m.recordsFilterOpening()}
-      value={doorSizeLabel(filters.size)}
-      active={!isAnyDoorSize(filters.size)}
-      clearHref={go(ANY_DOOR_SIZE)}
-      labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterOpening() }) }}
-      wide
-    >
-      <DoorSizeFilter {url} size={filters.size} counts={choices.door_sizes} />
-    </FilterButton>
+    <OpeningFilter
+      opening={filters.opening}
+      choices={choices.openings}
+      error={openingError}
+      form={form(["opening"])}
+      href={(opening) => go({ opening })}
+    />
   {/if}
   {#if shown.doorType}
     <FilterButton

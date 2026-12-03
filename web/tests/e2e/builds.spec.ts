@@ -58,9 +58,7 @@ test("links a build to the Discord message it was submitted from", async ({ page
 });
 
 test("lists builds with their filters as pills that clear one filter", async ({ page }) => {
-  await page.goto(
-    "/builds?kind=door&min_width=3&max_width=3&min_height=3&max_height=3&tag=zero-tick",
-  );
+  await page.goto("/builds?kind=door&opening=3x3&tag=zero-tick");
   const kinds = page.getByRole("navigation", { name: m.buildsKind("en") });
   await expect(kinds.getByRole("link", { name: buildKindLabel("door", "en") })).toHaveAttribute(
     "aria-current",
@@ -75,14 +73,12 @@ test("lists builds with their filters as pills that clear one filter", async ({ 
   await page
     .getByRole("link", { name: m.buildsRemoveFilter({ filter: m.buildsTags("en") }, "en") })
     .click();
-  await expect(page).toHaveURL(
-    /\/builds\?kind=door&min_width=3&max_width=3&min_height=3&max_height=3$/,
-  );
+  await expect(page).toHaveURL(/\/builds\?kind=door&opening=3x3$/);
   await expect(page).toPassAxe();
 });
 
 test("drops blank filter fields from the address", async ({ page }) => {
-  await page.goto("/zh-cn/builds?kind=door&min_width=&shape=");
+  await page.goto("/zh-cn/builds?kind=door&opening=&tag=");
   await expect(page).toHaveURL(/\/zh-cn\/builds\?kind=door$/);
 });
 

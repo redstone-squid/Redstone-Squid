@@ -1,18 +1,11 @@
 import type {
   BuildKind,
-  OpeningShape,
   RecordCategorySort,
   RecordCriterion,
   RecordView,
 } from "@/generated/types.gen";
 import { Route } from "@/navigation/route";
-import {
-  ANY_DOOR_SIZE,
-  doorSizeQuery,
-  isAnyDoorSize,
-  readDoorSize,
-  type DoorSize,
-} from "./door-size";
+import { readOpening } from "./door-opening";
 
 export type Edition = RecordView["edition"];
 
@@ -67,8 +60,8 @@ export type RecordsState = {
    * names exactly one, smallest unless the query picks another.
    */
   criteria: RecordCriterion[];
-  /** Door openings to list; any size for other kinds. */
-  size: DoorSize;
+  /** The door opening expression to list, such as `3x3`; empty for any, and for other kinds. */
+  opening: string;
   /** The door type to list; null for any, and always null for other kinds. */
   doorType: DoorType | null;
   sort: RecordCategorySort;
@@ -87,7 +80,7 @@ export type RecordsState = {
 
 /** A query update that removes every filter, keeping the kind, scope, view and sort. */
 export const NO_FILTERS = {
-  ...ANY_DOOR_SIZE,
+  opening: null,
   door_type: null,
   pattern: null,
   pattern_match: null,
@@ -100,7 +93,7 @@ export const NO_FILTERS = {
 /** Whether `state` narrows the listing beyond its kind and scope. */
 export function hasFilters(state: RecordsState): boolean {
   return (
-    !isAnyDoorSize(state.size) ||
+    state.opening !== "" ||
     state.doorType !== null ||
     state.patterns.length > 0 ||
     state.unrestricted ||
@@ -117,13 +110,7 @@ export const recordsRoute = (edition: Edition) =>
     scope: string;
     view: RecordsView;
     criterion: readonly RecordCriterion[];
-    min_width: number;
-    max_width: number;
-    min_height: number;
-    max_height: number;
-    min_depth: number;
-    max_depth: number;
-    shape: OpeningShape;
+    opening: string;
     door_type: DoorType;
     sort: RecordCategorySort;
     pattern: readonly string[];
@@ -157,7 +144,7 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
     scope: /^(?:[a-z][a-z0-9_-]{0,63}|\d{1,5})$/.exec(params.get("scope") ?? "")?.[0] ?? "all_time",
     view,
     criteria: view === "series" ? [criteria[0] ?? "smallest"] : criteria,
-    size: kind === "door" ? readDoorSize(params) : ANY_DOOR_SIZE,
+    opening: kind === "door" ? readOpening(params) : "",
     doorType:
       kind === "door"
         ? (DOOR_TYPES.find((type) => type === params.get("door_type")) ?? null)
@@ -180,7 +167,7 @@ export function recordsFilterQuery(state: RecordsState) {
     edition: state.edition,
     version: state.scope,
     build_kind: [state.kind],
-    ...doorSizeQuery(state.size),
+    opening: state.opening === "" ? undefined : state.opening,
     door_orientation: state.doorType === null ? undefined : [state.doorType],
     tag_slug: tags.length > 0 ? tags : undefined,
     any_pattern_slug:

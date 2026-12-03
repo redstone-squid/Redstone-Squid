@@ -9,6 +9,7 @@ import type {
   PublicBuildSummary,
   SearchResultPage as SearchPage,
   BuildsListResponse,
+  BuildsOpeningsResponse,
   RecordsListResponse,
   BuildSchematicsListResponse,
   SchematicSummary,
@@ -341,22 +342,14 @@ function recordPage(url: URL): RecordsListResponse {
   return { items: [records[0]], total: 2, next: { offset: 20, cursor: null }, prev: null };
 }
 
-/** Whether the query's door opening bounds and shape allow a flat 5×5 opening. */
+/** Whether the query's opening expression allows a flat 5×5 opening. */
 function allowsFiveByFive(query: URLSearchParams): boolean {
-  const bound = (key: string, test: (value: number) => boolean) => {
-    const value = query.get(key);
-    return value === null || test(Number(value));
-  };
-  return (
-    ["width", "height"].every(
-      (axis) =>
-        bound(`door_${axis}_min`, (min) => min <= 5) &&
-        bound(`door_${axis}_max`, (max) => max >= 5),
-    ) &&
-    bound("door_depth_min", (min) => min <= 1) &&
-    [null, "square"].includes(query.get("door_shape"))
-  );
+  const opening = query.get("opening");
+  return opening === null || ["5x5", "nxn", "nxnx1, 2<=n<=13"].includes(opening);
 }
+
+/** The fixture API's one opening expression it cannot parse. */
+const BAD_OPENING = "3x3x3x3";
 
 /**
  * The home page's rows ask for exact tags: doors list the smallest 5×5 door, shared by two
@@ -467,11 +460,12 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
           item.records.map((record) => [record.criterion, { records: 1, builds: 1 }]),
         ),
       ),
-      door_sizes:
+      openings:
         kind === "door"
           ? [
-              { width: 5, height: 5, depth: 1, records: 1, builds: 1 },
-              { width: 9, height: 9, depth: 1, records: 1, builds: 1 },
+              { expression: "5x5", builds: 1 },
+              { expression: "9x9", builds: 1 },
+              { expression: "nxn", builds: 2 },
             ]
           : [],
       door_orientations:
@@ -512,7 +506,7 @@ const noChoices = {
   matching: { records: 0, builds: 0 },
   kinds: {},
   criteria: {},
-  door_sizes: [],
+  openings: [],
   door_orientations: {},
   tags: [],
   creators: [],
@@ -801,6 +795,11 @@ async function routeRequest(request: Request): Promise<Response> {
     creatorFollows.delete(user);
     return new Response(null, { status: 204 });
   }
+  if (
+    ["/v1/records/categories", "/v1/records/series", "/v1/builds"].includes(url.pathname) &&
+    url.searchParams.get("opening") === BAD_OPENING
+  )
+    return problem(request, 400, "INVALID_QUERY");
   if (url.pathname === "/v1/builds" && url.searchParams.get("creator_name_id") === "13")
     return json({ items: [builds[0]], total: 1, prev: null, next: null });
   if (
@@ -997,6 +996,11 @@ async function routeRequest(request: Request): Promise<Response> {
   }
 
   if (url.pathname === "/v1/builds") return json(buildPage(url) satisfies BuildsListResponse);
+  if (url.pathname === "/v1/builds/openings")
+    return json([
+      { expression: "5x5", builds: 1 },
+      { expression: "nxn", builds: 1 },
+    ] satisfies BuildsOpeningsResponse);
   // Both detail reads exceed the catalogue client's five-second deadline.
   if (url.pathname === "/v1/builds/998") {
     await new Promise((resolve) => setTimeout(resolve, 5_500));

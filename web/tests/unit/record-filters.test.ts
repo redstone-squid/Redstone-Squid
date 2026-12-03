@@ -1,6 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/svelte";
-import { expect, it, vi } from "vitest";
-import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
+import { render, screen } from "@testing-library/svelte";
+import { expect, it } from "vitest";
 import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
 import { readRecordsState, recordsFilterQuery } from "@/features/catalogue/records-route";
 import type { RecordCategoryChoices } from "@/generated/types.gen";
@@ -10,9 +9,9 @@ const choices: RecordCategoryChoices = {
   matching: { records: 4, builds: 3 },
   kinds: { door: { records: 4, builds: 3 } },
   criteria: {},
-  door_sizes: [
-    { width: 1, height: 1, depth: 1, records: 3, builds: 2 },
-    { width: 24, height: 2, depth: 1, records: 1, builds: 1 },
+  openings: [
+    { expression: "1x1", builds: 2 },
+    { expression: "nxn", builds: 2 },
   ],
   door_orientations: { Door: { records: 4, builds: 3 } },
   tags: [
@@ -97,11 +96,10 @@ it("shows each chosen filter on its pill, with a link that clears only that filt
 
 it.each([
   [
-    "restrictions=none&door_type=Trapdoor&min_width=3&max_width=3&min_height=3&max_height=3",
+    "restrictions=none&door_type=Trapdoor&opening=3x3",
     () => [
       `${m.recordsFilterRestrictions()} ${m.recordsFilterUnrestricted()}`,
       `${m.recordsFilterDoorType()} Trapdoor`,
-      `${m.recordsFilterOpening()} 3×3`,
     ],
   ],
   [
@@ -125,55 +123,8 @@ it("offers no door filters on the extender tab", () => {
   render(RecordFilters, {
     url,
     state: readRecordsState("Java", url.searchParams),
-    choices: { ...choices, door_sizes: [], door_orientations: {} },
+    choices: { ...choices, openings: [], door_orientations: {} },
   });
-  expect(
-    screen.queryByRole("button", { name: new RegExp(`^${m.recordsFilterOpening()}`) }),
-  ).toBeNull();
+  expect(screen.queryByRole("searchbox", { name: m.doorOpeningLabel() })).toBeNull();
   expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
-});
-
-it("drags across the opening grid, clamps to its edge and submits open-ended bounds once", async () => {
-  const url = new URL("https://catalogue.test/records/java?min_height=1");
-  const { container } = render(DoorSizeFilter, {
-    url,
-    size: readRecordsState("Java", url.searchParams).size,
-    counts: choices.door_sizes,
-  });
-  const grid = container.querySelector<HTMLElement>("[data-heat]");
-  const start = grid?.querySelector<HTMLElement>('[data-x="1"][data-y="2"]');
-  const end = grid?.querySelector<HTMLElement>('[data-x="21"][data-y="1"]');
-  const form = grid?.closest("form");
-  if (!grid || !start || !end || !form) throw new Error("Missing opening grid");
-  vi.spyOn(start, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 10, 10));
-  vi.spyOn(end, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 10, 10, 10));
-  const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => undefined);
-  grid.setPointerCapture = vi.fn();
-  await fireEvent.pointerDown(grid, { pointerType: "touch", clientX: 5, clientY: 5 });
-  await fireEvent.pointerUp(grid);
-  expect(submit).not.toHaveBeenCalled();
-  await fireEvent.pointerMove(grid, { clientX: -1, clientY: 5 });
-  await fireEvent.pointerDown(grid, { pointerType: "mouse", clientX: 5, clientY: 5, button: 0 });
-  await fireEvent.pointerMove(grid, { clientX: 240, clientY: 25 });
-  expect(start).toHaveAttribute("data-chosen");
-  expect(end).toHaveAttribute("data-chosen");
-  await fireEvent.pointerUp(grid);
-  await fireEvent.click(end);
-  expect(submit).toHaveBeenCalledTimes(1);
-  expect(Object.fromEntries(new FormData(form))).toMatchObject({
-    min_width: "1",
-    max_width: "",
-    min_height: "1",
-    max_height: "2",
-  });
-
-  await fireEvent.click(start);
-  await fireEvent.click(end, { shiftKey: true });
-  expect(submit).toHaveBeenCalledTimes(3);
-  expect(Object.fromEntries(new FormData(form))).toMatchObject({
-    min_width: "1",
-    max_width: "",
-    min_height: "1",
-    max_height: "2",
-  });
 });

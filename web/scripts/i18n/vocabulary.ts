@@ -11,8 +11,8 @@ const VALUE_TYPES: Record<string, string | null> = {
   record_criterion: "RecordCriterion",
   build_kind: "BuildKind",
   version_scope: "RecordVersionShortcut",
-  opening_shape: "OpeningShape",
-  // Inline literals in the contract, so they have no OpenAPI type to check against.
+  // Inline literals or keywords in the contract, so they have no OpenAPI type to check against.
+  opening_shape: null,
   door_orientation: null,
   restriction_type: null,
   build_status: "BuildStatusFilter",

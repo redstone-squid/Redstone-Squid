@@ -4,7 +4,6 @@ import type {
   BuildKind,
   BuildStatusFilter,
   CreditRole,
-  OpeningShape,
   RecordCriterion,
   RecordFact,
   RecordVersionShortcut,
@@ -68,12 +67,12 @@ export function versionScopeLabel(
   return versionScopeLabels[locale][value];
 }
 
-const openingShapeLabels = {
+const openingShapeLabels: Record<Locale, Partial<Record<string, string>>> = {
   en: { square: "Square", wide: "Wide", tall: "Tall" },
   "zh-CN": { square: "方形", wide: "宽型", tall: "高型" },
   "en-XA": { square: "[Šǫûåŕé···]", wide: "[Ŵîđé··]", tall: "[Ţåļļ··]" },
-} as const satisfies Record<Locale, Record<OpeningShape, string>>;
-export function openingShapeLabel(value: OpeningShape, locale: Locale = getLocale()): string {
+};
+export function openingShapeLabel(value: string, locale: Locale = getLocale()): string | undefined {
   return openingShapeLabels[locale][value];
 }
 

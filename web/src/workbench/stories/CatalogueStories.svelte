@@ -12,6 +12,7 @@
   import CreditedName from "@/features/catalogue/CreditedName.svelte";
   import FeaturedBuild from "@/features/catalogue/FeaturedBuild.svelte";
   import HolderTimeline from "@/features/catalogue/HolderTimeline.svelte";
+  import OpeningFilter from "@/features/catalogue/OpeningFilter.svelte";
   import { recordMeasurements } from "@/features/catalogue/presentation";
   import RecordCard from "@/features/catalogue/RecordCard.svelte";
   import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
@@ -38,6 +39,20 @@
   import Variant from "./Variant.svelte";
 
   const builds = buildScenarios();
+  // Made-up counts shaped like the catalogue: squares far outnumber every other opening.
+  const openingChoices = [
+    { expression: "2x2", builds: 640 },
+    { expression: "3x3", builds: 1610 },
+    { expression: "4x4", builds: 1120 },
+    { expression: "5x5", builds: 1050 },
+    { expression: "6x6", builds: 610 },
+    { expression: "7x7", builds: 420 },
+    { expression: "nxn", builds: 7020 },
+    { expression: "nx(n+1)", builds: 180 },
+    { expression: "nx(n-1)", builds: 95 },
+    { expression: "wide", builds: 310 },
+    { expression: "tall", builds: 260 },
+  ];
   const records = recordScenarios();
   const details = recordDetailScenarios();
   const buildPages = buildDetailScenarios();
@@ -51,6 +66,38 @@
     `?sort=${direction === "desc" ? "-" : ""}${key}#buildtable`;
   const visibilityHref = (hidden: string[]) => `?hide=${hidden.join(",")}#buildtable`;
 </script>
+
+<Story
+  name="OpeningFilter"
+  source="features/catalogue/OpeningFilter.svelte"
+  description={m.storyOpeningfilterDescription()}
+>
+  <Variant label={m.storyOpeningSuggested()}>
+    <OpeningFilter
+      opening=""
+      choices={openingChoices}
+      form={{ action: "#openingfilter", hidden: [] }}
+      href={(opening) => `#openingfilter-${opening ?? "any"}`}
+    />
+  </Variant>
+  <Variant label={m.storyOpeningTyped()}>
+    <OpeningFilter
+      opening="nx(n+1), n>=3"
+      choices={openingChoices}
+      form={{ action: "#openingfilter", hidden: [] }}
+      href={(opening) => `#openingfilter-${opening ?? "any"}`}
+    />
+  </Variant>
+  <Variant label={m.storyOpeningRejected()}>
+    <OpeningFilter
+      opening="nxm, k>2"
+      choices={openingChoices}
+      error={m.storyOpeningRejectedDetail()}
+      form={{ action: "#openingfilter", hidden: [] }}
+      href={(opening) => `#openingfilter-${opening ?? "any"}`}
+    />
+  </Variant>
+</Story>
 
 <Story
   name="BuildPreview"

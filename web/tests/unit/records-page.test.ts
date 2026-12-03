@@ -1,20 +1,17 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
-import DoorSizeFilter from "@/features/catalogue/DoorSizeFilter.svelte";
+import OpeningFilter from "@/features/catalogue/OpeningFilter.svelte";
 import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
 import RecordSeriesList from "@/features/catalogue/RecordSeriesList.svelte";
 import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
-import {
-  ANY_DOOR_SIZE,
-  commonDoorSizes,
-  doorOpenings,
-  doorSizeLabel,
-  doorSizeQuery,
-  readDoorSize,
-} from "@/features/catalogue/door-size";
+import { openingLabel } from "@/features/catalogue/door-opening";
 import { HOLDER_LIMIT } from "@/features/catalogue/presentation";
-import { readRecordsState } from "@/features/catalogue/records-route";
+import {
+  readRecordsState,
+  recordsFilterQuery,
+  recordsRoute,
+} from "@/features/catalogue/records-route";
 import type {
   RecordCategoryPage,
   RecordCategorySummary,
@@ -29,7 +26,7 @@ import {
 } from "@/locales/vocabulary.gen";
 import { recordFixtures } from "@/workbench/fixtures";
 
-const threeByThree = "min_width=3&max_width=3&min_height=3&max_height=3";
+const threeByThree = "opening=3x3";
 
 describe("records page", () => {
   it("falls back to all-time doors of any size for missing or unknown query values", () => {
@@ -37,7 +34,7 @@ describe("records page", () => {
       readRecordsState(
         "Java",
         new URLSearchParams(
-          "kind=lamp&scope=%2Fsoon&sort=x&min_width=0&max_height=3.5&shape=round&tag=&tag=flush" +
+          "kind=lamp&scope=%2Fsoon&sort=x&tag=&tag=flush" +
             "&criterion=first&criterion=most&criterion=smallest",
         ),
       ),
@@ -47,7 +44,7 @@ describe("records page", () => {
       scope: "all_time",
       view: "series",
       criteria: ["smallest"],
-      size: ANY_DOOR_SIZE,
+      opening: "",
       doorType: null,
       sort: "catalogue",
       patterns: [],
@@ -70,67 +67,18 @@ describe("records page", () => {
     ]);
   });
 
-  it("ignores a door size outside the door tab and swaps an inverted range", () => {
-    expect(readRecordsState("Java", new URLSearchParams("kind=extender&min_width=3")).size).toEqual(
-      ANY_DOOR_SIZE,
-    );
-    expect(
-      readRecordsState("Java", new URLSearchParams("min_depth=4&max_depth=2&shape=tall")).size,
-    ).toEqual({
-      ...ANY_DOOR_SIZE,
-      min_depth: 2,
-      max_depth: 4,
-      shape: "tall",
-    });
+  it("passes the opening on as typed, and only for doors", () => {
+    const state = (query: string) => readRecordsState("Java", new URLSearchParams(query));
+    expect(state("opening=+nx(n%2B1),+n>=3+").opening).toBe("nx(n+1), n>=3");
+    expect(recordsFilterQuery(state("opening=3x3")).opening).toBe("3x3");
+    expect(recordsFilterQuery(state("")).opening).toBeUndefined();
+    expect(state("kind=extender&opening=3x3").opening).toBe("");
   });
 
-  it("names sizes the way catalogue names and ranges read", () => {
-    const size = readDoorSize(
-      new URLSearchParams("min_width=3&max_width=3&min_height=3&max_height=3"),
-    );
-    expect(doorSizeLabel(size)).toBe("3×3");
-    expect(doorSizeLabel({ ...size, min_depth: 2, max_depth: 2 })).toBe("3×3×2");
-    expect(doorSizeLabel({ ...ANY_DOOR_SIZE, min_width: 4, max_width: 8, shape: "square" })).toBe(
-      m.doorSizeWithShape({
-        size: m.doorSizeArea({ width: "4–8", height: m.doorSizeAnyAxis() }),
-        shape: openingShapeLabel("square"),
-      }),
-    );
-    expect(doorSizeLabel({ ...ANY_DOOR_SIZE, shape: "wide" })).toBe(openingShapeLabel("wide"));
-    expect(doorSizeLabel(ANY_DOOR_SIZE)).toBe(m.doorSizeAny());
-    expect(doorSizeLabel({ ...ANY_DOOR_SIZE, min_depth: 2 })).toBe(
-      m.doorSizeDepthOnly({ depth: "2+" }),
-    );
-    expect(doorSizeLabel({ ...ANY_DOOR_SIZE, max_height: 4, min_depth: 2, max_depth: 2 })).toBe(
-      m.doorSizeVolume({ width: m.doorSizeAnyAxis(), height: "≤4", depth: "2" }),
-    );
-  });
-
-  it("asks the API for the size's bounds and leaves open ones out", () => {
-    expect(doorSizeQuery({ ...ANY_DOOR_SIZE, min_width: 4, max_depth: 1, shape: "tall" })).toEqual({
-      door_width_min: 4,
-      door_width_max: undefined,
-      door_height_min: undefined,
-      door_height_max: undefined,
-      door_depth_min: undefined,
-      door_depth_max: 1,
-      door_shape: "tall",
-    });
-  });
-
-  it("counts each opening once whatever its depth, and picks the most common", () => {
-    const openings = doorOpenings([
-      { width: 2, height: 2, depth: 1, records: 9, builds: 5 },
-      { width: 3, height: 3, depth: 1, records: 14, builds: 9 },
-      { width: 3, height: 3, depth: 3, records: 2, builds: 2 },
-      { width: 30, height: 5, depth: 1, records: 1, builds: 1 },
-    ]);
-    expect(openings).toEqual([
-      { width: 2, height: 2, builds: 5 },
-      { width: 3, height: 3, builds: 11 },
-      { width: 30, height: 5, builds: 1 },
-    ]);
-    expect(commonDoorSizes(openings, 2).map(doorSizeLabel)).toEqual(["2×2", "3×3"]);
+  it("writes expressions with multiplication signs and names shapes", () => {
+    expect(openingLabel("nx(n+1), n>=3")).toBe("n×(n+1), n≥3");
+    expect(openingLabel("3 x 3 X 2")).toBe("3×3×2");
+    expect(openingLabel("wide")).toBe(openingShapeLabel("wide"));
   });
 
   it("puts each record under its criterion and leaves missing criteria empty", () => {
@@ -225,9 +173,10 @@ describe("records page", () => {
       matching: { records: 3, builds: 2 },
       kinds: { door: { records: 3, builds: 2 } },
       criteria: {},
-      door_sizes: [
-        { width: 3, height: 3, depth: 1, records: 2, builds: 1 },
-        { width: 30, height: 5, depth: 1, records: 1, builds: 1 },
+      openings: [
+        { expression: "3x3", builds: 1 },
+        { expression: "nx(n+1)", builds: 1 },
+        { expression: "wide", builds: 1 },
       ],
       door_orientations: { Door: { records: 3, builds: 2 } },
       tags: [
@@ -318,34 +267,30 @@ describe("records page", () => {
     expect(within(recent).getByText(m.recordsChangeReplacing())).toBeVisible();
   });
 
-  it("keeps a size outside the common picks in the panel's fields", () => {
+  it("keeps a typed opening in its field and links each suggestion with its builds", () => {
     const url = new URL(
-      "https://catalogue.invalid/records/java?min_width=4&shape=square&tag=flush&page=3",
+      "https://catalogue.invalid/records/java?opening=4%2Bx4%2B&tag=flush&page=3",
     );
-    render(DoorSizeFilter, {
-      url,
-      size: readRecordsState("Java", url.searchParams).size,
-      counts: listing([]).choices.door_sizes,
+    const nav = recordsRoute("Java").at(url);
+    render(OpeningFilter, {
+      opening: readRecordsState("Java", url.searchParams).opening,
+      choices: listing([]).choices.openings,
+      error: "Write limits such as n>=3.",
+      form: nav.form(["opening"], { page: null }),
+      href: (opening: string | null) => nav.update({ opening, page: null }),
     });
 
-    const picks = screen.getByRole("navigation", { name: m.doorSizeCommon() });
-    expect(within(picks).getByRole("link", { name: "3×3" })).toHaveAttribute(
+    expect(screen.getByRole("searchbox", { name: m.doorOpeningLabel() })).toHaveValue("4+x4+");
+    expect(screen.getByText("Write limits such as n>=3.")).toBeVisible();
+    const picks = screen.getByRole("navigation", { name: m.doorOpeningSuggestions() });
+    expect(
+      within(picks).getByRole("link", {
+        name: m.doorOpeningChoice({ opening: "n×(n+1)", builds: 1 }),
+      }),
+    ).toHaveAttribute("href", "/records/java?opening=nx%28n%2B1%29&tag=flush");
+    expect(within(picks).getByRole("link", { name: m.doorOpeningAny() })).toHaveAttribute(
       "href",
-      "/records/java?min_width=3&tag=flush&max_width=3&min_height=3&max_height=3",
-    );
-    const panel = screen.getByRole("form", { name: m.doorSizeAll() });
-    expect(panel).toBeVisible();
-    expect(panel).toHaveFormValues({
-      min_width: "4",
-      max_width: "",
-      shape: "square",
-      tag: "flush",
-    });
-    // Widths past 20 share the grid's last column.
-    const wide = m.doorSizeCell({ width: m.doorSizeAtLeast({ min: 21 }), height: "5", count: 1 });
-    expect(within(panel).getByRole("link", { name: wide })).toHaveAttribute(
-      "href",
-      "/records/java?min_width=21&tag=flush&min_height=5&max_height=5",
+      "/records/java?tag=flush",
     );
   });
 
@@ -420,7 +365,7 @@ describe("records page", () => {
           matching: { records: 0, builds: 0 },
           kinds: {},
           criteria: {},
-          door_sizes: [],
+          openings: [],
           door_orientations: {},
           tags: [],
           creators: [],

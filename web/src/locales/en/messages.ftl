@@ -61,7 +61,6 @@ builds-past-end = This page is past the end
 builds-past-end-detail = These builds end at page { NUMBER($last) }.
 builds-last-page = Go to page { NUMBER($last) }
 builds-apply = Apply
-builds-opening = Opening
 builds-tags = Tags
 build-holds-records = { $count ->
     [one] Holds a record
@@ -199,45 +198,17 @@ records-build-count = { $count ->
     [one] { NUMBER($count) } build
    *[other] { NUMBER($count) } builds
     }
-door-size-any = Any size
-door-size-width = Width
-door-size-height = Height
-door-size-depth = Depth
-door-size-min-width = Minimum width
-door-size-max-width = Maximum width
-door-size-min-height = Minimum height
-door-size-max-height = Maximum height
-door-size-min-depth = Minimum depth
-door-size-max-depth = Maximum depth
-door-size-to = to
-door-size-blocks = blocks
-door-size-open-ended = Leave either end empty for no limit.
-door-size-shape = Shape
-door-size-any-shape = Any
-door-size-apply = Apply
-door-size-common = Common sizes
-door-size-all = All sizes
-door-size-grid = Openings by width and height
-door-size-gesture = Pick a size, or drag across sizes to pick a range.
-door-size-cell = { $width }×{ $height }: { $count ->
-    [one] { NUMBER($count) } build
-   *[other] { NUMBER($count) } builds
-    }
-door-size-selection = { $size }: { $count ->
-    [one] { NUMBER($count) } build
-   *[other] { NUMBER($count) } builds
-    }
-door-size-exact = { NUMBER($width) }×{ NUMBER($height) }
-door-size-exact-deep = { NUMBER($width) }×{ NUMBER($height) }×{ NUMBER($depth) }
-door-size-exactly = { NUMBER($value) }
-door-size-between = { NUMBER($min) }–{ NUMBER($max) }
-door-size-at-least = { NUMBER($min) }+
-door-size-at-most = ≤{ NUMBER($max) }
-door-size-any-axis = any
-door-size-area = { $width } × { $height }
-door-size-volume = { $width } × { $height } × { $depth }
-door-size-depth-only = { $depth } deep
-door-size-with-shape = { $size }, { $shape }
+door-opening-label = Opening
+door-opening-landmark = Filter by opening
+door-opening-placeholder = 3x3, 4+x4+, nx(n+1)…
+door-opening-apply = Apply
+door-opening-clear = Clear opening
+door-opening-hint = Write width x height, as in 3x3. Use 3-5 for a range, 4+ for 4 or more, and n for sides that grow together, as in nx(n+1), n>=3.
+door-opening-suggestions = Suggested openings
+door-opening-any = Any
+door-opening-choice = { $opening } · { NUMBER($builds) }
+door-opening-exact = { NUMBER($width) }×{ NUMBER($height) }
+door-opening-exact-deep = { NUMBER($width) }×{ NUMBER($height) }×{ NUMBER($depth) }
 records-sort = Sort order
 records-sort-current = Sort: { $order }
 records-sort-catalogue = Catalogue order
@@ -262,7 +233,6 @@ records-criteria-all = All criteria
 records-criteria-some = { NUMBER($count) } criteria
 records-tags = Tags
 records-tags-title = Categories with all of these tags
-records-filter-opening = Opening
 records-filter-door-type = Door type
 records-filter-any = Any
 records-filter-clear = Clear { $filter }
@@ -665,23 +635,6 @@ story-contact = Contact
 story-give-at-least-one-way-to-reach-you = Give at least one way to reach you.
 story-email = Email
 story-range-field-description = A minimum and maximum.
-story-grid-range-field-description = Click a cell to pick a size, or drag across cells to pick a range. The fields follow.
-story-openings-by-size = Openings by width and height
-story-grid-cell = { $x }×{ $y }: { $count ->
-    [one] { NUMBER($count) } category
-   *[other] { NUMBER($count) } categories
-    }
-story-grid-overflow = { NUMBER($min) }+
-story-grid-selection = { $x } × { $y }: { $count ->
-    [one] { NUMBER($count) } category
-   *[other] { NUMBER($count) } categories
-    }
-story-grid-between = { NUMBER($min) }–{ NUMBER($max) }
-story-grid-at-most = ≤{ NUMBER($max) }
-story-grid-any = any
-story-grid-gesture = Pick a size, or drag across sizes to pick a range.
-story-with-a-range = With a range
-story-door-openings = Door openings
 story-with-unit = with unit
 story-leave-either-end-empty-for-no-limit = Leave either end empty for no limit.
 story-to = to
@@ -1228,6 +1181,11 @@ workbench-submissions-description = Draft attachments, submission reviews, and r
 story-catalogue = Builds and records
 workbench-catalogue-description = Every way a build or record appears: mentions, rows, cards, tables, a featured build, and whole pages.
 story-buildpreview-description = Shows the build image or a placeholder if the image is unavailable.
+story-openingfilter-description = Type an opening, or pick a common size or pattern.
+story-opening-suggested = Suggestions
+story-opening-typed = A typed expression
+story-opening-rejected = Rejected by the API
+story-opening-rejected-detail = k is limited but no side uses it.
 story-buildfacts-description = The build’s creators, dimensions, and opening time.
 story-buildcard-description = A preview of a build with its creators, dimensions, and opening time.
 story-featuredbuild-description = One build shown large with the numbers it is featured for, such as the build that set a record.

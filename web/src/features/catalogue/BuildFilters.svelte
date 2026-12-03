@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { OpeningChoice } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { formatList } from "@/locales/format";
   import Link from "@/ui/content/Link.svelte";
@@ -7,54 +8,58 @@
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import { buildsRoute, readBuildsState } from "./builds-route";
-  import { ANY_DOOR_SIZE, doorSizeLabel, isAnyDoorSize } from "./door-size";
-  import DoorSizeFilter from "./DoorSizeFilter.svelte";
+  import OpeningFilter from "./OpeningFilter.svelte";
 
   /**
-   * The builds page's filters, as on the records page: door openings, and the tags a tag page
-   * sent the visitor with. The other filters wait for the builds listing to take them and
+   * The builds page's filters, as on the records page: the door opening on a row of its own,
+   * and the tags a tag page sent the visitor with. The other filters wait for the builds listing to take them and
    * count their choices (api-gaps item 82).
    */
   type Props = {
     url: URL;
     /** Names of the chosen tags by slug; a tag missing here shows its slug. */
     tagNames: Record<string, string>;
+    /** Suggested door openings; empty unless the page lists doors. */
+    openings: OpeningChoice[];
+    /** Why the API rejected the opening expression; the listing then ignores it. */
+    openingError?: string;
   };
   let props: Props = $props();
 
-  // The bar keeps its own address and tag names, since swapping the results doesn't reload it.
+  // The bar keeps its own address and data, since swapping the results doesn't reload it.
   // svelte-ignore state_referenced_locally
   let url = $state(props.url);
   // svelte-ignore state_referenced_locally
-  let tagNames = $state(props.tagNames);
+  let data = $state({
+    tagNames: props.tagNames,
+    openings: props.openings,
+    openingError: props.openingError,
+  });
   const filters = $derived(readBuildsState(url.searchParams));
 
   const nav = $derived(buildsRoute.at(url));
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
   const tagForm = $derived(nav.form(["tag"], { page: null }));
-  const named = (slug: string) => tagNames[slug] ?? slug;
+  const named = (slug: string) => data.tagNames[slug] ?? slug;
 </script>
 
 <FilterBar
   name="builds"
-  data={tagNames}
-  onswap={(next, data) => {
+  {data}
+  onswap={(next, swapped) => {
     url = next;
-    tagNames = data;
+    data = swapped;
   }}
 >
   {#if filters.kind === "door"}
-    <FilterButton
-      label={m.buildsOpening()}
-      value={doorSizeLabel(filters.size)}
-      active={!isAnyDoorSize(filters.size)}
-      clearHref={go(ANY_DOOR_SIZE)}
-      labels={{ clear: m.buildsRemoveFilter({ filter: m.buildsOpening() }) }}
-      wide
-    >
-      <DoorSizeFilter {url} size={filters.size} counts={[]} />
-    </FilterButton>
+    <OpeningFilter
+      opening={filters.opening}
+      choices={data.openings}
+      error={data.openingError}
+      form={nav.form(["opening"], { page: null })}
+      href={(opening) => go({ opening })}
+    />
   {/if}
   {#if filters.tags.length > 0}
     <FilterButton
@@ -81,8 +86,8 @@
       </FilterPanel>
     </FilterButton>
   {/if}
-  {#if !isAnyDoorSize(filters.size) || filters.tags.length > 0}
-    <Link href={go({ ...ANY_DOOR_SIZE, tag: null })} variant="standalone"
+  {#if filters.opening !== "" || filters.tags.length > 0}
+    <Link href={go({ opening: null, tag: null })} variant="standalone"
       >{m.buildsClearFilters()}</Link
     >
   {/if}

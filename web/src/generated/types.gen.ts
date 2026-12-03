@@ -1248,17 +1248,6 @@ export type DoorRegionResult = {
 };
 
 /**
- * DoorSizeCount
- */
-export type DoorSizeCount = {
-    width: number;
-    height: number;
-    depth: number;
-    records: number;
-    builds: number;
-};
-
-/**
  * DoorWinningRegion
  */
 export type DoorWinningRegion = {
@@ -2348,6 +2337,14 @@ export type ObservedBlock = {
 };
 
 /**
+ * OpeningChoice
+ */
+export type OpeningChoice = {
+    expression: string;
+    builds: number;
+};
+
+/**
  * OpeningCondition
  */
 export type OpeningCondition = {
@@ -2381,13 +2378,6 @@ export type OpeningRegions = {
     regions: Array<DoorWinningRegion>;
     builds: Array<PublicBuildSummary>;
 };
-
-/**
- * OpeningShape
- *
- * How a door opening's width compares with its height.
- */
-export type OpeningShape = 'square' | 'wide' | 'tall';
 
 /**
  * OpeningStep
@@ -3388,7 +3378,7 @@ export type RecordCategoryChoices = {
     criteria: {
         [key: string]: ChoiceCount;
     };
-    door_sizes: Array<DoorSizeCount>;
+    openings: Array<OpeningChoice>;
     door_orientations: {
         [key: string]: ChoiceCount;
     };
@@ -7328,13 +7318,10 @@ export type BuildsExportData = {
     body?: never;
     path?: never;
     query?: {
-        door_width_min?: number | null;
-        door_width_max?: number | null;
-        door_height_min?: number | null;
-        door_height_max?: number | null;
-        door_depth_min?: number | null;
-        door_depth_max?: number | null;
-        door_shape?: OpeningShape | null;
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
         status?: Array<BuildStatusFilter> | null;
         category?: Array<BuildCategory> | null;
         version_id?: Array<number> | null;
@@ -7771,6 +7758,50 @@ export type BuildRetainedThumbnailGetResponses = {
 
 export type BuildRetainedThumbnailGetResponse = BuildRetainedThumbnailGetResponses[keyof BuildRetainedThumbnailGetResponses];
 
+export type BuildsOpeningsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        category?: Array<BuildCategory> | null;
+        version_id?: Array<number> | null;
+        tag_id?: Array<number> | null;
+        tag_slug?: Array<string> | null;
+        account_id?: Array<string> | null;
+        creator_name_id?: Array<number> | null;
+    };
+    url: '/v1/builds/openings';
+};
+
+export type BuildsOpeningsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsOpeningsError = BuildsOpeningsErrors[keyof BuildsOpeningsErrors];
+
+export type BuildsOpeningsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<OpeningChoice>;
+};
+
+export type BuildsOpeningsResponse = BuildsOpeningsResponses[keyof BuildsOpeningsResponses];
+
 export type BuildsListData = {
     body?: never;
     headers?: {
@@ -7778,13 +7809,10 @@ export type BuildsListData = {
     };
     path?: never;
     query?: {
-        door_width_min?: number | null;
-        door_width_max?: number | null;
-        door_height_min?: number | null;
-        door_height_max?: number | null;
-        door_depth_min?: number | null;
-        door_depth_max?: number | null;
-        door_shape?: OpeningShape | null;
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
         status?: Array<BuildStatusFilter> | null;
         category?: Array<BuildCategory> | null;
         version_id?: Array<number> | null;
@@ -10904,13 +10932,10 @@ export type RecordsExportData = {
     body?: never;
     path?: never;
     query?: {
-        door_width_min?: number | null;
-        door_width_max?: number | null;
-        door_height_min?: number | null;
-        door_height_max?: number | null;
-        door_depth_min?: number | null;
-        door_depth_max?: number | null;
-        door_shape?: OpeningShape | null;
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         edition?: 'Java' | 'Bedrock' | null;
@@ -11034,13 +11059,10 @@ export type RecordsListData = {
     };
     path?: never;
     query?: {
-        door_width_min?: number | null;
-        door_width_max?: number | null;
-        door_height_min?: number | null;
-        door_height_max?: number | null;
-        door_depth_min?: number | null;
-        door_depth_max?: number | null;
-        door_shape?: OpeningShape | null;
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
         build_kind?: Array<BuildKind> | null;
         criterion?: Array<RecordCriterion> | null;
         edition?: 'Java' | 'Bedrock' | null;
@@ -11115,13 +11137,10 @@ export type RecordsCategoriesData = {
     };
     path?: never;
     query?: {
-        door_width_min?: number | null;
-        door_width_max?: number | null;
-        door_height_min?: number | null;
-        door_height_max?: number | null;
-        door_depth_min?: number | null;
-        door_depth_max?: number | null;
-        door_shape?: OpeningShape | null;
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
         /**
          * Built-in version selectors used by catalogue shortcuts.
          */
@@ -11193,13 +11212,10 @@ export type RecordsSeriesData = {
     };
     path?: never;
     query?: {
-        door_width_min?: number | null;
-        door_width_max?: number | null;
-        door_height_min?: number | null;
-        door_height_max?: number | null;
-        door_depth_min?: number | null;
-        door_depth_max?: number | null;
-        door_shape?: OpeningShape | null;
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
         /**
          * Built-in version selectors used by catalogue shortcuts.
          */
@@ -11271,13 +11287,10 @@ export type RecordsChangesData = {
     body?: never;
     path?: never;
     query?: {
-        door_width_min?: number | null;
-        door_width_max?: number | null;
-        door_height_min?: number | null;
-        door_height_max?: number | null;
-        door_depth_min?: number | null;
-        door_depth_max?: number | null;
-        door_shape?: OpeningShape | null;
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
         /**
          * Built-in version selectors used by catalogue shortcuts.
          */

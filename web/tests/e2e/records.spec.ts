@@ -1,17 +1,9 @@
 import * as m from "@/locales/messages.gen";
-import {
-  buildKindLabel,
-  openingShapeLabel,
-  recordCriterionLabel,
-  versionScopeLabel,
-} from "@/locales/vocabulary.gen";
+import { buildKindLabel, recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
 import { expect, test } from "@tests/support/test";
 
 // Fixture records from tests/fixtures/api.ts.
 const fastestDoor = "Fastest Smallest 5×5 seamless door";
-
-/** The door opening filter's pill, whatever size it shows. */
-const opening = new RegExp(`^${m.recordsFilterOpening("en")}`);
 
 test("shows a record's classification and holders", async ({ page }) => {
   await page.goto("/records/java/11-fastest-smallest-observerless-5-5-seamless-door-directional");
@@ -158,13 +150,9 @@ test("answers 404 past the last page and links back to it", async ({ request }) 
 
 test("narrows records by kind, door size and version scope through links", async ({ page }) => {
   await page.goto("/zh-cn/records/java");
-  await page
-    .getByRole("button", { name: new RegExp(`^${m.recordsFilterOpening("zh-CN")}`) })
-    .click();
-  await page.getByRole("link", { name: "9×9", exact: true }).click();
-  await expect(page).toHaveURL(
-    "/zh-cn/records/java?min_width=9&max_width=9&min_height=9&max_height=9",
-  );
+  const nineByNine = m.doorOpeningChoice({ opening: "9×9", builds: 1 }, "zh-CN");
+  await page.getByRole("link", { name: nineByNine, exact: true }).click();
+  await expect(page).toHaveURL("/zh-cn/records/java?opening=9x9");
   await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
   // The filter row and the empty state both offer it.
   await page
@@ -175,7 +163,7 @@ test("narrows records by kind, door size and version scope through links", async
 
   await page.getByRole("link", { name: new RegExp(buildKindLabel("extender", "zh-CN")) }).click();
   await expect(page).toHaveURL("/zh-cn/records/java?kind=extender");
-  await expect(page.getByRole("link", { name: "9×9", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: nineByNine, exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: versionScopeLabel("all_time", "zh-CN") }).click();
   await page.getByRole("link", { name: versionScopeLabel("up_to_date", "zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records/java?kind=extender&scope=up_to_date");
@@ -194,81 +182,23 @@ test("opens a server alias or a fixed release from the versions menu", async ({ 
   await expect(page).toHaveURL("/records/java?scope=6");
 });
 
-test("narrows doors to a custom size range through the size panel", async ({ page }) => {
-  const hydration = Promise.withResolvers<undefined>();
-  await page.route("**/RecordFilters.*.js", async (route) => {
-    await hydration.promise;
-    await route.continue();
-  });
-  await page.goto("/records/java?tag=flush", { waitUntil: "commit" });
-  // The pill's panel is a native popover, so it opens before the filters hydrate.
-  const sizes = page.getByRole("button", { name: opening });
-  await sizes.click();
-  hydration.resolve(undefined);
-  await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
-  const panel = page.getByRole("form", { name: m.doorSizeAll("en") });
-  await expect(panel.getByRole("button", { name: m.doorSizeApply("en") })).toBeHidden();
-  // A typed bound applies when the visitor moves on, here to the shape.
-  await panel.getByRole("textbox", { name: m.doorSizeMinWidth("en") }).fill("6");
-  await panel.getByRole("radio", { name: openingShapeLabel("square", "en") }).check();
-
-  // The blank bounds are dropped from the address, and the panel stays open for more changes.
-  await expect(page).toHaveURL("/records/java?tag=flush&min_width=6&shape=square");
-  await expect(page.getByText(m.recordsNoMatch("en"))).toBeVisible();
-  await expect(panel).toBeVisible();
-  const size = m.doorSizeWithShape(
-    {
-      size: m.doorSizeArea({ width: "6+", height: m.doorSizeAnyAxis("en") }, "en"),
-      shape: openingShapeLabel("square", "en"),
-    },
-    "en",
-  );
-  await expect(
-    page.getByRole("button", { name: `${m.recordsFilterOpening("en")} ${size}` }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page).toPassAxe();
-
-  // Both changes in the panel share one history entry.
-  await page.goBack();
-  await expect(page).toHaveURL("/records/java?tag=flush");
+test("applies a typed opening on Enter and shows why the API rejects one", async ({ page }) => {
+  await page.goto("/records/java?tag=flush");
+  const field = page.getByRole("searchbox", { name: m.doorOpeningLabel("en") });
+  // Before the filters hydrate, Enter would load the page instead of swapping the results.
+  await expect(page.locator("astro-island[ssr]").filter({ has: field })).toHaveCount(0);
+  await field.fill("nxn");
+  await field.press("Enter");
+  await expect(page).toHaveURL("/records/java?tag=flush&opening=nxn");
   await expect(page.getByText(m.recordsNoMatch("en"))).toBeHidden();
-});
 
-test("picks a door size by tapping the grid", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "Touch grids select one cell and leave dragging to page scrolling.");
-  await page.goto("/records/java");
-  await page.getByRole("button", { name: opening }).click();
-  await page
-    .getByRole("link", {
-      name: m.doorSizeCell({ width: "5", height: "5", count: 1 }, "en"),
-    })
-    .tap();
-  await expect(page).toHaveURL("/records/java?min_width=5&max_width=5&min_height=5&max_height=5");
-});
-
-test("picks a range of door sizes by dragging across the grid", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Touch dragging scrolls the page.");
-  await page.goto("/records/java");
-  // The size filter hydrates when the browser is idle; until then a drag follows a link.
-  const sizes = page.getByRole("button", { name: opening });
-  await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
-  await sizes.click();
-  const cell = (size: number) =>
-    page.getByRole("link", {
-      name: m.doorSizeCell({ width: String(size), height: String(size), count: 1 }, "en"),
-    });
-  await cell(5).hover();
-  // End past 9×9, the top-right corner: a drag that overshoots the grid stops at its edge.
-  const end = await cell(9).boundingBox();
-  await page.mouse.down();
-  await page.mouse.move((end?.x ?? 0) + (end?.width ?? 0) + 40, (end?.y ?? 0) - 40, { steps: 5 });
-  // While dragging, the readout counts the whole range rather than the hovered cell.
-  const range = m.doorSizeArea({ width: "5–9", height: "5–9" }, "en");
-  await expect(page.getByText(m.doorSizeSelection({ size: range, count: 2 }, "en"))).toBeVisible();
-  await page.mouse.up();
-
-  await expect(page).toHaveURL("/records/java?min_width=5&max_width=9&min_height=5&max_height=9");
+  // The fixture API rejects this one; the field keeps it and says why.
+  await field.fill("3x3x3x3");
+  await field.press("Enter");
+  await expect(page).toHaveURL("/records/java?tag=flush&opening=3x3x3x3");
+  await expect(page.getByText("Check the search syntax and try again.")).toBeVisible();
+  await expect(field).toHaveValue("3x3x3x3");
+  await expect(page).toPassAxe();
 });
 
 test("narrows records to any of the patterns picked in the pattern filter", async ({ page }) => {

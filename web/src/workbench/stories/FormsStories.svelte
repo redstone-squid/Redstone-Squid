@@ -16,7 +16,6 @@
   import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import FileDrop from "@/ui/forms/FileDrop.svelte";
   import FormActions from "@/ui/forms/FormActions.svelte";
-  import GridRangeField from "@/ui/forms/GridRangeField.svelte";
   import ListField from "@/ui/forms/ListField.svelte";
   import RangeField from "@/ui/forms/RangeField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
@@ -87,48 +86,6 @@
   let starts = $state("19:30");
   let submittedFrom = $state({ name: "submitted-from", value: "2026-01-01", label: m.storyFrom() });
   let submittedUntil = $state({ name: "submitted-until", value: "", label: m.storyUntil() });
-  // Door openings as the live catalogue counted them in November 2026.
-  const openings = (
-    "1×1 52|1×2 151|1×3 2|1×4 1|2×1 26|2×2 753|2×3 6|2×4 35|2×5 3|2×6 2|2×7 5|2×27 2|3×2 2|" +
-    "3×3 1872|3×4 6|3×5 1|3×6 3|3×8 4|4×1 1|4×2 10|4×3 4|4×4 1297|4×5 4|4×6 1|5×3 20|5×4 7|" +
-    "5×5 1218|5×6 2|6×3 5|6×4 2|6×5 1|6×6 726|6×15 1|7×5 32|7×7 490|7×9 32|8×8 166|9×9 141|" +
-    "10×10 150|11×5 1|11×7 32|11×8 1|11×11 100|12×1 1|12×12 65|13×13 9|14×14 1|15×15 6|" +
-    "16×16 1|17×3 2|17×17 4|19×19 32|20×20 4|30×5 2|30×11 4|100×100 64"
-  )
-    .split("|")
-    .map((entry) => {
-      const [size = "", count = ""] = entry.split(" ");
-      const [x = 0, y = 0] = size.split("×").map(Number);
-      return { x, y, count: Number(count) };
-    });
-  const gridAxes = (low: string, high: string, prefix: string) => ({
-    x: {
-      label: m.storyWidth(),
-      min: { name: `${prefix}-min-width`, value: low, label: m.storyMinimumWidth() },
-      max: { name: `${prefix}-max-width`, value: high, label: m.storyMaximumWidth() },
-    },
-    y: {
-      label: m.storyHeight(),
-      min: { name: `${prefix}-min-height`, value: low, label: m.storyMinimumHeight() },
-      max: { name: `${prefix}-max-height`, value: high, label: m.storyMaximumHeight() },
-    },
-  });
-  const openGrid = $state(gridAxes("", "", "open"));
-  const rangedGrid = $state(gridAxes("3", "5", "ranged"));
-  type GridBounds = { min: number | null; max: number | null };
-  const gridBounds = ({ min, max }: GridBounds) => {
-    if (min === null) return max === null ? m.storyGridAny() : m.storyGridAtMost({ max });
-    if (max === null) return m.storyGridOverflow({ min });
-    return min === max ? String(min) : m.storyGridBetween({ min, max });
-  };
-  const gridLabels = {
-    overflow: (min: number) => m.storyGridOverflow({ min }),
-    cell: (x: string, y: string, count: number) => m.storyGridCell({ x, y, count }),
-    selection: (x: GridBounds, y: GridBounds, count: number) =>
-      m.storyGridSelection({ x: gridBounds(x), y: gridBounds(y), count }),
-    gesture: m.storyGridGesture(),
-  };
-
   let badMin = $state({ name: "bad-min", value: "9", label: m.storyMinimumHeight() });
   let badMax = $state({
     name: "bad-max",
@@ -438,41 +395,6 @@
         separator={m.storyTo()}
         bind:min={badMin}
         bind:max={badMax}
-      />
-    </Variant>
-  </Layout>
-</Story>
-
-<Story
-  name="GridRangeField"
-  source="forms/GridRangeField"
-  description={m.storyGridRangeFieldDescription()}
->
-  <Layout pattern="stack" gap="lg">
-    <Variant label={m.storyDoorOpenings()}>
-      <GridRangeField
-        label={m.storyOpeningsBySize()}
-        bind:x={openGrid.x}
-        bind:y={openGrid.y}
-        cells={openings}
-        href={() => "#gridrangefield"}
-        separator={m.storyTo()}
-        unit={m.storyBlocks()}
-        diagonal
-        labels={gridLabels}
-      />
-    </Variant>
-    <Variant label={m.storyWithARange()}>
-      <GridRangeField
-        label={m.storyOpeningsBySize()}
-        bind:x={rangedGrid.x}
-        bind:y={rangedGrid.y}
-        cells={openings}
-        href={() => "#gridrangefield"}
-        separator={m.storyTo()}
-        unit={m.storyBlocks()}
-        diagonal
-        labels={gridLabels}
       />
     </Variant>
   </Layout>

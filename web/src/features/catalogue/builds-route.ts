@@ -1,6 +1,6 @@
-import type { BuildCategory, BuildKind, BuildListSort, OpeningShape } from "@/generated/types.gen";
+import type { BuildCategory, BuildKind, BuildListSort } from "@/generated/types.gen";
 import { Route } from "@/navigation/route";
-import { ANY_DOOR_SIZE, doorSizeQuery, readDoorSize, type DoorSize } from "./door-size";
+import { openingSearchClauses, readOpening } from "./door-opening";
 import { BUILD_KINDS } from "./records-route";
 
 /** Orders the builds page offers, default first. */
@@ -15,8 +15,8 @@ export type BuildSort = (typeof BUILD_SORTS)[number];
 export type BuildsState = {
   /** Null lists every kind, including builds filed as other. */
   kind: BuildKind | null;
-  /** Door openings to list; any size for other kinds. */
-  size: DoorSize;
+  /** The door opening expression to list, such as `3x3`; empty for any, and for other kinds. */
+  opening: string;
   /** Tag slugs a build must all carry. */
   tags: string[];
   sort: BuildSort;
@@ -24,13 +24,7 @@ export type BuildsState = {
 
 export const buildsRoute = new Route<{
   kind: BuildKind;
-  min_width: number;
-  max_width: number;
-  min_height: number;
-  max_height: number;
-  min_depth: number;
-  max_depth: number;
-  shape: OpeningShape;
+  opening: string;
   tag: readonly string[];
   sort: BuildSort;
   page: number;
@@ -48,7 +42,7 @@ export function readBuildsState(params: URLSearchParams): BuildsState {
   const kind = BUILD_KINDS.find((candidate) => candidate === params.get("kind")) ?? null;
   return {
     kind,
-    size: kind === "door" ? readDoorSize(params) : ANY_DOOR_SIZE,
+    opening: kind === "door" ? readOpening(params) : "",
     tags: params.getAll("tag").filter((tag) => tag !== ""),
     sort: BUILD_SORTS.find((sort) => sort === params.get("sort")) ?? "newest",
   };
@@ -58,38 +52,26 @@ export function readBuildsState(params: URLSearchParams): BuildsState {
 export function buildsQuery(state: BuildsState) {
   return {
     category: state.kind === null ? undefined : [CATEGORIES[state.kind]],
-    ...doorSizeQuery(state.size),
+    opening: state.opening === "" ? undefined : state.opening,
     tag_slug: state.tags.length > 0 ? state.tags : undefined,
     sort: state.sort,
   };
 }
 
-function rangeClause(field: string, min: number | null, max: number | null): string | null {
-  if (min !== null && min === max) return `${field}:${String(min)}`;
-  if (min !== null && max !== null) return `${field}:[${String(min)} TO ${String(max)}]`;
-  if (min !== null) return `${field}:>=${String(min)}`;
-  if (max !== null) return `${field}:<=${String(max)}`;
-  return null;
-}
-
 /**
  * The same builds as a search query, so "Search these" carries the filters into the query
  * language. Search matches tags by name, so `tagNames` maps the chosen slugs to names. Null
- * when the query language cannot say it: it has no opening shape field.
+ * when the query language cannot say it: it takes only exact openings.
  */
 export function buildsSearchQuery(
   state: BuildsState,
   tagNames: Record<string, string>,
 ): string | null {
-  if (state.size.shape !== null) return null;
-  const { size } = state;
+  const opening = state.opening === "" ? [] : openingSearchClauses(state.opening);
+  if (opening === null) return null;
   return [
-    state.kind === null ? null : `kind:${state.kind}`,
-    rangeClause("door_width", size.min_width, size.max_width),
-    rangeClause("door_height", size.min_height, size.max_height),
-    rangeClause("door_depth", size.min_depth, size.max_depth),
+    ...(state.kind === null ? [] : [`kind:${state.kind}`]),
+    ...opening,
     ...state.tags.map((tag) => `tag:"${tagNames[tag] ?? tag}"`),
-  ]
-    .filter((clause) => clause !== null)
-    .join(" ");
+  ].join(" ");
 }

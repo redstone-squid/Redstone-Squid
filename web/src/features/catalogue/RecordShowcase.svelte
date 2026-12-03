@@ -5,7 +5,7 @@
   import Marquee from "@/ui/data/Marquee.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import { doorOpeningName } from "./door-size";
+  import { doorOpeningName } from "./door-opening";
   import { holderBuild, recordHref, recordMeasurements } from "./presentation";
   import RecordHolder from "./RecordHolder.svelte";
 

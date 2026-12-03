@@ -41,6 +41,66 @@ export function storyBuildpreviewDescription(locale: Locale = getLocale()): stri
   }
 }
 
+/** Type an opening, or pick a common size or pattern. */
+export function storyOpeningfilterDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Type an opening, or pick a common size or pattern.";
+    case "zh-CN":
+      return "输入门洞，或选择常见尺寸或规律。";
+    case "en-XA":
+      return "[" + "Ţýþé åñ öþéñîñĝ, öŕ þîçķ å çöɱɱöñ šîžé öŕ þåţţéŕñ." + "····················]";
+  }
+}
+
+/** Suggestions */
+export function storyOpeningSuggested(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Suggestions";
+    case "zh-CN":
+      return "推荐";
+    case "en-XA":
+      return "[" + "Šûĝĝéšţîöñš" + "·····]";
+  }
+}
+
+/** A typed expression */
+export function storyOpeningTyped(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A typed expression";
+    case "zh-CN":
+      return "已输入的表达式";
+    case "en-XA":
+      return "[" + "Å ţýþéđ éẋþŕéššîöñ" + "········]";
+  }
+}
+
+/** Rejected by the API */
+export function storyOpeningRejected(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Rejected by the API";
+    case "zh-CN":
+      return "被 API 拒绝";
+    case "en-XA":
+      return "[" + "Ŕéĵéçţéđ ƀý ţĥé ÅÞÎ" + "········]";
+  }
+}
+
+/** k is limited but no side uses it. */
+export function storyOpeningRejectedDetail(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "k is limited but no side uses it.";
+    case "zh-CN":
+      return "限定了 k，但没有边用到它。";
+    case "en-XA":
+      return "[" + "ķ îš ļîɱîţéđ ƀûţ ñö šîđé ûšéš îţ." + "··············]";
+  }
+}
+
 /** The build’s creators, dimensions, and opening time. */
 export function storyBuildfactsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
