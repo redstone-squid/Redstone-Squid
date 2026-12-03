@@ -13,6 +13,7 @@ from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral, OpeningShape
 from squid.core.builds.models import BuildCredit, Door
 from squid.core.i18n import localization_for
+from squid.core.pagination import PageSelector
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
@@ -521,3 +522,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
             await uow.records.list_record_series(selector=first.next.selector(), filters=smallest, page_size=1)
         ).items
         assert "Woven" in only.series_name.inline
+        empty = await uow.records.list_record_series(selector=PageSelector(offset=2), filters=smallest, page_size=1)
+        assert empty.items == ()
+        assert empty.total == first.total
+        assert empty.prev is not None
