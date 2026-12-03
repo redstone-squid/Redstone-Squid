@@ -54,7 +54,7 @@
 {#if run === undefined}
   {@render card(as)}
 {:else}
-  <svelte:element this={as} data-card-run={run} class="relative min-w-0 p-1.5">
+  <svelte:element this={as} data-card-run={run} class="relative min-w-0">
     {@render card("div", "h-full")}
   </svelte:element>
 {/if}
@@ -95,26 +95,32 @@
 {/snippet}
 
 <style>
-  /* A run's outline reaches halfway across the grid gap on each side, joining its neighbours'. */
+  /*
+   * A run's outline sits just outside its cards, so they keep the size of the cards beside
+   * them, and reaches halfway across the grid gap to join its neighbours'. Its corners follow
+   * the cards' at that distance.
+   */
   [data-card-run]::before {
+    --run-offset: var(--spacing);
+    --run-radius: calc(var(--radius-md) + var(--run-offset));
     content: "";
     position: absolute;
-    inset-block: 0;
+    inset-block: calc(var(--run-offset) * -1);
     inset-inline: calc(var(--spacing) * -2);
     border-block: 1px solid var(--color-line-strong);
     pointer-events: none;
   }
   [data-card-run="first"]::before {
-    inset-inline-start: 0;
+    inset-inline-start: calc(var(--run-offset) * -1);
     border-inline-start: 1px solid var(--color-line-strong);
-    border-start-start-radius: var(--radius-md);
-    border-end-start-radius: var(--radius-md);
+    border-start-start-radius: var(--run-radius);
+    border-end-start-radius: var(--run-radius);
   }
   [data-card-run="last"]::before {
-    inset-inline-end: 0;
+    inset-inline-end: calc(var(--run-offset) * -1);
     border-inline-end: 1px solid var(--color-line-strong);
-    border-start-end-radius: var(--radius-md);
-    border-end-end-radius: var(--radius-md);
+    border-start-end-radius: var(--run-radius);
+    border-end-end-radius: var(--run-radius);
   }
 
   /* The title link stretches over the card; other controls stay clickable on top. */
