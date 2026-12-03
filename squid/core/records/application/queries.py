@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
+from datetime import datetime
 
 from squid.core.actors import ActingContext
 from squid.core.errors import DataIntegrityError
@@ -22,6 +23,7 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordSeries,
+    ReleaseStanding,
 )
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
@@ -57,6 +59,27 @@ class PublicRecordQueryService:
                 return None
             return await uow.records.release_outcome_at(
                 kind=record.kind, category_key=record.category_key, criterion=record.criterion, version_id=version_id
+            )
+
+    async def get_release_standing(
+        self, title_id: int, version_id: int, *, at: datetime | None = None, context: ActingContext
+    ) -> ReleaseStanding | None:
+        async with self._uow_factory() as uow:
+            return await uow.records.get_release_standing(title_id=title_id, version_id=version_id, at=at)
+
+    async def list_release_standings(
+        self,
+        version_id: int,
+        *,
+        kind: BuildKind | None = None,
+        criterion: RecordCriterion | None = None,
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int = 20,
+        context: ActingContext,
+    ) -> Page[ReleaseStanding]:
+        async with self._uow_factory() as uow:
+            return await uow.records.list_release_standings(
+                version_id=version_id, kind=kind, criterion=criterion, selector=selector, page_size=page_size
             )
 
     async def list_page(

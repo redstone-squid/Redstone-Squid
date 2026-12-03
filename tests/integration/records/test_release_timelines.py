@@ -10,9 +10,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.infrastructure.release_timelines import release_outcome_at, replace_release_timelines
+from squid.core.records.infrastructure.release_timelines import (
+    list_release_standings,
+    release_outcome_at,
+    release_standing,
+    replace_release_timelines,
+)
 from squid.core.records.timeline_models import TimelineOutcome, TimelinePeriod, TimelineTitle
 from squid.core.versions.models import Version
 
@@ -54,6 +60,24 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert await lookup(version_id=first, at=switch) == successor.outcome
         assert await lookup(version_id=first) == live.outcome
 
+        list_page = partial(list_release_standings, session, version_id=first, kind=BuildKind.DOOR, page_size=1)
+        additional = replace(live, criterion=RecordCriterion.FASTEST)
+        await publish([original, successor, live, additional])
+        first_page = await list_page(selector=FIRST_PAGE, criterion=None)
+        assert first_page.total == 2
+        assert first_page.next is not None
+        second_page = await list_page(selector=PageSelector(cursor=first_page.next.cursor), criterion=None)
+        assert first_page.items[0].title_id != second_page.items[0].title_id
+        smallest = await list_page(selector=FIRST_PAGE, criterion=RecordCriterion.SMALLEST)
+        assert smallest.total == 1
+        shared = smallest.items[0]
+        assert shared.outcome == live.outcome
+        assert await release_standing(session, title_id=shared.title_id, version_id=middle) is None
+        historical = await release_standing(session, title_id=shared.title_id, version_id=last, at=start)
+        assert historical is not None
+        assert historical.outcome == original.outcome
+        await publish([original, successor, live])
+
         period_ids = (await session.scalars(select(TimelinePeriod.id).order_by(TimelinePeriod.id))).all()
         await publish([live, successor, original])
         assert (await session.scalars(select(TimelinePeriod.id).order_by(TimelinePeriod.id))).all() == period_ids
@@ -64,7 +88,9 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
                 await publish([original, replace(successor, held_from=start)])
         assert await lookup(version_id=last, at=start) == original.outcome
 
-        door_title_id = select(TimelineTitle.id).where(TimelineTitle.build_kind == BuildKind.DOOR)
+        door_title_id = select(TimelineTitle.id).where(
+            TimelineTitle.build_kind == BuildKind.DOOR, TimelineTitle.base_title == RecordCriterion.SMALLEST
+        )
         original_title_id = await session.scalar(door_title_id)
         await replace_release_timelines(session, BuildKind.UTILITY, [live])
         await publish([])

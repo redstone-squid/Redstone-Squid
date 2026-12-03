@@ -1,6 +1,7 @@
 """Computed record read routes."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated
 
 from litestar import Response, Router, get, post, put
@@ -38,6 +39,7 @@ from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
+from squid.core.errors import ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
@@ -66,6 +68,7 @@ from squid.core.records.application.models import (
     RecordReleaseAlias,
     RecordSeries,
     RecordStatus,
+    ReleaseStanding,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.errors import RecordNotFoundError
@@ -449,7 +452,7 @@ async def list_holder_changes(
     opt=contract(cli=transport_only()),
 )
 async def list_record_versions(records: PublicRecords, caller: CurrentCaller) -> tuple[RecordEditionReleases, ...]:
-    """List each edition's release aliases and the releases with published records, newest first."""
+    """List release aliases and which releases have published records or stored standings."""
     return await records.releases(context=caller.context())
 
 
@@ -499,6 +502,60 @@ async def get_release_standing(
     if outcome is None:
         raise RecordNotFoundError(record_id)
     return outcome
+
+
+@get(
+    "/standings/{version_id:int}",
+    responses=responses(400, 422, 503),
+    response_class=ListResponse,
+    operation_id="records_list_release_standings",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_release_standings(
+    version_id: Annotated[int, PathParameter(ge=1, le=32767)],
+    records: PublicRecords,
+    caller: CurrentCaller,
+    build_kind: FromQuery[BuildKind | None] = None,
+    criterion: FromQuery[RecordCriterion | None] = None,
+    page_size: PageSizeParam = 20,
+    cursor: CursorParam = None,
+) -> Page[ReleaseStanding]:
+    """List current standings for a concrete Minecraft release."""
+    page = await records.list_release_standings(
+        version_id,
+        kind=build_kind,
+        criterion=criterion,
+        selector=resolve_selector(offset=None, cursor=cursor),
+        page_size=page_size,
+        context=caller.context(),
+    )
+    return Page[ReleaseStanding].from_domain(page)
+
+
+@get(
+    "/standings/{version_id:int}/{title_id:int}",
+    responses=responses(400, 404, 422, 503),
+    operation_id="records_get_release_standing",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def get_shared_release_standing(
+    version_id: Annotated[int, PathParameter(ge=1, le=32767)],
+    title_id: Annotated[int, PathParameter(ge=1, le=2**63 - 1)],
+    records: PublicRecords,
+    caller: CurrentCaller,
+    at: FromQuery[datetime | None] = None,
+) -> ReleaseStanding:
+    """Read the current standing or reconstruct it from completion evidence at a given instant."""
+    if at is not None and at.utcoffset() is None:
+        raise ValidationError(context={"reason": "standing_lookup_requires_timezone"})
+    standing = await records.get_release_standing(title_id, version_id, at=at, context=caller.context())
+    if standing is None:
+        raise RecordNotFoundError(title_id)
+    return standing
 
 
 class LiveRecordLookup(RootModel[DoorPointQuery | DoorRangeQuery]):
@@ -785,6 +842,8 @@ router = Router(
         list_record_versions,
         set_record_version_alias,
         get_release_standing,
+        list_release_standings,
+        get_shared_release_standing,
         lookup_record,
         lookup_published_record,
         list_door_ranges,

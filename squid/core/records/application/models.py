@@ -304,11 +304,12 @@ class RecordReleaseAlias:
 
 @dataclass(frozen=True, slots=True)
 class RecordEditionReleases:
-    """An edition's aliases, and its releases with published records, newest first."""
+    """An edition's aliases and release coverage, newest first."""
 
     edition: Edition
     aliases: tuple[RecordReleaseAlias, ...]
     releases: tuple[RecordRelease, ...]
+    standing_releases: tuple[RecordRelease, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,6 +371,19 @@ class RecordCategorySort(StrEnum):
 
     CATALOGUE = "catalogue"
     RECENTLY_CHANGED = "recently_changed"
+
+
+@dataclass(frozen=True, slots=True)
+class ReleaseStanding:
+    """The result for one release, addressed by a title shared across releases."""
+
+    title_id: int
+    version_id: int
+    edition: Edition
+    build_kind: BuildKind
+    category_key: str
+    criterion: RecordCriterion
+    outcome: Mapping[str, object]
 
 
 @dataclass(frozen=True, slots=True)

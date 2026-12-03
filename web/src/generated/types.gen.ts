@@ -2722,6 +2722,16 @@ export type PageSquidCoreRecordsApplicationModelsRecordDrift = {
 };
 
 /**
+ * Page[ReleaseStanding]
+ */
+export type PageSquidCoreRecordsApplicationModelsReleaseStanding = {
+    items: Array<ReleaseStanding>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[CreditedBuild]
  */
 export type PageSquidCoreSubmissionsApplicationReviewsCreditedBuild = {
@@ -3481,6 +3491,7 @@ export type RecordEditionReleases = {
     edition: 'Java' | 'Bedrock';
     aliases: Array<RecordReleaseAlias>;
     releases: Array<RecordRelease>;
+    standing_releases?: Array<RecordRelease>;
 };
 
 /**
@@ -3805,6 +3816,21 @@ export type ReleaseRange = {
     first: MinecraftVersion;
     last: MinecraftVersion;
     through_newest?: boolean;
+};
+
+/**
+ * ReleaseStanding
+ */
+export type ReleaseStanding = {
+    title_id: number;
+    version_id: number;
+    edition: 'Java' | 'Bedrock';
+    build_kind: BuildKind;
+    category_key: string;
+    criterion: RecordCriterion;
+    outcome: {
+        [key: string]: unknown;
+    };
 };
 
 /**
@@ -11517,6 +11543,105 @@ export type RecordsReleaseStandingResponses = {
 };
 
 export type RecordsReleaseStandingResponse = RecordsReleaseStandingResponses[keyof RecordsReleaseStandingResponses];
+
+export type RecordsListReleaseStandingsData = {
+    body?: never;
+    headers?: {
+        'If-None-Match'?: string;
+    };
+    path: {
+        version_id: number;
+    };
+    query?: {
+        build_kind?: BuildKind | null;
+        criterion?: RecordCriterion | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+    };
+    url: '/v1/records/standings/{version_id}';
+};
+
+export type RecordsListReleaseStandingsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsListReleaseStandingsError = RecordsListReleaseStandingsErrors[keyof RecordsListReleaseStandingsErrors];
+
+export type RecordsListReleaseStandingsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidCoreRecordsApplicationModelsReleaseStanding;
+};
+
+export type RecordsListReleaseStandingsResponse = RecordsListReleaseStandingsResponses[keyof RecordsListReleaseStandingsResponses];
+
+export type RecordsGetReleaseStandingData = {
+    body?: never;
+    path: {
+        version_id: number;
+        title_id: number;
+    };
+    query?: {
+        at?: string | null;
+    };
+    url: '/v1/records/standings/{version_id}/{title_id}';
+};
+
+export type RecordsGetReleaseStandingErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsGetReleaseStandingError = RecordsGetReleaseStandingErrors[keyof RecordsGetReleaseStandingErrors];
+
+export type RecordsGetReleaseStandingResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: ReleaseStanding;
+};
+
+export type RecordsGetReleaseStandingResponse = RecordsGetReleaseStandingResponses[keyof RecordsGetReleaseStandingResponses];
 
 export type RecordsLookupData = {
     body: LiveRecordLookup;

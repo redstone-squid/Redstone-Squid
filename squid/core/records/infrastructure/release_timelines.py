@@ -4,17 +4,24 @@ import hashlib
 import json
 from collections import defaultdict
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from itertools import batched
+from typing import cast as type_cast
 
-from sqlalchemy import DateTime, Integer, cast, delete, exists, func, insert, literal, or_, select
+from sqlalchemy import DateTime, Integer, Select, cast, delete, exists, func, insert, literal, or_, select
 from sqlalchemy.dialects.postgresql import MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.pagination import Page, PageSelector
+from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
+from squid.core.records.application.models import ReleaseStanding
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.infrastructure.catalogue_order import category_order_key
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelinePeriod, TimelineTitle
+from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 
@@ -134,16 +141,68 @@ async def release_outcome_at(
     at: datetime | None = None,
 ) -> dict[str, object] | None:
     """Return a release's current outcome, or its reconstructed outcome at a UTC instant."""
+    query = _release_rows(version_id, at).where(
+        TimelineTitle.build_kind == kind,
+        TimelineTitle.category_key == category_key,
+        TimelineTitle.base_title == criterion,
+    )
+    row = (await session.execute(query)).one_or_none()
+    return row.payload if row is not None else None
+
+
+async def release_standing(
+    session: AsyncSession, *, title_id: int, version_id: int, at: datetime | None = None
+) -> ReleaseStanding | None:
+    row = (await session.execute(_release_rows(version_id, at).where(TimelineTitle.id == title_id))).one_or_none()
+    return _standing(row.TimelineTitle, row.payload, version_id) if row is not None else None
+
+
+async def list_release_standings(
+    session: AsyncSession,
+    *,
+    version_id: int,
+    kind: BuildKind | None,
+    criterion: RecordCriterion | None,
+    selector: PageSelector,
+    page_size: int,
+) -> Page[ReleaseStanding]:
+    query = _release_rows(version_id)
+    if kind is not None:
+        query = query.where(TimelineTitle.build_kind == kind)
+    if criterion is not None:
+        query = query.where(TimelineTitle.base_title == criterion)
+    total = await session.scalar(select(func.count()).select_from(query.subquery())) or 0
+    order = KeysetOrder(
+        f"release-standings:{version_id}",
+        category_order_key(TimelineTitle.category_key.expression),
+        TimelineTitle.id,
+        descending=False,
+    )
+    page = await order.page(session, query, selector, page_size=page_size, total=total)
+    return replace(page, items=tuple(_standing(title, outcome, version_id) for title, outcome in page.items))
+
+
+def _standing(title: TimelineTitle, outcome: dict[str, object], version_id: int) -> ReleaseStanding:
+    return ReleaseStanding(
+        title.id,
+        version_id,
+        type_cast(Edition, title.edition),
+        BuildKind(title.build_kind),
+        title.category_key,
+        RecordCriterion(title.base_title),
+        outcome,
+    )
+
+
+def _release_rows(version_id: int, at: datetime | None = None) -> Select[TimelineTitle, dict[str, object]]:
     model = TimelineCurrent if at is None else TimelinePeriod
     query = (
-        select(TimelineOutcome.payload)
+        select(TimelineTitle, TimelineOutcome.payload)
+        .select_from(TimelineOutcome)
         .join(model, model.outcome_id == TimelineOutcome.id)
         .join(TimelineTitle, TimelineTitle.id == model.title_id)
         .join(Version, Version.edition == TimelineTitle.edition)
         .where(
-            TimelineTitle.build_kind == kind,
-            TimelineTitle.category_key == category_key,
-            TimelineTitle.base_title == criterion,
             Version.id == version_id,
             model.releases.contains(cast(Version.id, Integer)),
         )
@@ -157,4 +216,4 @@ async def release_outcome_at(
             TimelinePeriod.held_during.contains(instant),
             or_(Version.released_at.is_(None), Version.released_at <= instant),
         )
-    return (await session.execute(query)).scalar_one_or_none()
+    return query

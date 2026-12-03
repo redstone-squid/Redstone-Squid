@@ -67,6 +67,7 @@ from squid.core.records.application.models import (
     RecordNameDiagnostic,
     RecordReleaseAlias,
     RecordSibling,
+    ReleaseStanding,
     ScopedCategory,
 )
 from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
@@ -169,6 +170,22 @@ class FakeRuns:
         version_id: int,
         at: datetime | None = None,
     ) -> dict[str, object] | None:
+        raise NotImplementedError
+
+    async def get_release_standing(
+        self, *, title_id: int, version_id: int, at: datetime | None = None
+    ) -> ReleaseStanding | None:
+        raise NotImplementedError
+
+    async def list_release_standings(
+        self,
+        *,
+        version_id: int,
+        kind: BuildKind | None,
+        criterion: RecordCriterion | None,
+        selector: PageSelector,
+        page_size: int,
+    ) -> Page[ReleaseStanding]:
         raise NotImplementedError
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:

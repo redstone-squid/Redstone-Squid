@@ -34,6 +34,7 @@ from squid.core.records.application.models import (
     RecordNameDiagnostic,
     RecordReleaseAlias,
     RecordSibling,
+    ReleaseStanding,
     ScopedCategory,
 )
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
@@ -159,6 +160,20 @@ class RecordRunRepository(Protocol):
     ) -> dict[str, object] | None:
         """Look up a release result at a completion date, or its current standing when omitted."""
         ...
+
+    async def get_release_standing(
+        self, *, title_id: int, version_id: int, at: datetime | None = None
+    ) -> ReleaseStanding | None: ...
+
+    async def list_release_standings(
+        self,
+        *,
+        version_id: int,
+        kind: BuildKind | None,
+        criterion: RecordCriterion | None,
+        selector: PageSelector,
+        page_size: int,
+    ) -> Page[ReleaseStanding]: ...
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
         """Return every build with queued work for `kind`, claimed or not."""

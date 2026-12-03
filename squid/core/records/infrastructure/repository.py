@@ -12,6 +12,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import (
     BigInteger,
     ColumnElement,
+    Integer,
     Row,
     Select,
     String,
@@ -30,6 +31,9 @@ from sqlalchemy import (
     true,
     union,
     update,
+)
+from sqlalchemy import (
+    cast as sql_cast,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -84,6 +88,7 @@ from squid.core.records.application.models import (
     RecordReleaseAlias,
     RecordSibling,
     RecordStatus,
+    ReleaseStanding,
     ScopedCategory,
     TagCount,
 )
@@ -110,7 +115,12 @@ from squid.core.records.infrastructure.frontier import (
     FrontierPublication,
     build_frontier_history,
 )
-from squid.core.records.infrastructure.release_timelines import release_outcome_at, replace_release_timelines
+from squid.core.records.infrastructure.release_timelines import (
+    list_release_standings,
+    release_outcome_at,
+    release_standing,
+    replace_release_timelines,
+)
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,
@@ -132,6 +142,7 @@ from squid.core.records.models import (
     RulesRevision,
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
+from squid.core.records.timeline_models import TimelineCurrent, TimelineTitle
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
 from squid.core.versions.domain import Edition
@@ -263,7 +274,7 @@ class PostgresRecordRepository:
         return {release.id: release.name for release in releases}
 
     async def list_releases(self) -> tuple[RecordEditionReleases, ...]:
-        """List each edition's aliases, up_to_date first, and its releases with published records."""
+        """List aliases, published releases, and releases with stored standings."""
         session = self._session()
         aliases = (
             await session.execute(
@@ -279,6 +290,22 @@ class PostgresRecordRepository:
                 .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
             )
         ).all()
+        standing_releases = (
+            await session.scalars(
+                select(Version)
+                .where(
+                    select(TimelineCurrent.id)
+                    .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
+                    .where(
+                        TimelineTitle.edition == Version.edition,
+                        TimelineCurrent.releases.contains(sql_cast(Version.id, Integer)),
+                    )
+                    .correlate(Version)
+                    .exists()
+                )
+                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+            )
+        ).all()
         return tuple(
             RecordEditionReleases(
                 edition,
@@ -288,6 +315,11 @@ class PostgresRecordRepository:
                     if release.edition == edition
                 ),
                 tuple(RecordRelease(release.id, *release.number) for release in releases if release.edition == edition),
+                tuple(
+                    RecordRelease(release.id, *release.number)
+                    for release in standing_releases
+                    if release.edition == edition
+                ),
             )
             for edition in get_args(Edition)
         )
@@ -398,6 +430,29 @@ class PostgresRecordRepository:
     ) -> dict[str, object] | None:
         return await release_outcome_at(
             self._session(), kind=kind, category_key=category_key, criterion=criterion, version_id=version_id, at=at
+        )
+
+    async def get_release_standing(
+        self, *, title_id: int, version_id: int, at: datetime | None = None
+    ) -> ReleaseStanding | None:
+        return await release_standing(self._session(), title_id=title_id, version_id=version_id, at=at)
+
+    async def list_release_standings(
+        self,
+        *,
+        version_id: int,
+        kind: BuildKind | None,
+        criterion: RecordCriterion | None,
+        selector: PageSelector,
+        page_size: int,
+    ) -> Page[ReleaseStanding]:
+        return await list_release_standings(
+            self._session(),
+            version_id=version_id,
+            kind=kind,
+            criterion=criterion,
+            selector=selector,
+            page_size=page_size,
         )
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
