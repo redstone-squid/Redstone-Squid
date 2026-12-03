@@ -5243,6 +5243,13 @@ CREATE TABLE public.record_choice_cache (
 
 
 --
+-- Name: TABLE record_choice_cache; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.record_choice_cache IS 'The count payloads for the default all-time door listings.';
+
+
+--
 -- Name: record_computation_runs; Type: TABLE; Schema: public; Owner: -
 --
 
