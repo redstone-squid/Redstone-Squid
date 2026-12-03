@@ -3746,6 +3746,18 @@ export function buildOpening(locale: Locale = getLocale()): string {
   }
 }
 
+/** View build */
+export function buildView(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "View build";
+    case "zh-CN":
+      return "查看作品";
+    case "en-XA":
+      return "[" + "Ṽîéŵ ƀûîļđ" + "····]";
+  }
+}
+
 /** ? */
 export function buildDimensionUnknown(locale: Locale = getLocale()): string {
   switch (locale) {

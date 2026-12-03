@@ -10,12 +10,13 @@ test("shows a record's classification and holders", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(fastestDoor);
   await expect(page.getByText(versionScopeLabel("all_time", "en"))).toBeVisible();
   await expect(page.getByText("Observerless Directional", { exact: true })).toBeVisible();
-  const holders = page.getByRole("heading", {
-    level: 2,
-    name: "Copper Bolt 5×5 · Copper Bolt",
-    exact: true,
-  });
-  await holders.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt", exact: true }).click();
+  await expect(
+    page
+      .getByRole("heading", { level: 2, name: "Copper Bolt 5×5 · Copper Bolt", exact: true })
+      .getByRole("link"),
+  ).toHaveAttribute("href", "/builds/1");
+  // The holder's gallery opens a lightbox, so a button leads to the build.
+  await page.getByRole("link", { name: m.buildView("en") }).click();
   await expect(page).toHaveURL(/\/builds\/1$/);
 });
 

@@ -305,6 +305,7 @@ build-sample-volume = Sample volume
 build-reported-volume = Reported volume
 build-configuration = Configuration { $number }
 build-opening = Opening
+build-view = View build
 build-dimension-unknown = ?
 build-timing-unknown = Unknown
 common-next = Next

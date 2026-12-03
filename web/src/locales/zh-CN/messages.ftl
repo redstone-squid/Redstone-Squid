@@ -277,6 +277,7 @@ build-sample-volume = 样例体积
 build-reported-volume = 报告体积
 build-configuration = 配置 { $number }
 build-opening = 开门时间
+build-view = 查看作品
 build-dimension-unknown = ?
 build-timing-unknown = 未知
 common-next = 下一页

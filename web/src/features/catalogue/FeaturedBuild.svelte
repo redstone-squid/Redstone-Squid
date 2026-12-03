@@ -4,6 +4,7 @@
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
+  import Button from "@/ui/actions/Button.svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -68,6 +69,8 @@
       {#if since !== null}
         <Text size="sm" tone="muted">{m.recordSince({ date: since })}</Text>
       {/if}
+      <!-- The linked title is easy to miss beside a gallery, whose images open a lightbox. -->
+      <div><Button href={buildHref(build.id)}>{m.buildView()}</Button></div>
     </Layout>
   </Layout>
 </article>
