@@ -120,7 +120,7 @@ class PostgresPreviewReader:
                 if patch:
                     patch.apply(build)
         if not isinstance(build, Door | Extender):
-            return RecordPreview(revision, at, (), ())
+            return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
         build.compatible_versions = [
             BuildCompatibleVersion(versions[name], versions[name], "declared")
@@ -149,6 +149,7 @@ class PostgresPreviewReader:
             build.tags = list(assignments.values())
         for assignment in build.tags:
             assignment.tag_id = assignment.definition.id
+        name = build.catalogue_name
         bedrock = frozenset(id for name, id in versions.items() if name.startswith("Bedrock "))
         missing = []
         if build.extra_info.get("unknown_patterns"):
@@ -179,7 +180,7 @@ class PostgresPreviewReader:
                 missing.append("extension_length")
             candidate = None if missing else extender_candidate(build, timing, bedrock=bedrock)
         if candidate is None:
-            return RecordPreview(revision, at, tuple(missing), ())
+            return RecordPreview(revision, at, tuple(missing), (), name)
         kind = candidate.kind
         records = PostgresRecordRepository(self._session)
         pin = await records.active_current_version_id()
@@ -200,7 +201,7 @@ class PostgresPreviewReader:
                 )
             )
         }
-        return PreviewInputs(revision, snapshot, candidate, identities)
+        return PreviewInputs(revision, snapshot, candidate, identities, name)
 
 
 def _historical_build(

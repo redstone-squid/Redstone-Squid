@@ -3625,6 +3625,7 @@ export type RecordPreview = {
     evaluated_at: string;
     missing_fields: Array<string>;
     records: Array<PreviewRecord>;
+    catalogue_name?: CatalogueName | null;
 };
 
 /**

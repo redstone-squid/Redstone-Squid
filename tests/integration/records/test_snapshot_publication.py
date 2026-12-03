@@ -298,6 +298,8 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     result = await previews.draft(key, context=ctx)
     smallest = next(row for row in result.records if row.criterion == "smallest" and row.version_id is None)
     assert result.revision == 4
+    assert result.catalogue_name is not None
+    assert result.catalogue_name.inline == "2x2 Door"
     assert smallest.outcome == "holds"
     assert smallest.record_id is not None
     assert [holder.build_id for holder in smallest.current_holders] == [incumbent]

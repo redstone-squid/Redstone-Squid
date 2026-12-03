@@ -81,6 +81,8 @@ class RecordPreview:
     evaluated_at: datetime
     missing_fields: tuple[str, ...]
     records: tuple[PreviewRecord, ...]
+    catalogue_name: CatalogueName | None = None
+    """The build's name as its answers stand, or None when there is no build to name yet."""
 
 
 _FACT_FIELDS = {
@@ -211,6 +213,7 @@ class PreviewInputs:
     snapshot: RecordSnapshot
     candidate: CandidateBuild
     identities: dict[RecordKey, int]
+    catalogue_name: CatalogueName
 
 
 class PreviewReader(Protocol):
@@ -283,4 +286,4 @@ class RecordPreviews:
                 )
                 for record in results
             )
-        return RecordPreview(inputs.revision, inputs.snapshot.captured_at, (), results)
+        return RecordPreview(inputs.revision, inputs.snapshot.captured_at, (), results, inputs.catalogue_name)
