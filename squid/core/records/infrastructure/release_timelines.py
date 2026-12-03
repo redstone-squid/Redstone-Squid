@@ -12,6 +12,7 @@ from typing import cast as type_cast
 from sqlalchemy import DateTime, Integer, Select, cast, delete, exists, func, insert, literal, or_, select
 from sqlalchemy.dialects.postgresql import MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
+from whenever import Instant
 
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.infrastructure.listing import door_opening_conditions
@@ -27,7 +28,7 @@ from squid.core.records.infrastructure.catalogue_order import (
     category_order_key,
     door_opening,
 )
-from squid.core.records.models import ComputationRun, Record, RecordDefinition
+from squid.core.records.models import ComputationRun, Record, RecordDefinition, RecordLedgerEntry
 from squid.core.records.timeline_models import (
     TimelineCurrent,
     TimelineOutcome,
@@ -262,14 +263,14 @@ async def release_standing(
 async def _published_standing(
     session: AsyncSession, title_id: int, version_id: int, at: datetime
 ) -> ReleaseStanding | None:
-    publication = (
+    publication_id = await session.scalar(
         select(TimelinePublication.id)
         .where(TimelinePublication.title_id == title_id, TimelinePublication.published_at <= at)
         .order_by(TimelinePublication.published_at.desc(), TimelinePublication.id.desc())
         .limit(1)
-        .correlate(None)
-        .scalar_subquery()
     )
+    if publication_id is None:
+        return await _legacy_publication(session, title_id, version_id, at)
     row = (
         await session.execute(
             select(TimelineTitle, TimelineOutcome.payload, TimelinePublication.published_at, TimelinePublication.run_id)
@@ -278,7 +279,7 @@ async def _published_standing(
             .join(TimelinePublishedOutcome, TimelinePublishedOutcome.publication_id == TimelinePublication.id)
             .join(TimelineOutcome, TimelineOutcome.id == TimelinePublishedOutcome.outcome_id)
             .where(
-                TimelinePublication.id == publication,
+                TimelinePublication.id == publication_id,
                 TimelinePublishedOutcome.releases.contains(cast(literal(version_id), Integer)),
             )
         )
@@ -289,6 +290,46 @@ async def _published_standing(
     return await _describe_standing(
         session,
         replace(_standing(title, outcome, version_id), published_at=published_at, publication_baseline=run_id is None),
+    )
+
+
+async def _legacy_publication(
+    session: AsyncSession, title_id: int, version_id: int, at: datetime
+) -> ReleaseStanding | None:
+    row = (
+        await session.execute(
+            select(TimelineTitle, RecordLedgerEntry, RecordDefinition)
+            .select_from(TimelineTitle)
+            .join(
+                Record,
+                (Record.version_id == version_id)
+                & (Record.build_kind == TimelineTitle.build_kind)
+                & (Record.category_key == TimelineTitle.category_key)
+                & (Record.criterion == TimelineTitle.base_title),
+            )
+            .join(RecordLedgerEntry, RecordLedgerEntry.record_id == Record.id)
+            .join(RecordDefinition, RecordDefinition.id == RecordLedgerEntry.definition_id)
+            .where(TimelineTitle.id == title_id, RecordLedgerEntry.published_at <= Instant(at))
+            .order_by(RecordLedgerEntry.published_at.desc(), RecordLedgerEntry.id.desc())
+            .limit(1)
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    title, entry, definition = row
+    outcome: dict[str, object] = {
+        "holders": [
+            {"build_id": holder["build_id"], "measurements": [holder["metric_snapshot"]]} for holder in entry.holders
+        ],
+        "published_frontier": entry.frontier,
+    }
+    standing = await _describe_standing(session, _standing(title, outcome, version_id))
+    published_at = entry.published_at.to_stdlib()
+    return replace(
+        standing,
+        catalogue_name=definition.catalogue_name,
+        published_at=published_at,
+        retired_at=published_at if entry.retired else None,
     )
 
 

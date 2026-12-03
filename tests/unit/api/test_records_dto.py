@@ -400,6 +400,7 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
         "contender_builds": [],
         "history": [],
         "siblings": [],
+        "release_coverage": None,
         "retired_at": None,
         "range_query_id": None,
         "opening_regions": None,

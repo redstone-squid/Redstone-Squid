@@ -146,8 +146,9 @@ gains, and send `record_retired` to followers of retired records.
 Release standings keep their own append-only publication history. On a
 change, one snapshot per shared title records the outcome coverage across
 its releases. The archive starts with a baseline of the existing standings.
-The release standings API accepts `at` for the history reconstructed from
-completion dates and `as_published_at` for the archived outcome at that instant.
+The release standings API accepts `at` for reconstructed history and
+`as_published_at` for what Squid showed, including the original ledger
+before the baseline.
 
 ## Queue
 
