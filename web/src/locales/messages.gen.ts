@@ -2967,15 +2967,15 @@ export function recordsView(locale: Locale = getLocale()): string {
   }
 }
 
-/** By size */
+/** Across sizes */
 export function recordsViewSeries(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "By size";
+      return "Across sizes";
     case "zh-CN":
-      return "按尺寸";
+      return "各尺寸";
     case "en-XA":
-      return "[" + "Ɓý šîžé" + "···]";
+      return "[" + "Åçŕöšš šîžéš" + "·····]";
   }
 }
 

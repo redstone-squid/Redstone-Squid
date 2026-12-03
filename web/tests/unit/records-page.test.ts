@@ -460,7 +460,7 @@ describe("records page", () => {
     length: null,
   });
 
-  it("lists a series under its pattern with a row per size linking to its record", () => {
+  it("lists a series under its pattern with a card per size linking to its record", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
@@ -471,7 +471,7 @@ describe("records page", () => {
 
     const section = screen.getByRole("region", { name: "Seamless door" });
     const [two, three] = within(section).getAllByRole("listitem");
-    if (!two || !three) throw new Error("The series needs a row per size.");
+    if (!two || !three) throw new Error("The series needs a card per size.");
     expect(within(two).getByRole("link", { name: "2×2" })).toHaveAttribute(
       "href",
       "/records/java/1-smallest-2-2-seamless-door",
