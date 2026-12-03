@@ -114,6 +114,7 @@ from squid.core.permissions.infrastructure.repository import (
     EPOCH_CHANNEL,
 )
 from squid.core.persistence.engine import DatabaseEngine
+from squid.core.persistence.provenance import purge_work_activity
 from squid.core.persistence.topic_bridge import open_topic_bridge
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork, export_snapshot
 from squid.core.persistence.wake_listener import PostgresWakeListener
@@ -858,6 +859,7 @@ def create_worker_services(
         refresh_search_index=partial(refresh_search_index, graph.uow_factory),
         record_queue_health=PostgresQueueHealthMonitor(db.async_session).record,
         purge_idempotency=purge_mutation_outcomes,
+        purge_work_activity=partial(purge_work_activity, db.async_session),
         expire_submission_drafts=graph.submissions.drafts.expire_due,
         cleanup_submission_schematics=graph.submissions.draft_schematics.cleanup,
         process_submission_schematics=graph.submissions.draft_schematics.process_pending,

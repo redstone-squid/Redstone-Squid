@@ -256,6 +256,12 @@ class DatabaseWorker:
                     self._expire_submission_drafts,
                 ),
                 job(
+                    "work-activity-retention",
+                    max(maintenance_interval, 3600),
+                    self._cleanup_work_activity,
+                    critical=False,
+                ),
+                job(
                     "error-report-retention",
                     max(maintenance_interval, 300),
                     self._cleanup_error_reports,
@@ -379,6 +385,12 @@ class DatabaseWorker:
                 "Expired inactive submission drafts",
                 extra={"squid.submissions.drafts_expired": expired},
             )
+
+    async def _cleanup_work_activity(self, *, context: ActingContext) -> None:
+        with trace_span("squid.worker.work_activity_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
+            deleted = await self._services.purge_work_activity(context=context)
+        if deleted:
+            logger.info("Expired work activity removed", extra={"squid.work_activity.deleted": deleted})
 
     async def _cleanup_error_reports(self, *, context: ActingContext) -> None:
         with trace_span("squid.worker.error_report_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):

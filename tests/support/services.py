@@ -158,6 +158,7 @@ def worker_services(**overrides: object) -> WorkerServices:
         "refresh_search_index": _unconfigured_job,
         "record_queue_health": _unconfigured_job,
         "purge_idempotency": _unconfigured_job,
+        "purge_work_activity": _unconfigured_job,
         "expire_submission_drafts": _unconfigured_job,
         "cleanup_submission_schematics": _unconfigured_job,
         "process_submission_schematics": _unconfigured_job,

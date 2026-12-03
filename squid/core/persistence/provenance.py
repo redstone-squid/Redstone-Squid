@@ -2,18 +2,21 @@
 
 import json
 from base64 import b64encode
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import BigInteger, Identity, Index, Text, func, text
+from sqlalchemy import BigInteger, CursorResult, Identity, Index, Text, delete, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
-from whenever import Instant
+from whenever import Instant, TimeDelta
 
-from squid.core.actors import current_acting_context
+from squid.core.actors import ActingContext, current_acting_context
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC
-from squid.core.worker_context import current_claim_reference
+from squid.core.worker_context import current_claim_reference, worker_scope
+
+WORK_ACTIVITY_RETENTION = TimeDelta(hours=30 * 24)
 
 
 class WorkActivity(Base, kw_only=True):
@@ -61,3 +64,32 @@ async def bind_work_attribution(session: AsyncSession, *, reset: bool = False) -
     # The base64 alphabet is safe in this SQL literal; SET does not accept bind parameters.
     encoded = b64encode(json.dumps(metadata).encode()).decode("ascii")
     await session.execute(text(f"SET LOCAL squid.work_attribution = '{encoded}'"))
+
+
+async def purge_work_activity(
+    session_factory: async_sessionmaker[AsyncSession], *, context: ActingContext, batch_size: int = 10_000
+) -> int:
+    """Delete activity older than `WORK_ACTIVITY_RETENTION` and return how many rows went.
+
+    Traces that reach past the window stop at the oldest surviving transition.
+    """
+    cutoff = Instant.now() - WORK_ACTIVITY_RETENTION
+    # IDs grow with time, so scanning the primary key from the start finds the expired rows first
+    # and stops at the first batch boundary without an index on occurred_at.
+    expired = (
+        select(WorkActivity.id)
+        .where(WorkActivity.occurred_at < cutoff)
+        .order_by(WorkActivity.id)
+        .limit(batch_size)
+        .scalar_subquery()
+    )
+    deleted = 0
+    with worker_scope(context):
+        while True:
+            async with session_factory() as session:
+                statement = delete(WorkActivity).where(WorkActivity.id.in_(expired))
+                result = cast(CursorResult[Any], await session.execute(statement))
+                await session.commit()
+            deleted += result.rowcount
+            if result.rowcount < batch_size:
+                return deleted

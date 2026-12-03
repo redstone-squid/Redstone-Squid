@@ -4,14 +4,20 @@ from functools import partial
 from typing import ClassVar
 from uuid import uuid4
 
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from whenever import Instant, TimeDelta
 
 from squid.core.actors import ActingContext, UserActor
 from squid.core.events.application import DomainEventService
 from squid.core.events.dispatcher import DomainEventRunner
 from squid.core.events.models import DomainEvent
-from squid.core.persistence.provenance import WorkActivity, bind_work_attribution
+from squid.core.persistence.provenance import (
+    WORK_ACTIVITY_RETENTION,
+    WorkActivity,
+    bind_work_attribution,
+    purge_work_activity,
+)
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.worker_context import worker_execution
 
@@ -136,3 +142,27 @@ async def test_retried_coalesced_work_retains_both_requests_and_claims(
     assert len(claims) == 2
     assert claims[0]["acquired_claim"] != claims[1]["acquired_claim"]
     assert rows[-1]["parent_claim"] == claims[1]["acquired_claim"]
+
+
+async def test_purge_removes_only_activity_past_retention(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    expired = Instant.now() - WORK_ACTIVITY_RETENTION - TimeDelta(hours=1)
+    async with migrated_session_factory.begin() as session:
+        await session.execute(
+            insert(WorkActivity),
+            [
+                {"relation": "test.retention", "item": {"id": index}, "transition": "insert", "occurred_at": when}
+                for index, when in enumerate((expired, expired, expired, Instant.now()))
+            ],
+        )
+
+    # A batch smaller than the backlog makes the purge loop.
+    deleted = await purge_work_activity(
+        migrated_session_factory, context=ActingContext.worker("test-worker"), batch_size=2
+    )
+
+    async with migrated_session_factory() as session:
+        kept = (await session.scalars(select(WorkActivity.item).where(WorkActivity.relation == "test.retention"))).all()
+    assert deleted >= 3
+    assert kept == [{"id": 3}]

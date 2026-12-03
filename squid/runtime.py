@@ -242,6 +242,7 @@ class WorkerServices:
     refresh_search_index: WorkerOperation[tuple[int, int]]
     record_queue_health: WorkerOperation[None]
     purge_idempotency: WorkerOperation[int]
+    purge_work_activity: WorkerOperation[int]
     expire_submission_drafts: WorkerOperation[int]
     process_submission_schematics: WorkerOperation[None]
     cleanup_submission_schematics: WorkerOperation[None]

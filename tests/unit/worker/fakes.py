@@ -71,6 +71,9 @@ class MaintenanceRecorder:
         self.purge_calls += 1
         return self.purge_result
 
+    async def purge_work_activity(self, *, context: ActingContext) -> int:
+        return 0
+
     async def process_submission_schematics(self, *, context: ActingContext) -> None:
         pass
 
@@ -144,6 +147,7 @@ def worker_services(
         "media_cleanup": cleanup or MediaCleanupRecorder(),
         "record_queue_health": maintenance.record_queue_health,
         "purge_idempotency": maintenance.purge_idempotency,
+        "purge_work_activity": maintenance.purge_work_activity,
         "cleanup_submission_schematics": maintenance.cleanup_submission_schematics,
         "process_submission_schematics": maintenance.process_submission_schematics,
         "cleanup_submission_inference": maintenance.cleanup_submission_inference,
