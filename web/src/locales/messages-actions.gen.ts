@@ -144,6 +144,7 @@ export {
   storyCopyFailed,
   storyDownload,
   storyFullWidth,
+  storyOpensAnotherSite,
   storyPending,
   storyPreview,
   storyRevoke,

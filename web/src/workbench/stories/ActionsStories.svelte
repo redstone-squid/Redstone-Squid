@@ -37,7 +37,12 @@
     </div>
   </Variant>
   <Variant label={m.storyButtonBrand()}>
-    <Button href="#button" variant="discord" icon={DiscordLogo}>{m.buildOriginalMessage()}</Button>
+    <Button
+      href="#button"
+      variant="discord"
+      icon={DiscordLogo}
+      externalLabel={m.storyOpensAnotherSite()}>{m.buildOriginalMessage()}</Button
+    >
   </Variant>
   <Variant label={m.storyPending()}>
     <div class="flex flex-wrap items-center gap-3">

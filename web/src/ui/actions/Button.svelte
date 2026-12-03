@@ -45,9 +45,11 @@
 
 <script lang="ts">
   import type { LucideIcon } from "@lucide/svelte";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import type { Snippet } from "svelte";
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from "svelte/elements";
   import { cn } from "@/ui/cn";
+  import VisuallyHidden from "@/ui/content/VisuallyHidden.svelte";
   import Spinner from "@/ui/feedback/Spinner.svelte";
 
   /**
@@ -57,6 +59,8 @@
    * `pending` keeps the button focusable but ignores clicks and form submission, swaps the
    * start icon for a spinner, and announces `pendingLabel`. A disabled link renders without
    * an `href`. `iconOnly` hides the text and requires `label`, which becomes its name.
+   * `externalLabel` marks a link to another site as `Link` does, with the external icon as
+   * the end icon unless `iconEnd` is given.
    */
   type Props = ButtonVariants &
     Omit<HTMLButtonAttributes, "children"> &
@@ -66,6 +70,7 @@
       iconEnd?: LucideIcon;
       iconOnly?: boolean;
       label?: string;
+      externalLabel?: string;
       pending?: boolean;
       pendingLabel?: string;
       fullWidth?: boolean;
@@ -76,9 +81,10 @@
     variant,
     size = "md",
     icon: StartIcon,
-    iconEnd: EndIcon,
+    iconEnd,
     iconOnly = false,
     label,
+    externalLabel,
     pending = false,
     pendingLabel,
     fullWidth = false,
@@ -98,6 +104,11 @@
     }),
   );
   const iconClass = $derived(size === "sm" ? "size-4" : "size-[1.125rem]");
+  const externalNote = $derived(
+    href !== undefined && externalLabel !== undefined ? ` (${externalLabel})` : undefined,
+  );
+  const EndIcon = $derived(iconEnd ?? (externalNote === undefined ? undefined : ExternalLink));
+  const name = $derived(iconOnly && label !== undefined ? label + (externalNote ?? "") : undefined);
 </script>
 
 {#snippet content()}
@@ -107,7 +118,9 @@
     />{/if}{#if !iconOnly}{@render children?.()}{/if}{#if EndIcon}<EndIcon
       class={cn("shrink-0", iconClass)}
       aria-hidden="true"
-    />{/if}
+    />{/if}{#if externalNote !== undefined && !iconOnly}<VisuallyHidden
+      >{externalNote}</VisuallyHidden
+    >{/if}
 {/snippet}
 
 {#if href !== undefined}
@@ -116,7 +129,8 @@
     role={disabled ? "link" : undefined}
     aria-disabled={disabled ? "true" : undefined}
     data-disabled={disabled ? "" : undefined}
-    aria-label={iconOnly ? label : undefined}
+    aria-label={name}
+    rel={externalNote === undefined ? undefined : "noreferrer"}
     class={classes}
     onclick={onclick as HTMLAnchorAttributes["onclick"]}
     {...rest as HTMLAnchorAttributes}>{@render content()}</a
@@ -126,7 +140,7 @@
     {type}
     {disabled}
     aria-disabled={pending ? "true" : undefined}
-    aria-label={iconOnly ? label : undefined}
+    aria-label={name}
     class={classes}
     onclick={(event) => {
       if (pending) event.preventDefault();

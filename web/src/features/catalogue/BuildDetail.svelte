@@ -218,7 +218,12 @@
     {/snippet}
     {#snippet actions()}
       {#if build.original_message_url}
-        <Button href={build.original_message_url} variant="discord" icon={DiscordLogo}>
+        <Button
+          href={build.original_message_url}
+          variant="discord"
+          icon={DiscordLogo}
+          externalLabel={m.catalogueExternal()}
+        >
           {m.buildOriginalMessage()}
         </Button>
       {/if}

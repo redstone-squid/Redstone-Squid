@@ -56,6 +56,29 @@ describe("Button", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Saving");
   });
 
+  it("marks a link to another site like Link does", () => {
+    render(Button, {
+      href: "https://discord.com",
+      externalLabel: "external",
+      children: text("Open"),
+    });
+    render(Button, {
+      href: "https://example.com",
+      externalLabel: "external",
+      iconOnly: true,
+      label: "Docs",
+    });
+    // jsdom's name computation drops the space a browser keeps between the two inline parts.
+    expect(screen.getByRole("link", { name: /^Open ?\(external\)$/ })).toHaveAttribute(
+      "rel",
+      "noreferrer",
+    );
+    expect(screen.getByRole("link", { name: "Docs (external)" })).toHaveAttribute(
+      "rel",
+      "noreferrer",
+    );
+  });
+
   it("names an icon-only button by its label", () => {
     render(Button, { iconOnly: true, label: "Close" });
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
