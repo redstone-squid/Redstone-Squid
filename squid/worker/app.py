@@ -25,7 +25,7 @@ from squid.core.worker_context import WorkerOperation, worker_execution
 from squid.health import ProcessHealthServer
 from squid.logging_config import configure_service_worker_logging
 from squid.observability import configure_observability
-from squid.runtime import BackgroundTaskSupervisor, RuntimeJob, WorkerServices, start_log_capture
+from squid.runtime import BackgroundTaskSupervisor, JobHandle, RuntimeJob, WorkerServices, start_log_capture
 from squid.worker.events import (
     ApplyBuildVoteOutcomeHandler,
     MaterializeNotificationHandler,
@@ -56,7 +56,7 @@ class DatabaseWorker:
 
     Job specifications pair each batch processor or maintenance task with its interval. start
     registers them with BackgroundTaskSupervisor, whose task group stays open through running.
-    The health endpoint uses successful runs of critical jobs to decide whether this worker is ready.
+    Readiness checks that critical loops are scheduled and still running.
     """
 
     def __init__(
@@ -102,6 +102,7 @@ class DatabaseWorker:
             },
         )
         self._job_specs = self._build_job_specs()
+        self._jobs: dict[str, JobHandle] = {}
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None]:
@@ -112,7 +113,7 @@ class DatabaseWorker:
     def start(self) -> None:
         """Register jobs once, inside `running()`, after runtime construction succeeds."""
         for spec in self._job_specs:
-            self._supervisor.start_periodic(
+            self._jobs[spec.name] = self._supervisor.start_periodic(
                 spec.run,
                 name=spec.name,
                 interval=spec.interval_seconds,
@@ -140,15 +141,14 @@ class DatabaseWorker:
         await self._supervisor.close()
 
     def is_ready(self) -> bool:
-        """Return whether every critical job has succeeded recently.
-
-        Critical jobs share an allowed age of three times the longest critical interval.
-        A critical job that has never succeeded keeps the worker unready.
-        """
-        critical = tuple(spec for spec in self._job_specs if spec.critical)
-        required = {spec.name for spec in critical}
-        longest_interval = max(spec.interval_seconds for spec in critical)
-        return self._supervisor.is_healthy(required, max_age_seconds=longest_interval * 3)
+        """Check scheduler availability independently of individual job outcomes."""
+        return all(
+            spec.name in self._jobs
+            and not self._jobs[spec.name].scope.cancel_called
+            and not self._jobs[spec.name].finished.is_set()
+            for spec in self._job_specs
+            if spec.critical
+        )
 
     def _build_job_specs(self) -> tuple[WorkerJobSpec, ...]:
         def job(

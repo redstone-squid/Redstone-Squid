@@ -35,7 +35,7 @@ class PreviewCleanupRecorder(SchematicPreviewWorker):
 
 
 @pytest.mark.parametrize("media_enabled", [False, True])
-def test_worker_scheduling_and_readiness_derive_from_the_same_registry(media_enabled: bool) -> None:
+async def test_worker_scheduling_and_readiness_derive_from_the_same_registry(media_enabled: bool) -> None:
     services = worker_services()
     if media_enabled:
         services = replace(services, media_runner=MediaRunnerRecorder())
@@ -46,17 +46,17 @@ def test_worker_scheduling_and_readiness_derive_from_the_same_registry(media_ena
         supervisor=supervisor,
     )
 
+    assert not worker.is_ready()
     worker.start()
-    worker.is_ready()
+    assert worker.is_ready()
 
     registered_names = tuple(spec.name for spec in worker.job_specs)
     assert tuple(job.name for job in supervisor.jobs) == registered_names
     assert ("media-processing" in registered_names) is media_enabled
-    assert supervisor.readiness_queries[-1] == frozenset(spec.name for spec in worker.job_specs if spec.critical)
-    assert (
-        supervisor.readiness_max_ages[-1]
-        == max(spec.interval_seconds for spec in worker.job_specs if spec.critical) * 3
-    )
+    supervisor.handles["record-backstop"].finished.set()
+    assert worker.is_ready()
+    supervisor.handles["record-maintenance"].finished.set()
+    assert not worker.is_ready()
 
 
 def test_worker_job_specs_are_frozen_values() -> None:

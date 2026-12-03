@@ -1,8 +1,10 @@
 """Stateful worker fakes shared by scheduling tests."""
 
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import cast, override
+from typing import override
+
+import anyio
 
 from squid.config import WorkerConfig
 from squid.core.actors import ActingContext
@@ -103,10 +105,8 @@ class SupervisorRecorder(BackgroundTaskSupervisor):
     """Record worker ownership and readiness requests without starting tasks."""
 
     jobs: list[ScheduledJob] = field(default_factory=list)
-    readiness_queries: list[frozenset[str]] = field(default_factory=list)
-    readiness_max_ages: list[float] = field(default_factory=list)
+    handles: dict[str, JobHandle] = field(default_factory=dict)
     captured_errors: ErrorReportService | None = None
-    healthy: bool = True
 
     @override
     def capture_failures_into(self, service: ErrorReportService | None) -> None:
@@ -122,13 +122,9 @@ class SupervisorRecorder(BackgroundTaskSupervisor):
         run_immediately: bool = True,
     ) -> JobHandle:
         self.jobs.append(ScheduledJob(operation, name, interval, run_immediately))
-        return cast(JobHandle, object())
-
-    @override
-    def is_healthy(self, required: Collection[str], *, max_age_seconds: float) -> bool:
-        self.readiness_queries.append(frozenset(required))
-        self.readiness_max_ages.append(max_age_seconds)
-        return self.healthy
+        handle = JobHandle(name, anyio.CancelScope(), anyio.Event())
+        self.handles[name] = handle
+        return handle
 
     def job(self, name: str) -> ScheduledJob:
         return next(job for job in self.jobs if job.name == name)

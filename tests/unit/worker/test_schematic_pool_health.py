@@ -52,8 +52,6 @@ async def test_worker_skips_pool_health_without_the_native_pool() -> None:
     )
 
     worker.start()
-    worker.is_ready()
+    assert worker.is_ready()
 
     assert all(job.name != "schematic-pool-health" for job in supervisor.jobs)
-    # Readiness must not wait on a job that was never scheduled.
-    assert "schematic-pool-health" not in supervisor.readiness_queries[-1]
