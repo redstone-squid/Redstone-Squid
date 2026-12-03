@@ -690,6 +690,18 @@ export function storySelectedPaddingSm(locale: Locale = getLocale()): string {
   }
 }
 
+/** run of related cards, wrapping */
+export function storyCardRun(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "run of related cards, wrapping";
+    case "zh-CN":
+      return "一组相关卡片，可换行";
+    case "en-XA":
+      return "[" + "ŕûñ öƒ ŕéļåţéđ çåŕđš, ŵŕåþþîñĝ" + "············]";
+  }
+}
+
 /** warning, padding sm */
 export function storyWarningPaddingSm(locale: Locale = getLocale()): string {
   switch (locale) {

@@ -60,6 +60,15 @@
       <Card title={m.storyCopperDoorNeedsEvidence()} tone="warning" padding="sm" />
     </Variant>
   </Layout>
+  <Variant label={m.storyCardRun()}>
+    <Layout as="ul" pattern="grid" min="tile">
+      <Card as="li" title={m.storyIrisDoor()} href="#card" padding="sm" />
+      {#each ["first", "middle", "middle", "middle", "last"] as const as run, index (index)}
+        <Card as="li" {run} title={m.storyFlushPistonDoor()} href="#card" padding="sm" />
+      {/each}
+      <Card as="li" title={m.storyIrisDoor()} href="#card" padding="sm" />
+    </Layout>
+  </Variant>
 </Story>
 
 <Story name="Image" source="data/Image" description={m.storyImageDescription()}>

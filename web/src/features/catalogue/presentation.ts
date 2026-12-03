@@ -12,12 +12,14 @@ import type {
   RecordCriterion,
   RecordFact,
   RecordMetric,
+  SeriesRecord,
 } from "@/generated/types.gen";
 import { localizePath } from "@/locales/locale";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, buildStatusLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+import { doorOpeningName } from "./door-size";
 import { editionPath, type Edition } from "./records-route";
 
 /**
@@ -214,6 +216,42 @@ export const timingMethods = (kind: BuildKind) =>
         "opening_reset",
         "closing_reset",
       ] as const);
+
+/** A series record's size, such as "3x3" or "Length 4"; one without a size uses its full name. */
+export function seriesSizeLabel({
+  door_opening: opening,
+  length,
+  catalogue_name,
+}: Pick<SeriesRecord, "door_opening" | "length" | "catalogue_name">): string {
+  if (opening != null) return doorOpeningName(opening.width, opening.height, opening.depth);
+  if (length != null) return m.recordsSeriesLength({ length });
+  return catalogue_name.inline;
+}
+
+/**
+ * Which timing a frontier point beats the previous point on, as an index into its build kind's
+ * `timingMethods`: 0 when it is faster, later when it ties on the first timing, and -1 for the
+ * first point. `text` says what a later timing saved, such as "Closing 2 gt faster".
+ */
+export function frontierTiebreak(
+  kind: BuildKind,
+  point: { timings: (number | null)[] },
+  previous: { timings: (number | null)[] } | undefined,
+): { decisive: number; text?: string } {
+  if (previous === undefined) return { decisive: -1 };
+  const decisive = point.timings.findIndex((ticks, i) => ticks !== previous.timings[i]);
+  const before = previous.timings[decisive];
+  const after = point.timings[decisive];
+  if (decisive <= 0 || after == null) return { decisive };
+  const fact = recordFactLabel(timingMethods(kind)[decisive] ?? timingMethods(kind)[0]);
+  return {
+    decisive,
+    text:
+      before == null
+        ? m.recordFrontierMeasured({ fact })
+        : m.recordFrontierSaved({ fact, amount: durationText(before - after) }),
+  };
+}
 
 /** A value from `timing` or `recordMeasurements` as plain text, for messages and table sorting. */
 export const valueText = (value: TimeText | string): string =>

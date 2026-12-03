@@ -673,18 +673,18 @@ export function storyRecordrowDescription(locale: Locale = getLocale()): string 
   }
 }
 
-/** One criterion’s records under each pattern, a card per size from smallest, with the holder’s preview. */
+/** One criterion’s records under each pattern, a card per size from smallest with the holder’s preview, and a card per holder when several share a record. Frontier series list every point, a row per size. */
 export function storyRecordserieslistDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "One criterion’s records under each pattern, a card per size from smallest, with the holder’s preview.";
+      return "One criterion’s records under each pattern, a card per size from smallest with the holder’s preview, and a card per holder when several share a record. Frontier series list every point, a row per size.";
     case "zh-CN":
-      return "按图案分组列出同一标准的纪录，每个尺寸一张卡片，从最小的开始，并显示持有作品的预览。";
+      return "按图案分组列出同一标准的纪录，每个尺寸一张卡片，从最小的开始，并显示持有作品的预览；多个作品共同保持时每个作品一张卡片。前沿系列按尺寸分行列出每个点。";
     case "en-XA":
       return (
         "[" +
-        "Öñé çŕîţéŕîöñ’š ŕéçöŕđš ûñđéŕ éåçĥ þåţţéŕñ, å çåŕđ þéŕ šîžé ƒŕöɱ šɱåļļéšţ, ŵîţĥ ţĥé ĥöļđéŕ’š þŕéṽîéŵ." +
-        "·········································]"
+        "Öñé çŕîţéŕîöñ’š ŕéçöŕđš ûñđéŕ éåçĥ þåţţéŕñ, å çåŕđ þéŕ šîžé ƒŕöɱ šɱåļļéšţ ŵîţĥ ţĥé ĥöļđéŕ’š þŕéṽîéŵ, åñđ å çåŕđ þéŕ ĥöļđéŕ ŵĥéñ šéṽéŕåļ šĥåŕé å ŕéçöŕđ. Ƒŕöñţîéŕ šéŕîéš ļîšţ éṽéŕý þöîñţ, å ŕöŵ þéŕ šîžé." +
+        "·················································································]"
       );
   }
 }

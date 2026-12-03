@@ -459,7 +459,7 @@ describe("records page", () => {
     length: null,
   });
 
-  it("lists a series under its pattern with a card per size linking to its record", () => {
+  it("lists a series under its pattern with a card per size and holder", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
@@ -469,23 +469,56 @@ describe("records page", () => {
     });
 
     const section = screen.getByRole("region", { name: "Seamless door" });
-    const [two, three] = within(section).getAllByRole("listitem");
-    if (!two || !three) throw new Error("The series needs a card per size.");
-    expect(within(two).getByRole("link", { name: "2×2" })).toHaveAttribute(
+    const [first, second, three] = within(section).getAllByRole("listitem");
+    if (!first || !second || !three) throw new Error("The series needs a card per holder.");
+    // Each shared holder's card links to the record and previews its own build.
+    for (const [card, buildId] of [
+      [first, mention.build_id],
+      [second, 99],
+    ] as const) {
+      expect(within(card).getByRole("link", { name: "2×2" })).toHaveAttribute(
+        "href",
+        "/records/java/1-smallest-2-2-seamless-door",
+      );
+      expect(
+        within(card)
+          .getAllByRole("link")
+          .map((link) => link.getAttribute("href"))
+          .filter((href) => href?.startsWith("/builds/")),
+      ).toEqual([`/builds/${String(buildId)}`]);
+    }
+    expect(within(first).getByText(m.recordSharedCount({ count: 2 }))).toBeVisible();
+    expect(within(second).getByText(m.recordsSeriesShared())).toBeVisible();
+    expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
+  });
+
+  it("lists every frontier point of a size, each linking to its build", () => {
+    const [record] = recordFixtures();
+    const holder = record?.holders[0];
+    if (!holder) throw new Error("The workbench needs a held record fixture.");
+    const mention = { ...holder, author_name: holder.author_name ?? null };
+    const frontier = {
+      ...sized(1, 2, [mention]),
+      criterion: "frontier" as const,
+      metrics: {},
+      frontier: [
+        { volume: 80, timings: [20, 10], holders: [mention] },
+        { volume: 120, timings: [20, 6], holders: [{ ...mention, build_id: 99 }] },
+      ],
+    };
+    render(RecordSeriesList, { series: [series([frontier])] });
+
+    const section = screen.getByRole("region", { name: "Seamless door" });
+    expect(within(section).getByRole("link", { name: "2×2" })).toHaveAttribute(
       "href",
       "/records/java/1-smallest-2-2-seamless-door",
     );
-    // The preview links to the first holder; every holder is named.
-    expect(
-      within(two)
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href"))
-        .filter((href) => href?.startsWith("/builds/")),
-    ).toEqual([`/builds/${String(mention.build_id)}`]);
-    for (const creator of holder.creators) {
-      expect(within(two).getAllByRole("link", { name: creator.name })).toHaveLength(2);
-    }
-    expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
+    const points = within(section).getAllByRole("heading", { level: 4 });
+    expect(points.map((point) => within(point).getByRole("link").getAttribute("href"))).toEqual([
+      `/builds/${String(mention.build_id)}`,
+      "/builds/99",
+    ]);
+    expect(within(section).getByText(/4 gt faster/)).toBeVisible();
   });
 
   it("offers one criterion at a time in series and switches view keeping it", () => {

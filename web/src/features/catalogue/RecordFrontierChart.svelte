@@ -5,7 +5,13 @@
   import { recordFactLabel } from "@/locales/vocabulary.gen";
   import FrontierChart from "@/ui/chart/FrontierChart.svelte";
   import type { FrontierMark } from "@/ui/chart/types";
-  import { buildHref, HOLDER_LIMIT, metricValue, timingMethods } from "./presentation";
+  import {
+    buildHref,
+    frontierTiebreak,
+    HOLDER_LIMIT,
+    metricValue,
+    timingMethods,
+  } from "./presentation";
 
   /**
    * A frontier record's points as a staircase of size against the first timing, each point
@@ -27,23 +33,13 @@
   // the first later timing that differs, which the chart names on the flat step.
   const marks = $derived(
     (record.frontier?.points ?? []).map((point, index, points): FrontierMark => {
-      const previous = points[index - 1];
-      const decisive =
-        previous === undefined ? -1 : point.timings.findIndex((t, i) => t !== previous.timings[i]);
-      const before = previous?.timings[decisive];
-      const after = point.timings[decisive];
-      const fact = recordFactLabel(methods[decisive] ?? methods[0]);
+      const { decisive, text } = frontierTiebreak(record.build_kind, point, points[index - 1]);
       const holder = point.holder_ids[0];
       return {
         id: String(point.volume),
         x: point.volume,
         y: point.timings[0] ?? null,
-        tiebreak:
-          decisive <= 0 || after == null
-            ? undefined
-            : before == null
-              ? m.recordFrontierMeasured({ fact })
-              : m.recordFrontierSaved({ fact, amount: durationText(before - after) }),
+        tiebreak: text,
         label:
           point.volume === null
             ? m.recordFrontierUnknownVolume()

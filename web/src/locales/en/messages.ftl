@@ -255,6 +255,7 @@ records-matching = { $records ->
    *[other] { NUMBER($builds) } builds
     }
 records-series-length = Length { NUMBER($length) }
+records-series-shared = Shared
 records-criteria = Criteria
 records-criteria-current = Criteria: { $criteria }
 records-criteria-all = All criteria
@@ -1133,6 +1134,7 @@ story-linked-eyebrow-inner-action = linked, eyebrow, inner action
 story-linked-media = linked, media
 story-muted-padding-lg-footer = muted, padding lg, footer
 story-selected-padding-sm = selected, padding sm
+story-card-run = run of related cards, wrapping
 story-warning-padding-sm = warning, padding sm
 story-copper-door-needs-evidence = Copper door needs evidence
 story-draft = Draft
@@ -1467,7 +1469,7 @@ story-no-slime = No slime blocks
 story-on-a-build-page = On a build page
 story-pending-extender = Extender awaiting review
 story-recordrow-description = A record as one row: for the records a build or creator holds.
-story-recordserieslist-description = One criterion’s records under each pattern, a card per size from smallest, with the holder’s preview.
+story-recordserieslist-description = One criterion’s records under each pattern, a card per size from smallest with the holder’s preview, and a card per holder when several share a record. Frontier series list every point, a row per size.
 story-recordtable-description = Every record’s value and build in one table, for scanning many at once.
 story-smallest-extender = Smallest piston extender
 story-smallest-flush-door = Smallest 3×3 flush piston door

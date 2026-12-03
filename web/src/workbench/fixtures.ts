@@ -240,7 +240,7 @@ export function recordSeriesFixtures(): RecordSeries[] {
       changed_at: "2026-01-12T00:00:00Z",
       records: [
         row(911, [copper], 96, door(2)),
-        row(912, [iris, copper], 180, door(3)),
+        row(912, [iris, copper, extender], 180, door(3)),
         row(913, [], 320, door(4)),
       ],
     },
@@ -255,7 +255,45 @@ export function recordSeriesFixtures(): RecordSeries[] {
         row(922, [extender], 45, { door_opening: null, length: 3 }),
       ],
     },
+    {
+      build_kind: "door",
+      edition: "Java",
+      series_key: "door:door|t[]|Door:r[]:p[]:frontier",
+      catalogue_name: fixtureName(m.storyObserverlessIris()),
+      changed_at: "2026-01-12T00:00:00Z",
+      records: [
+        frontier(931, door(2), [
+          [96, [40, 30], [copper]],
+          [140, [24, 30], [iris]],
+          [160, [24, 20], [extender]],
+          [300, [8, 12], [iris, copper]],
+        ]),
+        frontier(932, door(3), [
+          [180, [60, 40], [iris]],
+          [420, [16, 16], [copper]],
+        ]),
+        frontier(933, door(4), []),
+      ],
+    },
   ];
+}
+
+/** A frontier record whose points are `[volume, timings, holders]`, smallest first. */
+function frontier(
+  id: number,
+  size: Pick<SeriesRecord, "door_opening" | "length">,
+  points: [number, number[], PublicBuildMention[]][],
+): SeriesRecord {
+  return {
+    record_id: id,
+    catalogue_name: fixtureName(m.storyObserverlessIris()),
+    criterion: "frontier",
+    metrics: {},
+    holders: [...new Set(points.flatMap(([, , holders]) => holders))],
+    holder_since: null,
+    ...size,
+    frontier: points.map(([volume, timings, holders]) => ({ volume, timings, holders })),
+  };
 }
 
 /** Record cards for each state the card calls out. */

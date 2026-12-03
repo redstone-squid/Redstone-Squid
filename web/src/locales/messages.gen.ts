@@ -3095,6 +3095,18 @@ export function recordsSeriesLength(
   }
 }
 
+/** Shared */
+export function recordsSeriesShared(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shared";
+    case "zh-CN":
+      return "共同保持";
+    case "en-XA":
+      return "[" + "Šĥåŕéđ" + "···]";
+  }
+}
+
 /** Criteria */
 export function recordsCriteria(locale: Locale = getLocale()): string {
   switch (locale) {
