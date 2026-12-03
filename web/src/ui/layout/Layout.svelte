@@ -13,6 +13,7 @@
       min: {
         none: "",
         tile: "grid-cols-fill-tile",
+        "tile-pair": "grid-cols-pair-tile",
         card: "grid-cols-fill-card",
         "card-wide": "grid-cols-fill-card-wide",
       },
@@ -64,9 +65,9 @@
 
   /**
    * Arrange children: `stack` (vertical rhythm), `cluster` (wrapping row), `split` (spread
-   * apart, such as a title and its actions), `grid` (responsive columns at least `min` wide),
-   * or `center`. Each pattern has defaults that the other options replace. Use `as="ul"` for
-   * a list of cards so each child is an `li`.
+   * apart, such as a title and its actions), `grid` (responsive columns at least `min` wide;
+   * `tile-pair` keeps two columns on narrow screens), or `center`. Each pattern has defaults
+   * that the other options replace. Use `as="ul"` for a list of cards so each child is an `li`.
    */
   type Props = HTMLAttributes<HTMLElement> &
     Options & {

@@ -159,6 +159,11 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, --value(--container-*)), 1fr));
 }
 
+/* The same, but two columns even when the container is narrower than two of them. */
+@utility grid-cols-pair-* {
+  grid-template-columns: repeat(auto-fill, minmax(min(45%, --value(--container-*)), 1fr));
+}
+
 /*
  * Tailwind's transition-* utilities reset the duration to --tw-duration or their 150ms default,
  * so the tokens set both, and win whichever class comes later in the stylesheet.
