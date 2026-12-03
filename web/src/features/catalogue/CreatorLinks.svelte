@@ -6,7 +6,12 @@
   import { creatorHref } from "./presentation";
 
   /** A build's creators as a sentence of links, joined the way the locale writes a list. */
-  let { creators }: { creators: Pick<PublicBuildCreator, "name" | "account_id">[] } = $props();
+  type Props = {
+    creators: Pick<PublicBuildCreator, "name" | "account_id">[];
+    as?: "p" | "span";
+    size?: "xs" | "sm";
+  };
+  let { creators, as = "p", size = "sm" }: Props = $props();
   const parts = $derived.by(() => {
     let next = 0;
     return formatListParts(creators.map((creator) => creator.name)).map((part) =>
@@ -17,7 +22,7 @@
   });
 </script>
 
-<Text size="sm" tone="muted">
+<Text {as} {size} tone="muted">
   {#each parts as part, index (index)}{#if part.creator}<Link
         href={creatorHref(part.creator)}
         variant="subtle">{part.value}</Link

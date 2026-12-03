@@ -7,6 +7,7 @@
   import Card from "@/ui/data/Card.svelte";
   import BuildFacts from "./BuildFacts.svelte";
   import BuildPreview from "./BuildPreview.svelte";
+  import CreatorLinks from "./CreatorLinks.svelte";
   import { buildHref } from "./presentation";
 
   /**
@@ -43,9 +44,7 @@
   {/snippet}
   <Text size="sm" tone="muted">{category}</Text>
   {#if compact}
-    <Text size="sm" tone="muted" lines={1}>
-      {formatList(build.creators.map((creator) => creator.name))}
-    </Text>
+    {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
   {:else}
     <BuildFacts {build} />
   {/if}

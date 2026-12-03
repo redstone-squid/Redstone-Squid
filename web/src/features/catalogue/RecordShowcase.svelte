@@ -1,19 +1,13 @@
 <script lang="ts">
   import type { RecordCategorySummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import Text from "@/ui/content/Text.svelte";
   import Card from "@/ui/data/Card.svelte";
   import Marquee from "@/ui/data/Marquee.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import { doorOpeningName } from "./door-size";
-  import {
-    buildName,
-    HOLDER_LIMIT,
-    holderBuild,
-    recordHref,
-    recordMeasurements,
-  } from "./presentation";
+  import { holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import RecordHolder from "./RecordHolder.svelte";
 
   /**
    * Rows of door categories, each card the smallest record at one opening: its holder's
@@ -54,14 +48,7 @@
         {#if holder}<BuildPreview build={holder} />{/if}
       {/snippet}
       <StatGroup layout="inline" items={recordMeasurements(record)} />
-      {#each record.holders.slice(0, HOLDER_LIMIT) as shown (shown.build_id)}
-        <Text size="sm" tone="muted" lines={1}>{buildName(holderBuild(shown))}</Text>
-      {/each}
-      {#if record.holders.length > HOLDER_LIMIT}
-        <Text size="sm" tone="muted"
-          >{m.recordMoreHolders({ count: record.holders.length - HOLDER_LIMIT })}</Text
-        >
-      {/if}
+      <RecordHolder holders={record.holders.map(holderBuild)} linked={false} />
     </Card>
   {/snippet}
 </Marquee>

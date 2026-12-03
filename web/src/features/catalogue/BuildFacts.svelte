@@ -1,15 +1,14 @@
 <script lang="ts">
   import type { PublicBuildSummary } from "@/generated/types.gen";
-  import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
+  import CreatorLinks from "./CreatorLinks.svelte";
   import { buildSize, timing } from "./presentation";
 
   let { build }: { build: PublicBuildSummary } = $props();
 </script>
 
-<Text size="sm" tone="muted">{formatList(build.creators.map((creator) => creator.name))}</Text>
+{#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
 <DescriptionList
   layout="inline"
   size="sm"

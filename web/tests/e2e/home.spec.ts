@@ -16,9 +16,11 @@ test("home shows the smallest door at each size, with a pause control", async ({
     "href",
     "/records/java/33-smallest-5-5-seamless-door",
   );
-  await expect(row.getByText(/ \+1$/)).toBeVisible();
   await showcase.getByRole("button", { name: m.homeShowcasePause("en") }).click();
   await expect(showcase.getByRole("button", { name: m.homeShowcasePlay("en") })).toBeVisible();
+  await expect(row.getByRole("link", { name: "Space Builder", exact: true })).toBeVisible();
+  await row.getByRole("link", { name: "CircuitSage", exact: true }).click();
+  await expect(page).toHaveURL("/credits/CircuitSage");
 });
 
 test("the paused home showcase passes axe", async ({ page }) => {

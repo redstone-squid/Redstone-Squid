@@ -1,11 +1,10 @@
 <script lang="ts">
   import BuildLabel from "./BuildLabel.svelte";
-  import { formatList } from "@/locales/format";
   import { cn } from "@/ui/cn";
   import Link from "@/ui/content/Link.svelte";
-  import Text from "@/ui/content/Text.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
+  import CreatorLinks from "./CreatorLinks.svelte";
   import { buildHref, type BuildIdentity } from "./presentation";
 
   /**
@@ -15,7 +14,6 @@
    */
   type Props = { build: BuildIdentity; layout?: "inline" | "block"; showThumbnail?: boolean };
   let { build, layout = "inline", showThumbnail = true }: Props = $props();
-  const creators = $derived(formatList((build.creators ?? []).map((creator) => creator.name)));
 </script>
 
 <Layout pattern="cluster" gap="xs" align="center" wrap={false}>
@@ -31,8 +29,8 @@
        Chromium's intrinsic sizing into minutes of layout at narrow widths. -->
   <span class="flex min-w-0 flex-col">
     <Link href={buildHref(build.id)} variant="standalone"><BuildLabel {build} /></Link>
-    {#if layout === "block" && creators !== ""}
-      <Text as="span" size="xs" tone="muted" lines={1}>{creators}</Text>
+    {#if layout === "block" && build.creators?.length}
+      <CreatorLinks as="span" size="xs" creators={build.creators} />
     {/if}
   </span>
 </Layout>

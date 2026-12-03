@@ -7,7 +7,7 @@
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildMention from "./BuildMention.svelte";
-  import { holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import { HOLDER_LIMIT, holderBuild, recordHref, recordMeasurements } from "./presentation";
 
   /**
    * A record as a card linking to its page: the numbers that decide it, and its holder in the
@@ -40,10 +40,17 @@
     {#if record.holders.length === 1 && record.holders[0]}
       <BuildMention build={holderBuild(record.holders[0])} layout="block" />
     {:else if record.holders.length > 1}
-      <Layout as="ul" pattern="cluster" gap="md">
-        {#each record.holders as holder, index (holder.build_id)}
-          <li><BuildMention build={holderBuild(holder)} showThumbnail={index === 0} /></li>
-        {/each}
+      <Layout pattern="stack" gap="xs">
+        <Layout as="ul" pattern="stack" gap="sm">
+          {#each record.holders.slice(0, HOLDER_LIMIT) as holder (holder.build_id)}
+            <li><BuildMention build={holderBuild(holder)} layout="block" /></li>
+          {/each}
+        </Layout>
+        {#if record.holders.length > HOLDER_LIMIT}
+          <Text size="sm" tone="muted">
+            {m.recordMoreHolders({ count: record.holders.length - HOLDER_LIMIT })}
+          </Text>
+        {/if}
       </Layout>
     {:else}
       <Text size="sm" tone="muted">{m.recordNoHolders()}</Text>

@@ -21,7 +21,6 @@ import type {
   RecordSeries,
   SeriesRecord,
 } from "@/generated/types.gen";
-import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import {
   openingShapeLabel,
@@ -210,9 +209,11 @@ describe("records page", () => {
         (_, index) => `/builds/${String(mention.build_id + index)}`,
       ),
     );
-    expect(within(cell).getAllByText(formatList(holder.creators.map((c) => c.name)))).toHaveLength(
-      HOLDER_LIMIT,
-    );
+    for (const creator of holder.creators) {
+      expect(within(cell).getAllByRole("link", { name: creator.name, exact: true })).toHaveLength(
+        HOLDER_LIMIT,
+      );
+    }
     expect(within(cell).getByText(m.recordMoreHolders({ count: 2 }))).toBeVisible();
   });
 
@@ -483,9 +484,9 @@ describe("records page", () => {
         .map((link) => link.getAttribute("href"))
         .filter((href) => href?.startsWith("/builds/")),
     ).toEqual([`/builds/${String(mention.build_id)}`]);
-    expect(within(two).getAllByText(formatList(holder.creators.map((c) => c.name)))).toHaveLength(
-      2,
-    );
+    for (const creator of holder.creators) {
+      expect(within(two).getAllByRole("link", { name: creator.name, exact: true })).toHaveLength(2);
+    }
     expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
   });
 

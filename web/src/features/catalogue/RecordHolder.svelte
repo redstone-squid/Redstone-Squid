@@ -4,13 +4,8 @@
   import Text from "@/ui/content/Text.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import {
-    buildHref,
-    buildName,
-    creatorCredit,
-    HOLDER_LIMIT,
-    type BuildIdentity,
-  } from "./presentation";
+  import CreatorLinks from "./CreatorLinks.svelte";
+  import { buildHref, buildName, HOLDER_LIMIT, type BuildIdentity } from "./presentation";
 
   /**
    * A record's holders named by their creators, one per line, for places too narrow for build
@@ -38,7 +33,11 @@
             <BuildPreview build={holder} thumbnail="square" class="size-6 rounded-xs" />
           </Link>
         {/if}
-        <Text as="span" size="sm" lines={1}>{creatorCredit(holder)}</Text>
+        {#if holder.creators?.length}
+          <CreatorLinks as="span" creators={holder.creators} />
+        {:else}
+          <Text as="span" size="sm" lines={1}>{buildName(holder)}</Text>
+        {/if}
       </Layout>
     {/each}
     {#if hidden > 0}
