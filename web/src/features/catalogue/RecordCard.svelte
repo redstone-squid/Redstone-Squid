@@ -42,8 +42,14 @@
     {:else if record.holders.length > 1}
       <Layout pattern="stack" gap="xs">
         <Layout as="ul" pattern="stack" gap="sm">
-          {#each record.holders.slice(0, HOLDER_LIMIT) as holder (holder.build_id)}
-            <li><BuildMention build={holderBuild(holder)} layout="block" /></li>
+          {#each record.holders.slice(0, HOLDER_LIMIT) as holder, index (holder.build_id)}
+            <li>
+              <BuildMention
+                build={holderBuild(holder)}
+                layout="block"
+                showThumbnail={index === 0}
+              />
+            </li>
           {/each}
         </Layout>
         {#if record.holders.length > HOLDER_LIMIT}
