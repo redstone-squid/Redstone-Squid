@@ -3,10 +3,22 @@
 from sqlalchemy import String, func
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 
+from squid.core.builds.domain import DOOR_ORIENTATION_NAMES, FLIPPABLE_ORIENTATIONS
+
 
 def door_opening(category: ColumnElement[str]) -> ColumnElement[str]:
     """A door category key's opening size, such as `3x3` or `3x3x2`; null for other kinds."""
     return func.substring(category, r"^door:door\|([0-9]+x[0-9]+(?:x[0-9]+)?)\|")
+
+
+def category_door_orientation(category: SQLColumnExpression[str]) -> ColumnElement[str]:
+    """A door category's orientation, stored at the end of its base key."""
+    return func.substring(category, rf"\|({'|'.join(DOOR_ORIENTATION_NAMES)}):r\[")
+
+
+def category_opening_flippable(category: SQLColumnExpression[str]) -> ColumnElement[bool]:
+    """Whether a door category's opening reads the same either way round."""
+    return category_door_orientation(category).in_(FLIPPABLE_ORIENTATIONS)
 
 
 def category_order_key(category: ColumnElement[str]) -> ColumnElement[str]:

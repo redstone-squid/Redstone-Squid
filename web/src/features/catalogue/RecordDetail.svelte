@@ -3,6 +3,7 @@
   import type { Snippet } from "svelte";
   import type { FrontierPoint, RecordView } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
+  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import {
     buildKindLabel,
@@ -36,10 +37,11 @@
     metricValue,
     recordHref,
     recordMeasurements,
+    releaseNumber,
     tableLabels,
     timingMethods,
   } from "./presentation";
-  import { CRITERION_COLUMNS } from "./records-route";
+  import { CRITERION_COLUMNS, releaseStandingsPath } from "./records-route";
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
@@ -131,16 +133,38 @@
       })),
   );
   // The API lists releases newest first; all-time leads. A record without a page is left out.
-  const versions = $derived(
-    related
+  const versions = $derived.by(() => {
+    const published = related
       .filter((sibling) => sibling.criterion === record.criterion && sibling.published)
-      .toSorted((a, b) => Number(a.version_id != null) - Number(b.version_id != null))
       .map((sibling) => ({
+        version: sibling.version_id ?? null,
         label: sibling.release ?? versionScopeLabel("all_time"),
         href: recordHref(sibling),
         current: sibling.current,
-      })),
-  );
+      }));
+    const coverage = record.release_coverage;
+    if (!coverage)
+      return published.toSorted((a, b) => Number(a.version != null) - Number(b.version != null));
+    const legacy = new Map(published.map((entry) => [entry.version, entry]));
+    const choices = coverage.releases.map((release) => {
+      const version = release.version_id;
+      const own = legacy.get(version);
+      legacy.delete(version);
+      return (
+        own ?? {
+          version,
+          label: releaseNumber(release),
+          href: localizePath(
+            `${releaseStandingsPath(record.edition, version)}?title=${coverage.title_id}`,
+          ),
+          current: false,
+        }
+      );
+    });
+    const allTime = legacy.get(null);
+    legacy.delete(null);
+    return [...(allTime ? [allTime] : []), ...choices, ...legacy.values()];
+  });
 </script>
 
 <Layout pattern="stack" gap="xl">

@@ -8,6 +8,7 @@ from typing import Protocol
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
+from squid.core.builds.domain import DoorOpeningFilter
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
@@ -33,6 +34,7 @@ from squid.core.records.application.models import (
     RecordListSort,
     RecordNameDiagnostic,
     RecordReleaseAlias,
+    RecordReleaseCoverage,
     RecordSibling,
     ReleaseStanding,
     ScopedCategory,
@@ -162,7 +164,7 @@ class RecordRunRepository(Protocol):
         ...
 
     async def get_release_standing(
-        self, *, title_id: int, version_id: int, at: datetime | None = None
+        self, *, title_id: int, version_id: int, at: datetime | None = None, as_published_at: datetime | None = None
     ) -> ReleaseStanding | None: ...
 
     async def list_release_standings(
@@ -173,6 +175,7 @@ class RecordRunRepository(Protocol):
         criterion: RecordCriterion | None,
         selector: PageSelector,
         page_size: int,
+        opening: DoorOpeningFilter,
     ) -> Page[ReleaseStanding]: ...
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
@@ -200,6 +203,8 @@ class RecordRunRepository(Protocol):
     async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None: ...
 
     async def list_siblings(self, record_id: int) -> tuple[RecordSibling, ...]: ...
+
+    async def get_release_coverage(self, record_id: int) -> RecordReleaseCoverage | None: ...
 
     async def stored_record(self, record_id: int) -> StoredRecord | None: ...
 

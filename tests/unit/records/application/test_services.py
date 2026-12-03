@@ -16,7 +16,7 @@ from squid.core.builds.application.queries import (
     PublicBuildStatus,
     PublicBuildSummary,
 )
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain import BuildCategory, DoorOpeningFilter
 from squid.core.builds.domain.expansion import (
     DoorParameterization,
     ExpansionBranch,
@@ -66,6 +66,7 @@ from squid.core.records.application.models import (
     RecordListSort,
     RecordNameDiagnostic,
     RecordReleaseAlias,
+    RecordReleaseCoverage,
     RecordSibling,
     ReleaseStanding,
     ScopedCategory,
@@ -173,9 +174,12 @@ class FakeRuns:
         raise NotImplementedError
 
     async def get_release_standing(
-        self, *, title_id: int, version_id: int, at: datetime | None = None
+        self, *, title_id: int, version_id: int, at: datetime | None = None, as_published_at: datetime | None = None
     ) -> ReleaseStanding | None:
         raise NotImplementedError
+
+    async def get_release_coverage(self, record_id: int) -> RecordReleaseCoverage | None:
+        return None
 
     async def list_release_standings(
         self,
@@ -185,6 +189,7 @@ class FakeRuns:
         criterion: RecordCriterion | None,
         selector: PageSelector,
         page_size: int,
+        opening: DoorOpeningFilter,
     ) -> Page[ReleaseStanding]:
         raise NotImplementedError
 

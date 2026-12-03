@@ -188,6 +188,10 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/record_timeline_outcomes_id_seq.sql
 \ir public/TABLES/record_timeline_periods.sql
 \ir public/SEQUENCES/record_timeline_periods_id_seq.sql
+\ir public/TABLES/record_timeline_publications.sql
+\ir public/SEQUENCES/record_timeline_publications_id_seq.sql
+\ir public/TABLES/record_timeline_published_outcomes.sql
+\ir public/SEQUENCES/record_timeline_published_outcomes_id_seq.sql
 \ir public/TABLES/record_timeline_titles.sql
 \ir public/SEQUENCES/record_timeline_titles_id_seq.sql
 \ir public/TABLES/record_titles.sql

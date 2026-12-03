@@ -2,7 +2,17 @@
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity, Index, LargeBinary, Text, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    LargeBinary,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -69,5 +79,34 @@ class TimelineCurrent(Base, kw_only=True):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="CASCADE"))
+    outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
+    releases: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE)
+
+
+class TimelinePublication(Base, kw_only=True):
+    """A snapshot of the releases and outcomes shown for a title."""
+
+    __tablename__ = "record_timeline_publications"
+    __table_args__ = (Index("record_timeline_publications_title_time_idx", "title_id", "published_at", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="RESTRICT"))
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TimelinePublishedOutcome(Base, kw_only=True):
+    """One outcome shared by the releases inside an archived publication."""
+
+    __tablename__ = "record_timeline_published_outcomes"
+    __table_args__ = (
+        Index("record_timeline_published_outcomes_outcome_idx", "outcome_id"),
+        CheckConstraint("NOT isempty(releases)", name="record_timeline_published_outcomes_releases"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("record_timeline_publications.id", ondelete="RESTRICT"), index=True
+    )
     outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
     releases: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE)

@@ -2031,7 +2031,7 @@ export const recordsListReleaseStandings = <ThrowOnError extends boolean = false
 /**
  * GetSharedReleaseStanding
  *
- * Read the current standing or reconstruct it from completion evidence at a given instant.
+ * Read the current standing, reconstruct it at `at`, or read what Squid showed at `as_published_at`.
  */
 export const recordsGetReleaseStanding = <ThrowOnError extends boolean = false>(options: Options<RecordsGetReleaseStandingData, ThrowOnError>): RequestResult<RecordsGetReleaseStandingResponses, RecordsGetReleaseStandingErrors, ThrowOnError> => (options.client ?? client).get<RecordsGetReleaseStandingResponses, RecordsGetReleaseStandingErrors, ThrowOnError>({ url: '/v1/records/standings/{version_id}/{title_id}', ...options });
 

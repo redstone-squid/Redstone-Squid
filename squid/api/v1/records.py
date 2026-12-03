@@ -517,6 +517,7 @@ async def list_release_standings(
     version_id: Annotated[int, PathParameter(ge=1, le=32767)],
     records: PublicRecords,
     caller: CurrentCaller,
+    door_opening: DoorOpening,
     build_kind: FromQuery[BuildKind | None] = None,
     criterion: FromQuery[RecordCriterion | None] = None,
     page_size: PageSizeParam = 20,
@@ -529,6 +530,7 @@ async def list_release_standings(
         criterion=criterion,
         selector=resolve_selector(offset=None, cursor=cursor),
         page_size=page_size,
+        opening=door_opening,
         context=caller.context(),
     )
     return Page[ReleaseStanding].from_domain(page)
@@ -548,11 +550,16 @@ async def get_shared_release_standing(
     records: PublicRecords,
     caller: CurrentCaller,
     at: FromQuery[datetime | None] = None,
+    as_published_at: FromQuery[datetime | None] = None,
 ) -> ReleaseStanding:
-    """Read the current standing or reconstruct it from completion evidence at a given instant."""
-    if at is not None and at.utcoffset() is None:
+    """Read the current standing, reconstruct it at `at`, or read what Squid showed at `as_published_at`."""
+    if at is not None and as_published_at is not None:
+        raise ValidationError(context={"reason": "standing_lookup_accepts_one_timestamp"})
+    if any(moment is not None and moment.utcoffset() is None for moment in (at, as_published_at)):
         raise ValidationError(context={"reason": "standing_lookup_requires_timezone"})
-    standing = await records.get_release_standing(title_id, version_id, at=at, context=caller.context())
+    standing = await records.get_release_standing(
+        title_id, version_id, at=at, as_published_at=as_published_at, context=caller.context()
+    )
     if standing is None:
         raise RecordNotFoundError(title_id)
     return standing

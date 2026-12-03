@@ -1,5 +1,6 @@
 ---
 import HolderTimeline from "@/features/catalogue/HolderTimeline.svelte";
+import { readOpening } from "@/features/catalogue/door-opening";
 import RecordHolder from "@/features/catalogue/RecordHolder.svelte";
 import {
   editionLabel,
@@ -30,6 +31,7 @@ import Button from "@/ui/actions/Button.svelte";
 import Link from "@/ui/content/Link.svelte";
 import Text from "@/ui/content/Text.svelte";
 import SelectField from "@/ui/forms/SelectField.svelte";
+import TextField from "@/ui/forms/TextField.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import Pagination from "@/ui/navigation/Pagination.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
@@ -45,34 +47,63 @@ const titleId = params.has("title") ? Number(params.get("title")) : null;
 if (titleId !== null && (!Number.isSafeInteger(titleId) || titleId < 1)) throw new ApiError(404);
 const buildKind = BUILD_KINDS.find((kind) => kind === params.get("kind"));
 const criterion = CRITERION_COLUMNS.find((column) => column === params.get("criterion"));
+const opening = readOpening(params);
 const cursor = params.get("cursor") ?? undefined;
 const client = Astro.locals.api;
-const editions = await load(recordsVersions({ client }));
-const release = editions
-  .find((entry) => entry.edition === edition)
-  ?.standing_releases?.find((entry) => entry.version_id === version);
-if (release === undefined) throw new ApiError(404);
-const releaseHeading = m.recordsScopeCurrent({
-  edition: editionLabel(edition),
-  version: releaseNumber(release),
-});
-const listing =
-  titleId === null
-    ? await load(
-        recordsListReleaseStandings({
-          client,
-          path: { version_id: version },
-          query: { build_kind: buildKind, criterion, cursor },
-        }),
-      )
-    : null;
 const detail =
   titleId === null
     ? null
     : await load(
-        recordsGetReleaseStanding({ client, path: { version_id: version, title_id: titleId } }),
+        recordsGetReleaseStanding({
+          client,
+          path: { version_id: version, title_id: titleId },
+          query: { as_published_at: params.get("published") ?? undefined },
+        }),
       );
+if (detail && detail.edition !== edition) throw new ApiError(404);
+const release = detail
+  ? detail.release
+  : (await load(recordsVersions({ client })))
+      .find((entry) => entry.edition === edition)
+      ?.standing_releases?.find((entry) => entry.version_id === version);
+if (detail === null && release === undefined) throw new ApiError(404);
+const releaseHeading = m.recordsScopeCurrent({
+  edition: editionLabel(edition),
+  version: release ? releaseNumber(release) : String(version),
+});
+const list = (expression: string, pageCursor?: string) =>
+  load(
+    recordsListReleaseStandings({
+      client,
+      path: { version_id: version },
+      query: {
+        build_kind: buildKind,
+        criterion,
+        cursor: pageCursor,
+        opening: expression || undefined,
+      },
+    }),
+  );
+let openingError: string | undefined;
+const listing =
+  titleId === null
+    ? await list(opening, cursor).catch((error: unknown) => {
+        if (
+          !(error instanceof ApiError) ||
+          error.status !== 400 ||
+          cursor !== undefined ||
+          !opening
+        )
+          throw error;
+        openingError = error.message;
+        return list("");
+      })
+    : null;
 const title = detail?.catalogue_name?.formal.first_line ?? detail?.category_key ?? releaseHeading;
+const previous = detail?.previous_publication_at;
+const previousHref =
+  previous &&
+  localizePath(`${path}?${new URLSearchParams({ title: String(titleId), published: previous })}`);
 const pageHref = (next: string | null | undefined) => {
   if (!next) return null;
   const query = new URLSearchParams(params);
@@ -106,6 +137,13 @@ const pageHref = (next: string | null | undefined) => {
       <>
         <form method="get">
           <Layout pattern="cluster" gap="sm" align="end">
+            <TextField
+              label={m.doorOpeningLabel()}
+              name="opening"
+              value={opening}
+              placeholder={m.doorOpeningPlaceholder()}
+              error={openingError}
+            />
             <SelectField
               label={m.recordBuildKind()}
               name="kind"
@@ -166,6 +204,15 @@ const pageHref = (next: string | null | undefined) => {
     ) : (
       detail && (
         <>
+          {detail.retired_at && <Text tone="muted">{m.recordNoHolders()}</Text>}
+          {detail.published_at && (
+            <Text tone="muted">{m.catalogueDate({ date: detail.published_at })}</Text>
+          )}
+          {previousHref && (
+            <Link variant="standalone" href={previousHref}>
+              {m.recordHistory()}
+            </Link>
+          )}
           {recordMeasurements(detail).map(({ label, value }) => (
             <Text tone="muted">
               {label} {valueText(value)}

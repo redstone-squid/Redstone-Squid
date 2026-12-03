@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.core.builds.domain import DoorOpeningFilter
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.domain import BuildKind, RecordCriterion
@@ -19,7 +20,9 @@ from squid.core.records.infrastructure.release_timelines import (
     release_standing,
     replace_release_timelines,
 )
-from squid.core.records.timeline_models import TimelineOutcome, TimelinePeriod, TimelineTitle
+from squid.core.records.infrastructure.repository import PostgresRecordRepository
+from squid.core.records.models import ComputationRun, Record, RulesRevision
+from squid.core.records.timeline_models import TimelineOutcome, TimelinePeriod, TimelinePublication, TimelineTitle
 from squid.core.versions.models import Version
 
 
@@ -34,7 +37,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         versions[0].released_at = Instant(switch)
         original = ReleasePeriod(
             edition="Java",
-            category_key="category",
+            category_key="door:door|2x3|t[]|Trapdoor:r[]:p[]",
             criterion=RecordCriterion.SMALLEST,
             held_from=start,
             held_until=switch,
@@ -49,7 +52,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             release_outcome_at,
             session,
             kind=BuildKind.DOOR,
-            category_key="category",
+            category_key=original.category_key,
             criterion=RecordCriterion.SMALLEST,
         )
         await publish([original, successor, live])
@@ -70,8 +73,21 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert first_page.items[0].title_id != second_page.items[0].title_id
         smallest = await list_page(selector=FIRST_PAGE, criterion=RecordCriterion.SMALLEST)
         assert smallest.total == 1
+        flipped = await list_page(selector=FIRST_PAGE, criterion=None, opening=DoorOpeningFilter.parse("3x2"))
+        assert flipped.total == 2
+        excluded = await list_page(selector=FIRST_PAGE, criterion=None, opening=DoorOpeningFilter.parse("3x3"))
+        assert excluded.total == 0
         shared = smallest.items[0]
         assert shared.outcome == live.outcome
+        title = Record(
+            criterion=RecordCriterion.SMALLEST, build_kind=BuildKind.DOOR, category_key=original.category_key
+        )
+        session.add(title)
+        await session.flush()
+        coverage = await PostgresRecordRepository(lambda: session).get_release_coverage(title.id)
+        assert coverage is not None
+        assert coverage.title_id == shared.title_id
+        assert [version.version_id for version in coverage.releases] == [last, first]
         assert await release_standing(session, title_id=shared.title_id, version_id=middle) is None
         historical = await release_standing(session, title_id=shared.title_id, version_id=last, at=start)
         assert historical is not None
@@ -109,3 +125,54 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         await publish([])
         await replace_release_timelines(session, BuildKind.UTILITY, [])
         assert await session.scalar(select(func.count()).select_from(TimelineOutcome)) == 0
+
+
+async def test_release_publication_keeps_the_old_outcome_and_records_retirement(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        version = Version(edition="Java", major_version=42, minor_version=0, patch_number=0)
+        rules = RulesRevision(rules_source_digest="archive", ranking_version="1", title_format_version="1")
+        session.add_all((version, rules))
+        await session.flush()
+        start = datetime(2026, 1, 1, tzinfo=UTC)
+        original = ReleasePeriod(
+            edition="Java",
+            category_key="door:door|2x2|t[]|Door:r[]:p[]",
+            criterion=RecordCriterion.SMALLEST,
+            held_from=None,
+            held_until=None,
+            releases=((version.id, version.id + 1),),
+            outcome={"holders": [{"build_id": 7}]},
+            current=True,
+        )
+        corrected = replace(original, outcome={"holders": [{"build_id": 10}]})
+        for day, rows in enumerate(([original], [original], [corrected], [])):
+            run = ComputationRun(
+                rules_revision_id=rules.id,
+                build_kind=BuildKind.DOOR,
+                input_generation=day,
+                completed_at=Instant(start + timedelta(days=day)),
+            )
+            session.add(run)
+            await session.flush()
+            await replace_release_timelines(session, BuildKind.DOOR, rows, run=run)
+
+        assert await session.scalar(select(func.count()).select_from(TimelinePublication)) == 3
+        assert await session.scalar(select(func.count()).select_from(TimelineOutcome)) == 2
+        title_id = await session.scalar(select(TimelineTitle.id))
+        assert title_id is not None
+        read = partial(release_standing, session, version_id=version.id, title_id=title_id)
+        old = await read(as_published_at=start + timedelta(days=1))
+        assert old is not None
+        assert old.outcome == original.outcome
+        assert old.published_at == start
+        new = await read(as_published_at=start + timedelta(days=2))
+        assert new is not None
+        assert new.outcome == corrected.outcome
+        assert await read(as_published_at=start + timedelta(days=3)) is None
+        retired = await read()
+        assert retired is not None
+        assert retired.retired_at == start + timedelta(days=3)
+        assert retired.previous_publication_at == new.published_at
+        assert retired.holder_build_ids == ()

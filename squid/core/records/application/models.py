@@ -313,6 +313,14 @@ class RecordEditionReleases:
 
 
 @dataclass(frozen=True, slots=True)
+class RecordReleaseCoverage:
+    """The shared title ID and releases at which the record has a standing."""
+
+    title_id: int
+    releases: tuple[RecordRelease, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RecordListFilters:
     """Filters for current results.
 
@@ -388,6 +396,11 @@ class ReleaseStanding:
     holders: tuple[PublicBuildMention, ...] = ()
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     history: tuple[RecordHolderPeriod, ...] = ()
+    published_at: datetime | None = None
+    publication_baseline: bool = False
+    retired_at: datetime | None = None
+    previous_publication_at: datetime | None = None
+    release: RecordRelease | None = None
 
     @property
     def holder_build_ids(self) -> tuple[int, ...]:
@@ -837,6 +850,7 @@ class PublicRecordDetail(PublishedRecordResult):
     viewer: RecordViewer | None = None
     range_query_id: int | None = None
     opening_regions: OpeningRegions | None = None
+    release_coverage: RecordReleaseCoverage | None = None
 
     @property
     def contender_build_ids(self) -> tuple[int, ...]:

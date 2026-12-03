@@ -3658,6 +3658,14 @@ export type RecordReleaseAlias = {
 };
 
 /**
+ * RecordReleaseCoverage
+ */
+export type RecordReleaseCoverage = {
+    title_id: number;
+    releases: Array<RecordRelease>;
+};
+
+/**
  * RecordResolution
  */
 export type RecordResolution = {
@@ -3794,6 +3802,7 @@ export type RecordView = {
     viewer?: RecordViewer | null;
     range_query_id?: number | null;
     opening_regions?: OpeningRegions | null;
+    release_coverage?: RecordReleaseCoverage | null;
     holder_media?: Array<BuildMedia>;
 };
 
@@ -3837,6 +3846,11 @@ export type ReleaseStanding = {
         [key: string]: RecordMetric;
     };
     history?: Array<RecordHolderPeriod>;
+    published_at?: string | null;
+    publication_baseline?: boolean;
+    retired_at?: string | null;
+    previous_publication_at?: string | null;
+    release?: RecordRelease | null;
 };
 
 /**
@@ -11559,6 +11573,10 @@ export type RecordsListReleaseStandingsData = {
         version_id: number;
     };
     query?: {
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
         build_kind?: BuildKind | null;
         criterion?: RecordCriterion | null;
         /**
@@ -11611,6 +11629,7 @@ export type RecordsGetReleaseStandingData = {
     };
     query?: {
         at?: string | null;
+        as_published_at?: string | null;
     };
     url: '/v1/records/standings/{version_id}/{title_id}';
 };

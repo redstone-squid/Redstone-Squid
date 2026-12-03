@@ -3,8 +3,8 @@
 A **category** groups eligible builds by edition, kind, and features such as opening
 and restrictions. The **criterion** says how to compare them, such as smallest or
 fastest. Each **record** has a stable ID for one category, criterion, and version
-scope. A current-version catalogue record also identifies the concrete Minecraft
-release. Advancing an edition’s pin retires its previous release’s records.
+scope. A release standing uses a title ID shared by all concrete releases of
+that category and criterion. Moving a version alias changes the scope it selects.
 
 A **title** names a record. A **result** identifies its holders, ties and gaps in
 the evidence. Members belong to the category even if a missing measurement
@@ -92,8 +92,8 @@ keys a batch of changed builds can affect:
 A batch still loads every candidate of the kind and generates every category,
 but resolves and publishes only the affected ones. The worker maintains all-time
 records, alias targets, and releases with existing record IDs. This preserves
-links and standings when an alias moves. The release timeline covers other
-releases with compatible builds.
+links and standings when an alias moves. The Records version picker also offers
+other releases with compatible builds, using their stored standings directly.
 
 ## Release aliases
 
@@ -142,6 +142,12 @@ competitor, which also covers live lookups and range regions.
 Each batch publishes one `record_run.published` event listing records that
 appeared, revived, retired, or changed holders. Notifications treat revivals as
 gains, and send `record_retired` to followers of retired records.
+
+Release standings keep their own append-only publication history. On a
+change, one snapshot per shared title records the outcome coverage across
+its releases. The archive starts with a baseline of the existing standings.
+The release standings API accepts `at` for the history reconstructed from
+completion dates and `as_published_at` for the archived outcome at that instant.
 
 ## Queue
 

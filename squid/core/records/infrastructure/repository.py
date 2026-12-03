@@ -46,7 +46,7 @@ from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATION_NAMES,
-    FLIPPABLE_ORIENTATIONS,
+    DoorOpeningFilter,
 )
 from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS
 from squid.core.builds.infrastructure.listing import count_opening_choices, door_opening_conditions
@@ -86,6 +86,7 @@ from squid.core.records.application.models import (
     RecordNameDiagnostic,
     RecordRelease,
     RecordReleaseAlias,
+    RecordReleaseCoverage,
     RecordSibling,
     RecordStatus,
     ReleaseStanding,
@@ -106,7 +107,12 @@ from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
-from squid.core.records.infrastructure.catalogue_order import category_order_key, category_series
+from squid.core.records.infrastructure.catalogue_order import (
+    category_door_orientation,
+    category_opening_flippable,
+    category_order_key,
+    category_series,
+)
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.fingerprint import record_fingerprint
 from squid.core.records.infrastructure.frontier import (
@@ -433,9 +439,42 @@ class PostgresRecordRepository:
         )
 
     async def get_release_standing(
-        self, *, title_id: int, version_id: int, at: datetime | None = None
+        self, *, title_id: int, version_id: int, at: datetime | None = None, as_published_at: datetime | None = None
     ) -> ReleaseStanding | None:
-        return await release_standing(self._session(), title_id=title_id, version_id=version_id, at=at)
+        return await release_standing(
+            self._session(), title_id=title_id, version_id=version_id, at=at, as_published_at=as_published_at
+        )
+
+    async def get_release_coverage(self, record_id: int) -> RecordReleaseCoverage | None:
+        rows = (
+            await self._session().execute(
+                select(TimelineTitle.id, Version)
+                .select_from(Record)
+                .join(
+                    TimelineTitle,
+                    and_(
+                        TimelineTitle.category_key == Record.category_key,
+                        TimelineTitle.build_kind == Record.build_kind,
+                        TimelineTitle.base_title == Record.criterion,
+                    ),
+                )
+                .join(TimelineCurrent, TimelineCurrent.title_id == TimelineTitle.id)
+                .join(
+                    Version,
+                    and_(
+                        Version.edition == TimelineTitle.edition,
+                        TimelineCurrent.releases.contains(sql_cast(Version.id, Integer)),
+                    ),
+                )
+                .where(Record.id == record_id)
+                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+            )
+        ).all()
+        if not rows:
+            return None
+        return RecordReleaseCoverage(
+            rows[0][0], tuple(RecordRelease(release.id, *release.number) for _, release in rows)
+        )
 
     async def list_release_standings(
         self,
@@ -445,6 +484,7 @@ class PostgresRecordRepository:
         criterion: RecordCriterion | None,
         selector: PageSelector,
         page_size: int,
+        opening: DoorOpeningFilter,
     ) -> Page[ReleaseStanding]:
         return await list_release_standings(
             self._session(),
@@ -453,6 +493,7 @@ class PostgresRecordRepository:
             criterion=criterion,
             selector=selector,
             page_size=page_size,
+            opening=opening,
         )
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
@@ -736,7 +777,7 @@ class PostgresRecordRepository:
         if batch.door_regions is not None and batch.input_generation == await self.input_generation(BuildKind.DOOR):
             await self.regions.publish(run, batch.door_regions, now)
         if batch.release_periods is not None and batch.input_generation == await self.input_generation(batch.kind):
-            await replace_release_timelines(session, batch.kind, batch.release_periods)
+            await replace_release_timelines(session, batch.kind, batch.release_periods, run=run)
         if batch.full and not frontier_baselined:
             await session.execute(
                 update(RecordInputGeneration)
@@ -1307,7 +1348,9 @@ class PostgresRecordRepository:
             statement = statement.where(category.build_kind == kind)
         statement = statement.where(*_version_conditions(category.version_id, filters))
         statement = statement.where(
-            *door_opening_conditions(filters.door_opening, *opening, flippable=_flippable(category.category_key))
+            *door_opening_conditions(
+                filters.door_opening, *opening, flippable=category_opening_flippable(category.category_key)
+            )
         )
         if not filters.narrows_records:
             return statement
@@ -1410,13 +1453,13 @@ class PostgresRecordRepository:
             .group_by(CreatorAlias.id)
         )
 
-        door_orientation = _door_orientation(rows.c.category_key)
+        door_orientation = category_door_orientation(rows.c.category_key)
         openings = (
             select(
                 rows.c.door_width.label("width"),
                 rows.c.door_height.label("height"),
                 rows.c.door_depth.label("depth"),
-                func.coalesce(_flippable(rows.c.category_key), false()).label("flippable"),
+                func.coalesce(category_opening_flippable(rows.c.category_key), false()).label("flippable"),
                 rows.c.build_id,
             )
             .where(rows.c.matches_kind, rows.c.matches_criterion, rows.c.matches_orientation)
@@ -1496,7 +1539,7 @@ class PostgresRecordRepository:
                         category.door_width,
                         category.door_height,
                         category.door_depth,
-                        flippable=_flippable(category.category_key),
+                        flippable=category_opening_flippable(category.category_key),
                     ),
                 ).label("matches_opening"),
                 (Record.door_orientation_in(filters.door_orientations) if filters.door_orientations else true()).label(
@@ -1594,7 +1637,7 @@ class PostgresRecordRepository:
             PublishedCategory.door_width,
             PublishedCategory.door_height,
             PublishedCategory.door_depth,
-            flippable=_flippable(PublishedCategory.category_key),
+            flippable=category_opening_flippable(PublishedCategory.category_key),
         ):
             statement = statement.where(
                 select(PublishedCategory.category_key)
@@ -2234,17 +2277,6 @@ def _choice_tag_counts(rows: CTE, *, patterns: bool | None) -> Select[*tuple[Any
         .group_by(TagDefinition.id)
     )
     return record_tags.union_all(showcase_tags)
-
-
-def _door_orientation(category_key: SQLColumnExpression[str]) -> ColumnElement[str]:
-    """A door category's orientation; null for other kinds."""
-    # A door's base key ends with its orientation: door:door|5x5|t[3]|Door:r[...]:p[...].
-    return func.substring(category_key, rf"\|({'|'.join(DOOR_ORIENTATION_NAMES)}):r\[")
-
-
-def _flippable(category_key: SQLColumnExpression[str]) -> ColumnElement[bool]:
-    """Whether a category's door opening reads the same either way round."""
-    return _door_orientation(category_key).in_(FLIPPABLE_ORIENTATIONS)
 
 
 def _most_builds(choice: TagCount | CreatorCount) -> tuple[int, int, str]:

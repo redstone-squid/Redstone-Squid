@@ -20989,6 +20989,38 @@
             "deprecated": false
           },
           {
+            "name": "opening",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.",
+              "examples": [
+                "3x3",
+                "nx(n+1), n>=3"
+              ]
+            },
+            "description": "Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "examples": {
+              "opening-example-1": {
+                "value": "3x3"
+              },
+              "opening-example-2": {
+                "value": "nx(n+1), n>=3"
+              }
+            }
+          },
+          {
             "name": "build_kind",
             "in": "query",
             "schema": {
@@ -21175,7 +21207,7 @@
           "records"
         ],
         "summary": "GetSharedReleaseStanding",
-        "description": "Read the current standing or reconstruct it from completion evidence at a given instant.",
+        "description": "Read the current standing, reconstruct it at `at`, or read what Squid showed at `as_published_at`.",
         "operationId": "records_get_release_standing",
         "parameters": [
           {
@@ -21202,6 +21234,25 @@
           },
           {
             "name": "at",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "as_published_at",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -51411,6 +51462,25 @@
         ],
         "title": "RecordReleaseAlias"
       },
+      "RecordReleaseCoverage": {
+        "properties": {
+          "title_id": {
+            "type": "integer"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/RecordRelease"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "releases",
+          "title_id"
+        ],
+        "title": "RecordReleaseCoverage"
+      },
       "RecordResolution": {
         "properties": {
           "holder_ids": {
@@ -51980,6 +52050,16 @@
               }
             ]
           },
+          "release_coverage": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordReleaseCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "holder_media": {
             "items": {
               "$ref": "#/components/schemas/BuildMedia"
@@ -52111,6 +52191,53 @@
             },
             "type": "array",
             "default": []
+          },
+          "published_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publication_baseline": {
+            "type": "boolean",
+            "default": false
+          },
+          "retired_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_publication_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

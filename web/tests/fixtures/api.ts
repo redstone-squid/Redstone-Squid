@@ -1087,6 +1087,7 @@ async function routeRequest(request: Request): Promise<Response> {
       title_id: 11,
       version_id: 5,
       edition: "Java",
+      release: { version_id: 5, major: 1, minor: 21, patch: 5 },
       build_kind: "door",
       category_key: records[0].category_key,
       criterion: records[0].criterion,

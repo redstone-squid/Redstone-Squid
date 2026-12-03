@@ -13,22 +13,37 @@ from sqlalchemy import DateTime, Integer, Select, cast, delete, exists, func, in
 from sqlalchemy.dialects.postgresql import MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
+from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.metrics import holder_metrics
-from squid.core.records.application.models import RecordHolderPeriod, ReleaseStanding
+from squid.core.records.application.models import RecordHolderPeriod, RecordRelease, ReleaseStanding
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.infrastructure.catalogue_order import category_order_key
-from squid.core.records.models import Record, RecordDefinition
-from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelinePeriod, TimelineTitle
+from squid.core.records.infrastructure.catalogue_order import (
+    category_opening_flippable,
+    category_order_key,
+    door_opening,
+)
+from squid.core.records.models import ComputationRun, Record, RecordDefinition
+from squid.core.records.timeline_models import (
+    TimelineCurrent,
+    TimelineOutcome,
+    TimelinePeriod,
+    TimelinePublication,
+    TimelinePublishedOutcome,
+    TimelineTitle,
+)
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 
-async def replace_release_timelines(session: AsyncSession, kind: BuildKind, periods: Sequence[ReleasePeriod]) -> None:
-    """Replace a whole kind's projection inside its generation-checked publication transaction."""
+async def replace_release_timelines(
+    session: AsyncSession, kind: BuildKind, periods: Sequence[ReleasePeriod], *, run: ComputationRun | None = None
+) -> None:
+    """Replace the projection, archiving changed standings for the accepted run."""
     titles = await session.scalars(select(TimelineTitle).where(TimelineTitle.build_kind == kind))
     existing = {(title.edition, title.category_key, title.base_title): title for title in titles}
     grouped: dict[tuple[str, str, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
@@ -84,10 +99,18 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
     # so another publisher cannot adopt an outcome while we remove its last use.
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("record-timeline-outcomes", 0))))
     orphan_candidates: set[int] = set()
+    previous: dict[int, set[tuple[int, tuple[Range[int], ...]]]] = defaultdict(set)
     for chunk in batched((*replaced_ids, *(title.id for title in retired)), 1000, strict=False):
         for model in (TimelinePeriod, TimelineCurrent):
-            removed = await session.scalars(delete(model).where(model.title_id.in_(chunk)).returning(model.outcome_id))
-            orphan_candidates.update(removed)
+            removed = await session.execute(
+                delete(model)
+                .where(model.title_id.in_(chunk))
+                .returning(model.title_id, model.outcome_id, model.releases)
+            )
+            for title_id, outcome_id, releases in removed:
+                orphan_candidates.add(outcome_id)
+                if model is TimelineCurrent and run is not None:
+                    previous[title_id].add((outcome_id, tuple(releases)))
 
     payloads = {digest: period.outcome for _, entries in changed for period, digest in entries}
     outcome_ids: dict[bytes, int] = {}
@@ -106,15 +129,20 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
 
     current: list[dict[str, object]] = []
     history: list[dict[str, object]] = []
+    current_by_title: dict[int, set[tuple[int, tuple[Range[int], ...]]]] = defaultdict(set)
     for title, entries in changed:
         for period, digest in entries:
+            ranges = tuple(Range(start, stop) for start, stop in period.releases)
+            outcome_id = outcome_ids[digest]
             values: dict[str, object] = {
                 "title_id": title.id,
-                "outcome_id": outcome_ids[digest],
-                "releases": MultiRange(Range(start, stop) for start, stop in period.releases),
+                "outcome_id": outcome_id,
+                "releases": MultiRange(ranges),
             }
             if period.current:
                 current.append(values)
+                if run is not None:
+                    current_by_title[title.id].add((outcome_id, ranges))
             else:
                 history.append({**values, "held_during": Range(period.held_from, period.held_until)})
     record_rebuild_checkpoint("writing release timeline periods")
@@ -122,6 +150,8 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
         await session.execute(insert(TimelineCurrent), current)
     if history:
         await session.execute(insert(TimelinePeriod), history)
+    if run is not None:
+        await _archive_standings(session, run, previous, current_by_title)
 
     for chunk in batched(orphan_candidates - set(outcome_ids.values()), 1000, strict=False):
         await session.execute(
@@ -129,8 +159,36 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
                 TimelineOutcome.id.in_(chunk),
                 ~exists().where(TimelineCurrent.outcome_id == TimelineOutcome.id),
                 ~exists().where(TimelinePeriod.outcome_id == TimelineOutcome.id),
+                ~exists().where(TimelinePublishedOutcome.outcome_id == TimelineOutcome.id),
             )
         )
+
+
+async def _archive_standings(
+    session: AsyncSession,
+    run: ComputationRun,
+    previous: dict[int, set[tuple[int, tuple[Range[int], ...]]]],
+    current: dict[int, set[tuple[int, tuple[Range[int], ...]]]],
+) -> None:
+    changed = sorted(
+        title_id for title_id in previous.keys() | current.keys() if previous.get(title_id) != current.get(title_id)
+    )
+    for chunk in batched(changed, 1000, strict=False):
+        record_rebuild_checkpoint("archiving release standings")
+        versions = await session.execute(
+            insert(TimelinePublication).returning(TimelinePublication.id, TimelinePublication.title_id),
+            [
+                {"title_id": title_id, "run_id": run.id, "published_at": run.completed_at.to_stdlib()}
+                for title_id in chunk
+            ],
+        )
+        states = [
+            {"publication_id": publication_id, "outcome_id": outcome_id, "releases": MultiRange(ranges)}
+            for publication_id, title_id in versions
+            for outcome_id, ranges in current.get(title_id, ())
+        ]
+        if states:
+            await session.execute(insert(TimelinePublishedOutcome), states)
 
 
 async def release_outcome_at(
@@ -153,12 +211,19 @@ async def release_outcome_at(
 
 
 async def release_standing(
-    session: AsyncSession, *, title_id: int, version_id: int, at: datetime | None = None
+    session: AsyncSession,
+    *,
+    title_id: int,
+    version_id: int,
+    at: datetime | None = None,
+    as_published_at: datetime | None = None,
 ) -> ReleaseStanding | None:
+    if as_published_at is not None:
+        return await _published_standing(session, title_id, version_id, as_published_at)
     row = (await session.execute(_release_rows(version_id, at).where(TimelineTitle.id == title_id))).one_or_none()
     if row is None:
-        return None
-    (standing,) = await _name_standings(session, (_standing(row.TimelineTitle, row.payload, version_id),))
+        return await _retired_standing(session, title_id, version_id) if at is None else None
+    standing = await _describe_standing(session, _standing(row.TimelineTitle, row.payload, version_id))
     if at is not None:
         return standing
     period = TimelinePeriod
@@ -194,6 +259,76 @@ async def release_standing(
     return replace(standing, history=tuple(history))
 
 
+async def _published_standing(
+    session: AsyncSession, title_id: int, version_id: int, at: datetime
+) -> ReleaseStanding | None:
+    publication = (
+        select(TimelinePublication.id)
+        .where(TimelinePublication.title_id == title_id, TimelinePublication.published_at <= at)
+        .order_by(TimelinePublication.published_at.desc(), TimelinePublication.id.desc())
+        .limit(1)
+        .correlate(None)
+        .scalar_subquery()
+    )
+    row = (
+        await session.execute(
+            select(TimelineTitle, TimelineOutcome.payload, TimelinePublication.published_at, TimelinePublication.run_id)
+            .select_from(TimelinePublication)
+            .join(TimelineTitle, TimelineTitle.id == TimelinePublication.title_id)
+            .join(TimelinePublishedOutcome, TimelinePublishedOutcome.publication_id == TimelinePublication.id)
+            .join(TimelineOutcome, TimelineOutcome.id == TimelinePublishedOutcome.outcome_id)
+            .where(
+                TimelinePublication.id == publication,
+                TimelinePublishedOutcome.releases.contains(cast(literal(version_id), Integer)),
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    title, outcome, published_at, run_id = row
+    return await _describe_standing(
+        session,
+        replace(_standing(title, outcome, version_id), published_at=published_at, publication_baseline=run_id is None),
+    )
+
+
+async def _retired_standing(session: AsyncSession, title_id: int, version_id: int) -> ReleaseStanding | None:
+    previous = (
+        select(TimelinePublication.id, TimelinePublication.published_at)
+        .join(TimelinePublishedOutcome, TimelinePublishedOutcome.publication_id == TimelinePublication.id)
+        .where(
+            TimelinePublication.title_id == title_id,
+            TimelinePublishedOutcome.releases.contains(cast(literal(version_id), Integer)),
+        )
+        .order_by(TimelinePublication.id.desc())
+        .limit(1)
+        .subquery()
+    )
+    row = (
+        await session.execute(
+            select(TimelineTitle, TimelinePublication.published_at, previous.c.published_at)
+            .select_from(TimelinePublication)
+            .join(TimelineTitle, TimelineTitle.id == TimelinePublication.title_id)
+            .join(previous, TimelinePublication.id > previous.c.id)
+            .where(TimelinePublication.title_id == title_id)
+            .order_by(TimelinePublication.id)
+            .limit(1)
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    title, retired_at, last_seen_at = row
+    return await _describe_standing(
+        session, replace(_standing(title, {}, version_id), retired_at=retired_at, previous_publication_at=last_seen_at)
+    )
+
+
+async def _describe_standing(session: AsyncSession, standing: ReleaseStanding) -> ReleaseStanding:
+    (standing,) = await _name_standings(session, (standing,))
+    release = await session.get(Version, standing.version_id)
+    return replace(standing, release=RecordRelease(release.id, *release.number)) if release is not None else standing
+
+
 async def list_release_standings(
     session: AsyncSession,
     *,
@@ -202,12 +337,24 @@ async def list_release_standings(
     criterion: RecordCriterion | None,
     selector: PageSelector,
     page_size: int,
+    opening: DoorOpeningFilter = ANY_DOOR_OPENING,
 ) -> Page[ReleaseStanding]:
     query = _release_rows(version_id)
     if kind is not None:
         query = query.where(TimelineTitle.build_kind == kind)
     if criterion is not None:
         query = query.where(TimelineTitle.base_title == criterion)
+    if not opening.is_any:
+        category = TimelineTitle.category_key.expression
+        size = door_opening(category)
+        width, height, depth = (
+            cast(func.nullif(func.split_part(size, "x", axis), ""), Integer()) for axis in (1, 2, 3)
+        )
+        query = query.where(
+            *door_opening_conditions(
+                opening, width, height, func.coalesce(depth, 1), flippable=category_opening_flippable(category)
+            )
+        )
     total = await session.scalar(select(func.count()).select_from(query.subquery())) or 0
     order = KeysetOrder(
         f"release-standings:{version_id}",

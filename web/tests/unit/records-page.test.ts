@@ -278,7 +278,7 @@ describe("records page", () => {
     );
     expect(screen.getByRole("link", { name: "1.21.4" })).toHaveAttribute(
       "href",
-      "/records/java/releases/4",
+      "/records/java/releases/4?kind=extender",
     );
     expect(screen.getByRole("link", { name: m.recordsReleasesBack() })).toHaveAttribute(
       "href",

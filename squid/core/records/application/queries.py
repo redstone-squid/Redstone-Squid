@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from squid.core.actors import ActingContext
+from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.records.application.doors.live import DoorRecordQuery
@@ -63,10 +64,18 @@ class PublicRecordQueryService:
             )
 
     async def get_release_standing(
-        self, title_id: int, version_id: int, *, at: datetime | None = None, context: ActingContext
+        self,
+        title_id: int,
+        version_id: int,
+        *,
+        at: datetime | None = None,
+        as_published_at: datetime | None = None,
+        context: ActingContext,
     ) -> ReleaseStanding | None:
         async with self._uow_factory() as uow:
-            standing = await uow.records.get_release_standing(title_id=title_id, version_id=version_id, at=at)
+            standing = await uow.records.get_release_standing(
+                title_id=title_id, version_id=version_id, at=at, as_published_at=as_published_at
+            )
         if standing is None:
             return None
         (standing,) = await self._mention_standing_holders((standing,), context=context)
@@ -80,11 +89,17 @@ class PublicRecordQueryService:
         criterion: RecordCriterion | None = None,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
+        opening: DoorOpeningFilter = ANY_DOOR_OPENING,
         context: ActingContext,
     ) -> Page[ReleaseStanding]:
         async with self._uow_factory() as uow:
             page = await uow.records.list_release_standings(
-                version_id=version_id, kind=kind, criterion=criterion, selector=selector, page_size=page_size
+                version_id=version_id,
+                kind=kind,
+                criterion=criterion,
+                selector=selector,
+                page_size=page_size,
+                opening=opening,
             )
         return replace(page, items=await self._mention_standing_holders(page.items, context=context))
 
@@ -252,6 +267,7 @@ class PublicRecordQueryService:
                 return None
             history = await uow.records.get_record_history(record_id)
             siblings = await uow.records.list_siblings(record_id)
+            release_coverage = await uow.records.get_release_coverage(record_id)
             ranges = await _registered_ranges(uow) if result.build_kind is BuildKind.DOOR else ()
             regions: tuple[DoorWinningRegion, ...] = ()
             identity = CategoryIdentity.from_key(result.category_key)
@@ -293,6 +309,7 @@ class PublicRecordQueryService:
             detail,
             range_query_id=_covering_range(ranges, result),
             opening_regions=OpeningRegions(regions, region_builds) if region_builds else None,
+            release_coverage=release_coverage,
         )
 
 

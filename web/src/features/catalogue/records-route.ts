@@ -28,10 +28,20 @@ export function recordReleaseChoices(
   url: URL,
   { edition, releases, standing_releases = [] }: RecordEditionReleases,
 ) {
+  const filters = new URLSearchParams(
+    [...url.searchParams].filter(([key]) => ["kind", "criterion", "opening"].includes(key)),
+  );
+  // The release list uses one criterion at a time.
+  const criterion = filters.get("criterion");
+  if (criterion !== null) filters.set("criterion", criterion);
+  const query = filters.size ? `?${filters}` : "";
   const choices = new Map(
     standing_releases.map((release) => [
       release.version_id,
-      { release, href: localizePath(releaseStandingsPath(edition, release.version_id)) },
+      {
+        release,
+        href: localizePath(`${releaseStandingsPath(edition, release.version_id)}${query}`),
+      },
     ]),
   );
   for (const release of releases) {
