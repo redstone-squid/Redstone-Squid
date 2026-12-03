@@ -64,20 +64,21 @@ async def replace_release_timelines(session: AsyncSession, kind: BuildKind, peri
             replaced_ids.append(title.id)
         changed.append((title, entries))
 
-    if not changed and not existing:
+    retired = [title for title in existing.values() if title.fingerprint]
+    if not changed and not retired:
         return
+    for title in retired:
+        # Preserve the title ID if this category gains eligible builds again.
+        title.fingerprint = b""
     await session.flush()
     # Outcomes are shared across kinds. Serialize interning and garbage collection
     # so another publisher cannot adopt an outcome while we remove its last use.
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("record-timeline-outcomes", 0))))
-    retired_ids = [title.id for title in existing.values()]
     orphan_candidates: set[int] = set()
-    for chunk in batched((*replaced_ids, *retired_ids), 1000, strict=False):
+    for chunk in batched((*replaced_ids, *(title.id for title in retired)), 1000, strict=False):
         for model in (TimelinePeriod, TimelineCurrent):
             removed = await session.scalars(delete(model).where(model.title_id.in_(chunk)).returning(model.outcome_id))
             orphan_candidates.update(removed)
-    for chunk in batched(retired_ids, 1000, strict=False):
-        await session.execute(delete(TimelineTitle).where(TimelineTitle.id.in_(chunk)))
 
     payloads = {digest: period.outcome for _, entries in changed for period, digest in entries}
     outcome_ids: dict[bytes, int] = {}

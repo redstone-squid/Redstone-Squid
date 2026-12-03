@@ -13,7 +13,7 @@ from whenever import Instant
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.infrastructure.release_timelines import release_outcome_at, replace_release_timelines
-from squid.core.records.timeline_models import TimelineOutcome, TimelinePeriod
+from squid.core.records.timeline_models import TimelineOutcome, TimelinePeriod, TimelineTitle
 from squid.core.versions.models import Version
 
 
@@ -64,9 +64,16 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
                 await publish([original, replace(successor, held_from=start)])
         assert await lookup(version_id=last, at=start) == original.outcome
 
+        door_title_id = select(TimelineTitle.id).where(TimelineTitle.build_kind == BuildKind.DOOR)
+        original_title_id = await session.scalar(door_title_id)
         await replace_release_timelines(session, BuildKind.UTILITY, [live])
         await publish([])
         assert await lookup(version_id=first) is None
+        assert await session.scalar(door_title_id) == original_title_id
         assert await session.scalar(select(func.count()).select_from(TimelineOutcome)) == 1
+        await publish([live])
+        assert await session.scalar(door_title_id) == original_title_id
+        assert await lookup(version_id=first) == live.outcome
+        await publish([])
         await replace_release_timelines(session, BuildKind.UTILITY, [])
         assert await session.scalar(select(func.count()).select_from(TimelineOutcome)) == 0
