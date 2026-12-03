@@ -30,7 +30,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
 )
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
-from squid.core.versions.domain import Edition
+from squid.core.versions.domain import Edition, ReleaseRange
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,7 +171,10 @@ class PublicBuildSummary:
     tags: tuple[PublicBuildTag, ...]
     preview: PublicBuildPreview | None
     version_spec: str | None
+    """The submitter's own description of the releases, kept for when none could be resolved."""
     versions: tuple[str, ...]
+    version_ranges: tuple[ReleaseRange, ...]
+    """`versions` collapsed into consecutive runs: show these rather than the full list."""
     opening_time: int | None
     closing_time: int | None
     created_at: datetime | None
@@ -191,6 +194,7 @@ class PublicBuildSummary:
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             msg = "persisted build is missing its identifier"
             raise DataIntegrityError(msg)
+        versions = tuple(build.versions if build.effective_version_names is None else build.effective_version_names)
         return cls(
             id=build.id,
             revision=build.revision,
@@ -233,7 +237,8 @@ class PublicBuildSummary:
             ),
             preview=_public_preview(build),
             version_spec=build.version_spec,
-            versions=tuple(build.versions if build.effective_version_names is None else build.effective_version_names),
+            versions=versions,
+            version_ranges=build.release_catalogue.ranges(versions),
             opening_time=build.normal_opening_time if isinstance(build, Entrance) else None,
             closing_time=build.normal_closing_time if isinstance(build, Entrance) else None,
             created_at=build.submission_time.to_stdlib() if build.submission_time is not None else None,

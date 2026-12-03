@@ -18,7 +18,7 @@ from squid.core.builds.application.edit_schema import DoorPatch as DoorPatch
 from squid.core.builds.application.edit_schema import ExtenderPatch as ExtenderPatch
 from squid.core.builds.application.queries import PublicBuildDimensions, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
-from squid.core.builds.domain.compatibility import VersionCompatibility
+from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history import BuildLastEdit, HistoryActor
@@ -232,7 +232,7 @@ class BuildDetail(PublicBuildSummary):
     schematics: BuildSchematicOverview | None = None
     viewer: BuildViewer | None = None
     sponsor: BuildSponsor | None = None
-    compatibility_evidence: tuple[VersionCompatibility, ...] = ()
+    compatibility_evidence: tuple[CompatibilityRun, ...] = ()
 
     @classmethod
     def from_domain(cls, build: Build, /) -> Self:
@@ -241,7 +241,7 @@ class BuildDetail(PublicBuildSummary):
         return cls(
             **{field.name: getattr(summary, field.name) for field in fields(summary)},
             details=_details(build),
-            compatibility_evidence=build.compatibility_evidence,
+            compatibility_evidence=CompatibilityRun.group(build.compatibility_evidence, build.release_catalogue),
             submitted_at=summary.created_at,
             records_held=build.published_records.held,
             records_former=build.published_records.former,

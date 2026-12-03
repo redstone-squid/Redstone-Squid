@@ -94,6 +94,7 @@ from squid.core.tags.models import (
     TagDefinition,
     UnitDefinition,
 )
+from squid.core.versions.domain import ReleaseCatalogue
 from squid.core.versions.models import Version
 
 logger = logging.getLogger(__name__)
@@ -129,6 +130,7 @@ def _public_summary_from_selected_row(
     retained_preview: PublicBuildPreview | None = None,
     credits: Sequence[Credit],
     versions: Sequence[str],
+    catalogue: ReleaseCatalogue,
     links: Sequence[BuildLink],
     tags: Sequence[PublicBuildTag],
     title_tags: Mapping[str, Sequence[str]],
@@ -195,6 +197,7 @@ def _public_summary_from_selected_row(
     else:
         build = BUILD_CLASS_BY_CATEGORY[category](**common)
     build.retained_preview = retained_preview
+    build.release_catalogue = catalogue
     try:
         return replace(PublicBuildSummary.from_build(build), tags=tuple(tags))
     except InvalidBuildError as exc:
@@ -400,12 +403,14 @@ class BuildRepository:
                 title_tags[assignment.build_id][tag_row.restriction_type].append(tag_row.display_name)
 
         previews = await self._loader.retained_previews(session, public_ids)
+        catalogue = await self._loader.release_catalogue(session)
         return {
             row["id"]: _public_summary_from_selected_row(
                 cast(Mapping[str, Any], row),
                 retained_preview=previews.get(row["id"]),
                 credits=credits[row["id"]],
                 versions=versions[row["id"]],
+                catalogue=catalogue,
                 links=links[row["id"]],
                 tags=public_tags[row["id"]],
                 title_tags=title_tags[row["id"]],

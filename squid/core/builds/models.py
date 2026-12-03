@@ -60,6 +60,7 @@ from squid.core.persistence.types import InstantUTC, IntEnumSmallInt, StrEnumTex
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.models import TagAssignment
+from squid.core.versions.domain import ReleaseCatalogue
 
 
 @freeze_fields
@@ -226,6 +227,8 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
 
     effective_version_names: list[str] | None = field(default=None, repr=False, compare=False)
     compatibility_evidence: tuple[VersionCompatibility, ...] = field(default=(), repr=False, compare=False)
+    release_catalogue: ReleaseCatalogue = field(default_factory=ReleaseCatalogue, repr=False, compare=False)
+    """Loaded so the build's releases can be shown as ranges; empty on an unloaded build."""
     compatibility_attestation: CompatibilityChoice | None = field(default=None, repr=False, compare=False)
     patterns: list[str] = field(default_factory=list)
     wiring_placement_restrictions: list[str] = field(default_factory=list)

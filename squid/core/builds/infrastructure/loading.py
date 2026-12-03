@@ -45,6 +45,7 @@ from squid.core.records.models import (
 )
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagSemanticKind
+from squid.core.versions.domain import ReleaseCatalogue
 from squid.core.versions.models import Version
 
 _FRONTIER_POINTS = TypeAdapter(tuple[FrontierPoint, ...])
@@ -60,6 +61,7 @@ class _CrossContextValues:
     submitter_discord_ids: Mapping[int, int]
     versions: Mapping[int, list[str]]
     compatibility: Mapping[int, list[VersionCompatibility]]
+    catalogue: ReleaseCatalogue
     source_messages: Mapping[int, list[MessageRef]]
     source_message_contents: Mapping[int, str | None]
 
@@ -246,6 +248,10 @@ class BuildLoader:
         return [self._populate(sql_build, values) for sql_build in sql_builds]
 
     @staticmethod
+    async def release_catalogue(session: AsyncSession) -> ReleaseCatalogue:
+        return ReleaseCatalogue(version.release for version in await session.scalars(select(Version)))
+
+    @staticmethod
     async def _load_cross_context(session: AsyncSession, sql_builds: Sequence[Build]) -> _CrossContextValues:
         build_ids = [sql_build.id for sql_build in sql_builds]
         account_ids = {
@@ -385,6 +391,7 @@ class BuildLoader:
             submitter_discord_ids,
             versions,
             compatibility,
+            await BuildLoader.release_catalogue(session),
             source_messages,
             source_message_contents,
         )
@@ -417,6 +424,7 @@ class BuildLoader:
         ]
         sql_build.versions = list(values.versions.get(sql_build.id, ()))
         sql_build.compatibility_evidence = tuple(values.compatibility.get(sql_build.id, ()))
+        sql_build.release_catalogue = values.catalogue
         sql_build.effective_version_names = [
             item.version
             for item in sql_build.compatibility_evidence

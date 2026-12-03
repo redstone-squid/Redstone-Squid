@@ -38703,6 +38703,12 @@
             },
             "type": "array"
           },
+          "version_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRange"
+            },
+            "type": "array"
+          },
           "opening_time": {
             "oneOf": [
               {
@@ -38919,7 +38925,7 @@
           },
           "compatibility_evidence": {
             "items": {
-              "$ref": "#/components/schemas/VersionCompatibility"
+              "$ref": "#/components/schemas/CompatibilityRun"
             },
             "type": "array",
             "default": []
@@ -38947,6 +38953,7 @@
           "submitted_at",
           "tags",
           "updated_at",
+          "version_ranges",
           "version_spec",
           "versions"
         ],
@@ -40465,6 +40472,67 @@
           "version"
         ],
         "title": "CompatibilityReportRequest"
+      },
+      "CompatibilityRun": {
+        "properties": {
+          "releases": {
+            "$ref": "#/components/schemas/ReleaseRange"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "basis_version": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reported_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reported_by": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_key": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_only": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin",
+          "releases"
+        ],
+        "title": "CompatibilityRun"
       },
       "ControlKind": {
         "type": "string",
@@ -45682,6 +45750,34 @@
         ],
         "title": "MinecraftLinkRequest"
       },
+      "MinecraftVersion": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "major": {
+            "type": "integer"
+          },
+          "minor": {
+            "type": "integer"
+          },
+          "patch": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edition",
+          "major",
+          "minor",
+          "patch"
+        ],
+        "title": "MinecraftVersion"
+      },
       "NodeScope": {
         "type": "string",
         "enum": [
@@ -48754,6 +48850,12 @@
             },
             "type": "array"
           },
+          "version_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRange"
+            },
+            "type": "array"
+          },
           "opening_time": {
             "oneOf": [
               {
@@ -48827,6 +48929,7 @@
           "status",
           "tags",
           "updated_at",
+          "version_ranges",
           "version_spec",
           "versions"
         ],
@@ -51512,6 +51615,26 @@
           "timed_out"
         ],
         "title": "RegionAnalysisStatus"
+      },
+      "ReleaseRange": {
+        "properties": {
+          "first": {
+            "$ref": "#/components/schemas/MinecraftVersion"
+          },
+          "last": {
+            "$ref": "#/components/schemas/MinecraftVersion"
+          },
+          "through_newest": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last"
+        ],
+        "title": "ReleaseRange"
       },
       "RendererCapabilities": {
         "properties": {
@@ -55969,67 +56092,6 @@
         ],
         "title": "ValueType",
         "description": "The scalar type a suggestion's value carries."
-      },
-      "VersionCompatibility": {
-        "properties": {
-          "version": {
-            "type": "string"
-          },
-          "origin": {
-            "type": "string"
-          },
-          "basis_version": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "reported_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "reported_by": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "server_key": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "server_only": {
-            "type": "boolean",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "origin",
-          "version"
-        ],
-        "title": "VersionCompatibility"
       },
       "VersionCorrectionRequest": {
         "properties": {

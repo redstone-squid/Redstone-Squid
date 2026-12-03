@@ -446,7 +446,8 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
                 _SPONSOR_WEBSITE_MAX_CHARACTERS,
             )
 
-    fields["Versions"] = build.version_spec or "Unknown"
+    ranges = build.release_catalogue.ranges(build.versions)
+    fields["Versions"] = ", ".join(map(str, ranges)) or build.version_spec or "Unknown"
 
     showcase = [
         assignment.rendered

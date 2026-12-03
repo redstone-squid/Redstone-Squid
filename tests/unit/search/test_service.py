@@ -121,6 +121,7 @@ class OnePublicBuild:
                 preview=None,
                 version_spec=None,
                 versions=(),
+                version_ranges=(),
                 opening_time=None,
                 closing_time=None,
                 created_at=None,

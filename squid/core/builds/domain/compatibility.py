@@ -1,11 +1,12 @@
 """The evidence behind a build's compatibility with a Minecraft release."""
 
 import re
+from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 
-from squid.core.versions.domain import Edition
+from squid.core.versions.domain import Edition, ReleaseCatalogue, ReleaseRange
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +18,47 @@ class VersionCompatibility:
     reported_by: str | None = None
     server_key: str | None = None
     server_only: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CompatibilityRun:
+    """Consecutive releases that share the same evidence, such as one basis or one reporter."""
+
+    releases: ReleaseRange
+    origin: str
+    basis_version: str | None = None
+    reported_at: datetime | None = None
+    reported_by: str | None = None
+    server_key: str | None = None
+    server_only: bool = False
+
+    @classmethod
+    def group(
+        cls, evidence: Iterable[VersionCompatibility], catalogue: ReleaseCatalogue
+    ) -> tuple[CompatibilityRun, ...]:
+        """Group evidence that differs only by release, in release order.
+
+        Reports are filed one release at a time, so reports from the same day group
+        together and the run keeps the latest report time.
+        """
+        groups: defaultdict[tuple[VersionCompatibility, date | None], list[VersionCompatibility]] = defaultdict(list)
+        for item in evidence:
+            day = None if item.reported_at is None else item.reported_at.date()
+            groups[replace(item, version="", reported_at=None), day].append(item)
+        runs = [
+            cls(
+                releases,
+                shared.origin,
+                shared.basis_version,
+                max((item.reported_at for item in items if item.reported_at is not None), default=None),
+                shared.reported_by,
+                shared.server_key,
+                shared.server_only,
+            )
+            for (shared, _), items in groups.items()
+            for releases in catalogue.ranges(item.version for item in items)
+        ]
+        return tuple(sorted(runs, key=lambda run: run.releases.first.sort_key))
 
 
 @dataclass(frozen=True, slots=True)
