@@ -200,11 +200,16 @@ def preferred_region(
 ) -> sl.Renderable[RenderTarget, object]:
     values = ("a" * 9, "b" * 6, "c" * 3)
     choices = tuple(
-        sl.alternative(sl.paragraph(value, key="text"), key=str(i), fidelity=sl.equivalent(), preference=preferences[i])
+        sl.presentations.alternative(
+            sl.paragraph(value, key="text"),
+            key=str(i),
+            fidelity=sl.presentations.equivalent(),
+            preference=preferences[i],
+        )
         for i, value in enumerate(values)
     )
     return sl.paginated(
-        sl.alternatives(
+        sl.presentations.alternatives(
             *(reversed(choices) if reverse else choices), content=sl.paragraph(values[0], key="text"), key="choice"
         ),
         key=key,
@@ -261,10 +266,13 @@ def test_explicit_region_priority_can_choose_first_and_third() -> None:
 @pytest.mark.parametrize("strict,preference,expected", [(True, 0, "full"), (False, 0, "short"), (False, 1, "full")])
 def test_authorized_loss_preference_and_detail_ties(strict: bool, preference: int, expected: str) -> None:
     source = sl.stack(sl.paragraph("A", key="a"), sl.paragraph("B", key="b"), key="source")
-    node = sl.alternatives(
-        sl.alternative(source, key="full", fidelity=sl.equivalent(), preference=1),
-        sl.alternative(
-            sl.paragraph("A", key="a"), key="short", fidelity=sl.losses(sl.omit("b")), preference=preference
+    node = sl.presentations.alternatives(
+        sl.presentations.alternative(source, key="full", fidelity=sl.presentations.equivalent(), preference=1),
+        sl.presentations.alternative(
+            sl.paragraph("A", key="a"),
+            key="short",
+            fidelity=sl.presentations.losses(sl.presentations.omit("b")),
+            preference=preference,
         ),
         content=source,
         key="choice",
@@ -280,9 +288,13 @@ def test_authorized_loss_preference_and_detail_ties(strict: bool, preference: in
 
 def test_incomparable_losses_remain_in_the_nondominated_set() -> None:
     source = sl.stack(sl.paragraph("A", key="a"), sl.paragraph("B", key="b"), key="source")
-    node = sl.alternatives(
-        sl.alternative(sl.paragraph("A", key="a"), key="a", fidelity=sl.losses(sl.omit("b"))),
-        sl.alternative(sl.paragraph("B", key="b"), key="b", fidelity=sl.losses(sl.omit("a"))),
+    node = sl.presentations.alternatives(
+        sl.presentations.alternative(
+            sl.paragraph("A", key="a"), key="a", fidelity=sl.presentations.losses(sl.presentations.omit("b"))
+        ),
+        sl.presentations.alternative(
+            sl.paragraph("B", key="b"), key="b", fidelity=sl.presentations.losses(sl.presentations.omit("a"))
+        ),
         content=source,
         key="choice",
     )
@@ -424,10 +436,12 @@ def test_shared_asset_oracle_does_not_prune_a_costlier_standalone_offer() -> Non
         source = sl.download(asset, key="file")
         regions.append(
             sl.paginated(
-                sl.alternatives(
-                    sl.alternative(source, key="a", fidelity=sl.equivalent()),
-                    sl.alternative(
-                        sl.download(shared, key="file", label="extra text"), key="b", fidelity=sl.equivalent()
+                sl.presentations.alternatives(
+                    sl.presentations.alternative(source, key="a", fidelity=sl.presentations.equivalent()),
+                    sl.presentations.alternative(
+                        sl.download(shared, key="file", label="extra text"),
+                        key="b",
+                        fidelity=sl.presentations.equivalent(),
                     ),
                     content=source,
                     key="choice",
@@ -502,17 +516,19 @@ def test_hidden_nested_assets_do_not_create_a_false_union_overflow() -> None:
 @pytest.mark.parametrize("inner_fits,expected", [(True, "a"), (False, "b")])
 def test_conditional_choices_only_charge_active_dissatisfaction(inner_fits: bool, expected: str) -> None:
     source = sl.paragraph("body", key="text")
-    inner = sl.alternatives(
-        sl.alternative(
-            sl.paragraph("x" * (4 if inner_fits else 20), key="text"), key="preferred", fidelity=sl.equivalent()
+    inner = sl.presentations.alternatives(
+        sl.presentations.alternative(
+            sl.paragraph("x" * (4 if inner_fits else 20), key="text"),
+            key="preferred",
+            fidelity=sl.presentations.equivalent(),
         ),
-        sl.alternative(source, key="fallback", fidelity=sl.equivalent(), preference=10),
+        sl.presentations.alternative(source, key="fallback", fidelity=sl.presentations.equivalent(), preference=10),
         content=source,
         key="inner",
     )
-    node = sl.alternatives(
-        sl.alternative(inner, key="a", fidelity=sl.equivalent()),
-        sl.alternative(source, key="b", fidelity=sl.equivalent()),
+    node = sl.presentations.alternatives(
+        sl.presentations.alternative(inner, key="a", fidelity=sl.presentations.equivalent()),
+        sl.presentations.alternative(source, key="b", fidelity=sl.presentations.equivalent()),
         content=source,
         key="outer",
     )
@@ -540,9 +556,11 @@ def test_enclosing_floor_does_not_double_reserve_a_nested_hard_goal() -> None:
 
 def test_fitting_preferred_representation_does_not_evaluate_inferior_choices() -> None:
     source = sl.paragraph("body", key="text")
-    node = sl.alternatives(
+    node = sl.presentations.alternatives(
         *(
-            sl.alternative(source, key=f"choice-{index}", preference=index, fidelity=sl.equivalent())
+            sl.presentations.alternative(
+                source, key=f"choice-{index}", preference=index, fidelity=sl.presentations.equivalent()
+            )
             for index in range(20)
         ),
         content=source,

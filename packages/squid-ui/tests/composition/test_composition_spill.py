@@ -95,7 +95,7 @@ def test_best_effort_preserves_control_bindings(target: Target[Any, Any, Any, An
         pytest.fail("planning invoked a callback")
 
     node = sl.best_effort(
-        sl.group(
+        sl.stack(
             sl.paragraph("Body"),
             sl.actions(sl.action("Keep control", click, key="keep"), key="actions", overflow="menu"),
         )
@@ -108,11 +108,14 @@ def test_best_effort_preserves_control_bindings(target: Target[Any, Any, Any, An
 
 def test_best_effort_can_relax_a_budget_floor_without_claiming_content_loss() -> None:
     target = components_v2_target(DISCORD, limits=V2Limits(total_text=4))
-    plain = sl.budget(sl.paragraph("Fits"), min=8, prefer=8)
+    plain = sl.presentations.character_budget(sl.paragraph("Fits"), min=8, prefer=8)
     options = CompositionOptions(automatic=True)
     with pytest.raises(CompositionInfeasibleError):
         plan(plain, target=target, composition=options)
-    for node in (sl.best_effort(plain), sl.budget(sl.best_effort(sl.paragraph("Fits")), min=8, prefer=8)):
+    for node in (
+        sl.best_effort(plain),
+        sl.presentations.character_budget(sl.best_effort(sl.paragraph("Fits")), min=8, prefer=8),
+    ):
         result = plan(node, target=target, strict=True)
         assert "Fits" in scene.Codec.dumps(result.scene)
         assert not result.report.events
@@ -134,7 +137,11 @@ def test_best_effort_shortens_prose_and_zero_capacity_can_spill_all_fields() -> 
 def test_prose_permissions_cross_checked_presentation_graphs(wrapper: Any) -> None:
     source = sl.paragraph("abcdefghijk", key="body")
     document = wrapper(
-        sl.alternatives(sl.alternative(source, key="same", fidelity=sl.equivalent()), content=source, key="choice")
+        sl.presentations.alternatives(
+            sl.presentations.alternative(source, key="same", fidelity=sl.presentations.equivalent()),
+            content=source,
+            key="choice",
+        )
     )
     result = plan(document, target=SMALL_TARGETS[0])
     assert "abcdefgh…" in scene.Codec.dumps(result.scene)
@@ -146,7 +153,11 @@ def test_spill_permission_crosses_checked_presentation_graphs() -> None:
         sl.field("H", "high", key="high", importance=Importance.HIGH), sl.field("L", "low value too long", key="low")
     )
     document = sl.spill(
-        sl.alternatives(sl.alternative(source, key="same", fidelity=sl.equivalent()), content=source, key="choice")
+        sl.presentations.alternatives(
+            sl.presentations.alternative(source, key="same", fidelity=sl.presentations.equivalent()),
+            content=source,
+            key="choice",
+        )
     )
     result = plan(document, target=SMALL_TARGETS[0], chrome=CHROME)
     assert "high" in scene.Codec.dumps(result.scene)
@@ -154,21 +165,25 @@ def test_spill_permission_crosses_checked_presentation_graphs() -> None:
 
 
 def test_equivalent_alternative_cannot_introduce_permission_to_relax_a_hard_floor() -> None:
-    source = sl.budget(sl.paragraph("Fits", key="body"), min=8, prefer=8)
-    choice = sl.alternative(
-        sl.budget(sl.best_effort(sl.paragraph("Fits", key="body")), min=8, prefer=8),
+    source = sl.presentations.character_budget(sl.paragraph("Fits", key="body"), min=8, prefer=8)
+    choice = sl.presentations.alternative(
+        sl.presentations.character_budget(sl.best_effort(sl.paragraph("Fits", key="body")), min=8, prefer=8),
         key="relaxed",
-        fidelity=sl.equivalent(),
-        correspondence=(sl.corresponds("body", "body"),),
+        fidelity=sl.presentations.equivalent(),
+        correspondence=(sl.presentations.corresponds("body", "body"),),
     )
     with pytest.raises(LayoutInvariantError, match="preserve the Budgeted boundary"):
-        check_alternative(sl.alternatives(choice, content=source, key="choice"), choice)
+        check_alternative(sl.presentations.alternatives(choice, content=source, key="choice"), choice)
 
 
 def test_best_effort_floor_permission_crosses_a_presentation_graph() -> None:
-    source = sl.budget(sl.paragraph("Fits", key="body"), min=8, prefer=8)
+    source = sl.presentations.character_budget(sl.paragraph("Fits", key="body"), min=8, prefer=8)
     document = sl.best_effort(
-        sl.alternatives(sl.alternative(source, key="same", fidelity=sl.equivalent()), content=source, key="choice")
+        sl.presentations.alternatives(
+            sl.presentations.alternative(source, key="same", fidelity=sl.presentations.equivalent()),
+            content=source,
+            key="choice",
+        )
     )
     result = plan(document, target=components_v2_target(DISCORD, limits=V2Limits(total_text=4)), strict=True)
     assert "Fits" in scene.Codec.dumps(result.scene)
@@ -198,10 +213,21 @@ def test_intermediate_shortening_probes_keep_useful_content_with_bounded_work(co
 )
 def test_positive_stretch_is_a_finite_allowance(target: Target[Any, Any, Any, Any]) -> None:
     options = CompositionOptions(automatic=True)
-    inside = plan(sl.budget(sl.paragraph("123456"), min=2, prefer=4, stretch=2), target=target, composition=options)
+    inside = plan(
+        sl.presentations.character_budget(sl.paragraph("123456"), min=2, prefer=4, stretch=2),
+        target=target,
+        composition=options,
+    )
     assert inside.cost.get(Axis.DISPLAY_TEXT) == 6
     with pytest.raises(CompositionInfeasibleError):
-        plan(sl.budget(sl.paragraph("1234567"), min=2, prefer=4, stretch=2), target=target, composition=options)
-    shortened = plan(sl.best_effort(sl.budget(sl.paragraph("1234567"), min=2, prefer=4, stretch=2)), target=target)
+        plan(
+            sl.presentations.character_budget(sl.paragraph("1234567"), min=2, prefer=4, stretch=2),
+            target=target,
+            composition=options,
+        )
+    shortened = plan(
+        sl.best_effort(sl.presentations.character_budget(sl.paragraph("1234567"), min=2, prefer=4, stretch=2)),
+        target=target,
+    )
     assert shortened.cost.get(Axis.DISPLAY_TEXT) == 6
     assert [event.message for event in shortened.report.events] == ["Shortening"]

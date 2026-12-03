@@ -118,20 +118,22 @@ def test_paginated_line_ladder_reports_original_identity() -> None:
 
 def test_equivalent_alternative_cannot_remove_a_native_line_pager() -> None:
     source = native.Lines(("one", "two"), overflow=Paginate(key="lines", per=1), keys=("one", "two"))
-    choice = sl.alternative(
+    choice = sl.presentations.alternative(
         replace(source, overflow=Never()),
         key="changed",
-        fidelity=sl.equivalent(),
-        correspondence=(sl.corresponds("one", "one"), sl.corresponds("two", "two")),
+        fidelity=sl.presentations.equivalent(),
+        correspondence=(sl.presentations.corresponds("one", "one"), sl.presentations.corresponds("two", "two")),
     )
     with pytest.raises(LayoutInvariantError, match="boundary"):
-        check_alternative(sl.alternatives(choice, content=source, key="choice"), choice)
+        check_alternative(sl.presentations.alternatives(choice, content=source, key="choice"), choice)
 
 
 def test_shortened_lines_in_checked_presentations_report_original_sources() -> None:
     source = native.Lines(("abcdefgh", "ijklmnop"), join="/", overflow=Never(), keys=("first", "last"))
-    document = sl.alternatives(
-        sl.alternative(replace(source, overflow=Truncate("tail")), key="shortenable", fidelity=sl.equivalent()),
+    document = sl.presentations.alternatives(
+        sl.presentations.alternative(
+            replace(source, overflow=Truncate("tail")), key="shortenable", fidelity=sl.presentations.equivalent()
+        ),
         content=source,
         key="choice",
     )
@@ -230,10 +232,12 @@ def test_collection_replacement_has_one_source_without_inventing_line_correspond
 
 def test_collection_replacement_source_can_be_referenced_as_one_text_unit() -> None:
     source = native.Lines(("one", "two"), overflow=alts("short"))
-    choice = sl.Alternative[DiscordTarget](
-        sl.present_text(sl.ref("@0"), key="copy"), key="copy", fidelity=sl.equivalent()
+    choice = sl.presentations.Alternative[DiscordTarget](
+        sl.presentations.present_text(sl.presentations.ref("@0"), key="copy"),
+        key="copy",
+        fidelity=sl.presentations.equivalent(),
     )
-    node = sl.alternatives(
+    node = sl.presentations.alternatives(
         choice,
         content=source,
         key="collection",

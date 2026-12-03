@@ -473,10 +473,17 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
                             ),
                         ),
                     )
-                case ActionsRealization():
+                case (ActionsRealization() | RowRealization()) as actions:
                     return (
                         scene.HtmlElement(
-                            scene.HtmlTag.NAV, tuple(node for child in part.children for node in visit(child))
+                            scene.HtmlTag.NAV,
+                            tuple(node for child in part.children for node in visit(child)),
+                            attributes=(
+                                scene.HtmlAttribute(
+                                    scene.HtmlAttributeName.CLASS,
+                                    "squid-action-row" if isinstance(actions, RowRealization) else "squid-actions",
+                                ),
+                            ),
                         ),
                     )
                 case FieldsRealization(notice=notice):
@@ -492,7 +499,7 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
                         (scene.HtmlElement(scene.HtmlTag.FIGCAPTION, visit(part.children[-1])),) if caption else ()
                     )
                     return (scene.HtmlElement(scene.HtmlTag.FIGURE, (*media, *caption_nodes)),)
-                case FlowRealization() | RowRealization():
+                case FlowRealization():
                     return tuple(node for child in part.children for node in visit(child))
                 case PanelRealization() as panel:
                     children = tuple(node for child in part.children for node in visit(child))

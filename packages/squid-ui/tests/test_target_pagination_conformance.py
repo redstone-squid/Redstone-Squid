@@ -41,7 +41,7 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_independent_pages_preserve_content_and_reuse_delivered_allocation(target: Target[Any, Any, Any, Any]) -> None:
-    document = sl.group(
+    document = sl.stack(
         *(
             sl.paginated(*(sl.paragraph(f"{key}{i}", key=str(i)) for i in range(2)), key=key, title=key)
             for key in ("left", "right")
@@ -80,7 +80,7 @@ def test_production_list_uses_shared_search(target: Target[Any, Any, Any, Any]) 
 def test_classic_content_and_embed_pools_are_independent() -> None:
     target = replace(classic_target(DISCORD), limits=ClassicLimits(content=8, embed_text=20))
     result = plan(
-        sl.group(sl.paragraph("outside"), sl.section(sl.paragraph("inside"))),
+        sl.stack(sl.paragraph("outside"), sl.section(sl.paragraph("inside"))),
         target=target,
         composition=CompositionOptions(automatic=True),
     )

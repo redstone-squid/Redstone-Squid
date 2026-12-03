@@ -212,11 +212,11 @@ def test_builtin_rules_do_not_guess_an_opaque_widgets_meaning() -> None:
 
 
 def test_atomic_effects_remain_scoped_and_require_non_strict_admission() -> None:
-    node = Badge("badge", "", effects=(sl.omit("badge"),))
+    node = Badge("badge", "", effects=(sl.presentations.omit("badge"),))
     with pytest.raises(CompositionRejectedError):
         sl.planning.plan(node, target=TARGET, composition=FixedComposition(BadgeRules()), strict=True)
     result = sl.planning.plan(node, target=TARGET, composition=FixedComposition(BadgeRules()), strict=False)
     assert not result.scene.body.children
     assert not result.lossless
-    assert result.effects == (sl.omit(sl.ref("@document", "badge")),)
+    assert result.effects == (sl.presentations.omit(sl.presentations.ref("@document", "badge")),)
     assert any(event.code == "composition.effect" and event.path == "@document/badge" for event in result.report.events)

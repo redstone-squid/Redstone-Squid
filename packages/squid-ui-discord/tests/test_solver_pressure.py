@@ -17,18 +17,18 @@ from tests.support.planning import retained_allocation
 class TestBudgetContract:
     def test_minimum_must_not_exceed_preferred_size(self) -> None:
         with pytest.raises(ValueError, match="min must not exceed prefer"):
-            sl.budget(sl.paragraph("body"), min=101, prefer=100)
+            sl.presentations.character_budget(sl.paragraph("body"), min=101, prefer=100)
 
     @pytest.mark.parametrize("values", [(-1, 1, 0), (0, -1, 0), (0, 1, -1)])
     def test_sizes_must_not_be_negative(self, values: tuple[int, int, int]) -> None:
         minimum, preferred, stretch = values
         with pytest.raises(ValueError, match="must not be negative"):
-            sl.budget(sl.paragraph("body"), min=minimum, prefer=preferred, stretch=stretch)
+            sl.presentations.character_budget(sl.paragraph("body"), min=minimum, prefer=preferred, stretch=stretch)
 
     def test_collectively_unsatisfied_floors_raise(self) -> None:
         document = (
-            sl.budget(sl.paragraph("a" * 100), min=80, prefer=100),
-            sl.budget(sl.paragraph("b" * 100), min=80, prefer=100),
+            sl.presentations.character_budget(sl.paragraph("a" * 100), min=80, prefer=100),
+            sl.presentations.character_budget(sl.paragraph("b" * 100), min=80, prefer=100),
         )
         target = v2(limits=V2Limits(total_text=100))
 
@@ -37,8 +37,8 @@ class TestBudgetContract:
 
     def test_best_effort_permits_its_floor_to_breach(self) -> None:
         document = (
-            sl.budget(sl.best_effort(sl.paragraph("a" * 100)), min=80, prefer=100),
-            sl.best_effort(sl.budget(sl.paragraph("b" * 100), min=80, prefer=100)),
+            sl.presentations.character_budget(sl.best_effort(sl.paragraph("a" * 100)), min=80, prefer=100),
+            sl.best_effort(sl.presentations.character_budget(sl.paragraph("b" * 100), min=80, prefer=100)),
         )
         target = v2(limits=V2Limits(total_text=100))
 
@@ -68,15 +68,15 @@ class TestRegionPagination:
 
     def test_sugar_validates_its_region_contract(self) -> None:
         with pytest.raises(ValueError, match="key must not be empty"):
-            sl.paged(sl.paragraph("body"), key="", chars=100)
+            sl.presentations.paginate_text(sl.paragraph("body"), key="", chars=100)
         with pytest.raises(ValueError, match="chars must be positive"):
-            sl.paged(sl.paragraph("body"), key="body", chars=0)
+            sl.presentations.paginate_text(sl.paragraph("body"), key="body", chars=0)
         with pytest.raises(ValueError, match="widows"):
-            sl.paged(sl.paragraph("body"), key="body", chars=100, widows=0)
+            sl.presentations.paginate_text(sl.paragraph("body"), key="body", chars=100, widows=0)
 
     def test_break_annotations_are_transparent_without_a_paged_region(self) -> None:
         result = sl.planning.plan(
-            sl.group(sl.unbreakable(sl.paragraph("first")), sl.keep_with_next(sl.paragraph("second"))),
+            sl.stack(sl.unbreakable(sl.paragraph("first")), sl.keep_with_next(sl.paragraph("second"))),
             target=DISCORD_V2_DPY27,
         )
 
@@ -90,7 +90,7 @@ class TestRegionPagination:
         ]
 
     def test_a_section_pages_heterogeneous_children(self) -> None:
-        document = sl.paged(
+        document = sl.presentations.paginate_text(
             sl.section(*(sl.paragraph(f"{index}: " + "x" * 30) for index in range(6)), title=sl.heading("Report")),
             key="report",
             chars=80,
@@ -107,7 +107,7 @@ class TestRegionPagination:
         assert first.scene.pagers[0].content_fingerprint == second.scene.pagers[0].content_fingerprint
 
     def test_keep_with_next_moves_a_heading_to_its_content(self) -> None:
-        document = sl.paged(
+        document = sl.presentations.paginate_text(
             sl.section(
                 sl.paragraph("a" * 45),
                 sl.keep_with_next(sl.heading("Next")),
@@ -126,8 +126,8 @@ class TestRegionPagination:
         assert self._texts(second)[:2] == ["## Next", "b" * 35]
 
     def test_unbreakable_rejects_an_oversized_group(self) -> None:
-        document = sl.paged(
-            sl.section(sl.unbreakable(sl.group(sl.paragraph("a" * 30), sl.paragraph("b" * 30)))),
+        document = sl.presentations.paginate_text(
+            sl.section(sl.unbreakable(sl.stack(sl.paragraph("a" * 30), sl.paragraph("b" * 30)))),
             key="atomic",
             chars=50,
         )
@@ -136,7 +136,7 @@ class TestRegionPagination:
             sl.planning.plan(document, target=DISCORD_V2_DPY27)
 
     def test_an_oversized_text_child_splits_losslessly(self) -> None:
-        document = sl.paged(sl.section(sl.paragraph("x" * 120)), key="prose", chars=50)
+        document = sl.presentations.paginate_text(sl.section(sl.paragraph("x" * 120)), key="prose", chars=50)
 
         first = sl.planning.plan(document, target=DISCORD_V2_DPY27)
         assert first.certificate is CertificateScope.FAMILY
@@ -148,7 +148,7 @@ class TestRegionPagination:
         assert content == "x" * 120
 
     def test_widows_keep_three_children_on_the_last_page(self) -> None:
-        document = sl.paged(
+        document = sl.presentations.paginate_text(
             sl.section(*(sl.paragraph(str(index) * 20) for index in range(5))),
             key="widows",
             chars=65,
@@ -160,7 +160,7 @@ class TestRegionPagination:
         assert self._texts(last)[:3] == ["2" * 20, "3" * 20, "4" * 20]
 
     def test_a_large_region_preserves_all_children_with_bounded_search(self) -> None:
-        document = sl.paged(
+        document = sl.presentations.paginate_text(
             sl.section(*(sl.paragraph("x" * 10) for _ in range(100))),
             key="large-region",
             chars=100,

@@ -238,14 +238,14 @@ def _reference(entries: tuple[Fields | Paragraph, ...]) -> sl.LayoutNode[Compone
         else:
             lines.extend(Text(t"{field.label}: {field.value}") for field in entry.fields)
     source = sl.stack(*entries, key="entries")
-    return sl.alternatives(
-        sl.alternative(source, key="fields", fidelity=sl.equivalent()),
-        sl.alternative(
+    return sl.presentations.alternatives(
+        sl.presentations.alternative(source, key="fields", fidelity=sl.presentations.equivalent()),
+        sl.presentations.alternative(
             sl.paragraph(Text.join("\n\n", lines), key="compact"),
             key="compact",
-            fidelity=sl.equivalent(),
+            fidelity=sl.presentations.equivalent(),
             preference=1,
-            correspondence=(sl.corresponds("compact", "entries"),),
+            correspondence=(sl.presentations.corresponds("compact", "entries"),),
         ),
         content=source,
         key="reference",

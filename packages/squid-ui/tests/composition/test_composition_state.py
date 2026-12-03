@@ -69,7 +69,7 @@ def test_navigation_is_certified_and_cursor_only_selection_reuses_allocation(mon
 def test_v2_certifies_independent_regions_by_scanning_each_page() -> None:
     left = OccurrenceId(("root", "body", "left"))
     right = OccurrenceId(("root", "body", "right"))
-    document = sl.group(
+    document = sl.stack(
         sl.heading("Shared header"),
         sl.paginated(*(sl.paragraph(f"Left {i}", key=str(i)) for i in range(6)), key="left", title="Left"),
         sl.paginated(*(sl.paragraph(f"Right {i}", key=str(i)) for i in range(7)), key="right", title="Right"),
@@ -315,12 +315,12 @@ def test_production_list_recovers_a_deleted_anchor_across_targets[
 
 def test_recovery_follows_source_order_when_a_presentation_omits_the_anchor() -> None:
     source = sl.stack(*(sl.paragraph(key, key=key) for key in "abcd"), key="source")
-    alternatives = sl.alternatives(
-        sl.alternative(source, key="full", fidelity=sl.equivalent()),
-        sl.alternative(
+    alternatives = sl.presentations.alternatives(
+        sl.presentations.alternative(source, key="full", fidelity=sl.presentations.equivalent()),
+        sl.presentations.alternative(
             sl.stack(*(sl.paragraph(key, key=key) for key in "adb"), key="compact"),
             key="compact",
-            fidelity=sl.losses(sl.omit("c")),
+            fidelity=sl.presentations.losses(sl.presentations.omit("c")),
         ),
         content=source,
         key="choice",
@@ -346,8 +346,10 @@ def test_controlled_region_inside_alternatives_reuses_allocation_with_current_ow
 
     def document(page: int) -> sl.Renderable:
         source = replace(content(), page=Controlled(page, changed))
-        return sl.alternatives(
-            sl.alternative(source, key="full", fidelity=sl.equivalent()), content=source, key="choice"
+        return sl.presentations.alternatives(
+            sl.presentations.alternative(source, key="full", fidelity=sl.presentations.equivalent()),
+            content=source,
+            key="choice",
         )
 
     session = PresentationState()
@@ -369,8 +371,10 @@ def test_alternate_list_cannot_change_its_page_owner() -> None:
     source = sl.semantic.List(
         tuple(sl.semantic.ListItem(key, key) for key in "ab"), key="items", page_size=1, page=Controlled(1, changed)
     )
-    node = sl.alternatives(
-        sl.alternative(replace(source, page=Uncontrolled(0)), key="wrong-owner", fidelity=sl.equivalent()),
+    node = sl.presentations.alternatives(
+        sl.presentations.alternative(
+            replace(source, page=Uncontrolled(0)), key="wrong-owner", fidelity=sl.presentations.equivalent()
+        ),
         content=source,
         key="choice",
     )

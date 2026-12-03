@@ -99,7 +99,7 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
     instant = datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
     document = sl.Document(
         (
-            sl.group(
+            sl.stack(
                 sl.section(
                     sl.paragraph("Summary"),
                     sl.bullets("One", "Two", key="bullets"),
@@ -289,7 +289,7 @@ def test_html_only_applies_authored_budgets_and_paging() -> None:
     assert unconstrained.scene.pagers == ()
 
     constrained = sl.planning.plan(
-        sl.budget(sl.truncate(sl.paragraph("abcdefghij")), min=2, prefer=4),
+        sl.presentations.character_budget(sl.truncate(sl.paragraph("abcdefghij")), min=2, prefer=4),
         target=squid_ui.ext.html.target(),
     )
     assert any(event.code == "composition.effect" for event in constrained.report.events)
@@ -298,7 +298,7 @@ def test_html_only_applies_authored_budgets_and_paging() -> None:
     ]
     with pytest.raises(CompositionInfeasibleError):
         sl.planning.plan(
-            sl.budget(sl.truncate(sl.paragraph("abcdefghij")), min=2, prefer=4),
+            sl.presentations.character_budget(sl.truncate(sl.paragraph("abcdefghij")), min=2, prefer=4),
             target=squid_ui.ext.html.target(),
             strict=True,
         )
@@ -322,7 +322,9 @@ def test_html_searches_authored_fallbacks_only_under_an_explicit_budget() -> Non
     fallback = sl.fallback(sl.paragraph("preferred is too long"), sl.paragraph("short"))
 
     preferred = sl.planning.plan(fallback, target=squid_ui.ext.html.target())
-    constrained = sl.planning.plan(sl.budget(fallback, min=3, prefer=5), target=squid_ui.ext.html.target())
+    constrained = sl.planning.plan(
+        sl.presentations.character_budget(fallback, min=3, prefer=5), target=squid_ui.ext.html.target()
+    )
 
     assert "preferred is too long" in [
         node.content for node in testing.walk(preferred.scene.body.children) if isinstance(node, html_scene.HtmlText)
@@ -335,7 +337,9 @@ def test_html_searches_authored_fallbacks_only_under_an_explicit_budget() -> Non
         event.code == "composition.effect" and event.message == "Replacement" for event in constrained.report.events
     )
     with pytest.raises(CompositionInfeasibleError):
-        sl.planning.plan(sl.budget(fallback, min=3, prefer=5), target=squid_ui.ext.html.target(), strict=True)
+        sl.planning.plan(
+            sl.presentations.character_budget(fallback, min=3, prefer=5), target=squid_ui.ext.html.target(), strict=True
+        )
 
 
 def test_html_plans_assets_and_rebuilds_ephemeral_bindings_on_cache_hits() -> None:
@@ -365,7 +369,7 @@ def test_stale_remembered_selections_are_dropped_by_html_planning() -> None:
     session = PresentationState()
     session.node_values["entries"] = "gone"
     session.node_values["nav"] = "gone"
-    document = sl.group(
+    document = sl.stack(
         sl.items(sl.item("One", sl.paragraph("first"), key="one"), key="entries"),
         sl.navigation(sl.nav_option("Home", key="home"), sl.nav_option("Away", key="away"), key="nav"),
     )
@@ -412,7 +416,7 @@ def test_html_paging_honors_min_fill() -> None:
 
 def test_html_character_pages_reconstruct_styled_prose_without_counting_chrome() -> None:
     result = sl.planning.plan(
-        sl.paged(sl.paragraph(sl.strong("x" * 90)), key="body", chars=30),
+        sl.presentations.paginate_text(sl.paragraph(sl.strong("x" * 90)), key="body", chars=30),
         target=squid_ui.ext.html.target(),
         strict=True,
     )
@@ -436,7 +440,9 @@ def test_html_character_pages_reconstruct_styled_prose_without_counting_chrome()
 
 
 def test_html_character_pages_keep_unbreakable_groups_intact() -> None:
-    document = sl.paged(sl.unbreakable(sl.group(sl.paragraph("a" * 4), sl.paragraph("b" * 4))), key="body", chars=5)
+    document = sl.presentations.paginate_text(
+        sl.unbreakable(sl.stack(sl.paragraph("a" * 4), sl.paragraph("b" * 4))), key="body", chars=5
+    )
     with pytest.raises(UnsolvableLayoutError):
         sl.planning.plan(document, target=squid_ui.ext.html.target())
 
@@ -466,7 +472,7 @@ def test_html_routed_paging_rebuilds_route_ids_with_a_shared_cache() -> None:
     cache = PartitionHintCache()
     for prefix in ("old", "new"):
         result = sl.planning.plan(
-            sl.paged(
+            sl.presentations.paginate_text(
                 sl.stack(sl.paragraph("aaaa"), sl.paragraph("bbbb")),
                 key="region",
                 chars=4,
@@ -485,7 +491,7 @@ def test_html_routed_paging_rebuilds_route_ids_with_a_shared_cache() -> None:
 @pytest.mark.parametrize("base", list(sl.Tone))
 def test_custom_roles_preserve_builtin_target_behavior(base: sl.Tone) -> None:
     def document(tone: sl.Tone | sl.Role) -> sl.LayoutNode:
-        return sl.group(
+        return sl.stack(
             sl.aside("Aside", tone=tone),
             sl.status("Status", tone=tone),
             sl.actions(sl.action("Go", _pressed, key="go", tone=tone), key="actions", overflow="menu"),

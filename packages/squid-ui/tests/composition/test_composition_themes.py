@@ -46,8 +46,12 @@ def test_palette_scopes_survive_alternatives_without_leaking(
     target: Target[Any, Any, Any, Any], automatic: bool
 ) -> None:
     source = sl.section(sl.paragraph("alternative", key="text"), key="box")
-    alternate = sl.alternatives(sl.alternative(source, key="same", fidelity=sl.equivalent()), content=source, key="alt")
-    node = sl.group(
+    alternate = sl.presentations.alternatives(
+        sl.presentations.alternative(source, key="same", fidelity=sl.presentations.equivalent()),
+        content=source,
+        key="alt",
+    )
+    node = sl.stack(
         sl.themed(
             Palette(brand=0x112233),
             sl.section(sl.paragraph("outer")),

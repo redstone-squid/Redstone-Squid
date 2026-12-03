@@ -78,9 +78,9 @@ def test_checked_alternatives_cannot_weaken_native_policies(
     source: native.Break[ComponentsV2Target] | native.Budget[ComponentsV2Target],
     changed: native.Break[ComponentsV2Target] | native.Budget[ComponentsV2Target],
 ) -> None:
-    choice = sl.alternative(changed, key="weakened", fidelity=sl.equivalent())
+    choice = sl.presentations.alternative(changed, key="weakened", fidelity=sl.presentations.equivalent())
     with pytest.raises(LayoutInvariantError, match=r"preserve the .* boundary"):
-        check_alternative(sl.alternatives(choice, content=source, key="choice"), choice)
+        check_alternative(sl.presentations.alternatives(choice, content=source, key="choice"), choice)
 
 
 async def turn(event: sl.PageEvent) -> None:

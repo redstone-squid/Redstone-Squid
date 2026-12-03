@@ -80,12 +80,14 @@ class TestAdaptationMethods:
 
         assert body.truncate(keep="tail") == sl.truncate(body, keep="tail")
         assert body.optional() == sl.optional(body)
-        assert body.paged(key="p", chars=100) == sl.paged(body, key="p", chars=100)
+        assert body.paged(key="p", chars=100) == sl.presentations.paginate_text(body, key="p", chars=100)
 
     def test_chained_methods_apply_in_reading_order(self) -> None:
         body = sl.paragraph("body")
 
-        assert body.truncate().budget(min=10, prefer=20) == sl.budget(sl.truncate(body), min=10, prefer=20)
+        assert body.truncate().budget(min=10, prefer=20) == sl.presentations.character_budget(
+            sl.truncate(body), min=10, prefer=20
+        )
 
 
 class TestRefusals:
@@ -133,7 +135,6 @@ class TestParity:
     """Every factory is sugar: its output is the dataclass an author would have written."""
 
     def test_containers(self) -> None:
-        assert sl.group("a") == sl.semantic.Group((sl.semantic.Paragraph(sl.plain("a")),))
         assert sl.stack("a") == sl.semantic.Stack((sl.semantic.Paragraph(sl.plain("a")),))
         assert sl.cluster("a") == sl.semantic.Cluster((sl.semantic.Paragraph(sl.plain("a")),))
         assert sl.section("a") == sl.semantic.Section(None, (sl.semantic.Paragraph(sl.plain("a")),))

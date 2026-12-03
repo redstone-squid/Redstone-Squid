@@ -91,7 +91,7 @@ def render_build_review(
         post = sd.v2.panel(*children, *state, accent=card.accent)
     else:
         # Other node types have no container children to extend.
-        post = sl.group(card, *state)
+        post = sl.stack(card, *state)
     return render_payload([post])
 
 

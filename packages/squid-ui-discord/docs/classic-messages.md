@@ -114,7 +114,7 @@ class Door(sl.Component):
             sl.heading("Piston door"),
             sl.paragraph("A 2x2 flush door."),
             sl.fields(sl.field("Width", "2", key="width")),
-            sl.action_controls(sl.action("Approve", approve, key="approve"), key="controls"),
+            sl.action_row(sl.action("Approve", approve, key="approve"), key="controls"),
         ]
 
 

@@ -161,8 +161,8 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         return best_effort(self)
 
     def budget(self, *, min: int, prefer: int, stretch: int = 0) -> Budgeted[RenderTargetT, ContextT]:
-        """Same as ``budget(self, min=min, prefer=prefer, stretch=stretch)``."""
-        return budget(self, min=min, prefer=prefer, stretch=stretch)
+        """Same as ``character_budget(self, min=min, prefer=prefer, stretch=stretch)``."""
+        return character_budget(self, min=min, prefer=prefer, stretch=stretch)
 
     def unbreakable(self) -> Unbreakable[RenderTargetT, ContextT]:
         """Same as ``unbreakable(self)``."""
@@ -184,8 +184,8 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         page: PageOwnership = FIRST_PAGE,
         footer: Callable[[LayoutContext], TextLike] | None = None,
     ) -> Budgeted[RenderTargetT, ContextT]:
-        """Same as ``paged(self, ...)`` with the same keyword arguments."""
-        return paged(
+        """Same as ``paginate_text(self, ...)`` with the same keyword arguments."""
+        return paginate_text(
             self,
             key=key,
             chars=chars,
@@ -1178,7 +1178,7 @@ def best_effort[RenderTargetT = RenderTarget, ContextT = object](
     return BestEffort(node)
 
 
-def budget[RenderTargetT = RenderTarget, ContextT = object](
+def character_budget[RenderTargetT = RenderTarget, ContextT = object](
     node: LayoutNode[RenderTargetT, ContextT], *, min: int, prefer: int, stretch: int = 0
 ) -> Budgeted[RenderTargetT, ContextT]:
     """Give ``node`` a hard floor, preferred size, and lossless stretch band."""
@@ -1199,7 +1199,7 @@ def keep_with_next[RenderTargetT = RenderTarget, ContextT = object](
     return KeepWithNext(node)
 
 
-def paged[RenderTargetT = RenderTarget, ContextT = object](
+def paginate_text[RenderTargetT = RenderTarget, ContextT = object](
     node: LayoutNode[RenderTargetT, ContextT],
     *,
     key: str,
@@ -1314,11 +1314,11 @@ __all__ = [
     "Uncontrolled",
     "ZonedTimestamp",
     "best_effort",
-    "budget",
+    "character_budget",
     "fallback",
     "keep_with_next",
     "optional",
-    "paged",
+    "paginate_text",
     "spill",
     "truncate",
     "unbreakable",

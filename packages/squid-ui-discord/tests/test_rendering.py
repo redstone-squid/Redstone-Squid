@@ -1026,7 +1026,7 @@ class TestRenderItem:
         assert len(host.children) == 1
         assert host.children[0]._view is host
 
-    @pytest.mark.parametrize("node", [sl.group(), sl.group(sl.heading("First"), sl.heading("Second"))])
+    @pytest.mark.parametrize("node", [sl.stack(), sl.stack(sl.heading("First"), sl.heading("Second"))])
     def test_a_node_that_does_not_draw_exactly_one_item_is_refused(self, node: LayoutNode[ComponentsV2Target]) -> None:
         with pytest.raises(sd.MessageModeError, match="exactly one Discord item"):
             sd.render_item(node)

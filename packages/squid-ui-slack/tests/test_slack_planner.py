@@ -307,7 +307,7 @@ def test_slack_keeps_literal_markdown_punctuation_literal() -> None:
 @pytest.mark.parametrize("base", list(sl.Tone))
 def test_custom_roles_preserve_builtin_target_behavior(base: sl.Tone) -> None:
     def document(tone: sl.Tone | sl.Role) -> sl.LayoutNode:
-        return sl.group(
+        return sl.stack(
             sl.aside("Aside", tone=tone),
             sl.status("Status", tone=tone),
             sl.actions(sl.action("Go", _pressed, key="go", tone=tone), key="actions", overflow="menu"),

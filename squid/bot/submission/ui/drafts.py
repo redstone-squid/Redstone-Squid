@@ -682,7 +682,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 )
             )
         children: list[Any] = [
-            sl.paginated(*sections, sl.unbreakable(sl.group(*files)), key="draft-sections", title=""),
+            sl.paginated(*sections, sl.unbreakable(sl.stack(*files)), key="draft-sections", title=""),
             sd.v2.separator(),
         ]
         preview = ws.render_card is not None and sl.action(

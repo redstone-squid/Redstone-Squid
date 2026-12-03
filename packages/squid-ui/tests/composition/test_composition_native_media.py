@@ -90,9 +90,11 @@ def test_exact_gallery_cannot_be_split_or_empty_to_evade_native_limits(count: in
 
 def test_checked_alternative_cannot_replace_an_exact_gallery_with_a_collection() -> None:
     source = native.Gallery(("https://example.com/1.png", "https://example.com/2.png"))
-    choice = sl.alternative(native.MediaCollection(source.items), key="split", fidelity=sl.equivalent())
+    choice = sl.presentations.alternative(
+        native.MediaCollection(source.items), key="split", fidelity=sl.presentations.equivalent()
+    )
     with pytest.raises(LayoutInvariantError, match="preserve the Gallery boundary"):
-        check_alternative(sl.alternatives(choice, content=source, key="choice"), choice)
+        check_alternative(sl.presentations.alternatives(choice, content=source, key="choice"), choice)
 
 
 @pytest.mark.parametrize("mismatch", ["missing", "name", "media_type", "gallery_url", "gallery_name"])

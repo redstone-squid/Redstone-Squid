@@ -76,7 +76,7 @@ def test_missing_required_region_and_feedback_cycles_have_distinct_failures() ->
         plan(missing, target=html.target())
 
     def oscillate(ctx: sl.LayoutContext) -> sl.LayoutNode:
-        return sl.heading("present") if ctx.placed.query(select(Heading)).count() == 0 else sl.group()
+        return sl.heading("present") if ctx.placed.query(select(Heading)).count() == 0 else sl.stack()
 
     with pytest.raises(ContextResolutionError, match="oscillates"):
         plan(sl.context(oscillate, key="switch"), target=html.target())
@@ -157,7 +157,7 @@ async def test_declared_slots_prepare_and_remain_logically_mounted_when_omitted(
 
 def test_nonconverging_branch_uses_a_declared_fallback() -> None:
     def oscillate(ctx: sl.LayoutContext) -> sl.LayoutNode:
-        return sl.heading("present") if ctx.placed.query(select(Heading)).count() == 0 else sl.group()
+        return sl.heading("present") if ctx.placed.query(select(Heading)).count() == 0 else sl.stack()
 
     result = plan(sl.fallback(sl.context(oscillate, key="switch"), sl.paragraph("safe")), target=html.target())
     assert "safe" in sl.scene.Codec.dumps(result.scene)
@@ -218,7 +218,7 @@ def test_context_references_are_scoped_to_the_producing_component_placement() ->
 
 def test_an_unfittable_unselected_fragment_does_not_block_the_current_view() -> None:
     document = sl.stack(
-        sl.paged(
+        sl.presentations.paginate_text(
             sl.stack(
                 sl.unbreakable(sl.paragraph("a" * 40)),
                 sl.unbreakable(sl.paragraph("b" * 80)),
@@ -271,8 +271,10 @@ def test_contextual_content_in_an_equivalent_representation_is_evaluated() -> No
     def content(_ctx: sl.LayoutContext) -> sl.LayoutNode:
         return sl.paragraph("generated")
 
-    document = sl.alternatives(
-        sl.alternative(sl.context(content, key="body"), key="plain", fidelity=sl.equivalent()),
+    document = sl.presentations.alternatives(
+        sl.presentations.alternative(
+            sl.context(content, key="body"), key="plain", fidelity=sl.presentations.equivalent()
+        ),
         content=sl.context(content, key="body"),
         key="representations",
     )
@@ -288,7 +290,7 @@ def test_generated_footer_changes_real_page_allocation_before_certification() ->
         observed.append(count)
         return sl.paragraph("f" * (10 * count))
 
-    document = sl.budget(
+    document = sl.presentations.character_budget(
         sl.paginated(
             sl.bullets(*(sl.bullet("x" * 30, key=f"item-{i}") for i in range(4)), key="items", page_size=2),
             key="body",

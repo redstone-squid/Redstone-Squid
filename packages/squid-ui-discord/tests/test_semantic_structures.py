@@ -415,7 +415,7 @@ def test_custom_roles_preserve_builtin_target_behavior(target: Target, base: sl.
         pass
 
     def document(tone: sl.Tone | sl.Role) -> sl.LayoutNode:
-        return sl.group(
+        return sl.stack(
             sl.section("accent", accent=tone),
             sl.status("status", tone=tone),
             sl.actions(

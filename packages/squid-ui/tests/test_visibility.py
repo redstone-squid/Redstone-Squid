@@ -46,7 +46,7 @@ class Screen(sl.Component):
     def render(self) -> sl.LayoutNode:
         if not self.included:
             return sl.paragraph("closed")
-        return sl.paged(
+        return sl.presentations.paginate_text(
             sl.stack(
                 sl.unbreakable(self.editor.keyed("left")),
                 sl.unbreakable(self.editor.keyed("right")),

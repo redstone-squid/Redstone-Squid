@@ -127,14 +127,14 @@ def test_section_slots_cannot_contain_their_own_pager_chrome() -> None:
 
 def test_checked_alternative_must_preserve_exact_section_boundary() -> None:
     source = native.Section((native.Text("Body", overflow=Never()),), native.Button("Open", untouched, "open"))
-    choice = sl.alternative(
-        sl.group(*source.texts, source.accessory),
+    choice = sl.presentations.alternative(
+        sl.stack(*source.texts, source.accessory),
         key="split",
-        fidelity=sl.equivalent(),
-        correspondence=(sl.corresponds("open", "@accessory"),),
+        fidelity=sl.presentations.equivalent(),
+        correspondence=(sl.presentations.corresponds("open", "@accessory"),),
     )
     with pytest.raises(LayoutInvariantError, match="preserve the Section boundary"):
-        check_alternative(sl.alternatives(choice, content=source, key="choice"), choice)
+        check_alternative(sl.presentations.alternatives(choice, content=source, key="choice"), choice)
 
 
 def test_accessory_changes_invalidate_retained_allocation() -> None:

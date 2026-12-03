@@ -51,7 +51,7 @@ def test_optional_content_is_retained_when_it_fits(target: Target[Any, Any, Any,
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.group(
+    node = sl.stack(
         sl.paragraph("Required", key="required"),
         sl.optional(
             sl.stack(
@@ -76,7 +76,7 @@ def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[A
 
 @pytest.mark.parametrize("target", SMALL_TARGETS, ids=lambda target: target.id)
 def test_pressure_omits_only_optional_content(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.group(sl.paragraph("Keep", key="required"), sl.optional(sl.paragraph("Drop", key="extra")))
+    node = sl.stack(sl.paragraph("Keep", key="required"), sl.optional(sl.paragraph("Drop", key="extra")))
     result = plan(node, target=target)
     assert "Keep" in scene.Codec.dumps(result.scene)
     assert "Drop" not in scene.Codec.dumps(result.scene)
@@ -92,7 +92,7 @@ def test_importance_preserves_the_more_important_sibling(target: Target[Any, Any
         sl.optional(sl.paragraph("High", key="high"), importance=Importance.HIGH),
         sl.optional(sl.paragraph("Low", key="low"), importance=Importance.LOW),
     ]
-    result = plan(sl.group(*(reversed(siblings) if reverse else siblings)), target=target)
+    result = plan(sl.stack(*(reversed(siblings) if reverse else siblings)), target=target)
     assert "High" in scene.Codec.dumps(result.scene)
     assert "Low" not in scene.Codec.dumps(result.scene)
 

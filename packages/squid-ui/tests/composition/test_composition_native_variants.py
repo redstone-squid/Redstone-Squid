@@ -34,11 +34,11 @@ def test_native_variants_filter_target_requirements_and_preserve_explicit_source
             native.Variant(
                 (native.Panel((native.Text("Shared", overflow=Never()),)),),
                 requires=frozenset({"test.v2"}),
-                correspondence=(sl.corresponds("@content", "source"),),
+                correspondence=(sl.presentations.corresponds("@content", "source"),),
             ),
             native.Variant(
                 (native.Text("Shared", overflow=Never()),),
-                correspondence=(sl.corresponds("@content", "source"),),
+                correspondence=(sl.presentations.corresponds("@content", "source"),),
             ),
         ),
         content=sl.paragraph("Shared", key="source"),
@@ -57,7 +57,7 @@ def test_native_variants_preserve_order_and_report_declared_replacement() -> Non
             native.Variant(
                 (native.Text("short", overflow=Never()),),
                 fidelity=native.Fidelity.LOSSY,
-                contract=sl.losses(Replacement(sl.ref("@content"))),
+                contract=sl.presentations.losses(Replacement(sl.presentations.ref("@content"))),
             ),
         ),
     )
@@ -75,7 +75,8 @@ def test_native_variant_cannot_remove_a_pagination_owner() -> None:
     node = native.Variants(
         (
             native.Variant(
-                (native.Text("one\ntwo", overflow=Never()),), correspondence=(sl.corresponds("@content", "pages"),)
+                (native.Text("one\ntwo", overflow=Never()),),
+                correspondence=(sl.presentations.corresponds("@content", "pages"),),
             ),
         ),
         content=source,
@@ -106,7 +107,7 @@ def test_component_pressure_steps_only_the_needed_ladders_before_shortening_text
     ladders = tuple(
         native.Variants(
             tuple(
-                native.Variant((node,), correspondence=(sl.corresponds("@content", "source"),))
+                native.Variant((node,), correspondence=(sl.presentations.corresponds("@content", "source"),))
                 for node in (
                     native.Panel((native.Text(f"panel {index}"), native.Text("detail"), native.Text("more detail"))),
                     native.Text(f"line {index}"),

@@ -11,7 +11,6 @@ from squid_ui.authoring.semantic import (
     Cluster,
     Contextual,
     Details,
-    Group,
     Heading,
     LayoutNode,
     OpenEvent,
@@ -34,26 +33,18 @@ if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
 
 
-def group[RenderTargetT = RenderTarget, ContextT = object](
-    *children: ChildLike[RenderTargetT, ContextT],
-    key: str | None = None,
-) -> Group[RenderTargetT, ContextT]:
-    """Related content with no layout opinion; lowers to its children in place."""
-    return Group(_children(children, "sl.group()"), key=key)
-
-
 def stack[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
     key: str | None = None,
 ) -> Stack[RenderTargetT, ContextT]:
-    """Content read top to bottom."""
+    """Put children in reading order, such as a warning above a row of actions."""
     return Stack(_children(children, "sl.stack()"), key=key)
 
 
 def cluster[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
 ) -> Cluster[RenderTargetT, ContextT]:
-    """Content read as a set rather than a sequence."""
+    """Show related peers, such as tags, that can sit side by side or wrap."""
     return Cluster(_children(children, "sl.cluster()"))
 
 
@@ -89,14 +80,14 @@ def article[RenderTargetT = RenderTarget, ContextT = object](
     accent: Accent = INHERIT,
     thumbnail: str | None = None,
 ) -> Article[RenderTargetT, ContextT]:
-    """A self-contained block that stands on its own."""
+    """Present standalone content, such as a release announcement with its own heading."""
     return Article(heading, _children(children, "sl.article()"), accent, thumbnail)
 
 
 def aside[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT], tone: Tone | Role = Tone.NEUTRAL
 ) -> Aside[RenderTargetT, ContextT]:
-    """Tangential or advisory content, coloured by tone."""
+    """Set supporting text apart, such as a tip beside the main instructions."""
     return Aside(_children(children, "sl.aside()"), tone)
 
 
@@ -107,7 +98,7 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
     open: bool = False,
     on_change: Callable[[OpenEvent[bool, ContextT]], Awaitable[None]] | None = None,
 ) -> Details[RenderTargetT, ContextT]:
-    """Content the reader expands; ``key`` carries its disclosure state.
+    """Give readers an expandable label such as “Show wiring notes”.
 
     Without ``on_change``, the runtime remembers whether the reader opened it.
     """
@@ -124,7 +115,10 @@ def paginated[RenderTargetT = RenderTarget, ContextT = object](
     on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
     page_size: int | None = None,
 ) -> Paginated[RenderTargetT, ContextT]:
-    """Allocate space jointly; page_size caps content units, including unbreakable rows.
+    """Show one page of content below a fixed header and above a fixed footer.
+
+    Use this for a results list whose filters and actions stay in place as the
+    reader presses Next. The target fits what it can, up to ``page_size`` units.
 
     ``page`` is where it opens; with ``on_change`` the application keeps the page.
     """

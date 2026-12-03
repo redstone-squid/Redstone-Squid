@@ -20,12 +20,12 @@ class Counter(sl.Component):
 
     def render(self) -> sl.LayoutNode:
         return sl.section(
-            sl.heading("Counter"),
             sl.paragraph(str(self.count)),
-            sl.action_controls(
+            sl.action_row(
                 sl.action("Add", self.add, key="add"),
                 key="counter-actions",
             ),
+            title="Counter",
         )
 
     async def add(self, event: sl.PressEvent) -> None:
@@ -49,8 +49,8 @@ Install `squid-ui-html` to plan a portable document as native HTML:
 import squid_ui.ext.html
 
 document = sl.section(
-    sl.heading("Build details"),
     sl.paragraph("**Compact**, semantic, and accessible."),
+    title="Build details",
 )
 planned = sl.planning.plan(document, target=squid_ui.ext.html.target())
 fragment = squid_ui.ext.html.Renderer().draw(planned.scene, plan=planned)
@@ -89,15 +89,15 @@ Import `squid_ui as sl` and use the factories directly in `render()`.
 | What you want to describe | Factories |
 | --- | --- |
 | A heading, a paragraph, or a note | `heading`, `paragraph`, `note` |
-| Related children that should flow into the surrounding layout | `group` |
 | Children read from top to bottom | `stack` |
-| An untitled region or a region introduced by a heading | `block` or `section`, respectively |
+| Related content with an optional title | `section` |
 | Repeated or structured content | `items`, `fields`, `table`, `media` |
-| Actions laid out together | `action_controls` with `action`, `link`, or other controls |
+| Actions side by side | `action_row` with `action`, `link`, or other controls |
 | Selection from authored options or frontend-resolved entities | `choices` with `choice`, or `entity_picker` with optional `entity_choice` fallback options |
 
-On Discord, `action_controls` can fold eligible actions into a menu. A nested
-`control_group` keeps its actions together and starts a separate row when shown as buttons.
+Use `actions(..., overflow="wrap")` for several rows or `overflow="menu"` to
+allow eligible commands to fold into a menu. Use `paginated()` for a region
+with its own Previous and Next controls.
 
 ## Component lifetime
 
@@ -203,7 +203,7 @@ from squid_ui.selectors import parse
 
 save = parse('Editor[key="editor"] Action[key="save"]', types={"Editor": Editor})
 query(tree, save).one()
-query(tree, "ActionControls:has(> Action[available=false])").all()
+query(tree, "Actions:has(> Action[available=false])").all()
 query(tree, 'Editor[key="editor"]', types={"Editor": Editor}).one()
 ```
 

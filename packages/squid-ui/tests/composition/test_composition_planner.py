@@ -32,9 +32,11 @@ SLACK = squid_ui.ext.slack.message_target(adapter=AdapterProfile(SlackAdapter, "
 @pytest.mark.parametrize("target", ["v2", "slack", "html"])
 def test_public_opt_in_builds_a_selected_alternative(target: Literal["v2", "slack", "html"]) -> None:
     source = sl.paragraph("Description", key="body")
-    content = sl.alternatives(
-        sl.alternative(source, key="original", fidelity=sl.equivalent()),
-        sl.alternative(sl.paragraph("Reworded", key="body"), key="compact", fidelity=sl.equivalent()),
+    content = sl.presentations.alternatives(
+        sl.presentations.alternative(source, key="original", fidelity=sl.presentations.equivalent()),
+        sl.presentations.alternative(
+            sl.paragraph("Reworded", key="body"), key="compact", fidelity=sl.presentations.equivalent()
+        ),
         content=source,
         key="help",
     )
@@ -147,9 +149,11 @@ def test_automatic_memo_replays_only_the_same_composition_options() -> None:
 
 def test_explicit_automatic_prepares_supported_alternatives() -> None:
     source = sl.paragraph("Portable", key="body")
-    document = sl.alternatives(
-        sl.alternative(primitive.RawItem(lambda: object()), key="native", fidelity=sl.equivalent()),
-        sl.alternative(source, key="portable", fidelity=sl.equivalent()),
+    document = sl.presentations.alternatives(
+        sl.presentations.alternative(
+            primitive.RawItem(lambda: object()), key="native", fidelity=sl.presentations.equivalent()
+        ),
+        sl.presentations.alternative(source, key="portable", fidelity=sl.presentations.equivalent()),
         content=source,
         key="help",
     )

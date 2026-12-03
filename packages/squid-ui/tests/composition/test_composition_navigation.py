@@ -92,7 +92,7 @@ def test_navigation_selection_changes_invalidate_retained_allocations(target: Ta
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_destination_pages_are_independent_of_content_pages(target: Target[Any, Any, Any, Any]) -> None:
     session = PresentationState()
-    node = sl.group(
+    node = sl.stack(
         sl.paginated(sl.paragraph("first body", key="a"), sl.paragraph("second body", key="b"), key="r", title="R"),
         sl.navigation(
             *(sl.nav_option(f"Destination {index}", key=str(index)) for index in range(4)),
@@ -136,6 +136,10 @@ def test_alternatives_cannot_change_destination_ownership_without_permission() -
 
     source = sl.navigation(sl.nav_option("First", key="a"), key="destinations", current="a", on_change=first)
     changed = replace(source, current=Controlled("a", second))
-    node = sl.alternatives(sl.alternative(changed, key="changed", fidelity=sl.equivalent()), content=source, key="alt")
+    node = sl.presentations.alternatives(
+        sl.presentations.alternative(changed, key="changed", fidelity=sl.presentations.equivalent()),
+        content=source,
+        key="alt",
+    )
     with pytest.raises(LayoutInvariantError, match="interaction change"):
         plan(node, target=TARGETS[0], composition=CompositionOptions(automatic=True))

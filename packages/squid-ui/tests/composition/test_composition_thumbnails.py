@@ -45,17 +45,13 @@ IMAGE = "https://example.invalid/lead.png"
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 @pytest.mark.parametrize("article", [False, True])
 def test_thumbnail_repeats_with_its_heading_on_every_page(target: Target[Any, Any, Any, Any], article: bool) -> None:
-    shell = sl.article if article else sl.section
-    node = sl.paginated(
-        shell(
-            sl.heading("Details"),
-            sl.paragraph("first body", key="a"),
-            sl.paragraph("second body", key="b"),
-            thumbnail=IMAGE,
-        ),
-        key="r",
-        title="R",
+    paragraphs = (sl.paragraph("first body", key="a"), sl.paragraph("second body", key="b"))
+    chapter = (
+        sl.article(sl.heading("Details"), *paragraphs, thumbnail=IMAGE)
+        if article
+        else sl.section(*paragraphs, title="Details", thumbnail=IMAGE)
     )
+    node = sl.paginated(chapter, key="r", title="R")
     region = OccurrenceId(("root", "r"))
     result = plan(node, target=target, composition=CompositionOptions(automatic=True, partitions={region: (1, 2)}))
     assert result.certificate is CertificateScope.FAMILY

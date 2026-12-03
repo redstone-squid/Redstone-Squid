@@ -206,7 +206,7 @@ def test_separately_authored_markdown_fragments_stay_separate_in_html() -> None:
 
 
 def test_semantic_accents_use_scoped_palette_colours() -> None:
-    document = sl.group(
+    document = sl.stack(
         sl.section("outer", accent=sl.Tone.SUCCESS),
         sl.themed(sl.Palette(success=0x112233), sl.section(title=sl.heading("inner"), accent=sl.Tone.SUCCESS)),
         sl.article(sl.heading("brand"), accent=sl.AccentRole.BRAND),

@@ -191,7 +191,7 @@ def test_checked_alternatives_cannot_replace_native_callbacks_or_split_exact_row
     with pytest.raises(LayoutInvariantError, match="undeclared interaction change"):
         check_alternative(alternatives(choice, content=button, key="group"), choice)
     source = native.Row((button, native.Button("Second", untouched, "second")))
-    choice = alternative(sl.group(*source.items), key="split", fidelity=equivalent())
+    choice = alternative(sl.stack(*source.items), key="split", fidelity=equivalent())
     with pytest.raises(LayoutInvariantError, match="preserve the Row boundary"):
         check_alternative(alternatives(choice, content=source, key="group"), choice)
 

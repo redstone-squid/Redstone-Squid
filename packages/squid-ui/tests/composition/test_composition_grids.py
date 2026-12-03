@@ -113,13 +113,15 @@ def test_grid_without_available_cells_has_no_selector_or_live_binding(target: Ta
 def test_equivalent_grid_presentation_preserves_cell_positions_and_callbacks() -> None:
     source = grid(4)
     for changed in (replace(source, columns=4), replace(source, cells=tuple(reversed(source.cells)))):
-        choice = sl.alternative(changed, key="changed", fidelity=sl.equivalent())
+        choice = sl.presentations.alternative(changed, key="changed", fidelity=sl.presentations.equivalent())
         with pytest.raises(LayoutInvariantError, match="boundary"):
-            check_alternative(sl.alternatives(choice, content=source, key="choice"), choice)
+            check_alternative(sl.presentations.alternatives(choice, content=source, key="choice"), choice)
 
     async def changed_handler(event: sl.SelectionEvent) -> None:
         pass
 
-    choice = sl.alternative(replace(source, on_pick=changed_handler), key="changed", fidelity=sl.equivalent())
+    choice = sl.presentations.alternative(
+        replace(source, on_pick=changed_handler), key="changed", fidelity=sl.presentations.equivalent()
+    )
     with pytest.raises(LayoutInvariantError, match="interaction"):
-        check_alternative(sl.alternatives(choice, content=source, key="choice"), choice)
+        check_alternative(sl.presentations.alternatives(choice, content=source, key="choice"), choice)

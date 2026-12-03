@@ -104,9 +104,11 @@ def test_cards_are_indivisible_and_checked_alternatives_preserve_their_metadata(
             target=TARGET,
             composition=CompositionOptions(automatic=True, partitions={identity: (1, 2)}),
         )
-    choice = sl.alternative(replace(card, accent=None), key="plain", fidelity=sl.equivalent())
+    choice = sl.presentations.alternative(
+        replace(card, accent=None), key="plain", fidelity=sl.presentations.equivalent()
+    )
     with pytest.raises(LayoutInvariantError, match="preserve the Card boundary"):
-        check_alternative(sl.alternatives(choice, content=card, key="choice"), choice)
+        check_alternative(sl.presentations.alternatives(choice, content=card, key="choice"), choice)
 
 
 def test_card_slots_cannot_contain_local_pagers() -> None:
@@ -160,21 +162,23 @@ def test_classic_native_structures_report_the_v2_capability_boundary() -> None:
 )
 def test_checked_alternatives_select_a_supported_native_layout(target: Target[Any, Any, Any, Any]) -> None:
     choices: tuple[Alternative[Any], ...] = (
-        sl.alternative(
+        sl.presentations.alternative(
             native.Panel((native.Text("Body"),)),
             key="v2",
-            fidelity=sl.equivalent(),
-            correspondence=(sl.corresponds(sl.ref("@0", "@0"), "body"),),
+            fidelity=sl.presentations.equivalent(),
+            correspondence=(sl.presentations.corresponds(sl.presentations.ref("@0", "@0"), "body"),),
         ),
-        sl.alternative(
+        sl.presentations.alternative(
             native.Card((native.Text("Body"),)),
             key="classic",
-            fidelity=sl.equivalent(),
-            correspondence=(sl.corresponds(sl.ref("@0", "@description", "@0"), "body"),),
+            fidelity=sl.presentations.equivalent(),
+            correspondence=(sl.presentations.corresponds(sl.presentations.ref("@0", "@description", "@0"), "body"),),
         ),
-        sl.alternative(sl.paragraph("Body", key="body"), key="portable", fidelity=sl.equivalent(), preference=1),
+        sl.presentations.alternative(
+            sl.paragraph("Body", key="body"), key="portable", fidelity=sl.presentations.equivalent(), preference=1
+        ),
     )
-    document = sl.alternatives(*choices, content=sl.paragraph("Body", key="body"), key="choice")
+    document = sl.presentations.alternatives(*choices, content=sl.paragraph("Body", key="body"), key="choice")
     result = plan(document, target=target, strict=True)
     assert result.certificate is CertificateScope.FAMILY
     assert "Body" in scene.Codec.dumps(result.scene)
@@ -186,13 +190,13 @@ def test_checked_alternatives_select_a_supported_native_layout(target: Target[An
 
 def test_canonical_content_does_not_need_a_realization_on_the_selected_target() -> None:
     source: Renderable[Any] = native.Text("Body")
-    choice: Alternative[Any] = sl.alternative(
+    choice: Alternative[Any] = sl.presentations.alternative(
         sl.paragraph("Body", key="body"),
         key="html",
-        fidelity=sl.equivalent(),
-        correspondence=(sl.corresponds("body", "@0"),),
+        fidelity=sl.presentations.equivalent(),
+        correspondence=(sl.presentations.corresponds("body", "@0"),),
     )
-    document = sl.alternatives(choice, content=source, key="choice")
+    document = sl.presentations.alternatives(choice, content=source, key="choice")
     target: Target[Any, Any, Any, Any] = squid_ui.ext.html.target()
     result = plan(document, target=target, strict=True)
     assert result.certificate is CertificateScope.FAMILY

@@ -307,7 +307,7 @@ class SectionEditorScreen(sd.Screen[None]):
             return (
                 sl.note(tr(t"draft-editor-picker-other-pages = Choices on other pages are kept."))
                 if multiple and (isinstance(count, sl.Unknown) or count.value > 1)
-                else sl.group()
+                else sl.stack()
             )
 
         return [

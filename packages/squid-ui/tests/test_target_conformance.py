@@ -64,7 +64,8 @@ def _roster() -> semantic.Roster:
 # One minimal instance per portable member, built through the public factories. Known
 # target gaps are listed in _REFUSALS; the drift test keeps this table aligned with PortableNode.
 _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
-    semantic.Group: lambda: sl.group(sl.paragraph("grouped")),
+    semantic.Group: lambda: semantic.Group((sl.paragraph("grouped"),)),
+    semantic.ActionRow: lambda: sl.action_row(sl.link("Example", "https://example.invalid", key="link")),
     semantic.Stack: lambda: sl.stack(sl.paragraph("stacked")),
     semantic.Cluster: lambda: sl.cluster(sl.paragraph("clustered")),
     semantic.Themed: lambda: sl.themed(Palette(brand=0x5865F2), sl.paragraph("themed")),
@@ -128,11 +129,11 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
     semantic.Spilled: lambda: sl.spill(sl.paragraph("spillable")),
     semantic.OptionalContent: lambda: sl.optional(sl.paragraph("optional")),
     semantic.BestEffort: lambda: sl.best_effort(sl.paragraph("best effort")),
-    semantic.Budgeted: lambda: sl.budget(sl.paragraph("budgeted"), min=0, prefer=200),
+    semantic.Budgeted: lambda: sl.presentations.character_budget(sl.paragraph("budgeted"), min=0, prefer=200),
     semantic.Unbreakable: lambda: sl.unbreakable(sl.paragraph("atomic")),
     semantic.KeepWithNext: lambda: sl.keep_with_next(sl.paragraph("attached")),
     semantic.Paginated: lambda: sl.paginated(sl.paragraph("body"), key="region", title="Region"),
-    semantic.Paged: lambda: sl.paged(sl.paragraph("paged"), key="pager", chars=200).node,
+    semantic.Paged: lambda: sl.presentations.paginate_text(sl.paragraph("paged"), key="pager", chars=200).node,
     semantic.FallbackContent: lambda: sl.fallback(sl.paragraph("primary"), sl.paragraph("alternate")),
 }
 

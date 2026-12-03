@@ -108,9 +108,13 @@ def test_persistent_controls_are_reserved_on_every_page() -> None:
 
 def test_authored_alternatives_participate_in_allocation() -> None:
     source = sl.stack(*(sl.paragraph(str(i), key=str(i)) for i in range(8)), key="body")
-    content = sl.alternatives(
-        sl.alternative(source, key="full", fidelity=sl.equivalent()),
-        sl.alternative(sl.present_text("compact", key="compact"), key="summary", fidelity=sl.losses(sl.omit("body"))),
+    content = sl.presentations.alternatives(
+        sl.presentations.alternative(source, key="full", fidelity=sl.presentations.equivalent()),
+        sl.presentations.alternative(
+            sl.presentations.present_text("compact", key="compact"),
+            key="summary",
+            fidelity=sl.presentations.losses(sl.presentations.omit("body")),
+        ),
         content=source,
         key="presentation",
     )
@@ -310,7 +314,9 @@ def test_sections_preserve_their_shell_around_nested_regions() -> None:
 
 def test_legacy_paged_content_can_participate_in_joint_allocation() -> None:
     document = sl.paginated(
-        sl.paged(sl.stack(*(sl.paragraph("x" * 20, key=str(i)) for i in range(4))), key="legacy", chars=25),
+        sl.presentations.paginate_text(
+            sl.stack(*(sl.paragraph("x" * 20, key=str(i)) for i in range(4))), key="legacy", chars=25
+        ),
         sl.paragraph("summary"),
         key="outer",
         title="Outer",

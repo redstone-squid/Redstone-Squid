@@ -100,9 +100,11 @@ class FaultRules(V2CompositionRules[RenderTarget, object]):
 
 def alternatives() -> sl.Renderable[RenderTarget, object]:
     source = sl.paragraph("original", key="text")
-    return sl.alternatives(
-        sl.alternative(source, key="a", fidelity=sl.equivalent()),
-        sl.alternative(sl.paragraph("another", key="text"), key="b", fidelity=sl.equivalent()),
+    return sl.presentations.alternatives(
+        sl.presentations.alternative(source, key="a", fidelity=sl.presentations.equivalent()),
+        sl.presentations.alternative(
+            sl.paragraph("another", key="text"), key="b", fidelity=sl.presentations.equivalent()
+        ),
         content=source,
         key="choice",
     )

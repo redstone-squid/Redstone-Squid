@@ -59,7 +59,7 @@ def form_trigger[ContextT](
     guard: Guard | None = None,
     record: History | None = None,
 ) -> FormTrigger[ContextT]:
-    """A content control that presents a portable form.
+    """Show a control such as “Edit details” that opens the form when pressed.
 
     ``guard`` gates the press that opens the form; the submission that follows completes an
     already-admitted press and is not checked again.
@@ -87,7 +87,7 @@ def action[ContextT = object](
     busy: BusySpec | None = None,
     record: History | None = None,
 ) -> Action[ContextT]:
-    """A control that runs ``on_trigger``; ``key`` namespaces its custom id.
+    """Show a command such as Save and call ``on_trigger`` when the reader activates it.
 
     ``available`` controls the rendered enabled state; ``guard`` checks admission when
     a press arrives. A disabled appearance does not replace an authorization check.
@@ -116,7 +116,7 @@ def toggle[ContextT = object](
     tone: Tone | Role = Tone.NEUTRAL,
     available: bool = True,
 ) -> Toggle[ContextT]:
-    """A boolean control. ``on`` wins every render; ``on_change`` receives the flips."""
+    """Show an on/off control such as Alerts. Render the current value in ``on``."""
     label = Text(label)
     on_label = None if on_label is None else Text(on_label)
     off_label = None if off_label is None else Text(off_label)
@@ -152,7 +152,7 @@ def download(
 
 
 def link(label: TextValue, url: str, *, key: str, emphasis: Emphasis = Emphasis.NORMAL) -> Link:
-    """A control that opens ``url``."""
+    """Show a link control such as “View documentation” that opens the URL."""
     label = Text(label)
     return Link(key, label, url, emphasis)
 
@@ -223,7 +223,7 @@ def choices[ContextT = object](
     maximum: int = 1,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> Choices[ContextT]:
-    """A control that selects among options; ``key`` namespaces its custom id.
+    """Offer named options, such as sort order. Discord typically shows a select menu.
 
     With ``on_change`` alone the selection stays empty, so each pick acts as a command.
     """
@@ -262,7 +262,7 @@ def entity_picker[ContextT = object](
     placeholder: TextValue | None = None,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> EntityPicker[ContextT]:
-    """Select frontend-resolved entities, optionally with an enumerated fallback."""
+    """Let readers choose an entity, such as a Discord channel, using the target's picker."""
     placeholder = None if placeholder is None else Text(placeholder)
     return EntityPicker(
         key,
@@ -350,7 +350,7 @@ def navigation[ContextT = object](
     display: NavigationDisplay = NavigationDisplay.AUTO,
     flexibility: Flexibility = Flexibility.STABLE,
 ) -> Navigation[ContextT]:
-    """Movement between the views of one message, opening on ``current`` or the first option.
+    """Offer named views, such as Server and Voting. Open on ``current`` or the first view.
 
     Without ``on_change``, the runtime remembers where the reader went.
     """

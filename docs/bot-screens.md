@@ -16,19 +16,17 @@ first line **Smallest 2x2 Door** and second line **Observerless Directional**.
 
 ## Rows of controls
 
-Each select menu takes a row. Buttons in the same `sl.action_controls` share rows in the
-order given, up to five per row when shown individually. A standalone form or toggle takes
-its own row. For an Edit form and two actions labelled Preview and Cancel, moving just the
-form changes the message:
+Each select menu takes a row. Use `action_row()` for up to five visible buttons
+and sibling rows to separate steps. A form trigger shows its label on a button
+and opens the fields when pressed.
 
 | Layout | Visible button rows |
 | --- | --- |
-| `sl.stack(edit_form, sl.action_controls(preview, cancel, key="actions"))` | `[Edit]`<br>`[Preview] [Cancel]` |
-| `sl.action_controls(edit_form, preview, cancel, key="actions")` | `[Edit] [Preview] [Cancel]` |
+| `sl.stack(sl.action_row(edit_form), sl.action_row(preview, cancel))` | `[Edit]`<br>`[Preview] [Cancel]` |
+| `sl.action_row(edit_form, preview, cancel)` | `[Edit] [Preview] [Cancel]` |
 
-The form fields appear when the reader presses Edit. With the default display, the planner
-can fold eligible actions into a select menu when space is tight. Use
-`display=sl.semantic.ControlDisplay.INDIVIDUAL` when those actions need visible buttons.
+Use `actions(..., overflow="wrap")` for more than one row or
+`actions(..., overflow="menu")` to let eligible commands fold into a select menu.
 
 - End a screen with one row of controls. Put the main action first, then secondary actions such
   as Undo, and the action that leaves the screen, such as Cancel or Back, last.
@@ -93,7 +91,7 @@ both representations preserve the content, that the preferred form wins when it 
 that exhausting every alternative produces a useful failure. Layout error reports include
 screen and action identities plus budget metadata without copying rendered content.
 
-For multiple simultaneously visible pagers, use `sl.region` and let the joint
+For multiple simultaneously visible pagers, use `sl.paginated` and let the joint
 allocator account for their worst-page costs. Keep screen-wide actions in the
 outer region's header or footer; keep item actions inside an unbreakable group
 with their item. Legacy keyed

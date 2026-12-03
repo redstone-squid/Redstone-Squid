@@ -38,12 +38,12 @@ class Counter(sd.Screen):
 
     def render(self) -> sl.LayoutNode:
         return sl.section(
-            sl.heading("Counter"),
             sl.paragraph(f"Count: {self.count}"),
-            sl.action_controls(
+            sl.action_row(
                 sl.action("Add", self.add, key="add"),
                 key="counter-actions",
             ),
+            title="Counter",
         )
 
     async def add(self, event: sd.PressEvent) -> None:

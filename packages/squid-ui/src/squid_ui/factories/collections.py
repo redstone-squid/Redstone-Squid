@@ -50,7 +50,7 @@ from squid_ui.target_types import RenderTarget
 def item[RenderTargetT = RenderTarget, ContextT = object](
     label: TextValue, *children: ChildLike[RenderTargetT, ContextT], key: str, summary: TextValue | None = None
 ) -> Item[RenderTargetT, ContextT]:
-    """One entry of an `items` collection."""
+    """Give a browseable entry a label and a body, such as a build name and its details."""
     summary = None if summary is None else Text(summary)
     return Item(key, ItemLabel(Text(label)), _children(children, "sl.item()"), summary)
 
@@ -63,7 +63,7 @@ def items[RenderTargetT = RenderTarget, ContextT = object](
     display: ItemDisplay = ItemDisplay.AUTO,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> Items[RenderTargetT, ContextT]:
-    """A set of entries the reader browses; ``key`` carries the opened entry.
+    """Present entries the reader can open, like a help index with one topic expanded.
 
     Without ``on_change``, the runtime remembers which entry the reader opened.
     """
@@ -84,7 +84,7 @@ def field(
     importance: Importance = Importance.NORMAL,
     fallbacks: Iterable[TextValue] = (),
 ) -> Field:
-    """One labelled value; ``fallbacks`` are shorter forms tried under budget pressure."""
+    """Show a labelled fact such as “Width: 4 blocks”. Fallbacks give shorter values."""
     label = Text(label)
     value = Text(value)
     fallbacks = tuple(Text(value) for value in fallbacks)
@@ -92,7 +92,7 @@ def field(
 
 
 def fields(*entries: Conditional[Field]) -> Fields:
-    """A block of labelled values that never loses a whole field."""
+    """Collect related facts, such as width, depth, and height, into one display."""
     return Fields(_collect(entries, (Field,), "sl.fields()"))
 
 
@@ -112,7 +112,7 @@ def bullets(
     on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
     split_footer: Callable[[int, int], TextLike] | None = None,
 ) -> List:
-    """A bulleted or numbered list; bare text becomes an entry. ``key`` carries its page.
+    """Show a bullet list, or set ``ordered=True`` for numbered steps.
 
     ``page`` is where it opens; with ``on_change`` the application keeps the page.
     """
@@ -156,7 +156,7 @@ def table(
     display: TableDisplay = TableDisplay.AUTO,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> Table:
-    """Tabular data; ``key`` carries the chosen representation and page."""
+    """Compare rows against the same column labels, such as builds by size and speed."""
     return Table(
         columns,
         _collect(rows, (TableRow,), "sl.table()"),
@@ -175,7 +175,7 @@ def roster[ContextT = object](
     locked: bool = False,
     show_waitlist: bool = True,
 ) -> Roster[ContextT]:
-    """Render one host-owned roster allocation with active localized chrome."""
+    """Show who occupies each roster slot and who is on the waitlist."""
     return Roster(key, placement, on_join, routes, locked, show_waitlist)
 
 
@@ -186,7 +186,7 @@ def grid[ContextT = object](
     on_pick: Callable[[SelectionEvent[ContextT]], Awaitable[None]],
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> Grid[ContextT]:
-    """A selectable grid that adapts without changing its submitted cell keys."""
+    """Present named cells for selection, like coordinates on a board."""
     return Grid(key, _collect(cells, (GridCell,), "sl.grid()"), columns, on_pick, flexibility)
 
 
@@ -226,7 +226,7 @@ def tally[ContextT = object](
     show_bars: bool = True,
     chrome: Chrome = DEFAULT_CHROME,
 ) -> Stack[RenderTarget, ContextT]:
-    """Render host-owned counts with optional mounted or routed selection."""
+    """Show one count per option, such as votes for each build in a poll."""
     if not options:
         message = "sl.tally() needs at least one option"
         raise ValueError(message)
