@@ -12,7 +12,6 @@ from squid.core.accounts.domain import (
     MERGE_TICKET_TTL_SECONDS,
     PRIVACY_NOTICE_VERSION,
     AccountMerge,
-    ClaimMethod,
     ClaimStatus,
     CreditPreview,
     CreditRetention,
@@ -103,33 +102,12 @@ async def test_link_rejects_an_invalid_or_conflicting_java_identity() -> None:
         )
 
 
-async def test_link_returns_the_automatically_claimed_alias() -> None:
-    repository = FakeAccountRepository()
-    account = repository.seed_account(123, consent=CONSENT, java_uuid=JAVA_UUID)
-    alias = CreatorAlias(id=1, name="Player", account_id=account.id, claim_method=ClaimMethod.VERIFIED_IGN)
-    repository.link_result = _linked(account, claimed_alias=alias)
-    assert account.id is not None
-
-    refresh = await InMemoryAccountService(repository).link_minecraft_account(
-        "valid", consent=CONSENT, context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id))
-    )
-
-    assert refresh.claimed_alias is not None
-    assert refresh.claimed_alias.id == alias.id
-
-
-def _linked(account: Account, *, claimed_alias: CreatorAlias | None = None) -> VerificationLinkResult:
+def _linked(account: Account) -> VerificationLinkResult:
     """Build a scripted successful link result with its corresponding identity refresh."""
     assert account.id is not None
     return VerificationLinkResult(
         account=account,
-        claimed_alias=claimed_alias,
-        refresh=IdentityRefresh(
-            account_id=account.id,
-            java_uuid=JAVA_UUID,
-            current_name="Player",
-            claimed_alias=claimed_alias,
-        ),
+        refresh=IdentityRefresh(account_id=account.id, java_uuid=JAVA_UUID, current_name="Player"),
     )
 
 
@@ -616,16 +594,14 @@ async def test_an_account_without_discord_can_link_and_unlink_minecraft() -> Non
     account = repository.seed_account(555, provider=IdentityProvider.BEDROCK, consent=CONSENT, java_uuid=JAVA_UUID)
     assert account.id is not None
     assert account.identities_for(IdentityProvider.DISCORD) == ()
-    alias = CreatorAlias(id=1, name="Player", account_id=account.id, claim_method=ClaimMethod.VERIFIED_IGN)
-    repository.link_result = _linked(account, claimed_alias=alias)
+    repository.link_result = _linked(account)
     accounts = InMemoryAccountService(repository)
 
     linked = await accounts.link_minecraft_account(
         "valid", consent=CONSENT, context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id))
     )
 
-    assert linked.claimed_alias is not None
-    assert linked.claimed_alias.id == alias.id
+    assert linked.current_name == "Player"
     java = repository.accounts[account.id].identity_for(IdentityProvider.JAVA, str(JAVA_UUID))
     assert java is not None
     assert java.id is not None

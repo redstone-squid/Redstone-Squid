@@ -99,11 +99,10 @@ async def test_unchanged_name_reports_no_rename(repository: UnitOfWorkFactory[Sq
     assert refresh.renamed is False
     assert refresh.previous_name == "Steve"
     assert refresh.current_name == "Steve"
-    assert refresh.is_contested is False
 
 
 @pytest.mark.parametrize("already_credited", [True, False])
-async def test_rename_does_not_claim_or_publish_a_name(
+async def test_rename_does_not_publish_a_name(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
     already_credited: bool,
@@ -117,12 +116,9 @@ async def test_rename_does_not_claim_or_publish_a_name(
         commit=True,
     )
     assert refresh.renamed
-    assert refresh.claimed_alias is None
-    assert refresh.opened_claim is None
     async with async_session_factory() as session:
         alias = await session.scalar(select(CreatorAlias).where(CreatorAlias.name == "NewName"))
         assert (alias is not None) == already_credited
-        assert alias is None or alias.account_id is None
 
 
 async def test_refresh_is_idempotent(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
@@ -139,8 +135,7 @@ async def test_refresh_is_idempotent(repository: UnitOfWorkFactory[SqlAlchemyUni
         commit=True,
     )
 
-    assert first.claimed_alias is None
-    assert second.claimed_alias is None
+    assert first.renamed
     assert second.renamed is False, "the second refresh sees the name it just stored"
 
 
@@ -210,6 +205,5 @@ async def test_linking_reconciles_the_same_way_a_refresh_does(
 
     assert result.account is not None
     assert result.refresh is not None
-    assert result.refresh.claimed_alias is None
     async with async_session_factory() as session:
         assert await session.scalar(select(CreatorAlias).where(CreatorAlias.name == "FreshName")) is None

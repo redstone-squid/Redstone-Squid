@@ -13,13 +13,13 @@ caller opens a build editing scope, because credit changes write build history,
 and owns commit or rollback.
 """
 
-from sqlalchemy import column, delete, select, table, text, update
+from sqlalchemy import column, delete, select, table, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.accounts.domain import CreditRetention
 from squid.core.accounts.errors import AccountDeletionBlockedError, AccountNotFoundError
-from squid.core.accounts.models import Account, CreatorAlias
+from squid.core.accounts.models import Account
 from squid.core.persistence.account_merge import AccountReference
 from squid.core.submissions.infrastructure.account_deletion import (
     count_unsettled_submissions,
@@ -119,11 +119,6 @@ async def delete_account(session: AsyncSession, account_id: int, credits: Credit
             await session.execute(text(_RENUMBER_CREDITS), {"builds": builds})
     await session.execute(
         text("UPDATE build_credits SET proposed_account_id = NULL WHERE proposed_account_id = :account"), parameters
-    )
-    await session.execute(
-        update(CreatorAlias)
-        .where(CreatorAlias.account_id == account_id)
-        .values(account_id=None, claimed_at=None, claim_method=None)
     )
 
     for reference in ERASED_REFERENCES:

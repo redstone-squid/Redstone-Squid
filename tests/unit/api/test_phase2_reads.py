@@ -111,7 +111,7 @@ class AccountFake(AccountService):
     async def get_creator_alias(self, alias: int | str, *, context: ActingContext) -> CreatorAlias | None:
         if alias != 7 and (not isinstance(alias, str) or alias.casefold() != "builder"):
             return None
-        return CreatorAlias(id=7, name="Builder", account_id=42)
+        return CreatorAlias(id=7, name="Builder")
 
     @override
     async def get_public_profile(self, public_id: UUID, *, context: ActingContext) -> PublicCreatorProfile | None:

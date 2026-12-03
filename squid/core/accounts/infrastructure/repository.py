@@ -1135,7 +1135,6 @@ class AccountRepository:
         await session.flush()
         return VerificationLinkResult(
             account=await self._load_account(session, account),
-            claimed_alias=refresh.claimed_alias,
             refresh=refresh,
         )
 

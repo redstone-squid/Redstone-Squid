@@ -125,14 +125,6 @@ class IdentityDetails:
     display_name: str | None = None
 
 
-class ClaimMethod(StrEnum):
-    """How an alias came to be attached to an account."""
-
-    VERIFIED_IGN = "verified_ign"
-    STAFF_APPROVED = "staff_approved"
-    MIGRATED = "migrated"
-
-
 class ClaimStatus(StrEnum):
     """Review state of an explicit alias claim."""
 
@@ -157,30 +149,17 @@ class CreatorProfile:
 
 @dataclass(frozen=True, slots=True)
 class IdentityRefresh:
-    """The result of updating a Java identity's name and creator credit.
-
-    Retained aliases remain credited after a rename. A name held by another account
-    appears as contested_alias, with opened_claim identifying the staff review request.
-    """
+    """The result of re-reading a Java identity's name."""
 
     account_id: int
     java_uuid: UUID
     current_name: str
     previous_name: str | None = None
-    claimed_alias: CreatorAlias | None = None
-    retained_alias_names: tuple[str, ...] = ()
-    contested_alias: CreatorAlias | None = None
-    opened_claim: AliasClaim | None = None
 
     @property
     def renamed(self) -> bool:
         """Whether the verified name differs from the one previously stored."""
         return self.previous_name is not None and self.previous_name != self.current_name
-
-    @property
-    def is_contested(self) -> bool:
-        """Whether the new name is credited to a different account, pending staff review."""
-        return self.contested_alias is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -290,4 +269,4 @@ class LinkReservation:
 
 
 if TYPE_CHECKING:
-    from squid.core.accounts.models import AccountIdentity, AliasClaim, CreatorAlias
+    from squid.core.accounts.models import AccountIdentity

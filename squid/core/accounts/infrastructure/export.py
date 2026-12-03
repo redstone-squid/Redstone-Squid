@@ -82,11 +82,6 @@ SECTIONS = (
         "SELECT id, provider, subject, display_name, verified_at, is_public FROM account_identities WHERE account_id = :account ORDER BY id",
     ),
     Section(
-        "aliases",
-        {"id": "id", "name": "string", "claimed_at": "timestamp?", "claim_method": "string?"},
-        "SELECT id, name, claimed_at, claim_method FROM creator_aliases WHERE account_id = :account ORDER BY id",
-    ),
-    Section(
         "claims",
         {
             "id": "id",

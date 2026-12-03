@@ -42,7 +42,6 @@ IDENTITY_PROFILE_REFERENCES = (
 CREATOR_CREDIT_REFERENCES = (
     AccountReference("build_credits", "account_id"),
     AccountReference("build_credits", "proposed_account_id"),
-    AccountReference("creator_aliases", "account_id"),
     AccountReference("creator_alias_claims", "resolved_by_account_id"),
 )
 

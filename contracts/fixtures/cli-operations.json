@@ -84,13 +84,7 @@
           "minecraft_uuid": "11111111-1111-1111-1111-111111111111",
           "ign": "NewName",
           "previous_ign": "OldName",
-          "renamed": true,
-          "claimed_creator_name": "NewName",
-          "retained_creator_names": [
-            "OldName"
-          ],
-          "contested_creator_name": null,
-          "pending_claim_id": null
+          "renamed": true
         }
       },
       "problem": {

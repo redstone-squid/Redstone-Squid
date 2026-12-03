@@ -20,13 +20,12 @@ from squid.api.v1.accounts import (
 from squid.api.v1.schemas.accounts import BuildIndexingRequest
 from squid.core.accounts.domain import (
     PRIVACY_NOTICE_VERSION,
-    ClaimStatus,
     IdentityProvider,
     IdentityRefresh,
     PrivacyNoticeReceipt,
 )
 from squid.core.accounts.errors import AccountNotFoundError
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, AliasClaim, CreatorAlias
+from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.actors import ActingContext
 from squid.core.errors import AuthenticationError
 from tests.support.accounts import InMemoryAccountService
@@ -146,14 +145,12 @@ async def test_indexing_setting_belongs_to_account() -> None:
     assert response.headers["ETag"] == f'"account-1-r{response.content.revision}"'
 
 
-async def test_refresh_reports_a_rename_and_its_new_credit() -> None:
+async def test_refresh_reports_a_rename() -> None:
     refresh = IdentityRefresh(
         account_id=1,
         java_uuid=JAVA_UUID,
         current_name="NewName",
         previous_name="OldName",
-        claimed_alias=CreatorAlias(id=5, name="NewName", account_id=1),
-        retained_alias_names=("OldName",),
     )
     accounts = _accounts(refresh=refresh)
     response = await refresh_minecraft_identity.fn(_caller(), 1, accounts, _reservation=None)
@@ -161,28 +158,6 @@ async def test_refresh_reports_a_rename_and_its_new_credit() -> None:
     assert response.renamed is True
     assert response.previous_ign == "OldName"
     assert response.ign == "NewName"
-    assert response.claimed_creator_name == "NewName"
-    assert response.retained_creator_names == ("OldName",)
-    assert response.contested_creator_name is None
-    assert response.pending_claim_id is None
-
-
-async def test_refresh_reports_a_contested_name_without_claiming_it() -> None:
-    refresh = IdentityRefresh(
-        account_id=1,
-        java_uuid=JAVA_UUID,
-        current_name="Contested",
-        previous_name="OldName",
-        contested_alias=CreatorAlias(id=9, name="Contested", account_id=2),
-        opened_claim=AliasClaim(
-            id=3, alias_id=9, alias_name="Contested", account_id=1, status=ClaimStatus.PENDING, created_at=NOW
-        ),
-    )
-    accounts = _accounts(refresh=refresh)
-    response = await refresh_minecraft_identity.fn(_caller(), 1, accounts, _reservation=None)
-    assert response.claimed_creator_name is None
-    assert response.contested_creator_name == "Contested"
-    assert response.pending_claim_id == 3
 
 
 async def test_refresh_reports_an_unchanged_name() -> None:
@@ -191,7 +166,6 @@ async def test_refresh_reports_an_unchanged_name() -> None:
         java_uuid=JAVA_UUID,
         current_name="Steve",
         previous_name="Steve",
-        claimed_alias=CreatorAlias(id=5, name="Steve", account_id=1),
     )
     accounts = _accounts(refresh=refresh)
     response = await refresh_minecraft_identity.fn(_caller(), 1, accounts, _reservation=None)

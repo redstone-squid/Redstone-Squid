@@ -214,14 +214,6 @@ class MinecraftIdentityRefresh(BaseModel):
     ign: str
     previous_ign: str | None
     renamed: bool
-    claimed_creator_name: str | None
-    """The creator credit now attributed to the caller under the current name."""
-    retained_creator_names: tuple[str, ...]
-    """Credits kept under previously verified names. A rename does not retract them."""
-    contested_creator_name: str | None
-    """Set when the current name is credited to a different account and was not taken."""
-    pending_claim_id: int | None
-    """The staff review opened for a contested name."""
 
     @classmethod
     def from_domain(cls, refresh: IdentityRefresh) -> MinecraftIdentityRefresh:
@@ -230,10 +222,6 @@ class MinecraftIdentityRefresh(BaseModel):
             ign=refresh.current_name,
             previous_ign=refresh.previous_name,
             renamed=refresh.renamed,
-            claimed_creator_name=None if refresh.claimed_alias is None else refresh.claimed_alias.name,
-            retained_creator_names=refresh.retained_alias_names,
-            contested_creator_name=None if refresh.contested_alias is None else refresh.contested_alias.name,
-            pending_claim_id=None if refresh.opened_claim is None else refresh.opened_claim.id,
         )
 
 

@@ -181,7 +181,7 @@ async def test_verification_code_is_consumed_by_exactly_one_link(
     )
 
     # Both callers now have an account, so both results carry one; exactly one link lands.
-    assert sum(result.claimed_alias is not None or result.refresh is not None for result in (first, second)) == 1
+    assert sum(result.refresh is not None for result in (first, second)) == 1
     async with async_session_factory() as session:
         code = await session.scalar(select(VerificationCode))
         assert code is not None
@@ -322,9 +322,6 @@ async def test_claim_request_and_approval_credits_the_claimant(
     assert resolved.resolved_by_account_id == staff.id
     assert await transact(repository, lambda uow: uow.accounts.pending_claims()) == ()
     async with async_session_factory() as session:
-        alias = await session.get(CreatorAlias, alias_id)
-        assert alias is not None
-        assert alias.account_id is None
         credit = await session.scalar(select(BuildCredit).where(BuildCredit.alias_id == alias_id))
         assert credit is not None
         assert credit.account_id == account.id

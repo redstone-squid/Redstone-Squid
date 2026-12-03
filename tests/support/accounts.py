@@ -16,7 +16,6 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.application.ports import ClaimReview, VerificationLinkResult
 from squid.core.accounts.domain import (
     AccountMerge,
-    ClaimMethod,
     ClaimStatus,
     CreatorProfile,
     CreatorProfileRecord,
@@ -53,6 +52,8 @@ class FakeAccountRepository:
     def __init__(self, *, next_id: int = 1) -> None:
         self.accounts: dict[int, Account] = {}
         self.aliases: dict[int, CreatorAlias] = {}
+        self.alias_owners: dict[int, int] = {}
+        """The account owning the credits under each seeded name, by alias ID."""
         self.claims: dict[int, AliasClaim] = {}
         self.link_result = VerificationLinkResult()
         self.created_code: tuple[UUID, str, str] | None = None
@@ -91,15 +92,12 @@ class FakeAccountRepository:
         return self._store(identities, consent, account_id)
 
     def seed_alias(self, name: str, *, account: Account | None = None) -> CreatorAlias:
-        """Store a credited name, claimed by `account` when one is given."""
-        alias = CreatorAlias(
-            id=len(self.aliases) + 1,
-            name=name,
-            account_id=None if account is None else account.id,
-            claimed_at=None if account is None else NOW,
-            claim_method=None if account is None else ClaimMethod.VERIFIED_IGN,
-        )
+        """Store a credited name, with `account` owning its credits when one is given."""
+        alias = CreatorAlias(id=len(self.aliases) + 1, name=name)
         self.aliases[alias.id] = alias
+        if account is not None:
+            assert account.id is not None
+            self.alias_owners[alias.id] = account.id
         return alias
 
     def _store(
@@ -368,7 +366,7 @@ class FakeAccountRepository:
         return CreatorProfile(public_id, self._alias_names(account.id), canonical_public_id=public_id)
 
     def _alias_names(self, account_id: int) -> tuple[str, ...]:
-        held = (alias.name for alias in self.aliases.values() if alias.account_id == account_id)
+        held = (self.aliases[alias_id].name for alias_id, owner in self.alias_owners.items() if owner == account_id)
         return tuple(sorted(held, key=fold_creator_name))
 
     async def request_claim(self, *, name: str, account_id: int) -> AliasClaim:

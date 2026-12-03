@@ -46158,54 +46158,14 @@
           },
           "renamed": {
             "type": "boolean"
-          },
-          "claimed_creator_name": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "retained_creator_names": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "contested_creator_name": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "pending_claim_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
         "required": [
-          "claimed_creator_name",
-          "contested_creator_name",
           "ign",
           "minecraft_uuid",
-          "pending_claim_id",
           "previous_ign",
-          "renamed",
-          "retained_creator_names"
+          "renamed"
         ],
         "title": "MinecraftIdentityRefresh"
       },

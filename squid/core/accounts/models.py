@@ -38,7 +38,6 @@ from whenever import Instant
 
 from squid.core.accounts.domain import (
     MERGE_TICKET_TTL_SECONDS,
-    ClaimMethod,
     ClaimStatus,
     IdentityProvider,
     fold_creator_name,
@@ -366,7 +365,6 @@ class CreatorAlias(CreatedAtMixin, Base, kw_only=True):
 
     __tablename__ = "creator_aliases"
     __table_args__ = (
-        Index("creator_aliases_account_idx", "account_id"),
         UniqueConstraint("normalized_name", name="creator_aliases_normalized_name_key"),
         Index(
             # The unique constraint above serves equality only; a creator typeahead needs a prefix
@@ -382,18 +380,6 @@ class CreatorAlias(CreatedAtMixin, Base, kw_only=True):
             "normalized_name = btrim(normalized_name) AND normalized_name !~ '[A-Z]'",
             name="creator_aliases_normalized_name_folded",
         ),
-        CheckConstraint(
-            "(account_id IS NULL) = (claimed_at IS NULL)",
-            name="creator_aliases_claim_complete",
-        ),
-        CheckConstraint(
-            "(account_id IS NULL) = (claim_method IS NULL)",
-            name="creator_aliases_claim_method_complete",
-        ),
-        CheckConstraint(
-            "claim_method IS NULL OR claim_method IN ('verified_ign', 'staff_approved', 'migrated')",
-            name="creator_aliases_claim_method_check",
-        ),
     )
     id: Mapped[int] = mapped_column(primary_key=True, default=None)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -403,14 +389,6 @@ class CreatorAlias(CreatedAtMixin, Base, kw_only=True):
         insert_default=_fold_from_name,
         init=False,
     )
-    # Historical name claims are retained as migration evidence. New decisions live on BuildCredit.
-    account_id: Mapped[int | None] = mapped_column(
-        Integer,
-        ForeignKey("accounts.id", name="creator_aliases_account_id_fkey", ondelete="SET NULL"),
-        default=None,
-    )
-    claimed_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
-    claim_method: Mapped[ClaimMethod | None] = mapped_column(StrEnumText(ClaimMethod), default=None)
 
 
 @event.listens_for(CreatorAlias, "before_update")

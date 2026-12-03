@@ -28,7 +28,7 @@ BEGIN
             'uploaded_by_account_id','visibility','license_code','rights_attested_at',
             'rights_attested_by_account_id','published_at','withdrawn_at']);
     ELSIF TG_TABLE_NAME = 'creator_aliases' THEN
-        ignored := ARRAY['normalized_name','claimed_at','claim_method','created_at'];
+        ignored := ARRAY['normalized_name','created_at'];
     END IF;
     IF (old_value - ignored) IS NOT DISTINCT FROM (new_value - ignored) THEN
         RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;

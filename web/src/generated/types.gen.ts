@@ -2230,10 +2230,6 @@ export type MinecraftIdentityRefresh = {
     ign: string;
     previous_ign: string | null;
     renamed: boolean;
-    claimed_creator_name: string | null;
-    retained_creator_names: Array<string>;
-    contested_creator_name: string | null;
-    pending_claim_id: number | null;
 };
 
 /**

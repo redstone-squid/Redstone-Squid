@@ -72,7 +72,6 @@ class VerificationLinkResult:
     """
 
     account: Account | None = None
-    claimed_alias: CreatorAlias | None = None
     conflicting_java_uuid: UUID | None = None
     reservation_expired: bool = False
     """The code was valid but the hold committing it had lapsed or been taken over.
@@ -82,7 +81,7 @@ class VerificationLinkResult:
     """
 
     refresh: IdentityRefresh | None = None
-    """Name and credit reconciliation after consuming the code, including any contested alias."""
+    """The linked name, and the one it replaced, after consuming the code."""
 
 
 class AccountMinecraftAuthorization(Protocol):

@@ -23,7 +23,6 @@ from squid.bot.accounts.workspace import AccountTab, AccountWorkspace
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.domain import (
     AccountMerge,
-    ClaimStatus,
     CreditedAlias,
     IdentityProvider,
     IdentityRefresh,
@@ -35,7 +34,7 @@ from squid.core.accounts.domain import (
     PublicCreatorProfile,
 )
 from squid.core.accounts.errors import AccountNotFoundError
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, AliasClaim, CreatorAlias
+from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.notifications import NotificationPreferences, NotificationService
 from squid.core.notifications.application import Inbox, NotificationEditorSnapshot
@@ -652,16 +651,7 @@ async def test_staff_refresh_reports_a_named_member_without_an_account() -> None
 
 
 async def test_staff_refresh_targets_the_selected_account_and_forwards_its_notice() -> None:
-    refresh = IdentityRefresh(
-        99,
-        JAVA_UUID,
-        "New",
-        "Old",
-        contested_alias=CreatorAlias(id=5, name="New", account_id=100),
-        opened_claim=AliasClaim(
-            id=7, alias_id=5, alias_name="New", account_id=99, status=ClaimStatus.PENDING, created_at=NOW
-        ),
-    )
+    refresh = IdentityRefresh(99, JAVA_UUID, "New", "Old")
     target = Account(
         identities=(AccountIdentity.discord(999),), consent=PrivacyNoticeReceipt.grant_current(), id=99, created_at=NOW
     )

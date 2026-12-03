@@ -5,7 +5,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:443"
+      "squid/bot/access_view.py:447"
     ]
   },
   "access-apply-role": {
@@ -23,7 +23,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1162"
+      "squid/bot/access_view.py:1172"
     ]
   },
   "access-bulk-assign": {
@@ -32,7 +32,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:692"
+      "squid/bot/access_view.py:698"
     ]
   },
   "access-cancel": {
@@ -41,7 +41,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1022"
+      "squid/bot/access_view.py:1032"
     ]
   },
   "access-change-forbidden": {
@@ -59,7 +59,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:435"
+      "squid/bot/access_view.py:439"
     ]
   },
   "access-choose-permission": {
@@ -68,7 +68,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:647"
+      "squid/bot/access_view.py:652"
     ]
   },
   "access-choose-role": {
@@ -77,8 +77,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:653",
-      "squid/bot/access_view.py:746"
+      "squid/bot/access_view.py:658",
+      "squid/bot/access_view.py:753"
     ]
   },
   "access-custom-pattern": {
@@ -87,9 +87,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1449",
-      "squid/bot/access_view.py:657",
-      "squid/bot/access_view.py:844"
+      "squid/bot/access_view.py:1459",
+      "squid/bot/access_view.py:662",
+      "squid/bot/access_view.py:854"
     ]
   },
   "access-custom-pattern-help": {
@@ -98,7 +98,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1453"
+      "squid/bot/access_view.py:1463"
     ]
   },
   "access-effective-source": {
@@ -118,7 +118,7 @@
       }
     ],
     "locations": [
-      "squid/bot/access_view.py:416"
+      "squid/bot/access_view.py:420"
     ]
   },
   "access-find": {
@@ -128,8 +128,8 @@
     "arguments": [],
     "locations": [
       "squid/bot/access_view.py:211",
-      "squid/bot/access_view.py:281",
-      "squid/bot/access_view.py:721"
+      "squid/bot/access_view.py:282",
+      "squid/bot/access_view.py:728"
     ]
   },
   "access-history": {
@@ -156,7 +156,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1061"
+      "squid/bot/access_view.py:1071"
     ]
   },
   "access-permission-list": {
@@ -180,7 +180,7 @@
       }
     ],
     "locations": [
-      "squid/bot/access_view.py:1033"
+      "squid/bot/access_view.py:1043"
     ]
   },
   "access-recipients": {
@@ -198,7 +198,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1019"
+      "squid/bot/access_view.py:1029"
     ]
   },
   "access-role-list-empty": {
@@ -207,7 +207,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:765"
+      "squid/bot/access_view.py:772"
     ]
   },
   "access-role-unavailable": {
@@ -216,9 +216,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:462",
-      "squid/bot/access_view.py:739",
-      "squid/bot/access_view.py:985"
+      "squid/bot/access_view.py:466",
+      "squid/bot/access_view.py:746",
+      "squid/bot/access_view.py:995"
     ]
   },
   "access-subject": {
@@ -247,7 +247,7 @@
       }
     ],
     "locations": [
-      "squid/bot/access_view.py:427"
+      "squid/bot/access_view.py:431"
     ]
   },
   "access-target-picker": {
@@ -256,7 +256,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:437"
+      "squid/bot/access_view.py:441"
     ]
   },
   "access-ui-action-or-bot-role": {
@@ -265,7 +265,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:519"
+      "squid/bot/access_view.py:523"
     ]
   },
   "access-ui-allow-action": {
@@ -274,7 +274,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:505"
+      "squid/bot/access_view.py:509"
     ]
   },
   "access-ui-always-deny-action": {
@@ -283,7 +283,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:507"
+      "squid/bot/access_view.py:511"
     ]
   },
   "access-ui-assign-or-remove-this-role": {
@@ -292,7 +292,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:797"
+      "squid/bot/access_view.py:805"
     ]
   },
   "access-ui-assign-role": {
@@ -301,7 +301,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:509"
+      "squid/bot/access_view.py:513"
     ]
   },
   "access-ui-back": {
@@ -310,8 +310,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:301",
-      "squid/bot/access_view.py:545"
+      "squid/bot/access_view.py:303",
+      "squid/bot/access_view.py:549"
     ]
   },
   "access-ui-back-to-bot-roles": {
@@ -329,7 +329,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:535"
+      "squid/bot/access_view.py:539"
     ]
   },
   "access-ui-change": {
@@ -338,7 +338,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:516"
+      "squid/bot/access_view.py:520"
     ]
   },
   "access-ui-deny-action": {
@@ -347,7 +347,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:506"
+      "squid/bot/access_view.py:510"
     ]
   },
   "access-ui-edit-role-settings": {
@@ -356,7 +356,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:802"
+      "squid/bot/access_view.py:810"
     ]
   },
   "access-ui-for": {
@@ -365,7 +365,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:517"
+      "squid/bot/access_view.py:521"
     ]
   },
   "access-ui-none-given": {
@@ -374,7 +374,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:527"
+      "squid/bot/access_view.py:531"
     ]
   },
   "access-ui-reason": {
@@ -383,7 +383,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:526"
+      "squid/bot/access_view.py:530"
     ]
   },
   "access-ui-remove-role": {
@@ -392,7 +392,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:510"
+      "squid/bot/access_view.py:514"
     ]
   },
   "access-ui-remove-rule": {
@@ -401,7 +401,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:508"
+      "squid/bot/access_view.py:512"
     ]
   },
   "access-ui-removing-a-rule-leaves-any-access-from-other-rules-in-place": {
@@ -410,7 +410,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:531"
+      "squid/bot/access_view.py:535"
     ]
   },
   "access-ui-review-access-change": {
@@ -419,7 +419,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:514"
+      "squid/bot/access_view.py:518"
     ]
   },
   "access-ui-select-the-member-or-discord-role-whose-access-you-want-to-manage": {
@@ -428,7 +428,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:198"
+      "squid/bot/access_view.py:199"
     ]
   },
   "access-ui-that-discord-role-has-been-deleted": {
@@ -437,7 +437,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:339"
+      "squid/bot/access_view.py:343"
     ]
   },
   "access-ui-the-server-or-discord-role-is-no-longer-available": {
@@ -446,7 +446,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:584"
+      "squid/bot/access_view.py:589"
     ]
   },
   "access-ui-this-change-applies-in-the-selected-server": {
@@ -455,7 +455,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:539"
+      "squid/bot/access_view.py:543"
     ]
   },
   "access-ui-this-member-has-left-the-server": {
@@ -464,8 +464,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:347",
-      "squid/bot/access_view.py:595"
+      "squid/bot/access_view.py:351",
+      "squid/bot/access_view.py:600"
     ]
   },
   "access-ui-this-role-has-been-deleted": {
@@ -483,7 +483,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:335"
+      "squid/bot/access_view.py:339"
     ]
   },
   "access-ui-view-granted-actions": {
@@ -492,7 +492,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:792"
+      "squid/bot/access_view.py:800"
     ]
   },
   "access-ui-where": {
@@ -501,7 +501,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:524"
+      "squid/bot/access_view.py:528"
     ]
   },
   "access-view-allow": {
@@ -510,7 +510,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1400"
+      "squid/bot/access_view.py:1410"
     ]
   },
   "access-view-assign": {
@@ -519,7 +519,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1418"
+      "squid/bot/access_view.py:1428"
     ]
   },
   "access-view-change-direct-permission-rule": {
@@ -528,7 +528,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1395"
+      "squid/bot/access_view.py:1405"
     ]
   },
   "access-view-change-direct-rule": {
@@ -537,7 +537,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:674"
+      "squid/bot/access_view.py:680"
     ]
   },
   "access-view-change-internal-role-assignment": {
@@ -546,7 +546,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1413"
+      "squid/bot/access_view.py:1423"
     ]
   },
   "access-view-change-role-assignment": {
@@ -555,7 +555,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:699"
+      "squid/bot/access_view.py:706"
     ]
   },
   "access-view-composed-roles": {
@@ -564,7 +564,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1377"
+      "squid/bot/access_view.py:1387"
     ]
   },
   "access-view-create-internal-role": {
@@ -573,8 +573,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1427",
-      "squid/bot/access_view.py:772"
+      "squid/bot/access_view.py:1437",
+      "squid/bot/access_view.py:779"
     ]
   },
   "access-view-created-internal-role": {
@@ -589,7 +589,7 @@
       }
     ],
     "locations": [
-      "squid/bot/access_view.py:1255"
+      "squid/bot/access_view.py:1265"
     ]
   },
   "access-view-default": {
@@ -598,7 +598,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1056"
+      "squid/bot/access_view.py:1066"
     ]
   },
   "access-view-delete-and-its-assignments": {
@@ -613,7 +613,7 @@
       }
     ],
     "locations": [
-      "squid/bot/access_view.py:555"
+      "squid/bot/access_view.py:559"
     ]
   },
   "access-view-delete-internal-role": {
@@ -622,7 +622,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:553"
+      "squid/bot/access_view.py:563"
     ]
   },
   "access-view-delete-role": {
@@ -631,9 +631,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1021",
-      "squid/bot/access_view.py:1390",
-      "squid/bot/access_view.py:836"
+      "squid/bot/access_view.py:1031",
+      "squid/bot/access_view.py:1400",
+      "squid/bot/access_view.py:845"
     ]
   },
   "access-view-deleted-internal-role": {
@@ -648,7 +648,7 @@
       }
     ],
     "locations": [
-      "squid/bot/access_view.py:1281"
+      "squid/bot/access_view.py:1291"
     ]
   },
   "access-view-deny": {
@@ -657,7 +657,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1401"
+      "squid/bot/access_view.py:1411"
     ]
   },
   "access-view-description": {
@@ -666,7 +666,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1057"
+      "squid/bot/access_view.py:1067"
     ]
   },
   "access-view-display-name": {
@@ -675,7 +675,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1435"
+      "squid/bot/access_view.py:1445"
     ]
   },
   "access-view-effect": {
@@ -684,7 +684,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1347"
+      "squid/bot/access_view.py:1357"
     ]
   },
   "access-view-everywhere": {
@@ -693,7 +693,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1326"
+      "squid/bot/access_view.py:1336"
     ]
   },
   "access-view-exclude-pattern": {
@@ -702,7 +702,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1385"
+      "squid/bot/access_view.py:1395"
     ]
   },
   "access-view-excludes": {
@@ -711,7 +711,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1375"
+      "squid/bot/access_view.py:1385"
     ]
   },
   "access-view-forbid": {
@@ -720,7 +720,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1403"
+      "squid/bot/access_view.py:1413"
     ]
   },
   "access-view-include-pattern": {
@@ -729,7 +729,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1384"
+      "squid/bot/access_view.py:1394"
     ]
   },
   "access-view-include-role": {
@@ -738,7 +738,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1387"
+      "squid/bot/access_view.py:1397"
     ]
   },
   "access-view-includes": {
@@ -747,7 +747,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1374"
+      "squid/bot/access_view.py:1384"
     ]
   },
   "access-view-internal-role": {
@@ -756,7 +756,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1356"
+      "squid/bot/access_view.py:1366"
     ]
   },
   "access-view-internal-role-slug": {
@@ -765,7 +765,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1422"
+      "squid/bot/access_view.py:1432"
     ]
   },
   "access-view-internal-role-updated": {
@@ -774,9 +774,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:949",
-      "squid/bot/access_view.py:958",
-      "squid/bot/access_view.py:971"
+      "squid/bot/access_view.py:959",
+      "squid/bot/access_view.py:968",
+      "squid/bot/access_view.py:981"
     ]
   },
   "access-view-internal-roles": {
@@ -786,7 +786,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/access_view.py:171",
-      "squid/bot/access_view.py:764"
+      "squid/bot/access_view.py:771"
     ]
   },
   "access-view-management-rank": {
@@ -795,8 +795,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1437",
-      "squid/bot/access_view.py:819"
+      "squid/bot/access_view.py:1447",
+      "squid/bot/access_view.py:828"
     ]
   },
   "access-view-operation": {
@@ -805,9 +805,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1398",
-      "squid/bot/access_view.py:1416",
-      "squid/bot/access_view.py:1459"
+      "squid/bot/access_view.py:1408",
+      "squid/bot/access_view.py:1426",
+      "squid/bot/access_view.py:1469"
     ]
   },
   "access-view-pattern": {
@@ -816,7 +816,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1348"
+      "squid/bot/access_view.py:1358"
     ]
   },
   "access-view-permission-audit": {
@@ -825,7 +825,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1161"
+      "squid/bot/access_view.py:1171"
     ]
   },
   "access-view-permission-pattern": {
@@ -834,8 +834,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1408",
-      "squid/bot/access_view.py:1452"
+      "squid/bot/access_view.py:1418",
+      "squid/bot/access_view.py:1462"
     ]
   },
   "access-view-rank-help": {
@@ -844,7 +844,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1438"
+      "squid/bot/access_view.py:1448"
     ]
   },
   "access-view-reason": {
@@ -853,9 +853,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1353",
-      "squid/bot/access_view.py:1409",
-      "squid/bot/access_view.py:1423"
+      "squid/bot/access_view.py:1363",
+      "squid/bot/access_view.py:1419",
+      "squid/bot/access_view.py:1433"
     ]
   },
   "access-view-remove-included-role": {
@@ -864,7 +864,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1388"
+      "squid/bot/access_view.py:1398"
     ]
   },
   "access-view-remove-pattern": {
@@ -873,7 +873,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1386"
+      "squid/bot/access_view.py:1396"
     ]
   },
   "access-view-revoke": {
@@ -882,7 +882,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1405"
+      "squid/bot/access_view.py:1415"
     ]
   },
   "access-view-rules-and-assignments": {
@@ -891,7 +891,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:627"
+      "squid/bot/access_view.py:632"
     ]
   },
   "access-view-scope": {
@@ -900,10 +900,10 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1055",
-      "squid/bot/access_view.py:1322",
-      "squid/bot/access_view.py:1350",
-      "squid/bot/access_view.py:1358"
+      "squid/bot/access_view.py:1065",
+      "squid/bot/access_view.py:1332",
+      "squid/bot/access_view.py:1360",
+      "squid/bot/access_view.py:1368"
     ]
   },
   "access-view-set-rank": {
@@ -912,8 +912,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1389",
-      "squid/bot/access_view.py:813"
+      "squid/bot/access_view.py:1399",
+      "squid/bot/access_view.py:822"
     ]
   },
   "access-view-slug-help": {
@@ -922,7 +922,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1431"
+      "squid/bot/access_view.py:1441"
     ]
   },
   "access-view-slug-override": {
@@ -931,7 +931,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1430"
+      "squid/bot/access_view.py:1440"
     ]
   },
   "access-view-this-server": {
@@ -940,8 +940,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1325",
-      "squid/bot/access_view.py:442"
+      "squid/bot/access_view.py:1335",
+      "squid/bot/access_view.py:446"
     ]
   },
   "access-view-unassign": {
@@ -950,7 +950,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:1419"
+      "squid/bot/access_view.py:1429"
     ]
   },
   "access-who": {
@@ -959,27 +959,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/access_view.py:429"
-    ]
-  },
-  "account-claim-awaiting-review": {
-    "fingerprint": "e62abc451f593d087b77e68521e0ff6d143c93a4e8857843ad0d18f1c0007ed3",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "name",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "id",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/accounts/presentation.py:46"
+      "squid/bot/access_view.py:433"
     ]
   },
   "account-claim-heading": {
@@ -989,7 +969,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/accounts/workspace.py:225",
-      "squid/bot/accounts/workspace.py:342"
+      "squid/bot/accounts/workspace.py:349"
     ]
   },
   "account-claim-help": {
@@ -1018,22 +998,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/workspace.py:539"
-    ]
-  },
-  "account-credits-attributed": {
-    "fingerprint": "1fd2289fb33b646df64e7394a27433a487e5950eafd25accc470626ecbb3c598",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "name",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/accounts/presentation.py:38"
+      "squid/bot/accounts/workspace.py:540"
     ]
   },
   "account-credits-builds": {
@@ -1042,22 +1007,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:352"
-    ]
-  },
-  "account-credits-retained": {
-    "fingerprint": "5b7865fbc8e3a956b88146f88901df59c160bfc3d6bc3301ce6a2a77d9664b97",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "names",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/accounts/presentation.py:55"
+      "squid/bot/accounts/workspace.py:353"
     ]
   },
   "account-discord-linked": {
@@ -1072,7 +1022,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:14"
+      "squid/bot/accounts/presentation.py:10"
     ]
   },
   "account-discord-unlink-warning": {
@@ -1109,7 +1059,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:149"
+      "squid/bot/accounts/profile_editor.py:150"
     ]
   },
   "account-history-unlink": {
@@ -1151,7 +1101,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:288"
+      "squid/bot/accounts/workspace.py:295"
     ]
   },
   "account-link-help": {
@@ -1160,7 +1110,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:290"
+      "squid/bot/accounts/workspace.py:289"
     ]
   },
   "account-linked-identity-remove-warning": {
@@ -1195,7 +1145,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/workspace.py:548"
+      "squid/bot/accounts/workspace.py:549"
     ]
   },
   "account-merge-complete": {
@@ -1204,7 +1154,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:586"
+      "squid/bot/accounts/workspace.py:587"
     ]
   },
   "account-merge-heading": {
@@ -1213,7 +1163,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:375"
+      "squid/bot/accounts/workspace.py:382"
     ]
   },
   "account-merge-help": {
@@ -1231,7 +1181,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:390"
+      "squid/bot/accounts/workspace.py:391"
     ]
   },
   "account-merge-transfer-preview": {
@@ -1256,7 +1206,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/workspace.py:564"
+      "squid/bot/accounts/workspace.py:565"
     ]
   },
   "account-name-changed": {
@@ -1276,7 +1226,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:28"
+      "squid/bot/accounts/presentation.py:20"
     ]
   },
   "account-name-unchanged": {
@@ -1291,7 +1241,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/presentation.py:24"
+      "squid/bot/accounts/presentation.py:17"
     ]
   },
   "account-refresh-forbidden": {
@@ -1300,7 +1250,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:487"
+      "squid/bot/accounts/workspace.py:488"
     ]
   },
   "account-refresh-help": {
@@ -1309,7 +1259,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:295"
+      "squid/bot/accounts/workspace.py:294"
     ]
   },
   "account-refresh-member-action": {
@@ -1327,8 +1277,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:357",
-      "squid/bot/accounts/workspace.py:524"
+      "squid/bot/accounts/workspace.py:358",
+      "squid/bot/accounts/workspace.py:525"
     ]
   },
   "account-submit-claim": {
@@ -1337,7 +1287,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:526"
+      "squid/bot/accounts/workspace.py:527"
     ]
   },
   "account-view-account-option": {
@@ -1366,7 +1316,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:91"
+      "squid/bot/accounts/profile_editor.py:92"
     ]
   },
   "account-view-cancel": {
@@ -1393,7 +1343,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/overview.py:139"
+      "squid/bot/accounts/overview.py:144"
     ]
   },
   "account-view-current-discord": {
@@ -1411,7 +1361,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:79"
+      "squid/bot/accounts/profile_editor.py:80"
     ]
   },
   "account-view-edit-page": {
@@ -1429,7 +1379,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:75"
+      "squid/bot/accounts/profile_editor.py:76"
     ]
   },
   "account-view-edit-your-creator-page": {
@@ -1438,7 +1388,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:130"
+      "squid/bot/accounts/profile_editor.py:131"
     ]
   },
   "account-view-hidden": {
@@ -1474,7 +1424,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:110"
+      "squid/bot/accounts/profile_editor.py:111"
     ]
   },
   "account-view-label": {
@@ -1483,7 +1433,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:105"
+      "squid/bot/accounts/profile_editor.py:106"
     ]
   },
   "account-view-linked-accounts": {
@@ -1516,8 +1466,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:122",
-      "squid/bot/accounts/profile_editor.py:99"
+      "squid/bot/accounts/profile_editor.py:100",
+      "squid/bot/accounts/profile_editor.py:123"
     ]
   },
   "account-view-none-yet": {
@@ -1535,7 +1485,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:73"
+      "squid/bot/accounts/profile_editor.py:74"
     ]
   },
   "account-view-profile-link": {
@@ -1544,7 +1494,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:101"
+      "squid/bot/accounts/profile_editor.py:102"
     ]
   },
   "account-view-profile-saved": {
@@ -1553,7 +1503,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:208"
+      "squid/bot/accounts/profile_editor.py:209"
     ]
   },
   "account-view-pronouns": {
@@ -1562,7 +1512,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:85"
+      "squid/bot/accounts/profile_editor.py:86"
     ]
   },
   "account-view-public-page": {
@@ -1589,7 +1539,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:133"
+      "squid/bot/accounts/profile_editor.py:134"
     ]
   },
   "account-view-select-linked-account": {
@@ -1701,7 +1651,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/profile_editor.py:193"
+      "squid/bot/accounts/profile_editor.py:196"
     ]
   },
   "account-workspace-account": {
@@ -1728,7 +1678,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:570"
+      "squid/bot/accounts/workspace.py:571"
     ]
   },
   "account-workspace-claim-an-older-creator-name": {
@@ -1737,7 +1687,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:610"
+      "squid/bot/accounts/workspace.py:611"
     ]
   },
   "account-workspace-claim-creator-credit": {
@@ -1746,7 +1696,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:362"
+      "squid/bot/accounts/workspace.py:363"
     ]
   },
   "account-workspace-create-merge-code": {
@@ -1755,7 +1705,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:385"
+      "squid/bot/accounts/workspace.py:386"
     ]
   },
   "account-workspace-creator-name": {
@@ -1764,7 +1714,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:612"
+      "squid/bot/accounts/workspace.py:613"
     ]
   },
   "account-workspace-credit-setup-help": {
@@ -1791,7 +1741,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:606"
+      "squid/bot/accounts/workspace.py:607"
     ]
   },
   "account-workspace-in-game-link-code": {
@@ -1800,7 +1750,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:600"
+      "squid/bot/accounts/workspace.py:601"
     ]
   },
   "account-workspace-link-minecraft-account": {
@@ -1810,7 +1760,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/accounts/workspace.py:300",
-      "squid/bot/accounts/workspace.py:598"
+      "squid/bot/accounts/workspace.py:599"
     ]
   },
   "account-workspace-loading-account": {
@@ -1828,7 +1778,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:569"
+      "squid/bot/accounts/workspace.py:570"
     ]
   },
   "account-workspace-merge-code": {
@@ -1837,7 +1787,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:618"
+      "squid/bot/accounts/workspace.py:619"
     ]
   },
   "account-workspace-notifications": {
@@ -1874,7 +1824,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:616"
+      "squid/bot/accounts/workspace.py:617"
     ]
   },
   "account-workspace-profile-setup-help": {
@@ -1892,7 +1842,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:499"
+      "squid/bot/accounts/workspace.py:500"
     ]
   },
   "account-workspace-refresh-member-identity": {
@@ -1901,7 +1851,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/workspace.py:604"
+      "squid/bot/accounts/workspace.py:605"
     ]
   },
   "account-workspace-refresh-minecraft": {
@@ -2000,7 +1950,7 @@
       }
     ],
     "locations": [
-      "squid/core/accounts/models.py:230"
+      "squid/core/accounts/models.py:229"
     ]
   },
   "accounts-check-uuid-try-again": {
@@ -2098,7 +2048,7 @@
       }
     ],
     "locations": [
-      "squid/core/accounts/models.py:221"
+      "squid/core/accounts/models.py:220"
     ]
   },
   "accounts-discord-user-id-stored": {
@@ -2347,7 +2297,7 @@
       }
     ],
     "locations": [
-      "squid/core/accounts/models.py:243"
+      "squid/core/accounts/models.py:242"
     ]
   },
   "accounts-last-identity-required": {
@@ -3043,7 +2993,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/link_confirmation.py:155"
+      "squid/bot/accounts/link_confirmation.py:156"
     ]
   },
   "bot-consent-value": {
@@ -3072,7 +3022,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:432"
+      "squid/bot/notifications_view.py:435"
     ]
   },
   "bot-notifications-view-build-kind": {
@@ -3081,7 +3031,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:423"
+      "squid/bot/notifications_view.py:426"
     ]
   },
   "bot-notifications-view-creator": {
@@ -3108,7 +3058,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:400"
+      "squid/bot/notifications_view.py:403"
     ]
   },
   "bot-notifications-view-follow-creator": {
@@ -3117,7 +3067,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:244"
+      "squid/bot/notifications_view.py:245"
     ]
   },
   "bot-notifications-view-follow-matching-records": {
@@ -3126,8 +3076,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:254",
-      "squid/bot/notifications_view.py:419"
+      "squid/bot/notifications_view.py:255",
+      "squid/bot/notifications_view.py:422"
     ]
   },
   "bot-notifications-view-follow-record": {
@@ -3136,7 +3086,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:249"
+      "squid/bot/notifications_view.py:250"
     ]
   },
   "bot-notifications-view-following": {
@@ -3154,7 +3104,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:331"
+      "squid/bot/notifications_view.py:334"
     ]
   },
   "bot-notifications-view-following-that-record": {
@@ -3163,7 +3113,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:345"
+      "squid/bot/notifications_view.py:348"
     ]
   },
   "bot-notifications-view-mark-selected-read": {
@@ -3172,7 +3122,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:528"
+      "squid/bot/notifications_view.py:531"
     ]
   },
   "bot-notifications-view-mark-selected-unread": {
@@ -3181,7 +3131,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:534"
+      "squid/bot/notifications_view.py:537"
     ]
   },
   "bot-notifications-view-read": {
@@ -3190,7 +3140,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:515"
+      "squid/bot/notifications_view.py:518"
     ]
   },
   "bot-notifications-view-record": {
@@ -3217,7 +3167,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:261"
+      "squid/bot/notifications_view.py:262"
     ]
   },
   "bot-notifications-view-unread": {
@@ -3226,7 +3176,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:513"
+      "squid/bot/notifications_view.py:516"
     ]
   },
   "bot-notifications-view-version-scope": {
@@ -3235,7 +3185,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:441"
+      "squid/bot/notifications_view.py:444"
     ]
   },
   "bot-notifications-view-web-inbox": {
@@ -3727,7 +3677,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/settings/screen.py:265"
+      "squid/bot/settings/screen.py:267"
     ]
   },
   "bot-settings-view-smallest-record-builds": {
@@ -3793,7 +3743,7 @@
       }
     ],
     "locations": [
-      "squid/bot/settings/screen.py:397"
+      "squid/bot/settings/screen.py:399"
     ]
   },
   "bot-starboard-render-no-text-content": {
@@ -3859,7 +3809,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:351"
+      "squid/bot/starboard/screen.py:354"
     ]
   },
   "bot-starboard-screen-channel": {
@@ -3868,7 +3818,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:382"
+      "squid/bot/starboard/screen.py:385"
     ]
   },
   "bot-starboard-screen-create": {
@@ -3887,7 +3837,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/starboard/screen.py:159",
-      "squid/bot/starboard/screen.py:412"
+      "squid/bot/starboard/screen.py:415"
     ]
   },
   "bot-starboard-screen-created-starboard": {
@@ -3902,7 +3852,7 @@
       }
     ],
     "locations": [
-      "squid/bot/starboard/screen.py:296"
+      "squid/bot/starboard/screen.py:299"
     ]
   },
   "bot-starboard-screen-delete": {
@@ -3911,7 +3861,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:350"
+      "squid/bot/starboard/screen.py:353"
     ]
   },
   "bot-starboard-screen-delete-board": {
@@ -3920,7 +3870,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:252"
+      "squid/bot/starboard/screen.py:254"
     ]
   },
   "bot-starboard-screen-delete-starboard": {
@@ -3929,8 +3879,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:134",
-      "squid/bot/starboard/screen.py:367"
+      "squid/bot/starboard/screen.py:139",
+      "squid/bot/starboard/screen.py:370"
     ]
   },
   "bot-starboard-screen-direction": {
@@ -3939,7 +3889,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:428"
+      "squid/bot/starboard/screen.py:431"
     ]
   },
   "bot-starboard-screen-down": {
@@ -3948,7 +3898,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:432"
+      "squid/bot/starboard/screen.py:435"
     ]
   },
   "bot-starboard-screen-edit-role-weight": {
@@ -3957,7 +3907,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:221"
+      "squid/bot/starboard/screen.py:222"
     ]
   },
   "bot-starboard-screen-emoji": {
@@ -3966,7 +3916,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:426"
+      "squid/bot/starboard/screen.py:429"
     ]
   },
   "bot-starboard-screen-emojis": {
@@ -3976,7 +3926,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/starboard/screen.py:188",
-      "squid/bot/starboard/screen.py:385"
+      "squid/bot/starboard/screen.py:388"
     ]
   },
   "bot-starboard-screen-loading-starboards": {
@@ -3994,8 +3944,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:435",
-      "squid/bot/starboard/screen.py:442"
+      "squid/bot/starboard/screen.py:438",
+      "squid/bot/starboard/screen.py:445"
     ]
   },
   "bot-starboard-screen-name": {
@@ -4004,7 +3954,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:414"
+      "squid/bot/starboard/screen.py:417"
     ]
   },
   "bot-starboard-screen-post-threshold": {
@@ -4013,8 +3963,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:383",
-      "squid/bot/starboard/screen.py:420"
+      "squid/bot/starboard/screen.py:386",
+      "squid/bot/starboard/screen.py:423"
     ]
   },
   "bot-starboard-screen-removal-threshold": {
@@ -4023,7 +3973,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:384"
+      "squid/bot/starboard/screen.py:387"
     ]
   },
   "bot-starboard-screen-role-weights": {
@@ -4032,7 +3982,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:218"
+      "squid/bot/starboard/screen.py:219"
     ]
   },
   "bot-starboard-screen-settings": {
@@ -4059,7 +4009,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:371"
+      "squid/bot/starboard/screen.py:374"
     ]
   },
   "bot-starboard-screen-starboards": {
@@ -4077,7 +4027,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:431"
+      "squid/bot/starboard/screen.py:434"
     ]
   },
   "bot-submission-build-browse-approve": {
@@ -4105,7 +4055,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1184"
+      "squid/bot/catalogue/browse.py:1185"
     ]
   },
   "bot-submission-build-browse-cancel": {
@@ -4129,7 +4079,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:360"
+      "squid/bot/catalogue/schematics/tools.py:361"
     ]
   },
   "bot-submission-build-browse-convert-schematic": {
@@ -4138,7 +4088,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:369",
+      "squid/bot/catalogue/schematics/tools.py:370",
       "squid/bot/catalogue/schematics/tools.py:99"
     ]
   },
@@ -4166,7 +4116,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:870"
+      "squid/bot/catalogue/browse.py:871"
     ]
   },
   "bot-submission-build-browse-loading-build": {
@@ -4184,7 +4134,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1182"
+      "squid/bot/catalogue/browse.py:1183"
     ]
   },
   "bot-submission-build-browse-open-by-id": {
@@ -4193,7 +4143,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:695"
+      "squid/bot/catalogue/browse.py:696"
     ]
   },
   "bot-submission-build-browse-output-format": {
@@ -4202,7 +4152,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:372"
+      "squid/bot/catalogue/schematics/tools.py:373"
     ]
   },
   "bot-submission-build-browse-reject": {
@@ -4239,7 +4189,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:307"
+      "squid/bot/catalogue/records.py:310"
     ]
   },
   "bot-submission-records-evidence-gaps": {
@@ -4248,7 +4198,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:185"
+      "squid/bot/catalogue/records.py:188"
     ]
   },
   "bot-submission-records-lookup-record-category": {
@@ -4257,7 +4207,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:428"
+      "squid/bot/catalogue/records.py:431"
     ]
   },
   "bot-submission-records-rebuild-records": {
@@ -4266,8 +4216,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:250",
-      "squid/bot/catalogue/records.py:459"
+      "squid/bot/catalogue/records.py:253",
+      "squid/bot/catalogue/records.py:462"
     ]
   },
   "bot-submission-records-record-evidence-gaps": {
@@ -4285,7 +4235,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:140"
+      "squid/bot/catalogue/records.py:141"
     ]
   },
   "bot-submission-records-records": {
@@ -4294,7 +4244,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:221"
+      "squid/bot/catalogue/records.py:224"
     ]
   },
   "bot-submission-records-title-issues": {
@@ -4303,7 +4253,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:198"
+      "squid/bot/catalogue/records.py:201"
     ]
   },
   "bot-submission-schematics-and-more-not-listed": {
@@ -4473,7 +4423,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:751"
+      "squid/bot/catalogue/search/results.py:754"
     ]
   },
   "bot-submission-search-view-creator": {
@@ -4482,7 +4432,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:578"
+      "squid/bot/catalogue/search/results.py:581"
     ]
   },
   "bot-submission-search-view-kind": {
@@ -4497,7 +4447,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:785"
+      "squid/bot/catalogue/search/results.py:788"
     ]
   },
   "bot-submission-search-view-metrics": {
@@ -4517,7 +4467,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:762"
+      "squid/bot/catalogue/search/results.py:765"
     ]
   },
   "bot-submission-search-view-pattern": {
@@ -4526,7 +4476,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:574"
+      "squid/bot/catalogue/search/results.py:577"
     ]
   },
   "bot-submission-search-view-restriction": {
@@ -4535,7 +4485,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:572"
+      "squid/bot/catalogue/search/results.py:575"
     ]
   },
   "bot-submission-search-view-retry": {
@@ -4544,8 +4494,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:319",
-      "squid/bot/catalogue/search/results.py:412"
+      "squid/bot/catalogue/search/results.py:322",
+      "squid/bot/catalogue/search/results.py:415"
     ]
   },
   "bot-submission-search-view-search-results": {
@@ -4554,7 +4504,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:385"
+      "squid/bot/catalogue/search/results.py:388"
     ]
   },
   "bot-submission-search-view-showcase-tag": {
@@ -4563,7 +4513,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:576"
+      "squid/bot/catalogue/search/results.py:579"
     ]
   },
   "bot-submission-search-view-status": {
@@ -4578,7 +4528,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:774"
+      "squid/bot/catalogue/search/results.py:777"
     ]
   },
   "bot-submission-search-view-tag": {
@@ -4587,7 +4537,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:582"
+      "squid/bot/catalogue/search/results.py:585"
     ]
   },
   "bot-submission-search-view-tags": {
@@ -4607,7 +4557,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:794"
+      "squid/bot/catalogue/search/results.py:797"
     ]
   },
   "bot-submission-search-view-value": {
@@ -4627,7 +4577,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:802"
+      "squid/bot/catalogue/search/results.py:805"
     ]
   },
   "bot-submission-search-view-version": {
@@ -4636,7 +4586,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:580"
+      "squid/bot/catalogue/search/results.py:583"
     ]
   },
   "bot-submission-search-view-view-build": {
@@ -4708,7 +4658,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:495"
+      "squid/bot/submission/ui/build_edit.py:498"
     ]
   },
   "bot-submission-ui-views-back": {
@@ -4717,7 +4667,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:500"
+      "squid/bot/submission/ui/build_edit.py:503"
     ]
   },
   "bot-submission-ui-views-cancel": {
@@ -4726,7 +4676,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:531"
+      "squid/bot/submission/ui/build_edit.py:529"
     ]
   },
   "bot-submission-ui-views-edit-build": {
@@ -4753,7 +4703,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:598"
+      "squid/bot/submission/ui/build_edit.py:595"
     ]
   },
   "bot-submission-ui-views-reload-latest": {
@@ -4771,7 +4721,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:506"
+      "squid/bot/submission/ui/build_edit.py:509"
     ]
   },
   "bot-tags-view-add-restriction-alias": {
@@ -4780,7 +4730,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:281"
+      "squid/bot/tags_view.py:284"
     ]
   },
   "bot-tags-view-approve": {
@@ -4789,7 +4739,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:419"
+      "squid/bot/tags_view.py:422"
     ]
   },
   "bot-tags-view-archive": {
@@ -4798,7 +4748,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:421"
+      "squid/bot/tags_view.py:424"
     ]
   },
   "bot-tags-view-cancel": {
@@ -4807,7 +4757,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:359"
+      "squid/bot/tags_view.py:362"
     ]
   },
   "bot-tags-view-catalogue": {
@@ -4816,7 +4766,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:184"
+      "squid/bot/tags_view.py:185"
     ]
   },
   "bot-tags-view-confirm": {
@@ -4825,7 +4775,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:358"
+      "squid/bot/tags_view.py:361"
     ]
   },
   "bot-tags-view-confirm-action": {
@@ -4854,7 +4804,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:205"
+      "squid/bot/tags_view.py:215"
     ]
   },
   "bot-tags-view-display-name": {
@@ -4863,7 +4813,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:428"
+      "squid/bot/tags_view.py:431"
     ]
   },
   "bot-tags-view-id": {
@@ -4872,7 +4822,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:409"
+      "squid/bot/tags_view.py:412"
     ]
   },
   "bot-tags-view-kind": {
@@ -4881,7 +4831,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:410"
+      "squid/bot/tags_view.py:413"
     ]
   },
   "bot-tags-view-loading-tags": {
@@ -4890,7 +4840,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:219"
+      "squid/bot/tags_view.py:220"
     ]
   },
   "bot-tags-view-moderated": {
@@ -4910,7 +4860,7 @@
       }
     ],
     "locations": [
-      "squid/bot/tags_view.py:393"
+      "squid/bot/tags_view.py:396"
     ]
   },
   "bot-tags-view-moderation": {
@@ -4919,7 +4869,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:187"
+      "squid/bot/tags_view.py:188"
     ]
   },
   "bot-tags-view-new-alias": {
@@ -4928,7 +4878,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:286"
+      "squid/bot/tags_view.py:289"
     ]
   },
   "bot-tags-view-no-public-build-tags-are-available": {
@@ -4937,7 +4887,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:155"
+      "squid/bot/tags_view.py:156"
     ]
   },
   "bot-tags-view-propose": {
@@ -4946,7 +4896,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:185"
+      "squid/bot/tags_view.py:186"
     ]
   },
   "bot-tags-view-propose-showcase-tag": {
@@ -4955,7 +4905,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:426"
+      "squid/bot/tags_view.py:429"
     ]
   },
   "bot-tags-view-propose-tag": {
@@ -4964,7 +4914,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:247"
+      "squid/bot/tags_view.py:248"
     ]
   },
   "bot-tags-view-published-build-tags": {
@@ -4973,7 +4923,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:154"
+      "squid/bot/tags_view.py:155"
     ]
   },
   "bot-tags-view-query-field": {
@@ -4982,7 +4932,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:413"
+      "squid/bot/tags_view.py:416"
     ]
   },
   "bot-tags-view-query-field-help": {
@@ -4991,7 +4941,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:446"
+      "squid/bot/tags_view.py:449"
     ]
   },
   "bot-tags-view-query-field-override": {
@@ -5000,7 +4950,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:445"
+      "squid/bot/tags_view.py:448"
     ]
   },
   "bot-tags-view-reject": {
@@ -5009,7 +4959,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:420"
+      "squid/bot/tags_view.py:423"
     ]
   },
   "bot-tags-view-restriction-alias-added": {
@@ -5018,7 +4968,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:321"
+      "squid/bot/tags_view.py:324"
     ]
   },
   "bot-tags-view-restriction-aliases": {
@@ -5027,7 +4977,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:190"
+      "squid/bot/tags_view.py:191"
     ]
   },
   "bot-tags-view-tag-is-awaiting-staff-approval": {
@@ -5042,7 +4992,7 @@
       }
     ],
     "locations": [
-      "squid/bot/tags_view.py:344"
+      "squid/bot/tags_view.py:347"
     ]
   },
   "bot-tags-view-tag-proposals-awaiting-review": {
@@ -5051,7 +5001,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:177"
+      "squid/bot/tags_view.py:178"
     ]
   },
   "bot-tags-view-value": {
@@ -5060,7 +5010,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:412"
+      "squid/bot/tags_view.py:415"
     ]
   },
   "bot-tags-view-value-type": {
@@ -5069,7 +5019,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:430"
+      "squid/bot/tags_view.py:433"
     ]
   },
   "bot-ui-add": {
@@ -5517,7 +5467,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:435",
+      "squid/bot/catalogue/records.py:438",
       "squid/bot/version_tracking_cog.py:196"
     ]
   },
@@ -5527,9 +5477,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:431",
-      "squid/bot/tags_view.py:411",
-      "squid/bot/tags_view.py:436",
+      "squid/bot/catalogue/records.py:434",
+      "squid/bot/tags_view.py:414",
+      "squid/bot/tags_view.py:439",
       "squid/bot/version_tracking_cog.py:192",
       "squid/bot/version_tracking_cog.py:87"
     ]
@@ -5540,7 +5490,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:434",
+      "squid/bot/catalogue/records.py:437",
       "squid/bot/version_tracking_cog.py:195"
     ]
   },
@@ -5611,7 +5561,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:68"
+      "squid/bot/voting/controls.py:69"
     ]
   },
   "bot-voting-poll-wizard-cancel": {
@@ -5620,7 +5570,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/poll_wizard.py:496"
+      "squid/bot/voting/poll_wizard.py:494"
     ]
   },
   "bot-voting-poll-wizard-closes-after": {
@@ -5963,7 +5913,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1149"
+      "squid/bot/catalogue/browse.py:1150"
     ]
   },
   "browse-query-all-records": {
@@ -5972,7 +5922,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1149"
+      "squid/bot/catalogue/browse.py:1150"
     ]
   },
   "browse-query-summary": {
@@ -5992,7 +5942,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/browse.py:749"
+      "squid/bot/catalogue/browse.py:750"
     ]
   },
   "build-attachment-type-rejected": {
@@ -6025,7 +5975,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:672"
+      "squid/bot/catalogue/browse.py:673"
     ]
   },
   "build-browse-record-tools": {
@@ -6034,7 +5984,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:688"
+      "squid/bot/catalogue/browse.py:689"
     ]
   },
   "build-browse-records": {
@@ -6043,7 +5993,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:680"
+      "squid/bot/catalogue/browse.py:681"
     ]
   },
   "build-browser-close-search": {
@@ -6052,7 +6002,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:751"
+      "squid/bot/catalogue/browse.py:752"
     ]
   },
   "build-browser-edit-search": {
@@ -6061,7 +6011,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:753"
+      "squid/bot/catalogue/browse.py:754"
     ]
   },
   "build-category-choose": {
@@ -6292,7 +6242,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/browse.py:1100"
+      "squid/bot/catalogue/browse.py:1101"
     ]
   },
   "build-credit-open-page": {
@@ -6301,7 +6251,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1117"
+      "squid/bot/catalogue/browse.py:1118"
     ]
   },
   "build-credit-search-name": {
@@ -6310,7 +6260,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1119"
+      "squid/bot/catalogue/browse.py:1120"
     ]
   },
   "build-drafts-detected": {
@@ -6550,7 +6500,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:623"
+      "squid/bot/submission/ui/build_edit.py:620"
     ]
   },
   "build-edit-history-unlisted": {
@@ -6568,7 +6518,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:575"
+      "squid/bot/submission/ui/build_edit.py:572"
     ]
   },
   "build-edit-review-queued": {
@@ -6583,7 +6533,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:637"
+      "squid/bot/submission/ui/build_edit.py:634"
     ]
   },
   "build-edit-search-destination": {
@@ -6598,7 +6548,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:559"
+      "squid/bot/submission/ui/build_edit.py:556"
     ]
   },
   "build-edit-search-patterns": {
@@ -6607,7 +6557,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:516"
+      "squid/bot/submission/ui/build_edit.py:519"
     ]
   },
   "build-edit-search-unavailable": {
@@ -6616,7 +6566,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:568"
+      "squid/bot/submission/ui/build_edit.py:565"
     ]
   },
   "build-edit-submit-for-review": {
@@ -6625,7 +6575,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:493"
+      "squid/bot/submission/ui/build_edit.py:496"
     ]
   },
   "build-edit-vote-title": {
@@ -6679,7 +6629,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:680"
+      "squid/bot/submission/ui/build_edit.py:677"
     ]
   },
   "build-editor-edit-tags": {
@@ -6706,7 +6656,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:434"
+      "squid/bot/submission/ui/build_edit.py:436"
     ]
   },
   "build-editor-reloaded-discarded-changes": {
@@ -6739,7 +6689,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:480"
+      "squid/bot/submission/ui/build_edit.py:483"
     ]
   },
   "build-editor-review-hint": {
@@ -6785,7 +6735,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:456"
+      "squid/bot/submission/ui/build_edit.py:459"
     ]
   },
   "build-id-not-visible": {
@@ -6794,8 +6744,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:741",
-      "squid/bot/catalogue/browse.py:913"
+      "squid/bot/catalogue/browse.py:742",
+      "squid/bot/catalogue/browse.py:914"
     ]
   },
   "build-input-extender-orientation": {
@@ -6849,7 +6799,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:311"
+      "squid/bot/catalogue/browse.py:310"
     ]
   },
   "build-review-approve-title": {
@@ -6864,7 +6814,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/browse.py:310"
+      "squid/bot/catalogue/browse.py:311"
     ]
   },
   "build-review-reject-effect": {
@@ -6873,7 +6823,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:316"
+      "squid/bot/catalogue/browse.py:315"
     ]
   },
   "build-review-reject-title": {
@@ -6888,7 +6838,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/browse.py:315"
+      "squid/bot/catalogue/browse.py:316"
     ]
   },
   "build-review-state-updated": {
@@ -6907,7 +6857,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:155"
+      "squid/bot/catalogue/schematics/tools.py:156"
     ]
   },
   "build-schematic-not-public": {
@@ -6916,7 +6866,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:160"
+      "squid/bot/catalogue/schematics/tools.py:161"
     ]
   },
   "build-schematic-tools-hide": {
@@ -6943,10 +6893,10 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:180",
-      "squid/bot/catalogue/search/results.py:184",
-      "squid/bot/catalogue/search/results.py:263",
-      "squid/bot/catalogue/search/results.py:316"
+      "squid/bot/catalogue/search/results.py:181",
+      "squid/bot/catalogue/search/results.py:185",
+      "squid/bot/catalogue/search/results.py:264",
+      "squid/bot/catalogue/search/results.py:320"
     ]
   },
   "build-search-load-failed": {
@@ -6955,7 +6905,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:411"
+      "squid/bot/catalogue/search/results.py:414"
     ]
   },
   "build-search-loading": {
@@ -6964,7 +6914,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:410"
+      "squid/bot/catalogue/search/results.py:413"
     ]
   },
   "build-search-matching-mode-help": {
@@ -6982,7 +6932,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:541"
+      "squid/bot/catalogue/search/results.py:544"
     ]
   },
   "build-search-query-help": {
@@ -7269,8 +7219,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:821",
-      "squid/bot/catalogue/search/help.py:224"
+      "squid/bot/catalogue/browse.py:822",
+      "squid/bot/catalogue/search/help.py:225"
     ]
   },
   "catalogue-search-help-close": {
@@ -10143,7 +10093,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:156"
+      "squid/bot/give_redstoner_cog.py:154"
     ]
   },
   "command-redstoner-name": {
@@ -10152,7 +10102,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:155"
+      "squid/bot/give_redstoner_cog.py:153"
     ]
   },
   "command-runtime-settings-help": {
@@ -10647,7 +10597,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/link_confirmation.py:170"
+      "squid/bot/accounts/link_confirmation.py:171"
     ]
   },
   "consent-discord-account": {
@@ -10676,7 +10626,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/link_confirmation.py:165"
+      "squid/bot/accounts/link_confirmation.py:166"
     ]
   },
   "consent-link-to-your-discord-account": {
@@ -10715,7 +10665,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/link_confirmation.py:151"
+      "squid/bot/accounts/link_confirmation.py:152"
     ]
   },
   "consent-notice-versioning": {
@@ -11215,8 +11165,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:111",
-      "squid/bot/submission/ui/credits.py:151"
+      "squid/bot/submission/ui/credits.py:112",
+      "squid/bot/submission/ui/credits.py:152"
     ]
   },
   "credits-add-discord": {
@@ -11225,7 +11175,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:149"
+      "squid/bot/submission/ui/credits.py:150"
     ]
   },
   "credits-add-name": {
@@ -11234,7 +11184,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:109"
+      "squid/bot/submission/ui/credits.py:110"
     ]
   },
   "credits-add-reference": {
@@ -11243,8 +11193,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:165",
-      "squid/bot/submission/ui/credits.py:276"
+      "squid/bot/submission/ui/credits.py:166",
+      "squid/bot/submission/ui/credits.py:278"
     ]
   },
   "credits-discord-user": {
@@ -11253,7 +11203,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:155"
+      "squid/bot/submission/ui/credits.py:156"
     ]
   },
   "credits-edit": {
@@ -11271,7 +11221,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:115"
+      "squid/bot/submission/ui/credits.py:116"
     ]
   },
   "credits-name": {
@@ -11280,7 +11230,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:298",
+      "squid/bot/submission/ui/credits.py:300",
       "squid/bot/submission/ui/credits.py:70"
     ]
   },
@@ -11290,7 +11240,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:243"
+      "squid/bot/submission/ui/credits.py:245"
     ]
   },
   "credits-nominate": {
@@ -11299,7 +11249,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:133"
+      "squid/bot/submission/ui/credits.py:134"
     ]
   },
   "credits-player-name": {
@@ -11308,7 +11258,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:127"
+      "squid/bot/submission/ui/credits.py:128"
     ]
   },
   "credits-profile": {
@@ -11326,7 +11276,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:134"
+      "squid/bot/submission/ui/credits.py:135"
     ]
   },
   "credits-proposed-account": {
@@ -11350,7 +11300,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:294"
+      "squid/bot/submission/ui/credits.py:296"
     ]
   },
   "credits-reference-bedrock": {
@@ -11359,7 +11309,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:289"
+      "squid/bot/submission/ui/credits.py:291"
     ]
   },
   "credits-reference-discord": {
@@ -11368,7 +11318,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:281"
+      "squid/bot/submission/ui/credits.py:283"
     ]
   },
   "credits-reference-discord-name": {
@@ -11377,7 +11327,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:283"
+      "squid/bot/submission/ui/credits.py:285"
     ]
   },
   "credits-reference-help": {
@@ -11386,7 +11336,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:295"
+      "squid/bot/submission/ui/credits.py:297"
     ]
   },
   "credits-reference-java": {
@@ -11395,7 +11345,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:286"
+      "squid/bot/submission/ui/credits.py:288"
     ]
   },
   "credits-reference-type": {
@@ -11404,7 +11354,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:279"
+      "squid/bot/submission/ui/credits.py:281"
     ]
   },
   "credits-remove": {
@@ -11431,7 +11381,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/credits.py:190"
+      "squid/bot/submission/ui/credits.py:192"
     ]
   },
   "credits-title": {
@@ -11449,7 +11399,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:403"
+      "squid/bot/diagnostics/screen.py:404"
     ]
   },
   "diagnostics-attachment-page-hint": {
@@ -11483,7 +11433,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:344"
+      "squid/bot/diagnostics/screen.py:345"
     ]
   },
   "diagnostics-controls-not-owner": {
@@ -11528,7 +11478,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:254"
+      "squid/bot/diagnostics/screen.py:255"
     ]
   },
   "diagnostics-no-stored-error": {
@@ -11546,7 +11496,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:173"
+      "squid/bot/diagnostics/screen.py:174"
     ]
   },
   "diagnostics-report-list-stale": {
@@ -11570,7 +11520,7 @@
       }
     ],
     "locations": [
-      "squid/bot/diagnostics/screen.py:411"
+      "squid/bot/diagnostics/screen.py:412"
     ]
   },
   "diagnostics-update-check-failed": {
@@ -11588,7 +11538,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:410"
+      "squid/bot/diagnostics/screen.py:411"
     ]
   },
   "diagnostics-view-clear-all": {
@@ -11597,7 +11547,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:300"
+      "squid/bot/diagnostics/screen.py:301"
     ]
   },
   "diagnostics-view-clear-every-error-report": {
@@ -11606,7 +11556,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:209"
+      "squid/bot/diagnostics/screen.py:213"
     ]
   },
   "diagnostics-view-delete-reports": {
@@ -11615,7 +11565,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:217"
+      "squid/bot/diagnostics/screen.py:218"
     ]
   },
   "diagnostics-view-deleted-stored-error-reports": {
@@ -11654,7 +11604,7 @@
       }
     ],
     "locations": [
-      "squid/bot/diagnostics/screen.py:310"
+      "squid/bot/diagnostics/screen.py:311"
     ]
   },
   "diagnostics-view-errors-cleared": {
@@ -11663,7 +11613,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:270"
+      "squid/bot/diagnostics/screen.py:276"
     ]
   },
   "diagnostics-view-exception": {
@@ -11672,7 +11622,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:397"
+      "squid/bot/diagnostics/screen.py:398"
     ]
   },
   "diagnostics-view-later": {
@@ -11690,7 +11640,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:284"
+      "squid/bot/diagnostics/screen.py:285"
     ]
   },
   "diagnostics-view-log-tail": {
@@ -11699,7 +11649,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:320"
+      "squid/bot/diagnostics/screen.py:321"
     ]
   },
   "diagnostics-view-no-traceback-was-recorded": {
@@ -11708,7 +11658,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:306"
+      "squid/bot/diagnostics/screen.py:307"
     ]
   },
   "diagnostics-view-recent-errors": {
@@ -11717,7 +11667,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:253"
+      "squid/bot/diagnostics/screen.py:254"
     ]
   },
   "diagnostics-view-refresh-reports": {
@@ -11744,7 +11694,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:393"
+      "squid/bot/diagnostics/screen.py:394"
     ]
   },
   "diagnostics-view-where": {
@@ -11753,7 +11703,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:396"
+      "squid/bot/diagnostics/screen.py:397"
     ]
   },
   "diagnostics-view-work-lost": {
@@ -11762,7 +11712,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:402"
+      "squid/bot/diagnostics/screen.py:403"
     ]
   },
   "diagnostics-view-work-lost-only": {
@@ -11771,7 +11721,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/diagnostics/screen.py:290"
+      "squid/bot/diagnostics/screen.py:291"
     ]
   },
   "discord-indexing-description": {
@@ -11807,7 +11757,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/indexing.py:68"
+      "squid/bot/submission/indexing.py:70"
     ]
   },
   "discord-indexing-manage": {
@@ -11817,7 +11767,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/accounts/workspace.py:328",
-      "squid/bot/submission/indexing.py:73"
+      "squid/bot/submission/indexing.py:74"
     ]
   },
   "discord-indexing-off": {
@@ -11844,9 +11794,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1222",
-      "squid/bot/submission/ui/drafts.py:659",
-      "squid/bot/submission/ui/drafts.py:867"
+      "squid/bot/submission/ui/drafts.py:1227",
+      "squid/bot/submission/ui/drafts.py:660",
+      "squid/bot/submission/ui/drafts.py:872"
     ]
   },
   "draft-editor-build-size": {
@@ -11873,7 +11823,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:833"
+      "squid/bot/submission/ui/drafts.py:839"
     ]
   },
   "draft-editor-done": {
@@ -11882,8 +11832,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:702",
-      "squid/bot/submission/ui/expandable_size.py:244",
+      "squid/bot/submission/ui/build_edit.py:699",
+      "squid/bot/submission/ui/expandable_size.py:243",
       "squid/bot/submission/ui/sections.py:386"
     ]
   },
@@ -11902,7 +11852,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:657",
+      "squid/bot/submission/ui/drafts.py:658",
       "squid/bot/submission/ui/editor.py:37",
       "squid/bot/submission/ui/sections.py:230"
     ]
@@ -11913,7 +11863,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:759"
+      "squid/bot/submission/ui/drafts.py:764"
     ]
   },
   "draft-editor-editors": {
@@ -11922,7 +11872,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:723"
+      "squid/bot/submission/ui/drafts.py:726"
     ]
   },
   "draft-editor-expired": {
@@ -11949,7 +11899,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1176"
+      "squid/bot/submission/ui/drafts.py:1181"
     ]
   },
   "draft-editor-file-failed-final": {
@@ -11958,7 +11908,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1178"
+      "squid/bot/submission/ui/drafts.py:1183"
     ]
   },
   "draft-editor-file-kind-image": {
@@ -11967,7 +11917,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1168"
+      "squid/bot/submission/ui/drafts.py:1173"
     ]
   },
   "draft-editor-file-kind-schematic": {
@@ -11976,7 +11926,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1167"
+      "squid/bot/submission/ui/drafts.py:1172"
     ]
   },
   "draft-editor-file-kind-unknown": {
@@ -11985,7 +11935,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1170"
+      "squid/bot/submission/ui/drafts.py:1175"
     ]
   },
   "draft-editor-file-kind-video": {
@@ -11994,7 +11944,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1169"
+      "squid/bot/submission/ui/drafts.py:1174"
     ]
   },
   "draft-editor-file-not-added": {
@@ -12003,7 +11953,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1180"
+      "squid/bot/submission/ui/drafts.py:1185"
     ]
   },
   "draft-editor-file-not-used": {
@@ -12012,7 +11962,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1182"
+      "squid/bot/submission/ui/drafts.py:1187"
     ]
   },
   "draft-editor-file-uploading": {
@@ -12021,7 +11971,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1184"
+      "squid/bot/submission/ui/drafts.py:1189"
     ]
   },
   "draft-editor-files-empty": {
@@ -12030,7 +11980,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1159"
+      "squid/bot/submission/ui/drafts.py:1164"
     ]
   },
   "draft-editor-files-failed": {
@@ -12054,7 +12004,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:814"
+      "squid/bot/submission/ui/drafts.py:820"
     ]
   },
   "draft-editor-files-label": {
@@ -12063,7 +12013,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1226"
+      "squid/bot/submission/ui/drafts.py:1231"
     ]
   },
   "draft-editor-files-none": {
@@ -12072,7 +12022,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1163"
+      "squid/bot/submission/ui/drafts.py:1168"
     ]
   },
   "draft-editor-files-title": {
@@ -12081,7 +12031,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1155"
+      "squid/bot/submission/ui/drafts.py:1160"
     ]
   },
   "draft-editor-issue-media-processing": {
@@ -12090,7 +12040,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1284"
+      "squid/bot/submission/ui/drafts.py:1289"
     ]
   },
   "draft-editor-issue-media-rejected": {
@@ -12099,7 +12049,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1286"
+      "squid/bot/submission/ui/drafts.py:1291"
     ]
   },
   "draft-editor-issue-permission": {
@@ -12108,7 +12058,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1300"
+      "squid/bot/submission/ui/drafts.py:1305"
     ]
   },
   "draft-editor-issue-retry-exhausted": {
@@ -12117,7 +12067,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1295"
+      "squid/bot/submission/ui/drafts.py:1300"
     ]
   },
   "draft-editor-issue-schema-unsupported": {
@@ -12126,7 +12076,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1266"
+      "squid/bot/submission/ui/drafts.py:1271"
     ]
   },
   "draft-editor-issue-schematic-primary": {
@@ -12135,7 +12085,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1279"
+      "squid/bot/submission/ui/drafts.py:1284"
     ]
   },
   "draft-editor-issue-schematic-processing": {
@@ -12144,7 +12094,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1273"
+      "squid/bot/submission/ui/drafts.py:1278"
     ]
   },
   "draft-editor-issue-schematic-rejected": {
@@ -12153,7 +12103,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1275"
+      "squid/bot/submission/ui/drafts.py:1280"
     ]
   },
   "draft-editor-issue-schematic-required": {
@@ -12162,7 +12112,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1271"
+      "squid/bot/submission/ui/drafts.py:1276"
     ]
   },
   "draft-editor-issue-sponsor": {
@@ -12171,7 +12121,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1290"
+      "squid/bot/submission/ui/drafts.py:1295"
     ]
   },
   "draft-editor-issue-target-rejected": {
@@ -12180,7 +12130,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1302"
+      "squid/bot/submission/ui/drafts.py:1307"
     ]
   },
   "draft-editor-loading": {
@@ -12189,7 +12139,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:633"
+      "squid/bot/submission/ui/drafts.py:634"
     ]
   },
   "draft-editor-main-schematic": {
@@ -12198,7 +12148,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:855"
+      "squid/bot/submission/ui/drafts.py:859"
     ]
   },
   "draft-editor-main-schematic-help": {
@@ -12207,7 +12157,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:822"
+      "squid/bot/submission/ui/drafts.py:828"
     ]
   },
   "draft-editor-no": {
@@ -12216,8 +12166,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:470",
-      "squid/bot/submission/ui/sections.py:575",
+      "squid/bot/submission/ui/sections.py:471",
+      "squid/bot/submission/ui/sections.py:576",
       "squid/bot/submission/ui/showcase_tags.py:130"
     ]
   },
@@ -12227,8 +12177,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:438",
-      "squid/bot/submission/ui/sections.py:461"
+      "squid/bot/submission/ui/sections.py:439",
+      "squid/bot/submission/ui/sections.py:462"
     ]
   },
   "draft-editor-nothing-chosen": {
@@ -12246,7 +12196,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:621"
+      "squid/bot/submission/ui/sections.py:622"
     ]
   },
   "draft-editor-owner-submits": {
@@ -12255,7 +12205,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:713"
+      "squid/bot/submission/ui/drafts.py:716"
     ]
   },
   "draft-editor-picker-other-pages": {
@@ -12288,8 +12238,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/build_edit.py:522",
-      "squid/bot/submission/ui/drafts.py:687"
+      "squid/bot/submission/ui/build_edit.py:524",
+      "squid/bot/submission/ui/drafts.py:689"
     ]
   },
   "draft-editor-preview-failed": {
@@ -12298,8 +12248,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1074",
-      "squid/bot/submission/ui/drafts.py:1076"
+      "squid/bot/submission/ui/drafts.py:1079",
+      "squid/bot/submission/ui/drafts.py:1081"
     ]
   },
   "draft-editor-preview-intro": {
@@ -12308,7 +12258,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1065"
+      "squid/bot/submission/ui/drafts.py:1070"
     ]
   },
   "draft-editor-preview-loading": {
@@ -12317,7 +12267,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1078"
+      "squid/bot/submission/ui/drafts.py:1083"
     ]
   },
   "draft-editor-problem-above-maximum": {
@@ -12326,7 +12276,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:718"
+      "squid/bot/submission/ui/sections.py:719"
     ]
   },
   "draft-editor-problem-below-minimum": {
@@ -12335,7 +12285,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:716"
+      "squid/bot/submission/ui/sections.py:717"
     ]
   },
   "draft-editor-problem-required": {
@@ -12344,7 +12294,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:712"
+      "squid/bot/submission/ui/sections.py:713"
     ]
   },
   "draft-editor-problem-required-value": {
@@ -12353,7 +12303,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:714"
+      "squid/bot/submission/ui/sections.py:715"
     ]
   },
   "draft-editor-problem-too-few-items": {
@@ -12362,7 +12312,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:724"
+      "squid/bot/submission/ui/sections.py:725"
     ]
   },
   "draft-editor-problem-too-long": {
@@ -12371,7 +12321,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:722"
+      "squid/bot/submission/ui/sections.py:723"
     ]
   },
   "draft-editor-problem-too-many-items": {
@@ -12380,7 +12330,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:726"
+      "squid/bot/submission/ui/sections.py:727"
     ]
   },
   "draft-editor-problem-too-short": {
@@ -12389,7 +12339,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:720"
+      "squid/bot/submission/ui/sections.py:721"
     ]
   },
   "draft-editor-problem-unknown-field": {
@@ -12398,7 +12348,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:734"
+      "squid/bot/submission/ui/sections.py:735"
     ]
   },
   "draft-editor-problem-unknown-option": {
@@ -12407,7 +12357,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:732"
+      "squid/bot/submission/ui/sections.py:733"
     ]
   },
   "draft-editor-problem-wrong-type": {
@@ -12416,7 +12366,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:736"
+      "squid/bot/submission/ui/sections.py:737"
     ]
   },
   "draft-editor-ready": {
@@ -12425,7 +12375,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:715"
+      "squid/bot/submission/ui/drafts.py:718"
     ]
   },
   "draft-editor-refresh": {
@@ -12434,8 +12384,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:695",
-      "squid/bot/submission/ui/drafts.py:748"
+      "squid/bot/submission/ui/drafts.py:697",
+      "squid/bot/submission/ui/drafts.py:752"
     ]
   },
   "draft-editor-remove-file": {
@@ -12444,7 +12394,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:846"
+      "squid/bot/submission/ui/drafts.py:850"
     ]
   },
   "draft-editor-reopen": {
@@ -12462,7 +12412,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:843"
+      "squid/bot/submission/ui/drafts.py:848"
     ]
   },
   "draft-editor-replace-title": {
@@ -12471,7 +12421,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:915"
+      "squid/bot/submission/ui/drafts.py:920"
     ]
   },
   "draft-editor-replacement-failed": {
@@ -12489,7 +12439,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:916"
+      "squid/bot/submission/ui/drafts.py:921"
     ]
   },
   "draft-editor-required": {
@@ -12498,8 +12448,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:436",
-      "squid/bot/submission/ui/sections.py:460"
+      "squid/bot/submission/ui/sections.py:437",
+      "squid/bot/submission/ui/sections.py:461"
     ]
   },
   "draft-editor-required-left": {
@@ -12514,7 +12464,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:704"
+      "squid/bot/submission/ui/drafts.py:707"
     ]
   },
   "draft-editor-section-empty": {
@@ -12523,7 +12473,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:408"
+      "squid/bot/submission/ui/sections.py:409"
     ]
   },
   "draft-editor-section-gone": {
@@ -12541,7 +12491,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:660"
+      "squid/bot/submission/ui/sections.py:661"
     ]
   },
   "draft-editor-size-help": {
@@ -12550,7 +12500,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:682"
+      "squid/bot/submission/ui/sections.py:683"
     ]
   },
   "draft-editor-status-creating": {
@@ -12559,7 +12509,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1122"
+      "squid/bot/submission/ui/drafts.py:1127"
     ]
   },
   "draft-editor-status-done": {
@@ -12574,7 +12524,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1129"
+      "squid/bot/submission/ui/drafts.py:1134"
     ]
   },
   "draft-editor-status-done-unknown": {
@@ -12583,7 +12533,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1134"
+      "squid/bot/submission/ui/drafts.py:1139"
     ]
   },
   "draft-editor-status-editing": {
@@ -12598,7 +12548,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1103"
+      "squid/bot/submission/ui/drafts.py:1108"
     ]
   },
   "draft-editor-status-expired": {
@@ -12607,7 +12557,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1137"
+      "squid/bot/submission/ui/drafts.py:1142"
     ]
   },
   "draft-editor-status-needs-changes": {
@@ -12616,7 +12566,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1117"
+      "squid/bot/submission/ui/drafts.py:1122"
     ]
   },
   "draft-editor-status-waiting": {
@@ -12625,7 +12575,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1111"
+      "squid/bot/submission/ui/drafts.py:1116"
     ]
   },
   "draft-editor-submit": {
@@ -12634,7 +12584,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:726"
+      "squid/bot/submission/ui/drafts.py:729"
     ]
   },
   "draft-editor-tag-edition-conflict": {
@@ -12643,7 +12593,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:728"
+      "squid/bot/submission/ui/sections.py:729"
     ]
   },
   "draft-editor-title-creating": {
@@ -12658,7 +12608,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1094"
+      "squid/bot/submission/ui/drafts.py:1099"
     ]
   },
   "draft-editor-title-done": {
@@ -12673,7 +12623,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1096"
+      "squid/bot/submission/ui/drafts.py:1101"
     ]
   },
   "draft-editor-title-editing": {
@@ -12688,7 +12638,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1100"
+      "squid/bot/submission/ui/drafts.py:1105"
     ]
   },
   "draft-editor-title-expired": {
@@ -12703,7 +12653,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1098"
+      "squid/bot/submission/ui/drafts.py:1103"
     ]
   },
   "draft-editor-unused-options": {
@@ -12727,7 +12677,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:841"
+      "squid/bot/submission/ui/drafts.py:847"
     ]
   },
   "draft-editor-waiting-hint": {
@@ -12736,7 +12686,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:692"
+      "squid/bot/submission/ui/drafts.py:694"
     ]
   },
   "draft-editor-yes": {
@@ -12745,8 +12695,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/sections.py:470",
-      "squid/bot/submission/ui/sections.py:574",
+      "squid/bot/submission/ui/sections.py:471",
+      "squid/bot/submission/ui/sections.py:575",
       "squid/bot/submission/ui/showcase_tags.py:129"
     ]
   },
@@ -12756,7 +12706,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:958"
+      "squid/bot/submission/ui/drafts.py:963"
     ]
   },
   "draft-editors-help": {
@@ -12771,7 +12721,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:960"
+      "squid/bot/submission/ui/drafts.py:965"
     ]
   },
   "draft-editors-invite": {
@@ -12780,7 +12730,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:991"
+      "squid/bot/submission/ui/drafts.py:996"
     ]
   },
   "draft-editors-leave": {
@@ -12789,7 +12739,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:1004"
+      "squid/bot/submission/ui/drafts.py:1009"
     ]
   },
   "draft-editors-left": {
@@ -12798,7 +12748,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:951"
+      "squid/bot/submission/ui/drafts.py:956"
     ]
   },
   "draft-editors-none": {
@@ -12807,7 +12757,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:970"
+      "squid/bot/submission/ui/drafts.py:975"
     ]
   },
   "draft-editors-remove": {
@@ -12816,7 +12766,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:977"
+      "squid/bot/submission/ui/drafts.py:982"
     ]
   },
   "draft-hallway-candidate": {
@@ -12860,7 +12810,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:678"
+      "squid/bot/submission/ui/drafts.py:680"
     ]
   },
   "draft-hallway-passage": {
@@ -12941,7 +12891,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:667"
+      "squid/bot/submission/ui/drafts.py:668"
     ]
   },
   "draft-inference-choose-source": {
@@ -13013,7 +12963,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/edit_controller.py:264",
+      "squid/bot/edit_controller.py:266",
       "squid/bot/edit_history.py:59"
     ]
   },
@@ -13133,7 +13083,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/edit_controller.py:252"
+      "squid/bot/edit_controller.py:253"
     ]
   },
   "edits-revision-required": {
@@ -13365,7 +13315,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:123"
+      "squid/bot/submission/ui/expandable_size.py:122"
     ]
   },
   "expandable-size-advanced-summary": {
@@ -13394,7 +13344,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:211"
+      "squid/bot/submission/ui/expandable_size.py:210"
     ]
   },
   "expandable-size-axis": {
@@ -13403,7 +13353,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:144"
+      "squid/bot/submission/ui/expandable_size.py:143"
     ]
   },
   "expandable-size-branches": {
@@ -13421,7 +13371,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:128"
+      "squid/bot/submission/ui/expandable_size.py:126"
     ]
   },
   "expandable-size-depth": {
@@ -13440,7 +13390,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:218",
+      "squid/bot/submission/ui/expandable_size.py:217",
       "squid/bot/submission/ui/expandable_size.py:322"
     ]
   },
@@ -13459,7 +13409,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:238"
+      "squid/bot/submission/ui/expandable_size.py:237"
     ]
   },
   "expandable-size-evidence": {
@@ -13516,7 +13466,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:184"
+      "squid/bot/submission/ui/expandable_size.py:183"
     ]
   },
   "expandable-size-fragment-too-long": {
@@ -13564,7 +13514,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:227"
+      "squid/bot/submission/ui/expandable_size.py:226"
     ]
   },
   "expandable-size-item-hint": {
@@ -13620,7 +13570,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:162"
+      "squid/bot/submission/ui/expandable_size.py:161"
     ]
   },
   "expandable-size-maximum-kind": {
@@ -13629,7 +13579,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:156"
+      "squid/bot/submission/ui/expandable_size.py:155"
     ]
   },
   "expandable-size-minimum": {
@@ -13638,7 +13588,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:150"
+      "squid/bot/submission/ui/expandable_size.py:149"
     ]
   },
   "expandable-size-no-description": {
@@ -13647,7 +13597,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:216"
+      "squid/bot/submission/ui/expandable_size.py:215"
     ]
   },
   "expandable-size-open-range": {
@@ -13726,7 +13676,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:236"
+      "squid/bot/submission/ui/expandable_size.py:235"
     ]
   },
   "expandable-size-set": {
@@ -13744,7 +13694,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/expandable_size.py:169"
+      "squid/bot/submission/ui/expandable_size.py:168"
     ]
   },
   "expandable-size-unbounded": {
@@ -13790,7 +13740,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:240"
+      "squid/bot/give_redstoner_cog.py:239"
     ]
   },
   "give-redstoner-deploy-role-controls": {
@@ -13799,7 +13749,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:116"
+      "squid/bot/give_redstoner_cog.py:115"
     ]
   },
   "give-redstoner-gave-the-redstoner-role": {
@@ -13814,7 +13764,7 @@
       }
     ],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:274"
+      "squid/bot/give_redstoner_cog.py:273"
     ]
   },
   "give-redstoner-in": {
@@ -13834,7 +13784,7 @@
       }
     ],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:228"
+      "squid/bot/give_redstoner_cog.py:227"
     ]
   },
   "give-redstoner-redstoner-automation": {
@@ -13843,7 +13793,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:121"
+      "squid/bot/give_redstoner_cog.py:130"
     ]
   },
   "give-redstoner-redstoner-role-controls": {
@@ -13852,7 +13802,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:143"
+      "squid/bot/give_redstoner_cog.py:141"
     ]
   },
   "give-redstoner-role": {
@@ -13861,7 +13811,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:124"
+      "squid/bot/give_redstoner_cog.py:121"
     ]
   },
   "give-redstoner-server": {
@@ -13870,7 +13820,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:131"
+      "squid/bot/give_redstoner_cog.py:128"
     ]
   },
   "give-redstoner-source-channel": {
@@ -13879,7 +13829,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:128"
+      "squid/bot/give_redstoner_cog.py:125"
     ]
   },
   "give-redstoner-value": {
@@ -13894,7 +13844,7 @@
       }
     ],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:125"
+      "squid/bot/give_redstoner_cog.py:122"
     ]
   },
   "give-redstoner-value-2": {
@@ -13909,7 +13859,7 @@
       }
     ],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:129"
+      "squid/bot/give_redstoner_cog.py:126"
     ]
   },
   "guided-search-add-filter": {
@@ -14167,7 +14117,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:827"
+      "squid/bot/catalogue/browse.py:828"
     ]
   },
   "guided-search-search-filter": {
@@ -14305,7 +14255,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/help_cog.py:155"
+      "squid/bot/help_cog.py:156"
     ]
   },
   "help-command-unavailable": {
@@ -14320,7 +14270,7 @@
       }
     ],
     "locations": [
-      "squid/bot/help_cog.py:156"
+      "squid/bot/help_cog.py:155"
     ]
   },
   "help-community": {
@@ -14778,7 +14728,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/inference.py:68"
+      "squid/bot/submission/ui/inference.py:67"
     ]
   },
   "inference-candidates-heading": {
@@ -14787,7 +14737,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/inference.py:47"
+      "squid/bot/submission/ui/inference.py:54"
     ]
   },
   "inference-candidates-hint": {
@@ -14796,7 +14746,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/inference.py:50"
+      "squid/bot/submission/ui/inference.py:49"
     ]
   },
   "inference-candidates-open": {
@@ -14805,7 +14755,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/inference.py:108"
+      "squid/bot/submission/ui/inference.py:107"
     ]
   },
   "inference-candidates-open-draft": {
@@ -14832,7 +14782,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/inference.py:60"
+      "squid/bot/submission/ui/inference.py:59"
     ]
   },
   "inference-candidates-saved": {
@@ -14892,7 +14842,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/inspector.py:44"
+      "squid/bot/showcase/inspector.py:47"
     ]
   },
   "layout-inspector-hide-inspector": {
@@ -14938,7 +14888,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:158"
+      "squid/bot/showcase/review.py:159"
     ]
   },
   "layout-review-close-forbidden": {
@@ -14947,7 +14897,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:259"
+      "squid/bot/showcase/review.py:261"
     ]
   },
   "layout-review-close-room-host-only": {
@@ -14956,7 +14906,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:218"
+      "squid/bot/showcase/review.py:219"
     ]
   },
   "layout-review-comment": {
@@ -14983,7 +14933,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:188"
+      "squid/bot/showcase/review.py:189"
     ]
   },
   "layout-review-describe-the-change-you-want": {
@@ -15010,7 +14960,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:196"
+      "squid/bot/showcase/review.py:197"
     ]
   },
   "layout-review-join-review": {
@@ -15019,7 +14969,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:212"
+      "squid/bot/showcase/review.py:213"
     ]
   },
   "layout-review-panel-exists": {
@@ -15028,7 +14978,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:242"
+      "squid/bot/showcase/review.py:244"
     ]
   },
   "layout-review-recent-activity": {
@@ -15037,7 +14987,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:208"
+      "squid/bot/showcase/review.py:209"
     ]
   },
   "layout-review-redo-mine": {
@@ -15064,7 +15014,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:185"
+      "squid/bot/showcase/review.py:186"
     ]
   },
   "layout-review-review-sample-build": {
@@ -15091,7 +15041,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:194"
+      "squid/bot/showcase/review.py:195"
     ]
   },
   "layout-review-undo-mine": {
@@ -15109,7 +15059,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/review.py:207"
+      "squid/bot/showcase/review.py:208"
     ]
   },
   "layout-review-write-review": {
@@ -15151,7 +15101,7 @@
       }
     ],
     "locations": [
-      "squid/bot/showcase/workbench.py:377"
+      "squid/bot/showcase/workbench.py:376"
     ]
   },
   "layout-workbench-build-title": {
@@ -15196,7 +15146,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:324"
+      "squid/bot/showcase/workbench.py:322"
     ]
   },
   "layout-workbench-dimensions-hint": {
@@ -15251,7 +15201,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:245"
+      "squid/bot/showcase/workbench.py:242"
     ]
   },
   "layout-workbench-failure-armed": {
@@ -15260,7 +15210,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:243"
+      "squid/bot/showcase/workbench.py:240"
     ]
   },
   "layout-workbench-opening-time": {
@@ -15269,7 +15219,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:325"
+      "squid/bot/showcase/workbench.py:323"
     ]
   },
   "layout-workbench-opening-time-in-ticks": {
@@ -15296,7 +15246,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:353"
+      "squid/bot/showcase/workbench.py:352"
     ]
   },
   "layout-workbench-publication": {
@@ -15314,7 +15264,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:237"
+      "squid/bot/showcase/workbench.py:234"
     ]
   },
   "layout-workbench-redo": {
@@ -15323,7 +15273,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:231"
+      "squid/bot/showcase/workbench.py:228"
     ]
   },
   "layout-workbench-related-sample-records": {
@@ -15332,7 +15282,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:330"
+      "squid/bot/showcase/workbench.py:328"
     ]
   },
   "layout-workbench-remove-tag": {
@@ -15347,7 +15297,7 @@
       }
     ],
     "locations": [
-      "squid/bot/showcase/workbench.py:374"
+      "squid/bot/showcase/workbench.py:373"
     ]
   },
   "layout-workbench-small-sample": {
@@ -15365,7 +15315,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:326"
+      "squid/bot/showcase/workbench.py:324"
     ]
   },
   "layout-workbench-toggle-tags": {
@@ -15374,7 +15324,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:338"
+      "squid/bot/showcase/workbench.py:336"
     ]
   },
   "layout-workbench-undo": {
@@ -15383,7 +15333,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/showcase/workbench.py:228"
+      "squid/bot/showcase/workbench.py:227"
     ]
   },
   "lookup-bounded": {
@@ -15410,7 +15360,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/lookup.py:153"
+      "squid/bot/lookup.py:154"
     ]
   },
   "media-artifact-dimensions-either": {
@@ -16282,7 +16232,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1091",
+      "squid/bot/catalogue/browse.py:1092",
       "squid/bot/catalogue/browse.py:625"
     ]
   },
@@ -16319,7 +16269,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:324"
+      "squid/bot/notifications_view.py:327"
     ]
   },
   "notification-choose-record": {
@@ -16328,7 +16278,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:337"
+      "squid/bot/notifications_view.py:340"
     ]
   },
   "notification-choose-tag": {
@@ -16337,8 +16287,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:284",
-      "squid/bot/notifications_view.py:348"
+      "squid/bot/notifications_view.py:286",
+      "squid/bot/notifications_view.py:351"
     ]
   },
   "notification-clear-tag": {
@@ -16347,7 +16297,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:289"
+      "squid/bot/notifications_view.py:291"
     ]
   },
   "notification-follow": {
@@ -16356,8 +16306,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:326",
-      "squid/bot/notifications_view.py:339"
+      "squid/bot/notifications_view.py:329",
+      "squid/bot/notifications_view.py:342"
     ]
   },
   "notification-history-follow": {
@@ -16366,7 +16316,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:317"
+      "squid/bot/notifications_view.py:320"
     ]
   },
   "notification-history-preferences": {
@@ -16375,7 +16325,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:189"
+      "squid/bot/notifications_view.py:190"
     ]
   },
   "notification-history-read": {
@@ -16384,7 +16334,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:561"
+      "squid/bot/notifications_view.py:565"
     ]
   },
   "notification-history-unfollow": {
@@ -16393,7 +16343,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:309"
+      "squid/bot/notifications_view.py:312"
     ]
   },
   "notification-tag-false": {
@@ -16402,7 +16352,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:410"
+      "squid/bot/notifications_view.py:413"
     ]
   },
   "notification-tag-true": {
@@ -16411,7 +16361,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:409"
+      "squid/bot/notifications_view.py:412"
     ]
   },
   "notification-tag-unavailable": {
@@ -16420,7 +16370,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:356"
+      "squid/bot/notifications_view.py:359"
     ]
   },
   "notifications-build": {
@@ -16501,7 +16451,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:151"
+      "squid/bot/notifications_view.py:155"
     ]
   },
   "notifications-delivery-help": {
@@ -16510,7 +16460,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:153"
+      "squid/bot/notifications_view.py:152"
     ]
   },
   "notifications-denied-summary": {
@@ -16534,7 +16484,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:195"
+      "squid/bot/notifications_view.py:196"
     ]
   },
   "notifications-domain-invalid-tag-predicate": {
@@ -16702,7 +16652,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:387"
+      "squid/bot/notifications_view.py:390"
     ]
   },
   "notifications-following-empty": {
@@ -16711,7 +16661,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:278"
+      "squid/bot/notifications_view.py:279"
     ]
   },
   "notifications-following-heading": {
@@ -16720,7 +16670,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:271"
+      "squid/bot/notifications_view.py:280"
     ]
   },
   "notifications-following-help": {
@@ -16729,7 +16679,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:273"
+      "squid/bot/notifications_view.py:274"
     ]
   },
   "notifications-frontier-attributed": {
@@ -16863,7 +16813,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:493"
+      "squid/bot/notifications_view.py:499"
     ]
   },
   "notifications-inbox-empty-help": {
@@ -16872,7 +16822,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:495"
+      "squid/bot/notifications_view.py:497"
     ]
   },
   "notifications-inbox-heading": {
@@ -16881,7 +16831,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:501"
+      "squid/bot/notifications_view.py:509"
     ]
   },
   "notifications-inbox-help": {
@@ -16890,7 +16840,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:503"
+      "squid/bot/notifications_view.py:505"
     ]
   },
   "notifications-invalid-exact-tag-value": {
@@ -16964,7 +16914,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/notifications_cog.py:89",
-      "squid/bot/notifications_view.py:583"
+      "squid/bot/notifications_view.py:587"
     ]
   },
   "notifications-open-draft": {
@@ -16982,7 +16932,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:578"
+      "squid/bot/notifications_view.py:582"
     ]
   },
   "notifications-open-in-discord": {
@@ -17075,7 +17025,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/notifications_view.py:374"
+      "squid/bot/notifications_view.py:377"
     ]
   },
   "notifications-record-filter-single-predicate": {
@@ -18259,7 +18209,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/poll_wizard.py:479"
+      "squid/bot/voting/poll_wizard.py:478"
     ]
   },
   "poll-choice-rows-edit": {
@@ -18268,7 +18218,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/poll_wizard.py:490"
+      "squid/bot/voting/poll_wizard.py:489"
     ]
   },
   "poll-choice-rows-save": {
@@ -18439,7 +18389,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:65"
+      "squid/bot/voting/controls.py:66"
     ]
   },
   "poll-history-edit": {
@@ -18790,7 +18740,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/recalculation.py:68"
+      "squid/bot/submission/ui/recalculation.py:67"
     ]
   },
   "recalculation-heading": {
@@ -18799,7 +18749,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/recalculation.py:62"
+      "squid/bot/submission/ui/recalculation.py:70"
     ]
   },
   "recalculation-no-target": {
@@ -18826,7 +18776,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/recalculation.py:124"
+      "squid/bot/submission/ui/recalculation.py:125"
     ]
   },
   "recalculation-reviewed": {
@@ -18900,7 +18850,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_browser.py:108"
+      "squid/bot/catalogue/record_browser.py:109"
     ]
   },
   "record-browse-frontier-count": {
@@ -18940,7 +18890,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/record_display.py:80"
+      "squid/bot/catalogue/record_display.py:79"
     ]
   },
   "record-browse-pending": {
@@ -18973,8 +18923,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_browser.py:107",
-      "squid/bot/catalogue/search/results.py:388"
+      "squid/bot/catalogue/record_browser.py:108",
+      "squid/bot/catalogue/search/results.py:391"
     ]
   },
   "record-browser-all": {
@@ -18983,7 +18933,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:788"
+      "squid/bot/catalogue/browse.py:789"
     ]
   },
   "record-rule-fastest": {
@@ -18992,7 +18942,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_display.py:105"
+      "squid/bot/catalogue/record_display.py:106"
     ]
   },
   "record-rule-fastest-smallest": {
@@ -19001,7 +18951,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_display.py:107"
+      "squid/bot/catalogue/record_display.py:108"
     ]
   },
   "record-rule-first": {
@@ -19010,7 +18960,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_display.py:101"
+      "squid/bot/catalogue/record_display.py:102"
     ]
   },
   "record-rule-frontier": {
@@ -19019,7 +18969,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_display.py:97"
+      "squid/bot/catalogue/record_display.py:98"
     ]
   },
   "record-rule-smallest": {
@@ -19028,7 +18978,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_display.py:103"
+      "squid/bot/catalogue/record_display.py:104"
     ]
   },
   "record-rule-smallest-fastest": {
@@ -19037,7 +18987,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_display.py:109"
+      "squid/bot/catalogue/record_display.py:110"
     ]
   },
   "record-search-query-help": {
@@ -19055,8 +19005,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:274",
-      "squid/bot/catalogue/records.py:344"
+      "squid/bot/catalogue/records.py:277",
+      "squid/bot/catalogue/records.py:347"
     ]
   },
   "records-candidate-no-typed": {
@@ -19090,7 +19040,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:262"
+      "squid/bot/catalogue/records.py:265"
     ]
   },
   "records-choose-definition": {
@@ -19099,8 +19049,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:244",
-      "squid/bot/catalogue/records.py:335"
+      "squid/bot/catalogue/records.py:247",
+      "squid/bot/catalogue/records.py:338"
     ]
   },
   "records-choose-restriction": {
@@ -19109,8 +19059,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:268",
-      "squid/bot/catalogue/records.py:316"
+      "squid/bot/catalogue/records.py:271",
+      "squid/bot/catalogue/records.py:319"
     ]
   },
   "records-diagnostic-record-id": {
@@ -19125,7 +19075,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:420"
+      "squid/bot/catalogue/records.py:423"
     ]
   },
   "records-diagnostics-loading": {
@@ -19134,7 +19084,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:228"
+      "squid/bot/catalogue/records.py:231"
     ]
   },
   "records-door-pattern-ids": {
@@ -19143,7 +19093,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:363"
+      "squid/bot/catalogue/records.py:366"
     ]
   },
   "records-errors-record-not-found": {
@@ -19152,7 +19102,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:176",
+      "squid/bot/catalogue/records.py:179",
       "squid/core/records/errors.py:10"
     ]
   },
@@ -19162,7 +19112,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:279"
+      "squid/bot/catalogue/records.py:282"
     ]
   },
   "records-exact-heading": {
@@ -19171,7 +19121,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:260"
+      "squid/bot/catalogue/records.py:263"
     ]
   },
   "records-extender-patterns": {
@@ -19180,7 +19130,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:376"
+      "squid/bot/catalogue/records.py:379"
     ]
   },
   "records-fastest-records-unsupported": {
@@ -19213,7 +19163,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:443"
+      "squid/bot/catalogue/records.py:446"
     ]
   },
   "records-form-downward": {
@@ -19222,7 +19172,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:447"
+      "squid/bot/catalogue/records.py:450"
     ]
   },
   "records-form-horizontal": {
@@ -19231,7 +19181,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:448"
+      "squid/bot/catalogue/records.py:451"
     ]
   },
   "records-form-skydoor": {
@@ -19240,7 +19190,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:445"
+      "squid/bot/catalogue/records.py:448"
     ]
   },
   "records-form-trapdoor": {
@@ -19249,7 +19199,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:444"
+      "squid/bot/catalogue/records.py:447"
     ]
   },
   "records-form-upward": {
@@ -19258,7 +19208,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:446"
+      "squid/bot/catalogue/records.py:449"
     ]
   },
   "records-gap-needs": {
@@ -19308,7 +19258,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:406"
+      "squid/bot/catalogue/records.py:409"
     ]
   },
   "records-gaps-purpose": {
@@ -19317,7 +19267,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:188"
+      "squid/bot/catalogue/records.py:191"
     ]
   },
   "records-invalid-length": {
@@ -19326,7 +19276,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:373"
+      "squid/bot/catalogue/records.py:376"
     ]
   },
   "records-invalid-opening": {
@@ -19335,7 +19285,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:368"
+      "squid/bot/catalogue/records.py:371"
     ]
   },
   "records-kind-orientation": {
@@ -19344,7 +19294,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:439"
+      "squid/bot/catalogue/records.py:442"
     ]
   },
   "records-lookup-queued": {
@@ -19359,8 +19309,8 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:353",
-      "squid/bot/catalogue/records.py:383"
+      "squid/bot/catalogue/records.py:356",
+      "squid/bot/catalogue/records.py:386"
     ]
   },
   "records-maintenance-purpose": {
@@ -19369,7 +19319,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:236"
+      "squid/bot/catalogue/records.py:239"
     ]
   },
   "records-maintenance-tools": {
@@ -19378,7 +19328,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:214"
+      "squid/bot/catalogue/records.py:217"
     ]
   },
   "records-metric-blocks": {
@@ -19444,7 +19394,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:233"
+      "squid/bot/catalogue/records.py:236"
     ]
   },
   "records-no-titles-need-review": {
@@ -19453,7 +19403,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:141"
+      "squid/bot/catalogue/records.py:142"
     ]
   },
   "records-opening-length": {
@@ -19462,7 +19412,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:452"
+      "squid/bot/catalogue/records.py:455"
     ]
   },
   "records-opening-width-invalid": {
@@ -19489,7 +19439,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:454"
+      "squid/bot/catalogue/records.py:457"
     ]
   },
   "records-rebuild-summary": {
@@ -19519,7 +19469,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:396"
+      "squid/bot/catalogue/records.py:399"
     ]
   },
   "records-recompute-category": {
@@ -19528,9 +19478,9 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:132",
-      "squid/bot/catalogue/records.py:165",
-      "squid/bot/catalogue/records.py:337"
+      "squid/bot/catalogue/records.py:131",
+      "squid/bot/catalogue/records.py:166",
+      "squid/bot/catalogue/records.py:340"
     ]
   },
   "records-recompute-queued": {
@@ -19578,7 +19528,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/records.py:424"
+      "squid/bot/catalogue/records.py:427"
     ]
   },
   "records-timing-variant-minimum-items": {
@@ -19605,7 +19555,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/records.py:201"
+      "squid/bot/catalogue/records.py:204"
     ]
   },
   "recount-already-running": {
@@ -19656,7 +19606,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:166"
+      "squid/bot/give_redstoner_cog.py:164"
     ]
   },
   "redstoner-deploy-forbidden": {
@@ -19665,7 +19615,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:139"
+      "squid/bot/give_redstoner_cog.py:137"
     ]
   },
   "redstoner-role-earned": {
@@ -19690,7 +19640,7 @@
       }
     ],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:281"
+      "squid/bot/give_redstoner_cog.py:280"
     ]
   },
   "redstoner-role-restored": {
@@ -19705,7 +19655,7 @@
       }
     ],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:269"
+      "squid/bot/give_redstoner_cog.py:268"
     ]
   },
   "redstoner-role-self-removed": {
@@ -19725,7 +19675,7 @@
       }
     ],
     "locations": [
-      "squid/bot/give_redstoner_cog.py:264"
+      "squid/bot/give_redstoner_cog.py:263"
     ]
   },
   "schematic-block-count-disclaimer": {
@@ -19800,7 +19750,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/schematics/tools.py:116",
-      "squid/bot/catalogue/schematics/tools.py:385"
+      "squid/bot/catalogue/schematics/tools.py:386"
     ]
   },
   "schematic-convert-format-help": {
@@ -19809,7 +19759,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:373"
+      "squid/bot/catalogue/schematics/tools.py:374"
     ]
   },
   "schematic-convert-original": {
@@ -19828,7 +19778,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/schematics/tools.py:105",
-      "squid/bot/catalogue/schematics/tools.py:323"
+      "squid/bot/catalogue/schematics/tools.py:324"
     ]
   },
   "schematic-convert-selected": {
@@ -19972,7 +19922,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:421"
+      "squid/bot/catalogue/schematics/tools.py:422"
     ]
   },
   "schematic-video-expired": {
@@ -19981,7 +19931,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:398"
+      "squid/bot/catalogue/schematics/tools.py:399"
     ]
   },
   "schematic-video-failure-detail": {
@@ -20001,7 +19951,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:291"
+      "squid/bot/catalogue/schematics/tools.py:292"
     ]
   },
   "schematic-video-internal-failure": {
@@ -20010,7 +19960,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:425"
+      "squid/bot/catalogue/schematics/tools.py:426"
     ]
   },
   "schematic-video-invalid-failure": {
@@ -20019,7 +19969,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:417"
+      "squid/bot/catalogue/schematics/tools.py:418"
     ]
   },
   "schematic-video-no-input": {
@@ -20028,7 +19978,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:413"
+      "squid/bot/catalogue/schematics/tools.py:414"
     ]
   },
   "schematic-video-pending": {
@@ -20037,7 +19987,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:256"
+      "squid/bot/catalogue/schematics/tools.py:257"
     ]
   },
   "schematic-video-queued": {
@@ -20052,7 +20002,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:238"
+      "squid/bot/catalogue/schematics/tools.py:239"
     ]
   },
   "schematic-video-ready": {
@@ -20061,7 +20011,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:312"
+      "squid/bot/catalogue/schematics/tools.py:313"
     ]
   },
   "schematic-video-refresh": {
@@ -20079,7 +20029,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:405"
+      "squid/bot/catalogue/schematics/tools.py:406"
     ]
   },
   "schematic-video-too-large": {
@@ -20094,7 +20044,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:303"
+      "squid/bot/catalogue/schematics/tools.py:304"
     ]
   },
   "schematic-video-too-large-failure": {
@@ -20103,7 +20053,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:409"
+      "squid/bot/catalogue/schematics/tools.py:410"
     ]
   },
   "schematic-video-unavailable": {
@@ -20112,7 +20062,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:401"
+      "squid/bot/catalogue/schematics/tools.py:402"
     ]
   },
   "schematic-world-format-help": {
@@ -20121,7 +20071,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:389"
+      "squid/bot/catalogue/schematics/tools.py:390"
     ]
   },
   "schematic-world-format-version": {
@@ -20130,7 +20080,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/tools.py:388"
+      "squid/bot/catalogue/schematics/tools.py:389"
     ]
   },
   "schematics-build-no-primary": {
@@ -20573,7 +20523,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:642"
+      "squid/bot/catalogue/search/results.py:645"
     ]
   },
   "search-duplicate-search-field": {
@@ -20884,7 +20834,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:534"
+      "squid/bot/catalogue/search/results.py:537"
     ]
   },
   "search-grouped-build-details": {
@@ -20893,7 +20843,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:273"
+      "squid/bot/catalogue/search/results.py:274"
     ]
   },
   "search-grouped-loading-build": {
@@ -20902,7 +20852,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:324"
+      "squid/bot/catalogue/search/results.py:327"
     ]
   },
   "search-grouped-matching-records": {
@@ -20911,7 +20861,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:211"
+      "squid/bot/catalogue/search/results.py:212"
     ]
   },
   "search-grouped-more-records": {
@@ -20926,7 +20876,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:734"
+      "squid/bot/catalogue/search/results.py:737"
     ]
   },
   "search-grouped-records": {
@@ -20935,7 +20885,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:213"
+      "squid/bot/catalogue/search/results.py:214"
     ]
   },
   "search-grouped-result-count": {
@@ -20950,7 +20900,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:536"
+      "squid/bot/catalogue/search/results.py:539"
     ]
   },
   "search-grouped-tied-holders": {
@@ -20959,7 +20909,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_display.py:74"
+      "squid/bot/catalogue/record_display.py:73"
     ]
   },
   "search-k-positive": {
@@ -20977,7 +20927,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:631"
+      "squid/bot/catalogue/search/results.py:634"
     ]
   },
   "search-query-incompatible-scope": {
@@ -21001,7 +20951,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:539"
+      "squid/bot/catalogue/search/results.py:542"
     ]
   },
   "search-reference-and": {
@@ -21099,7 +21049,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:178"
+      "squid/bot/catalogue/search/help.py:179"
     ]
   },
   "search-reference-examples": {
@@ -21108,7 +21058,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:175"
+      "squid/bot/catalogue/search/help.py:176"
     ]
   },
   "search-reference-fields": {
@@ -21117,8 +21067,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:170",
-      "squid/bot/catalogue/search/help.py:171"
+      "squid/bot/catalogue/search/help.py:171",
+      "squid/bot/catalogue/search/help.py:172"
     ]
   },
   "search-reference-holder-measurements": {
@@ -21347,8 +21297,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:188",
-      "squid/bot/catalogue/search/help.py:190"
+      "squid/bot/catalogue/search/help.py:189",
+      "squid/bot/catalogue/search/help.py:220"
     ]
   },
   "search-reference-tags": {
@@ -21654,7 +21604,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:150"
+      "squid/bot/starboard/screen.py:156"
     ]
   },
   "starboard-create-help": {
@@ -21663,7 +21613,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:152"
+      "squid/bot/starboard/screen.py:151"
     ]
   },
   "starboard-delete-audit-retention": {
@@ -21672,7 +21622,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:348"
+      "squid/bot/starboard/screen.py:351"
     ]
   },
   "starboard-delete-confirmation": {
@@ -21687,7 +21637,7 @@
       }
     ],
     "locations": [
-      "squid/bot/starboard/screen.py:136"
+      "squid/bot/starboard/screen.py:135"
     ]
   },
   "starboard-destination-channel": {
@@ -21696,7 +21646,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:416"
+      "squid/bot/starboard/screen.py:419"
     ]
   },
   "starboard-destination-must-be-text": {
@@ -21714,7 +21664,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:424"
+      "squid/bot/starboard/screen.py:427"
     ]
   },
   "starboard-history-create": {
@@ -21723,7 +21673,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:293"
+      "squid/bot/starboard/screen.py:296"
     ]
   },
   "starboard-history-edit": {
@@ -21732,7 +21682,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:309"
+      "squid/bot/starboard/screen.py:312"
     ]
   },
   "starboard-minimum-message-age": {
@@ -21768,7 +21718,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:249"
+      "squid/bot/starboard/screen.py:251"
     ]
   },
   "starboard-remove-emoji": {
@@ -21786,7 +21736,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:235"
+      "squid/bot/starboard/screen.py:236"
     ]
   },
   "starboard-role": {
@@ -21795,7 +21745,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:441"
+      "squid/bot/starboard/screen.py:444"
     ]
   },
   "starboard-role-multiplier-action": {
@@ -21804,7 +21754,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/starboard/screen.py:439"
+      "squid/bot/starboard/screen.py:442"
     ]
   },
   "starboard-starboard-colour-valid": {
@@ -23846,7 +23796,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:326"
+      "squid/bot/tags_view.py:329"
     ]
   },
   "tags-alias-already-exists": {
@@ -23855,7 +23805,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:319"
+      "squid/bot/tags_view.py:322"
     ]
   },
   "tags-all-editions": {
@@ -23864,7 +23814,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:438"
+      "squid/bot/tags_view.py:441"
     ]
   },
   "tags-choose-restriction": {
@@ -23873,8 +23823,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:269",
-      "squid/bot/tags_view.py:300"
+      "squid/bot/tags_view.py:271",
+      "squid/bot/tags_view.py:303"
     ]
   },
   "tags-does-not-accept-value": {
@@ -23952,7 +23902,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:316"
+      "squid/bot/tags_view.py:319"
     ]
   },
   "tags-history-proposal": {
@@ -23961,7 +23911,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:341"
+      "squid/bot/tags_view.py:344"
     ]
   },
   "tags-link-account-instructions": {
@@ -23970,7 +23920,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:238"
+      "squid/bot/tags_view.py:239"
     ]
   },
   "tags-names-start-letter": {
@@ -23988,7 +23938,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:178"
+      "squid/bot/tags_view.py:179"
     ]
   },
   "tags-public-catalogue-warning": {
@@ -23997,7 +23947,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:356"
+      "squid/bot/tags_view.py:359"
     ]
   },
   "tags-requires-value": {
@@ -24044,7 +23994,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:222"
+      "squid/bot/tags_view.py:229"
     ]
   },
   "tags-workspace-help": {
@@ -24941,7 +24891,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:197"
+      "squid/bot/catalogue/schematics/video.py:198"
     ]
   },
   "video-add-activation": {
@@ -24950,8 +24900,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:104",
-      "squid/bot/catalogue/schematics/video.py:106"
+      "squid/bot/catalogue/schematics/video.py:105",
+      "squid/bot/catalogue/schematics/video.py:107"
     ]
   },
   "video-cancel": {
@@ -24960,7 +24910,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:140"
+      "squid/bot/catalogue/schematics/video.py:141"
     ]
   },
   "video-coordinate-help": {
@@ -24969,7 +24919,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:120"
+      "squid/bot/catalogue/schematics/video.py:121"
     ]
   },
   "video-coordinates-required": {
@@ -24978,7 +24928,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:169"
+      "squid/bot/catalogue/schematics/video.py:170"
     ]
   },
   "video-detected-inputs": {
@@ -25032,7 +24982,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:139"
+      "squid/bot/catalogue/schematics/video.py:140"
     ]
   },
   "video-seconds": {
@@ -25050,7 +25000,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:134"
+      "squid/bot/catalogue/schematics/video.py:135"
     ]
   },
   "video-settings": {
@@ -25078,7 +25028,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:110"
+      "squid/bot/catalogue/schematics/video.py:111"
     ]
   },
   "video-too-many-activations": {
@@ -25087,7 +25037,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:173"
+      "squid/bot/catalogue/schematics/video.py:174"
     ]
   },
   "video-use-input": {
@@ -25096,7 +25046,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/schematics/video.py:149"
+      "squid/bot/catalogue/schematics/video.py:150"
     ]
   },
   "vocabulary-build-kind-door": {
@@ -26248,7 +26198,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/settings/vote_emoji_editor.py:95"
+      "squid/bot/settings/vote_emoji_editor.py:97"
     ]
   },
   "vote-row-label": {
@@ -26266,7 +26216,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/settings/vote_emoji_editor.py:74"
+      "squid/bot/settings/vote_emoji_editor.py:73"
     ]
   },
   "vote-row-title": {
@@ -26284,7 +26234,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/settings/vote_emoji_editor.py:84"
+      "squid/bot/settings/vote_emoji_editor.py:85"
     ]
   },
   "vote-rows-save": {
@@ -26293,7 +26243,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/settings/vote_emoji_editor.py:83"
+      "squid/bot/settings/vote_emoji_editor.py:84"
     ]
   },
   "vote-rows-title": {

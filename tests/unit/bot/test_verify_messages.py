@@ -1,22 +1,15 @@
-"""Render Minecraft identity refresh results, including unchanged and contested names.
-
-A successful identity link must still explain any credit that could not be transferred.
-"""
+"""Render Minecraft identity link and refresh results, and claimant labels."""
 
 from uuid import UUID
 
 import pytest
 from whenever import Instant
 
-from squid.bot.accounts.presentation import (
-    link_message,
-    reconciliation_lines,
-    refresh_message,
-)
+from squid.bot.accounts.presentation import link_message, refresh_message
 from squid.bot.accounts.profile_render import present_claimant
 from squid.core.accounts.application.presentation import claimant_label
 from squid.core.accounts.domain import ClaimStatus, IdentityRefresh
-from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreatorAlias
+from squid.core.accounts.models import Account, AccountIdentity, AliasClaim
 from squid.core.actors import ActingContext
 from squid.core.suggestions.domain import SuggestionRequest
 from squid.core.suggestions.infrastructure.providers.records import AliasClaimProvider
@@ -52,40 +45,6 @@ def test_rename_names_both_the_old_and_new_name() -> None:
     assert "**NewName**" in source_text(message)
 
 
-def test_a_claimed_credit_is_reported() -> None:
-    message = refresh_message(_refresh(claimed_alias=CreatorAlias(id=5, name="NewName", account_id=1)))
-
-    assert "Build credits under **NewName**" in source_text(message)
-
-
-def test_a_contested_name_says_it_was_not_moved_and_names_the_claim() -> None:
-    message = refresh_message(
-        _refresh(
-            current_name="Contested",
-            contested_alias=CreatorAlias(id=9, name="Contested", account_id=2),
-            opened_claim=AliasClaim(
-                id=3, alias_id=9, alias_name="Contested", account_id=1, status=ClaimStatus.PENDING, created_at=NOW
-            ),
-        ),
-    )
-
-    assert "**Contested**" in source_text(message)
-    assert "not moved" in source_text(message)
-    assert "#3" in source_text(message)
-
-
-def test_retained_names_are_listed() -> None:
-    message = refresh_message(
-        _refresh(
-            claimed_alias=CreatorAlias(id=5, name="NewName", account_id=1),
-            retained_alias_names=("OldName", "OlderName"),
-        ),
-    )
-
-    assert "**OldName**" in source_text(message)
-    assert "**OlderName**" in source_text(message)
-
-
 def test_a_link_names_the_account_it_linked() -> None:
     message = link_message(_refresh(current_name="Notch", previous_name=None))
 
@@ -93,46 +52,6 @@ def test_a_link_names_the_account_it_linked() -> None:
     # Not the refresh headline: a first link never "changed" or "stayed the same".
     assert "still" not in source_text(message)
     assert "changed from" not in source_text(message)
-
-
-def test_a_link_reports_the_credit_it_claimed() -> None:
-    message = link_message(
-        _refresh(
-            current_name="Notch", previous_name=None, claimed_alias=CreatorAlias(id=5, name="Notch", account_id=1)
-        ),
-    )
-
-    assert "Build credits under **Notch**" in source_text(message)
-
-
-def test_a_link_reports_a_contested_credit() -> None:
-    """A successful link must disclose the unmoved credit and the open staff claim."""
-    message = link_message(
-        _refresh(
-            current_name="Notch",
-            previous_name=None,
-            contested_alias=CreatorAlias(id=9, name="Notch", account_id=2),
-            opened_claim=AliasClaim(
-                id=3, alias_id=9, alias_name="Notch", account_id=1, status=ClaimStatus.PENDING, created_at=NOW
-            ),
-        ),
-    )
-
-    assert "not moved" in source_text(message)
-    assert "#3" in source_text(message)
-
-
-def test_link_and_refresh_describe_a_credit_in_the_same_words() -> None:
-    """One vocabulary for the reconciliation, which is the same operation in both commands."""
-    refresh = _refresh(
-        claimed_alias=CreatorAlias(id=5, name="NewName", account_id=1), retained_alias_names=("OldName",)
-    )
-
-    shared = reconciliation_lines(refresh)
-
-    assert shared
-    assert all(source_text(line) in source_text(link_message(refresh)) for line in shared)
-    assert all(source_text(line) in source_text(refresh_message(refresh)) for line in shared)
 
 
 def _claim(claimant: Account | None) -> AliasClaim:

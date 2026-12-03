@@ -55,7 +55,6 @@ def test_every_account_foreign_key_has_an_explicit_deletion_disposition() -> Non
     unlinked = (
         AccountReference("build_credits", "account_id"),
         AccountReference("build_credits", "proposed_account_id"),
-        AccountReference("creator_aliases", "account_id"),
     )
     described = (*ERASED_REFERENCES, *blocked_while_pending, *kept_on_tombstone, *swept, *unlinked)
     actual = {
