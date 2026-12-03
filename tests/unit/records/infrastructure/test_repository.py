@@ -28,6 +28,7 @@ from squid.core.records.models import (
     RecordDefinition,
     RecordResult,
 )
+from squid.core.tags.domain import TagSemanticKind
 from tests.support.schema import model_table
 
 
@@ -112,7 +113,10 @@ def test_rules_versions_are_pinned() -> None:
 
 async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
     session = AsyncMock(spec=AsyncSession)
-    session.execute.return_value = Mock(unique=Mock(return_value=Mock(all=Mock(return_value=[]))))
+    slugs = Mock(**{"tuples.return_value.all.return_value": []})
+    tags = Mock(**{"tuples.return_value.all.return_value": [(17, TagSemanticKind.RESTRICTION)]})
+    listing = Mock(**{"unique.return_value.all.return_value": []})
+    session.execute.side_effect = [slugs, tags, slugs, tags, listing]
     session.scalar.return_value = 0
     repository = PostgresRecordRepository(lambda: session)
     filters = RecordListFilters(
