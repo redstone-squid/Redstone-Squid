@@ -1,28 +1,25 @@
 <script lang="ts">
-  import { debounce } from "es-toolkit";
-  import { onMount, type Snippet } from "svelte";
+  import { getContext, type Snippet } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
   import Badge from "@/ui/feedback/Badge.svelte";
+  import { LIVE_FILTERS, type LiveFilters } from "./live-filters";
 
   /**
    * Filter fields in a GET form, so every filtered listing has a URL and works without
    * JavaScript. `hidden` keeps parameters the fields don't own, such as the query and view.
    * `activeLabel` ("2 active") is shown beside the title; `resetHref` is the unfiltered URL.
    *
-   * With `autoApply`, a hydrated panel hides its Apply button and loads the filtered URL
-   * 600 ms after the last change. Text fields fire `change` on blur
-   * or Enter, so typing does not reload the page.
+   * Inside a hydrated `FilterBar`, changes apply as they happen, so the Apply button hides.
    */
   type Props = {
     action: string;
     title: string;
     activeLabel?: string;
     applyLabel: string;
-    resetHref: string;
-    resetLabel: string;
+    resetHref?: string;
+    resetLabel?: string;
     hidden?: [string, string][];
-    autoApply?: boolean;
     class?: string;
     children: Snippet;
   };
@@ -34,18 +31,12 @@
     resetHref,
     resetLabel,
     hidden = [],
-    autoApply = false,
     class: className,
     children,
   }: Props = $props();
   const id = $props.id();
-  let hydrated = $state(false);
-  onMount(() => {
-    hydrated = true;
-    return () => apply.cancel();
-  });
-
-  const apply = debounce((form: HTMLFormElement) => form.requestSubmit(), 600);
+  const live = getContext<LiveFilters | undefined>(LIVE_FILTERS);
+  const applies = $derived(live?.hydrated !== true);
 </script>
 
 <form
@@ -53,7 +44,6 @@
   {action}
   aria-labelledby={`${id}-title`}
   class={cn("grid min-w-0 content-start gap-5", className)}
-  onchange={autoApply ? (event) => apply(event.currentTarget) : undefined}
 >
   <div class="flex min-w-0 flex-wrap items-center gap-2">
     <h2 id={`${id}-title`} class="text-lg font-bold">{title}</h2>
@@ -63,8 +53,11 @@
     <input type="hidden" name={key} {value} />
   {/each}
   <div class="grid min-w-0 gap-4">{@render children()}</div>
-  <div class="flex flex-wrap items-center gap-3">
-    {#if !(autoApply && hydrated)}<Button type="submit" variant="primary">{applyLabel}</Button>{/if}
-    <Button href={resetHref} variant="quiet">{resetLabel}</Button>
-  </div>
+  {#if applies || resetHref !== undefined}
+    <div class="flex flex-wrap items-center gap-3">
+      {#if applies}<Button type="submit" variant="primary">{applyLabel}</Button>{/if}
+      {#if resetHref !== undefined}<Button href={resetHref} variant="quiet">{resetLabel}</Button
+        >{/if}
+    </div>
+  {/if}
 </form>

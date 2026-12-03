@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { focusAfterRemoval, focusTarget } from "@/ui/lib/focus";
+import { PAGE_SWAP, swapPage } from "@/ui/lib/page-swap";
 import { pageQueryClient } from "@/ui/lib/query-client";
 import { commitUrlState, readUrlState, writeUrlState } from "@/ui/lib/url-state";
 
@@ -99,5 +100,36 @@ describe("page query client", () => {
     expect(retry(0, Object.assign(new Error("missing"), { status: 404 }))).toBe(false);
     expect(retry(2, new TypeError("network"))).toBe(false);
     expect(options.mutations?.retry).toBe(false);
+  });
+});
+
+describe("page swap", () => {
+  it("replaces each marked region with the new page's, records the landing URL and tells listeners", async () => {
+    const region = (name: string, text: string) => {
+      const element = document.createElement("div");
+      element.dataset.swap = name;
+      element.textContent = text;
+      return element;
+    };
+    const kept = document.createElement("input");
+    document.body.replaceChildren(region("results", "Old"), kept, region("tabs", "Old tabs"));
+    kept.focus();
+    const page = `<title>Doors</title><div data-swap="tabs">New tabs</div><div data-swap="results"><p>New</p></div>`;
+    // The server dropped a blank field with a redirect, so the page lands elsewhere.
+    const response = Object.defineProperty(new Response(page), "url", {
+      value: new URL("/records?pattern=a", location.href).href,
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+    const heard = vi.fn();
+    addEventListener(PAGE_SWAP, heard);
+
+    await swapPage(new URL("/records?pattern=a&creator=", location.href), "push");
+
+    expect(document.body.textContent).toBe("NewNew tabs");
+    expect(document.activeElement).toBe(kept);
+    expect(location.pathname + location.search).toBe("/records?pattern=a");
+    expect(document.title).toBe("Doors");
+    expect(heard).toHaveBeenCalledOnce();
+    removeEventListener(PAGE_SWAP, heard);
   });
 });

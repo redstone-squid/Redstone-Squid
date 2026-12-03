@@ -25,7 +25,7 @@
    * Narrows a door listing on the current page to openings, as the panel of an "Opening"
    * filter: the most common sizes one click away, then every opening on a width by height grid
    * and fields for ranges, depth and shape. The picks are links and the panel is a GET form, so
-   * it works without JavaScript; hydrated, dragging across the grid picks a range. Without
+   * it works without JavaScript; hydrated, dragging across the grid picks a range and submits. Without
    * `counts` there is nothing to pick from or grid, so only the fields show.
    */
   type Props = {
@@ -53,23 +53,29 @@
   );
 
   const text = (bound: number | null) => (bound === null ? "" : String(bound));
-  // Seeded from the URL; the grid writes the bounds it picks before submitting the form.
-  // svelte-ignore state_referenced_locally
-  const fields = $state({
+  const seed = (from: DoorSize) => ({
     width: {
       label: m.doorSizeWidth(),
-      min: { name: "min_width", value: text(size.min_width), label: m.doorSizeMinWidth() },
-      max: { name: "max_width", value: text(size.max_width), label: m.doorSizeMaxWidth() },
+      min: { name: "min_width", value: text(from.min_width), label: m.doorSizeMinWidth() },
+      max: { name: "max_width", value: text(from.max_width), label: m.doorSizeMaxWidth() },
     },
     height: {
       label: m.doorSizeHeight(),
-      min: { name: "min_height", value: text(size.min_height), label: m.doorSizeMinHeight() },
-      max: { name: "max_height", value: text(size.max_height), label: m.doorSizeMaxHeight() },
+      min: { name: "min_height", value: text(from.min_height), label: m.doorSizeMinHeight() },
+      max: { name: "max_height", value: text(from.max_height), label: m.doorSizeMaxHeight() },
     },
     depth: {
-      min: { name: "min_depth", value: text(size.min_depth), label: m.doorSizeMinDepth() },
-      max: { name: "max_depth", value: text(size.max_depth), label: m.doorSizeMaxDepth() },
+      min: { name: "min_depth", value: text(from.min_depth), label: m.doorSizeMinDepth() },
+      max: { name: "max_depth", value: text(from.max_depth), label: m.doorSizeMaxDepth() },
     },
+  });
+  // The grid writes the bounds it picks before submitting the form. A swap that changes the
+  // size reseeds them, keeping the inputs, and so their focus, in place.
+  // svelte-ignore state_referenced_locally
+  // eslint-disable-next-line svelte/prefer-writable-derived -- children bind into the fields, which needs deep $state
+  let fields = $state(seed(size));
+  $effect.pre(() => {
+    fields = seed(size);
   });
   const cells = $derived(
     openings.map((opening) => ({ x: opening.width, y: opening.height, count: opening.builds })),
@@ -104,10 +110,8 @@
   <FilterPanel
     action={form.action}
     hidden={form.hidden}
-    resetHref={form.resetHref}
     title={m.doorSizeAll()}
     applyLabel={m.doorSizeApply()}
-    resetLabel={m.doorSizeReset()}
   >
     <Text size="sm" tone="muted">{m.doorSizeOpenEnded()}</Text>
 

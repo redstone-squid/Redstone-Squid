@@ -109,12 +109,19 @@ violation. The speculation rules that prefetch pages on hover live in
 ## JavaScript
 
 A public page's content and navigation must work from the server-rendered HTML: reading,
-links, pagination, and plain filters. Richer interactions, such as filtering as you type,
+links and pagination. A filtered URL renders its results, and each active filter shows with a
+link that removes it. Richer interactions, such as filter controls, filtering as you type,
 toggling columns, or previews, may require JavaScript. Hydrate an island when it makes the
 page clearly better, and don't contort a design to avoid one. Build components from native
 elements (`<a>`, `<form>`, `<details>`) so their static output stays usable. Never put
 `<noscript>` in `src/ui` or feature components, which cannot know whether they will hydrate;
 a page whose island has no fallback may add one `<noscript>` notice beside it.
+
+Listing filters follow one rule. Hydrated, a change applies at once and the results update in
+place (`lib/page-swap`); typed text applies on Enter or blur, never on a timer. A single
+choice closes its panel; picking several keeps it open, and changes inside one open panel
+share one history entry. Before hydration each panel is a GET form with an Apply button.
+Choices show how many builds they would list, and choices that list nothing are hidden.
 
 ## Routes that move
 

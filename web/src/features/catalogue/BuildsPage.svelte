@@ -2,7 +2,7 @@
   import BookX from "@lucide/svelte/icons/book-x";
   import Blocks from "@lucide/svelte/icons/blocks";
   import Search from "@lucide/svelte/icons/search";
-  import type { ComponentProps } from "svelte";
+  import type { ComponentProps, Snippet } from "svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { buildKindLabel } from "@/locales/vocabulary.gen";
@@ -14,7 +14,6 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import BuildCard from "./BuildCard.svelte";
-  import BuildFilters from "./BuildFilters.svelte";
   import {
     BUILD_SORTS,
     buildsRoute,
@@ -29,8 +28,8 @@
 
   /**
    * The builds page: every build, narrowed by kind tabs and filters, as cards. Like the
-   * records page, every control is a link or GET form, so each view has its own URL, and the
-   * filters are a row of pills above the results.
+   * records page, every control is a link or GET form, so each view has its own URL. The page
+   * passes `BuildFilters` as `filters`, so only they hydrate.
    */
   type Props = {
     url: URL;
@@ -41,8 +40,9 @@
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
+    filters?: Snippet;
   };
-  let { url, state, listing, tagNames, pagination, lastPage = null }: Props = $props();
+  let { url, state, listing, tagNames, pagination, lastPage = null, filters }: Props = $props();
 
   const nav = $derived(buildsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -76,60 +76,63 @@
   const query = $derived(buildsSearchQuery(state, tagNames));
 </script>
 
+<!-- data-swap marks what depends on the address, so the filters can update it in place. -->
 <Layout pattern="stack" gap="lg">
   <PageHeader title={m.buildsTitle()} />
   <Layout pattern="stack" gap="md">
-    <Tabs label={m.buildsKind()} items={kinds} />
-    <BuildFilters {url} {state} {tagNames} />
-    {#if listing.items.length > 0}
-      <ResultsToolbar count={m.buildsCount({ count: listing.total })} {sort}>
-        {#snippet extra()}
-          {#if query !== null}
-            <Button
-              size="sm"
-              variant="quiet"
-              icon={Search}
-              href={nav.link(searchRoute, { query: { q: query, scope: "builds" } })}
-              >{m.buildsSearchThese()}</Button
+    <div data-swap="builds-kinds"><Tabs label={m.buildsKind()} items={kinds} /></div>
+    {@render filters?.()}
+    <div data-swap="builds-results">
+      {#if listing.items.length > 0}
+        <ResultsToolbar count={m.buildsCount({ count: listing.total })} {sort}>
+          {#snippet extra()}
+            {#if query !== null}
+              <Button
+                size="sm"
+                variant="quiet"
+                icon={Search}
+                href={nav.link(searchRoute, { query: { q: query, scope: "builds" } })}
+                >{m.buildsSearchThese()}</Button
+              >
+            {/if}
+          {/snippet}
+        </ResultsToolbar>
+        <Layout as="ul" pattern="grid">
+          {#each listing.items as build, index (build.id)}
+            <BuildCard
+              {build}
+              category={categoryLabel(build.category)}
+              as="li"
+              headingLevel={2}
+              priority={index === 0}
+            />
+          {/each}
+        </Layout>
+        <Pagination
+          {...pagination}
+          labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+        />
+      {:else if lastPage !== null}
+        <EmptyState
+          icon={BookX}
+          title={m.buildsPastEnd()}
+          description={m.buildsPastEndDetail({ last: lastPage.page })}
+        >
+          {#snippet actions()}
+            <Button variant="primary" href={lastPage.href}
+              >{m.buildsLastPage({ last: lastPage.page })}</Button
             >
-          {/if}
-        {/snippet}
-      </ResultsToolbar>
-      <Layout as="ul" pattern="grid">
-        {#each listing.items as build, index (build.id)}
-          <BuildCard
-            {build}
-            category={categoryLabel(build.category)}
-            as="li"
-            headingLevel={2}
-            priority={index === 0}
-          />
-        {/each}
-      </Layout>
-      <Pagination
-        {...pagination}
-        labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
-      />
-    {:else if lastPage !== null}
-      <EmptyState
-        icon={BookX}
-        title={m.buildsPastEnd()}
-        description={m.buildsPastEndDetail({ last: lastPage.page })}
-      >
-        {#snippet actions()}
-          <Button variant="primary" href={lastPage.href}
-            >{m.buildsLastPage({ last: lastPage.page })}</Button
-          >
-        {/snippet}
-      </EmptyState>
-    {:else}
-      <EmptyState icon={Blocks} title={m.buildsNoMatch()}>
-        {#snippet actions()}
-          {#if filtered}
-            <Button href={clearFilters}>{m.buildsClearFilters()}</Button>
-          {/if}
-        {/snippet}
-      </EmptyState>
-    {/if}
+          {/snippet}
+        </EmptyState>
+      {:else}
+        <EmptyState icon={Blocks} title={m.buildsNoMatch()}>
+          {#snippet actions()}
+            {#if filtered}
+              <Button href={clearFilters}>{m.buildsClearFilters()}</Button>
+            {/if}
+          {/snippet}
+        </EmptyState>
+      {/if}
+    </div>
   </Layout>
 </Layout>

@@ -1,4 +1,5 @@
 ---
+import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
 import { buildsQuery, readBuildsState } from "@/features/catalogue/builds-route";
 import BuildsPage from "@/features/catalogue/BuildsPage.svelte";
 import { buildsList, tagsLookup } from "@/generated/sdk.gen";
@@ -41,5 +42,7 @@ if (pastEnd) Astro.response.status = 404;
     tagNames={Object.fromEntries(tags)}
     {pagination}
     lastPage={pastEnd ? last : null}
-  />
+  >
+    <BuildFilters slot="filters" client:idle url={Astro.url} tagNames={Object.fromEntries(tags)} />
+  </BuildsPage>
 </CatalogueLayout>

@@ -16,6 +16,7 @@
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import ActiveFilters from "@/ui/patterns/ActiveFilters.svelte";
+  import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
@@ -295,6 +296,19 @@
   </Layout>
 </Story>
 
+{#snippet categoryField()}
+  <SelectField
+    label={m.trialCategory()}
+    name="category"
+    value="door"
+    options={[
+      { value: "", label: m.storyAnyCategory() },
+      { value: "door", label: m.workbenchPistonDoor() },
+      { value: "extender", label: m.storyExtender() },
+    ]}
+  />
+{/snippet}
+
 {#snippet filterFields()}
   <SelectField
     label={m.trialCategory()}
@@ -353,6 +367,19 @@
       {m.storyFilterbuttonPanel()}
     </FilterButton>
   </Layout>
+</Story>
+
+<Story name="FilterBar" source="patterns/FilterBar" description={m.storyFilterbarDescription()}>
+  <FilterBar name="workbench" data={null} onswap={() => undefined}>
+    <FilterButton label={m.trialCategory()} value={m.workbenchPistonDoor()}>
+      <FilterPanel
+        {...forms.scopedFilter}
+        title={m.trialCategory()}
+        applyLabel={m.storyApplyFilters()}
+        children={categoryField}
+      />
+    </FilterButton>
+  </FilterBar>
 </Story>
 
 <Story

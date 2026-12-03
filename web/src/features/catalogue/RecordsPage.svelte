@@ -202,75 +202,84 @@
   const menu = $derived(state.view === "series" ? criterionMenu : criteriaMenu);
 </script>
 
+<!-- data-swap marks what depends on the address, so the filters can update it in place. -->
 <Layout pattern="stack" gap="lg">
-  <PageHeader title={m.recordsTitle()}>
-    {#snippet actions()}
-      <SegmentedControl label={m.recordsEdition()} size="sm" items={editions} />
-    {/snippet}
-  </PageHeader>
+  <div data-swap="records-header">
+    <PageHeader title={m.recordsTitle()}>
+      {#snippet actions()}
+        <SegmentedControl label={m.recordsEdition()} size="sm" items={editions} />
+      {/snippet}
+    </PageHeader>
+  </div>
   <Layout pattern="stack" gap="md">
-    <Layout pattern="cluster" gap="sm" justify="between" align="center">
-      <Tabs label={m.recordBuildKind()} items={kinds} />
-      {#if versions.length > 1}
-        <Menu
-          nojs
-          label={m.recordVersionScope()}
-          trigger={{
-            label: versions.find(({ current }) => current)?.label ?? state.scope,
-            size: "sm",
-          }}
-          items={versions}
-        />
-      {/if}
-    </Layout>
+    <div data-swap="records-scope">
+      <Layout pattern="cluster" gap="sm" justify="between" align="center">
+        <Tabs label={m.recordBuildKind()} items={kinds} />
+        {#if versions.length > 1}
+          <Menu
+            nojs
+            label={m.recordVersionScope()}
+            trigger={{
+              label: versions.find(({ current }) => current)?.label ?? state.scope,
+              size: "sm",
+            }}
+            items={versions}
+          />
+        {/if}
+      </Layout>
+    </div>
     {@render filters?.()}
-    {#if listing.items.length > 0}
-      <ResultsToolbar count={m.recordsMatching(listing.choices.matching)} {sort}>
-        {#snippet extra()}
-          <SegmentedControl label={m.recordsView()} size="sm" items={views} />
-          {#if offered.length > 1}
-            <Menu
-              nojs
-              label={menu.label}
-              trigger={{ label: menu.current, icon: ListFilter, size: "sm" }}
-              items={menu.items}
-            />
-          {/if}
-        {/snippet}
-      </ResultsToolbar>
-      {#if listing.view === "series"}
-        <RecordSeriesList series={listing.items} />
-      {:else}
-        <RecordCategoryTable
-          categories={listing.items}
-          criteria={columns}
-          caption={m.recordsTitle()}
+    <div data-swap="records-results">
+      {#if listing.items.length > 0}
+        <ResultsToolbar count={m.recordsMatching(listing.choices.matching)} {sort}>
+          {#snippet extra()}
+            <SegmentedControl label={m.recordsView()} size="sm" items={views} />
+            {#if offered.length > 1}
+              <Menu
+                nojs
+                label={menu.label}
+                trigger={{ label: menu.current, icon: ListFilter, size: "sm" }}
+                items={menu.items}
+              />
+            {/if}
+          {/snippet}
+        </ResultsToolbar>
+        {#if listing.view === "series"}
+          <RecordSeriesList series={listing.items} />
+        {:else}
+          <RecordCategoryTable
+            categories={listing.items}
+            criteria={columns}
+            caption={m.recordsTitle()}
+          />
+        {/if}
+        <Pagination
+          {...pagination}
+          labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
         />
+      {:else if lastPage !== null}
+        <EmptyState
+          icon={BookX}
+          title={m.recordsPastEnd()}
+          description={m.recordsPastEndDetail({ last: lastPage.page })}
+        >
+          {#snippet actions()}
+            <Button variant="primary" href={lastPage.href}
+              >{m.recordsLastPage({ last: lastPage.page })}</Button
+            >
+          {/snippet}
+        </EmptyState>
+      {:else}
+        <EmptyState icon={Trophy} title={m.recordsNoMatch()}>
+          {#snippet actions()}
+            {#if filtered}
+              <Button href={go({ ...NO_FILTERS, criterion: null })}
+                >{m.recordsClearFilters()}</Button
+              >
+            {/if}
+          {/snippet}
+        </EmptyState>
       {/if}
-      <Pagination
-        {...pagination}
-        labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
-      />
-    {:else if lastPage !== null}
-      <EmptyState
-        icon={BookX}
-        title={m.recordsPastEnd()}
-        description={m.recordsPastEndDetail({ last: lastPage.page })}
-      >
-        {#snippet actions()}
-          <Button variant="primary" href={lastPage.href}
-            >{m.recordsLastPage({ last: lastPage.page })}</Button
-          >
-        {/snippet}
-      </EmptyState>
-    {:else}
-      <EmptyState icon={Trophy} title={m.recordsNoMatch()}>
-        {#snippet actions()}
-          {#if filtered}
-            <Button href={go({ ...NO_FILTERS, criterion: null })}>{m.recordsClearFilters()}</Button>
-          {/if}
-        {/snippet}
-      </EmptyState>
-    {/if}
+    </div>
   </Layout>
 </Layout>

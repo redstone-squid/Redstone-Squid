@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { BitsConfig } from "bits-ui";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import X from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
@@ -8,9 +7,10 @@
 
   /**
    * One filter of a listing as a pill showing its name and value, such as "Size 3×3", that
-   * opens a panel to edit it, usually a `FilterPanel`. Nothing applies until the panel's form
-   * submits, so a visitor can change several fields for one page load. The panel is a native
-   * popover, so it works without JavaScript; Escape or an outside click closes it.
+   * opens a panel to edit it, usually a `FilterPanel`; put the pills in a `FilterBar`, which
+   * applies their changes. The panel is a native popover, so it works without JavaScript;
+   * Escape or an outside click closes it. Keep popups such as a combobox's out of the panel:
+   * a click in one outside it would close the panel.
    *
    * An `active` pill is highlighted, and `clearHref` adds a link that removes the filter.
    */
@@ -64,9 +64,7 @@
       wide ? "w-[min(34rem,calc(100vw-2rem))]" : "w-[min(24rem,calc(100vw-2rem))]",
     )}
   >
-    <!-- Portaled lists, such as a combobox's, stay inside the panel; clicking one outside it
-         would count as an outside click and close the panel. -->
-    <BitsConfig defaultPortalTo={`#${id}`}>{@render children()}</BitsConfig>
+    {@render children()}
   </div>
   {#if clearable}
     <a

@@ -207,13 +207,15 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   hydration.resolve(undefined);
   await expect(page.locator("astro-island[ssr]").filter({ has: sizes })).toHaveCount(0);
   const panel = page.getByRole("form", { name: m.doorSizeAll("en") });
+  await expect(panel.getByRole("button", { name: m.doorSizeApply("en") })).toBeHidden();
+  // A typed bound applies when the visitor moves on, here to the shape.
   await panel.getByRole("textbox", { name: m.doorSizeMinWidth("en") }).fill("6");
   await panel.getByRole("radio", { name: openingShapeLabel("square", "en") }).check();
-  await panel.getByRole("button", { name: m.doorSizeApply("en") }).click();
 
-  // The blank bounds are dropped from the submitted address.
+  // The blank bounds are dropped from the address, and the panel stays open for more changes.
   await expect(page).toHaveURL("/records/java?tag=flush&min_width=6&shape=square");
   await expect(page.getByText(m.recordsNoMatch("en"))).toBeVisible();
+  await expect(panel).toBeVisible();
   const size = m.doorSizeWithShape(
     {
       size: m.doorSizeArea({ width: "6+", height: m.doorSizeAnyAxis("en") }, "en"),
@@ -224,7 +226,13 @@ test("narrows doors to a custom size range through the size panel", async ({ pag
   await expect(
     page.getByRole("button", { name: `${m.recordsFilterOpening("en")} ${size}` }),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page).toPassAxe();
+
+  // Both changes in the panel share one history entry.
+  await page.goBack();
+  await expect(page).toHaveURL("/records/java?tag=flush");
+  await expect(page.getByText(m.recordsNoMatch("en"))).toBeHidden();
 });
 
 test("picks a door size by tapping the grid", async ({ page, isMobile }) => {
@@ -268,19 +276,15 @@ test("narrows records to any of the patterns picked in the pattern filter", asyn
   const patterns = page.getByRole("button", {
     name: new RegExp(`^${m.recordsFilterPattern("en")}`),
   });
-  // Until the filters hydrate, the pattern picker is a native multiple select.
   await expect(page.locator("astro-island[ssr]").filter({ has: patterns })).toHaveCount(0);
   await patterns.click();
   const panel = page.getByRole("form", { name: m.recordsFilterPattern("en") });
-  await panel
-    .getByRole("combobox", { name: m.recordsFilterPattern("en") })
-    .pressSequentially("Fun");
-  await page.getByRole("option", { name: /^Funnel/ }).click();
-  // A multiple combobox stays open for more picks.
-  await page.keyboard.press("Escape");
-  await panel.getByRole("button", { name: m.recordsFilterApply("en") }).click();
+  await panel.getByRole("checkbox", { name: /^Funnel/ }).check();
 
+  // Picking one of several applies at once and leaves the panel open for more picks.
+  await expect(panel).toBeVisible();
   await expect(page).toHaveURL("/records/java?pattern=funnel");
+  await page.keyboard.press("Escape");
   // The pill names the pattern, and its clear link lists every category again.
   await page
     .getByRole("link", {

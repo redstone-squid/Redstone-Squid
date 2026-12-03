@@ -4,7 +4,7 @@ Every screen the site needs to expose squid/core. IDs (P public, A account, S su
 
 Rules that apply to every screen:
 
-- Reading, links, pagination and plain filters work from the server-rendered HTML. Richer interactions may need JavaScript ([web/AGENTS.md](../../../web/AGENTS.md#javascript)).
+- Reading, links, pagination and filtered URLs work from the server-rendered HTML; filter controls may need JavaScript. Richer interactions may need JavaScript ([web/AGENTS.md](../../../web/AGENTS.md#javascript)).
 - Listing state lives in the URL.
 - Actions that need a signed-in user link to sign-in when the visitor is anonymous.
 - Staff-only actions are never shown to people who cannot perform them.
@@ -51,7 +51,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Goal:* find builds without learning the query language. P4 covers most of what P2's Builds tab can ask; P2's search bar is a quicker way to ask it.
 - *Layout:* kind tabs as on P7, then P7's row of filter pills, `ResultsToolbar` with the count and sort, `BuildCard`s and numbered `Pagination`. The header's Builds link goes here.
 - *Needs:*
-  - Filters, each a pill with its value, the less common ones under "More filters": words, opening size (doors, P7's picker), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
+  - Filters, each a pill with its value: words, opening size (doors, P7's picker), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
   - Sorts: newest (default), fastest opening, smallest volume, recently updated, and relevance while words are entered.
   - A card names its record when the build holds one; most builds don't.
   - Only the unfiltered first page is indexed.
@@ -91,7 +91,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
   1. Build-kind tabs with record counts.
-  2. The version scope (all-time default, since too few builds list supported versions), then a row of filter pills, one per question, each showing its value and opening a GET form that applies only on Apply: opening (doors: the six most common openings, then every opening on a grid with width, height and depth ranges and a shape), door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), and the current holder's creator. Tags (showcase labels), build size and speed wait under "More filters". P4 reuses the row.
+  2. The version scope (all-time default, since too few builds list supported versions), then a row of filter pills, one per question, each showing its value and opening a panel whose changes apply at once ([web/AGENTS.md](../../../web/AGENTS.md#javascript)): opening (doors: the six most common openings, then every opening on a grid with width, height and depth ranges and a shape), door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), and the current holder's creator. then tags (showcase labels). Build size and speed join the row once the API filters them (item 94). P4 reuses the row.
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. Pagination.
 - *Needs:*

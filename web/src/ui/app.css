@@ -288,6 +288,14 @@
   astro-static-slot {
     display: contents;
   }
+  /* Regions `lib/page-swap` replaces leave layout to their parent, and dim while loading. */
+  [data-swap] {
+    display: contents;
+  }
+  [data-swap][aria-busy="true"] > * {
+    opacity: 0.6;
+    transition: opacity var(--duration-fast) var(--duration-fast);
+  }
   /* Chromium and WebKit draw their own clear button in search inputs; TextField has one. */
   input[type="search"]::-webkit-search-cancel-button {
     appearance: none;

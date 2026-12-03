@@ -342,10 +342,6 @@ describe("records page", () => {
       shape: "square",
       tag: "flush",
     });
-    expect(within(panel).getByRole("link", { name: m.doorSizeReset() })).toHaveAttribute(
-      "href",
-      "/records/java?tag=flush",
-    );
     // Widths past 20 share the grid's last column.
     const wide = m.doorSizeCell({ width: m.doorSizeAtLeast({ min: 21 }), height: "5", count: 1 });
     expect(within(panel).getByRole("link", { name: wide })).toHaveAttribute(

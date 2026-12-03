@@ -120,16 +120,13 @@ it.each([
   for (const name of pills()) expect(screen.getByRole("button", { name })).toBeVisible();
 });
 
-it("offers extender speeds and no door filters on the extender tab", () => {
+it("offers no door filters on the extender tab", () => {
   const url = new URL("https://catalogue.test/records/java?kind=extender");
   render(RecordFilters, {
     url,
     state: readRecordsState("Java", url.searchParams),
     choices: { ...choices, door_sizes: [], door_orientations: {} },
   });
-  expect(
-    screen.getByRole("group", { name: m.recordsFilterExtensionTime(), hidden: true }),
-  ).toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: new RegExp(`^${m.recordsFilterOpening()}`) }),
   ).toBeNull();

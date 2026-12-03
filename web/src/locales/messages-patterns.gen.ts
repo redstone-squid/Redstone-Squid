@@ -274,18 +274,34 @@ export function storyRecordHoldersOnly(locale: Locale = getLocale()): string {
   }
 }
 
-/** Open a filter to change it; nothing applies until you press Apply. */
+/** Open a filter to see its panel, or remove an active one with its ×. */
 export function storyFilterbuttonDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Open a filter to change it; nothing applies until you press Apply.";
+      return "Open a filter to see its panel, or remove an active one with its ×.";
     case "zh-CN":
-      return "打开筛选进行修改，按下“应用”后才会生效。";
+      return "打开筛选查看其面板，或用 × 移除已生效的筛选。";
     case "en-XA":
       return (
         "[" +
-        "Öþéñ å ƒîļţéŕ ţö çĥåñĝé îţ; ñöţĥîñĝ åþþļîéš ûñţîļ ýöû þŕéšš Åþþļý." +
+        "Öþéñ å ƒîļţéŕ ţö šéé îţš þåñéļ, öŕ ŕéɱöṽé åñ åçţîṽé öñé ŵîţĥ îţš ×." +
         "···························]"
+      );
+  }
+}
+
+/** Pick a category: the filter applies at once and its panel closes. */
+export function storyFilterbarDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Pick a category: the filter applies at once and its panel closes.";
+    case "zh-CN":
+      return "选择一个类别：筛选立即生效，面板随之关闭。";
+    case "en-XA":
+      return (
+        "[" +
+        "Þîçķ å çåţéĝöŕý: ţĥé ƒîļţéŕ åþþļîéš åţ öñçé åñđ îţš þåñéļ çļöšéš." +
+        "··························]"
       );
   }
 }

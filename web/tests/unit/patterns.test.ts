@@ -1,9 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { createRawSnippet } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
-import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
 import FlashNotice from "@/ui/patterns/FlashNotice.svelte";
 import NavBar from "@/ui/patterns/NavBar.svelte";
 import OneTimeSecret from "@/ui/patterns/OneTimeSecret.svelte";
@@ -11,14 +9,21 @@ import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
 import ResultsView from "@/ui/patterns/ResultsView.svelte";
 import SearchBox from "@/ui/patterns/SearchBox.svelte";
 import StepFlow from "@/ui/patterns/StepFlow.svelte";
+import { PAGE_SWAP } from "@/ui/lib/page-swap";
+import FilterBarHarness from "./fixtures/FilterBarHarness.svelte";
 import MediaHarness from "./fixtures/MediaHarness.svelte";
+
+// FilterBar applies changes through swapPage, which would fetch the page.
+const swap = vi.hoisted(() => vi.fn<(url: URL, mode: string) => Promise<void>>());
+vi.mock(import("@/ui/lib/page-swap"), async (original) => ({
+  ...(await original()),
+  swapPage: swap,
+}));
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-
-const html = (markup: string) => createRawSnippet(() => ({ render: () => markup }));
 
 describe("NavBar", () => {
   it("collapses its links behind a button that controls the same list", () => {
@@ -44,38 +49,76 @@ describe("NavBar", () => {
   });
 });
 
-describe("FilterPanel", () => {
-  it("submits the native form after the last change, including repeated hidden fields", async () => {
-    vi.useFakeTimers();
-    const submit = vi
-      .spyOn(HTMLFormElement.prototype, "requestSubmit")
-      .mockImplementation(() => undefined);
-    render(FilterPanel, {
-      action: "/builds",
-      title: "Filters",
-      applyLabel: "Apply",
-      resetHref: "/builds",
-      resetLabel: "Reset",
-      hidden: [
-        ["tag", "a"],
-        ["tag", "b"],
-      ],
-      autoApply: true,
-      children: html(
-        "<select name='category'><option value=''>Any</option><option value='door'>Door</option></select>",
-      ),
-    });
-    expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
-    const select = screen.getByRole("combobox");
-    await fireEvent.change(select, { target: { value: "door" } });
-    vi.advanceTimersByTime(599);
-    expect(submit).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(submit).toHaveBeenCalledOnce();
-    expect(
-      new FormData(screen.getByRole<HTMLFormElement>("form", { name: "Filters" })).getAll("tag"),
-    ).toEqual(["a", "b"]);
-    submit.mockRestore();
+describe("FilterBar", () => {
+  const toggle = (element: Element, newState: "open" | "closed") =>
+    element.dispatchEvent(Object.assign(new Event("toggle"), { newState }));
+  const panelOf = (name: string) => {
+    const panel = document.querySelector(`[popover][aria-label="${name}"]`);
+    if (panel === null) throw new Error(`No ${name} panel`);
+    return panel as HTMLElement;
+  };
+
+  afterEach(() => swap.mockReset());
+
+  it("applies a one-question panel's answer at once and closes it, without an Apply button", async () => {
+    const hide = vi.fn();
+    HTMLElement.prototype.hidePopover = hide;
+    render(FilterBarHarness, { onswap: vi.fn() });
+    const panel = panelOf("Door type");
+    toggle(panel, "open");
+
+    expect(screen.queryByRole("button", { name: "Apply", hidden: true })).toBeNull();
+    await fireEvent.click(within(panel).getByRole("radio", { name: "Door", hidden: true }));
+    expect(swap).toHaveBeenCalledExactlyOnceWith(
+      new URL("/records?view=grid&door_type=Door", location.href),
+      "push",
+    );
+    expect(hide).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a panel of several picks open and records its changes as one history entry", async () => {
+    const hide = vi.fn();
+    HTMLElement.prototype.hidePopover = hide;
+    render(FilterBarHarness, { onswap: vi.fn() });
+    const panel = panelOf("Pattern");
+    toggle(panel, "open");
+
+    await fireEvent.click(within(panel).getByRole("checkbox", { name: "Regular", hidden: true }));
+    await fireEvent.click(within(panel).getByRole("checkbox", { name: "Funnel", hidden: true }));
+    expect(swap.mock.calls.map(([url, mode]) => [url.href, mode])).toEqual([
+      [new URL("/records?pattern=regular", location.href).href, "push"],
+      [new URL("/records?pattern=regular&pattern=funnel", location.href).href, "replace"],
+    ]);
+    expect(hide).not.toHaveBeenCalled();
+
+    // Reopening starts a new entry.
+    toggle(panel, "closed");
+    toggle(panel, "open");
+    await fireEvent.click(within(panel).getByRole("checkbox", { name: "Funnel", hidden: true }));
+    expect(swap).toHaveBeenLastCalledWith(expect.any(URL), "push");
+  });
+
+  it("swaps for links to the same page only, and hands back the new page's data", async () => {
+    const onswap = vi.fn();
+    render(FilterBarHarness, { onswap });
+    history.replaceState(null, "", "/records");
+
+    await fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
+    expect(swap).toHaveBeenCalledExactlyOnceWith(
+      new URL("/records?view=grid", location.href),
+      "push",
+    );
+    const other = new MouseEvent("click", { bubbles: true, cancelable: true });
+    screen.getByRole("link", { name: "Builds" }).dispatchEvent(other);
+    expect(other.defaultPrevented).toBe(false);
+
+    const next = new DOMParser().parseFromString(
+      `<div data-filter-bar="records" data-filter-data='["Trapdoor"]'></div>`,
+      "text/html",
+    );
+    const url = new URL("/records?door_type=Trapdoor", location.href);
+    window.dispatchEvent(new CustomEvent(PAGE_SWAP, { detail: { url, document: next } }));
+    expect(onswap).toHaveBeenCalledWith(url, ["Trapdoor"]);
   });
 });
 
