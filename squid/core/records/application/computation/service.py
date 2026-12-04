@@ -29,7 +29,6 @@ from squid.core.records.application.models import (
     RebuildSummary,
     RecomputeTarget,
     RecordInspection,
-    RecordRelease,
     ScopedCategory,
 )
 from squid.core.records.application.ports import (
@@ -47,6 +46,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
+from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.resolution import resolve_record
 from squid.core.records.domain.rules import record_criteria, timing_methods
 from squid.core.unit_of_work import UnitOfWorkFactory

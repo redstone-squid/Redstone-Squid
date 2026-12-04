@@ -22,10 +22,10 @@ from squid.core.records.application.models import (
     ComputationBatch,
     RecordEditionReleases,
     RecordListFilters,
-    RecordRelease,
     RecordReleaseAlias,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordVersionAlias
 from squid.core.search.application import SearchQueryParser

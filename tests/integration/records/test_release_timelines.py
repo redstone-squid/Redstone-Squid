@@ -12,7 +12,7 @@ from whenever import Instant
 
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.models import StandingHolder, StandingOutcome
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordRelease
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.release_timelines import (
     build_titles,
@@ -344,7 +344,10 @@ async def test_build_titles_list_each_title_once_with_its_scopes(
         ("java-server",),
         ["42.0.2"],
     )
+    # Links open all-time where the build holds the title there, else its newest release.
+    assert held.release is None
     assert builds[9].held[0].since is None
+    assert builds[9].held[0].release == RecordRelease(ids[2], 42, 0, 2)
     (former,) = builds[5].former
     assert (former.all_time, former.releases, former.since, former.until) == (
         False,

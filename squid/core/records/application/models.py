@@ -35,7 +35,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence, LiveDoorConfiguration
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierPoint, FrontierResolution
-from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
+from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordRelease, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.versions.domain import Edition
@@ -293,20 +293,6 @@ class RecordStatus(StrEnum):
 
     RESOLVED = "resolved"
     UNRESOLVED = "unresolved"
-
-
-@dataclass(frozen=True, slots=True)
-class RecordRelease:
-    """A release by its number, such as 1.21.5 for major 1, minor 21 and patch 5."""
-
-    version_id: int
-    major: int
-    minor: int
-    patch: int
-
-    def name(self, edition: Edition) -> str:
-        """The release's catalogue name, such as `Java 1.21.5`."""
-        return f"{edition} {self.major}.{self.minor}.{self.patch}"
 
 
 @dataclass(frozen=True, slots=True)

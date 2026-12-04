@@ -504,6 +504,28 @@ describe("build records", () => {
     ).toBeInTheDocument();
     expect(within(records).getByText("All time · Current version · 1.19.0+")).toBeInTheDocument();
   });
+
+  it("links a title held only at some releases to the newest of them", () => {
+    const { door } = buildDetailScenarios();
+    const [title] = door.records_held ?? [];
+    if (!title) throw new Error("The door fixture holds no record.");
+    render(BuildDetailPage, {
+      build: {
+        ...door,
+        records_held: [
+          {
+            ...title,
+            all_time: false,
+            release: { version_id: 7, major: 1, minor: 21, patch: 7 },
+          },
+        ],
+      },
+    });
+    const records = screen.getByRole("region", { name: m.buildRecords() });
+    expect(
+      within(records).getByRole("link", { name: m.storyFastestFlushDoor() }).getAttribute("href"),
+    ).toMatch(/\?version=7$/);
+  });
 });
 
 describe("record showcase", () => {

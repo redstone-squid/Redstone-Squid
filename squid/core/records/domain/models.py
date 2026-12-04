@@ -7,6 +7,7 @@ from typing import override
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
+from squid.core.versions.domain import Edition
 
 
 class RecordCriterion(StrEnum):
@@ -46,6 +47,20 @@ class BuildKind(StrEnum):
     ENTRANCE = "entrance"
     EXTENDER = "extender"
     UTILITY = "utility"
+
+
+@dataclass(frozen=True, slots=True)
+class RecordRelease:
+    """A release by its number, such as 1.21.5 for major 1, minor 21 and patch 5."""
+
+    version_id: int
+    major: int
+    minor: int
+    patch: int
+
+    def name(self, edition: Edition) -> str:
+        """The release's catalogue name, such as `Java 1.21.5`."""
+        return f"{edition} {self.major}.{self.minor}.{self.patch}"
 
 
 class RecordVersionShortcut(StrEnum):

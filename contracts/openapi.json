@@ -39656,6 +39656,16 @@
           "retired": {
             "type": "boolean",
             "default": false
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

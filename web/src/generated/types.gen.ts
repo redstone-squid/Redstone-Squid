@@ -462,6 +462,7 @@ export type BuildTitle = {
     since?: string | null;
     until?: string | null;
     retired?: boolean;
+    release?: RecordRelease | null;
 };
 
 /**

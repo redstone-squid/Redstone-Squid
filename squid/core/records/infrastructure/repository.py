@@ -85,7 +85,6 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
-    RecordRelease,
     RecordReleaseAlias,
     RecordStatus,
     ReleaseRun,
@@ -108,7 +107,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierResolution
-from squid.core.records.domain.models import RecomputeTarget
+from squid.core.records.domain.models import RecomputeTarget, RecordRelease
 from squid.core.records.infrastructure.catalogue_order import (
     category_door_orientation,
     category_opening_flippable,

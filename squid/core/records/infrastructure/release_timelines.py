@@ -42,7 +42,6 @@ from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.models import (
     RecordCriterionTab,
     RecordHolderPeriod,
-    RecordRelease,
     ReleaseRun,
     StandingHolder,
     StandingOutcome,
@@ -50,6 +49,7 @@ from squid.core.records.application.models import (
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
+from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.frontier import FRONTIER
 from squid.core.records.models import (
     ComputationRun,
@@ -724,6 +724,11 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
         title, definition = named
         current = standing.all_time or bool(standing.releases)
         since, until = (None, None) if tied else standing.dates(current=current)
+        newest = max(
+            (versions[id_] for id_ in standing.releases if id_ in versions and not standing.all_time),
+            key=lambda version: version.number,
+            default=None,
+        )
         found[build_id]["tied" if tied else "held" if current else "former"].append(
             BuildTitle(
                 title.id,
@@ -736,6 +741,7 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
                 since=since,
                 until=until,
                 retired=not title.fingerprint,
+                release=None if newest is None else RecordRelease(newest.id, *newest.number),
             )
         )
     return {

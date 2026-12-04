@@ -41,10 +41,10 @@ from squid.core.records.application.models import (
     RecordGap,
     RecordListFilters,
     RecordNameDiagnostic,
-    RecordRelease,
     RecordStatus,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
+from squid.core.records.domain.models import RecordRelease
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY

@@ -17,9 +17,9 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.models import RecordRelease
 from squid.core.records.application.preview import PreviewInputs, RecordPreview
 from squid.core.records.domain import RecordCriterion, TimingVariant
+from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.candidates import (
     PostgresRecordCandidateRepository,
     door_candidate,

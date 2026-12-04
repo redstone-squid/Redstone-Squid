@@ -5,9 +5,9 @@ from typing import Literal, cast
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, StoredTitleTerm
 from squid.core.records.application.metrics import holder_metrics
-from squid.core.records.application.models import RecordRelease
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.models import RecordRelease
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
 from squid.core.search.models import SearchDocument
 

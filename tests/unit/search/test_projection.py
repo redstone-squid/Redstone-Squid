@@ -13,7 +13,7 @@ from whenever import Instant
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.catalogue.domain.titles import StoredTitleTerm
-from squid.core.records.application.models import RecordRelease
+from squid.core.records.domain.models import RecordRelease
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import FieldValue
 from squid.core.search.infrastructure.documents import SearchProjection

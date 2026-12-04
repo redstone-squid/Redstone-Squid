@@ -14,10 +14,14 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
-from squid.core.records.application.models import CandidateBuild, ComputedRecordResult, RecordRelease
+from squid.core.records.application.models import (
+    CandidateBuild,
+    ComputedRecordResult,
+)
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint
+from squid.core.records.domain.models import RecordRelease
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 

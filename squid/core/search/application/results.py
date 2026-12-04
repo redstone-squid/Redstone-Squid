@@ -8,8 +8,8 @@ from typing import Literal, Self
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
-from squid.core.records.application.models import RecordRelease
 from squid.core.records.domain import RecordCriterion
+from squid.core.records.domain.models import RecordRelease
 from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery
 from squid.core.versions.domain import Edition
 
