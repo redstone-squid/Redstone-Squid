@@ -8444,7 +8444,7 @@
           "builds"
         ],
         "summary": "ReportCompatibility",
-        "description": "Attest that a build works or fails on a specific release.",
+        "description": "Report that a build works or fails on a release.\n\nMaintainers' and moderators' results count at once; other members' wait for confirmation.",
         "operationId": "builds_report_compatibility",
         "parameters": [
           {
@@ -8477,6 +8477,304 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CompatibilityReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompatibilityReportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "catalogue.report.submit"
+        ]
+      }
+    },
+    "/v1/builds/{build_id}/version-results": {
+      "get": {
+        "tags": [
+          "builds"
+        ],
+        "summary": "PendingVersionResults",
+        "description": "Members' unconfirmed results on a build, per release.",
+        "operationId": "builds_pending_version_results",
+        "parameters": [
+          {
+            "name": "build_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PendingVersionResultsView"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {},
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/builds/{build_id}/version-results/decide": {
+      "post": {
+        "tags": [
+          "builds"
+        ],
+        "summary": "DecideVersionResults",
+        "description": "Confirm or reject members' results on a release of a build you maintain or moderate.",
+        "operationId": "builds_decide_version_results",
+        "parameters": [
+          {
+            "name": "build_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionResultDecision"
               }
             }
           },
@@ -8624,10 +8922,7 @@
         ],
         "x-squid-cli": {
           "classification": "transport-only"
-        },
-        "x-required-api-scopes": [
-          "build.submission.create"
-        ]
+        }
       }
     },
     "/v1/capabilities": {
@@ -40518,6 +40813,18 @@
         ],
         "title": "CompatibilityReportRequest"
       },
+      "CompatibilityReportResult": {
+        "properties": {
+          "counted": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counted"
+        ],
+        "title": "CompatibilityReportResult"
+      },
       "CompatibilityRun": {
         "properties": {
           "releases": {
@@ -47623,6 +47930,30 @@
           "facing"
         ],
         "title": "PatternMatch"
+      },
+      "PendingVersionResultsView": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          },
+          "works": {
+            "type": "integer"
+          },
+          "fails": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "fails",
+          "version",
+          "works"
+        ],
+        "title": "PendingVersionResultsView"
       },
       "PermissionDomainDetail": {
         "properties": {
@@ -56264,6 +56595,31 @@
         ],
         "title": "VersionListSort",
         "default": "release"
+      },
+      "VersionResultDecision": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1
+          },
+          "compatible": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "compatible",
+          "version"
+        ],
+        "title": "VersionResultDecision"
       },
       "VideoCamera": {
         "properties": {

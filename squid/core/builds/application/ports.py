@@ -10,6 +10,7 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.history import BuildEditActor, HistoryOperation
 from squid.core.builds.models import Build
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -77,7 +78,17 @@ class BuildRepository(BuildEditing, Protocol):
 
     async def save(self, build: Build) -> None: ...
 
-    async def report_compatibility(self, build_id: int, version: str, *, compatible: bool, account_id: int) -> None: ...
+    async def report_compatibility(
+        self, build_id: int, version: str, *, compatible: bool, account_id: int, confirmed: bool
+    ) -> None: ...
+
+    async def pending_version_results(
+        self, build_id: int | None, offset: int = 0, limit: int | None = None
+    ) -> list[PendingVersionResults]: ...
+
+    async def settle_version_results(
+        self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int
+    ) -> list[int | None]: ...
 
     async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None: ...
 

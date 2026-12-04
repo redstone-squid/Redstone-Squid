@@ -205,6 +205,30 @@ class CompatibilityReportRequest(BaseModel):
     compatible: bool
 
 
+class CompatibilityReportResult(BaseModel):
+    counted: bool
+    """False while the result waits for a maintainer or moderator to confirm it."""
+
+
+class PendingVersionResultsView(BaseModel):
+    """Members' unconfirmed results for one release. They do not change the build's releases."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    build_id: int
+    version: str
+    works: int
+    fails: int
+
+
+class VersionResultDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: str = Field(min_length=1, max_length=80)
+    compatible: bool | None
+    """Confirm the results that agree with this, rejecting the rest. None rejects them all."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BuildDetail(PublicBuildSummary):
     """A build summary with category-specific details, restrictions, and media links.

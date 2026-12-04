@@ -43,7 +43,10 @@ from squid.api.v1.schemas.builds import (
     BuildPatch,
     BuildStatusFilter,
     CompatibilityReportRequest,
+    CompatibilityReportResult,
     DoorOpening,
+    PendingVersionResultsView,
+    VersionResultDecision,
     door_opening_filter,
 )
 from squid.api.v1.schemas.submissions import FormManifestResponse, SavedBuildFormResponse
@@ -69,6 +72,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_VIEW_PENDING,
+    REPORT_SUBMIT,
 )
 from squid.core.submissions.application.build_answers import answers_from_build
 
@@ -541,19 +545,57 @@ def _expected_revision(build_id: int, if_match: str | None) -> int:
 
 @post(
     "/{build_id:int}/compatibility-reports",
-    status_code=204,
+    status_code=200,
     responses=responses(400, 401, 403, 404, 409, 422, 503),
     operation_id="builds_report_compatibility",
     before_request=reserve_idempotent_before_request,
-    guards=[requires(BUILD_SUBMISSION_CREATE)],
+    guards=[requires(REPORT_SUBMIT)],
     security=[WEB_WRITE, DEVICE],
-    opt=contract(cli=transport_only(), scopes=("build.submission.create",)),
+    opt=contract(cli=transport_only(), scopes=(REPORT_SUBMIT.name,)),
 )
 async def report_compatibility(
     build_id: FromPath[int], data: JSONBody[CompatibilityReportRequest], services: Services, caller: CurrentCaller
+) -> CompatibilityReportResult:
+    """Report that a build works or fails on a release.
+
+    Maintainers' and moderators' results count at once; other members' wait for confirmation.
+    """
+    counted = await services.builds.report_compatibility(
+        build_id, data.version, compatible=data.compatible, context=caller.context()
+    )
+    return CompatibilityReportResult(counted=counted)
+
+
+@get(
+    "/{build_id:int}/version-results",
+    responses=responses(404),
+    operation_id="builds_pending_version_results",
+    security=[ANONYMOUS, WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def pending_version_results(
+    build_id: FromPath[int], services: Services, caller: CurrentCaller
+) -> list[PendingVersionResultsView]:
+    """Members' unconfirmed results on a build, per release."""
+    results = await services.builds.pending_version_results(build_id, context=caller.context())
+    return [PendingVersionResultsView.model_validate(result) for result in results]
+
+
+@post(
+    "/{build_id:int}/version-results/decide",
+    status_code=204,
+    responses=responses(400, 401, 403, 404, 409, 422, 503),
+    operation_id="builds_decide_version_results",
+    before_request=reserve_idempotent_before_request,
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def decide_version_results(
+    build_id: FromPath[int], data: JSONBody[VersionResultDecision], services: Services, caller: CurrentCaller
 ) -> None:
-    """Attest that a build works or fails on a specific release."""
-    await services.builds.report_compatibility(
+    """Confirm or reject members' results on a release of a build you maintain or moderate."""
+    caller.require_account_id()
+    await services.builds.settle_version_results(
         build_id, data.version, compatible=data.compatible, context=caller.context()
     )
 
@@ -579,5 +621,7 @@ router = Router(
         list_build_openings,
         list_builds,
         report_compatibility,
+        pending_version_results,
+        decide_version_results,
     ],
 )

@@ -447,10 +447,20 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         self, request: sd.Request[Self, BotT], build_id: int, version: str, result: Literal["works", "fails"]
     ) -> None:
         actor = await request.client.actors.resolve(request, refresh=True)
-        await request.client.services.builds.report_compatibility(
+        counted = await request.client.services.builds.report_compatibility(
             build_id, version, compatible=result == "works", context=ActingContext.for_actor(actor)
         )
-        await request.respond(sl.status(tr(t"build-compatibility-report-saved = Compatibility report saved.")))
+        if counted:
+            await request.respond(sl.status(tr(t"build-compatibility-report-saved = Compatibility report saved.")))
+        else:
+            await request.respond(
+                sl.status(
+                    tr(
+                        t"build-compatibility-report-pending = Thanks! Your result shows once a maintainer "
+                        t"or moderator confirms it."
+                    )
+                )
+            )
 
     @build_group.command(
         name=tr(t"command-build-drafts-name = drafts"),

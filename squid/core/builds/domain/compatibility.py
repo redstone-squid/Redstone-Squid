@@ -5,8 +5,31 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime
+from enum import StrEnum
 
 from squid.core.versions.domain import Edition, ReleaseCatalogue, ReleaseRange
+
+
+class VersionResultStatus(StrEnum):
+    """Whether a report of a build working or failing on a release counts yet.
+
+    Maintainers' and moderators' reports count at once. Other members' reports wait until one
+    of them confirms the result.
+    """
+
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
+    REJECTED = "rejected"
+
+
+@dataclass(frozen=True, slots=True)
+class PendingVersionResults:
+    """How many members reported a build working or failing on one release, unconfirmed."""
+
+    build_id: int
+    version: str
+    works: int
+    fails: int
 
 
 @dataclass(frozen=True, slots=True)

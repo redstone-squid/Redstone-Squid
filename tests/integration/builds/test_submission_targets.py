@@ -22,7 +22,7 @@ from squid.core.builds.application.locks import BuildLockService
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus
-from squid.core.builds.domain.compatibility import CompatibilityChoice
+from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingVersionResults
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import BuildRepository
@@ -1450,8 +1450,12 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         )
         assert [item.id for item in page.items] == [saved.id]
 
-        await uow.builds.report_compatibility(saved.id, "Java 1.21.1", compatible=False, account_id=account)
-        await uow.builds.report_compatibility(saved.id, "Java 1.21.3", compatible=True, account_id=account)
+        await uow.builds.report_compatibility(
+            saved.id, "Java 1.21.1", compatible=False, account_id=account, confirmed=True
+        )
+        await uow.builds.report_compatibility(
+            saved.id, "Java 1.21.3", compatible=True, account_id=account, confirmed=True
+        )
         await uow.commit()
 
     async with repository() as uow:
@@ -1467,3 +1471,32 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         assert "Java 1.21.2" not in evidence
         assert evidence["Java 1.21.3"].origin == "attested"
         assert evidence["Java 1.21.4"].basis_version == "Java 1.21.3"
+
+    # Members' results wait for confirmation and change nothing until then.
+    async with partial(repository, verification_code_pepper="test-pepper")() as uow:
+        others = [(await uow.accounts.create()).id for _ in range(2)]
+        for member, works in zip(others, (False, True), strict=True):
+            await uow.builds.report_compatibility(
+                saved.id, "Java 1.21.4", compatible=works, account_id=member, confirmed=False
+            )
+        await uow.builds.report_compatibility(
+            saved.id, "Java 1.21.4", compatible=False, account_id=others[1], confirmed=False
+        )
+        await uow.commit()
+    async with repository() as uow:
+        loaded = await uow.builds.get_by_id(saved.id)
+        assert loaded is not None
+        assert "Java 1.21.4" in (loaded.effective_version_names or ())
+        assert await uow.builds.pending_version_results(saved.id) == [
+            PendingVersionResults(saved.id, "Java 1.21.4", works=0, fails=2)
+        ]
+        reporters = await uow.builds.settle_version_results(
+            saved.id, "Java 1.21.4", compatible=False, reviewer_id=account
+        )
+        await uow.commit()
+    assert set(reporters) == set(others)
+    async with repository() as uow:
+        loaded = await uow.builds.get_by_id(saved.id)
+        assert loaded is not None
+        assert loaded.effective_version_names == [starting_version, "Java 1.21.3"]
+        assert await uow.builds.pending_version_results(saved.id) == []

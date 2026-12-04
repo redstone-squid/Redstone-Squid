@@ -23,7 +23,7 @@ BEGIN
             )
         )
           AND NOT EXISTS (SELECT 1 FROM public.build_versions WHERE build_id = b.id)
-          AND NOT EXISTS (SELECT 1 FROM public.build_version_reports WHERE build_id = b.id)
+          AND NOT EXISTS (SELECT 1 FROM public.build_version_reports WHERE build_id = b.id AND status = 'confirmed')
           AND (
               EXISTS (SELECT 1 FROM public.build_source_messages WHERE build_id = b.id AND position = 0)
               OR EXISTS (SELECT 1 FROM public.build_submissions WHERE build_id = b.id AND finalization_job_id IS NOT NULL)

@@ -728,6 +728,13 @@ export type CompatibilityReportRequest = {
 };
 
 /**
+ * CompatibilityReportResult
+ */
+export type CompatibilityReportResult = {
+    counted: boolean;
+};
+
+/**
  * CompatibilityRun
  */
 export type CompatibilityRun = {
@@ -2756,6 +2763,16 @@ export type PatternMatch = {
         number,
         number
     ]>;
+};
+
+/**
+ * PendingVersionResultsView
+ */
+export type PendingVersionResultsView = {
+    build_id: number;
+    version: string;
+    works: number;
+    fails: number;
 };
 
 /**
@@ -5173,6 +5190,14 @@ export type VersionDetail = {
  * VersionListSort
  */
 export type VersionListSort = 'id' | 'release';
+
+/**
+ * VersionResultDecision
+ */
+export type VersionResultDecision = {
+    version: string;
+    compatible: boolean | null;
+};
 
 /**
  * VideoCamera
@@ -7984,12 +8009,108 @@ export type BuildsReportCompatibilityError = BuildsReportCompatibilityErrors[key
 
 export type BuildsReportCompatibilityResponses = {
     /**
+     * Request fulfilled, document follows
+     */
+    200: CompatibilityReportResult;
+};
+
+export type BuildsReportCompatibilityResponse = BuildsReportCompatibilityResponses[keyof BuildsReportCompatibilityResponses];
+
+export type BuildsPendingVersionResultsData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/version-results';
+};
+
+export type BuildsPendingVersionResultsErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type BuildsPendingVersionResultsError = BuildsPendingVersionResultsErrors[keyof BuildsPendingVersionResultsErrors];
+
+export type BuildsPendingVersionResultsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<PendingVersionResultsView>;
+};
+
+export type BuildsPendingVersionResultsResponse = BuildsPendingVersionResultsResponses[keyof BuildsPendingVersionResultsResponses];
+
+export type BuildsDecideVersionResultsData = {
+    body: VersionResultDecision;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/version-results/decide';
+};
+
+export type BuildsDecideVersionResultsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsDecideVersionResultsError = BuildsDecideVersionResultsErrors[keyof BuildsDecideVersionResultsErrors];
+
+export type BuildsDecideVersionResultsResponses = {
+    /**
      * Request fulfilled, nothing follows
      */
     204: void;
 };
 
-export type BuildsReportCompatibilityResponse = BuildsReportCompatibilityResponses[keyof BuildsReportCompatibilityResponses];
+export type BuildsDecideVersionResultsResponse = BuildsDecideVersionResultsResponses[keyof BuildsDecideVersionResultsResponses];
 
 export type CapabilitiesGetData = {
     body?: never;

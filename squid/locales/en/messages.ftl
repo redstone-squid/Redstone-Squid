@@ -1888,7 +1888,10 @@ build-category-visible-opening-ticks = Visible opening (game ticks)
 # squid/bot/submission/cog.py:441
 build-compatibility-fails = Does not work
 
-# squid/bot/submission/cog.py:453
+# squid/bot/submission/cog.py:458
+build-compatibility-report-pending = Thanks! Your result shows once a maintainer or moderator confirms it.
+
+# squid/bot/submission/cog.py:454
 build-compatibility-report-saved = Compatibility report saved.
 
 # squid/bot/submission/cog.py:440
@@ -2776,16 +2779,16 @@ command-build-category-id = Build whose category you want to change.
 # squid/bot/submission/cog.py:392
 command-build-category-name = change-category
 
-# squid/bot/submission/cog.py:458
+# squid/bot/submission/cog.py:468
 command-build-drafts-help = Reopen saved drafts, or browse the staff correction inbox.
 
-# squid/bot/submission/cog.py:462
+# squid/bot/submission/cog.py:472
 command-build-drafts-inbox-help = Show drafts waiting for staff correction instead of your own.
 
-# squid/bot/submission/cog.py:461
+# squid/bot/submission/cog.py:471
 command-build-drafts-inbox-name = inbox
 
-# squid/bot/submission/cog.py:456
+# squid/bot/submission/cog.py:466
 command-build-drafts-name = drafts
 
 # squid/bot/submission/cog.py:62

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol, override
 
 from squid.core.actors import ActingContext
+from squid.core.builds.application import BuildService
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -71,6 +72,8 @@ class QueueSources(Protocol):
     def tags(self) -> TagService: ...
     @property
     def catalogue_reports(self) -> CatalogueReports: ...
+    @property
+    def builds(self) -> BuildService: ...
 
 
 class BuildReviewQueue(ReviewQueue):
@@ -142,10 +145,23 @@ class CatalogueReportQueue(ReviewQueue):
         ]
 
 
+class VersionResultQueue(ReviewQueue):
+    @override
+    async def _pending(
+        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
+    ) -> list[ReviewItem]:
+        results = await sources.builds.pending_version_result_page(offset, limit, context=context)
+        return [
+            ReviewItem(f"{result.build_id}:{result.version}", "build", str(result.build_id), result.version)
+            for result in results
+        ]
+
+
 REVIEW_QUEUES = (
     BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
     RecalculationQueue("corrections", "/v1/submissions/revisions?status=pending&sort=oldest", BUILD_SUBMISSION_EDIT),
     TagProposalQueue("tags", "/v1/tags/proposals?status=pending", TAG_PROPOSAL_LIST),
+    VersionResultQueue("versions", "/v1/review-queues/versions/items", BUILD_SUBMISSION_EDIT),
     CatalogueReportQueue(
         "reports", "/v1/review-queues/reports", REPORT_LIST, REPORT_SUBMIT, "/v1/review-queues/reports"
     ),

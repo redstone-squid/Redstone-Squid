@@ -13,7 +13,7 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildCategory, BuildStatus, Credit
-from squid.core.builds.domain.compatibility import VersionCompatibility
+from squid.core.builds.domain.compatibility import VersionCompatibility, VersionResultStatus
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.models import PublicBuildPreview
 from squid.core.builds.models import (
@@ -218,7 +218,10 @@ class BuildLoader:
         latest = (
             select(BuildVersionReport.id)
             .ext(distinct_on(BuildVersionReport.build_id, BuildVersionReport.version_id, scope))
-            .where(BuildVersionReport.build_id.in_(build_ids))
+            .where(
+                BuildVersionReport.build_id.in_(build_ids),
+                BuildVersionReport.status == VersionResultStatus.CONFIRMED,
+            )
             .order_by(BuildVersionReport.build_id, BuildVersionReport.version_id, scope, BuildVersionReport.id.desc())
         )
         for report, version, name in await session.execute(

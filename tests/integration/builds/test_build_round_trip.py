@@ -1218,7 +1218,9 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
     with pytest.raises(InvalidBuildError, match=r"Observerless .*Bedrock only"):
         await transact(
             repository,
-            lambda uow: uow.builds.report_compatibility(build.id, "Java 1.21.0", compatible=True, account_id=account),
+            lambda uow: uow.builds.report_compatibility(
+                build.id, "Java 1.21.0", compatible=True, account_id=account, confirmed=True
+            ),
             commit=True,
         )
     build.version_spec = "Java"

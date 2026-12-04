@@ -6212,13 +6212,22 @@
       "squid/bot/submission/cog.py:441"
     ]
   },
+  "build-compatibility-report-pending": {
+    "fingerprint": "8b434630042a1ada1980f823fdab5cb9a85326e8019749c47cabf7b13efd61fb",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/cog.py:458"
+    ]
+  },
   "build-compatibility-report-saved": {
     "fingerprint": "32201d61610a5085e874034ff60e6cb425b30d831c2941667beb6984abcc095f",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:453"
+      "squid/bot/submission/cog.py:454"
     ]
   },
   "build-compatibility-works": {
@@ -9173,7 +9182,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:458"
+      "squid/bot/submission/cog.py:468"
     ]
   },
   "command-build-drafts-inbox-help": {
@@ -9182,7 +9191,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:462"
+      "squid/bot/submission/cog.py:472"
     ]
   },
   "command-build-drafts-inbox-name": {
@@ -9191,7 +9200,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:461"
+      "squid/bot/submission/cog.py:471"
     ]
   },
   "command-build-drafts-name": {
@@ -9200,7 +9209,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/cog.py:456"
+      "squid/bot/submission/cog.py:466"
     ]
   },
   "command-build-help": {

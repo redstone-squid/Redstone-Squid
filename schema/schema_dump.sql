@@ -118,7 +118,7 @@ BEGIN
             )
         )
           AND NOT EXISTS (SELECT 1 FROM public.build_versions WHERE build_id = b.id)
-          AND NOT EXISTS (SELECT 1 FROM public.build_version_reports WHERE build_id = b.id)
+          AND NOT EXISTS (SELECT 1 FROM public.build_version_reports WHERE build_id = b.id AND status = 'confirmed')
           AND (
               EXISTS (SELECT 1 FROM public.build_source_messages WHERE build_id = b.id AND position = 0)
               OR EXISTS (SELECT 1 FROM public.build_submissions WHERE build_id = b.id AND finalization_job_id IS NOT NULL)
@@ -1418,7 +1418,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         SELECT DISTINCT ON (build_id, version_id)
             build_id, version_id, id AS report_id, outcome
         FROM public.build_version_reports
-        WHERE (target_build_id IS NULL OR build_id = target_build_id) AND NOT server_only
+        WHERE (target_build_id IS NULL OR build_id = target_build_id) AND NOT server_only AND status = 'confirmed'
         ORDER BY build_id, version_id, id DESC
     ), claims AS (
         SELECT build_id, version_id, report_id, outcome
@@ -3047,9 +3047,26 @@ CREATE TABLE public.build_version_reports (
     account_id bigint,
     server_key text,
     server_only boolean DEFAULT false NOT NULL,
+    status text DEFAULT 'confirmed'::text NOT NULL,
+    reviewer_id bigint,
     CONSTRAINT build_version_reports_outcome_check CHECK ((outcome = ANY (ARRAY['attested'::text, 'incompatible'::text, 'submission_date'::text]))),
-    CONSTRAINT build_version_reports_server_scope CHECK (((NOT server_only) OR (server_key IS NOT NULL)))
+    CONSTRAINT build_version_reports_server_scope CHECK (((NOT server_only) OR (server_key IS NOT NULL))),
+    CONSTRAINT build_version_reports_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text])))
 );
+
+
+--
+-- Name: COLUMN build_version_reports.status; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_version_reports.status IS 'Only confirmed reports decide which releases the build works in.';
+
+
+--
+-- Name: COLUMN build_version_reports.reviewer_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_version_reports.reviewer_id IS 'Who confirmed or rejected a member''s report.';
 
 
 --
@@ -9683,6 +9700,13 @@ CREATE INDEX build_version_reports_build_version_idx ON public.build_version_rep
 
 
 --
+-- Name: build_version_reports_pending_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX build_version_reports_pending_key ON public.build_version_reports USING btree (build_id, version_id, account_id) WHERE (status = 'pending'::text);
+
+
+--
 -- Name: build_versions_version_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11995,6 +12019,14 @@ ALTER TABLE ONLY public.build_version_reports
 
 ALTER TABLE ONLY public.build_version_reports
     ADD CONSTRAINT build_version_reports_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+
+--
+-- Name: build_version_reports build_version_reports_reviewer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_version_reports
+    ADD CONSTRAINT build_version_reports_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
 
 
 --

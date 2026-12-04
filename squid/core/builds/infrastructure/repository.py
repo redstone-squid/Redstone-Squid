@@ -13,11 +13,13 @@ from sqlalchemy import (
     BigInteger,
     String,
     Table,
+    case,
     delete,
     false,
     func,
     literal,
     select,
+    text,
     update,
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -57,7 +59,7 @@ from squid.core.builds.domain import (
     OpeningChoice,
     UnresolvedTags,
 )
-from squid.core.builds.domain.compatibility import BuildEditions
+from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults, VersionResultStatus
 from squid.core.builds.domain.events import BuildEdited
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError, InvalidBuildError
 from squid.core.builds.history import BuildEditActor, BuildEditContext, HistoryOperation
@@ -668,10 +670,11 @@ class BuildRepository:
         else:
             await self._update(session, build)
             await publish_domain_event(session, BuildEdited(build.id, build.revision))
-        await session.execute(select(func.refresh_build_compatibility(build.id)))
-        await self._validate_tag_editions(session, build.id)
+        await self._refresh_compatibility(session, build.id)
 
-    async def report_compatibility(self, build_id: int, version: str, *, compatible: bool, account_id: int) -> None:
+    async def report_compatibility(
+        self, build_id: int, version: str, *, compatible: bool, account_id: int, confirmed: bool
+    ) -> None:
         session = self._session()
         await session.execute(
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
@@ -680,15 +683,82 @@ class BuildRepository:
         if present is None:
             raise BuildNotFoundError(build_id)
         (release,) = await self._get_versions(session, [version])
-        session.add(
-            BuildVersionReport(
+        outcome = "attested" if compatible else "incompatible"
+        if not confirmed:
+            query = pg_insert(BuildVersionReport).values(
                 build_id=build_id,
                 version_id=release.id,
-                outcome="attested" if compatible else "incompatible",
+                outcome=outcome,
                 account_id=account_id,
+                status=VersionResultStatus.PENDING,
             )
+            await session.execute(
+                query.on_conflict_do_update(
+                    index_elements=["build_id", "version_id", "account_id"],
+                    index_where=text("status = 'pending'"),
+                    set_={"outcome": outcome, "reported_at": func.now()},
+                )
+            )
+            return
+        session.add(
+            BuildVersionReport(build_id=build_id, version_id=release.id, outcome=outcome, account_id=account_id)
         )
         await session.flush()
+        await self._refresh_compatibility(session, build_id)
+
+    async def pending_version_results(
+        self, build_id: int | None, offset: int = 0, limit: int | None = None
+    ) -> list[PendingVersionResults]:
+        """Tally unconfirmed results per build and release, oldest first."""
+        works = func.count().filter(BuildVersionReport.outcome == "attested")
+        query = (
+            select(BuildVersionReport.build_id, Version, works, func.count() - works)
+            .join(Version, BuildVersionReport.version_id == Version.id)
+            .where(BuildVersionReport.status == VersionResultStatus.PENDING)
+            .group_by(BuildVersionReport.build_id, Version.id)
+            .order_by(func.min(BuildVersionReport.id))
+            .offset(offset)
+            .limit(limit)
+        )
+        if build_id is not None:
+            query = query.where(BuildVersionReport.build_id == build_id)
+        rows = await self._session().execute(query)
+        return [PendingVersionResults(build, version.name, works, fails) for build, version, works, fails in rows]
+
+    async def settle_version_results(
+        self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int
+    ) -> list[int | None]:
+        """Confirm the pending results that say `compatible`, reject the rest, and return their reporters.
+
+        None rejects every pending result. A reporter is None once their account is deleted.
+        """
+        session = self._session()
+        await session.execute(
+            select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
+        )
+        (release,) = await self._get_versions(session, [version])
+        agrees = BuildVersionReport.outcome == ("attested" if compatible else "incompatible")
+        status = (
+            VersionResultStatus.REJECTED
+            if compatible is None
+            else case((agrees, VersionResultStatus.CONFIRMED.value), else_=VersionResultStatus.REJECTED.value)
+        )
+        settled = await session.execute(
+            update(BuildVersionReport)
+            .where(
+                BuildVersionReport.build_id == build_id,
+                BuildVersionReport.version_id == release.id,
+                BuildVersionReport.status == VersionResultStatus.PENDING,
+            )
+            .values(status=status, reviewer_id=reviewer_id)
+            .returning(BuildVersionReport.account_id)
+            .execution_options(synchronize_session=False)
+        )
+        reporters = list(settled.scalars())
+        await self._refresh_compatibility(session, build_id)
+        return reporters
+
+    async def _refresh_compatibility(self, session: AsyncSession, build_id: int) -> None:
         await session.execute(select(func.refresh_build_compatibility(build_id)))
         await self._validate_tag_editions(session, build_id)
 

@@ -18,17 +18,24 @@ from squid.core.builds.application.queries import visible_builds
 from squid.core.builds.application.restrictions import RestrictionReader
 from squid.core.builds.application.tags import BuildTagResolver, apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import BuildInput, BuildStatus, RestrictionTypeLiteral, sort_restrictions
+from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.history import BuildEditContext, HistoryOperation
 from squid.core.builds.models import Build
-from squid.core.errors import AccountRequiredError, AuthorizationError, InvalidStateError, ValidationError
+from squid.core.errors import (
+    AccountRequiredError,
+    AuthorizationError,
+    InvalidStateError,
+    NotFoundError,
+    ValidationError,
+)
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
-    BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
+    REPORT_SUBMIT,
 )
 from squid.core.sentinel import UNSET
 from squid.core.submissions.application.build_answers import answers_from_build
@@ -173,21 +180,86 @@ class BuildService:
     @application_operation
     async def report_compatibility(
         self, build_id: int, version: str, *, compatible: bool, context: ActingContext
-    ) -> None:
-        """Record a compatibility attestation or reported failure."""
+    ) -> bool:
+        """Record that a build works or fails on a release, and return whether the result counts yet.
+
+        Results from the build's maintainers and from moderators count at once. Other members may
+        report on approved builds; their result waits until one of those confirms it, and reporting
+        again replaces their waiting result.
+        """
         actor = context.effective
         account_id = actor.require_account_id()
         if self._permissions is None:
             raise AuthorizationError
         async with self._uow_factory() as uow:
-            await self._permissions.require(actor, BUILD_SUBMISSION_CREATE, uow=uow)
+            await self._permissions.require(actor, REPORT_SUBMIT, uow=uow)
             build = await uow.builds.get_for_update(build_id)
             if build is None:
                 raise BuildNotFoundError(build_id)
-            if not build.is_maintainer(account_id):
-                await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
-            await uow.builds.report_compatibility(build_id, version, compatible=compatible, account_id=account_id)
+            confirmed = await self._settles_results(build, actor, uow)
+            if not confirmed and build.submission_status is not BuildStatus.APPROVED:
+                raise BuildNotFoundError(build_id)
+            await uow.builds.report_compatibility(
+                build_id, version, compatible=compatible, account_id=account_id, confirmed=confirmed
+            )
             await uow.commit()
+            return confirmed
+
+    @application_operation
+    async def pending_version_results(self, build_id: int, *, context: ActingContext) -> list[PendingVersionResults]:
+        """Unconfirmed results on a build anyone can see. They do not change the build's releases."""
+        async with self._uow_factory() as uow:
+            build = await uow.builds.get_by_id(build_id)
+            if build is None or not await visible_builds((build,), context, self._permissions, uow=uow):
+                raise BuildNotFoundError(build_id)
+            return await uow.builds.pending_version_results(build_id)
+
+    @application_operation
+    async def pending_version_result_page(
+        self, offset: int, limit: int, *, context: ActingContext
+    ) -> list[PendingVersionResults]:
+        """Unconfirmed results on every build, grouped by build and release, oldest first."""
+        if self._permissions is None:
+            raise AuthorizationError
+        await self._permissions.require(context.effective, BUILD_SUBMISSION_EDIT)
+        async with self._uow_factory() as uow:
+            return await uow.builds.pending_version_results(None, offset, limit)
+
+    @application_operation
+    async def settle_version_results(
+        self, build_id: int, version: str, *, compatible: bool | None, context: ActingContext
+    ) -> list[int | None]:
+        """Confirm the waiting results on a release that agree with `compatible`, and reject the rest.
+
+        None rejects them all. Only the build's maintainers and moderators may settle results.
+        Returns the reporters whose results were settled.
+
+        Raises:
+            NotFoundError: No results were waiting on that release.
+        """
+        actor = context.effective
+        reviewer_id = actor.require_account_id()
+        async with self._uow_factory() as uow:
+            build = await uow.builds.get_for_update(build_id)
+            if build is None:
+                raise BuildNotFoundError(build_id)
+            if not await self._settles_results(build, actor, uow):
+                raise AuthorizationError
+            reporters = await uow.builds.settle_version_results(
+                build_id, version, compatible=compatible, reviewer_id=reviewer_id
+            )
+            if not reporters:
+                raise NotFoundError
+            await uow.commit()
+            return reporters
+
+    async def _settles_results(self, build: Build, actor: Actor, uow: BuildUnitOfWork) -> bool:
+        if build.is_maintainer(actor.linked_account_id):
+            return True
+        return (
+            self._permissions is not None
+            and (await self._permissions.check(actor, BUILD_SUBMISSION_EDIT, uow=uow)).allowed
+        )
 
     @application_operation
     async def edit(

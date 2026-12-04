@@ -19,6 +19,7 @@ from squid.core.builds.application.services import (
 )
 from squid.core.builds.application.tags import TagResolution, apply_build_tags
 from squid.core.builds.domain import BuildCategory, BuildStatus, ShowcaseTag, normalize_tag_name
+from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.errors import (
     BuildBusyError,
     BuildEditValidationError,
@@ -50,7 +51,19 @@ class FakeBuildRepository(FakeBuildEditing):
         self.events.append("save")
         self.saved.append(build)
 
-    async def report_compatibility(self, build_id: int, version: str, *, compatible: bool, account_id: int) -> None:
+    async def report_compatibility(
+        self, build_id: int, version: str, *, compatible: bool, account_id: int, confirmed: bool
+    ) -> None:
+        raise NotImplementedError
+
+    async def pending_version_results(
+        self, build_id: int | None, offset: int = 0, limit: int | None = None
+    ) -> list[PendingVersionResults]:
+        raise NotImplementedError
+
+    async def settle_version_results(
+        self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int
+    ) -> list[int | None]:
         raise NotImplementedError
 
     async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None:

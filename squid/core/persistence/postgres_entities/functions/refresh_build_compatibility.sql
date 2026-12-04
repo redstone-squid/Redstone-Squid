@@ -5,7 +5,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         SELECT DISTINCT ON (build_id, version_id)
             build_id, version_id, id AS report_id, outcome
         FROM public.build_version_reports
-        WHERE (target_build_id IS NULL OR build_id = target_build_id) AND NOT server_only
+        WHERE (target_build_id IS NULL OR build_id = target_build_id) AND NOT server_only AND status = 'confirmed'
         ORDER BY build_id, version_id, id DESC
     ), claims AS (
         SELECT build_id, version_id, report_id, outcome

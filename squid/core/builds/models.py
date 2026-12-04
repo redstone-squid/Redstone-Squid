@@ -43,7 +43,7 @@ from squid.core.builds.domain import (
     Info,
     MediaTypeLiteral,
 )
-from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility
+from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility, VersionResultStatus
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, StagedCredits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
@@ -675,7 +675,17 @@ class BuildVersionReport(Base, kw_only=True):
             "outcome IN ('attested', 'incompatible', 'submission_date')", name="build_version_reports_outcome_check"
         ),
         CheckConstraint("NOT server_only OR server_key IS NOT NULL", name="build_version_reports_server_scope"),
+        CheckConstraint("status IN ('pending', 'confirmed', 'rejected')", name="build_version_reports_status_check"),
         Index("build_version_reports_build_version_idx", "build_id", "version_id", desc("id")),
+        # A member changes their unconfirmed result instead of piling up reports.
+        Index(
+            "build_version_reports_pending_key",
+            "build_id",
+            "version_id",
+            "account_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
@@ -688,6 +698,16 @@ class BuildVersionReport(Base, kw_only=True):
     )
     server_key: Mapped[str | None] = mapped_column(Text, default=None)
     server_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    status: Mapped[VersionResultStatus] = mapped_column(
+        StrEnumText(VersionResultStatus),
+        default=VersionResultStatus.CONFIRMED,
+        server_default=VersionResultStatus.CONFIRMED.value,
+    )
+    """Only confirmed reports decide which releases the build works in."""
+    reviewer_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
+    )
+    """Who confirmed or rejected a member's report."""
 
 
 class BuildCompatibleVersion(Base):
