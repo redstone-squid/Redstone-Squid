@@ -134,6 +134,24 @@ const detail: BuildDetail = {
   ...builds[0],
   submitted_at: builds[0].created_at,
   schematics: { count: 0, primary: null },
+  compatibility_evidence: [
+    {
+      releases: {
+        first: { edition: "Java", major: 1, minor: 21, patch: 0 },
+        last: { edition: "Java", major: 1, minor: 21, patch: 0 },
+      },
+      origin: "submission_date",
+    },
+    {
+      releases: {
+        first: { edition: "Java", major: 1, minor: 21, patch: 1 },
+        last: { edition: "Java", major: 1, minor: 21, patch: 1 },
+        through_newest: true,
+      },
+      origin: "assumed",
+      basis_version: "Java 1.21.0",
+    },
+  ],
   details: {
     category: "Door",
     door_dimensions: { width: 5, height: 5, depth: 1 },
@@ -1077,9 +1095,12 @@ async function routeRequest(request: Request): Promise<Response> {
       return new Response(null, { status: 204 });
     }
   }
-  if (url.pathname === "/v1/builds/1/version-results")
+  if (/^\/v1\/builds\/\d+\/version-results$/.test(url.pathname))
     return json({
-      pending: [{ build_id: 1, version: "Java 1.21.4", works: 0, fails: 2 }],
+      pending:
+        url.pathname === "/v1/builds/1/version-results"
+          ? [{ build_id: 1, version: "Java 1.21.4", works: 0, fails: 2 }]
+          : [],
       can_decide: false,
     } satisfies VersionResults);
   if (

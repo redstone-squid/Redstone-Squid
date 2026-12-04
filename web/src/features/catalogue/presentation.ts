@@ -115,10 +115,6 @@ export const editionLabel = (edition: Edition): string => editionLabels[edition]
 export const releaseNumber = ({ major, minor, patch }: Omit<MinecraftVersion, "edition">): string =>
   `${major}.${minor}.${patch}`;
 
-/**
- * Consecutive releases as one span. A span reaching the newest release reads as open-ended
- * ("1.21.0+") unless `exact`, which evidence uses because it covers only the listed releases.
- */
 /** The scopes a build holds a title in, such as "All time · Current version · 1.19.0–1.21.4". */
 export const titleScopesText = (title: {
   all_time?: boolean;
@@ -133,6 +129,10 @@ export const titleScopesText = (title: {
     ...(title.releases ?? []).map((range) => releaseRangeText(range)),
   ].join(" · ");
 
+/**
+ * Consecutive releases as one span. A span reaching the newest release reads as open-ended
+ * ("1.21.0+") unless `exact`, which evidence uses because it covers only the listed releases.
+ */
 export function releaseRangeText(range: ReleaseRange, exact = false): string {
   const [first, last] = [releaseNumber(range.first), releaseNumber(range.last)];
   if (first === last) return first;

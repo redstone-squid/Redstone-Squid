@@ -1,11 +1,10 @@
 <script lang="ts">
   import BuildLabel from "./BuildLabel.svelte";
   import Flag from "@lucide/svelte/icons/flag";
-  import History from "@lucide/svelte/icons/history";
   import Pencil from "@lucide/svelte/icons/pencil";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { BuildDetail, CreditRole, CompatibilityRun } from "@/generated/types.gen";
+  import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import { localizePath } from "@/locales/locale";
@@ -16,7 +15,6 @@
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
@@ -26,28 +24,27 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildMedia from "./BuildMedia.svelte";
+  import BuildVersions from "./BuildVersions.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
   import RecordRow from "./RecordRow.svelte";
   import {
     buildSize,
-    buildVersions,
     buildVolume,
     categoryLabel,
-    editionLabel,
     galleryItem,
     openingFormula,
-    releaseRangeText,
     timing,
   } from "./presentation";
 
   /**
    * A build's page: its media, headline timings and size, the records it holds and held,
-   * its specifications, credits, downloads, and the server that sponsors it. The page passes
-   * `media`, a hydrated `BuildMedia`, so only the gallery ships JavaScript. The edit button posts
-   * to `/builds/{id}/edit`; Versions and Report link to their own pages.
+   * the releases it works in, its specifications, credits, downloads, and the server that
+   * sponsors it. The page passes `media`, a hydrated `BuildMedia`, so only the gallery ships
+   * JavaScript, and `versions`, a `BuildVersions` with its forms. The edit button posts to
+   * `/builds/{id}/edit`; Report links to its own page.
    */
-  type Props = { build: BuildDetail; media?: Snippet };
-  let { build, media }: Props = $props();
+  type Props = { build: BuildDetail; media?: Snippet; versions?: Snippet };
+  let { build, media, versions }: Props = $props();
   const subtitle = $derived(build.catalogue_name.formal.second_line);
   const details = $derived(build.details);
   const timings = $derived.by(() => {
@@ -96,8 +93,6 @@
           },
         ]),
   ]);
-  const versions = $derived(buildVersions(build));
-  const compatibility = $derived(build.compatibility_evidence ?? []);
   const specifications = $derived([
     ...("door_dimensions" in details
       ? [{ term: m.buildDoorSize(), value: buildSize(details.door_dimensions), numeric: true }]
@@ -114,7 +109,6 @@
     ...("patterns" in details && details.patterns.length > 0
       ? [{ term: m.buildPatterns(), value: formatList(details.patterns) }]
       : []),
-    ...(versions === null ? [] : [{ term: m.recordVersionScope(), value: versions }]),
     // Plain creators are already named under the title; other roles are listed here.
     ...Object.entries(groupBy(build.credits ?? [], (credit) => credit.role))
       .filter(([role]) => role !== "creator")
@@ -137,45 +131,6 @@
       values !== undefined && values.length > 0 ? [{ term, value: formatList(values) }] : [],
     ),
   ]);
-  function compatibilityNote(item: CompatibilityRun): string {
-    let explanation: string;
-    switch (item.origin) {
-      case "assumed": {
-        explanation = m.buildCompatibilityAssumed({
-          version: item.basis_version ?? releaseRangeText(item.releases, true),
-        });
-        break;
-      }
-      case "attested": {
-        explanation = m.buildCompatibilityAttested();
-        break;
-      }
-      case "incompatible": {
-        explanation = m.buildCompatibilityIncompatible();
-        break;
-      }
-      case "submission_date": {
-        explanation = m.buildCompatibilitySubmissionDate();
-        break;
-      }
-      default: {
-        explanation = m.buildCompatibilityPreviouslyListed();
-      }
-    }
-    return formatList([
-      explanation,
-      ...(item.server_key != null
-        ? [
-            item.server_only
-              ? m.buildCompatibilityServerOnly({ server: item.server_key })
-              : m.buildCompatibilityServer({ server: item.server_key }),
-          ]
-        : []),
-      ...(item.reported_by != null ? [m.buildCompatibilityBy({ name: item.reported_by })] : []),
-      ...(item.reported_at != null ? [m.catalogueDate({ date: item.reported_at })] : []),
-    ]);
-  }
-
   const records = $derived([
     ...(build.records_held ?? []).map((record) => ({ record, former: false })),
     ...(build.records_former ?? []).map((record) => ({ record, former: true })),
@@ -309,29 +264,16 @@
       </List>
     </Section>
   {/if}
-  <Section title={m.buildSpecifications()}>
-    {#snippet actions()}
-      <Button href={localizePath(`/builds/${build.id}/versions`)} size="sm" icon={History}>
-        {m.buildVersions()}
-      </Button>
-    {/snippet}
-    {#if specifications.length > 0}
+  {#if versions}
+    {@render versions()}
+  {:else}
+    <BuildVersions {build} />
+  {/if}
+  {#if specifications.length > 0}
+    <Section title={m.buildSpecifications()}>
       <DescriptionList layout="grid" items={specifications} />
-    {/if}
-    {#if compatibility.length > 0}
-      <Disclosure summary={m.buildCompatibilityEvidence()}>
-        <List>
-          {#each compatibility as item (JSON.stringify(item))}
-            <ListItem
-              title={`${editionLabel(item.releases.first.edition)} ${releaseRangeText(item.releases, true)}`}
-              description={compatibilityNote(item)}
-              density="compact"
-            />
-          {/each}
-        </List>
-      </Disclosure>
-    {/if}
-  </Section>
+    </Section>
+  {/if}
   {#if downloads.length > 0 || videos.length > 0}
     <Section title={m.buildDownloads()}>
       <List>

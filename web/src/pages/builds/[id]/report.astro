@@ -126,7 +126,7 @@ const buildPath = localizePath(`/builds/${id}`);
             maxlength={2000}
             value={values.note}
           />
-          <Link href={localizePath(`/builds/${id}/versions`)}>{m.buildReportVersionsHint()}</Link>
+          <Link href={`${buildPath}#versions`}>{m.buildReportVersionsHint()}</Link>
           <FormActions>
             <Button slot="primary" type="submit" variant="primary">
               {m.buildReportSend()}

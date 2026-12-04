@@ -7245,66 +7245,40 @@ export function buildReleasesOnward(
   }
 }
 
-/** Version compatibility */
-export function buildCompatibilityEvidence(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Version compatibility";
-    case "zh-CN":
-      return "版本兼容性";
-    case "en-XA":
-      return "[" + "Ṽéŕšîöñ çöɱþåţîƀîļîţý" + "·········]";
-  }
-}
-
-/** Assumed from { $version } */
+/** Carried over from { $version }; no release since is known to break it */
 export function buildCompatibilityAssumed(
   args: { version: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return "Assumed from " + formatValue(locale, args.version);
+      return (
+        "Carried over from " +
+        formatValue(locale, args.version) +
+        "; no release since is known to break it"
+      );
     case "zh-CN":
-      return "根据 " + formatValue(locale, args.version) + " 推定兼容";
+      return "沿用 " + formatValue(locale, args.version) + " 的结果；此后没有已知会使其失效的版本";
     case "en-XA":
-      return "[" + "Åššûɱéđ ƒŕöɱ " + formatValue(locale, args.version) + "······]";
+      return (
+        "[" +
+        "Çåŕŕîéđ öṽéŕ ƒŕöɱ " +
+        formatValue(locale, args.version) +
+        "; ñö ŕéļéåšé šîñçé îš ķñöŵñ ţö ƀŕéåķ îţ" +
+        "·······················]"
+      );
   }
 }
 
-/** Confirmed compatible */
-export function buildCompatibilityAttested(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Confirmed compatible";
-    case "zh-CN":
-      return "已确认兼容";
-    case "en-XA":
-      return "[" + "Çöñƒîŕɱéđ çöɱþåţîƀļé" + "········]";
-  }
-}
-
-/** Reported incompatible */
-export function buildCompatibilityIncompatible(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Reported incompatible";
-    case "zh-CN":
-      return "据报告不兼容";
-    case "en-XA":
-      return "[" + "Ŕéþöŕţéđ îñçöɱþåţîƀļé" + "·········]";
-  }
-}
-
-/** Inferred from the submission date */
+/** The current release when it was submitted */
 export function buildCompatibilitySubmissionDate(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Inferred from the submission date";
+      return "The current release when it was submitted";
     case "zh-CN":
-      return "根据提交日期推定";
+      return "提交时的最新版本";
     case "en-XA":
-      return "[" + "Îñƒéŕŕéđ ƒŕöɱ ţĥé šûƀɱîššîöñ đåţé" + "··············]";
+      return "[" + "Ţĥé çûŕŕéñţ ŕéļéåšé ŵĥéñ îţ ŵåš šûƀɱîţţéđ" + "·················]";
   }
 }
 
@@ -7386,6 +7360,66 @@ export function buildVersions(locale: Locale = getLocale()): string {
       return "版本";
     case "en-XA":
       return "[" + "Ṽéŕšîöñš" + "····]";
+  }
+}
+
+/** Tested */
+export function buildCompatibilityTested(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tested";
+    case "zh-CN":
+      return "已测试";
+    case "en-XA":
+      return "[" + "Ţéšţéđ" + "···]";
+  }
+}
+
+/** Works */
+export function buildVersionsStatusWorks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Works";
+    case "zh-CN":
+      return "可以运行";
+    case "en-XA":
+      return "[" + "Ŵöŕķš" + "··]";
+  }
+}
+
+/** Likely works */
+export function buildVersionsStatusAssumed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Likely works";
+    case "zh-CN":
+      return "应该可以运行";
+    case "en-XA":
+      return "[" + "Ļîķéļý ŵöŕķš" + "·····]";
+  }
+}
+
+/** Doesn’t work */
+export function buildVersionsStatusFails(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Doesn’t work";
+    case "zh-CN":
+      return "无法运行";
+    case "en-XA":
+      return "[" + "Đöéšñ’ţ ŵöŕķ" + "·····]";
+  }
+}
+
+/** Unconfirmed */
+export function buildVersionsStatusPending(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unconfirmed";
+    case "zh-CN":
+      return "待确认";
+    case "en-XA":
+      return "[" + "Ûñçöñƒîŕɱéđ" + "·····]";
   }
 }
 
@@ -7612,45 +7646,6 @@ export function buildReportSent(locale: Locale = getLocale()): string {
   }
 }
 
-/** Versions of { $build } */
-export function buildVersionsTitle(
-  args: { build: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "Versions of " + formatValue(locale, args.build);
-    case "zh-CN":
-      return formatValue(locale, args.build) + " 的版本";
-    case "en-XA":
-      return "[" + "Ṽéŕšîöñš öƒ " + formatValue(locale, args.build) + "·····]";
-  }
-}
-
-/** Works in */
-export function buildVersionsWorks(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Works in";
-    case "zh-CN":
-      return "可用版本";
-    case "en-XA":
-      return "[" + "Ŵöŕķš îñ" + "····]";
-  }
-}
-
-/** Doesn’t work in */
-export function buildVersionsFails(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Doesn’t work in";
-    case "zh-CN":
-      return "不可用版本";
-    case "en-XA":
-      return "[" + "Đöéšñ’ţ ŵöŕķ îñ" + "······]";
-  }
-}
-
 /** None confirmed yet */
 export function buildVersionsNone(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -7660,18 +7655,6 @@ export function buildVersionsNone(locale: Locale = getLocale()): string {
       return "尚无已确认的版本";
     case "en-XA":
       return "[" + "Ñöñé çöñƒîŕɱéđ ýéţ" + "········]";
-  }
-}
-
-/** Waiting for confirmation */
-export function buildVersionsWaiting(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Waiting for confirmation";
-    case "zh-CN":
-      return "等待确认";
-    case "en-XA":
-      return "[" + "Ŵåîţîñĝ ƒöŕ çöñƒîŕɱåţîöñ" + "··········]";
   }
 }
 

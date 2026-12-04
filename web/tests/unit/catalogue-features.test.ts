@@ -399,7 +399,7 @@ it("names each edition once and ends a span at the newest release open-ended", (
   expect(screen.getByText("Java 1.16.0 – 1.20.4 and 1.21.2+ · Bedrock 1.20.0")).toBeVisible();
 });
 
-it("distinguishes compatibility reports from inferred and previously listed releases", () => {
+it("labels each run of releases with whether it works and why", () => {
   const { door } = buildDetailScenarios();
   render(BuildDetailPage, {
     build: {
@@ -424,20 +424,25 @@ it("distinguishes compatibility reports from inferred and previously listed rele
       ],
     },
   });
-  screen.getByText(m.buildCompatibilityEvidence()).click();
   for (const [version, ...notes] of [
     // Evidence covers only the listed releases, so even a span to the newest one stays closed.
-    ["Java 1.21.1 – 1.21.2", m.buildCompatibilityAssumed({ version: "Java 1.21" })],
+    [
+      "Java 1.21.1 – 1.21.2",
+      m.buildVersionsStatusAssumed(),
+      m.buildCompatibilityAssumed({ version: "Java 1.21" }),
+    ],
     [
       "Java 1.21.3",
-      m.buildCompatibilityAttested(),
+      m.buildVersionsStatusWorks(),
+      m.buildCompatibilityTested(),
       m.buildCompatibilityServer({ server: "copper" }),
       m.buildCompatibilityBy({ name: "SB" }),
       m.catalogueDate({ date: "2026-01-14T00:00:00Z" }),
     ],
     [
       "Java 1.21.4",
-      m.buildCompatibilityIncompatible(),
+      m.buildVersionsStatusFails(),
+      m.buildCompatibilityTested(),
       m.buildCompatibilityServerOnly({ server: "iris" }),
     ],
     ["Java 1.21.5", m.buildCompatibilitySubmissionDate()],
