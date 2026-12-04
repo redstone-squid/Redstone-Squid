@@ -742,9 +742,16 @@ class PostgresRecordRepository:
         await self._publish_categories(session, batch.kind, updated_categories)
         if batch.door_regions is not None and batch.input_generation == await self.input_generation(BuildKind.DOOR):
             await self.regions.publish(run, batch.door_regions, now)
-        if batch.input_generation == await self.input_generation(batch.kind):
-            keys = None if batch.full else {key for _, key in batch.affected_categories}
-            await replace_release_timelines(session, batch.kind, batch.release_periods, keys, run=run)
+        # A title spans every scope of its category, so a newer publication in any
+        # scope leaves the whole category to that batch.
+        await replace_release_timelines(
+            session,
+            batch.kind,
+            batch.release_periods,
+            None if batch.full else {key for _, key in batch.affected_categories},
+            skip={key for _, key in newer_categories},
+            run=run,
+        )
         if batch.full and not frontier_baselined:
             await session.execute(
                 update(RecordInputGeneration)

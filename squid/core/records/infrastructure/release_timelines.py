@@ -80,23 +80,27 @@ async def replace_release_timelines(
     periods: Sequence[ReleasePeriod],
     keys: Collection[str] | None = None,
     *,
+    skip: Collection[str] = (),
     run: ComputationRun | None = None,
 ) -> None:
     """Replace the titles of the category `keys`, or every title of the kind when None.
 
-    A title among them without periods retires. Changed standings are archived for
+    A title among them without periods retires. Categories in `skip`, which a newer
+    batch has published, are left as they are. Changed standings are archived for
     the accepted `run`.
     """
     titles = await session.scalars(select(TimelineTitle).where(TimelineTitle.build_kind == kind))
     existing = {
         (title.edition, title.category_key, title.base_title): title
         for title in titles
-        if keys is None or title.category_key in keys
+        if (keys is None or title.category_key in keys) and title.category_key not in skip
     }
     grouped: dict[tuple[str, str, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
     payloads: dict[bytes, dict[str, object]] = {}
     outcomes: dict[bytes, StandingOutcome] = {}
     for period in periods:
+        if period.category_key in skip:
+            continue
         payload = period.outcome.payload()
         digest = hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
