@@ -285,7 +285,7 @@ class _ServiceGraph:
 
     @cached_property
     def catalogue_reports(self) -> CatalogueReports:
-        return CatalogueReports(self.uow_factory, self.permissions, self.build_queries)
+        return CatalogueReports(self.uow_factory, self.permissions, self.build_queries, self.edits)
 
     @cached_property
     def text_generator(self) -> OpenAITextGenerator:

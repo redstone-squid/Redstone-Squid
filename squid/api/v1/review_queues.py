@@ -14,7 +14,7 @@ from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.builds.domain import BuildCategory
 from squid.core.errors import NotFoundError
-from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_SUBMIT
+from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.review_queues import REVIEW_QUEUES, ReviewItem
 
@@ -49,6 +49,11 @@ class ReportGroupView(BaseModel):
     build_id: int
     kind: ReportKind
     reports: list[Report]
+
+
+class TakeDown(BaseModel):
+    feedback: str | None = Field(default=None, max_length=2000)
+    """Why the build was taken down, shown to its maintainers."""
 
 
 class Resolution(BaseModel):
@@ -147,6 +152,23 @@ async def resolve_reports(
     await services.catalogue_reports.resolve(build_id, kind, data.outcome, context=caller.context())
 
 
+@post(
+    "/reports/builds/{build_id:int}/take-down",
+    operation_id="catalogue_report_take_down",
+    security=[WEB_WRITE, DEVICE],
+    guards=[requires(REPORT_RESOLVE)],
+    opt=contract(cli=transport_only(), scopes=(REPORT_RESOLVE.name,)),
+    before_request=reserve_idempotent_before_request,
+    status_code=204,
+)
+async def take_down(
+    caller: CurrentCaller, services: Services, build_id: FromPath[int], data: JSONBody[TakeDown]
+) -> None:
+    """Reject a published build and close every open report on it."""
+    caller.require_account_id()
+    await services.catalogue_reports.take_down(build_id, data.feedback, context=caller.context())
+
+
 @get(
     "/{queue_key:str}/items",
     operation_id="review_queue_items",
@@ -173,5 +195,5 @@ router = Router(
     path="/review-queues",
     tags=["catalogue"],
     opt={PRIVATE_RESPONSE: True},
-    route_handlers=[list_items, list_queues, submit_report, open_reports, build_reports, resolve_reports],
+    route_handlers=[list_items, list_queues, submit_report, open_reports, build_reports, resolve_reports, take_down],
 )

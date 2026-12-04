@@ -6,8 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildQueryService
+from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildStatusEdit
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import OtherBuild
+from squid.core.edits.application import EditExecutor, EditRunner
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
@@ -28,7 +30,7 @@ async def test_reports_group_by_build_and_kind_until_resolved(
     builds = create_autospec(BuildQueryService, instance=True)
     builds.get_public.return_value = build
     builds.get.return_value = build
-    reports = CatalogueReports(factory, PermissionService(uow_factory=factory), builds)
+    reports = CatalogueReports(factory, PermissionService(uow_factory=factory), builds, create_autospec(EditRunner))
 
     def as_(account_id: int, *, owner: bool = False) -> ActingContext:
         return ActingContext.direct(UserActor(account_id=account_id, is_bot_owner=owner))
@@ -76,8 +78,39 @@ async def test_reports_need_the_details_their_kind_asks_for(
     builds = create_autospec(BuildQueryService, instance=True)
     builds.get_public.return_value = OtherBuild(ai_generated=False)
     permissions = create_autospec(PermissionService, instance=True)
-    reports = CatalogueReports(create_autospec(SqlAlchemyUnitOfWork), permissions, builds)
+    reports = CatalogueReports(create_autospec(SqlAlchemyUnitOfWork), permissions, builds, create_autospec(EditRunner))
     with pytest.raises(ValidationError):
         await reports.submit(
             1, kind, note=note, category=category, context=ActingContext.direct(UserActor(account_id=1))
         )
+
+
+async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    async with factory() as uow:
+        maintainer, member, moderator = [await uow.accounts.create() for _ in range(3)]
+        await uow.commit()
+    build = OtherBuild(submission_status=BuildStatus.APPROVED, submitter_account_id=maintainer.id, ai_generated=False)
+    await transact(factory, lambda uow: uow.builds.save(build), commit=True)
+    permissions = PermissionService(uow_factory=factory)
+    builds = create_autospec(BuildQueryService, instance=True)
+    builds.get_public.return_value = build
+    edits = EditExecutor(factory, {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)})
+    reports = CatalogueReports(factory, permissions, builds, edits)
+    member_context = ActingContext.direct(UserActor(account_id=member.id))
+    await reports.submit(build.id, ReportKind.INVALID, context=member_context)
+    await reports.submit(build.id, ReportKind.INCORRECT_DATA, note="Not 2x2", context=member_context)
+
+    moderator_context = ActingContext.direct(UserActor(account_id=moderator.id, is_bot_owner=True))
+    closed = await reports.take_down(build.id, "A meme", context=moderator_context)
+
+    assert {(r.kind, r.status) for r in closed} == {
+        (ReportKind.INVALID, ReportStatus.ACTIONED),
+        (ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED),
+    }
+    async with factory() as uow:
+        stored = await uow.builds.get_by_id(build.id)
+    assert stored is not None
+    assert stored.submission_status is BuildStatus.REJECTED

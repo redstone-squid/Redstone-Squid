@@ -194,7 +194,10 @@ class BuildFieldsEdit:
 
 
 class BuildStatusEdit:
-    """Review a pending build, or reverse a review at its recorded revision."""
+    """Review a pending build, take a published one down, or reverse a review at its recorded revision.
+
+    Undoing a review or a take-down returns the build to pending, so it is reviewed again.
+    """
 
     def __init__(self, permissions: PermissionService) -> None:
         self._permissions = permissions
@@ -229,7 +232,9 @@ class BuildStatusEdit:
                 raise InvalidStateError
             decision = previous
         else:
-            if previous is not BuildStatus.PENDING or status not in (BuildStatus.APPROVED, BuildStatus.REJECTED):
+            reviewing = previous is BuildStatus.PENDING and status in (BuildStatus.APPROVED, BuildStatus.REJECTED)
+            taking_down = previous is BuildStatus.APPROVED and status is BuildStatus.REJECTED
+            if not (reviewing or taking_down):
                 raise InvalidStateError
             decision = status
         permission = BUILD_SUBMISSION_APPROVE if decision is BuildStatus.APPROVED else BUILD_SUBMISSION_REJECT

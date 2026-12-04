@@ -5,7 +5,10 @@ from typing import Protocol
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
+from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.edits.application import EditRunner
+from squid.core.edits.domain import EditCommand, EditValues, LatestRevision
 from squid.core.errors import NotFoundError, ValidationError
 from squid.core.i18n import tr
 from squid.core.permissions.application import PermissionService
@@ -20,7 +23,7 @@ class CatalogueReportRepository(Protocol):
     async def open_groups(self, offset: int, limit: int) -> list[ReportGroup]: ...
     async def open_for_build(self, build_id: int) -> list[CatalogueReport]: ...
     async def resolve(
-        self, build_id: int, kind: ReportKind, status: ReportStatus, reviewer_id: int
+        self, build_id: int, kind: ReportKind | None, status: ReportStatus, reviewer_id: int
     ) -> Sequence[CatalogueReport]: ...
 
 
@@ -41,10 +44,12 @@ class CatalogueReports:
         uow_factory: UnitOfWorkFactory[CatalogueReportUnitOfWork],
         permissions: PermissionService,
         builds: BuildQueryService,
+        edits: EditRunner,
     ) -> None:
         self._uow_factory = uow_factory
         self.permissions = permissions
         self.builds = builds
+        self._edits = edits
 
     async def submit(
         self,
@@ -109,6 +114,26 @@ class CatalogueReports:
             closed = list(await uow.catalogue_reports.resolve(build_id, kind, status, reviewer_id))
             if not closed:
                 raise NotFoundError
+            await uow.commit()
+            return closed
+
+    async def take_down(self, build_id: int, feedback: str | None, *, context: ActingContext) -> list[CatalogueReport]:
+        """Reject a published build and close every open report on it as actioned.
+
+        The build leaves the catalogue and its maintainers are told, with `feedback` as the reason.
+        Reports of other kinds close too, since there is nothing left to fix. Undoing the take-down
+        from build history returns the build to review.
+        """
+        actor = context.effective
+        reviewer_id = actor.require_account_id()
+        await self.permissions.require(actor, REPORT_RESOLVE)
+        status = {"submission_status": BuildStatus.REJECTED.value, "feedback": (feedback or "").strip() or None}
+        await self._edits.execute(
+            EditCommand(BUILD_STATUS_EDIT, (LatestRevision(build_target(build_id)),), EditValues.of(status)),
+            context=context,
+        )
+        async with self._uow_factory() as uow:
+            closed = list(await uow.catalogue_reports.resolve(build_id, None, ReportStatus.ACTIONED, reviewer_id))
             await uow.commit()
             return closed
 

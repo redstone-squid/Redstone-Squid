@@ -4948,6 +4948,13 @@ export type TagViewer = {
 };
 
 /**
+ * TakeDown
+ */
+export type TakeDown = {
+    feedback?: string | null;
+};
+
+/**
  * TitleBaselineChoice
  */
 export type TitleBaselineChoice = {
@@ -12414,6 +12421,43 @@ export type CatalogueReportResolveResponses = {
 };
 
 export type CatalogueReportResolveResponse = CatalogueReportResolveResponses[keyof CatalogueReportResolveResponses];
+
+export type CatalogueReportTakeDownData = {
+    body: TakeDown;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/reports/builds/{build_id}/take-down';
+};
+
+export type CatalogueReportTakeDownErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReportTakeDownError = CatalogueReportTakeDownErrors[keyof CatalogueReportTakeDownErrors];
+
+export type CatalogueReportTakeDownResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CatalogueReportTakeDownResponse = CatalogueReportTakeDownResponses[keyof CatalogueReportTakeDownResponses];
 
 export type BuildSchematicsListData = {
     body?: never;

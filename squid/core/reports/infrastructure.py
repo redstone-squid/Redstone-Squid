@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 
-from sqlalchemy import ColumnElement, func, select, text, tuple_, update
+from sqlalchemy import ColumnElement, func, select, text, true, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,14 +56,14 @@ class CatalogueReportRepository:
         return await self._open(CatalogueReport.build_id == build_id)
 
     async def resolve(
-        self, build_id: int, kind: ReportKind, status: ReportStatus, reviewer_id: int
+        self, build_id: int, kind: ReportKind | None, status: ReportStatus, reviewer_id: int
     ) -> Sequence[CatalogueReport]:
-        """Close every open report in the group and return the closed reports."""
+        """Close every open report of the kind on the build, or of every kind for None, and return them."""
         query = (
             update(CatalogueReport)
             .where(
                 CatalogueReport.build_id == build_id,
-                CatalogueReport.kind == kind,
+                true() if kind is None else CatalogueReport.kind == kind,
                 CatalogueReport.status == ReportStatus.OPEN,
             )
             .values(status=status, reviewer_id=reviewer_id, resolved_at=func.now())
