@@ -86,6 +86,10 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         matching = await records.count_published_records(filters=RecordListFilters(tag_slugs=(pattern.slug,)))
         assert matching > 0
         assert glossary.record_count == matching
+        # Suggestions offer each title once, by the ID its record page uses.
+        suggested = await uow.suggestions.record_titles("", limit=100)
+        listed = (await records.list_published_records(page_size=100)).items
+        assert sorted(int(title_id) for title_id, _ in suggested) == sorted(r.title_id for r in listed)
         smallest = RecordListFilters(
             criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
         )

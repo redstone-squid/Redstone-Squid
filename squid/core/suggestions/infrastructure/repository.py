@@ -18,7 +18,8 @@ from squid.core.accounts.models import Account, AccountIdentity, AccountProfile,
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
-from squid.core.records.models import Record, RecordDefinition
+from squid.core.records.models import RecordDefinition
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.suggestions.application.queries import DocumentEntry, TagEntry
 from squid.core.tags.domain import TagValueType
@@ -274,23 +275,22 @@ class PostgresSuggestionRepository:
         return [value for value in (await session.scalars(statement)).all() if value is not None]
 
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
-        """Return record IDs with the newest definition's readable title.
+        """Return title IDs with the newest definition's readable title.
 
-        The highest definition ID supplies the inline name. Record titles
-        without a definition are omitted.
+        Titles without a definition are omitted.
         """
-        statement = (
-            select(RecordDefinition).join(Record).where(RecordDefinition.id == RecordDefinition.latest_id(Record.id))
+        statement = select(TimelineTitle.id, RecordDefinition).join(
+            RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id)
         )
         terms = query.strip()
         if terms:
             condition = RecordDefinition.inline_name.ilike(f"%{terms}%")
             if terms.isascii() and terms.isdecimal() and len(terms) <= 19 and int(terms) < 2**63:
-                condition = or_(condition, Record.id == int(terms))
+                condition = or_(condition, TimelineTitle.id == int(terms))
             statement = statement.where(condition)
-        statement = statement.order_by(RecordDefinition.inline_name, Record.id).limit(limit)
-        definitions = await self._session().scalars(statement)
-        return [(str(definition.record_id), definition.catalogue_name.inline) for definition in definitions]
+        statement = statement.order_by(RecordDefinition.inline_name, TimelineTitle.id).limit(limit)
+        rows = await self._session().execute(statement)
+        return [(str(title_id), definition.catalogue_name.inline) for title_id, definition in rows]
 
     async def creators(self, query: str, *, limit: int) -> Sequence[str]:
         """Return names used on approved builds."""
