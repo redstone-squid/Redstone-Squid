@@ -1194,6 +1194,34 @@ submission-edit-build = Edit build
 common-yes = Yes
 common-no = No
 submission-correction-inbox = Drafts needing correction
+reports-title = Reports
+reports-description = Members' reports about published builds, oldest first. A decision closes every report in its group.
+reports-empty = No reports are waiting.
+reports-incorrect-data = { $count ->
+    [one] Incorrect data, reported once
+   *[other] Incorrect data, reported { $count } times
+}
+reports-wrong-category = { $count ->
+    [one] Wrong category, reported once
+   *[other] Wrong category, reported { $count } times
+}
+reports-invalid = { $count ->
+    [one] Not a real build, reported once
+   *[other] Not a real build, reported { $count } times
+}
+reports-no-details = No details
+reports-belongs-in = Belongs in { $category }
+reports-filed-by = { $reporter }, { DATETIME($date, dateStyle: "medium") }
+reports-former-member = A former member
+reports-category-hint = Change the category with /build change-category on Discord, then mark this fixed.
+reports-fixed = Mark fixed
+reports-dismiss = Dismiss
+reports-take-down = Take down
+reports-take-down-reason = Reason for its maintainers
+reports-take-down-hint = The build leaves the catalogue and its maintainers are told. Undoing it from the build's history returns it to review.
+reports-fixed-done = Marked fixed and closed its reports.
+reports-dismissed-done = Dismissed.
+reports-taken-down = Taken down. Its maintainers were told, and its reports are closed.
 submission-records-explanation = Compared with the builds approved today. New approvals and rule changes can change this.
 submission-records = Records
 submission-records-holds = Would hold

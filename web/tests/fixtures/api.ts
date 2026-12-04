@@ -8,6 +8,7 @@ import type {
   BuildDetail,
   CompatibilityReportRequest,
   CompatibilityReportResult,
+  ReportGroupView,
   ReportInput,
   VersionResults,
   PublicBuildSummary,
@@ -598,7 +599,14 @@ function holderChanges(url: URL): RecordHolderChange[] {
  * `member` has accepted the notice, `pending` and `stale` have not, and `stale` fails to
  * accept because the notice changed. Anything else is an expired session.
  */
-const sessionUsers = { member: "Copper Fan", pending: "New Member", stale: "Slow Reader" };
+const sessionUsers = {
+  member: "Copper Fan",
+  pending: "New Member",
+  stale: "Slow Reader",
+  moderator: "Lamp Keeper",
+};
+/** Sessions that have decided the fixture's report group. */
+const reportsDecided = new Set<string>();
 
 function cookie(request: Request, name: string): string | undefined {
   // Islands reach this API cross-site in tests, where browsers withhold the site's cookies, so
@@ -629,7 +637,7 @@ function session(request: Request): SessionSnapshot {
       display === null
         ? null
         : { id: "00000000-0000-4000-8000-000000000007", display_name: display, avatar_url: null },
-    permissions: [],
+    permissions: name === "moderator" ? ["catalogue.report.list", "catalogue.report.resolve"] : [],
     counts: { unread_notifications: 0, drafts: 0, drafts_needing_attention: 0, review_queue: null },
     signed_in_at: display === null ? null : new Date().toISOString(),
   };
@@ -1036,6 +1044,38 @@ async function routeRequest(request: Request): Promise<Response> {
       next: null,
       prev: null,
     } satisfies BuildSchematicsListResponse);
+  }
+  if (url.pathname.startsWith("/v1/review-queues/reports") && session(request).user !== null) {
+    const user = cookie(request, "__Host-squid_session") ?? "";
+    if (url.pathname === "/v1/review-queues/reports" && request.method === "GET")
+      return json(
+        (reportsDecided.has(user)
+          ? []
+          : [
+              {
+                build: detail,
+                kind: "invalid",
+                reports: [
+                  {
+                    id: 1,
+                    kind: "invalid",
+                    category: null,
+                    note: "Just a meme",
+                    created_at: "2026-12-01T00:00:00Z",
+                    reporter: "squidder",
+                  },
+                ],
+              },
+            ]) satisfies ReportGroupView[],
+      );
+    if (
+      request.method === "POST" &&
+      url.pathname === "/v1/review-queues/reports/builds/1/take-down"
+    ) {
+      if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+      reportsDecided.add(user);
+      return new Response(null, { status: 204 });
+    }
   }
   if (url.pathname === "/v1/builds/1/version-results")
     return json({

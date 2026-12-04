@@ -1162,6 +1162,34 @@ submission-edit-build = 编辑作品
 common-yes = 是
 common-no = 否
 submission-correction-inbox = 需要更正的草稿
+reports-title = 举报
+reports-description = 成员对已发布作品的举报，最早的排在前面。处理一组会关闭其中的所有举报。
+reports-empty = 没有待处理的举报。
+reports-incorrect-data = { $count ->
+    [one] 数据有误，被举报 1 次
+   *[other] 数据有误，被举报 { $count } 次
+}
+reports-wrong-category = { $count ->
+    [one] 分类错误，被举报 1 次
+   *[other] 分类错误，被举报 { $count } 次
+}
+reports-invalid = { $count ->
+    [one] 不是真正的作品，被举报 1 次
+   *[other] 不是真正的作品，被举报 { $count } 次
+}
+reports-no-details = 没有详情
+reports-belongs-in = 应属于{ $category }
+reports-filed-by = { $reporter }，{ DATETIME($date, dateStyle: "medium") }
+reports-former-member = 已离开的成员
+reports-category-hint = 请先在 Discord 中用 /build change-category 更改分类，再标记为已修正。
+reports-fixed = 标记为已修正
+reports-dismiss = 驳回
+reports-take-down = 下架
+reports-take-down-reason = 给维护者的理由
+reports-take-down-hint = 作品会离开目录，并通知其维护者。在作品历史中撤销后，它会回到审核中。
+reports-fixed-done = 已标记为已修正，并关闭了相关举报。
+reports-dismissed-done = 已驳回。
+reports-taken-down = 已下架。已通知维护者，并关闭了相关举报。
 submission-records-explanation = 与当前已批准的作品比较。新作品获批或规则调整可能改变结果。
 submission-records = 纪录
 submission-records-holds = 预计独占纪录

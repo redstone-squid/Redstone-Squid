@@ -43,6 +43,9 @@ const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
       ...(session?.permissions.includes("build.submission.edit")
         ? [{ label: m.submissionCorrectionInbox(), href: localizePath("/review?tab=corrections") }]
         : []),
+      ...(session?.permissions.includes("catalogue.report.list")
+        ? [{ label: m.reportsTitle(), href: localizePath("/review/reports") }]
+        : []),
       { label: m.settingsNotifications(), href: localizePath("/notifications"), icon: Bell },
       { label: m.navSettings(), href: localizePath("/settings"), icon: Settings },
       {

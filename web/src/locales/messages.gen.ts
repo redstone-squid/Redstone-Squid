@@ -6423,6 +6423,360 @@ export function submissionCorrectionInbox(locale: Locale = getLocale()): string 
   }
 }
 
+/** Reports */
+export function reportsTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reports";
+    case "zh-CN":
+      return "举报";
+    case "en-XA":
+      return "[" + "Ŕéþöŕţš" + "···]";
+  }
+}
+
+/** Members' reports about published builds, oldest first. A decision closes every report in its group. */
+export function reportsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Members' reports about published builds, oldest first. A decision closes every report in its group.";
+    case "zh-CN":
+      return "成员对已发布作品的举报，最早的排在前面。处理一组会关闭其中的所有举报。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ṁéɱƀéŕš' ŕéþöŕţš åƀöûţ þûƀļîšĥéđ ƀûîļđš, öļđéšţ ƒîŕšţ. Å đéçîšîöñ çļöšéš éṽéŕý ŕéþöŕţ îñ îţš ĝŕöûþ." +
+        "········································]"
+      );
+  }
+}
+
+/** No reports are waiting. */
+export function reportsEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No reports are waiting.";
+    case "zh-CN":
+      return "没有待处理的举报。";
+    case "en-XA":
+      return "[" + "Ñö ŕéþöŕţš åŕé ŵåîţîñĝ." + "··········]";
+  }
+}
+
+/** { $count -> [one] Incorrect data, reported once *[other] Incorrect data, reported { $count } times } */
+export function reportsIncorrectData(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "Incorrect data, reported once",
+          other: "Incorrect data, reported " + formatNumber(locale, args.count) + " times",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "数据有误，被举报 1 次",
+          other: "数据有误，被举报 " + formatNumber(locale, args.count) + " 次",
+        },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Îñçöŕŕéçţ đåţå, ŕéþöŕţéđ öñçé",
+            other: "Îñçöŕŕéçţ đåţå, ŕéþöŕţéđ " + formatNumber(locale, args.count) + " ţîɱéš",
+          },
+          "other",
+        ) +
+        "·············]"
+      );
+  }
+}
+
+/** { $count -> [one] Wrong category, reported once *[other] Wrong category, reported { $count } times } */
+export function reportsWrongCategory(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "Wrong category, reported once",
+          other: "Wrong category, reported " + formatNumber(locale, args.count) + " times",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "分类错误，被举报 1 次",
+          other: "分类错误，被举报 " + formatNumber(locale, args.count) + " 次",
+        },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Ŵŕöñĝ çåţéĝöŕý, ŕéþöŕţéđ öñçé",
+            other: "Ŵŕöñĝ çåţéĝöŕý, ŕéþöŕţéđ " + formatNumber(locale, args.count) + " ţîɱéš",
+          },
+          "other",
+        ) +
+        "·············]"
+      );
+  }
+}
+
+/** { $count -> [one] Not a real build, reported once *[other] Not a real build, reported { $count } times } */
+export function reportsInvalid(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "Not a real build, reported once",
+          other: "Not a real build, reported " + formatNumber(locale, args.count) + " times",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "不是真正的作品，被举报 1 次",
+          other: "不是真正的作品，被举报 " + formatNumber(locale, args.count) + " 次",
+        },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Ñöţ å ŕéåļ ƀûîļđ, ŕéþöŕţéđ öñçé",
+            other: "Ñöţ å ŕéåļ ƀûîļđ, ŕéþöŕţéđ " + formatNumber(locale, args.count) + " ţîɱéš",
+          },
+          "other",
+        ) +
+        "··············]"
+      );
+  }
+}
+
+/** No details */
+export function reportsNoDetails(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No details";
+    case "zh-CN":
+      return "没有详情";
+    case "en-XA":
+      return "[" + "Ñö đéţåîļš" + "····]";
+  }
+}
+
+/** Belongs in { $category } */
+export function reportsBelongsIn(
+  args: { category: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Belongs in " + formatValue(locale, args.category);
+    case "zh-CN":
+      return "应属于" + formatValue(locale, args.category);
+    case "en-XA":
+      return "[" + "Ɓéļöñĝš îñ " + formatValue(locale, args.category) + "·····]";
+  }
+}
+
+/** { $reporter }, { DATETIME($date, dateStyle: "medium") } */
+export function reportsFiledBy(
+  args: { date: Date | string; reporter: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatValue(locale, args.reporter) +
+        ", " +
+        formatDateTime(locale, args.date, { dateStyle: "medium" })
+      );
+    case "zh-CN":
+      return (
+        formatValue(locale, args.reporter) +
+        "，" +
+        formatDateTime(locale, args.date, { dateStyle: "medium" })
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.reporter) +
+        ", " +
+        formatDateTime(locale, args.date, { dateStyle: "medium" }) +
+        "·]"
+      );
+  }
+}
+
+/** A former member */
+export function reportsFormerMember(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A former member";
+    case "zh-CN":
+      return "已离开的成员";
+    case "en-XA":
+      return "[" + "Å ƒöŕɱéŕ ɱéɱƀéŕ" + "······]";
+  }
+}
+
+/** Change the category with /build change-category on Discord, then mark this fixed. */
+export function reportsCategoryHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Change the category with /build change-category on Discord, then mark this fixed.";
+    case "zh-CN":
+      return "请先在 Discord 中用 /build change-category 更改分类，再标记为已修正。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çĥåñĝé ţĥé çåţéĝöŕý ŵîţĥ /ƀûîļđ çĥåñĝé-çåţéĝöŕý öñ Đîšçöŕđ, ţĥéñ ɱåŕķ ţĥîš ƒîẋéđ." +
+        "·································]"
+      );
+  }
+}
+
+/** Mark fixed */
+export function reportsFixed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Mark fixed";
+    case "zh-CN":
+      return "标记为已修正";
+    case "en-XA":
+      return "[" + "Ṁåŕķ ƒîẋéđ" + "····]";
+  }
+}
+
+/** Dismiss */
+export function reportsDismiss(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Dismiss";
+    case "zh-CN":
+      return "驳回";
+    case "en-XA":
+      return "[" + "Đîšɱîšš" + "···]";
+  }
+}
+
+/** Take down */
+export function reportsTakeDown(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Take down";
+    case "zh-CN":
+      return "下架";
+    case "en-XA":
+      return "[" + "Ţåķé đöŵñ" + "····]";
+  }
+}
+
+/** Reason for its maintainers */
+export function reportsTakeDownReason(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reason for its maintainers";
+    case "zh-CN":
+      return "给维护者的理由";
+    case "en-XA":
+      return "[" + "Ŕéåšöñ ƒöŕ îţš ɱåîñţåîñéŕš" + "···········]";
+  }
+}
+
+/** The build leaves the catalogue and its maintainers are told. Undoing it from the build's history returns it to review. */
+export function reportsTakeDownHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The build leaves the catalogue and its maintainers are told. Undoing it from the build's history returns it to review.";
+    case "zh-CN":
+      return "作品会离开目录，并通知其维护者。在作品历史中撤销后，它会回到审核中。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé ƀûîļđ ļéåṽéš ţĥé çåţåļöĝûé åñđ îţš ɱåîñţåîñéŕš åŕé ţöļđ. Ûñđöîñĝ îţ ƒŕöɱ ţĥé ƀûîļđ'š ĥîšţöŕý ŕéţûŕñš îţ ţö ŕéṽîéŵ." +
+        "················································]"
+      );
+  }
+}
+
+/** Marked fixed and closed its reports. */
+export function reportsFixedDone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Marked fixed and closed its reports.";
+    case "zh-CN":
+      return "已标记为已修正，并关闭了相关举报。";
+    case "en-XA":
+      return "[" + "Ṁåŕķéđ ƒîẋéđ åñđ çļöšéđ îţš ŕéþöŕţš." + "···············]";
+  }
+}
+
+/** Dismissed. */
+export function reportsDismissedDone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Dismissed.";
+    case "zh-CN":
+      return "已驳回。";
+    case "en-XA":
+      return "[" + "Đîšɱîššéđ." + "····]";
+  }
+}
+
+/** Taken down. Its maintainers were told, and its reports are closed. */
+export function reportsTakenDown(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Taken down. Its maintainers were told, and its reports are closed.";
+    case "zh-CN":
+      return "已下架。已通知维护者，并关闭了相关举报。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţåķéñ đöŵñ. Îţš ɱåîñţåîñéŕš ŵéŕé ţöļđ, åñđ îţš ŕéþöŕţš åŕé çļöšéđ." +
+        "···························]"
+      );
+  }
+}
+
 /** Compared with the builds approved today. New approvals and rule changes can change this. */
 export function submissionRecordsExplanation(locale: Locale = getLocale()): string {
   switch (locale) {
