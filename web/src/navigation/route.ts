@@ -1,4 +1,4 @@
-import { localizePath } from "@/locales/locale";
+import { localizePath, type Locale } from "@/locales/locale";
 
 type Value = string | number | readonly string[];
 type Patch<State> = { [K in keyof State]?: State[K] | null };
@@ -9,15 +9,32 @@ type FormDestination = {
   resetHref: string;
 };
 
-/** A destination declares its own query fields. Dynamic routes build their path in the feature. */
+/** Features extend this interface with context their destinations can consume. */
+export interface NavigationContext {
+  locale?: Locale;
+}
+
+type LinkOptions<State> = { query?: Patch<State>; fragment?: string };
+
+const BASE = "https://catalogue.invalid";
+
+/** A destination owns its path, query fields and projection from navigation context. */
 export class Route<State extends Record<string, Value>> {
   constructor(
     readonly path: string,
-    readonly scope?: symbol,
+    private readonly project: (context: NavigationContext) => Patch<State> = () => ({}),
   ) {}
 
-  at(url: URL, retained: Patch<State> = {}): RouteNavigation<State> {
-    return new RouteNavigation<State>(url, this.scope, retained);
+  href(options: LinkOptions<State> = {}, context: NavigationContext = {}): string {
+    const target = new URL(this.path, BASE);
+    write(target.searchParams, this.project(context));
+    if (options.query !== undefined) write(target.searchParams, options.query);
+    target.hash = options.fragment ?? "";
+    return localizePath(target.href, context.locale);
+  }
+
+  at(url: URL, context: NavigationContext = {}): RouteNavigation<State> {
+    return new RouteNavigation<State>(url, context, this.project(context));
   }
 }
 
@@ -36,21 +53,16 @@ function write(params: URLSearchParams, patch: Record<string, Value | null | und
 export class RouteNavigation<State extends Record<string, Value>> {
   constructor(
     private readonly url: URL,
-    private readonly scope?: symbol,
+    private readonly context: NavigationContext = {},
     private readonly retained: Patch<State> = {},
   ) {}
 
-  /** A fresh destination receives only the state shared with its scope. */
+  /** The destination selects which context to use. Explicit query changes take precedence. */
   link<Target extends Record<string, Value>>(
     destination: Route<Target>,
-    options: { query?: Patch<NoInfer<Target>>; fragment?: string } = {},
+    options: LinkOptions<NoInfer<Target>> = {},
   ): string {
-    const target = new URL(destination.path, this.url);
-    if (this.scope !== undefined && this.scope === destination.scope)
-      write(target.searchParams, this.retained);
-    if (options.query !== undefined) write(target.searchParams, options.query);
-    target.hash = options.fragment ?? "";
-    return localizePath(target.pathname + target.search + target.hash);
+    return destination.href(options, this.context);
   }
 
   private current(changes: Patch<State>): URL {
@@ -63,7 +75,7 @@ export class RouteNavigation<State extends Record<string, Value>> {
   /** Keep unrelated entries, including repeated keys. Null removes a field. */
   update(changes: Patch<State>): string {
     const target = this.current(changes);
-    return localizePath(target.pathname + target.search + target.hash);
+    return localizePath(target.href, this.context.locale);
   }
 
   /** Visible controls own fields. Fixed values survive both submission and reset. */
@@ -71,9 +83,9 @@ export class RouteNavigation<State extends Record<string, Value>> {
     const target = this.current(fixed);
     for (const field of fields) target.searchParams.delete(field);
     return {
-      action: localizePath(target.pathname),
+      action: localizePath(target.pathname, this.context.locale),
       hidden: [...target.searchParams],
-      resetHref: localizePath(target.pathname + target.search + target.hash),
+      resetHref: localizePath(target.href, this.context.locale),
     };
   }
 }
