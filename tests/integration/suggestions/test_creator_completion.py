@@ -154,7 +154,7 @@ async def test_the_prefix_query_uses_the_prefix_index(
             for row in (
                 await session.scalars(
                     text(
-                        "EXPLAIN SELECT name, account_id FROM creator_aliases "
+                        "EXPLAIN SELECT id, name FROM creator_aliases "
                         "WHERE normalized_name LIKE 'builder 1%' "
                         "ORDER BY normalized_name LIMIT 10"
                     )

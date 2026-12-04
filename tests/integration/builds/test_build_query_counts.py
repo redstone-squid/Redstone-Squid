@@ -20,8 +20,9 @@ from tests.support.database import record_queries
 
 # Keep the budget independent of page size; fixture data exercises related creator and version loads.
 # Category columns load in one extra query per category on the page; the fixtures use only `OtherBuild`.
-# Compatible releases and compatibility reports each load in one query for the whole page.
-_EXPECTED_PAGE_QUERIES = 10
+# Compatible releases, compatibility reports and the release catalogue that collapses releases
+# into ranges each load in one query for the whole page.
+_EXPECTED_PAGE_QUERIES = 11
 
 
 async def _seed(session_factory: async_sessionmaker[AsyncSession], count: int) -> tuple[int, list[int]]:

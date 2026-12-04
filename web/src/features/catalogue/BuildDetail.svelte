@@ -139,7 +139,9 @@
     let explanation: string;
     switch (item.origin) {
       case "assumed": {
-        explanation = m.buildCompatibilityAssumed({ version: item.basis_version ?? item.version });
+        explanation = m.buildCompatibilityAssumed({
+          version: item.basis_version ?? releaseRangeText(item.releases, true),
+        });
         break;
       }
       case "attested": {

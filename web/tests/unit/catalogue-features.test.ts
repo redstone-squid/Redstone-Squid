@@ -486,7 +486,9 @@ describe("build detail links", () => {
         .map((link) => link.getAttribute("href")),
     ).toEqual(["https://videos.example/movie", "https://media.example/raw.mkv"]);
     expect(screen.queryByText("insecure.zip")).toBeNull();
-    expect(screen.getByRole("link", { name: m.buildOriginalMessage() })).toHaveAttribute(
+    // The button names the external site after its label; jsdom drops the space between them.
+    const original = new RegExp(`^${m.buildOriginalMessage()} ?\\(${m.catalogueExternal()}\\)$`);
+    expect(screen.getByRole("link", { name: original })).toHaveAttribute(
       "href",
       "https://discord.example/message",
     );
