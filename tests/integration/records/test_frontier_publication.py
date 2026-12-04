@@ -157,6 +157,8 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         assert door is not None
         door.width = 9
     inspection = await service.inspect(stored, context=ctx)
+    async with factory() as uow:
+        assert await uow.records.stored_record(record_id, "up_to_date") is None
     assert inspection.published_holder_ids == inspection.computed_holder_ids
     assert not inspection.matches
     assert inspection.published_frontier is not None

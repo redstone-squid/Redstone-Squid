@@ -2145,7 +2145,9 @@ export const recordsRecompute = <ThrowOnError extends boolean = false>(options: 
 /**
  * InspectRecord
  *
- * Compute the record from current builds, without publishing, and compare it with its published result.
+ * Compute the record in one scope from current builds, without publishing, and compare it with what is published.
+ *
+ * `version` is `all_time`, a version ID or an alias such as `up_to_date`.
  */
 export const recordsInspect = <ThrowOnError extends boolean = false>(options: Options<RecordsInspectData, ThrowOnError>): RequestResult<RecordsInspectResponses, RecordsInspectErrors, ThrowOnError> => (options.client ?? client).get<RecordsInspectResponses, RecordsInspectErrors, ThrowOnError>({
     security: [

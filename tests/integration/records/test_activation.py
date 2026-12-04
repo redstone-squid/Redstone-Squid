@@ -401,6 +401,7 @@ async def test_a_backstop_records_changes_no_pending_work_explains(
         drifts = await uow.records.list_drift(page_size=10)
         assert drifts.total == 1
         (drift,) = drifts.items
+    assert drift.version_id is None
     assert drift.catalogue_name is not None
     assert drift.catalogue_name.inline == "Smallest 2x3 Door"
     assert drift.published["holder_build_ids"] == [build_ids[0]]

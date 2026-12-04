@@ -539,6 +539,7 @@ class PostgresRecordRepository:
                         RecordDriftRow(
                             run_id=run.id,
                             record_id=record_id,
+                            version_id=record.version_id,
                             published=_drift_facts(previous, _stored_gaps(result), previous_members, previous_points),
                             computed={},
                         )
@@ -584,6 +585,7 @@ class PostgresRecordRepository:
                         RecordDriftRow(
                             run_id=run.id,
                             record_id=record_id,
+                            version_id=record.version_id,
                             published=_drift_facts(previous, gaps, previous_members, previous_points),
                             computed=_drift_facts(
                                 computed_record.resolution.holder_ids, gaps, new_members, computed_record.frontier
@@ -597,6 +599,7 @@ class PostgresRecordRepository:
                     RecordDriftRow(
                         run_id=run.id,
                         record_id=record_id,
+                        version_id=record.version_id,
                         published={}
                         if result is None
                         else _drift_facts(previous, _stored_gaps(result), previous_members, previous_points),
@@ -673,6 +676,22 @@ class PostgresRecordRepository:
             else:
                 await session.delete(row)
         record_rebuild_checkpoint("saving publication history")
+        if drift:
+            # Drift names the title: its all-time record, or else its lowest, which ordering puts last.
+            title_ids = {
+                (key, criterion): title_id
+                for key, criterion, title_id in await session.execute(
+                    select(Record.category_key, Record.criterion, Record.id)
+                    .where(
+                        Record.build_kind == batch.kind,
+                        Record.category_key.in_({records[row.record_id].category_key for row in drift}),
+                    )
+                    .order_by(Record.version_id.is_(None), Record.id.desc())
+                )
+            }
+            for row in drift:
+                record = records[row.record_id]
+                row.record_id = title_ids[record.category_key, record.criterion]
         session.add_all(drift)
         session.add_all(ledger)
         await session.flush()
@@ -997,11 +1016,22 @@ class PostgresRecordRepository:
         ).first()
         return _ledger_state(*row) if row is not None else None
 
-    async def stored_record(self, record_id: int) -> StoredRecord | None:
+    async def stored_record(self, title_id: int, version: str = RecordVersionShortcut.ALL_TIME) -> StoredRecord | None:
         session = self._session()
-        record = await session.get(Record, record_id)
+        title = await session.get(Record, title_id)
+        if title is None:
+            return None
+        record = await session.scalar(
+            select(Record).where(
+                Record.build_kind == title.build_kind,
+                Record.category_key == title.category_key,
+                Record.criterion == title.criterion,
+                RecordVersionAlias.matches(Record.version_id, version),
+            )
+        )
         if record is None:
             return None
+        record_id = record.id
         definition = await session.scalar(
             select(RecordDefinition)
             .where(RecordDefinition.record_id == record_id)
@@ -1014,7 +1044,7 @@ class PostgresRecordRepository:
         populations = await _category_memberships(session, record.build_kind, frozenset({category})) if result else {}
         membership = populations.get(category)
         return StoredRecord(
-            record_id=record_id,
+            record_id=title_id,
             catalogue_name=definition.catalogue_name if definition else None,
             kind=record.build_kind,
             criterion=record.criterion,
@@ -1702,6 +1732,7 @@ class PostgresRecordRepository:
             select(Version.id).where(Version.edition == category.edition, Version.id.in_(releases)).order_by(Version.id)
         )
         queued = 0
+        title_id: int | None = None
         for version_id in (None, *edition_releases):
             definitions = await self._write_definitions(
                 session,
@@ -1719,16 +1750,12 @@ class PostgresRecordRepository:
                     for criterion, title in titles.items()
                 ),
             )
-            # One record item recomputes every criterion of its category.
-            if definitions:
-                await _enqueue(
-                    session,
-                    category.kind,
-                    RecomputeTarget.RECORD,
-                    "requested_category",
-                    record_id=definitions[0].record_id,
-                )
+            if definitions and title_id is None:
+                title_id = definitions[0].record_id
             queued += len(definitions)
+        # One title's item recomputes every criterion of its category in every scope.
+        if title_id is not None:
+            await _enqueue(session, category.kind, RecomputeTarget.RECORD, "requested_category", record_id=title_id)
         return queued
 
     async def request_record_recompute(self, record_id: int) -> bool:
@@ -1829,6 +1856,7 @@ class PostgresRecordRepository:
                 RecordDrift(
                     id=row.id,
                     record_id=row.record_id,
+                    version_id=row.version_id,
                     catalogue_name=definition.catalogue_name if definition else None,
                     run_id=row.run_id,
                     detected_at=row.detected_at.to_stdlib(),

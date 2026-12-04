@@ -22163,7 +22163,7 @@
           "records"
         ],
         "summary": "InspectRecord",
-        "description": "Compute the record from current builds, without publishing, and compare it with its published result.",
+        "description": "Compute the record in one scope from current builds, without publishing, and compare it with what is published.\n\n`version` is `all_time`, a version ID or an alias such as `up_to_date`.",
         "operationId": "records_inspect",
         "parameters": [
           {
@@ -22174,6 +22174,18 @@
             },
             "required": true,
             "deprecated": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "all_time"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -50273,6 +50285,16 @@
           "record_id": {
             "type": "integer"
           },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "catalogue_name": {
             "oneOf": [
               {
@@ -50307,7 +50329,8 @@
           "id",
           "published",
           "record_id",
-          "run_id"
+          "run_id",
+          "version_id"
         ],
         "title": "RecordDrift"
       },

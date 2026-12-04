@@ -681,9 +681,17 @@ async def recompute_record(record_id: FromPath[int], records: Records, caller: C
     security=[SERVICE, WEB, DEVICE],
     opt=contract(cli=transport_only(), scopes=("record.entry.inspect",)),
 )
-async def inspect_record(record_id: FromPath[int], records: Records, caller: CurrentCaller) -> RecordInspection:
-    """Compute the record from current builds, without publishing, and compare it with its published result."""
-    inspection = await records.inspect(record_id, context=caller.context())
+async def inspect_record(
+    record_id: FromPath[int],
+    records: Records,
+    caller: CurrentCaller,
+    version: FromQuery[str] = RecordVersionShortcut.ALL_TIME,
+) -> RecordInspection:
+    """Compute the record in one scope from current builds, without publishing, and compare it with what is published.
+
+    `version` is `all_time`, a version ID or an alias such as `up_to_date`.
+    """
+    inspection = await records.inspect(record_id, version=version, context=caller.context())
     if inspection is None:
         raise RecordNotFoundError(record_id)
     return inspection

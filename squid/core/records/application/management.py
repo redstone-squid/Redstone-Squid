@@ -22,9 +22,7 @@ from squid.core.records.application.models import (
 from squid.core.records.application.ports import (
     RecordUnitOfWork,
 )
-from squid.core.records.domain import (
-    BuildKind,
-)
+from squid.core.records.domain import BuildKind, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordNotFoundError
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -164,15 +162,17 @@ class RecordService:
         return queued
 
     @application_operation
-    async def inspect(self, record_id: int, *, context: ActingContext) -> RecordInspection | None:
-        """Compute one record from current builds and compare it with what is published.
+    async def inspect(
+        self, title_id: int, *, version: str = RecordVersionShortcut.ALL_TIME, context: ActingContext
+    ) -> RecordInspection | None:
+        """Compute a title in one scope from current builds and compare it with what is published.
 
-        Nothing is published. The comparison covers holders, gaps and the members
-        of the record's category.
+        `version` is `all_time`, a release ID or an alias. Nothing is published. The
+        comparison covers holders, gaps and the members of the title's category.
         """
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            stored = await uow.records.stored_record(record_id)
+            stored = await uow.records.stored_record(title_id, version)
         if stored is None:
             return None
         return await self._computation.inspect(stored, context=context)

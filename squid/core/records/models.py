@@ -645,7 +645,7 @@ class RecordLedgerEntry(Base, kw_only=True):
 
 
 class RecordDrift(Base, kw_only=True):
-    """A record a backstop recompute changed although no queued change explained it."""
+    """A title's scope a backstop recompute changed although no queued change explained it."""
 
     __tablename__ = "record_drift"
     __table_args__ = (Index("record_drift_title_idx", "title_id"), Index("record_drift_run_id_idx", "run_id"))
@@ -661,6 +661,12 @@ class RecordDrift(Base, kw_only=True):
         BigInteger,
         ForeignKey("record_titles.id", name="record_drift_title_id_fkey", ondelete="CASCADE"),
         nullable=False,
+    )
+    version_id: Mapped[int | None] = mapped_column(
+        SmallInteger,
+        ForeignKey("versions.id", name="record_drift_version_id_fkey", ondelete="CASCADE"),
+        default=None,
+        comment="The release that differed; null for all-time.",
     )
     detected_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now

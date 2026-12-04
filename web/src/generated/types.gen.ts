@@ -3449,6 +3449,7 @@ export type RecordCriterionTab = {
 export type RecordDrift = {
     id: number;
     record_id: number;
+    version_id: number | null;
     catalogue_name: CatalogueName | null;
     run_id: number;
     detected_at: string;
@@ -11852,7 +11853,9 @@ export type RecordsInspectData = {
     path: {
         record_id: number;
     };
-    query?: never;
+    query?: {
+        version?: string;
+    };
     url: '/v1/records/{record_id}/inspection';
 };
 

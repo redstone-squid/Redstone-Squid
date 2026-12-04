@@ -3500,3 +3500,64 @@ def test_record_follows_name_titles_and_scopes(migration_database_url: str, monk
         command.downgrade(config, "9c3e5a1f7b24")
     finally:
         engine.dispose()
+
+
+def test_drift_and_record_recomputes_name_titles(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Point drift and recompute requests at titles, merging requests that now coincide."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "d4a8c2e61b9f")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            version = connection.execute(
+                text(
+                    "INSERT INTO versions (edition, major_version, minor_version, patch_number) "
+                    "VALUES ('Java', 97, 0, 0) RETURNING id"
+                )
+            ).scalar_one()
+            title, release = connection.execute(
+                text("""
+                INSERT INTO record_titles (base_title, build_kind, version_id, category_key)
+                VALUES ('smallest', 'door', NULL, 'k'), ('smallest', 'door', :version, 'k') RETURNING id
+                """),
+                {"version": version},
+            ).scalars()
+            rules = connection.execute(
+                text("""
+                INSERT INTO rules_revisions (rules_source_digest, ranking_version, title_format_version)
+                VALUES ('d', '1', '1') RETURNING id
+                """)
+            ).scalar_one()
+            run = connection.execute(
+                text("""
+                INSERT INTO record_computation_runs (rules_revision_id, build_kind, input_generation)
+                VALUES (:rules, 'door', 1) RETURNING id
+                """),
+                {"rules": rules},
+            ).scalar_one()
+            connection.execute(
+                text(
+                    "INSERT INTO record_drift (run_id, title_id, published, computed) VALUES (:run, :release, '{}', '{}')"
+                ),
+                {"run": run, "release": release},
+            )
+            connection.execute(
+                text("""
+                INSERT INTO record_recompute_queue (scope_key, build_kind, target, title_id)
+                VALUES ('door:record:' || :release, 'door', 'record', :release),
+                       ('door:record:' || :title, 'door', 'record', :title)
+                """),
+                {"release": release, "title": title},
+            )
+        command.upgrade(config, "e7b3f1a92c56")
+        with engine.connect() as connection:
+            drift = connection.execute(text("SELECT title_id, version_id FROM record_drift")).one()
+            queued = connection.execute(
+                text("SELECT scope_key, title_id FROM record_recompute_queue WHERE target = 'record'")
+            ).all()
+        assert tuple(drift) == (title, version)
+        assert [tuple(row) for row in queued] == [(f"door:record:{title}", title)]
+        command.downgrade(config, "d4a8c2e61b9f")
+    finally:
+        engine.dispose()

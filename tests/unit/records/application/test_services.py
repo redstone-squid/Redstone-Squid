@@ -227,7 +227,7 @@ class FakeRuns:
     async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None:
         return None
 
-    async def stored_record(self, record_id: int) -> StoredRecord | None:
+    async def stored_record(self, title_id: int, version: str = "all_time") -> StoredRecord | None:
         return None
 
     def _in_scope(self, filters: RecordListFilters) -> list[TitleStanding]:
