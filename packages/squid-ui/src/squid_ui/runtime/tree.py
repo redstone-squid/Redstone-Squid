@@ -142,3 +142,12 @@ class IncrementalRender[RenderTargetT: RenderTarget = RenderTarget, ContextT = o
     dirty_paths: set[str] = field(default_factory=set)
     component_paths: dict[AnyComponent, set[str]] | None = None
     """Where each component sat last time, for locating a splice. None disables splicing."""
+
+    def force(self, component: AnyComponent, path: str) -> None:
+        """Render this placement again, with every enclosing subtree."""
+        self.dirty.add(component)
+        self.forced.add(component)
+        self.dirty_paths.add(path)
+        while path != "$":
+            path = "$" if "." not in path else path.rsplit(".", 1)[0]
+            self.dirty_paths.add(path)

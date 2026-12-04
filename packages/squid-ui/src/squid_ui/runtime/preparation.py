@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Literal
 
-from squid_ui.runtime.definition import AnyComponent
+from squid_ui.runtime.definition import AnyComponent, Component
+from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.tasks import anyio
 
 _logger = logging.getLogger(__name__)
@@ -28,11 +29,21 @@ class PreparationBatch:
     components: tuple[PreparationReport, ...]
 
 
+def needs_load(component: AnyComponent) -> bool:
+    """Whether this instance still owes an ``on_load`` before it may render.
+
+    A component that does not override the hook is never deferred, so a tree declaring no
+    loads costs no extra pass.
+    """
+    return not component._loaded and type(component).on_load is not Component.on_load
+
+
 class ComponentPreparation:
     """Load independent instances concurrently without starting mounted services.
 
     Reports describe the latest batch, including failures and cancellation. The
     slow threshold only emits diagnostics; it never cancels required loading.
+    A failure below an ErrorBoundary goes to that boundary instead of raising.
     """
 
     def __init__(self, *, slow_threshold: float = 0.25) -> None:
@@ -55,10 +66,19 @@ class ComponentPreparation:
             reused = component._loaded
             outcome: Literal["ready", "failed", "cancelled"] = "ready"
             failure: BaseException | None = None
+            # Before awaiting: a sibling's failure can switch the boundary to its fallback meanwhile.
+            boundary = ErrorBoundary.enclosing(component)
             try:
                 if not reused:
                     await component.on_load()
                     component._loaded = True
+            except Exception as error:
+                failure = error
+                outcome = "failed"
+                if boundary is None:
+                    raise
+                if boundary.error is None:
+                    boundary.catch(error)
             except BaseException as error:
                 failure = error
                 outcome = "cancelled" if isinstance(error, anyio.get_cancelled_exc_class()) else "failed"

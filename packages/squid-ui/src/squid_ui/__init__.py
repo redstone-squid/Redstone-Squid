@@ -189,6 +189,8 @@ from squid_ui.layout import (
 from squid_ui.overflow import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
 from squid_ui.runtime.definition import Component
+from squid_ui.runtime.error_boundary import ErrorBoundary
+from squid_ui.runtime.suspense import Suspense
 from squid_ui.target_types import Renderable, RenderTarget
 
 __all__ = [
@@ -210,6 +212,7 @@ __all__ = [
     "ElementRef",
     "EntityEvent",
     "EntitySelectionEvent",
+    "ErrorBoundary",
     "ExistingLayoutError",
     "Fact",
     "FactUnavailableError",
@@ -245,6 +248,7 @@ __all__ = [
     "SelectionEvent",
     "SquidUiError",
     "SubmitEvent",
+    "Suspense",
     "TextLike",
     "TextValue",
     "ToggleEvent",

@@ -120,6 +120,22 @@ Keep dynamic children by an application key and update the collection in an acti
 mounts and unmounts children when the delivered tree changes. Reusing a cached render therefore
 preserves the same component identities and lifetimes as running it again.
 
+## Failures and slow loads
+
+`sl.ErrorBoundary(child, fallback)` contains failures below it. When `on_load` or `render`
+raises anywhere under the child, the boundary logs the error, keeps it in `boundary.error`,
+and renders `fallback(boundary)`. Use `boundary.retry` as the handler of a Retry action to
+place the child again. Errors from action handlers are not caught.
+
+`sl.Suspense(child, fallback)` stops one slow part from holding back a whole message. While
+the child still has `on_load` hooks or atomic resources to finish, the frontend delivers the
+fallback in its place and edits the child in when they finish. A child with nothing to load
+appears immediately. A failed load is raised to the nearest error boundary.
+
+```python
+self.stats = sl.ErrorBoundary(sl.Suspense(BuildStats(build), sl.note("Loading stats…")), self.stats_failed)
+```
+
 ## Package boundaries
 
 Use `squid_ui.runtime` for component lifecycle, services, presentation state, and

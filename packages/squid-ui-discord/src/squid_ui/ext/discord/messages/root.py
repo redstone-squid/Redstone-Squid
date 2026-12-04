@@ -156,6 +156,7 @@ from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.histories import History
 from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
+from squid_ui.runtime.preparation import needs_load
 from squid_ui.runtime.tree import ComponentTree
 
 if TYPE_CHECKING:
@@ -216,15 +217,6 @@ _MAX_LOAD_PASSES = 16
 Each loaded tier can reveal another, so very deep finite trees and recursive loading
 can both exceed this bound. Failed loads are not retried within the same delivery.
 """
-
-
-def _needs_load(component: Component[Any, Any]) -> bool:
-    """Whether this instance still owes an `on_load` before it may render.
-
-    A component that does not override the hook is never deferred, so a tree declaring no
-    loads costs no extra pass.
-    """
-    return not component._loaded and type(component).on_load is not Component.on_load
 
 
 def _sole_error(group: BaseExceptionGroup[Any]) -> Exception | None:
@@ -1317,7 +1309,7 @@ class MessageRoot[
                         ):
                             await self._settle_resources(cached_atomic)
                     continue
-                if _needs_load(root := self.runtime.root):
+                if needs_load(root := self.runtime.root):
                     if profile is None:
                         await self._load_all({"$": root})
                     else:
@@ -1325,10 +1317,10 @@ class MessageRoot[
                             await self._load_all({"$": root})
                     continue
                 if profile is None:
-                    render = self.runtime.prepare(defer=_needs_load, reuse_committed=reuse_committed)
+                    render = self.runtime.prepare(defer=needs_load, reuse_committed=reuse_committed)
                 else:
                     with profile.span("runtime_render", attributes={"pass": pass_index}):
-                        render = self.runtime.prepare(defer=_needs_load, reuse_committed=reuse_committed)
+                        render = self.runtime.prepare(defer=needs_load, reuse_committed=reuse_committed)
                 tree = render.tree
                 if tree.deferred:
                     if profile is None:

@@ -6,12 +6,20 @@ produces a candidate tree without running mount or unmount lifecycle hooks.
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from functools import partial
 from types import MappingProxyType
 from typing import Any
 
 from squid_reactivity import capture_reads
 from squid_reactivity.internals import AtomicResourcePending
-from squid_reactivity.resources import AsyncBinding, observe_async_bindings, unique_async_bindings
+from squid_reactivity.resources import (
+    AsyncBinding,
+    Failed,
+    PendingMode,
+    Ready,
+    observe_async_bindings,
+    unique_async_bindings,
+)
 from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
 from squid_ui.authoring.document import Asset, Document, DocumentLike
@@ -26,7 +34,11 @@ from squid_ui.authoring.traversal import (
 from squid_ui.boundary import Boundary
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import _CURRENT_CONTEXT, AnyComponent, Component, RuntimeOwner
+from squid_ui.runtime.error_boundary import ErrorBoundary
+from squid_ui.runtime.preparation import ComponentPreparation, needs_load
+from squid_ui.runtime.suspense import Suspense
 from squid_ui.runtime.tree import (
     ComponentTree,
     IncrementalRender,
@@ -59,8 +71,41 @@ def _items[RenderTargetT: RenderTarget, ContextT = object](
     return nodes, (), None
 
 
+class _Caught(Exception):
+    """An error boundary caught an error; the expansion stops so the caller can record it."""
+
+    def __init__(self, boundary: ErrorBoundary[Any, Any], path: str, error: Exception) -> None:
+        super().__init__(boundary, path, error)
+        self.boundary = boundary
+        self.path = path
+        self.error = error
+
+
 def _same_context(left: dict[ContextKey[Any], object], right: dict[ContextKey[Any], object]) -> bool:
     return left.keys() == right.keys() and all(key.matches(value, right[key]) for key, value in left.items())
+
+
+class _Marks:
+    """How far a render's collections reached before one component expanded."""
+
+    def __init__(self, render: _TreeRender[Any, Any]) -> None:
+        self.components = set(render.components)
+        self.deferred_paths = set(render.deferred_paths)
+        self.deferred = len(render.deferred)
+        self.assets = len(render.assets)
+        self.bindings = len(render.observed_bindings)
+        self.observations = len(render.observed_addresses)
+
+    def rollback(self, render: _TreeRender[Any, Any], *, keep: str) -> None:
+        """Forget what was collected since, except the component at ``keep``."""
+        for added in render.components.keys() - self.components - {keep}:
+            del render.components[added]
+        for added in render.deferred_paths.keys() - self.deferred_paths:
+            del render.deferred_paths[added]
+        del render.deferred[self.deferred :]
+        del render.assets[self.assets :]
+        del render.observed_bindings[self.bindings :]
+        del render.observed_addresses[self.observations :]
 
 
 class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
@@ -99,7 +144,13 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         spliced: _SpliceResult[RenderTargetT, ContextT] | None = None
         attempted_splices: set[AnyComponent] = set()
         try:
-            spliced = _splice_dirty_subtrees(self.root, incremental, self.expand, attempted_splices)
+            try:
+                spliced = _splice_dirty_subtrees(self.root, incremental, self.expand, attempted_splices)
+            except AtomicResourcePending:
+                raise
+            except Exception:
+                # Only a full expansion passes through every error boundary above the failure.
+                spliced = None
             if spliced is None:
                 # The splice found nothing reusable, so the partial state it left behind is
                 # discarded rather than carried into the full expansion below.
@@ -260,11 +311,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         if cached_subtree is not None:
             return self._adopt(cached_subtree)
 
-        component_paths_before = set(self.components)
-        asset_start = len(self.assets)
-        binding_start = len(self.observed_bindings)
-        observation_start = len(self.observed_addresses)
-        deferred_start = len(self.deferred)
+        marks = _Marks(self)
         self.components[path] = component
         if self.runtime is not None:
             self.runtime.claim(component)
@@ -273,6 +320,11 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         child_splices: dict[str, _NodeSplice] = {}
         snapshot = self.rendered(component, path, inherited_context)
         context = snapshot.child_context
+        # A boundary that rendered its fallback no longer catches: fallback errors go further up.
+        catcher = component if isinstance(component, ErrorBoundary) and component.error is None else None
+        suspense = (
+            component if isinstance(component, Suspense) and not isinstance(component.loaded.status, Ready) else None
+        )
 
         def expand_item(
             item: LayoutNode[RenderTargetT, ContextT], item_path: str, route: _LayoutRoute
@@ -310,13 +362,41 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 return [ComponentPlacement(tuple(expanded), key=item.key, placement=child_path)]
             return [_map_layout_children_routed(item, item_path, _inside(route), expand_item)]
 
-        try:
+        def expand_nodes(
+            items: Sequence[LayoutNode[RenderTargetT, ContextT]],
+        ) -> list[LayoutNode[RenderTargetT, ContextT]]:
             nodes: list[LayoutNode[RenderTargetT, ContextT]] = []
-            for index, item in enumerate(snapshot.nodes):
+            for index, item in enumerate(items):
                 nodes.extend(expand_item(item, f"{path}.{index}", (_SequenceStep(None, len(nodes)),)))
+            return nodes
+
+        def suspend(suspense: Suspense[RenderTargetT, ContextT]) -> list[LayoutNode[RenderTargetT, ContextT]]:
+            """Drop the unfinished child and show the fallback until the child's loads settle."""
+            marks.rollback(self, keep=path)
+            embed_keys.clear()
+            child_splices.clear()
+            if isinstance(status := suspense.loaded.status, Failed):
+                raise status.error
+            suspense._settle = partial(_settle_loads, suspense.child, dict(context))
+            self.observed_bindings.append(suspense.loaded)
+            self.observed_addresses.append(suspense.loaded.address)
+            fallback, fallback_assets, _ = _items(suspense.fallback, path)
+            self.assets.extend(fallback_assets)
+            return expand_nodes(fallback)
+
+        try:
+            try:
+                nodes = expand_nodes(snapshot.nodes)
+                waiting = len(self.deferred) > marks.deferred
+            except AtomicResourcePending:
+                if suspense is None:
+                    raise
+                nodes, waiting = [], True
+            if suspense is not None and waiting:
+                nodes = suspend(suspense)
             if snapshot.document_key is not None:
                 self.document_key = snapshot.document_key
-            if len(self.deferred) == deferred_start:
+            if len(self.deferred) == marks.deferred:
                 self.incremental.subtree_cache[path] = _ExpandedSubtree[RenderTargetT, ContextT](
                     component,
                     dict(inherited_context),
@@ -324,16 +404,23 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                     {
                         component_path: held
                         for component_path, held in self.components.items()
-                        if component_path not in component_paths_before
+                        if component_path not in marks.components
                     },
-                    tuple(self.assets[asset_start:]),
-                    unique_async_bindings(self.observed_bindings[binding_start:]),
-                    tuple(dict.fromkeys(self.observed_addresses[observation_start:])),
+                    tuple(self.assets[marks.assets :]),
+                    unique_async_bindings(self.observed_bindings[marks.bindings :]),
+                    tuple(dict.fromkeys(self.observed_addresses[marks.observations :])),
                     child_splices,
                 )
             else:
                 # An incomplete expansion must never be reused: the deferred child is missing.
                 self.incremental.subtree_cache.pop(path, None)
+        except AtomicResourcePending, _Caught:
+            raise
+        except Exception as error:
+            if catcher is None:
+                raise
+            raise _Caught(catcher, path, error) from error
+        else:
             return nodes
         finally:
             self.active.remove(identity)
@@ -371,15 +458,25 @@ def render_component_tree[RenderTargetT: RenderTarget, ContextT = object](
     :attr:`ComponentTree.deferred`.
 
     ``incremental`` is the caller's reuse state, updated in place. Omitting it renders cold.
+
+    When an :class:`ErrorBoundary` catches an error, the boundary records it and the tree
+    renders again with its fallback.
     """
     incremental = incremental if incremental is not None else IncrementalRender()
-    tree = _TreeRender(
-        root,
-        runtime=runtime,
-        context=context,
-        defer=defer,
-        incremental=incremental,
-    ).run()
+    while True:
+        try:
+            tree = _TreeRender(
+                root,
+                runtime=runtime,
+                context=context,
+                defer=defer,
+                incremental=incremental,
+            ).run()
+            break
+        except _Caught as caught:
+            # Each boundary catches at most once, since it stops catching once it shows its fallback.
+            caught.boundary.catch(caught.error)
+            incremental.force(caught.boundary, caught.path)
     if runtime is not None and not tree.deferred and not tree.suspended:
         runtime.placements.select(tree.components)
     return replace(
@@ -392,6 +489,31 @@ def render_component_tree[RenderTargetT: RenderTarget, ContextT = object](
             }
         ),
     )
+
+
+async def _settle_loads(root: AnyComponent, context: dict[ContextKey[Any], object]) -> None:
+    """Run a subtree's ``on_load`` hooks and atomic resources until it can render."""
+    preparation = ComponentPreparation()
+    for _ in range(_MAX_SETTLE_PASSES):
+        tree = render_component_tree(root, context=context, defer=needs_load)
+        if tree.deferred:
+            await preparation.prepare(tree.deferred_paths)
+            continue
+        atomic = [
+            binding
+            for binding in tree.async_bindings
+            if async_render_policy(binding).pending_mode is PendingMode.ATOMIC and binding.pending
+        ]
+        if not atomic:
+            return
+        for binding in atomic:
+            await binding.resolve()
+    message = f"{type(root).__name__}: loading did not settle in {_MAX_SETTLE_PASSES} passes"
+    raise LayoutInvariantError(message)
+
+
+_MAX_SETTLE_PASSES = 16
+"""Each pass loads one tier; the bound stops recursive loading, as in the Discord root."""
 
 
 def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
