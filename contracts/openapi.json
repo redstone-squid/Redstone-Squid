@@ -55012,7 +55012,8 @@
             "type": "integer"
           },
           "record_count": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, a tag does not count records that have only its subtypes."
           },
           "opposite_names": {
             "items": {
@@ -55388,7 +55389,8 @@
             "type": "integer"
           },
           "record_count": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, a tag does not count records that have only its subtypes."
           }
         },
         "type": "object",

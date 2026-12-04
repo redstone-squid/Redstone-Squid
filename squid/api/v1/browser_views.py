@@ -74,7 +74,12 @@ class TagSummary(BaseModel):
     aliases: list[str] = Field(validation_alias="alias_names")
     description: str | None
     build_count: int
-    record_count: int
+    record_count: int = Field(
+        description=(
+            "Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, "
+            "a tag does not count records that have only its subtypes."
+        )
+    )
 
     @classmethod
     def from_definition(cls, definition: TagDefinition) -> TagSummary:

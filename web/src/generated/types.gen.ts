@@ -4778,6 +4778,9 @@ export type TagDetail = {
     aliases: Array<string>;
     description: string | null;
     build_count: number;
+    /**
+     * Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, a tag does not count records that have only its subtypes.
+     */
     record_count: number;
     /**
      * Names for the absence of this tag, preferred title wording first.
@@ -4877,6 +4880,9 @@ export type TagSummary = {
     aliases: Array<string>;
     description: string | null;
     build_count: number;
+    /**
+     * Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, a tag does not count records that have only its subtypes.
+     */
     record_count: number;
 };
 
