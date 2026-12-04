@@ -63,9 +63,10 @@ and stay as they are.
    categories twice: once to find affected keys, once to rank them.
    Release history now follows published holder history, so ties no longer
    split a period.
-3. **Complete the timeline.** Store all-time standings with null releases.
-   Index holders per outcome. Store what the old result rows keep that the
-   outcome lacks: door evidence, gap reasons and frontier entrants.
+3. **Complete the timeline.** Store all-time standings with null releases and
+   index holders and ties per outcome. Done. No client reads door evidence or
+   frontier configurations, and inspection recomputes them, so they are not
+   carried over. Frontier entrants return with events in step 5.
 4. **Readers.** Move listings, categories, series, choice counts, build pages,
    tags, suggestions, the search projection, the bot browser, exports and
    the submission preview to titles. Each resolves a scope to all-time or one
