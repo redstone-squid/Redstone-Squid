@@ -154,8 +154,8 @@
                   catalogue_name: hit.record.catalogue_name,
                   edition: hit.record.edition,
                   holders: hit.record.holders,
+                  release: hit.record.release,
                 }}
-                version={hit.record.release?.version_id}
               />
             {/if}
           {/each}

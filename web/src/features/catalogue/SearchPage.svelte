@@ -97,7 +97,7 @@
               {#if "build" in item}
                 <BuildRow build={item.build} />
               {:else if "record" in item}
-                <RecordRow record={item.record} version={item.record.release?.version_id} />
+                <RecordRow record={item.record} />
               {:else}
                 {@const kind = metadataKind(item.metadata.metadata_kind)}
                 <ListItem

@@ -40,13 +40,13 @@
       all_time?: boolean;
       aliases?: string[];
       releases?: ReleaseRange[];
+      /** The release the row links to, or all-time when null or omitted. */
+      release?: { version_id: number } | null;
     };
     /** The build lost this record, for a build's former records. */
     former?: boolean;
-    /** The release the row links to, or all-time when omitted. */
-    version?: number | null;
   };
-  let { record, former = false, version = null }: Props = $props();
+  let { record, former = false }: Props = $props();
   const holders = $derived(record.holders ?? []);
   const measurements = $derived(
     record.criterion === undefined
@@ -82,7 +82,7 @@
 
 <ListItem
   title={record.catalogue_name.inline}
-  href={recordHref({ ...record, release: version == null ? null : { version_id: version } })}
+  href={recordHref(record)}
   {description}
   leading={holders.length > 0 ? thumbnail : undefined}
   meta={former || record.since != null ? status : undefined}
