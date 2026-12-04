@@ -661,6 +661,46 @@ $$;
 
 
 --
+-- Name: enqueue_alias_search(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enqueue_alias_search() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    editions text[];
+    versions smallint[];
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        SELECT array_agg(edition), array_agg(version_id) INTO editions, versions FROM new_rows;
+    ELSIF TG_OP = 'DELETE' THEN
+        SELECT array_agg(edition), array_agg(version_id) INTO editions, versions FROM old_rows;
+    ELSE
+        SELECT array_agg(moved.edition), array_agg(moved.version_id) INTO editions, versions
+        FROM new_rows n
+        JOIN old_rows o ON (o.edition, o.name) = (n.edition, n.name)
+        CROSS JOIN LATERAL (VALUES (n.edition, n.version_id), (o.edition, o.version_id)) AS moved(edition, version_id)
+        WHERE n.version_id IS DISTINCT FROM o.version_id;
+    END IF;
+    IF editions IS NULL THEN
+        RETURN NULL;
+    END IF;
+    PERFORM public.upsert_search_projection_requests(
+        'record',
+        ARRAY(
+            SELECT 'record:' || t.id::text || '@' || target.version_id::text
+            FROM unnest(editions, versions) AS target(edition, version_id)
+            JOIN public.record_timeline_titles t ON t.edition = target.edition
+            WHERE target.version_id IS NOT NULL
+        ),
+        'upsert'
+    );
+    RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: enqueue_build_change(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -795,15 +835,19 @@ BEGIN
         RETURN NULL;
     END IF;
     -- CASE keeps the casts away from keys of other kinds.
+    PERFORM public.enqueue_title_search(
+        ARRAY(
+            SELECT DISTINCT c.title_id
+            FROM unnest(kinds, keys) AS changed(kind, key)
+            JOIN public.record_timeline_outcome_builds b
+                ON b.build_id = CASE WHEN changed.kind = 'build' AND changed.key ~ '^[0-9]+$' THEN changed.key::bigint END
+                AND NOT b.tied
+            JOIN public.record_timeline_current c ON c.outcome_id = b.outcome_id
+        )
+    );
     PERFORM public.upsert_search_projection_requests(
         'record',
         ARRAY(
-            SELECT 'record:' || r.title_id::text
-            FROM unnest(kinds, keys) AS changed(kind, key)
-            JOIN public.title_holders h
-                ON h.build_id = CASE WHEN changed.kind = 'build' AND changed.key ~ '^[0-9]+$' THEN changed.key::bigint END
-            JOIN public.title_results r ON r.id = h.result_id
-            UNION
             SELECT d.source_key
             FROM unnest(kinds, keys) AS changed(kind, key)
             JOIN public.search_values v
@@ -897,59 +941,6 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-
-
---
--- Name: enqueue_record_search_projection(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.enqueue_record_search_projection() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-        DECLARE
-            record_ids bigint[];
-        BEGIN
-            IF TG_TABLE_NAME IN ('title_results', 'title_holder_history') THEN
-                IF TG_OP = 'INSERT' THEN
-                    record_ids := ARRAY(SELECT title_id FROM new_rows);
-                ELSIF TG_OP = 'DELETE' THEN
-                    record_ids := ARRAY(SELECT title_id FROM old_rows);
-                ELSE
-                    record_ids := ARRAY(SELECT title_id FROM new_rows UNION SELECT title_id FROM old_rows);
-                END IF;
-            ELSIF TG_TABLE_NAME IN ('title_holders', 'title_tied_builds') THEN
-                -- Rows deleted with their result find no result here; the result's own trigger queues the record.
-                IF TG_OP = 'INSERT' THEN
-                    record_ids := ARRAY(
-                        SELECT r.title_id FROM new_rows c JOIN public.title_results r ON r.id = c.result_id
-                    );
-                ELSIF TG_OP = 'DELETE' THEN
-                    record_ids := ARRAY(
-                        SELECT r.title_id FROM old_rows c JOIN public.title_results r ON r.id = c.result_id
-                    );
-                ELSE
-                    record_ids := ARRAY(
-                        SELECT r.title_id
-                        FROM (SELECT result_id FROM new_rows UNION SELECT result_id FROM old_rows) c
-                        JOIN public.title_results r ON r.id = c.result_id
-                    );
-                END IF;
-            ELSIF TG_OP = 'DELETE' THEN
-                record_ids := ARRAY(SELECT id FROM old_rows);
-            ELSE
-                -- Records are updated by every recompute; only retirement and revival change their documents.
-                record_ids := ARRAY(
-                    SELECT n.id
-                    FROM new_rows n JOIN old_rows o ON o.id = n.id
-                    WHERE n.retired_at IS DISTINCT FROM o.retired_at
-                );
-            END IF;
-            PERFORM public.upsert_search_projection_requests(
-                'record', ARRAY(SELECT 'record:' || id::text FROM unnest(record_ids) AS ids(id)), 'upsert'
-            );
-            RETURN NULL;
-        END;
-        $$;
 
 
 --
@@ -1061,6 +1052,50 @@ BEGIN
     END LOOP;
     RETURN NULL;
 END;
+$$;
+
+
+--
+-- Name: enqueue_timeline_search(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enqueue_timeline_search() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        PERFORM public.enqueue_title_search(ARRAY(SELECT DISTINCT title_id FROM new_rows));
+    ELSIF TG_OP = 'DELETE' THEN
+        PERFORM public.enqueue_title_search(ARRAY(SELECT DISTINCT title_id FROM old_rows));
+    ELSE
+        PERFORM public.enqueue_title_search(ARRAY(SELECT title_id FROM new_rows UNION SELECT title_id FROM old_rows));
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+
+--
+-- Name: enqueue_title_search(bigint[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enqueue_title_search(title_ids bigint[]) RETURNS void
+    LANGUAGE sql
+    AS $$
+    SELECT public.upsert_search_projection_requests(
+        'record',
+        ARRAY(
+            SELECT 'record:' || t.id::text
+            FROM public.record_timeline_titles t
+            WHERE t.id = ANY(title_ids)
+            UNION
+            SELECT 'record:' || t.id::text || '@' || a.version_id::text
+            FROM public.record_timeline_titles t
+            JOIN public.record_version_aliases a ON a.edition = t.edition AND a.version_id IS NOT NULL
+            WHERE t.id = ANY(title_ids)
+        ),
+        'upsert'
+    );
 $$;
 
 
@@ -3098,12 +3133,19 @@ COMMENT ON TABLE public.catalogue_preferences IS 'Saved catalogue filters and so
 
 CREATE TABLE public.catalogue_reports (
     id bigint NOT NULL,
-    target character varying(10) NOT NULL,
-    target_id bigint NOT NULL,
-    reason character varying(2000) NOT NULL,
+    build_id bigint NOT NULL,
+    note character varying(2000),
     reporter_id bigint,
     reviewer_id bigint,
-    resolved boolean NOT NULL
+    kind text NOT NULL,
+    category text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    status text DEFAULT 'open'::text NOT NULL,
+    resolved_at timestamp with time zone,
+    CONSTRAINT catalogue_reports_category_check CHECK (((kind = 'wrong_category'::text) = (category IS NOT NULL))),
+    CONSTRAINT catalogue_reports_kind_check CHECK ((kind = ANY (ARRAY['incorrect_data'::text, 'invalid'::text, 'wrong_category'::text]))),
+    CONSTRAINT catalogue_reports_resolved_check CHECK (((status = 'open'::text) = (resolved_at IS NULL))),
+    CONSTRAINT catalogue_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text])))
 );
 
 
@@ -3111,7 +3153,14 @@ CREATE TABLE public.catalogue_reports (
 -- Name: TABLE catalogue_reports; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.catalogue_reports IS 'A reported catalogue inaccuracy, retained after review.';
+COMMENT ON TABLE public.catalogue_reports IS 'A member''s report that a published build is wrong, retained after review.';
+
+
+--
+-- Name: COLUMN catalogue_reports.category; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.catalogue_reports.category IS 'The category the reporter thinks the build belongs in.';
 
 
 --
@@ -4647,10 +4696,12 @@ CREATE TABLE public.notification_subscriptions (
     enabled boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     record_id bigint,
+    record_scope text,
     CONSTRAINT notification_subscriptions_creator_complete CHECK (((kind = 'creator'::text) = (creator_id IS NOT NULL))),
     CONSTRAINT notification_subscriptions_filter_complete CHECK (((kind = 'record_filter'::text) = (filter IS NOT NULL))),
     CONSTRAINT notification_subscriptions_kind_check CHECK ((kind = ANY (ARRAY['creator'::text, 'record'::text, 'record_filter'::text]))),
-    CONSTRAINT notification_subscriptions_record_complete CHECK (((kind = 'record'::text) = (record_id IS NOT NULL)))
+    CONSTRAINT notification_subscriptions_record_complete CHECK (((kind = 'record'::text) = (record_id IS NOT NULL))),
+    CONSTRAINT notification_subscriptions_record_scope_complete CHECK (((record_id IS NULL) = (record_scope IS NULL)))
 );
 
 
@@ -4659,6 +4710,13 @@ CREATE TABLE public.notification_subscriptions (
 --
 
 COMMENT ON TABLE public.notification_subscriptions IS 'A creator, exact record, or structured record-filter subscription.';
+
+
+--
+-- Name: COLUMN notification_subscriptions.record_scope; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.notification_subscriptions.record_scope IS 'all_time, an alias name or a release ID; set for record follows.';
 
 
 --
@@ -5149,52 +5207,6 @@ COMMENT ON TABLE public.public_account_redirects IS 'Permanent redirect from a m
 
 
 --
--- Name: published_record_categories; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.published_record_categories (
-    category_key text NOT NULL,
-    build_kind text NOT NULL,
-    catalogue_order bigint[] NOT NULL,
-    criteria text[] NOT NULL,
-    changed_at timestamp with time zone NOT NULL,
-    door_width integer,
-    door_height integer,
-    door_depth integer,
-    id bigint NOT NULL,
-    version_id smallint
-);
-
-
---
--- Name: TABLE published_record_categories; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.published_record_categories IS 'One live category in a catalogue version scope.';
-
-
---
--- Name: COLUMN published_record_categories.door_depth; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.published_record_categories.door_depth IS '1 for a flat opening; null for other kinds.';
-
-
---
--- Name: published_record_categories_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.published_record_categories ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.published_record_categories_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
 -- Name: record_category_memberships; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5296,7 +5308,8 @@ CREATE TABLE public.record_drift (
     title_id bigint NOT NULL,
     detected_at timestamp with time zone DEFAULT now() NOT NULL,
     published jsonb NOT NULL,
-    computed jsonb NOT NULL
+    computed jsonb NOT NULL,
+    version_id smallint
 );
 
 
@@ -5304,7 +5317,7 @@ CREATE TABLE public.record_drift (
 -- Name: TABLE record_drift; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.record_drift IS 'A record a backstop recompute changed although no queued change explained it.';
+COMMENT ON TABLE public.record_drift IS 'A title''s scope a backstop recompute changed although no queued change explained it.';
 
 
 --
@@ -5319,6 +5332,13 @@ COMMENT ON COLUMN public.record_drift.published IS 'Holders, gaps and members be
 --
 
 COMMENT ON COLUMN public.record_drift.computed IS 'The same facts as the backstop computed them; empty when it retired the record.';
+
+
+--
+-- Name: COLUMN record_drift.version_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.record_drift.version_id IS 'The release that differed; null for all-time.';
 
 
 --
@@ -5624,7 +5644,8 @@ CREATE TABLE public.record_timeline_titles (
     edition text NOT NULL,
     category_key text NOT NULL,
     base_title text NOT NULL,
-    fingerprint bytea NOT NULL
+    fingerprint bytea NOT NULL,
+    input_generation bigint
 );
 
 
@@ -5639,55 +5660,29 @@ COMMENT ON TABLE public.record_timeline_titles IS 'One criterion and category sh
 -- Name: COLUMN record_timeline_titles.id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.record_timeline_titles.id IS 'Shared with one of the title''s records, preferably all-time, so record links keep working.';
+COMMENT ON COLUMN public.record_timeline_titles.id IS 'Titles that existed before the merge keep their all-time record''s ID.';
 
 
 --
--- Name: record_titles; Type: TABLE; Schema: public; Owner: -
+-- Name: COLUMN record_timeline_titles.fingerprint; Type: COMMENT; Schema: public; Owner: -
 --
 
-CREATE TABLE public.record_titles (
-    base_title text NOT NULL,
-    build_kind text NOT NULL,
-    version_id smallint,
-    category_key text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    input_generation bigint,
-    retired_at timestamp with time zone,
-    id bigint NOT NULL,
-    frontier_history jsonb,
-    CONSTRAINT record_titles_base_title_check CHECK ((base_title = ANY (ARRAY['first'::text, 'fastest'::text, 'smallest'::text, 'fastest_smallest'::text, 'smallest_fastest'::text, 'frontier'::text]))),
-    CONSTRAINT record_titles_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'entrance'::text, 'extender'::text, 'utility'::text])))
-);
+COMMENT ON COLUMN public.record_timeline_titles.fingerprint IS 'A digest of the title''s periods, empty while it has none.';
 
 
 --
--- Name: TABLE record_titles; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN record_timeline_titles.input_generation; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.record_titles IS 'A stable public identity for a record title across rules revisions.';
-
-
---
--- Name: COLUMN record_titles.input_generation; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.record_titles.input_generation IS 'The kind''s input generation last published or retired here; older batches leave the record alone.';
+COMMENT ON COLUMN public.record_timeline_titles.input_generation IS 'The input generation that last published the title''s category; older batches leave it alone.';
 
 
 --
--- Name: COLUMN record_titles.retired_at; Type: COMMENT; Schema: public; Owner: -
+-- Name: record_timeline_titles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.record_titles.retired_at IS 'When the record last lost its competitors; null while it has a result.';
-
-
---
--- Name: record_titles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.record_titles ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.record_titles_id_seq
+ALTER TABLE public.record_timeline_titles ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.record_timeline_titles_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -7208,201 +7203,6 @@ ALTER TABLE public.title_definitions ALTER COLUMN id ADD GENERATED BY DEFAULT AS
 
 
 --
--- Name: title_holder_history; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.title_holder_history (
-    id bigint NOT NULL,
-    definition_id bigint NOT NULL,
-    build_id bigint NOT NULL,
-    predecessor_id bigint,
-    held_from timestamp with time zone NOT NULL,
-    held_until timestamp with time zone,
-    metric_snapshot jsonb NOT NULL,
-    title_id bigint NOT NULL,
-    CONSTRAINT title_holder_history_interval_check CHECK (((held_until IS NULL) OR (held_until >= held_from)))
-);
-
-
---
--- Name: TABLE title_holder_history; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.title_holder_history IS 'A reconstructed interval in a record''s beaten-record chronology.
-
-Each publication replaces a record''s periods. Retirement keeps them and
-closes the open one.';
-
-
---
--- Name: title_holder_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.title_holder_history ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.title_holder_history_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: title_holders; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.title_holders (
-    result_id bigint NOT NULL,
-    build_id bigint NOT NULL,
-    rank smallint DEFAULT 1 NOT NULL,
-    metric_snapshot jsonb NOT NULL,
-    title text NOT NULL,
-    subtitle text,
-    completion_at timestamp with time zone,
-    CONSTRAINT title_holders_rank_check CHECK ((rank > 0))
-);
-
-
---
--- Name: TABLE title_holders; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.title_holders IS 'A co-holder of a resolved computed record.';
-
-
---
--- Name: title_ledger; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.title_ledger (
-    id bigint NOT NULL,
-    title_id bigint NOT NULL,
-    run_id bigint NOT NULL,
-    definition_id bigint NOT NULL,
-    published_at timestamp with time zone NOT NULL,
-    retired boolean NOT NULL,
-    holders jsonb NOT NULL,
-    frontier jsonb,
-    CONSTRAINT title_ledger_retired_holders_check CHECK (((NOT retired) OR (holders = '[]'::jsonb)))
-);
-
-
---
--- Name: TABLE title_ledger; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.title_ledger IS 'What Squid published for a record from `published_at` until the record''s next entry.
-
-Unlike RecordHolderHistory, entries are never rewritten: they keep the
-holders and measurements as published, even after later edits or rules
-changes would compute something else. A publication appends an entry when a
-record appears, retires, or revives, or when its holders or their
-measurements change. Records published before the ledger existed start with
-their result at that time; retired ones start at their next revival.';
-
-
---
--- Name: COLUMN title_ledger.definition_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.title_ledger.definition_id IS 'The rules revision the entry was published under; a retirement keeps the last one.';
-
-
---
--- Name: COLUMN title_ledger.holders; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.title_ledger.holders IS 'Holders as objects with build_id and metric_snapshot.';
-
-
---
--- Name: title_ledger_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.title_ledger ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.title_ledger_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: title_results; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.title_results (
-    id bigint NOT NULL,
-    run_id bigint NOT NULL,
-    definition_id bigint NOT NULL,
-    gap_reasons jsonb DEFAULT '{}'::jsonb NOT NULL,
-    history_complete boolean DEFAULT true NOT NULL,
-    computed_at timestamp with time zone DEFAULT now() NOT NULL,
-    door_evidence jsonb,
-    title_id bigint NOT NULL,
-    fingerprint text NOT NULL,
-    last_checked_at timestamp with time zone DEFAULT now() NOT NULL,
-    frontier jsonb,
-    CONSTRAINT title_results_door_evidence_check CHECK (((door_evidence IS NULL) OR (((jsonb_typeof(door_evidence) = 'object'::text) AND ((door_evidence -> 'schema_version'::text) = '1'::jsonb)) IS TRUE)))
-);
-
-
---
--- Name: TABLE title_results; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.title_results IS 'A live record''s current outcome; a record without competitors has none.';
-
-
---
--- Name: COLUMN title_results.run_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.title_results.run_id IS 'The batch that last changed this result.';
-
-
---
--- Name: COLUMN title_results.fingerprint; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.title_results.fingerprint IS 'A digest of the published contents, to skip republishing unchanged results.';
-
-
---
--- Name: title_results_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.title_results ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.title_results_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: title_tied_builds; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.title_tied_builds (
-    result_id bigint NOT NULL,
-    build_id bigint NOT NULL
-);
-
-
---
--- Name: TABLE title_tied_builds; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.title_tied_builds IS 'A build that matches a record''s holders on every metric but was completed later.';
-
-
---
 -- Name: utilities; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8888,22 +8688,6 @@ ALTER TABLE ONLY public.public_account_redirects
 
 
 --
--- Name: published_record_categories published_record_categories_identity_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.published_record_categories
-    ADD CONSTRAINT published_record_categories_identity_key UNIQUE NULLS NOT DISTINCT (version_id, category_key);
-
-
---
--- Name: published_record_categories published_record_categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.published_record_categories
-    ADD CONSTRAINT published_record_categories_pkey PRIMARY KEY (id);
-
-
---
 -- Name: record_category_memberships record_category_memberships_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9061,22 +8845,6 @@ ALTER TABLE ONLY public.record_timeline_titles
 
 ALTER TABLE ONLY public.record_timeline_titles
     ADD CONSTRAINT record_timeline_titles_pkey PRIMARY KEY (id);
-
-
---
--- Name: record_titles record_titles_identity_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.record_titles
-    ADD CONSTRAINT record_titles_identity_key UNIQUE NULLS NOT DISTINCT (base_title, build_kind, version_id, category_key);
-
-
---
--- Name: record_titles record_titles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.record_titles
-    ADD CONSTRAINT record_titles_pkey PRIMARY KEY (id);
 
 
 --
@@ -9576,62 +9344,6 @@ ALTER TABLE ONLY public.title_definitions
 
 
 --
--- Name: title_holder_history title_holder_history_identity_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holder_history
-    ADD CONSTRAINT title_holder_history_identity_key UNIQUE (title_id, build_id, held_from);
-
-
---
--- Name: title_holder_history title_holder_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holder_history
-    ADD CONSTRAINT title_holder_history_pkey PRIMARY KEY (id);
-
-
---
--- Name: title_holders title_holders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holders
-    ADD CONSTRAINT title_holders_pkey PRIMARY KEY (result_id, build_id);
-
-
---
--- Name: title_ledger title_ledger_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_ledger
-    ADD CONSTRAINT title_ledger_pkey PRIMARY KEY (id);
-
-
---
--- Name: title_results title_results_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_results
-    ADD CONSTRAINT title_results_pkey PRIMARY KEY (id);
-
-
---
--- Name: title_results title_results_title_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_results
-    ADD CONSTRAINT title_results_title_key UNIQUE (title_id);
-
-
---
--- Name: title_tied_builds title_tied_builds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_tied_builds
-    ADD CONSTRAINT title_tied_builds_pkey PRIMARY KEY (result_id, build_id);
-
-
---
 -- Name: utilities utilities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9999,10 +9711,17 @@ CREATE INDEX builds_submitter_idx ON public.builds USING btree (submitter_accoun
 
 
 --
--- Name: catalogue_reports_pending_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: catalogue_reports_open_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX catalogue_reports_pending_idx ON public.catalogue_reports USING btree (resolved, id);
+CREATE INDEX catalogue_reports_open_idx ON public.catalogue_reports USING btree (build_id, kind, id) WHERE (status = 'open'::text);
+
+
+--
+-- Name: catalogue_reports_open_reporter_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX catalogue_reports_open_reporter_key ON public.catalogue_reports USING btree (build_id, kind, reporter_id) WHERE (status = 'open'::text);
 
 
 --
@@ -10408,7 +10127,7 @@ CREATE INDEX notification_subscriptions_record_idx ON public.notification_subscr
 -- Name: notification_subscriptions_record_key; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX notification_subscriptions_record_key ON public.notification_subscriptions USING btree (account_id, record_id) WHERE (enabled AND (record_id IS NOT NULL));
+CREATE UNIQUE INDEX notification_subscriptions_record_key ON public.notification_subscriptions USING btree (account_id, record_id, record_scope) WHERE (enabled AND (record_id IS NOT NULL));
 
 
 --
@@ -10566,13 +10285,6 @@ CREATE INDEX public_account_redirects_target_idx ON public.public_account_redire
 
 
 --
--- Name: published_categories_catalogue_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX published_categories_catalogue_idx ON public.published_record_categories USING btree (version_id, build_kind, catalogue_order, category_key);
-
-
---
 -- Name: record_category_memberships_builds_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -10668,13 +10380,6 @@ CREATE INDEX record_timeline_publications_title_time_idx ON public.record_timeli
 --
 
 CREATE INDEX record_timeline_published_outcomes_outcome_idx ON public.record_timeline_published_outcomes USING btree (outcome_id);
-
-
---
--- Name: record_titles_category_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX record_titles_category_idx ON public.record_titles USING btree (build_kind, base_title, category_key);
 
 
 --
@@ -11074,69 +10779,6 @@ CREATE INDEX title_definition_tags_lookup_idx ON public.title_definition_tags US
 --
 
 CREATE INDEX title_definitions_title_idx ON public.title_definitions USING btree (title_id);
-
-
---
--- Name: title_holder_history_build_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_holder_history_build_idx ON public.title_holder_history USING btree (build_id);
-
-
---
--- Name: title_holder_history_definition_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_holder_history_definition_idx ON public.title_holder_history USING btree (definition_id);
-
-
---
--- Name: title_holders_build_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_holders_build_idx ON public.title_holders USING btree (build_id);
-
-
---
--- Name: title_ledger_definition_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_ledger_definition_idx ON public.title_ledger USING btree (definition_id);
-
-
---
--- Name: title_ledger_run_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_ledger_run_idx ON public.title_ledger USING btree (run_id);
-
-
---
--- Name: title_ledger_title_published_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_ledger_title_published_idx ON public.title_ledger USING btree (title_id, published_at);
-
-
---
--- Name: title_results_definition_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_results_definition_idx ON public.title_results USING btree (definition_id);
-
-
---
--- Name: title_results_run_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_results_run_idx ON public.title_results USING btree (run_id);
-
-
---
--- Name: title_tied_builds_build_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_tied_builds_build_idx ON public.title_tied_builds USING btree (build_id);
 
 
 --
@@ -11658,17 +11300,10 @@ CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE 
 
 
 --
--- Name: published_record_categories invalidate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
+-- Name: record_timeline_current invalidate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.published_record_categories DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-
---
--- Name: record_titles invalidate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.record_titles DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
+CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.record_timeline_current DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
 
 
 --
@@ -11676,20 +11311,6 @@ CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE 
 --
 
 CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.tag_definitions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-
---
--- Name: title_holders invalidate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.title_holders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-
---
--- Name: title_results invalidate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.title_results DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
 
 
 --
@@ -11798,6 +11419,27 @@ CREATE TRIGGER record_recompute_queue_work_activity AFTER INSERT OR DELETE OR UP
 
 
 --
+-- Name: record_timeline_current record_timeline_current_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER record_timeline_current_enqueue_search_delete AFTER DELETE ON public.record_timeline_current REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_timeline_search();
+
+
+--
+-- Name: record_timeline_current record_timeline_current_enqueue_search_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER record_timeline_current_enqueue_search_insert AFTER INSERT ON public.record_timeline_current REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_timeline_search();
+
+
+--
+-- Name: record_timeline_current record_timeline_current_enqueue_search_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER record_timeline_current_enqueue_search_update AFTER UPDATE ON public.record_timeline_current REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_timeline_search();
+
+
+--
 -- Name: record_timeline_publications record_timeline_publications_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11812,17 +11454,24 @@ CREATE TRIGGER record_timeline_published_outcomes_immutable BEFORE DELETE OR UPD
 
 
 --
--- Name: record_titles record_titles_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
+-- Name: record_version_aliases record_version_aliases_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER record_titles_enqueue_search_delete AFTER DELETE ON public.record_titles REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
+CREATE TRIGGER record_version_aliases_enqueue_search_delete AFTER DELETE ON public.record_version_aliases REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_alias_search();
 
 
 --
--- Name: record_titles record_titles_enqueue_search_update; Type: TRIGGER; Schema: public; Owner: -
+-- Name: record_version_aliases record_version_aliases_enqueue_search_insert; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER record_titles_enqueue_search_update AFTER UPDATE ON public.record_titles REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
+CREATE TRIGGER record_version_aliases_enqueue_search_insert AFTER INSERT ON public.record_version_aliases REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_alias_search();
+
+
+--
+-- Name: record_version_aliases record_version_aliases_enqueue_search_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER record_version_aliases_enqueue_search_update AFTER UPDATE ON public.record_version_aliases REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_alias_search();
 
 
 --
@@ -11980,97 +11629,6 @@ CREATE TRIGGER tag_units_enqueue_records AFTER INSERT OR DELETE OR UPDATE ON pub
 
 
 --
--- Name: title_holder_history title_holder_history_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_holder_history_enqueue_search_delete AFTER DELETE ON public.title_holder_history REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_holder_history title_holder_history_enqueue_search_insert; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_holder_history_enqueue_search_insert AFTER INSERT ON public.title_holder_history REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_holder_history title_holder_history_enqueue_search_update; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_holder_history_enqueue_search_update AFTER UPDATE ON public.title_holder_history REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_holders title_holders_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_holders_enqueue_search_delete AFTER DELETE ON public.title_holders REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_holders title_holders_enqueue_search_insert; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_holders_enqueue_search_insert AFTER INSERT ON public.title_holders REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_holders title_holders_enqueue_search_update; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_holders_enqueue_search_update AFTER UPDATE ON public.title_holders REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_ledger title_ledger_immutable; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_ledger_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.title_ledger FOR EACH STATEMENT EXECUTE FUNCTION public.reject_title_ledger_mutation();
-
-
---
--- Name: title_results title_results_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_results_enqueue_search_delete AFTER DELETE ON public.title_results REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_results title_results_enqueue_search_insert; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_results_enqueue_search_insert AFTER INSERT ON public.title_results REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_results title_results_enqueue_search_update; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_results_enqueue_search_update AFTER UPDATE ON public.title_results REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_tied_builds title_tied_builds_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_tied_builds_enqueue_search_delete AFTER DELETE ON public.title_tied_builds REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_tied_builds title_tied_builds_enqueue_search_insert; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_tied_builds_enqueue_search_insert AFTER INSERT ON public.title_tied_builds REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: title_tied_builds title_tied_builds_enqueue_search_update; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER title_tied_builds_enqueue_search_update AFTER UPDATE ON public.title_tied_builds REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
 -- Name: build_credits truncate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -12092,17 +11650,10 @@ CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.creator_ali
 
 
 --
--- Name: published_record_categories truncate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
+-- Name: record_timeline_current truncate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.published_record_categories FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-
---
--- Name: record_titles truncate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.record_titles FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
+CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.record_timeline_current FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
 
 
 --
@@ -12110,20 +11661,6 @@ CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.record_titl
 --
 
 CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.tag_definitions FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-
---
--- Name: title_holders truncate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.title_holders FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-
---
--- Name: title_results truncate_record_choice_cache; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.title_results FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
 
 
 --
@@ -12514,6 +12051,14 @@ ALTER TABLE ONLY public.builds
 
 ALTER TABLE ONLY public.catalogue_preferences
     ADD CONSTRAINT catalogue_preferences_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: catalogue_reports catalogue_reports_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalogue_reports
+    ADD CONSTRAINT catalogue_reports_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 
 --
@@ -12913,7 +12458,7 @@ ALTER TABLE ONLY public.notification_subscriptions
 --
 
 ALTER TABLE ONLY public.notification_subscriptions
-    ADD CONSTRAINT notification_subscriptions_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT notification_subscriptions_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
 
 
 --
@@ -13053,14 +12598,6 @@ ALTER TABLE ONLY public.messages
 
 
 --
--- Name: published_record_categories published_record_categories_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.published_record_categories
-    ADD CONSTRAINT published_record_categories_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.versions(id) ON DELETE RESTRICT;
-
-
---
 -- Name: record_category_memberships record_category_memberships_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -13089,7 +12626,15 @@ ALTER TABLE ONLY public.record_drift
 --
 
 ALTER TABLE ONLY public.record_drift
-    ADD CONSTRAINT record_drift_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_drift_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: record_drift record_drift_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_drift
+    ADD CONSTRAINT record_drift_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.versions(id) ON DELETE CASCADE;
 
 
 --
@@ -13097,7 +12642,7 @@ ALTER TABLE ONLY public.record_drift
 --
 
 ALTER TABLE ONLY public.record_recompute_queue
-    ADD CONSTRAINT record_recompute_queue_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_recompute_queue_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
 
 
 --
@@ -13170,14 +12715,6 @@ ALTER TABLE ONLY public.record_timeline_published_outcomes
 
 ALTER TABLE ONLY public.record_timeline_published_outcomes
     ADD CONSTRAINT record_timeline_published_outcomes_publication_id_fkey FOREIGN KEY (publication_id) REFERENCES public.record_timeline_publications(id) ON DELETE RESTRICT;
-
-
---
--- Name: record_titles record_titles_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.record_titles
-    ADD CONSTRAINT record_titles_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.versions(id) ON DELETE RESTRICT;
 
 
 --
@@ -13617,119 +13154,7 @@ ALTER TABLE ONLY public.title_definitions
 --
 
 ALTER TABLE ONLY public.title_definitions
-    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_holder_history title_holder_history_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holder_history
-    ADD CONSTRAINT title_holder_history_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_holder_history title_holder_history_definition_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holder_history
-    ADD CONSTRAINT title_holder_history_definition_id_fkey FOREIGN KEY (definition_id) REFERENCES public.title_definitions(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_holder_history title_holder_history_predecessor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holder_history
-    ADD CONSTRAINT title_holder_history_predecessor_id_fkey FOREIGN KEY (predecessor_id) REFERENCES public.title_holder_history(id) ON DELETE SET NULL;
-
-
---
--- Name: title_holder_history title_holder_history_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holder_history
-    ADD CONSTRAINT title_holder_history_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
-
-
---
--- Name: title_holders title_holders_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holders
-    ADD CONSTRAINT title_holders_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_holders title_holders_result_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_holders
-    ADD CONSTRAINT title_holders_result_id_fkey FOREIGN KEY (result_id) REFERENCES public.title_results(id) ON DELETE CASCADE;
-
-
---
--- Name: title_ledger title_ledger_definition_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_ledger
-    ADD CONSTRAINT title_ledger_definition_id_fkey FOREIGN KEY (definition_id) REFERENCES public.title_definitions(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_ledger title_ledger_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_ledger
-    ADD CONSTRAINT title_ledger_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.record_computation_runs(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_ledger title_ledger_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_ledger
-    ADD CONSTRAINT title_ledger_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_results title_results_definition_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_results
-    ADD CONSTRAINT title_results_definition_id_fkey FOREIGN KEY (definition_id) REFERENCES public.title_definitions(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_results title_results_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_results
-    ADD CONSTRAINT title_results_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.record_computation_runs(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_results title_results_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_results
-    ADD CONSTRAINT title_results_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
-
-
---
--- Name: title_tied_builds title_tied_builds_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_tied_builds
-    ADD CONSTRAINT title_tied_builds_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
-
-
---
--- Name: title_tied_builds title_tied_builds_result_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_tied_builds
-    ADD CONSTRAINT title_tied_builds_result_id_fkey FOREIGN KEY (result_id) REFERENCES public.title_results(id) ON DELETE CASCADE;
+    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE RESTRICT;
 
 
 --

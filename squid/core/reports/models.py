@@ -1,0 +1,59 @@
+"""Stored reports against published builds."""
+
+from dataclasses import dataclass
+
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, func, text
+from sqlalchemy.orm import Mapped, mapped_column
+from whenever import Instant
+
+from squid.core.builds.domain import BuildCategory
+from squid.core.persistence.base import Base
+from squid.core.persistence.types import InstantUTC, StrEnumText
+from squid.core.reports.domain import ReportKind, ReportStatus
+
+
+class CatalogueReport(Base, kw_only=True):
+    """A member's report that a published build is wrong, retained after review."""
+
+    __tablename__ = "catalogue_reports"
+    __table_args__ = (
+        CheckConstraint("kind IN ('incorrect_data', 'invalid', 'wrong_category')", name="catalogue_reports_kind_check"),
+        CheckConstraint("status IN ('open', 'actioned', 'dismissed')", name="catalogue_reports_status_check"),
+        CheckConstraint("(kind = 'wrong_category') = (category IS NOT NULL)", name="catalogue_reports_category_check"),
+        CheckConstraint("(status = 'open') = (resolved_at IS NULL)", name="catalogue_reports_resolved_check"),
+        # A reporter refines their open report instead of filing it twice.
+        Index(
+            "catalogue_reports_open_reporter_key",
+            "build_id",
+            "kind",
+            "reporter_id",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
+        Index("catalogue_reports_open_idx", "build_id", "kind", "id", postgresql_where=text("status = 'open'")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, init=False)
+    build_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("builds.id", ondelete="CASCADE"))
+    kind: Mapped[ReportKind] = mapped_column(StrEnumText(ReportKind))
+    category: Mapped[BuildCategory | None] = mapped_column(StrEnumText(BuildCategory), default=None)
+    """The category the reporter thinks the build belongs in."""
+    note: Mapped[str | None] = mapped_column(String(2000), default=None)
+    reporter_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"))
+    created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
+    status: Mapped[ReportStatus] = mapped_column(
+        StrEnumText(ReportStatus), default=ReportStatus.OPEN, server_default=ReportStatus.OPEN.value
+    )
+    reviewer_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
+    )
+    resolved_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+
+
+@dataclass(frozen=True, slots=True)
+class ReportGroup:
+    """Every open report of one kind against one build, oldest first. Moderators decide them together."""
+
+    build_id: int
+    kind: ReportKind
+    reports: tuple[CatalogueReport, ...]

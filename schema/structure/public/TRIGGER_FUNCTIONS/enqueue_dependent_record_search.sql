@@ -18,15 +18,19 @@ BEGIN
         RETURN NULL;
     END IF;
     -- CASE keeps the casts away from keys of other kinds.
+    PERFORM public.enqueue_title_search(
+        ARRAY(
+            SELECT DISTINCT c.title_id
+            FROM unnest(kinds, keys) AS changed(kind, key)
+            JOIN public.record_timeline_outcome_builds b
+                ON b.build_id = CASE WHEN changed.kind = 'build' AND changed.key ~ '^[0-9]+$' THEN changed.key::bigint END
+                AND NOT b.tied
+            JOIN public.record_timeline_current c ON c.outcome_id = b.outcome_id
+        )
+    );
     PERFORM public.upsert_search_projection_requests(
         'record',
         ARRAY(
-            SELECT 'record:' || r.title_id::text
-            FROM unnest(kinds, keys) AS changed(kind, key)
-            JOIN public.title_holders h
-                ON h.build_id = CASE WHEN changed.kind = 'build' AND changed.key ~ '^[0-9]+$' THEN changed.key::bigint END
-            JOIN public.title_results r ON r.id = h.result_id
-            UNION
             SELECT d.source_key
             FROM unnest(kinds, keys) AS changed(kind, key)
             JOIN public.search_values v

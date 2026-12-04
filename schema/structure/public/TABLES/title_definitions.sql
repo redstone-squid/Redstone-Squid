@@ -26,5 +26,5 @@ ALTER TABLE ONLY public.title_definitions
     ADD CONSTRAINT title_definitions_rules_revision_id_fkey FOREIGN KEY (rules_revision_id) REFERENCES public.rules_revisions(id) ON DELETE RESTRICT;
 
 ALTER TABLE ONLY public.title_definitions
-    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE RESTRICT;
+    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE RESTRICT;
 

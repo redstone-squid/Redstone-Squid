@@ -2759,16 +2759,6 @@ export type PatternMatch = {
 };
 
 /**
- * PendingReport
- */
-export type PendingReport = {
-    id: number;
-    target: string;
-    target_id: number;
-    reason: string;
-};
-
-/**
  * PermissionDomainDetail
  */
 export type PermissionDomainDetail = {
@@ -3793,13 +3783,39 @@ export type RendererCapabilities = {
 };
 
 /**
+ * Report
+ */
+export type Report = {
+    id: number;
+    kind: ReportKind;
+    category: BuildCategory | null;
+    note: string | null;
+    created_at: string;
+};
+
+/**
+ * ReportGroupView
+ */
+export type ReportGroupView = {
+    build_id: number;
+    kind: ReportKind;
+    reports: Array<Report>;
+};
+
+/**
  * ReportInput
  */
 export type ReportInput = {
-    target: 'build' | 'record';
-    target_id: number;
-    reason: string;
+    build_id: number;
+    kind: ReportKind;
+    note?: string | null;
+    category?: BuildCategory | null;
 };
+
+/**
+ * ReportKind
+ */
+export type ReportKind = 'incorrect_data' | 'invalid' | 'wrong_category';
 
 /**
  * RequiredValue
@@ -3821,6 +3837,13 @@ export type RequiredValue = {
  */
 export type RequiredValueParams = {
     expected: JsonValue2;
+};
+
+/**
+ * Resolution
+ */
+export type Resolution = {
+    outcome: 'actioned' | 'dismissed';
 };
 
 /**
@@ -12131,7 +12154,7 @@ export type CatalogueReportListData = {
     body?: never;
     path?: never;
     query?: {
-        after?: number;
+        offset?: number;
         limit?: number;
     };
     url: '/v1/review-queues/reports';
@@ -12154,7 +12177,7 @@ export type CatalogueReportListResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<PendingReport>;
+    200: Array<ReportGroupView>;
 };
 
 export type CatalogueReportListResponse = CatalogueReportListResponses[keyof CatalogueReportListResponses];
@@ -12194,8 +12217,39 @@ export type CatalogueReportSubmitResponses = {
 
 export type CatalogueReportSubmitResponse = CatalogueReportSubmitResponses[keyof CatalogueReportSubmitResponses];
 
-export type CatalogueReportResolveData = {
+export type CatalogueReportListBuildData = {
     body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/reports/builds/{build_id}';
+};
+
+export type CatalogueReportListBuildErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReportListBuildError = CatalogueReportListBuildErrors[keyof CatalogueReportListBuildErrors];
+
+export type CatalogueReportListBuildResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<Report>;
+};
+
+export type CatalogueReportListBuildResponse = CatalogueReportListBuildResponses[keyof CatalogueReportListBuildResponses];
+
+export type CatalogueReportResolveData = {
+    body: Resolution;
     headers?: {
         /**
          * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
@@ -12203,10 +12257,11 @@ export type CatalogueReportResolveData = {
         'Idempotency-Key'?: string | null;
     };
     path: {
-        report_id: number;
+        build_id: number;
+        kind: ReportKind;
     };
     query?: never;
-    url: '/v1/review-queues/reports/{report_id}/resolve';
+    url: '/v1/review-queues/reports/builds/{build_id}/{kind}/resolve';
 };
 
 export type CatalogueReportResolveErrors = {

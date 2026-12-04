@@ -70,7 +70,7 @@ from squid.core.records.application import (
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.application.preview import RecordPreviews
-from squid.core.review_queues import CatalogueReports
+from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
 from squid.core.settings.application import SettingsService

@@ -23091,12 +23091,12 @@
         "tags": [
           "catalogue"
         ],
-        "summary": "PendingReports",
-        "description": "Read unresolved reports oldest first. Pass the last ID as after to continue.",
+        "summary": "OpenReports",
+        "description": "Page open reports grouped by build and kind, oldest first.",
         "operationId": "catalogue_report_list",
         "parameters": [
           {
-            "name": "after",
+            "name": "offset",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -23135,7 +23135,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/PendingReport"
+                    "$ref": "#/components/schemas/ReportGroupView"
                   },
                   "type": "array"
                 }
@@ -23195,7 +23195,7 @@
           "catalogue"
         ],
         "summary": "SubmitReport",
-        "description": "Report a public build or record and return its report ID.",
+        "description": "Report a published build and return the report ID.\n\nReporting the same build for the same reason again updates your open report.",
         "operationId": "catalogue_report_submit",
         "requestBody": {
           "content": {
@@ -23290,20 +23290,113 @@
         ]
       }
     },
-    "/v1/review-queues/reports/{report_id}/resolve": {
+    "/v1/review-queues/reports/builds/{build_id}": {
+      "get": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "BuildReports",
+        "description": "Read the open reports on a build you maintain or moderate.",
+        "operationId": "catalogue_report_list_build",
+        "parameters": [
+          {
+            "name": "build_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Report"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/review-queues/reports/builds/{build_id}/{kind}/resolve": {
       "post": {
         "tags": [
           "catalogue"
         ],
-        "summary": "ResolveReport",
-        "description": "Close a pending report after review.",
+        "summary": "ResolveReports",
+        "description": "Close every open report of this kind on the build.\n\nMaintainers may settle incorrect-data reports on their own builds.",
         "operationId": "catalogue_report_resolve",
         "parameters": [
           {
-            "name": "report_id",
+            "name": "build_id",
             "in": "path",
             "schema": {
               "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/ReportKind"
             },
             "required": true,
             "deprecated": false
@@ -23324,6 +23417,16 @@
             "description": "Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Resolution"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "Request fulfilled, nothing follows",
@@ -23377,10 +23480,7 @@
         "x-squid-private-response": true,
         "x-squid-cli": {
           "classification": "transport-only"
-        },
-        "x-required-api-scopes": [
-          "catalogue.report.resolve"
-        ]
+        }
       }
     },
     "/v1/builds/{build_id}/schematics": {
@@ -47524,30 +47624,6 @@
         ],
         "title": "PatternMatch"
       },
-      "PendingReport": {
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "target": {
-            "type": "string"
-          },
-          "target_id": {
-            "type": "integer"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "reason",
-          "target",
-          "target_id"
-        ],
-        "title": "PendingReport"
-      },
       "PermissionDomainDetail": {
         "properties": {
           "domain": {
@@ -51463,32 +51539,118 @@
         ],
         "title": "RendererCapabilities"
       },
-      "ReportInput": {
+      "Report": {
         "properties": {
-          "target": {
-            "type": "string",
-            "enum": [
-              "build",
-              "record"
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildCategory"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
-          "target_id": {
-            "type": "integer",
-            "exclusiveMinimum": 0.0
+          "note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
-          "reason": {
+          "created_at": {
             "type": "string",
-            "maxLength": 2000,
-            "minLength": 1
+            "format": "date-time"
           }
         },
         "type": "object",
         "required": [
-          "reason",
-          "target",
-          "target_id"
+          "category",
+          "created_at",
+          "id",
+          "kind",
+          "note"
+        ],
+        "title": "Report"
+      },
+      "ReportGroupView": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/Report"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "kind",
+          "reports"
+        ],
+        "title": "ReportGroupView"
+      },
+      "ReportInput": {
+        "properties": {
+          "build_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 2000
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "kind"
         ],
         "title": "ReportInput"
+      },
+      "ReportKind": {
+        "type": "string",
+        "enum": [
+          "incorrect_data",
+          "invalid",
+          "wrong_category"
+        ],
+        "title": "ReportKind"
       },
       "RequiredValue": {
         "additionalProperties": false,
@@ -51527,6 +51689,22 @@
         ],
         "title": "RequiredValueParams",
         "type": "object"
+      },
+      "Resolution": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "actioned",
+              "dismissed"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "title": "Resolution"
       },
       "ReviewItem": {
         "properties": {

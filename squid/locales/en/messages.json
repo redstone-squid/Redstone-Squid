@@ -17988,7 +17988,7 @@
     ]
   },
   "permissions-report-list": {
-    "fingerprint": "7115600a20aa58157d0d834041cd37283620c5c1619928098e274471423853e8",
+    "fingerprint": "928b10b9914812dd44af3b9655ae10b9dede25f444f86020ec950d1c5be6fff2",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -17997,7 +17997,7 @@
     ]
   },
   "permissions-report-resolve": {
-    "fingerprint": "20b65d68734f8528fe25f67ad759bd204c8add4b730b698c65763366ccef933d",
+    "fingerprint": "40b27448b6fbfb0c6db39e73540bc4804f127f31eeb4cf826b7e8dcd49e46bba",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -18006,7 +18006,7 @@
     ]
   },
   "permissions-report-submit": {
-    "fingerprint": "c0c6ba32eddd1db731ccf67aef12c8be4a2b997d20c8aaf9b135ca86542d4aa1",
+    "fingerprint": "04cad37e7a18e7c7ba8edd9436a28bfc837048b6cb368df502b4ab029ef06dea",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -19661,6 +19661,33 @@
     ],
     "locations": [
       "squid/bot/give_redstoner_cog.py:263"
+    ]
+  },
+  "reports-category-required": {
+    "fingerprint": "69ec514267ee1d535f2f4c865b432f5a171751a2ec9e1edf42f64e4a1fbc416c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/reports/application.py:73"
+    ]
+  },
+  "reports-note-length": {
+    "fingerprint": "0b09f98883200d5053a927267a9b9069c98a502ecf62e6893699b6dbdf80c23a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/reports/application.py:68"
+    ]
+  },
+  "reports-note-required": {
+    "fingerprint": "348623a3d1d98efd8110eee53965d5e711563b5332abb9ca8434d407592f5e4a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/reports/application.py:70"
     ]
   },
   "schematic-block-count-disclaimer": {

@@ -1,25 +1,21 @@
-"""Permission-gated review queues and catalogue accuracy reports."""
+"""Permission-gated review queues."""
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Literal, Protocol, override
+from typing import Protocol, override
 
 from squid.core.actors import ActingContext
-from squid.core.builds.application import BuildQueryService
-from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_LIST,
-    REPORT_RESOLVE,
     REPORT_SUBMIT,
     TAG_PROPOSAL_LIST,
 )
 from squid.core.permissions.domain.models import PermissionNode
-from squid.core.persistence.catalogue_reports import CatalogueReport, CatalogueReportRepository
-from squid.core.records.application import PublicRecordQueryService
+from squid.core.reports.application import CatalogueReports
 from squid.core.submissions.application.recalculation import RecalculationProposalService
 from squid.core.submissions.application.recalculation_values import (
     RecalculationProposalFilters,
@@ -28,7 +24,6 @@ from squid.core.submissions.application.recalculation_values import (
 )
 from squid.core.tags.application import TagService
 from squid.core.tags.domain import TagModerationStatus
-from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, ReviewFilters, ReviewSort, VoteStatus
 
@@ -53,64 +48,6 @@ class ReviewQueue(ABC):
     async def _pending(
         self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
     ) -> list[ReviewItem]: ...
-
-
-class CatalogueReportUnitOfWork(UnitOfWork, Protocol):
-    @property
-    def catalogue_reports(self) -> CatalogueReportRepository: ...
-
-
-class CatalogueReports:
-    def __init__(
-        self,
-        uow_factory: UnitOfWorkFactory[CatalogueReportUnitOfWork],
-        permissions: PermissionService,
-        builds: BuildQueryService,
-        records: PublicRecordQueryService,
-    ) -> None:
-        self._uow_factory = uow_factory
-        self.permissions = permissions
-        self.builds = builds
-        self.records = records
-
-    async def submit(
-        self, target: Literal["record", "build"], target_id: int, reason: str, *, context: ActingContext
-    ) -> int:
-        actor = context.effective
-        if actor.linked_account_id is None:
-            raise AuthorizationError
-        await self.permissions.require(actor, REPORT_SUBMIT)
-        reason = reason.strip()
-        if not 0 < len(reason) <= 2000:
-            raise ValidationError
-        if target == "build":
-            await self.builds.get_public(target_id, context=context)
-        elif await self.records.get(target_id, context=context) is None:
-            raise NotFoundError
-        async with self._uow_factory() as uow:
-            report = CatalogueReport(
-                target=target, target_id=target_id, reason=reason, reporter_id=actor.linked_account_id
-            )
-            report_id = await uow.catalogue_reports.add(report)
-            await uow.commit()
-            return report_id
-
-    async def pending(
-        self, after: int, limit: int, *, offset: int = 0, context: ActingContext
-    ) -> list[CatalogueReport]:
-        await self.permissions.require(context.effective, REPORT_LIST)
-        async with self._uow_factory() as uow:
-            return await uow.catalogue_reports.pending(after, offset, limit)
-
-    async def resolve(self, report_id: int, *, context: ActingContext) -> None:
-        actor = context.effective
-        if actor.linked_account_id is None:
-            raise AuthorizationError
-        await self.permissions.require(actor, REPORT_RESOLVE)
-        async with self._uow_factory() as uow:
-            if not await uow.catalogue_reports.resolve(report_id, actor.linked_account_id):
-                raise NotFoundError
-            await uow.commit()
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,8 +135,11 @@ class CatalogueReportQueue(ReviewQueue):
     async def _pending(
         self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
     ) -> list[ReviewItem]:
-        reports = await sources.catalogue_reports.pending(0, limit, offset=offset, context=context)
-        return [ReviewItem(str(report.id), report.target, str(report.target_id), report.reason) for report in reports]
+        groups = await sources.catalogue_reports.open_groups(offset, limit, context=context)
+        return [
+            ReviewItem(f"{group.build_id}:{group.kind}", "build", str(group.build_id), group.kind.value)
+            for group in groups
+        ]
 
 
 REVIEW_QUEUES = (

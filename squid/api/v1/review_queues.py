@@ -1,18 +1,21 @@
-"""Discover accessible review queues and report catalogue inaccuracies."""
+"""Discover accessible review queues and report published builds."""
 
 from typing import Annotated, Literal
 
 from litestar import Router, get, post
 from litestar.params import FromPath, JSONBody, QueryParameter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+from whenever import Instant
 
 from squid.api.contract import DEVICE, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import CurrentCaller, Services
 from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
+from squid.core.builds.domain import BuildCategory
 from squid.core.errors import NotFoundError
-from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
+from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_SUBMIT
+from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.review_queues import REVIEW_QUEUES, ReviewItem
 
 
@@ -23,16 +26,33 @@ class QueueLinks(BaseModel):
 
 
 class ReportInput(BaseModel):
-    target: Literal["build", "record"]
-    target_id: int = Field(gt=0)
-    reason: str = Field(min_length=1, max_length=2000)
+    build_id: int = Field(gt=0)
+    kind: ReportKind
+    note: str | None = Field(default=None, max_length=2000)
+    category: BuildCategory | None = None
+    """Required for wrong_category: where the build belongs instead."""
 
 
-class PendingReport(BaseModel):
+class Report(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
-    target: str
-    target_id: int
-    reason: str
+    kind: ReportKind
+    category: BuildCategory | None
+    note: str | None
+    created_at: Instant
+
+
+class ReportGroupView(BaseModel):
+    """Every open report of one kind on one build. Resolving closes them together."""
+
+    build_id: int
+    kind: ReportKind
+    reports: list[Report]
+
+
+class Resolution(BaseModel):
+    outcome: Literal[ReportStatus.ACTIONED, ReportStatus.DISMISSED]
 
 
 @get("/", operation_id="review_queue_list", security=[WEB, DEVICE], opt=contract(cli=transport_only()))
@@ -57,9 +77,14 @@ async def list_queues(caller: CurrentCaller, services: Services) -> list[QueueLi
     before_request=reserve_idempotent_before_request,
 )
 async def submit_report(caller: CurrentCaller, services: Services, data: JSONBody[ReportInput]) -> int:
-    """Report a public build or record and return its report ID."""
+    """Report a published build and return the report ID.
+
+    Reporting the same build for the same reason again updates your open report.
+    """
     caller.require_account_id()
-    return await services.catalogue_reports.submit(data.target, data.target_id, data.reason, context=caller.context())
+    return await services.catalogue_reports.submit(
+        data.build_id, data.kind, note=data.note, category=data.category, context=caller.context()
+    )
 
 
 @get(
@@ -69,31 +94,57 @@ async def submit_report(caller: CurrentCaller, services: Services, data: JSONBod
     guards=[requires(REPORT_LIST)],
     opt=contract(cli=transport_only(), scopes=(REPORT_LIST.name,)),
 )
-async def pending_reports(
+async def open_reports(
     caller: CurrentCaller,
     services: Services,
-    after: Annotated[int, QueryParameter(ge=0)] = 0,
+    offset: Annotated[int, QueryParameter(ge=0)] = 0,
     limit: Annotated[int, QueryParameter(ge=1, le=100)] = 20,
-) -> list[PendingReport]:
-    """Read unresolved reports oldest first. Pass the last ID as after to continue."""
+) -> list[ReportGroupView]:
+    """Page open reports grouped by build and kind, oldest first."""
     caller.require_account_id()
-    rows = await services.catalogue_reports.pending(after, limit, context=caller.context())
-    return [PendingReport.model_validate(row, from_attributes=True) for row in rows]
+    groups = await services.catalogue_reports.open_groups(offset, limit, context=caller.context())
+    return [
+        ReportGroupView(build_id=g.build_id, kind=g.kind, reports=[Report.model_validate(r) for r in g.reports])
+        for g in groups
+    ]
+
+
+@get(
+    "/reports/builds/{build_id:int}",
+    operation_id="catalogue_report_list_build",
+    security=[WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def build_reports(caller: CurrentCaller, services: Services, build_id: FromPath[int]) -> list[Report]:
+    """Read the open reports on a build you maintain or moderate."""
+    caller.require_account_id()
+    return [
+        Report.model_validate(r)
+        for r in await services.catalogue_reports.open_for_build(build_id, context=caller.context())
+    ]
 
 
 @post(
-    "/reports/{report_id:int}/resolve",
+    "/reports/builds/{build_id:int}/{kind:str}/resolve",
     operation_id="catalogue_report_resolve",
     security=[WEB_WRITE, DEVICE],
-    guards=[requires(REPORT_RESOLVE)],
-    opt=contract(cli=transport_only(), scopes=(REPORT_RESOLVE.name,)),
+    opt=contract(cli=transport_only()),
     before_request=reserve_idempotent_before_request,
     status_code=204,
 )
-async def resolve_report(caller: CurrentCaller, services: Services, report_id: FromPath[int]) -> None:
-    """Close a pending report after review."""
+async def resolve_reports(
+    caller: CurrentCaller,
+    services: Services,
+    build_id: FromPath[int],
+    kind: FromPath[ReportKind],
+    data: JSONBody[Resolution],
+) -> None:
+    """Close every open report of this kind on the build.
+
+    Maintainers may settle incorrect-data reports on their own builds.
+    """
     caller.require_account_id()
-    await services.catalogue_reports.resolve(report_id, context=caller.context())
+    await services.catalogue_reports.resolve(build_id, kind, data.outcome, context=caller.context())
 
 
 @get(
@@ -122,5 +173,5 @@ router = Router(
     path="/review-queues",
     tags=["catalogue"],
     opt={PRIVATE_RESPONSE: True},
-    route_handlers=[list_items, list_queues, submit_report, pending_reports, resolve_report],
+    route_handlers=[list_items, list_queues, submit_report, open_reports, build_reports, resolve_reports],
 )

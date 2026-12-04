@@ -5486,13 +5486,13 @@ permissions-reject-tag-proposal = Reject a tag proposal.
 permissions-relay-account-verification = Relay account verification on another user's behalf.
 
 # squid/core/permissions/domain/catalogue.py:242
-permissions-report-list = Read catalogue accuracy reports.
+permissions-report-list = Read reports against builds.
 
 # squid/core/permissions/domain/catalogue.py:248
-permissions-report-resolve = Resolve catalogue accuracy reports.
+permissions-report-resolve = Resolve reports against builds.
 
 # squid/core/permissions/domain/catalogue.py:236
-permissions-report-submit = Report an inaccurate build or record.
+permissions-report-submit = Report a published build.
 
 # squid/core/permissions/errors.py:43
 permissions-require-all = This action requires all of these permissions:
@@ -5973,6 +5973,15 @@ redstoner-role-restored = { $member } — just kidding, here is your role back.
 
 # squid/bot/give_redstoner_cog.py:263
 redstoner-role-self-removed = { $owner }, { $member } has removed their own redstoner role.
+
+# squid/core/reports/application.py:73
+reports-category-required = Choose the category this build belongs in instead.
+
+# squid/core/reports/application.py:68
+reports-note-length = Keep the note under 2000 characters.
+
+# squid/core/reports/application.py:70
+reports-note-required = Say what is wrong so it can be fixed.
 
 # squid/bot/catalogue/schematics/presentation.py:77
 schematic-block-count-disclaimer = -# Read by { $analyzer }. Block count is not the Door Rules cumulative volume.

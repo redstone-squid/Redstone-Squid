@@ -88,7 +88,7 @@ from squid.core.records.application.models import (
 )
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.domain import BuildKind
-from squid.core.review_queues import CatalogueReports
+from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicService
 from squid.core.schematics.application.attachments import AttachmentListSort, PublicSchematicDownload, StoredSchematic
 from squid.core.schematics.application.commands import RenderRequest

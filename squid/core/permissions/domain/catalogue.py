@@ -233,19 +233,19 @@ RECORD_ENTRY_REBUILD = _b.node(
 REPORT_SUBMIT = _b.node(
     "catalogue.report.submit",
     NodeScope.GLOBAL,
-    tr(t"permissions-report-submit = Report an inaccurate build or record."),
+    tr(t"permissions-report-submit = Report a published build."),
     default=Default.ALLOW,
 )
 REPORT_LIST = _b.node(
     "catalogue.report.list",
     NodeScope.GLOBAL,
-    tr(t"permissions-report-list = Read catalogue accuracy reports."),
+    tr(t"permissions-report-list = Read reports against builds."),
     tags=(Tag.READONLY, Tag.MODERATION),
 )
 REPORT_RESOLVE = _b.node(
     "catalogue.report.resolve",
     NodeScope.GLOBAL,
-    tr(t"permissions-report-resolve = Resolve catalogue accuracy reports."),
+    tr(t"permissions-report-resolve = Resolve reports against builds."),
     tags=(Tag.MODERATION,),
 )
 
