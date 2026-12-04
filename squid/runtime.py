@@ -174,6 +174,7 @@ class BotServices:
     """Capabilities exposed to Discord gateway features."""
 
     builds: BuildService
+    catalogue_reports: CatalogueReports
     error_reports: ErrorReportService
     build_inference: BuildInferenceService
     submission_forms: SubmissionFormService

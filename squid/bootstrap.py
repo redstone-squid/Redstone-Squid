@@ -284,6 +284,10 @@ class _ServiceGraph:
         return BuildQueryService(self.embedding_service, self.permissions, uow_factory=self.uow_factory)
 
     @cached_property
+    def catalogue_reports(self) -> CatalogueReports:
+        return CatalogueReports(self.uow_factory, self.permissions, self.build_queries)
+
+    @cached_property
     def text_generator(self) -> OpenAITextGenerator:
         generator = OpenAITextGenerator.from_config(self.config.openai)
         self.resources.push_async_callback(generator.aclose)
@@ -685,7 +689,7 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
         raise RuntimeError(msg)
     views = ViewerQueries(graph.uow_factory, graph.permissions)
     return ApiServices(
-        catalogue_reports=CatalogueReports(graph.uow_factory, graph.permissions, graph.build_queries),
+        catalogue_reports=graph.catalogue_reports,
         catalogue_exports=CatalogueExports(
             partial(export_snapshot, db.async_session), graph.embedding_service, graph.permissions
         ),
@@ -748,6 +752,7 @@ def create_bot_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
     return BotServices(
         impersonation=ImpersonationService(graph.uow_factory, graph.permissions),
         builds=graph.builds,
+        catalogue_reports=graph.catalogue_reports,
         error_reports=graph.error_reports,
         build_inference=graph.build_inference,
         submission_forms=graph.submissions.forms,

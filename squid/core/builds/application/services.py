@@ -18,7 +18,7 @@ from squid.core.builds.application.queries import visible_builds
 from squid.core.builds.application.restrictions import RestrictionReader
 from squid.core.builds.application.tags import BuildTagResolver, apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import BuildInput, BuildStatus, RestrictionTypeLiteral, sort_restrictions
-from squid.core.builds.domain.compatibility import PendingVersionResults
+from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.history import BuildEditContext, HistoryOperation
@@ -185,7 +185,8 @@ class BuildService:
 
         Results from the build's maintainers and from moderators count at once. Other members may
         report on approved builds; their result waits until one of those confirms it, and reporting
-        again replaces their waiting result.
+        again replaces their waiting result. A release without an edition, such as "1.21.4", is
+        read in the build's edition, or Java when the build names none or both.
         """
         actor = context.effective
         account_id = actor.require_account_id()
@@ -200,7 +201,11 @@ class BuildService:
             if not confirmed and build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(build_id)
             await uow.builds.report_compatibility(
-                build_id, version, compatible=compatible, account_id=account_id, confirmed=confirmed
+                build_id,
+                _release_name(build, version),
+                compatible=compatible,
+                account_id=account_id,
+                confirmed=confirmed,
             )
             await uow.commit()
             return confirmed
@@ -246,7 +251,7 @@ class BuildService:
             if not await self._settles_results(build, actor, uow):
                 raise AuthorizationError
             reporters = await uow.builds.settle_version_results(
-                build_id, version, compatible=compatible, reviewer_id=reviewer_id
+                build_id, _release_name(build, version), compatible=compatible, reviewer_id=reviewer_id
             )
             if not reporters:
                 raise NotFoundError
@@ -573,3 +578,12 @@ class BuildService:
         # last application-owned step, so the repository persists build.tags
         # verbatim and unresolvable names are recorded before anything is saved.
         await apply_build_tags(build, self._tags, context=ActingContext.current())
+
+
+def _release_name(build: Build, version: str) -> str:
+    version = version.strip()
+    if version.split(" ", 1)[0].casefold() in {"java", "bedrock"}:
+        return version
+    editions = BuildEditions.from_compatibility(build.version_spec, build.versions)
+    edition = next(iter(editions)) if len(editions) == 1 else "Java"
+    return f"{edition} {version}"

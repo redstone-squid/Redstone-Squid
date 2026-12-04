@@ -51,17 +51,29 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         assert build.id is not None
         # Imported here because the catalogue imports squid.bot.app, which imports this module.
         from squid.bot.catalogue.browse import BuildCreatorsScreen
+        from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 
-        creators = sl.actions(
-            sl.routed_action(
+        actions = sl.actions(
+            bool(build.credits)
+            and sl.routed_action(
                 tr(t"build-post-creators = Creators"),
                 BuildCreatorsScreen.open.custom_id(build_id=build.id),
                 key="creators",
             ),
+            sl.routed_action(
+                tr(t"build-post-versions = Versions"),
+                BuildVersionsScreen.open.custom_id(build_id=build.id),
+                key="versions",
+            ),
+            sl.routed_action(
+                tr(t"build-post-report = Report"),
+                BuildReportScreen.open.custom_id(build_id=build.id),
+                key="report",
+            ),
             key="build-post-actions",
             overflow="menu",
         )
-        payload = render_payload([card, creators] if build.credits else [card])
+        payload = render_payload([card, actions])
         configured = await self.bot.services.settings.get_many(
             (guild.id for guild in self.bot.guilds), "Builds", context=ActingContext.current()
         )

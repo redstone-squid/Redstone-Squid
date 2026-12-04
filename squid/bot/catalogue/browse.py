@@ -11,6 +11,7 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.accounts.identity import with_account
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.record_browser import CATALOGUE_PAGE_SIZE, record_browser
 from squid.bot.catalogue.records import RecordsScreen
@@ -860,20 +861,39 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     def _build_actions(self, build: Build) -> tuple[sl.semantic.RoutedAction, ...]:
-        """Edit, for anyone who may edit some of the build; the editor decides how much."""
+        """Edit, for anyone who may edit some of the build; the editor decides how much.
+
+        Published builds also offer Versions and Report to everyone.
+        """
         assert build.id is not None
+        actions: list[sl.semantic.RoutedAction] = []
         if (
             build.edit_access(self._actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
-            is EditAccess.NONE
+            is not EditAccess.NONE
         ):
-            return ()
-        return (
-            sl.routed_action(
-                tr(t"bot-submission-build-browse-edit = Edit"),
-                build_controls.edit_build.custom_id(build_id=build.id),
-                key="edit",
-            ),
-        )
+            actions.append(
+                sl.routed_action(
+                    tr(t"bot-submission-build-browse-edit = Edit"),
+                    build_controls.edit_build.custom_id(build_id=build.id),
+                    key="edit",
+                )
+            )
+        if build.submission_status is BuildStatus.APPROVED:
+            actions.append(
+                sl.routed_action(
+                    tr(t"build-post-versions = Versions"),
+                    BuildVersionsScreen.open.custom_id(build_id=build.id),
+                    key="versions",
+                )
+            )
+            actions.append(
+                sl.routed_action(
+                    tr(t"build-post-report = Report"),
+                    BuildReportScreen.open.custom_id(build_id=build.id),
+                    key="report",
+                )
+            )
+        return tuple(actions)
 
     async def _select(self, build_id: int) -> bool:
         build = await self._queries.get(build_id, context=ActingContext.current())
