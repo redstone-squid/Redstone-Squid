@@ -60,8 +60,14 @@
             <Layout pattern="stack" gap="2xs">
               <Heading level={3} size="md">
                 {#if row.record_id !== null}
-                  <Link href={recordHref({ ...row, record_id: row.record_id })} variant="standalone"
-                    >{row.catalogue_name.inline}</Link
+                  <Link
+                    href={recordHref({
+                      record_id: row.record_id,
+                      catalogue_name: row.catalogue_name,
+                      edition: row.edition,
+                      release: row.version_id === null ? null : { version_id: row.version_id },
+                    })}
+                    variant="standalone">{row.catalogue_name.inline}</Link
                   >
                 {:else}{row.catalogue_name.inline}{/if}
               </Heading>

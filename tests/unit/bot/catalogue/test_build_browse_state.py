@@ -26,6 +26,7 @@ from squid.core.builds.application import BuildListSort, BuildQueryService, Buil
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole
 from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.baseline import BaselineRestriction, display_baseline
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.messages.domain import MessageRef
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.permissions.domain.catalogue import (
@@ -36,10 +37,12 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.records.application import PublicRecordQueryService, RecordService
 from squid.core.records.application.models import (
-    PublishedRecordResult,
+    PublicRecordSummary,
     RecordGap,
     RecordListFilters,
     RecordNameDiagnostic,
+    RecordRelease,
+    RecordStatus,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.schematics.application import SchematicService
@@ -62,6 +65,29 @@ from tests.support.grants import grants
 from tests.unit.suggestions.test_services import RecordingProvider
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
+
+
+def _summary(
+    record_id: int,
+    name: CatalogueName,
+    *,
+    criterion: RecordCriterion = RecordCriterion.SMALLEST,
+    holders: tuple[int, ...] = (7,),
+    release: RecordRelease | None = None,
+) -> PublicRecordSummary:
+    return PublicRecordSummary(
+        record_id=record_id,
+        catalogue_name=name,
+        criterion=criterion,
+        build_kind=BuildKind.DOOR,
+        category_key="door:door|2x3|t[]|Door:r[]:p[]",
+        edition="Java",
+        release=release,
+        status=RecordStatus.RESOLVED,
+        holder_build_ids=holders,
+        holders=(),
+        changed_at=datetime.now(UTC),
+    )
 
 
 def _screen(
@@ -267,17 +293,7 @@ async def test_sort_keeps_the_focused_build_on_its_new_page(entry: str, monkeypa
 
 async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: pytest.MonkeyPatch) -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
-    record = PublishedRecordResult(
-        result_id=10,
-        definition_id=1,
-        record_id=1,
-        catalogue_name=catalogue_name("Smallest 2x2 door"),
-        criterion=RecordCriterion.SMALLEST,
-        build_kind=BuildKind.DOOR,
-        category_key="door:door|2x3|t[]|Door:r[]:p[]",
-        holder_build_ids=(7, 9),
-        computed_at=datetime.now(UTC),
-    )
+    record = _summary(1, catalogue_name("Smallest 2x2 door"), holders=(7, 9))
     records.list_page.return_value = Page(items=(record,), total=1, next=None, prev=None)
     screen = _screen(initial_id=None, records=records, initial_records=True)
     service = cast(AsyncMock, screen._search_service)
@@ -292,7 +308,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
     )
     service.search.return_value = SearchPage((hit,), total=1, next=None, prev=None)
     async with stage(screen, owner=object()) as ui:
-        await ui.select("records.open", ["10"])
+        await ui.select("records.open", ["1"])
         await ui.press("holder-7")
         await pick_sort(ui, "-width", monkeypatch)
 
@@ -453,19 +469,7 @@ async def test_list_selection_and_return_keep_the_list_available() -> None:
 async def test_records_open_holders_and_preserve_the_selected_record() -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
     records.list_page.return_value = Page(
-        items=(
-            PublishedRecordResult(
-                result_id=10,
-                definition_id=1,
-                record_id=1,
-                catalogue_name=catalogue_name("Smallest 2x2 door"),
-                criterion=RecordCriterion.SMALLEST,
-                build_kind=BuildKind.DOOR,
-                category_key="door:door|2x3|t[]|Door:r[]:p[]",
-                holder_build_ids=(7, 9),
-                computed_at=datetime.now(UTC),
-            ),
-        ),
+        items=(_summary(1, catalogue_name("Smallest 2x2 door"), holders=(7, 9)),),
         total=1,
         next=None,
         prev=None,
@@ -474,7 +478,7 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
         ui.assert_within_limits()
         assert "## Records" in ui.texts()
         await ui.press("all-criteria")
-        await ui.select("records.open", ["10"])
+        await ui.select("records.open", ["1"])
         await ui.press("holder-7")
         assert "Build #7" in ui.texts()
         await ui.press("linked-build.back")
@@ -520,20 +524,7 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
     records = AsyncMock(spec=PublicRecordQueryService)
     inspection = AsyncMock(spec=RecordService)
     records.list_page.return_value = Page(
-        items=tuple(
-            PublishedRecordResult(
-                result_id=index,
-                definition_id=index,
-                record_id=index,
-                catalogue_name=catalogue_name(title),
-                criterion=RecordCriterion.SMALLEST,
-                build_kind=BuildKind.DOOR,
-                category_key="door:door|2x3|t[]|Door:r[]:p[]",
-                holder_build_ids=(7,),
-                computed_at=datetime.now(UTC),
-            )
-            for index in range(count)
-        ),
+        items=tuple(_summary(index, catalogue_name(title)) for index in range(count)),
         total=count,
         next=None,
         prev=None,
@@ -650,21 +641,14 @@ async def test_record_category_shortcut_includes_all_statuses() -> None:
 async def test_record_versions_filter_browse_and_search() -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
 
-    async def list_page(*, filters: RecordListFilters, **kwargs: object) -> Page[PublishedRecordResult]:
+    async def list_page(*, filters: RecordListFilters, **kwargs: object) -> Page[PublicRecordSummary]:
         (version_scope,) = filters.version_scopes
         current = version_scope is RecordVersionShortcut.UP_TO_DATE
-        record = PublishedRecordResult(
-            result_id=2 if current else 1,
-            definition_id=1,
-            record_id=1,
-            catalogue_name=catalogue_name("Fastest piston door" if current else "Smallest piston door"),
+        record = _summary(
+            1,
+            catalogue_name("Fastest piston door" if current else "Smallest piston door"),
             criterion=RecordCriterion.FASTEST if current else RecordCriterion.SMALLEST,
-            build_kind=BuildKind.DOOR,
-            version_id=7 if current else None,
-            release="Java 1.21.7" if current else None,
-            category_key="door:door|2x3|t[]|Door:r[]:p[]",
-            holder_build_ids=(7,),
-            computed_at=datetime.now(UTC),
+            release=RecordRelease(7, 1, 21, 7) if current else None,
         )
         return Page(items=(record,), total=1, next=None, prev=None)
 
@@ -967,20 +951,7 @@ async def test_help_keeps_an_open_builds_schematic_tools() -> None:
 async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
     record_service = AsyncMock(spec=PublicRecordQueryService)
     record_service.list_page.return_value = Page(
-        items=tuple(
-            PublishedRecordResult(
-                result_id=index,
-                definition_id=index,
-                record_id=index,
-                catalogue_name=catalogue_name(f"Smallest door {index}"),
-                criterion=RecordCriterion.SMALLEST,
-                build_kind=BuildKind.DOOR,
-                category_key="door:door|2x3|t[]|Door:r[]:p[]",
-                holder_build_ids=(7,),
-                computed_at=datetime.now(UTC),
-            )
-            for index in range(1, 26)
-        ),
+        items=tuple(_summary(index, catalogue_name(f"Smallest door {index}")) for index in range(1, 26)),
         total=25,
         next=None,
         prev=None,

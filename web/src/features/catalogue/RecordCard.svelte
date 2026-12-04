@@ -7,7 +7,13 @@
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildMention from "./BuildMention.svelte";
-  import { HOLDER_LIMIT, holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import {
+    HOLDER_LIMIT,
+    holderBuild,
+    recordHref,
+    recordMeasurements,
+    releaseNumber,
+  } from "./presentation";
 
   /**
    * A record as a card linking to its page: the numbers that decide it, and its holder in the
@@ -23,7 +29,7 @@
   const facts = $derived([
     ...(record.refresh_pending === true ? [m.recordRefreshPending()] : []),
     ...(tied > 0 ? [m.recordTiedCount({ count: tied })] : []),
-    ...(record.release == null ? [] : [record.release]),
+    ...(record.release == null ? [] : [releaseNumber(record.release)]),
   ]);
 </script>
 

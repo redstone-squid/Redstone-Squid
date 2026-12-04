@@ -16,7 +16,7 @@ from squid.core.records.application.doors.region_publications import DoorRegionR
 from squid.core.records.application.models import (
     CandidateBuild,
     ComputationBatch,
-    GroupedRecordResult,
+    GroupedStanding,
     PriorPublication,
     PublishedRecordResult,
     RebuildSummary,
@@ -197,17 +197,17 @@ class RecordRunRepository(Protocol):
 
     async def list_published_records(
         self, *, selector: PageSelector, sort: RecordListSort, filters: RecordListFilters, page_size: int
-    ) -> Page[PublishedRecordResult]: ...
+    ) -> Page[TitleStanding]: ...
 
     async def count_published_records(self, *, filters: RecordListFilters) -> int: ...
 
     async def list_record_categories(
         self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
-    ) -> Page[tuple[PublishedRecordResult, ...]]: ...
+    ) -> Page[tuple[GroupedStanding, ...]]: ...
 
     async def list_record_series(
         self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
-    ) -> Page[tuple[str, tuple[GroupedRecordResult, ...]]]: ...
+    ) -> Page[tuple[str, tuple[GroupedStanding, ...]]]: ...
 
     async def record_category_choices(
         self, *, filters: RecordListFilters, use_cache: bool = False

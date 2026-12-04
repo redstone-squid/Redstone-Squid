@@ -47,7 +47,7 @@ from squid.core.records.application.models import (
     CandidateTag,
     ChoiceCount,
     ComputationBatch,
-    GroupedRecordResult,
+    GroupedStanding,
     PriorPublication,
     PublishedRecordResult,
     RebuildSummary,
@@ -158,7 +158,7 @@ class FakeRuns:
         self.completed: tuple[BuildKind, ...] = ()
         self.failed: tuple[BuildKind | None, str] | None = None
         self.current_version_id: int | None = None
-        self.published_records: dict[int, PublishedRecordResult] = {}
+        self.listed: list[TitleStanding] = []
         self.standings: dict[tuple[int, str], TitleStanding] = {}
 
     async def active_rules_revision_id(self) -> int:
@@ -231,7 +231,7 @@ class FakeRuns:
         return self.title_gap_rows
 
     async def get_published_record(self, result_id: int) -> PublishedRecordResult | None:
-        return self.published_records.get(result_id)
+        return None
 
     async def list_ledger(self, record_id: int) -> tuple[RecordLedgerState, ...]:
         return ()
@@ -242,6 +242,16 @@ class FakeRuns:
     async def stored_record(self, record_id: int) -> StoredRecord | None:
         return None
 
+    def _in_scope(self, filters: RecordListFilters) -> list[TitleStanding]:
+        return [
+            standing
+            for standing in self.listed
+            if all(
+                (standing.version_id is None) == (scope is RecordVersionShortcut.ALL_TIME)
+                for scope in filters.version_scopes
+            )
+        ]
+
     async def list_published_records(
         self,
         *,
@@ -249,32 +259,11 @@ class FakeRuns:
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[PublishedRecordResult]:
-        assert sort is RecordListSort.ID
-        assert selector.cursor is None
-        ordered = sorted(
-            (
-                key
-                for key, record in self.published_records.items()
-                if all(
-                    (record.version_id is None) == (scope is RecordVersionShortcut.ALL_TIME)
-                    for scope in filters.version_scopes
-                )
-            ),
-            reverse=True,
-        )
-        return offset_page(
-            [self.published_records[rid] for rid in ordered], offset=selector.offset, page_size=page_size
-        )
+    ) -> Page[TitleStanding]:
+        return offset_page(self._in_scope(filters), offset=selector.offset, page_size=page_size)
 
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
-        return sum(
-            all(
-                (record.version_id is None) == (scope is RecordVersionShortcut.ALL_TIME)
-                for scope in filters.version_scopes
-            )
-            for record in self.published_records.values()
-        )
+        return len(self._in_scope(filters))
 
     async def list_record_categories(
         self,
@@ -283,14 +272,11 @@ class FakeRuns:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[tuple[PublishedRecordResult, ...]]:
-        categories: dict[str, list[PublishedRecordResult]] = {}
-        for record in self.published_records.values():
-            if all(
-                (record.version_id is None) == (scope is RecordVersionShortcut.ALL_TIME)
-                for scope in filters.version_scopes
-            ):
-                categories.setdefault(record.category_key, []).append(record)
+    ) -> Page[tuple[GroupedStanding, ...]]:
+        categories: dict[str, list[GroupedStanding]] = {}
+        for standing in self._in_scope(filters):
+            name = standing.name.without_criterion(standing.criterion)
+            categories.setdefault(standing.category_key, []).append(GroupedStanding(standing, name, name))
         return offset_page(
             [tuple(categories[key]) for key in sorted(categories)], offset=selector.offset, page_size=page_size
         )
@@ -302,7 +288,7 @@ class FakeRuns:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[tuple[str, tuple[GroupedRecordResult, ...]]]:
+    ) -> Page[tuple[str, tuple[GroupedStanding, ...]]]:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     async def record_category_choices(
@@ -404,20 +390,6 @@ def _public_build(build_id: int) -> PublicBuildSummary:
         closing_time=None,
         created_at=None,
         updated_at=None,
-    )
-
-
-def _published_record(*holder_build_ids: int) -> PublishedRecordResult:
-    return PublishedRecordResult(
-        result_id=7,
-        definition_id=3,
-        record_id=2222,
-        catalogue_name=catalogue_name("Fastest 2x3 door"),
-        criterion=RecordCriterion.FASTEST,
-        build_kind=BuildKind.DOOR,
-        category_key="door:door|2x3|t[]|Door:r[]:p[]",
-        holder_build_ids=holder_build_ids,
-        computed_at=datetime(2026, 8, 10, 12, tzinfo=UTC),
     )
 
 
@@ -824,17 +796,18 @@ async def test_smallest_door_record_shows_its_category_across_opening_sizes() ->
 @pytest.mark.asyncio
 async def test_public_record_categories_name_each_category_in_one_scope() -> None:
     runs = FakeRuns()
-    fastest = _published_record(41)
-    runs.published_records[7] = fastest
-    runs.published_records[8] = replace(
+    fastest = replace(_standing(41), changed_at=datetime(2026, 8, 10, tzinfo=UTC))
+    runs.listed = [
         fastest,
-        result_id=8,
-        record_id=2223,
-        catalogue_name=catalogue_name("Smallest 2x3 door"),
-        criterion=RecordCriterion.SMALLEST,
-        computed_at=datetime(2026, 9, 1, tzinfo=UTC),
-    )
-    runs.published_records[9] = replace(fastest, result_id=9, version_id=7)
+        replace(
+            fastest,
+            title_id=2223,
+            catalogue_name=catalogue_name("Smallest 2x3 door"),
+            criterion=RecordCriterion.SMALLEST,
+            changed_at=datetime(2026, 9, 1, tzinfo=UTC),
+        ),
+        replace(fastest, version_id=7),
+    ]
     service = PublicRecordQueryService(
         FakePublicBuilds((_public_build(41),)),
         uow_factory=lambda: RecordQueryScope(runs, ((4, DoorRangeQuery(height=3)),)),

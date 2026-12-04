@@ -222,7 +222,7 @@ async def test_moving_a_server_alias_preserves_the_original_release_record(
             )
             assert page.total == 1
             ((record,),) = page.items
-            return record.record_id, record.version_id, record.holder_build_ids
+            return record.standing.title_id, record.standing.version_id, record.standing.holder_build_ids
 
     original = await smallest("example-server")
     assert original == await smallest(str(older_id)) == await smallest("another-server")

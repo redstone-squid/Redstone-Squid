@@ -19,6 +19,7 @@ from sqlalchemy import (
     cast,
     delete,
     exists,
+    false,
     func,
     insert,
     literal,
@@ -35,6 +36,7 @@ from whenever import Instant
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.errors import DataIntegrityError
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
@@ -56,7 +58,14 @@ from squid.core.records.infrastructure.catalogue_order import (
     door_opening,
 )
 from squid.core.records.infrastructure.frontier import FRONTIER
-from squid.core.records.models import ComputationRun, Record, RecordDefinition, RecordLedgerEntry, RecordVersionAlias
+from squid.core.records.models import (
+    ComputationRun,
+    Record,
+    RecordDefinition,
+    RecordLedgerEntry,
+    RecordRecomputeQueueItem,
+    RecordVersionAlias,
+)
 from squid.core.records.timeline_models import (
     TimelineCurrent,
     TimelineOutcome,
@@ -650,8 +659,18 @@ async def _name_standings(session: AsyncSession, standings: tuple[TitleStanding,
     )
 
 
-async def _names(session: AsyncSession, title_ids: Sequence[int]) -> dict[int, CatalogueName]:
-    """Name titles by the latest wording of their records, preferring all-time."""
+async def _names(session: AsyncSession, title_ids: Collection[int]) -> dict[int, CatalogueName]:
+    titles = await title_definitions(session, title_ids)
+    return {
+        title.id: definition.name_for_category(title.category_key, title.base_title)
+        for title, definition in titles.values()
+    }
+
+
+async def title_definitions(
+    session: AsyncSession, title_ids: Collection[int]
+) -> dict[int, tuple[TimelineTitle, RecordDefinition]]:
+    """Return each title with the latest wording of its records, preferring all-time."""
     if not title_ids:
         return {}
     definition_ids = (
@@ -672,10 +691,100 @@ async def _names(session: AsyncSession, title_ids: Sequence[int]) -> dict[int, C
         .join(RecordDefinition, RecordDefinition.id == definition_ids)
         .where(TimelineTitle.id.in_(title_ids))
     )
-    return {
-        title.id: definition.name_for_category(title.category_key, RecordCriterion(title.base_title))
-        for title, definition in rows
-    }
+    return {title.id: (title, definition) for title, definition in rows}
+
+
+def standing_rows(scope: frozenset[int] | None) -> Select[TimelineTitle, dict[str, object], Version | None]:
+    """Select every title's current outcome in a scope, with the release it is read at.
+
+    `scope` is None for all-time, otherwise the releases to read; a title is read at the
+    one in its edition. Callers filter and order the rows, then pass them to `describe_standings`.
+    """
+    current = TimelineCurrent
+    statement = (
+        select(TimelineTitle, TimelineOutcome.payload, Version)
+        .select_from(current)
+        .join(TimelineTitle, TimelineTitle.id == current.title_id)
+        .join(TimelineOutcome, TimelineOutcome.id == current.outcome_id)
+    )
+    if scope is None:
+        all_time = statement.outerjoin(Version, false()).where(current.releases.is_(None))
+        return type_cast(Select[TimelineTitle, dict[str, object], Version | None], all_time)
+    releases = statement.join(
+        Version,
+        and_(
+            Version.id.in_(scope),
+            Version.edition == TimelineTitle.edition,
+            current.releases.contains(cast(Version.id, Integer)),
+        ),
+    )
+    return type_cast(Select[TimelineTitle, dict[str, object], Version | None], releases)
+
+
+async def describe_standings(
+    session: AsyncSession, rows: Sequence[tuple[TimelineTitle, dict[str, object], Version | None]]
+) -> tuple[TitleStanding, ...]:
+    """Build named standings from `standing_rows`, with when each changed and when its holders began.
+
+    Raise `DataIntegrityError` for a title without a name.
+    """
+    standings = tuple(
+        _standing(title, StandingOutcome.from_payload(payload), release) for title, payload, release in rows
+    )
+    if not standings:
+        return ()
+    ids = {standing.title_id for standing in standings}
+    names = await _names(session, ids)
+    if unnamed := sorted(ids - names.keys()):
+        msg = "A record title has no name."
+        raise DataIntegrityError(msg, context={"record_ids": unnamed})
+    changed = dict(
+        (
+            await session.execute(
+                select(TimelinePublication.title_id, func.max(TimelinePublication.published_at))
+                .where(TimelinePublication.title_id.in_(ids))
+                .group_by(TimelinePublication.title_id)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    pending = set(await session.scalars(select(RecordRecomputeQueueItem.build_kind).distinct()))
+    since = await _holders_since(session, ids, {s.version_id for s in standings if s.version_id is not None})
+    return tuple(
+        replace(
+            standing,
+            catalogue_name=names[standing.title_id],
+            changed_at=at.to_stdlib() if (at := changed.get(standing.title_id)) is not None else None,
+            holder_since=since.get((standing.title_id, standing.version_id)),
+            refresh_pending=standing.build_kind in pending,
+        )
+        for standing in standings
+    )
+
+
+async def _holders_since(
+    session: AsyncSession, title_ids: Collection[int], version_ids: Collection[int]
+) -> dict[tuple[int, int | None], datetime]:
+    """When each open holder period began, all-time and at each of `version_ids`.
+
+    A release's period starts no earlier than the release itself.
+    """
+    period = TimelinePeriod
+    held_from = func.min(
+        func.greatest(func.lower(period.held_during), Version.released_at, type_=DateTime(timezone=True))
+    )
+    rows = await session.execute(
+        select(period.title_id, Version.id, held_from)
+        .outerjoin(Version, and_(Version.id.in_(version_ids), period.releases.contains(cast(Version.id, Integer))))
+        .where(
+            period.title_id.in_(title_ids),
+            func.upper_inf(period.held_during),
+            or_(period.releases.is_(None), Version.id.is_not(None)),
+        )
+        .group_by(period.title_id, Version.id)
+    )
+    return {(title_id, version_id): since for title_id, version_id, since in rows}
 
 
 def _standing(title: TimelineTitle, outcome: StandingOutcome, release: Version | None) -> TitleStanding:

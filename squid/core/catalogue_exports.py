@@ -117,8 +117,8 @@ class CatalogueExports:
                             "catalogue_name": asdict(record.catalogue_name),
                             "criterion": record.criterion,
                             "category": record.category_key,
-                            "version_id": record.version_id,
-                            "release": record.release,
+                            "version_id": record.release.version_id if record.release else None,
+                            "release": record.release.name(record.edition) if record.release else None,
                             "holder_build_ids": [str(holder.build_id) for holder in record.holders],
                             "metrics": {
                                 name: {"value": metric.value, "unit": metric.unit}

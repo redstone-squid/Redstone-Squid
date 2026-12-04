@@ -21,7 +21,10 @@ function searchResults(): SearchResultPage {
     counts: { all: 3, builds: 1, records: 1, metadata: 1 },
     items: [
       { score: 1, build },
-      { score: 1, record: { ...record, build_id: build.id, metrics: record.metrics ?? {} } },
+      {
+        score: 1,
+        record: { ...record, release: null, build_id: build.id, metrics: record.metrics ?? {} },
+      },
       {
         score: 1,
         metadata: {

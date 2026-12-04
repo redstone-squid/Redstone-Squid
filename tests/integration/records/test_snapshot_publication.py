@@ -229,7 +229,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
     async with factory() as uow:
         records = (await uow.records.list_published_records(page_size=100)).items
         assert records
-        assert all(not record.refresh_pending and record.last_checked_at is not None for record in records)
+        assert all(not record.refresh_pending and record.changed_at is not None for record in records)
     async with sessions() as session:
         assert (await session.scalars(select(RecordRecomputeQueueItem))).all() == []
         generations = set((await session.scalars(select(Record.input_generation))).all())

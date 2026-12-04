@@ -122,7 +122,12 @@
     link: { record_id: number; catalogue_name: CatalogueName },
     release: number | null,
   ) =>
-    `${recordHref({ ...link, edition: record.edition })}${release === null ? "" : `?version=${String(release)}`}`;
+    recordHref({
+      record_id: link.record_id,
+      catalogue_name: link.catalogue_name,
+      edition: record.edition,
+      release: release === null ? null : { version_id: release },
+    });
   const criterionTabs = $derived(
     (record.criteria ?? [])
       .toSorted(

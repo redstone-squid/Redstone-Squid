@@ -101,9 +101,7 @@ class PublicRecordFake(PublicRecordQueryService):
         self.requests.append(record_id)
         if record_id != self.record.title_id:
             return None
-        name = self.record.catalogue_name
-        assert name is not None
-        return PublicRecordDetail.from_standing(self.record, name, {build.id: build for build in self.builds})
+        return PublicRecordDetail.from_standing(self.record, {build.id: build for build in self.builds})
 
 
 def test_build_summary_exposes_catalogue_card_fields_and_stable_tag_keys() -> None:

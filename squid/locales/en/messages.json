@@ -18814,34 +18814,19 @@
       "squid/bot/submission/ui/recalculation.py:78"
     ]
   },
-  "record-browse-checked": {
-    "fingerprint": "d342a6d9982867533bd3a1fd28cc73bf559f661d5fd7430147d33975f80cc765",
+  "record-browse-changed": {
+    "fingerprint": "dc6cd0dc20ebf9cd13b11371afa72893cd6bd723a700764097471fdde7c33f8c",
     "attributes": [],
     "has_value": true,
     "arguments": [
       {
-        "name": "checked_at",
+        "name": "changed_at",
         "function": null,
         "options": []
       }
     ],
     "locations": [
-      "squid/bot/catalogue/record_browser.py:79"
-    ]
-  },
-  "record-browse-computed": {
-    "fingerprint": "6f543aa422b818609dcfb41bde45d4f82629c46b792c02f74679c6ddf2d256cf",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "computed_at",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/record_browser.py:77"
+      "squid/bot/catalogue/record_browser.py:78"
     ]
   },
   "record-browse-empty": {
@@ -18850,7 +18835,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_browser.py:109"
+      "squid/bot/catalogue/record_browser.py:108"
     ]
   },
   "record-browse-frontier-count": {
@@ -18899,7 +18884,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_browser.py:81"
+      "squid/bot/catalogue/record_browser.py:80"
     ]
   },
   "record-browse-tie-count": {
@@ -18923,7 +18908,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_browser.py:108",
+      "squid/bot/catalogue/record_browser.py:107",
       "squid/bot/catalogue/search/results.py:391"
     ]
   },
@@ -19021,8 +19006,8 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/computation/planning.py:246",
-      "squid/core/records/application/computation/planning.py:281"
+      "squid/core/records/application/computation/planning.py:294",
+      "squid/core/records/application/computation/planning.py:329"
     ]
   },
   "records-category-not-found-title": {

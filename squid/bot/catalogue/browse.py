@@ -46,7 +46,7 @@ from squid.core.permissions.domain.catalogue import (
     RECORD_ENTRY_REBUILD,
 )
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.models import PublishedRecordResult
+from squid.core.records.application.models import PublicRecordSummary
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService
@@ -656,7 +656,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         return tuple(nodes)
 
     @property
-    def _record_browser(self) -> sp.Browser[PublishedRecordResult, ComponentsV2Target, sd.Request] | None:
+    def _record_browser(self) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, sd.Request] | None:
         if self._mode != "records":
             return None
         expression = self._query.parsed.expression

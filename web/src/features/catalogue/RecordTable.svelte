@@ -14,6 +14,7 @@
     holderBuild,
     recordHref,
     recordMeasurements,
+    releaseNumber,
     valueText,
     tableLabels,
   } from "./presentation";
@@ -83,7 +84,8 @@
     {
       id: "versions",
       header: m.recordVersionScope(),
-      value: (record) => record.release ?? versionScopeLabel("all_time"),
+      value: (record) =>
+        record.release ? releaseNumber(record.release) : versionScopeLabel("all_time"),
       hideable: true,
     },
   ];

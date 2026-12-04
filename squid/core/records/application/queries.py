@@ -151,14 +151,14 @@ class PublicRecordQueryService:
         page_size: int = 20,
         context: ActingContext,
     ) -> Page[PublicRecordSummary]:
-        """Return one page of current results in display order, with one summary load for the page."""
+        """Return one page of current standings in display order, with one summary load for the page."""
         async with self._uow_factory() as uow:
             page = await uow.records.list_published_records(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
         holder_ids = tuple(dict.fromkeys(build_id for record in page.items for build_id in record.holder_build_ids))
         builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
-        items = tuple(PublicRecordSummary.with_builds(record, builds) for record in page.items)
+        items = tuple(PublicRecordSummary.from_standing(standing, builds) for standing in page.items)
         return Page(items, page.total, page.next, page.prev)
 
     async def list_categories(
@@ -182,11 +182,14 @@ class PublicRecordQueryService:
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
             choices = await uow.records.record_category_choices(filters=filters)
-            door = any(records[0].build_kind is BuildKind.DOOR for records in page.items)
+            door = any(records[0].standing.build_kind is BuildKind.DOOR for records in page.items)
             ranges = await _registered_ranges(uow) if door else ()
         holder_ids = tuple(
             dict.fromkeys(
-                build_id for records in page.items for record in records for build_id in record.holder_build_ids
+                build_id
+                for records in page.items
+                for record in records
+                for build_id in record.standing.holder_build_ids
             )
         )
         mentions = {
@@ -195,7 +198,9 @@ class PublicRecordQueryService:
         items = tuple(
             replace(
                 RecordCategorySummary.of(records, mentions),
-                range_query_id=_covering_range(ranges, records[0].category_key, records[0].version_id),
+                range_query_id=_covering_range(
+                    ranges, records[0].standing.category_key, records[0].standing.version_id
+                ),
             )
             for records in page.items
         )
@@ -226,7 +231,10 @@ class PublicRecordQueryService:
             await uow.commit()
         holder_ids = tuple(
             dict.fromkeys(
-                build_id for _, records in page.items for record in records for build_id in record.holder_build_ids
+                build_id
+                for _, records in page.items
+                for record in records
+                for build_id in record.standing.holder_build_ids
             )
         )
         mentions = {
@@ -295,9 +303,6 @@ class PublicRecordQueryService:
                 and published.version_id == standing.version_id
             ):
                 regions = published.result.regions
-        if standing.catalogue_name is None:
-            msg = "A record title has no name."
-            raise DataIntegrityError(msg, context={"record_id": record_id})
         outcome = standing.outcome
         region_ids = dict.fromkeys(build_id for region in regions for build_id in region.holder_ids)
         named_ids = tuple(
@@ -331,7 +336,7 @@ class PublicRecordQueryService:
         )
         region_builds = tuple(by_id[build_id] for build_id in region_ids if build_id in by_id)
         return replace(
-            PublicRecordDetail.from_standing(standing, standing.catalogue_name, by_id, runs),
+            PublicRecordDetail.from_standing(standing, by_id, runs),
             criteria=criteria,
             changed_at=standing.changed_at,
             refresh_pending=pending,

@@ -72,6 +72,7 @@ export function buildName(build: NamedBuild): string {
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);
 
 type RecordLink = { record_id: number; catalogue_name: CatalogueName; edition: Edition };
+type ScopedRecordLink = RecordLink & { release?: { version_id: number } | null };
 
 /**
  * A record's unlocalized path: its edition's catalogue, its ID, then its name as a slug for people
@@ -88,7 +89,13 @@ export function recordPath(record: RecordLink): string {
   return `${editionPath(record.edition)}/${[String(record.record_id), slug].filter(Boolean).join("-")}`;
 }
 
-export const recordHref = (record: RecordLink): string => localizePath(recordPath(record));
+/** A link to a record page, at the release a listing showed it at, or all-time. */
+export const recordHref = (record: ScopedRecordLink): string =>
+  localizePath(
+    record.release
+      ? `${recordPath(record)}?version=${String(record.release.version_id)}`
+      : recordPath(record),
+  );
 
 const editionLabels = {
   Java: m.recordsEditionJava,

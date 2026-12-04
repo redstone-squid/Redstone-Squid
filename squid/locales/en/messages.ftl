@@ -5749,13 +5749,10 @@ recalculation-reviewed = Build #{ $build_id }, reviewed revision { $revision }.
 # squid/bot/submission/ui/recalculation.py:78
 recalculation-target = Build #{ $target }
 
-# squid/bot/catalogue/record_browser.py:79
-record-browse-checked = Last checked { $checked_at }
+# squid/bot/catalogue/record_browser.py:78
+record-browse-changed = Changed { $changed_at }
 
-# squid/bot/catalogue/record_browser.py:77
-record-browse-computed = Computed { $computed_at }
-
-# squid/bot/catalogue/record_browser.py:109
+# squid/bot/catalogue/record_browser.py:108
 record-browse-empty = No published records are available.
 
 # squid/bot/catalogue/record_display.py:38
@@ -5767,13 +5764,13 @@ record-browse-no-holders = No record holders yet.
 # squid/bot/catalogue/record_display.py:79
 record-browse-open-holder = Open build #{ $build_id }
 
-# squid/bot/catalogue/record_browser.py:81
+# squid/bot/catalogue/record_browser.py:80
 record-browse-pending = Newer inputs are waiting to be checked.
 
 # squid/bot/catalogue/record_display.py:40
 record-browse-tie-count = { $count } tied builds
 
-# squid/bot/catalogue/record_browser.py:108, squid/bot/catalogue/search/results.py:391
+# squid/bot/catalogue/record_browser.py:107, squid/bot/catalogue/search/results.py:391
 record-browse-title = Records
 
 # squid/bot/catalogue/browse.py:789
@@ -5803,7 +5800,7 @@ record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:
 # squid/bot/catalogue/records.py:277, squid/bot/catalogue/records.py:347
 records-apply-restrictions = Apply to existing category
 
-# squid/core/records/application/computation/planning.py:246, squid/core/records/application/computation/planning.py:281
+# squid/core/records/application/computation/planning.py:294, squid/core/records/application/computation/planning.py:329
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.
 
 # squid/core/records/errors.py:24

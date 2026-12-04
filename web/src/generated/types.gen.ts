@@ -1080,14 +1080,6 @@ export type DoorParameterization = {
 };
 
 /**
- * DoorParameterizationSource
- */
-export type DoorParameterizationSource = {
-    build_id: number;
-    parameterization: DoorParameterization;
-};
-
-/**
  * DoorPatch
  */
 export type DoorPatch = {
@@ -1187,16 +1179,6 @@ export type DoorRangeResult = {
     configurations: Array<DoorRegionConfiguration>;
     labels?: RangeLabels;
     holders?: Array<RecordHolderSummary>;
-};
-
-/**
- * DoorRecordEvidence
- */
-export type DoorRecordEvidence = {
-    schema_version?: 1;
-    calculator_version?: 'door-point-1' | 'door-point-2' | 'door-point-3' | 'door-point-4';
-    evaluation: LiveDoorRecord;
-    sources: Array<DoorParameterizationSource>;
 };
 
 /**
@@ -3127,33 +3109,24 @@ export type PublicBuildTag = {
  * PublicRecordSummary
  */
 export type PublicRecordSummary = {
-    result_id: number | null;
-    definition_id: number;
     record_id: number;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
     category_key: string;
+    edition: 'Java' | 'Bedrock';
+    release: RecordRelease | null;
+    status: RecordStatus;
     holder_build_ids: Array<number>;
-    computed_at: string;
+    holders: Array<RecordHolderSummary>;
     tied_build_ids?: Array<number>;
-    gaps?: Array<CandidateGap>;
-    last_checked_at?: string | null;
-    refresh_pending?: boolean;
-    version_id?: number | null;
-    release?: string | null;
-    door_evidence?: DoorRecordEvidence | null;
-    frontier?: FrontierResolution | null;
-    frontier_history?: Array<FrontierPeriod>;
-    frontier_configurations?: FrontierResolution | null;
-    retired_at?: string | null;
     metrics?: {
         [key: string]: RecordMetric;
     };
+    frontier?: FrontierResolution | null;
     holder_since?: string | null;
-    status: RecordStatus | null;
-    edition: 'Java' | 'Bedrock';
-    holders: Array<RecordHolderSummary>;
+    changed_at?: string | null;
+    refresh_pending?: boolean;
 };
 
 /**
@@ -3452,12 +3425,11 @@ export type RecordCategorySummary = {
     edition: 'Java' | 'Bedrock';
     category_key: string;
     catalogue_name: CatalogueName;
-    changed_at: string;
+    changed_at: string | null;
     records: Array<CategoryRecord>;
     door_opening?: DoorOpeningSize | null;
     range_query_id?: number | null;
-    version_id?: number | null;
-    release?: string | null;
+    release?: RecordRelease | null;
 };
 
 /**
@@ -3721,10 +3693,9 @@ export type RecordSeries = {
     edition: 'Java' | 'Bedrock';
     series_key: string;
     catalogue_name: CatalogueName;
-    changed_at: string;
+    changed_at: string | null;
     records: Array<SeriesRecord>;
-    version_id?: number | null;
-    release?: string | null;
+    release?: RecordRelease | null;
 };
 
 /**
@@ -4987,6 +4958,8 @@ export type TitleStanding = {
     previous_publication_at?: string | null;
     changed_at?: string | null;
     release?: RecordRelease | null;
+    holder_since?: string | null;
+    refresh_pending?: boolean;
 };
 
 /**

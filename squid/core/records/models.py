@@ -355,6 +355,40 @@ class RecordDefinitionTag(Base, kw_only=True):
     )
     display_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
 
+    @classmethod
+    def matches(
+        cls,
+        definition_id: SQLColumnExpression[int],
+        category_key: SQLColumnExpression[str],
+        tag_id: int | InstrumentedAttribute[int],
+    ) -> ColumnElement[bool]:
+        """Whether a record has `tag_id` as a restriction of its definition or a pattern of its category."""
+        restriction = (
+            select(cls.tag_id)
+            .where(cls.definition_id == definition_id, cls.tag_id == tag_id)
+            .correlate_except(cls)
+            .exists()
+        )
+        # Patterns live in the category key as whole IDs inside t[3,17].
+        identity = literal(str(tag_id)) if isinstance(tag_id, int) else cast(tag_id, Text)
+        pattern = category_key.regexp_match(literal(r"\|t\[([0-9]+,)*") + identity + r"(,[0-9]+)*\]")
+        return or_(restriction, pattern)
+
+    @classmethod
+    def only(
+        cls, definition_id: SQLColumnExpression[int], category_key: SQLColumnExpression[str], tag_ids: Sequence[int]
+    ) -> ColumnElement[bool]:
+        """Whether every type and restriction of a record is one of `tag_ids`."""
+        # Legacy extender types are names, not IDs, so they never match.
+        types = func.string_to_array(func.substring(category_key, r"\|t\[([^]]*)\]"), ",", type_=ARRAY(Text))
+        other_restriction = (
+            select(cls.tag_id)
+            .where(cls.definition_id == definition_id, cls.tag_id.not_in(tag_ids))
+            .correlate_except(cls)
+            .exists()
+        )
+        return and_(types.contained_by(literal([str(tag_id) for tag_id in tag_ids], ARRAY(Text))), ~other_restriction)
+
 
 class RecordInputGeneration(Base, kw_only=True):
     """A permanent per-kind counter changed atomically with record invalidation."""
@@ -450,29 +484,7 @@ class RecordResult(Base, kw_only=True):
 
     @classmethod
     def matches_tag(cls, tag_id: int | InstrumentedAttribute[int]) -> ColumnElement[bool]:
-        restriction = (
-            select(RecordDefinitionTag.tag_id)
-            .where(RecordDefinitionTag.definition_id == cls.definition_id, RecordDefinitionTag.tag_id == tag_id)
-            .correlate_except(RecordDefinitionTag)
-            .exists()
-        )
-        # Patterns live in the category key as whole IDs inside t[3,17].
-        identity = literal(str(tag_id)) if isinstance(tag_id, int) else cast(tag_id, Text)
-        pattern = Record.category_key.regexp_match(literal(r"\|t\[([0-9]+,)*") + identity + r"(,[0-9]+)*\]")
-        return or_(restriction, pattern)
-
-    @classmethod
-    def only_tags(cls, tag_ids: Sequence[int]) -> ColumnElement[bool]:
-        """Whether every type and restriction of the result is one of `tag_ids`."""
-        # Legacy extender types are names, not IDs, so they never match.
-        types = func.string_to_array(func.substring(Record.category_key, r"\|t\[([^]]*)\]"), ",", type_=ARRAY(Text))
-        other_restriction = (
-            select(RecordDefinitionTag.tag_id)
-            .where(RecordDefinitionTag.definition_id == cls.definition_id, RecordDefinitionTag.tag_id.not_in(tag_ids))
-            .correlate_except(RecordDefinitionTag)
-            .exists()
-        )
-        return and_(types.contained_by(literal([str(tag_id) for tag_id in tag_ids], ARRAY(Text))), ~other_restriction)
+        return RecordDefinitionTag.matches(cls.definition_id, Record.category_key, tag_id)
 
 
 class RecordCategoryMembership(Base, kw_only=True):

@@ -83,7 +83,7 @@ describe("catalogue", () => {
     const heading = screen.getByRole("heading", { level: 2, name: m.storySmallestIris() });
     expect(within(heading).getByRole("link")).toHaveAttribute(
       "href",
-      "/records/java/902-smallest-iris-door",
+      "/records/java/902-smallest-iris-door?version=7",
     );
     expect(screen.getByText(m.recordRefreshPending(), { exact: false })).toBeVisible();
   });

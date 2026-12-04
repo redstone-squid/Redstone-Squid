@@ -91,7 +91,7 @@ describe("records page", () => {
       edition: "Java",
       category_key: "door:door|3x3|t[]|Door:r[]:p[]",
       catalogue_name: { formal: { first_line: "3×3 door", second_line: null }, inline: "3×3 door" },
-      changed_at: record.computed_at,
+      changed_at: record.changed_at ?? null,
       records: [{ ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] }],
     };
     render(RecordCategoryTable, {
@@ -130,7 +130,7 @@ describe("records page", () => {
             formal: { first_line: "3×3 door", second_line: null },
             inline: "3×3 door",
           },
-          changed_at: record.computed_at,
+          changed_at: record.changed_at ?? null,
           records: [
             {
               ...record,
@@ -362,7 +362,7 @@ describe("records page", () => {
           formal: { first_line: "3×3 door", second_line: null },
           inline: "3×3 door",
         },
-        changed_at: record.computed_at,
+        changed_at: record.changed_at ?? null,
         records: [{ ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] }],
       },
     ]);

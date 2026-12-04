@@ -142,14 +142,13 @@ function record(
   const holderIds = overrides.holder_build_ids ?? [1];
   const builds = buildFixtures();
   return {
-    result_id: id,
-    definition_id: id,
     record_id: id,
     catalogue_name: fixtureName(title),
     criterion: "fastest",
     build_kind: "door",
     edition: "Java",
     category_key: `door:story-${id}`,
+    release: null,
     status: "resolved",
     holder_build_ids: holderIds,
     holders: holderIds.flatMap((buildId) => {
@@ -158,7 +157,7 @@ function record(
     }),
     metrics: { opening_time: ticksMetric(8) },
     holder_since: "2026-01-12T00:00:00Z",
-    computed_at: "2026-01-12T00:00:00Z",
+    changed_at: "2026-01-12T00:00:00Z",
     ...overrides,
   };
 }
@@ -172,8 +171,7 @@ export function recordFixtures(): PublicRecordSummary[] {
     record(2, m.storySmallestIris(), {
       record_id: 902,
       criterion: "smallest",
-      release: "Java 1.21.7",
-      version_id: 7,
+      release: { version_id: 7, major: 1, minor: 21, patch: 7 },
       status: "unresolved",
       holder_build_ids: [1, 2],
       tied_build_ids: [3],
@@ -307,14 +305,15 @@ export function recordScenarios() {
     noHolder: record(17, title, { holder_build_ids: [], metrics: {} }),
     shared: record(12, title, { holder_build_ids: [1, 2] }),
     tied: record(13, title, { tied_build_ids: [3] }),
-    currentVersion: record(14, title, { release: "Java 1.21.7", version_id: 7 }),
+    currentVersion: record(14, title, {
+      release: { version_id: 7, major: 1, minor: 21, patch: 7 },
+    }),
     refreshPending: record(15, title, { refresh_pending: true }),
     everything: record(16, title, {
       catalogue_name: fixtureName(title, m.storyFullFlushSeamless()),
       holder_build_ids: [1, 2],
       tied_build_ids: [3],
-      release: "Java 1.21.7",
-      version_id: 7,
+      release: { version_id: 7, major: 1, minor: 21, patch: 7 },
       refresh_pending: true,
     }),
   };
@@ -643,7 +642,6 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
           edition: "Java",
           criterion: "smallest",
           release: "Java 1.21.7",
-          version_id: 7,
           since: null,
         },
       ],

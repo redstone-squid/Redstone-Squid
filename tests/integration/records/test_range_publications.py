@@ -594,7 +594,7 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
     )
     async with factory() as uow:
         (record,) = (await uow.records.list_published_records(filters=filters, page_size=10)).items
-        assert "4x4" in record.catalogue_name.inline
+        assert "4x4" in record.name.inline
         assert record.holder_build_ids == (build_id,)
     for registration, query, holders in zip(registrations, queries, ((), (build_id,)), strict=True):
         point = await ranges.get_point(registration.query_id, query.minimum, context=worker)
@@ -609,5 +609,5 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
     assert rebuilt.retired == 0
     async with factory() as uow:
         (confirmed,) = (await uow.records.list_published_records(filters=filters, page_size=10)).items
-        assert confirmed.record_id == record.record_id
+        assert confirmed.title_id == record.title_id
         assert confirmed.holder_build_ids == record.holder_build_ids

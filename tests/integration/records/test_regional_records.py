@@ -177,7 +177,7 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         assert len(listing.items) == 3
         filters = RecordListFilters(tag_ids=(generic,))
         expandable = await uow.records.list_record_categories(filters=filters, page_size=20)
-        titles = {record.catalogue_name.inline for category in expandable.items for record in category}
+        titles = {record.standing.name.inline for category in expandable.items for record in category}
         assert "Smallest 4x4 Door (Expandable)" in titles
         assert "Smallest 4x4 Door (Infinitely Expandable)" in titles
         assert "Smallest 4x4 Door" not in titles

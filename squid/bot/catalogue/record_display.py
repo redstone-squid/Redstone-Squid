@@ -9,7 +9,7 @@ from squid.bot.catalogue.rows import DETAIL_INDENT
 from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.application.metrics import RecordMetric
-from squid.core.records.application.models import PublicRecordSummary, PublishedRecordResult
+from squid.core.records.application.models import PublicRecordSummary
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.results import RecordSearchHit
 from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
@@ -17,7 +17,7 @@ from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
-def record_result_line(record: PublishedRecordResult | RecordSearchHit) -> Text:
+def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
     """Indent the deciding measurement and credit beneath the category it belongs to."""
     metrics = record.metrics
     timing = metrics.get("opening_time") or metrics.get("retraction_time")
@@ -30,7 +30,7 @@ def record_result_line(record: PublishedRecordResult | RecordSearchHit) -> Text:
         RecordCriterion.SMALLEST_FASTEST: (timing, volume),
     }
     parts: list[sl.TextLike] = [m.display for m in measures.get(record.criterion, ()) if m is not None]
-    holders = record.holders if isinstance(record, PublicRecordSummary | RecordSearchHit) else ()
+    holders = record.holders
     ids = record.holder_build_ids
     if len(ids) > 1:
         count = len(ids)

@@ -41,9 +41,9 @@ from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
     ChoiceCount,
     CreatorCount,
+    GroupedStanding,
     PublicRecordDetail,
     PublicRecordSummary,
-    PublishedRecordResult,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCategorySummary,
@@ -73,43 +73,21 @@ _DEPENDENCIES = {
     "door_opening": Provide(door_opening_filter, sync_to_thread=False),
 }
 
-_RECORD = PublishedRecordResult(
-    result_id=7,
-    definition_id=3,
-    record_id=2222,
+_STANDING = TitleStanding(
+    2222,
+    None,
+    "Java",
+    BuildKind.DOOR,
+    "door:door|2x3|t[]|Door:r[]:p[]",
+    RecordCriterion.FASTEST,
+    StandingOutcome((StandingHolder(42, {}),)),
     catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
-    criterion=RecordCriterion.FASTEST,
-    build_kind=BuildKind.DOOR,
-    category_key="door:door|2x3|t[]|Door:r[]:p[]",
-    holder_build_ids=(42,),
-    computed_at=datetime(2026, 8, 10, 12, tzinfo=UTC),
-    last_checked_at=datetime(2026, 8, 11, 12, tzinfo=UTC),
-    refresh_pending=True,
 )
-_RECORD_JSON = {
-    "result_id": 7,
-    "definition_id": 3,
-    "record_id": 2222,
-    "catalogue_name": asdict(catalogue_name("Fastest 2x3 door", "All versions")),
-    "criterion": RecordCriterion.FASTEST.value,
-    "build_kind": BuildKind.DOOR.value,
-    "category_key": "door:door|2x3|t[]|Door:r[]:p[]",
-    "holder_build_ids": [42],
-    "tied_build_ids": [],
-    "computed_at": "2026-08-10T12:00:00Z",
-    "last_checked_at": "2026-08-11T12:00:00Z",
-    "refresh_pending": True,
-    "version_id": None,
-    "release": None,
-    "metrics": {},
-    "holder_since": None,
-    "status": "resolved",
-    "edition": "Java",
-}
 
 
 async def test_record_categories_serialize_names_records_and_choices() -> None:
-    category = RecordCategorySummary.of((_RECORD,), {})
+    name = catalogue_name("2x3 door")
+    category = RecordCategorySummary.of((GroupedStanding(_STANDING, name, name),), {})
     choices = RecordCategoryChoices(
         matching=ChoiceCount(3, 2),
         kinds={BuildKind.DOOR: ChoiceCount(3, 2)},
@@ -222,9 +200,9 @@ async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:
 
 
 async def test_record_listing_serializes_holders_and_metrics_and_passes_filters() -> None:
-    record = PublicRecordSummary.with_builds(
+    record = PublicRecordSummary.from_standing(
         replace(
-            _RECORD,
+            _STANDING,
             metrics={"opening_time": RecordMetric.render(8, MetricUnit.GAME_TICKS)},
             holder_since=datetime(2026, 8, 1, tzinfo=UTC),
         ),
@@ -276,18 +254,6 @@ async def test_record_listing_serializes_holders_and_metrics_and_passes_filters(
     )
 
 
-_STANDING = TitleStanding(
-    2222,
-    None,
-    "Java",
-    BuildKind.DOOR,
-    "door:door|2x3|t[]|Door:r[]:p[]",
-    RecordCriterion.FASTEST,
-    StandingOutcome((StandingHolder(42, {}),)),
-    catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
-)
-
-
 @pytest.mark.parametrize(
     ("criterion", "volume_first"),
     [(RecordCriterion.FASTEST_SMALLEST, True), (RecordCriterion.SMALLEST_FASTEST, False)],
@@ -298,7 +264,7 @@ def test_record_detail_orders_stored_gaps_by_comparison_priority(
     volume, timing, date = RecordFact.FIXED_VOLUME, RecordFact.OPENING_VISIBLE, RecordFact.COMPLETION_AT
     outcome = replace(_STANDING.outcome, gaps=tuple(CandidateGap(42, fact) for fact in (date, volume, timing)))
     standing = replace(_STANDING, criterion=criterion, outcome=outcome)
-    detail = PublicRecordDetail.from_standing(standing, catalogue_name("Door"), {42: _holder()})
+    detail = PublicRecordDetail.from_standing(standing, {42: _holder()})
     assert [gap.field for gap in detail.gaps] == ([volume, timing, date] if volume_first else [timing, volume, date])
 
 
@@ -327,10 +293,8 @@ def _holder() -> PublicBuildSummary:
 
 async def test_record_detail_serializes_the_application_read_model() -> None:
     records = create_autospec(PublicRecordQueryService, instance=True)
-    name = _STANDING.catalogue_name
-    assert name is not None
     records.get.return_value = replace(
-        PublicRecordDetail.from_standing(_STANDING, name, {42: _holder()}), refresh_pending=True
+        PublicRecordDetail.from_standing(_STANDING, {42: _holder()}), refresh_pending=True
     )
     handler = get(
         "/records/{record_id:int}",

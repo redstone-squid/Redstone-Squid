@@ -74,8 +74,11 @@ and stay as they are.
    all-time and at each alias target. Older releases are reached by browsing.
    The record page is done, together with its part of step 6: `/v1/records/{id}`
    reads one title in a scope, and the page shows release runs and criteria
-   from the timeline. `get_latest_record` and `get_record_history` stay only
-   for tests of per-version publication and go in step 7.
+   from the timeline. Listings, categories, series, choice counts, holder
+   changes and exports are done too: a list with no version
+   key shows all-time, and its links carry the list's scope.
+   `get_latest_record`, `get_record_history` and `get_published_record` stay
+   only for tests of per-version publication and go in step 7.
 5. **Events and notifications.** Derive `RecordChange` from timeline diffs,
    naming a title and the releases that changed (null for all-time). A
    subscription names a title and a scope key: `all_time`, an alias name or a

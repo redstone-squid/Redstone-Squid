@@ -68,15 +68,16 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     async with factory() as uow:
         listing = (await uow.records.list_published_records(page_size=20)).items
         assert len(listing) == len(RecordCriterion)
-        assert all(r.door_evidence is None for r in listing)
-        assert all("6x3" in r.catalogue_name.formal.first_line for r in listing)
+        assert all("6x3" in r.name.formal.first_line for r in listing)
         smallest = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         first = next(r for r in listing if r.criterion is RecordCriterion.FIRST)
         assert smallest.holder_build_ids == (family_id,)
         assert first.holder_build_ids == (fixed_id,)
-        assert smallest.result_id is not None
-        detail = await uow.records.get_published_record(smallest.result_id)
+        # Door evidence is kept only in the per-version tables.
+        detail = await uow.records.get_latest_record(smallest.title_id)
         assert detail is not None
+        assert detail.result_id is not None
+        result_id = detail.result_id
         assert detail.door_evidence is not None
         original_evidence = detail.door_evidence
         configuration = next(c for c in original_evidence.evaluation.configurations if c.build_id == family_id)
@@ -84,7 +85,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         assert configuration.volume == 30
         assert configuration.timing_variants == ((3, None, None, None, None, None),)
     async with sessions() as session:
-        holder = await session.scalar(select(RecordHolder).where(RecordHolder.result_id == smallest.result_id))
+        holder = await session.scalar(select(RecordHolder).where(RecordHolder.result_id == result_id))
         assert holder is not None
         assert holder.completion_at is None
         assert holder.metric_snapshot == {
@@ -93,14 +94,14 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             "volume": 30,
             "timing": [3, None, None, None, None, None],
         }
-        result = await session.get(RecordResult, smallest.result_id)
+        result = await session.get(RecordResult, result_id)
         assert result is not None
         assert not result.history_complete
         loader = SearchProjectionLoader(session)
         build_projection = await loader.load("build", str(family_id))
         assert build_projection is not None
         await SearchProjectionRepository(session).replace(build_projection)
-        projection = await loader.load("record", f"record:{smallest.record_id}")
+        projection = await loader.load("record", f"record:{smallest.title_id}")
         assert projection is not None
         assert projection.document_data["holder_metrics"] == {str(family_id): holder.metric_snapshot}
 
@@ -113,17 +114,19 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             }
         )
     async with factory() as uow:
-        unchanged = await uow.records.get_published_record(smallest.result_id)
+        unchanged = await uow.records.get_published_record(result_id)
         assert unchanged is not None
         assert unchanged.door_evidence == original_evidence
     await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
     async with factory() as uow:
         listing = (await uow.records.list_published_records(page_size=20)).items
         replacement = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
-        assert replacement.record_id == smallest.record_id
+        assert replacement.title_id == smallest.title_id
         assert replacement.holder_build_ids == (fixed_id,)
         # The result is updated in place, so it keeps its ID.
-        assert replacement.result_id == smallest.result_id
+        updated = await uow.records.get_latest_record(smallest.title_id)
+        assert updated is not None
+        assert updated.result_id == result_id
     # Explicitly requesting a large size creates only that category, using the new source facts.
     service = RecordService(computation, permissions=PermissionService(uow_factory=factory), uow_factory=factory)
     await service.lookup_or_materialize(
@@ -136,13 +139,10 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         # Only the family competes at 9999x3, and it has no completion date, so "first" has no result.
         assert len(listing) == 2 * len(RecordCriterion) - 1
         large = next(
-            r
-            for r in listing
-            if r.criterion is RecordCriterion.SMALLEST and "9999x3" in r.catalogue_name.formal.first_line
+            r for r in listing if r.criterion is RecordCriterion.SMALLEST and "9999x3" in r.name.formal.first_line
         )
         assert large.holder_build_ids == (family_id,)
-        assert large.result_id is not None
-        detail = await uow.records.get_published_record(large.result_id)
+        detail = await uow.records.get_latest_record(large.title_id)
         assert detail is not None
         assert detail.door_evidence is not None
         assert detail.door_evidence.evaluation.configurations[0].volume == 999900

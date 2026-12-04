@@ -1,12 +1,14 @@
 """Catalogue order for published and indexed record identities."""
 
-from sqlalchemy import String, func
+from typing import Any
+
+from sqlalchemy import Integer, String, case, cast, func
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 
 from squid.core.builds.domain import DOOR_ORIENTATION_NAMES, FLIPPABLE_ORIENTATIONS
 
 
-def door_opening(category: ColumnElement[str]) -> ColumnElement[str]:
+def door_opening(category: SQLColumnExpression[str]) -> ColumnElement[str]:
     """A door category key's opening size, such as `3x3` or `3x3x2`; null for other kinds."""
     return func.substring(category, r"^door:door\|([0-9]+x[0-9]+(?:x[0-9]+)?)\|")
 
@@ -27,8 +29,7 @@ def category_order_key(category: ColumnElement[str]) -> ColumnElement[str]:
     Fixed-width decimal components keep the key usable by the public list's string cursors.
     Category keys contain canonical restriction IDs once each, regardless of their aliases.
     """
-    restrictions = func.substring(category, r":r\[([0-9,]*)\]:p\[")
-    count = func.cardinality(func.string_to_array(restrictions, ","))
+    count = category_restriction_count(category)
     opening = door_opening(category)
     length = func.substring(category, r"^extender:extender\|[^|]*\|([0-9]+)\|")
     width = func.coalesce(func.split_part(opening, "x", 1), length)
@@ -50,3 +51,21 @@ def category_series(category: SQLColumnExpression[str]) -> ColumnElement[str]:
     """
     door = func.regexp_replace(category, r"^door:door\|[^|]*\|", "door:door|")
     return func.regexp_replace(door, r"^(extender:extender\|[^|]*)\|[^|]*\|", r"\1|", type_=String)
+
+
+def door_opening_axes(
+    category: SQLColumnExpression[str],
+) -> tuple[ColumnElement[Any], ColumnElement[Any], ColumnElement[Any]]:
+    """A door category's opening width, height and depth; depth is 1 for a flat opening.
+
+    Each is null for other kinds and for parameterized openings such as `nx(n+1)`, which the
+    size pattern leaves out.
+    """
+    size = door_opening(category)
+    width, height, depth = (cast(func.nullif(func.split_part(size, "x", axis), ""), Integer) for axis in (1, 2, 3))
+    return width, height, func.coalesce(depth, case((size.is_not(None), 1)))
+
+
+def category_restriction_count(category: SQLColumnExpression[str]) -> ColumnElement[int]:
+    restrictions = func.substring(category, r":r\[([0-9,]*)\]:p\[")
+    return func.cardinality(func.string_to_array(restrictions, ","))

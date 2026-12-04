@@ -204,8 +204,6 @@ const schematicDetail: BuildDetail = {
 
 const records = [
   {
-    result_id: 11,
-    definition_id: 4,
     record_id: 11,
     catalogue_name: {
       formal: {
@@ -218,6 +216,7 @@ const records = [
     build_kind: "door",
     edition: "Java",
     category_key: "door:door|5x5|t[]|Door:r[]:p[]",
+    release: null,
     status: "resolved",
     holder_build_ids: [1],
     holders: [
@@ -230,18 +229,15 @@ const records = [
       },
     ],
     metrics: { opening_time: { value: 12, unit: "game_ticks", display: "12 gt" } },
-    computed_at: frozenDate,
+    changed_at: frozenDate,
   },
   {
-    result_id: 12,
-    definition_id: 5,
     record_id: 22,
     catalogue_name: fixtureName("Smallest piston extender", null),
     criterion: "smallest",
     build_kind: "extender",
     edition: "Java",
-    release: "Java 1.21.7",
-    version_id: 7,
+    release: { version_id: 7, major: 1, minor: 21, patch: 7 },
     category_key: "extender:extender|Upward|3|t[]:r[]:p[]",
     status: "resolved",
     holder_build_ids: [3],
@@ -253,7 +249,7 @@ const records = [
         preview: null,
       },
     ],
-    computed_at: frozenDate,
+    changed_at: frozenDate,
   },
 ] satisfies [PublicRecordSummary, PublicRecordSummary];
 

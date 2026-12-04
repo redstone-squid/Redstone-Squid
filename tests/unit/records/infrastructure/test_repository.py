@@ -118,6 +118,7 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
     listing = Mock(**{"unique.return_value.all.return_value": []})
     session.execute.side_effect = [slugs, tags, slugs, tags, listing]
     session.scalar.return_value = 0
+    session.scalars.return_value = [3]  # The up-to-date alias's target.
     repository = PostgresRecordRepository(lambda: session)
     filters = RecordListFilters(
         build_kinds=(BuildKind.DOOR,),
@@ -129,8 +130,8 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
 
     for statement in (session.execute.call_args.args[0], session.scalar.call_args.args[0]):
         sql = str(statement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
-        assert "record_version_aliases.name = 'up_to_date'" in sql
-        assert "record_titles.build_kind = 'door'" in sql
+        assert "versions.id IN (3)" in sql
+        assert "record_timeline_titles.build_kind = 'door'" in sql
         assert "jsonb_array_length" in sql
         assert "title_definition_tags.tag_id = 17" in sql
         assert "(,[0-9]+)*" in sql
