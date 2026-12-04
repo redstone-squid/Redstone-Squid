@@ -80,8 +80,17 @@ and stay as they are.
    items move to titles.
 6. **API and web.** `GET /v1/records/{id}?version=` serves any scope, including
    `at` and `as_published_at`. `/v1/records/standings/{version}` becomes the
-   listing's `version` filter. Old IDs redirect. One record page, whose version
-   picker comes from coverage, and no `legacy` map.
+   listing's `version` filter, and `/records/{edition}/releases/{version}`
+   redirects to the records list with that scope, keeping its full filters.
+   Old IDs redirect. Decided with the maintainer:
+   - The record page is addressed by title with `?version=`, all-time when
+     omitted. Links from the list carry the list's scope. The version picker
+     comes from coverage, so the `legacy` map goes.
+   - The record page has a **By release** section: one line per run of
+     releases sharing an outcome, with its holders and measurements.
+   - A scope without holders says so and links to its last holder.
+   - The build page lists each title once, with the scopes the build holds it
+     in, such as *all-time · up to date · 1.19–1.21*.
 7. **Contract.** Copy `title_ledger` into the publication archive, renumber
    titles to the old record IDs, write redirects, and drop `record_titles`'
    version scope and the `title_*` result, holder, history and ledger
