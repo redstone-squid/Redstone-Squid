@@ -53,11 +53,14 @@
    * with its hydrated gallery, and `frontierChart` replaces the static frontier chart, such as
    * with its hydrated one.
    */
-  let {
-    record,
-    media,
-    frontierChart,
-  }: { record: RecordView; media?: Snippet; frontierChart?: Snippet } = $props();
+  type Props = {
+    record: RecordView;
+    media?: Snippet;
+    frontierChart?: Snippet;
+    /** Never rendered. Astro's type check passes two or more named slots as `children`. */
+    children?: Snippet;
+  };
+  let { record, media, frontierChart }: Props = $props();
   const kind = $derived(buildKindLabel(record.build_kind));
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>

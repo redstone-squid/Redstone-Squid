@@ -52,6 +52,8 @@
     lastPage?: { page: number; href: string } | null;
     scope?: Snippet;
     filters?: Snippet;
+    /** Never rendered. Astro's type check passes two or more named slots as `children`. */
+    children?: Snippet;
   };
   let { url, state, listing, pagination, lastPage = null, scope, filters }: Props = $props();
 

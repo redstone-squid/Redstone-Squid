@@ -12,6 +12,8 @@
     primary: Snippet;
     secondary?: Snippet;
     destructive?: Snippet;
+    /** Never rendered. Astro's type check passes two or more named slots as `children`. */
+    children?: Snippet;
     note?: string;
     sticky?: boolean;
     class?: string;
