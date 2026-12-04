@@ -207,6 +207,15 @@ class ComputedRecordResult:
     frontier_history: tuple[FrontierPeriod, ...] = ()
     frontier_candidates: tuple[FrontierEntrant, ...] = ()
 
+    def at_version(self, version_id: int | None) -> Self:
+        """The same result for another version scope whose eligible builds are identical."""
+        if version_id == self.version_id:
+            return self
+        evidence = self.door_evidence
+        if evidence is not None:
+            evidence = evidence.model_copy(update={"evaluation": replace(evidence.evaluation, version_id=version_id)})
+        return replace(self, version_id=version_id, door_evidence=evidence)
+
 
 @dataclass(frozen=True, slots=True)
 class HolderHistoryEntry:
@@ -239,7 +248,8 @@ class ComputationBatch:
     full: bool = False
     door_regions: tuple[ComputedDoorRegions, ...] | None = None
     """Every active regional record query at this generation, or None when omitted from this batch."""
-    release_periods: tuple[ReleasePeriod, ...] | None = None
+    release_periods: tuple[ReleasePeriod, ...] = ()
+    """Release standings of every title whose category key is in `affected_categories`."""
 
 
 @dataclass(frozen=True, slots=True)

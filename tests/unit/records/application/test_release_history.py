@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 from squid.core.builds.domain.expansion import ExpansionParameter
 from squid.core.records.application import RecordComputationService
-from squid.core.records.application.computation.release_history import ReleasePeriod, compute_release_periods
+from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.models import CandidateBuild, StandingHolder
@@ -33,10 +33,11 @@ def smallest(*sources: CandidateBuild) -> list[ReleasePeriod]:
         rules_revision_id=1,
         requested=(),
         sources=sources,
+        full=True,
     )
     return [
         row
-        for row in compute_release_periods(snapshot, RecordComputationService(uow_factory=Mock()))
+        for row in RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot).release_periods
         if row.criterion is RecordCriterion.SMALLEST
     ]
 
@@ -52,12 +53,13 @@ def test_releases_diverge_then_share_the_same_period_again() -> None:
     assert len([r for r in rows if r.current]) == 1
 
 
-def test_undated_winners_only_appear_in_current_standings_and_ties_split_history() -> None:
+def test_undated_winners_only_appear_in_current_standings_and_ties_keep_the_period() -> None:
     rows = smallest(source(1, 1, 30, 1), source(2, 2, 30, 1), source(3, None, 15, 1))
-    first, tie, current = sorted(rows, key=lambda row: (row.current, row.held_from.day if row.held_from else 0))
-    assert first.outcome.ties == ()
-    assert tie.outcome.ties == (2,)
+    past, current = sorted(rows, key=lambda row: row.current)
+    assert (past.held_from.day if past.held_from else None, past.held_until) == (1, None)
+    assert past.outcome.holders == (StandingHolder(1, {"volume": 30, "timing": None}),)
     assert current.outcome.holders == (StandingHolder(3, {"volume": 15, "timing": None}),)
+    assert current.outcome.ties == ()
     assert current.outcome.history_complete is False
     assert current.current
     assert current.held_from is None
@@ -92,7 +94,7 @@ def test_family_frontier_current_matches_live_configuration_standings() -> None:
     )
     service = RecordComputationService(uow_factory=Mock())
     records = {record.criterion: record for record in service.compute_snapshot(snapshot).records if record.version_id}
-    for period in compute_release_periods(snapshot, service):
+    for period in service.compute_snapshot(snapshot).release_periods:
         if not period.current:
             continue
         record = records[period.criterion]
@@ -108,7 +110,8 @@ def test_family_frontier_current_matches_live_configuration_standings() -> None:
             assert period.outcome.frontier.points == record.frontier.points
 
 
-def test_undated_build_without_timings_leaves_frontier_history_complete() -> None:
+def test_undated_frontier_holder_leaves_history_incomplete() -> None:
+    # Build 2 has no timing, but its volume still earns the smallest point.
     dated = replace(
         fixed(),
         door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
@@ -124,6 +127,7 @@ def test_undated_build_without_timings_leaves_frontier_history_complete() -> Non
         sources=(dated, source(2, None, 10, 1)),
         full=True,
     )
-    periods = compute_release_periods(snapshot, RecordComputationService(uow_factory=Mock()))
+    periods = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot).release_periods
     frontier = next(period for period in periods if period.criterion is RecordCriterion.FRONTIER and period.current)
-    assert frontier.outcome.history_complete is True
+    assert 2 in {holder.build_id for holder in frontier.outcome.holders}
+    assert frontier.outcome.history_complete is False

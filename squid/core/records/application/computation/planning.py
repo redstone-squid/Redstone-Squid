@@ -15,7 +15,6 @@ from squid.core.records.application.models import (
     CandidateBuild,
     CandidateTag,
     CategoryCandidates,
-    ScopedCategory,
 )
 from squid.core.records.application.restrictions import (
     matching_restrictions,
@@ -38,15 +37,42 @@ from squid_i18n import md_tr
 
 
 @dataclass(frozen=True, slots=True)
+class Population:
+    """Releases of one edition with the same eligible builds, so every result is the same.
+
+    `releases` is None for all-time. `scopes` lists the version scopes with record IDs
+    that the population serves: all-time, alias targets and releases that have IDs.
+    """
+
+    releases: frozenset[int] | None
+    scopes: tuple[int | None, ...]
+
+    @property
+    def version_id(self) -> int | None:
+        """The version the population is ranked at, preferring one of its scopes."""
+        if self.scopes:
+            return self.scopes[0]
+        return None if self.releases is None else min(self.releases)
+
+
+@dataclass(frozen=True, slots=True)
 class EditionRecordPlan:
-    """Work for one edition. Affected categories without candidates can retire."""
+    """Work for one edition.
+
+    Each population ranks the categories in `keys`, or all of its categories when
+    `keys` is None in a full batch. `expected_keys` is set by a backstop.
+    """
 
     edition: Edition
     snapshot: RecordSnapshot
-    affected_categories: frozenset[ScopedCategory]
-    categories_to_rank: tuple[tuple[int | None, CategoryCandidates], ...]
-    expected_changes: frozenset[ScopedCategory] | None
+    populations: tuple[Population, ...]
+    keys: frozenset[str] | None
+    expected_keys: frozenset[str] | None
     refresh_door_regions: bool
+
+    @property
+    def scopes(self) -> tuple[int | None, ...]:
+        return tuple(scope for population in self.populations for scope in population.scopes)
 
 
 class RecordPlanner:
@@ -55,33 +81,55 @@ class RecordPlanner:
         self.category_limit = category_limit
 
     def plan(self, inputs: RecordSnapshot, edition: Edition) -> EditionRecordPlan:
+        """Group releases into populations and find the category keys a batch must rank.
+
+        An incremental batch works out the affected keys in every population and
+        ranks their union everywhere, so each title is complete across releases.
+        """
         snapshot = inputs.for_edition(edition)
-        prior = snapshot.prior
-        affected: set[ScopedCategory] = set()
-        expected: set[ScopedCategory] = set()
-        ranked: list[tuple[int | None, CategoryCandidates]] = []
-        for version_id in snapshot.version_ids:
-            record_rebuild_checkpoint("planning categories")
-            scope = self.scope_categories(snapshot, version_id, edition)
-            targets = {key for version, key in snapshot.targets if version == version_id}
-            if snapshot.full:
-                keys = scope.categories.keys() | {key for version, key in prior.live if version == version_id}
-            else:
-                keys = scope.affected(snapshot.changed_builds, prior) | targets
-            if snapshot.expected_builds is not None:
-                expected.update((version_id, key) for key in scope.affected(snapshot.expected_builds, prior) | targets)
-            affected.update((version_id, key) for key in keys)
-            ranked.extend((version_id, scope.categories[key]) for key in sorted(keys) if key in scope.categories)
-        if snapshot.full:
-            affected.update(prior.live)
+        populations = self._populations(snapshot, edition)
+        keys: set[str] | None = None
+        expected: set[str] | None = None
+        if not snapshot.full:
+            targets = {key for _, key in snapshot.targets}
+            keys = set(targets)
+            expected = set(targets) if snapshot.expected_builds is not None else None
+            for population in populations:
+                record_rebuild_checkpoint("planning categories")
+                scope = self.scope_categories(snapshot, population.version_id, edition)
+                # Prior memberships are stored per version scope.
+                for version_id in population.scopes or (population.version_id,):
+                    scoped = replace(scope, version_id=version_id)
+                    keys |= scoped.affected(snapshot.changed_builds, snapshot.prior)
+                    if expected is not None and snapshot.expected_builds is not None:
+                        expected |= scoped.affected(snapshot.expected_builds, snapshot.prior)
         return EditionRecordPlan(
             edition=edition,
             snapshot=snapshot,
-            affected_categories=frozenset(affected),
-            categories_to_rank=tuple(ranked),
-            expected_changes=None if snapshot.expected_builds is None else frozenset(expected),
+            populations=populations,
+            keys=None if keys is None else frozenset(keys),
+            expected_keys=None if expected is None else frozenset(expected),
             refresh_door_regions=snapshot.kind is BuildKind.DOOR and (snapshot.full or bool(snapshot.changed_builds)),
         )
+
+    @staticmethod
+    def _populations(snapshot: RecordSnapshot, edition: Edition) -> tuple[Population, ...]:
+        members: dict[int, list[int]] = defaultdict(list)
+        for source in snapshot.sources:
+            for version in source.version_ids:
+                if (version in snapshot.bedrock_version_ids) == (edition == "Bedrock"):
+                    members[version].append(source.candidate.build_id)
+        groups: dict[tuple[int, ...], set[int]] = defaultdict(set)
+        for version, ids in members.items():
+            groups[tuple(ids)].add(version)
+        scopes = [version for version in snapshot.version_ids if version is not None]
+        populations = [Population(None, (None,) if None in snapshot.version_ids else ())]
+        populations.extend(
+            Population(frozenset(releases), tuple(v for v in scopes if v in releases)) for releases in groups.values()
+        )
+        # A scope without eligible builds still needs its records retired.
+        populations.extend(Population(frozenset({v}), (v,)) for v in scopes if v not in members)
+        return tuple(populations)
 
     def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
         """Find every category and its members in one version scope, without resolving records."""

@@ -216,11 +216,15 @@ def test_reclassifying_a_java_door_plans_both_openings() -> None:
     changed = frozenset({1})
     snapshot = _snapshot({1: corrected}, changed_builds=changed, full=False, prior=publication.prior(changed))
 
-    plan = service.planner.plan(snapshot, "Java")
     old_key = "door:door|3x3|t[]|Door:r[]:p[]"
     new_key = "door:door|4x4|t[]|Door:r[]:p[]"
-    assert plan.affected_categories == {(version, key) for version in (None, _PIN) for key in (old_key, new_key)}
-    assert [(v, c.identity.key) for v, c in plan.categories_to_rank] == [(None, new_key), (_PIN, new_key)]
-    assert not service.planner.plan(snapshot, "Bedrock").affected_categories
-    publication.apply(service.compute_snapshot(snapshot))
+    assert service.planner.plan(snapshot, "Java").keys == {old_key, new_key}
+    assert not service.planner.plan(snapshot, "Bedrock").keys
+    batch = service.compute_snapshot(snapshot)
+    assert batch.affected_categories == {(version, key) for version in (None, _PIN) for key in (old_key, new_key)}
+    assert {(record.version_id, record.category.identity.key) for record in batch.records} == {
+        (None, new_key),
+        (_PIN, new_key),
+    }
+    publication.apply(batch)
     assert publication == _published(service, {1: corrected})

@@ -762,8 +762,9 @@ class PostgresRecordRepository:
         await self._publish_categories(session, batch.kind, updated_categories)
         if batch.door_regions is not None and batch.input_generation == await self.input_generation(BuildKind.DOOR):
             await self.regions.publish(run, batch.door_regions, now)
-        if batch.release_periods is not None and batch.input_generation == await self.input_generation(batch.kind):
-            await replace_release_timelines(session, batch.kind, batch.release_periods, run=run)
+        if batch.input_generation == await self.input_generation(batch.kind):
+            keys = None if batch.full else {key for _, key in batch.affected_categories}
+            await replace_release_timelines(session, batch.kind, batch.release_periods, keys, run=run)
         if batch.full and not frontier_baselined:
             await session.execute(
                 update(RecordInputGeneration)

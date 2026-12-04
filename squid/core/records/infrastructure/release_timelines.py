@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import replace
 from datetime import datetime
 from itertools import batched
@@ -49,11 +49,24 @@ from squid.core.versions.models import Version
 
 
 async def replace_release_timelines(
-    session: AsyncSession, kind: BuildKind, periods: Sequence[ReleasePeriod], *, run: ComputationRun | None = None
+    session: AsyncSession,
+    kind: BuildKind,
+    periods: Sequence[ReleasePeriod],
+    keys: Collection[str] | None = None,
+    *,
+    run: ComputationRun | None = None,
 ) -> None:
-    """Replace the projection, archiving changed standings for the accepted run."""
+    """Replace the titles of the category `keys`, or every title of the kind when None.
+
+    A title among them without periods retires. Changed standings are archived for
+    the accepted `run`.
+    """
     titles = await session.scalars(select(TimelineTitle).where(TimelineTitle.build_kind == kind))
-    existing = {(title.edition, title.category_key, title.base_title): title for title in titles}
+    existing = {
+        (title.edition, title.category_key, title.base_title): title
+        for title in titles
+        if keys is None or title.category_key in keys
+    }
     grouped: dict[tuple[str, str, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
     payloads: dict[bytes, dict[str, object]] = {}
     for period in periods:

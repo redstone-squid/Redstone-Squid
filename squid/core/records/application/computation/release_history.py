@@ -1,39 +1,18 @@
-"""Reconstruct release-specific standings and share periods across compatible releases."""
+"""Share each population's results and holder periods across compatible releases."""
 
 import json
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Protocol
+from itertools import pairwise
 
-from squid.core.builds.domain.expansion_evaluation import PointStatus
-from squid.core.records.application.computation.planning import RecordPlanner
-from squid.core.records.application.computation.progress import record_rebuild_checkpoint
-from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.doors.categories import door_category_lookup
-from squid.core.records.application.doors.live import evaluate_door_record
-from squid.core.records.application.measurements import configuration_metric_snapshot, fixed_metric_snapshot
-from squid.core.records.application.models import (
-    CandidateBuild,
-    CategoryCandidates,
-    StandingHolder,
-    StandingOutcome,
-)
-from squid.core.records.domain.comparison import ranked_timings
-from squid.core.records.domain.credit import BuildCredit
-from squid.core.records.domain.frontier import FrontierResolution, resolve_frontier
-from squid.core.records.domain.models import (
-    Candidate,
-    RecordCriterion,
-)
-from squid.core.records.domain.resolution import resolve_record
-from squid.core.records.domain.rules import record_criteria, timing_methods
+from squid.core.records.application.history import DoorHolderPeriod
+from squid.core.records.application.measurements import metric_snapshot
+from squid.core.records.application.models import ComputedRecordResult, StandingHolder, StandingOutcome
+from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
+from squid.core.records.domain.models import RecordCriterion
 from squid.core.versions.domain import Edition
-
-
-class CategoryCalculator(Protocol):
-    planner: RecordPlanner
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +32,8 @@ class ReleasePeriod:
 class _Coverage:
     outcome: StandingOutcome
     current_releases: set[int] = field(default_factory=set)
-    # Entering and leaving an outcome both toggle these releases at the boundary.
+    # Entering and leaving an outcome both toggle these releases at the boundary,
+    # so a population that keeps the outcome across a boundary leaves it unchanged.
     boundaries: dict[datetime, set[int]] = field(default_factory=lambda: defaultdict(set))
 
     def periods(self, edition: Edition, key: str, criterion: RecordCriterion) -> Iterable[ReleasePeriod]:
@@ -72,6 +52,89 @@ class _Coverage:
             )
 
 
+@dataclass(slots=True)
+class ReleaseHistory:
+    """Merge the results of each release population into periods shared across releases.
+
+    Every population ranks a category once. Identical outcomes at different releases
+    share a period, so a title usually needs one row for all of its releases.
+    """
+
+    _titles: dict[tuple[Edition, str, RecordCriterion], dict[str, _Coverage]] = field(
+        default_factory=lambda: defaultdict(dict)
+    )
+
+    def add(self, edition: Edition, releases: frozenset[int], record: ComputedRecordResult) -> None:
+        """Add a population's result and its reconstructed holder periods."""
+        outcomes = self._titles[edition, record.category.identity.key, record.criterion]
+
+        def coverage(outcome: StandingOutcome) -> _Coverage:
+            key = json.dumps(outcome.payload(), sort_keys=True, separators=(",", ":"))
+            return outcomes.setdefault(key, _Coverage(outcome))
+
+        coverage(self._current(record)).current_releases.update(releases)
+        for held_from, held_until, outcome in self._past(record):
+            boundaries = coverage(outcome).boundaries
+            boundaries[held_from] ^= releases
+            if held_until is not None:
+                boundaries[held_until] ^= releases
+
+    def periods(self) -> tuple[ReleasePeriod, ...]:
+        return tuple(
+            period
+            for (edition, key, criterion), outcomes in sorted(self._titles.items())
+            for coverage in outcomes.values()
+            for period in coverage.periods(edition, key, criterion)
+        )
+
+    @staticmethod
+    def _current(record: ComputedRecordResult) -> StandingOutcome:
+        candidates = {candidate.build_id: candidate for candidate in record.category.candidates}
+        resolution = record.resolution
+        return StandingOutcome(
+            tuple(StandingHolder(id_, metric_snapshot(record, candidates[id_])) for id_ in resolution.holder_ids),
+            resolution.tied_ids,
+            resolution.gaps,
+            record.history_complete,
+            replace(record.frontier, gaps=()) if record.frontier is not None else None,
+        )
+
+    @staticmethod
+    def _past(record: ComputedRecordResult) -> Iterator[tuple[datetime, datetime | None, StandingOutcome]]:
+        """Yield each dated holder period with the outcome it implies."""
+        if record.frontier is not None:
+            # Frontier history dates each point. Slice it where any point starts or ends.
+            history = record.frontier_history
+            dates = sorted({p.held_from for p in history} | {p.held_until for p in history if p.held_until})
+            for start, end in pairwise((*dates, None)):
+                assert start is not None
+                active = sorted(
+                    (p for p in history if p.held_from <= start and (p.held_until is None or p.held_until > start)),
+                    key=lambda p: (p.volume is None, p.volume or 0),
+                )
+                if active:
+                    holders = sorted({id_ for p in active for id_ in p.holder_ids})
+                    yield (
+                        start,
+                        end,
+                        StandingOutcome(
+                            tuple(StandingHolder(id_, {}) for id_ in holders),
+                            frontier=FrontierResolution(
+                                tuple(FrontierPoint(p.volume, p.timings, p.holder_ids, ()) for p in active)
+                            ),
+                        ),
+                    )
+            return
+        candidates = {candidate.build_id: candidate for candidate in record.category.candidates}
+        for period in record.history:
+            configurations = period.configuration_ids if isinstance(period, DoorHolderPeriod) else None
+            holders = tuple(
+                StandingHolder(id_, metric_snapshot(record, candidates[id_], configuration_ids=configurations))
+                for id_ in period.build_ids
+            )
+            yield period.held_from, period.held_until, StandingOutcome(holders)
+
+
 def _runs(ids: set[int]) -> tuple[tuple[int, int], ...]:
     runs: list[tuple[int, int]] = []
     for value in sorted(ids):
@@ -80,136 +143,3 @@ def _runs(ids: set[int]) -> tuple[tuple[int, int], ...]:
         else:
             runs.append((value, value + 1))
     return tuple(runs)
-
-
-def compute_release_periods(snapshot: RecordSnapshot, calculator: CategoryCalculator) -> tuple[ReleasePeriod, ...]:
-    """Evaluate each distinct eligible population once, including disjoint release runs."""
-    periods: list[ReleasePeriod] = []
-    editions: tuple[Edition, ...] = ("Java", "Bedrock")
-    for edition in editions:
-        scoped = snapshot.for_edition(edition)
-        populations: dict[int, list[int]] = defaultdict(list)
-        for source in scoped.sources:
-            for version in source.version_ids:
-                if (version in snapshot.bedrock_version_ids) == (edition == "Bedrock"):
-                    populations[version].append(source.candidate.build_id)
-        by_population: dict[tuple[int, ...], set[int]] = defaultdict(set)
-        for version, ids in populations.items():
-            by_population[tuple(ids)].add(version)
-        titles: dict[tuple[str, RecordCriterion], dict[str, _Coverage]] = defaultdict(dict)
-        for releases in by_population.values():
-            version = min(releases)
-            categories = calculator.planner.scope_categories(scoped, version, edition).categories
-            sources = {s.candidate.build_id: s for s in scoped.sources if version in s.version_ids}
-            for key, category in categories.items():
-                record_rebuild_checkpoint("computing release history")
-                entrants = _Entrants.from_category(category, sources, scoped, version)
-                for criterion in record_criteria(snapshot.kind):
-                    if criterion is RecordCriterion.FRONTIER and not category.dimensions:
-                        continue
-                    entrants.accumulate(criterion, releases, titles[key, criterion])
-        for (key, criterion), outcomes in sorted(titles.items()):
-            record_rebuild_checkpoint("assembling release history")
-            for coverage in outcomes.values():
-                periods.extend(coverage.periods(edition, key, criterion))
-    return tuple(periods)
-
-
-@dataclass(slots=True)
-class _Entrants:
-    candidates: tuple[Candidate, ...]
-    methods: tuple[str, ...]
-    complete: bool
-    frontier_complete: bool
-    opening: tuple[int, int, int] | None
-    has_family: bool
-
-    @classmethod
-    def from_category(
-        cls, category: CategoryCandidates, sources: dict[int, CandidateBuild], snapshot: RecordSnapshot, version: int
-    ) -> _Entrants:
-        methods = timing_methods(snapshot.kind)
-        query = door_category_lookup(category.identity, version_id=version)
-        membership_known = True
-        if query is None:
-            candidates = category.candidates
-        else:
-            configurations = evaluate_door_record(
-                query, [sources[c.build_id] for c in category.candidates], evaluated_at=snapshot.captured_at
-            ).configurations
-            candidates = tuple(c.as_candidate() for c in configurations if c.membership is PointStatus.SUPPORTED)
-            membership_known = all(c.membership is not PointStatus.UNRESOLVED for c in configurations)
-
-        complete = membership_known and all(c.completion_at is not None for c in candidates)
-        frontier_complete = membership_known and all(
-            c.completion_at is not None
-            for c in candidates
-            if c.fixed_volume is not None and ranked_timings(c, methods) is not None
-        )
-        return cls(
-            candidates,
-            methods,
-            complete,
-            frontier_complete,
-            query.opening if query is not None else None,
-            any(sources[c.build_id].parameterization is not None for c in category.candidates),
-        )
-
-    def accumulate(self, criterion: RecordCriterion, releases: set[int], coverage: dict[str, _Coverage]) -> None:
-        dated: dict[datetime, list[Candidate]] = defaultdict(list)
-        for candidate in self.candidates:
-            if candidate.completion_at is not None:
-                dated[candidate.completion_at].append(candidate)
-        active: list[Candidate] = []
-        previous = None
-        for date, completed in sorted(dated.items()):
-            active.extend(completed)
-            period = self.resolve(criterion, active, coverage)
-            if period is not previous:
-                if previous is not None:
-                    previous.boundaries[date].update(releases)
-                if period is not None:
-                    period.boundaries[date].update(releases)
-                previous = period
-
-        # Undated competitors participate today but have no defensible start date.
-        current = (
-            previous if len(active) == len(self.candidates) else self.resolve(criterion, self.candidates, coverage)
-        )
-        if current is not None:
-            current.current_releases.update(releases)
-
-    def resolve(
-        self, criterion: RecordCriterion, candidates: Sequence[Candidate], coverage: dict[str, _Coverage]
-    ) -> _Coverage | None:
-        frontier = resolve_frontier(candidates, self.methods) if criterion is RecordCriterion.FRONTIER else None
-        resolution = (
-            frontier.as_record() if frontier is not None else resolve_record(criterion, candidates, self.methods)
-        )
-        if not resolution:
-            return None
-        credit = BuildCredit(candidates)
-        points = credit.frontier(frontier) if frontier is not None else None
-        builds = points.as_record() if points is not None else credit.record(resolution)
-        holders = set(resolution.holder_ids)
-        winners: dict[int, list[Candidate]] = defaultdict(list)
-        for candidate in candidates:
-            if candidate.entrant_id in holders:
-                winners[candidate.build_id].append(candidate)
-        outcome = StandingOutcome(
-            tuple(
-                StandingHolder(
-                    build,
-                    configuration_metric_snapshot(criterion, self.opening, winners[build])
-                    if self.opening is not None and (self.has_family or points is not None)
-                    else fixed_metric_snapshot(criterion, winners[build][0]),
-                )
-                for build in builds.holder_ids
-            ),
-            builds.tied_ids,
-            builds.gaps,
-            self.frontier_complete if points is not None else self.complete,
-            FrontierResolution(points.points) if points is not None else None,
-        )
-        key = json.dumps(outcome.payload(), sort_keys=True, separators=(",", ":"))
-        return coverage.setdefault(key, _Coverage(outcome))

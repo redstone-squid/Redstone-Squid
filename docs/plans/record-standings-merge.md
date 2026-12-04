@@ -56,12 +56,14 @@ and stay as they are.
 1. **Type the outcome.** Replace the JSON dict in `ReleasePeriod` and
    `ReleaseStanding` with `StandingOutcome`. Remove
    `GET /v1/records/{id}/releases/{version}`, which returns the raw dict and has
-   no callers.
-2. **One computation.** `compute_release_periods` also ranks the all-time
-   population and produces everything `compute_snapshot` publishes: gaps, door
-   evidence, frontier history, memberships and fingerprints. Prune it by
-   affected category keys across every population. A full item still ranks
-   everything. Delete the old ranking path.
+   no callers. Done.
+2. **One computation.** `compute_snapshot` ranks each release population and
+   all-time once, pruned to the category keys affected in any population.
+   Release periods are merged from those results, and the second ranking is
+   gone. Done. An incremental batch still generates each population's
+   categories twice: once to find affected keys, once to rank them.
+   Release history now follows published holder history, so ties no longer
+   split a period.
 3. **Range-aware storage.** In one migration, merge `record_titles` by title,
    write redirects, add `releases` to results, history and ledger, and move the
    timeline rows into them. Drop the `record_timeline_*` tables. Publication

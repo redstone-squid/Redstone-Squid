@@ -59,13 +59,16 @@ causes an individual catalogue record to exist.
 
 1. The [worker](../squid/core/records/application/computation/service.py) claims queued changes for one build kind. It captures the approved
    builds, both edition pins, rules revision and prior publication in a snapshot.
-2. [RecordPlanner.plan](../squid/core/records/application/computation/planning.py) partitions the snapshot by edition, then discovers
-   categories separately for all-time and that edition’s pinned release. Its plan
-   lists categories to rank and every category where old results can retire.
-   Correcting a Java door from 3×3 to 4×4 can affect both openings.
-3. The computation ranks the planned categories and, for door edits or a full
-   rebuild, [compares doors across opening sizes](../squid/core/records/application/doors/region_computation.py). Publication
-   and acknowledgement of the claim share a transaction.
+2. [RecordPlanner.plan](../squid/core/records/application/computation/planning.py) partitions the snapshot by edition and groups
+   releases into **populations**: releases with the same eligible builds.
+   All-time is one more population. It lists the category keys to rank: every
+   key the changes can affect in any population, ranked in every population.
+   Correcting a Java door from 3×3 to 4×4 affects both openings.
+3. The computation ranks each population once, publishes the result under
+   every version scope with record IDs that the population serves, and
+   [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py).
+   For door edits or a full rebuild, it also [compares doors across opening sizes](../squid/core/records/application/doors/region_computation.py).
+   Publication and acknowledgement of the claim share a transaction.
 4. [Registered width ranges](../squid/core/records/application/doors/range_publication.py) have a separate worker. Enqueuing door work also
    queues every registered range through [a database trigger](../squid/core/persistence/postgres_entities/functions/enqueue_registered_door_ranges.sql). Each
    refresh captures its own inputs and can finish independently of the catalogue.

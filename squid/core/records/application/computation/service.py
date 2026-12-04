@@ -10,7 +10,7 @@ from squid.core.actors import ActingContext, application_operation
 from squid.core.records.application.computation.frontier import compute_frontier_record
 from squid.core.records.application.computation.planning import RecordPlanner
 from squid.core.records.application.computation.progress import monitor_record_rebuild, record_rebuild_checkpoint
-from squid.core.records.application.computation.release_history import compute_release_periods
+from squid.core.records.application.computation.release_history import ReleaseHistory
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import (
@@ -29,6 +29,7 @@ from squid.core.records.application.models import (
     RebuildSummary,
     RecomputeTarget,
     RecordInspection,
+    ScopedCategory,
 )
 from squid.core.records.application.ports import (
     RecomputeLease,
@@ -135,12 +136,7 @@ class RecordComputationService:
 
         # Non-abandoning cancellation keeps the capacity token until arithmetic
         # finishes, so repeated cancelled requests cannot spawn unbounded work.
-        def compute_publication() -> ComputationBatch:
-            batch = self.compute_snapshot(snapshot)
-            record_rebuild_checkpoint("computing release history")
-            return replace(batch, release_periods=compute_release_periods(snapshot, self))
-
-        return await anyio.to_thread.run_sync(compute_publication, limiter=self._compute_limiter)
+        return await anyio.to_thread.run_sync(self.compute_snapshot, snapshot, limiter=self._compute_limiter)
 
     async def preview(
         self,
@@ -191,23 +187,41 @@ class RecordComputationService:
         return await anyio.to_thread.run_sync(compare, limiter=self._compute_limiter)
 
     def compute_snapshot(self, snapshot: RecordSnapshot) -> ComputationBatch:
-        """Calculate a batch using only detached in-memory inputs."""
+        """Calculate a batch using only detached in-memory inputs.
+
+        Each population is ranked once. Its results are published under every version
+        scope it serves and merged into the release history.
+        """
         editions: tuple[Edition, ...] = ("Java", "Bedrock")
         plans = tuple(self.planner.plan(snapshot, edition) for edition in editions)
         records: list[ComputedRecordResult] = []
+        history = ReleaseHistory()
+        affected: set[ScopedCategory] = set(snapshot.prior.live) if snapshot.full else set()
+        expected: set[ScopedCategory] = set()
         for plan in plans:
-            for version_id, category in plan.categories_to_rank:
-                records.extend(self._resolve_category(plan.snapshot, version_id, category))
-                record_rebuild_checkpoint("ranking categories")
+            ranked: set[str] = set()
+            for population in plan.populations:
+                record_rebuild_checkpoint("planning categories")
+                scope = self.planner.scope_categories(plan.snapshot, population.version_id, plan.edition)
+                keys = scope.categories.keys() if plan.keys is None else plan.keys & scope.categories.keys()
+                for key in sorted(keys):
+                    ranked.add(key)
+                    for record in self._resolve_category(plan.snapshot, population.version_id, scope.categories[key]):
+                        if population.releases is not None:
+                            history.add(plan.edition, population.releases, record)
+                        records.extend(record.at_version(version) for version in population.scopes)
+                    record_rebuild_checkpoint("ranking categories")
+            keys = plan.keys if plan.keys is not None else ranked | {key for _, key in plan.snapshot.prior.live}
+            affected.update((version, key) for version in plan.scopes for key in keys)
+            expected.update((version, key) for version in plan.scopes for key in plan.expected_keys or ())
+        record_rebuild_checkpoint("assembling release history")
         return ComputationBatch(
             rules_revision_id=snapshot.rules_revision_id,
             kind=snapshot.kind,
             input_generation=snapshot.input_generation,
-            affected_categories=frozenset(category for plan in plans for category in plan.affected_categories),
+            affected_categories=frozenset(affected),
             records=tuple(records),
-            expected_changes=frozenset(category for plan in plans for category in plan.expected_changes or ())
-            if snapshot.expected_builds is not None
-            else None,
+            expected_changes=frozenset(expected) if snapshot.expected_builds is not None else None,
             full=snapshot.full,
             door_regions=tuple(
                 result
@@ -219,6 +233,7 @@ class RecordComputationService:
             )
             if any(plan.refresh_door_regions for plan in plans)
             else None,
+            release_periods=history.periods(),
         )
 
     def _resolve_category(
