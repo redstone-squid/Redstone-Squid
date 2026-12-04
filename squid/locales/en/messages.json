@@ -20114,7 +20114,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:102"
+      "squid/bot/catalogue/report_inbox.py:88"
     ]
   },
   "report-inbox-change-category": {
@@ -20123,7 +20123,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:155"
+      "squid/bot/catalogue/report_inbox.py:141"
     ]
   },
   "report-inbox-dismiss": {
@@ -20132,7 +20132,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:162"
+      "squid/bot/catalogue/report_inbox.py:148"
     ]
   },
   "report-inbox-dismissed": {
@@ -20141,7 +20141,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:225"
+      "squid/bot/catalogue/report_inbox.py:206"
     ]
   },
   "report-inbox-empty": {
@@ -20150,7 +20150,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:96"
+      "squid/bot/catalogue/report_inbox.py:82"
     ]
   },
   "report-inbox-fixed": {
@@ -20159,7 +20159,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:161"
+      "squid/bot/catalogue/report_inbox.py:147"
     ]
   },
   "report-inbox-fixed-done": {
@@ -20168,7 +20168,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:221"
+      "squid/bot/catalogue/report_inbox.py:202"
     ]
   },
   "report-inbox-heading": {
@@ -20177,7 +20177,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:91"
+      "squid/bot/catalogue/report_inbox.py:77"
     ]
   },
   "report-inbox-incorrect-data": {
@@ -20192,7 +20192,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:248"
+      "squid/bot/catalogue/report_inbox.py:230"
     ]
   },
   "report-inbox-invalid": {
@@ -20207,7 +20207,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:262"
+      "squid/bot/catalogue/report_inbox.py:244"
     ]
   },
   "report-inbox-line": {
@@ -20227,7 +20227,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:193"
+      "squid/bot/catalogue/report_inbox.py:180"
     ]
   },
   "report-inbox-line-category": {
@@ -20252,7 +20252,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:189"
+      "squid/bot/catalogue/report_inbox.py:176"
     ]
   },
   "report-inbox-line-category-note": {
@@ -20282,7 +20282,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:187"
+      "squid/bot/catalogue/report_inbox.py:174"
     ]
   },
   "report-inbox-line-note": {
@@ -20307,7 +20307,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:191"
+      "squid/bot/catalogue/report_inbox.py:178"
     ]
   },
   "report-inbox-more": {
@@ -20322,7 +20322,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:107"
+      "squid/bot/catalogue/report_inbox.py:93"
     ]
   },
   "report-inbox-next": {
@@ -20331,7 +20331,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:123"
+      "squid/bot/catalogue/report_inbox.py:109"
     ]
   },
   "report-inbox-open-build": {
@@ -20340,7 +20340,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:164"
+      "squid/bot/catalogue/report_inbox.py:150"
     ]
   },
   "report-inbox-previous": {
@@ -20349,7 +20349,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:118"
+      "squid/bot/catalogue/report_inbox.py:104"
     ]
   },
   "report-inbox-take-down": {
@@ -20358,7 +20358,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:145"
+      "squid/bot/catalogue/report_inbox.py:131"
     ]
   },
   "report-inbox-take-down-reason": {
@@ -20367,7 +20367,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:135"
+      "squid/bot/catalogue/report_inbox.py:121"
     ]
   },
   "report-inbox-take-down-title": {
@@ -20376,7 +20376,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:131"
+      "squid/bot/catalogue/report_inbox.py:117"
     ]
   },
   "report-inbox-taken-down": {
@@ -20385,7 +20385,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:238"
+      "squid/bot/catalogue/report_inbox.py:220"
     ]
   },
   "report-inbox-unknown-reporter": {
@@ -20394,7 +20394,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:178"
+      "squid/bot/catalogue/report_inbox.py:165"
     ]
   },
   "report-inbox-wrong-category": {
@@ -20409,7 +20409,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/report_inbox.py:255"
+      "squid/bot/catalogue/report_inbox.py:237"
     ]
   },
   "reports-category-required": {
@@ -20418,7 +20418,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/reports/application.py:78"
+      "squid/core/reports/application.py:97"
     ]
   },
   "reports-note-length": {
@@ -20427,7 +20427,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/reports/application.py:73"
+      "squid/core/reports/application.py:92"
     ]
   },
   "reports-note-required": {
@@ -20436,7 +20436,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/reports/application.py:75"
+      "squid/core/reports/application.py:94"
     ]
   },
   "schematic-block-count-disclaimer": {
