@@ -117,13 +117,13 @@ test("hovering a link prefetches its page", async ({ page, browserName, isMobile
   await page.goto("/about");
   const link = page
     .getByRole("navigation", { name: m.navPrimary("en") })
-    .getByRole("link", { name: m.navRecords("en") });
+    .getByRole("link", { name: m.navBuilds("en") });
   await link.hover();
   // Moderate eagerness fetches after about 200 ms of hovering, and the page cannot observe it.
   // eslint-disable-next-line playwright/no-wait-for-timeout
   await page.waitForTimeout(1000);
   await link.click();
-  await expect(page).toHaveURL("/records/java");
+  await expect(page).toHaveURL("/builds");
   // TypeScript's DOM types do not have deliveryType yet, so read it from the entry's JSON.
   const entry: unknown = await page.evaluate((): unknown =>
     performance.getEntriesByType("navigation")[0]?.toJSON(),

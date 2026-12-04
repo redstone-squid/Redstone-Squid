@@ -4,14 +4,13 @@ import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { SHOWCASE_ROWS } from "@/features/catalogue/showcase";
 import { recordsCategories, recordsChanges } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import Button from "@/ui/actions/Button.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import Section from "@/ui/patterns/Section.svelte";
-import { editionPath } from "@/features/catalogue/records-route";
+import { recordsEntry } from "@/features/catalogue/records-route";
 
 const client = Astro.locals.api;
 const [rows, changes] = await Promise.all([
@@ -29,7 +28,7 @@ const [rows, changes] = await Promise.all([
   <Layout pattern="stack" gap="xl">
     <PageHeader title={m.homeTitle()} size="display">
       <Fragment slot="actions">
-        <Button variant="primary" href={localizePath(editionPath("Java"))}>
+        <Button variant="primary" href={recordsEntry.href()}>
           {m.navRecords()}
         </Button>
       </Fragment>

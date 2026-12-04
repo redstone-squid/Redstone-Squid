@@ -55,12 +55,13 @@
    */
   type Props = {
     record: RecordView;
+    requestedScope?: string;
     media?: Snippet;
     frontierChart?: Snippet;
     /** Never rendered. Astro's type check passes two or more named slots as `children`. */
     children?: Snippet;
   };
-  let { record, media, frontierChart }: Props = $props();
+  let { record, requestedScope, media, frontierChart }: Props = $props();
   const kind = $derived(buildKindLabel(record.build_kind));
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
@@ -121,16 +122,15 @@
   // A scope is all-time or one release. Switching criterion keeps the scope; the version menu
   // stays on this criterion, so each switch changes one thing.
   const version = $derived(record.release?.version_id ?? null);
-  const scoped = (
-    link: { record_id: number; catalogue_name: CatalogueName },
-    release: number | null,
-  ) =>
-    recordHref({
-      record_id: link.record_id,
-      catalogue_name: link.catalogue_name,
-      edition: record.edition,
-      release: release === null ? null : { version_id: release },
-    });
+  const scoped = (link: { record_id: number; catalogue_name: CatalogueName }, scope: string) =>
+    recordHref(
+      {
+        record_id: link.record_id,
+        catalogue_name: link.catalogue_name,
+        edition: record.edition,
+      },
+      { edition: record.edition, scope },
+    );
   const criterionTabs = $derived(
     (record.criteria ?? [])
       .toSorted(
@@ -138,19 +138,23 @@
       )
       .map((tab) => ({
         label: recordCriterionLabel(tab.criterion),
-        href: scoped(tab, version),
+        href: scoped(tab, requestedScope ?? String(version ?? "all_time")),
         current: tab.record_id === record.record_id,
       })),
   );
   const runs = $derived(record.releases ?? []);
   // All-time leads, then every release the record is ranked at, newest first.
   const versions = $derived([
-    { label: versionScopeLabel("all_time"), href: scoped(record, null), current: version === null },
+    {
+      label: versionScopeLabel("all_time"),
+      href: scoped(record, "all_time"),
+      current: version === null,
+    },
     ...runs
       .flatMap((run) => run.releases)
       .map((release) => ({
         label: releaseNumber(release),
-        href: scoped(record, release.version_id),
+        href: scoped(record, String(release.version_id)),
         current: release.version_id === version,
       })),
   ]);

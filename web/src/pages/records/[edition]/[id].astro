@@ -56,7 +56,7 @@ const mediaBuild =
   image={holder && buildShareImage(holder)}
 >
   {mediaBuild ? (
-    <RecordDetail {record}>
+    <RecordDetail {record} requestedScope={version}>
       {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
       <Fragment slot="media">
         {media.length > 1 ? (
@@ -67,7 +67,7 @@ const mediaBuild =
       </Fragment>
     </RecordDetail>
   ) : (
-    <RecordDetail {record}>
+    <RecordDetail {record} requestedScope={version}>
       {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
     </RecordDetail>
   )}

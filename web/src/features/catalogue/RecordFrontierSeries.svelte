@@ -19,15 +19,20 @@
     seriesSizeLabel,
     timing,
   } from "./presentation";
-  import type { Edition } from "./records-route";
+  import type { Edition, RecordScope } from "./records-route";
 
   /**
    * A series of frontier records, one row per size listing every point from smallest to
    * fastest, so a row reads as that size's trade-off and the rows compare sizes. Each point's
    * card links to its first holder's build; the size links to the record and its full chart.
    */
-  type Props = { records: SeriesRecord[]; edition: Edition; kind: BuildKind };
-  let { records, edition, kind }: Props = $props();
+  type Props = {
+    records: SeriesRecord[];
+    edition: Edition;
+    kind: BuildKind;
+    recordScope?: RecordScope;
+  };
+  let { records, edition, kind, recordScope }: Props = $props();
 </script>
 
 <Layout as="ul" pattern="stack" gap="lg">
@@ -37,7 +42,7 @@
     {@const unit = timeUnit(points.flatMap((point) => point.timings[0] ?? []))}
     <Layout as="li" pattern="stack" gap="xs">
       <Heading level={3} size="sm">
-        <Link href={recordHref({ ...record, edition })} variant="standalone"
+        <Link href={recordHref({ ...record, edition }, recordScope)} variant="standalone"
           >{seriesSizeLabel(record)}</Link
         >
       </Heading>

@@ -185,10 +185,11 @@
           {/snippet}
         </ResultsToolbar>
         {#if listing.view === "series"}
-          <RecordSeriesList series={listing.items} />
+          <RecordSeriesList series={listing.items} recordScope={state} />
         {:else}
           <RecordCategoryTable
             categories={listing.items}
+            recordScope={state}
             criteria={columns}
             caption={m.recordsTitle()}
           />

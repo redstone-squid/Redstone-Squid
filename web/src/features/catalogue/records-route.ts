@@ -5,11 +5,32 @@ import type {
   RecordEditionReleases,
   RecordView,
 } from "@/generated/types.gen";
-import { localizePath } from "@/locales/locale";
 import { Route } from "@/navigation/route";
 import { readOpening } from "./door-opening";
 
 export type Edition = RecordView["edition"];
+export type RecordScope = { edition: Edition; scope: string };
+
+declare module "@/navigation/route" {
+  interface NavigationContext {
+    recordScope?: RecordScope;
+  }
+}
+
+export const recordsEntry = new Route<{ scope: string }>("/records");
+
+/** Missing and malformed scope values use all-time. */
+export const readRecordScope = (value: string | null | undefined): string =>
+  /^(?:[a-z][a-z0-9_-]{0,63}|\d{1,5})$/.exec(value ?? "")?.[0] ?? "all_time";
+
+export function recordDetailRoute(edition: Edition, id: number | string, slug = "") {
+  const segment = slug === "" ? String(id) : `${String(id)}-${encodeURIComponent(slug)}`;
+  return new Route<{ version: string }>(`${editionPath(edition)}/${segment}`, ({ recordScope }) =>
+    recordScope?.edition === edition && recordScope.scope !== "all_time"
+      ? { version: recordScope.scope }
+      : {},
+  );
+}
 
 /** Each edition has its own catalogue under `/records/<edition>`. */
 const EDITIONS = ["Java", "Bedrock"] as const satisfies readonly Edition[];
@@ -33,12 +54,12 @@ export function recordReleaseChoices(url: URL, { edition, releases }: RecordEdit
  * carry over between editions too, though a tag one edition lacks lists nothing.
  */
 export function scopeHref(url: URL, edition: Edition, scope: string): string {
-  const params = new URLSearchParams(
-    [...url.searchParams].filter(([key]) => key !== "scope" && key !== "page"),
-  );
-  if (scope !== "all_time") params.set("scope", scope);
-  const path = editionPath(edition);
-  return localizePath(params.size > 0 ? `${path}?${params}` : path);
+  const destination = recordsRoute(edition);
+  const target = new URL(url);
+  target.pathname = destination.path;
+  target.hash = "";
+  target.searchParams.delete("scope");
+  return destination.at(target, { recordScope: { edition, scope } }).update({ page: null });
 }
 
 /** The edition a path segment names, or undefined for any other segment. */
@@ -146,7 +167,11 @@ export const recordsRoute = (edition: Edition) =>
     tag: readonly string[];
     creator: number;
     page: number;
-  }>(editionPath(edition));
+  }>(editionPath(edition), ({ recordScope }) =>
+    recordScope?.edition === edition
+      ? { scope: recordScope.scope === "all_time" ? null : recordScope.scope }
+      : {},
+  );
 
 const pick = <T extends string>(values: readonly T[], value: string | null, fallback: T): T =>
   values.find((candidate) => candidate === value) ?? fallback;
@@ -167,7 +192,7 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
   return {
     edition,
     kind,
-    scope: /^(?:[a-z][a-z0-9_-]{0,63}|\d{1,5})$/.exec(params.get("scope") ?? "")?.[0] ?? "all_time",
+    scope: readRecordScope(params.get("scope")),
     view,
     criteria: view === "series" ? [criteria[0] ?? "smallest"] : criteria,
     opening: kind === "door" ? readOpening(params) : "",

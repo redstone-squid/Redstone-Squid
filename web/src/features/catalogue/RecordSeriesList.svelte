@@ -15,6 +15,7 @@
     seriesSizeLabel,
   } from "./presentation";
   import RecordFrontierSeries from "./RecordFrontierSeries.svelte";
+  import type { RecordScope } from "./records-route";
   import RecordHolder from "./RecordHolder.svelte";
 
   /**
@@ -27,8 +28,8 @@
    * to its record, which leads on to the build. Frontier series list their points instead, a row
    * per size.
    */
-  type Props = { series: RecordSeries[] };
-  let { series }: Props = $props();
+  type Props = { series: RecordSeries[]; recordScope?: RecordScope };
+  let { series, recordScope }: Props = $props();
 
   // A shared record's holders become a run of cards; a lone holder or none is one plain card.
   type Slot = {
@@ -65,6 +66,7 @@
           records={group.records}
           edition={group.edition}
           kind={group.build_kind}
+          {recordScope}
         />
       {:else}
         <!-- Two columns on a phone, so a long series isn't a column of large cards. The taller
@@ -78,7 +80,7 @@
                 run={slot.run}
                 runLabel={m.recordsSeriesShared()}
                 title={seriesSizeLabel(record)}
-                href={recordHref({ ...record, edition: group.edition })}
+                href={recordHref({ ...record, edition: group.edition }, recordScope)}
                 padding="sm"
               >
                 {#snippet media()}

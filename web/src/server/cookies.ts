@@ -2,8 +2,8 @@ import type { APIContext } from "astro";
 
 type Cookies = Pick<APIContext, "cookies">;
 
-/** Display preferences saved on this browser. */
-type Preference = "theme" | "contrast";
+/** Preferences saved on this browser. */
+type Preference = "theme" | "contrast" | "records_scope";
 
 export function readPreference({ cookies }: Cookies, name: Preference): string | undefined {
   return cookies.get(name)?.value;
@@ -25,7 +25,7 @@ export function writePreference(
     maxAge: 400 * 24 * 60 * 60,
     sameSite: "lax",
     httpOnly: true,
-    // Not `secure`: it holds a display preference, and the test server is plain HTTP.
+    // Not `secure`: it holds a browsing preference, and the test server is plain HTTP.
   });
 }
 

@@ -98,6 +98,12 @@ test("opens the records section on Java and switches to Bedrock with the filters
   await panel.getByRole("link", { name: versionScopeLabel("all_time", "zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records/bedrock?kind=extender");
   await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
+  await page.goto("/zh-cn/about");
+  await page
+    .getByRole("navigation", { name: m.navPrimary("zh-CN") })
+    .getByRole("link", { name: m.navRecords("zh-CN") })
+    .click();
+  await expect(page).toHaveURL("/zh-cn/records/bedrock");
 });
 
 test("lists the door catalogue as series of its first criterion and switches to the grid", async ({
@@ -206,6 +212,27 @@ test("opens a server alias or, once hydrated, a fixed release from the picker", 
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
+
+  test("retains a release through record detail and returns with the browser's own URL", async ({
+    page,
+  }) => {
+    await page.goto("/records/java?view=grid&criterion=fastest_smallest&scope=6");
+    await page.getByRole("link", { name: "12 gt", exact: true }).click();
+    await expect(page).toHaveURL(/\/records\/java\/11-[^?]+\?version=6$/);
+
+    await page
+      .getByRole("navigation", { name: m.navPrimary("en") })
+      .getByRole("link", { name: m.navRecords("en") })
+      .click();
+    await expect(page).toHaveURL("/records/java?scope=6");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/records\/java\/11-[^?]+\?version=6$/);
+    await page.goBack();
+    await expect(page).toHaveURL("/records/java?view=grid&criterion=fastest_smallest&scope=6");
+
+    await page.goto("/records/java");
+    await expect(page.getByRole("button", { name: scope("en", "Java") })).toBeVisible();
+  });
 
   test("the picker leads to every release, keeping the filters", async ({ page }) => {
     await page.goto("/records/java?kind=extender");

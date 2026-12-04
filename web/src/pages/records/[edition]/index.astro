@@ -14,6 +14,7 @@ import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
+import { readPreference, writePreference } from "@/server/cookies";
 import { pageLinks, readPageAddress } from "@/server/pagination";
 import { ApiError } from "@/api-client/api-error";
 
@@ -80,6 +81,14 @@ const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
 const pastEnd = listing.items.length === 0 && last !== null;
 if (pastEnd) Astro.response.status = 404;
+const remembered = `${edition.toLowerCase()}:${state.scope}`;
+if (
+  !pastEnd &&
+  Astro.request.headers.get("Sec-Purpose") === null &&
+  readPreference(Astro, "records_scope") !== remembered
+) {
+  writePreference(Astro, "records_scope", remembered);
+}
 ---
 
 <CatalogueLayout title={m.recordsTitle()} canonicalPath={path} noindex={address.offset > 0}>

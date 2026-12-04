@@ -1,6 +1,5 @@
 ---
-import { editionPath, readEdition, scopeHref } from "@/features/catalogue/records-route";
-import { localizePath } from "@/locales/locale";
+import { readEdition, recordDetailRoute, scopeHref } from "@/features/catalogue/records-route";
 import { ApiError } from "@/api-client/api-error";
 
 // Release standings used to have their own pages. The records list and the record page now
@@ -17,7 +16,7 @@ listing.search = new URLSearchParams(
 ).toString();
 const location =
   title !== null && /^\d+$/.test(title)
-    ? localizePath(`${editionPath(edition)}/${title}?version=${String(version)}`)
+    ? recordDetailRoute(edition, title).href({ query: { version: String(version) } })
     : scopeHref(listing, edition, String(version));
 return Astro.redirect(location, 301);
 ---

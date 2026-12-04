@@ -1,7 +1,9 @@
 ---
-import { editionPath } from "@/features/catalogue/records-route";
-import { localizePath } from "@/locales/locale";
+import { readEdition, readRecordScope, recordsRoute } from "@/features/catalogue/records-route";
+import { readPreference } from "@/server/cookies";
 
-// The records section has no page of its own; it opens on the Java catalogue.
-return Astro.redirect(localizePath(editionPath("Java")), 302);
+const [savedEdition, savedScope] = (readPreference(Astro, "records_scope") ?? "").split(":");
+const edition = readEdition(savedEdition) ?? "Java";
+const scope = readRecordScope(Astro.url.searchParams.get("scope") ?? savedScope);
+return Astro.redirect(recordsRoute(edition).href({}, { recordScope: { edition, scope } }), 302);
 ---

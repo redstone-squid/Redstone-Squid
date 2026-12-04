@@ -20,7 +20,7 @@
     valueText,
   } from "./presentation";
   import RecordHolder from "./RecordHolder.svelte";
-  import { CRITERION_COLUMNS } from "./records-route";
+  import { CRITERION_COLUMNS, type RecordScope } from "./records-route";
 
   /**
    * Record categories as a grid: one row per category and one column per criterion, each
@@ -31,8 +31,9 @@
     categories: RecordCategorySummary[];
     criteria: RecordCriterion[];
     caption: string;
+    recordScope?: RecordScope;
   };
-  let { categories, criteria, caption }: Props = $props();
+  let { categories, criteria, caption, recordScope }: Props = $props();
 
   const recordFor = (category: RecordCategorySummary, criterion: string) =>
     category.records.find((record) => record.criterion === criterion);
@@ -79,7 +80,9 @@
       {#if record !== undefined}
         {@const shown = value(record)}
         <Layout pattern="stack" gap="2xs">
-          <Link href={recordHref({ ...record, edition: category.edition })} variant="standalone"
+          <Link
+            href={recordHref({ ...record, edition: category.edition }, recordScope)}
+            variant="standalone"
             >{#if shown !== null && typeof shown === "object"}<Timestamp
                 {...shown}
               />{:else}{shown ?? recordCriterionLabel(record.criterion)}{/if}</Link

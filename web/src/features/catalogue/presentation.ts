@@ -30,7 +30,7 @@ import {
   versionScopeLabel,
 } from "@/locales/vocabulary.gen";
 import { doorOpeningName } from "./door-opening";
-import { editionPath, type Edition } from "./records-route";
+import { recordDetailRoute, type Edition, type RecordScope } from "./records-route";
 
 /**
  * What every build presentation needs. A build summary, a build detail, and a record holder
@@ -84,23 +84,26 @@ type ScopedRecordLink = RecordLink & { release?: { version_id: number } | null }
  * reading the URL. Only the ID identifies the record; the record page redirects a stale slug or
  * the wrong edition to this path.
  */
-export function recordPath(record: RecordLink): string {
+function detailRoute(record: RecordLink) {
   const slug = record.catalogue_name.inline
     .normalize("NFKD")
     .replaceAll(/\p{M}/gu, "")
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "");
-  return `${editionPath(record.edition)}/${[String(record.record_id), slug].filter(Boolean).join("-")}`;
+  return recordDetailRoute(record.edition, record.record_id, slug);
 }
 
-/** A link to a record page, at the release a listing showed it at, or all-time. */
-export const recordHref = (record: ScopedRecordLink): string =>
-  localizePath(
-    record.release
-      ? `${recordPath(record)}?version=${String(record.release.version_id)}`
-      : recordPath(record),
-  );
+export const recordPath = (record: RecordLink): string => detailRoute(record).path;
+
+/** Open the record at the listing's scope, or at the release the result names. */
+export function recordHref(record: ScopedRecordLink, recordScope?: RecordScope): string {
+  const context =
+    recordScope?.edition === record.edition
+      ? recordScope
+      : { edition: record.edition, scope: String(record.release?.version_id ?? "all_time") };
+  return detailRoute(record).href({}, { recordScope: context });
+}
 
 const editionLabels = {
   Java: m.recordsEditionJava,
