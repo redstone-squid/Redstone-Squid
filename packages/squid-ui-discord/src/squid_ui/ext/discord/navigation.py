@@ -8,6 +8,7 @@ direct child composition, so its controls and state use the normal parent-child 
 
 from typing import override
 
+from squid_reactivity import state
 from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.chrome import CHROME_CONTEXT
 from squid_ui.ext.discord.primitives.nodes import Button, Row
@@ -22,9 +23,11 @@ class StackNavigator[RenderTargetT: ComponentsV2Target = ComponentsV2Target, Con
 ):
     """Show one child at a time. Set show_close to offer explicit presentation dismissal."""
 
+    _stack: tuple[Component[RenderTargetT, ContextT], ...] = state(opaque=True)
+
     def __init__(self, root: Component[RenderTargetT, ContextT], *, show_close: bool = False) -> None:
         self.show_close = show_close
-        self._stack: list[Component[RenderTargetT, ContextT]] = [root]
+        self._stack = (root,)
 
     @property
     def current(self) -> Component[RenderTargetT, ContextT]:
@@ -38,20 +41,17 @@ class StackNavigator[RenderTargetT: ComponentsV2Target = ComponentsV2Target, Con
 
     def push(self, child: Component[RenderTargetT, ContextT]) -> None:
         """Show ``child``, with Back leading to the current screen."""
-        self._stack.append(child)
-        self.invalidate()
+        self._stack = (*self._stack, child)
 
     def pop(self) -> None:
         """Return to the previous screen when one exists."""
         if len(self._stack) > 1:
-            self._stack.pop()
-            self.invalidate()
+            self._stack = self._stack[:-1]
 
     def home(self) -> None:
         """Return to the root screen and discard its descendants."""
         if len(self._stack) > 1:
-            del self._stack[1:]
-            self.invalidate()
+            self._stack = self._stack[:1]
 
     @override
     def render(self) -> list[LayoutNode[RenderTargetT, ContextT]]:

@@ -89,10 +89,10 @@ def test_removed_child_hook_invalidates_a_retained_sibling(incremental: bool) ->
     assert testing.texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["hidden", "1"]
 
 
-def test_failed_render_keeps_explicit_invalidation_until_retry() -> None:
+def test_failed_render_keeps_state_invalidation_until_retry() -> None:
     class Unstable(Counter):
-        fail = False
-        label = "initial"
+        fail = False  # Plain, so restoring it does not invalidate the render again.
+        label: str = ui.state("initial")
 
         @override
         def render(self) -> ui.LayoutNode:
@@ -105,13 +105,12 @@ def test_failed_render_keeps_explicit_invalidation_until_retry() -> None:
     runtime = ComponentRuntime(Root(child))
     commit(runtime)
     child.fail = True
-    child.invalidate()
+    child.label = "changed"
     with pytest.raises(ValueError, match="render failed"):
         runtime.prepare(reuse_committed=True)
 
     child.fail = False
-    child.label = "recovered"
-    assert testing.texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["recovered:0"]
+    assert testing.texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["changed:0"]
 
 
 def test_deferred_discovery_can_expand_the_child_on_retry() -> None:

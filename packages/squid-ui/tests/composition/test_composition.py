@@ -220,7 +220,7 @@ def test_shared_placements_render_and_cache_their_own_contexts() -> None:
     first.caption = "changed"
     assert texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["changed:3", "two:3"]
     _commit(runtime)
-    reader.invalidate()
+    runtime.invalidate(reader)
     assert texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["changed:3", "two:3"]
     runtime.finish()
     assert reader.events == ["mount", "unmount"]

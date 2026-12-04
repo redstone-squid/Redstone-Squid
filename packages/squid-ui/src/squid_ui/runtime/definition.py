@@ -35,8 +35,6 @@ class RuntimeOwner(Protocol):
 
     def claim(self, component: AnyComponent) -> None: ...
 
-    def invalidate(self, component: AnyComponent | None = None, *, check_dependencies: bool = False) -> None: ...
-
 
 _CURRENT_CONTEXT: ContextVar[dict[ContextKey[Any], object] | None] = ContextVar(
     "squid_ui_component_context", default=None
@@ -166,14 +164,6 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
             owner = ServiceOwner()
             vars(self)["_owned_services"] = owner
         return owner.own(service)
-
-    def invalidate(self) -> None:
-        """Mark this component's message as needing a re-render."""
-        vars(self)["_state_revision"] = vars(self).get("_state_revision", 0) + 1
-        if self._runtime is not None:
-            self._runtime.invalidate(self)
-        elif self._parent is not None:
-            self._parent.invalidate()
 
     def provide[ValueT](self, key: ContextKey[ValueT], value: ValueT) -> None:
         """Provide a value to descendants for this render.

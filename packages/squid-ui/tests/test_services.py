@@ -1145,6 +1145,8 @@ async def test_failed_shutdown_does_not_retain_successfully_removed_services() -
             raise ValueError("cleanup failed")
 
     class Root(Component[ComponentsV2Target]):
+        children: tuple[OwnedPanel, ...] = state(opaque=True)
+
         def __init__(self, children: tuple[OwnedPanel, ...]) -> None:
             self.children = children
 
@@ -1160,7 +1162,6 @@ async def test_failed_shutdown_does_not_retain_successfully_removed_services() -
         runtime.prepare().commit()
         await runtime.wait_services_ready()
         root.children = ()
-        root.invalidate()
         runtime.prepare().commit()
         with pytest.raises(ExceptionGroup):
             await runtime.wait_services()

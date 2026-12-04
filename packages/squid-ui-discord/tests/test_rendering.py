@@ -680,22 +680,24 @@ class TestRenderCaching:
         assert root.right.renders == 1
         assert changed.nodes == (placed("left", Text("1")), placed("right", Text("0")))
 
-    def test_explicit_invalidation_rerenders_opaque_inputs(self) -> None:
+    def test_mutated_opaque_state_rerenders(self) -> None:
         class Opaque(Component[ComponentsV2Target]):
+            values: list[str] = state(opaque=True)
+
             def __init__(self) -> None:
-                self.value = "first"
+                self.values = ["first"]
                 self.renders = 0
 
             @override
             def render(self) -> Text:
                 self.renders += 1
-                return Text(self.value)
+                return Text(self.values[-1])
 
         component = Opaque()
         runtime = ComponentRuntime(component)
         runtime.prepare().commit()
-        component.value = "second"
-        component.invalidate()
+        component.values.append("second")
+        component.mutated(component.values)
 
         changed = runtime.prepare(reuse_committed=True).tree
 
