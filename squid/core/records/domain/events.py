@@ -67,11 +67,11 @@ class FrontierGain:
 
 
 class RecordChangeKind(StrEnum):
-    """How one record changed in a published batch.
+    """How a title changed in a published batch, in some scope.
 
-    `appeared` is a record's first result, `revived` a retired record's new one,
-    `holders_changed` a live record whose holders changed, and `retired` a record
-    that lost its last competitor.
+    `appeared` is a title's first standing, `revived` a retired title's new one,
+    `holders_changed` a standing whose holders changed, and `retired` a scope that
+    lost its last competitor.
     """
 
     APPEARED = "appeared"
@@ -83,15 +83,19 @@ class RecordChangeKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RecordChange:
+    """How a title's standing changed at some releases, or at all-time when `releases` is None."""
+
     record_id: int
     kind: RecordChangeKind
     previous_holder_ids: tuple[int, ...]
     holder_ids: tuple[int, ...]
     frontier_gains: tuple[FrontierGain, ...] = ()
+    releases: tuple[int, ...] | None = None
 
     def payload(self) -> dict[str, object]:
         return {
             "record_id": self.record_id,
+            "releases": None if self.releases is None else list(self.releases),
             "change": self.kind.value,
             "previous_holder_ids": list(self.previous_holder_ids),
             "holder_ids": list(self.holder_ids),
@@ -101,7 +105,7 @@ class RecordChange:
 
 @dataclass(frozen=True, slots=True)
 class RecordRunPublished:
-    """A batch changed the holders or liveness of some records.
+    """A batch changed the holders or liveness of some titles.
 
     Frontier improvements can announce new measurements for an existing holder.
     A baseline batch, the first after records are rebuilt from nothing, sends no
@@ -110,7 +114,8 @@ class RecordRunPublished:
 
     event_type: ClassVar[str] = "record_run.published"
     aggregate_kind: ClassVar[str] = "record_run"
-    schema_version: ClassVar[int] = 1
+    # Version 2 names titles and the releases each change covers.
+    schema_version: ClassVar[int] = 2
 
     aggregate_id: int
     build_kind: str

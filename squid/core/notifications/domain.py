@@ -164,6 +164,13 @@ class NotifiedRecord:
     historical_label: str | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
     edition: Edition = "Java"
+    version_id: int | None = None
+    """The release a link opens, or None for all-time."""
+
+    @property
+    def href(self) -> str:
+        path = f"/records/{self.edition.lower()}/{self.id}"
+        return path if self.version_id is None else f"{path}?version={self.version_id}"
 
 
 class _StoredRecord(BaseModel):
@@ -176,6 +183,7 @@ class _StoredRecord(BaseModel):
     # Payloads written before records named their edition were all but certainly Java; the
     # record page redirects a link with the wrong edition anyway.
     edition: Edition = "Java"
+    version_id: int | None = None
 
 
 class _StoredPayload(BaseModel):
@@ -250,6 +258,7 @@ class NotificationMessage:
                     record.title if record.catalogue_name is None else None,
                     record.frontier_gains,
                     record.edition,
+                    record.version_id,
                 )
                 for record in stored.records
             ),
@@ -267,7 +276,7 @@ class NotificationMessage:
         if self.build is not None:
             return f"/builds/{self.build.id}"
         if len(self.records) == 1:
-            return f"/records/{self.records[0].edition.lower()}/{self.records[0].id}"
+            return self.records[0].href
         return None
 
 

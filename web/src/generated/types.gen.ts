@@ -2329,6 +2329,10 @@ export type NotifiedRecordDetail = {
     catalogue_name: CatalogueName | null;
     historical_label: string | null;
     frontier_gains?: Array<FrontierGain>;
+    /**
+     * The release the change was at; null for all-time.
+     */
+    version_id?: number | null;
 };
 
 /**

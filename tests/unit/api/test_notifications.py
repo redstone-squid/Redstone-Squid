@@ -249,6 +249,7 @@ async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> 
                 "catalogue_name": asdict(catalogue_name("Fastest 2x2")),
                 "historical_label": None,
                 "frontier_gains": [],
+                "version_id": None,
             }
         ],
     }

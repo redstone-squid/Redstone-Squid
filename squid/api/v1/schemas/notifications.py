@@ -186,6 +186,7 @@ class NotifiedRecordDetail(BaseModel):
     catalogue_name: CatalogueName | None
     historical_label: str | None
     frontier_gains: tuple[FrontierGain, ...] = ()
+    version_id: int | None = Field(default=None, description="The release the change was at; null for all-time.")
 
     @classmethod
     def from_domain(cls, record: NotifiedRecord) -> NotifiedRecordDetail:
@@ -194,6 +195,7 @@ class NotifiedRecordDetail(BaseModel):
             catalogue_name=record.catalogue_name,
             historical_label=record.historical_label,
             frontier_gains=record.frontier_gains,
+            version_id=record.version_id,
         )
 
 

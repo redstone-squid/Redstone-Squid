@@ -105,7 +105,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
-from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind, RecordRunPublished
+from squid.core.records.domain.events import RecordRunPublished
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget, RecordRelease
 from squid.core.records.infrastructure.catalogue_order import (
@@ -482,13 +482,9 @@ class PostgresRecordRepository:
         frontier_baselined = await session.scalar(
             select(RecordInputGeneration.frontier_baselined).where(RecordInputGeneration.build_kind == batch.kind)
         )
+        # The first publication after the timeline was emptied establishes holders without announcing them.
         baseline = not frontier_baselined and not await session.scalar(
-            select(
-                exists().where(
-                    Record.build_kind == batch.kind,
-                    or_(Record.retired_at.is_not(None), exists().where(RecordResult.record_id == Record.id)),
-                )
-            )
+            select(exists().where(TimelineTitle.build_kind == batch.kind))
         )
         run = ComputationRun(
             rules_revision_id=batch.rules_revision_id,
@@ -514,23 +510,7 @@ class PostgresRecordRepository:
         holders = await _holder_snapshots_of(session, tuple(result.id for result in existing.values()))
         populations = await _category_memberships(session, batch.kind, batch.affected_categories)
         previous_sets = {key: frozenset(row.build_ids) for key, row in populations.items()}
-        revivals = [
-            record.id
-            for record in records.values()
-            if record.criterion is RecordCriterion.FRONTIER and record.retired_at is not None and record.id in computed
-        ]
-        last_publications: dict[int, FrontierPublication] = {}
-        if revivals:
-            rows = await session.execute(
-                select(RecordLedgerEntry.record_id, RecordLedgerEntry.frontier)
-                .where(_id_in(RecordLedgerEntry.record_id, revivals), RecordLedgerEntry.frontier.is_not(None))
-                .distinct(RecordLedgerEntry.record_id)
-                .order_by(RecordLedgerEntry.record_id, RecordLedgerEntry.id.desc())
-            )
-            last_publications = {record_id: FRONTIER.validate_python(document) for record_id, document in rows}
-
         now = Instant.now()
-        changes: list[RecordChange] = []
         drift: list[RecordDriftRow] = []
         ledger: list[RecordLedgerEntry] = []
         updated_categories: dict[str, CategoryCandidates | None] = {}
@@ -579,8 +559,6 @@ class PostgresRecordRepository:
                         tuple(replace(p, held_until=now.to_stdlib()) if p.held_until is None else p for p in periods),
                         mode="json",
                     )
-                if record.criterion is not RecordCriterion.FRONTIER or frontier_baselined:
-                    changes.append(RecordChange(record_id, RecordChangeKind.RETIRED, previous, ()))
                 ledger.append(
                     RecordLedgerEntry(
                         record_id=record_id,
@@ -630,7 +608,6 @@ class PostgresRecordRepository:
                         ),
                     )
                 )
-            holder_ids = computed_record.resolution.holder_ids
             # A new result always enters the ledger, since it ends a retirement or a gap in coverage.
             enters_ledger = result is None
             frontier = FrontierPublication.from_record(computed_record)
@@ -639,35 +616,15 @@ class PostgresRecordRepository:
                     record_id=record_id, run_id=run.id, definition_id=definition.id, fingerprint=fingerprint
                 )
                 session.add(result)
-                kind = RecordChangeKind.REVIVED if record.retired_at is not None else RecordChangeKind.APPEARED
-                if frontier is None:
-                    changes.append(RecordChange(record_id, kind, (), holder_ids))
             else:
                 await session.execute(delete(RecordHolder).where(RecordHolder.result_id == result.id))
                 await session.execute(delete(RecordTiedBuild).where(RecordTiedBuild.result_id == result.id))
-                if frontier is None and previous != holder_ids:
-                    changes.append(RecordChange(record_id, RecordChangeKind.HOLDERS_CHANGED, previous, holder_ids))
             ledger_frontier = None
             if frontier is not None:
                 result.frontier = FRONTIER.dump_python(frontier, mode="json")
                 record.frontier_history = FRONTIER_HISTORY.dump_python(computed_record.frontier_history, mode="json")
                 ledger_frontier = frontier.ledger()
                 enters_ledger |= old_frontier is None or old_frontier.ledger() != ledger_frontier
-                if frontier_baselined:
-                    previous_entrants = old_frontier or last_publications.get(record_id)
-                    frontier_gains = FrontierGain.compare(
-                        old_frontier.standings.points if old_frontier else (),
-                        frontier.standings.points,
-                        ((e.build_id, e.volume, e.timings) for e in previous_entrants.entrants)
-                        if previous_entrants
-                        else (),
-                    )
-                    if frontier_gains:
-                        changes.append(
-                            RecordChange(
-                                record_id, RecordChangeKind.FRONTIER_CHANGED, previous, holder_ids, frontier_gains
-                            )
-                        )
             result.run_id = run.id
             result.definition_id = definition.id
             result.fingerprint = fingerprint
@@ -724,13 +681,14 @@ class PostgresRecordRepository:
             await self.regions.publish(run, batch.door_regions, now)
         # A title spans every scope of its category, so a newer publication in any
         # scope leaves the whole category to that batch.
-        await replace_release_timelines(
+        changes = await replace_release_timelines(
             session,
             batch.kind,
             batch.release_periods,
             None if batch.full else {key for _, key in batch.affected_categories},
             skip={key for _, key in newer_categories},
             run=run,
+            frontier_baselined=bool(frontier_baselined),
         )
         if batch.full and not frontier_baselined:
             await session.execute(
@@ -740,7 +698,7 @@ class PostgresRecordRepository:
             )
         if changes:
             await publish_domain_event(
-                session, RecordRunPublished(run.id, batch.kind.value, tuple(changes), baseline=baseline)
+                session, RecordRunPublished(run.id, batch.kind.value, changes, baseline=baseline)
             )
         return RebuildSummary(
             run_ids=(run.id,),

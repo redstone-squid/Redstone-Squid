@@ -45916,6 +45916,17 @@
             },
             "type": "array",
             "default": []
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The release the change was at; null for all-time."
           }
         },
         "type": "object",

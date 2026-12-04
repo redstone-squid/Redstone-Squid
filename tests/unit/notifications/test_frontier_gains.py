@@ -73,8 +73,10 @@ def test_restoration_metrics_and_attribution_reach_the_inbox_and_dm() -> None:
         FrontierGain(6, FrontierGainKind.ATTRIBUTED, other_point),
     )
     event = RecordRunPublished(1, "door", (RecordChange(9, RecordChangeKind.FRONTIER_CHANGED, (6,), (6,), changes),))
-    [(_, _, _, _, gains)] = _record_changes(json.loads(json.dumps(event.payload())))
+    [change] = _record_changes(json.loads(json.dumps(event.payload())))
+    gains = change.frontier_gains
     assert gains == changes
+    assert change.releases is None
     record = _RecordGain(9, 6, catalogue_name("3x6 frontier"), "frontier", "door", frontier_gains=gains, edition="Java")
     message = NotificationMessage.from_payload(
         NotificationKind.RECORD_GAINED,

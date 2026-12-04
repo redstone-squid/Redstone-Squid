@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
 from typing import Any
+from typing import cast as type_cast
 from uuid import UUID
 
 from pydantic import TypeAdapter
@@ -54,6 +55,7 @@ from squid.core.records.models import (
     RecordDefinition,
     RecordVersionAlias,
 )
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor
@@ -111,8 +113,29 @@ class _RecordGain:
     title_parts: list[StoredTitleTerm] | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
     version_id: int | None = None
+    """The scope a link to the title opens: None for all-time, otherwise the newest changed release."""
     version_keys: frozenset[str] = frozenset({"all_time"})
+    """Every scope key the change covers, for matching subscriptions."""
     edition: Edition = field(kw_only=True)
+
+    def at(self, releases: tuple[int, ...] | None, aliases: Mapping[int, set[str]]) -> _RecordGain:
+        """This title as changed at `releases`, or at all-time when None."""
+        if releases is None:
+            return replace(self, version_id=None, version_keys=frozenset({"all_time"}))
+        keys = {key for id_ in releases for key in (str(id_), *aliases.get(id_, ()))}
+        return replace(self, version_id=max(releases), version_keys=frozenset(keys))
+
+    def merge(self, other: _RecordGain | None) -> _RecordGain:
+        """Combine two changes of the same title, linking all-time when either covers it."""
+        if other is None:
+            return self
+        all_time = "all_time" in self.version_keys | other.version_keys
+        return replace(
+            self,
+            version_id=None if all_time else max(self.version_id or 0, other.version_id or 0),
+            version_keys=self.version_keys | other.version_keys,
+            frontier_gains=tuple(dict.fromkeys((*other.frontier_gains, *self.frontier_gains))),
+        )
 
 
 class PostgresNotificationRepository:
@@ -733,27 +756,37 @@ class PostgresNotificationRepository:
         if event.payload.get("baseline") is True:
             return
         changes = _record_changes(event.payload)
-        records = await self._record_facts(session, {change[0] for change in changes})
-        gains: dict[int, list[_RecordGain]] = defaultdict(list)
-        retired: list[tuple[_RecordGain, tuple[int, ...]]] = []
-        for record_id, change, previous, holders, frontier_gains in changes:
-            facts = records.get(record_id)
+        records = await self._record_facts(session, {change.title_id for change in changes})
+        aliases = await _release_aliases(session, {id_ for change in changes for id_ in change.releases or ()})
+        gains: dict[int, dict[int, _RecordGain]] = defaultdict(dict)
+        retired: dict[int, tuple[_RecordGain, tuple[int, ...]]] = {}
+        for change in changes:
+            facts = records.get(change.title_id)
             if facts is None:
                 continue
-            if change == "retired":
-                retired.append((facts, previous))
+            scoped = facts.at(change.releases, aliases)
+            if change.kind == "retired":
+                before, previous = retired.get(change.title_id, (None, ()))
+                retired[change.title_id] = (
+                    scoped.merge(before),
+                    tuple(dict.fromkeys((*previous, *change.previous_holder_ids))),
+                )
                 continue
             if facts.criterion == RecordCriterion.FRONTIER:
                 by_build: dict[int, list[FrontierGain]] = defaultdict(list)
-                for gain in frontier_gains:
+                for gain in change.frontier_gains:
                     by_build[gain.build_id].append(gain)
-                for build_id, points in by_build.items():
-                    gains[build_id].append(replace(facts, build_id=build_id, frontier_gains=tuple(points)))
-                continue
-            for build_id in holders:
-                if build_id not in previous:
-                    gains[build_id].append(replace(facts, build_id=build_id))
-        grouped = {build_id: tuple(values) for build_id, values in gains.items()}
+                gained = {
+                    build_id: replace(scoped, frontier_gains=tuple(points)) for build_id, points in by_build.items()
+                }
+            else:
+                gained = {
+                    build_id: scoped for build_id in change.holder_ids if build_id not in change.previous_holder_ids
+                }
+            for build_id, gain in gained.items():
+                titles = gains[build_id]
+                titles[change.title_id] = replace(gain, build_id=build_id).merge(titles.get(change.title_id))
+        grouped = {build_id: tuple(titles.values()) for build_id, titles in gains.items()}
         recipients_by_build = await self._record_gain_recipients(session, grouped)
         candidates: list[NotificationCandidate] = []
         holders = await BuildRepository(self._session).get_many(sorted(recipients_by_build))
@@ -781,7 +814,8 @@ class PostgresNotificationRepository:
                 )
                 for account_id, follows in recipients_by_build[build_id].items()
             )
-        for account_id, (follows, followed) in (await self._retirement_recipients(session, retired)).items():
+        retirements = list(retired.values())
+        for account_id, (follows, followed) in (await self._retirement_recipients(session, retirements)).items():
             candidates.append(
                 NotificationCandidate(
                     account_id=account_id,
@@ -794,43 +828,27 @@ class PostgresNotificationRepository:
         await self._insert_candidates(session, event=event, candidates=candidates)
 
     @staticmethod
-    async def _record_facts(session: AsyncSession, record_ids: set[int]) -> dict[int, _RecordGain]:
-        """Name each record by its newest definition; `build_id` is filled in per gain."""
-        if not record_ids:
+    async def _record_facts(session: AsyncSession, title_ids: set[int]) -> dict[int, _RecordGain]:
+        """Name each title by its newest definition; scopes and `build_id` are filled in per change."""
+        if not title_ids:
             return {}
         rows = await session.execute(
-            select(Record, RecordDefinition, door_opening(Record.category_key.expression))
-            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.id))
-            .where(Record.id.in_(record_ids))
+            select(TimelineTitle, RecordDefinition, door_opening(TimelineTitle.category_key.expression))
+            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
+            .where(TimelineTitle.id.in_(title_ids))
         )
-        facts = rows.all()
-        release_ids = {record.version_id for record, _, _ in facts if record.version_id is not None}
-        aliases: dict[int, set[str]] = defaultdict(set)
-        if release_ids:
-            targets = await session.execute(
-                select(RecordVersionAlias.version_id, RecordVersionAlias.name).where(
-                    RecordVersionAlias.version_id.in_(release_ids)
-                )
-            )
-            for version_id, alias in targets:
-                if version_id is not None:
-                    aliases[version_id].add(alias)
         return {
-            record.id: _RecordGain(
-                record.id,
+            title.id: _RecordGain(
+                title.id,
                 0,
                 definition.source_name,
-                record.criterion,
-                record.build_kind,
+                title.base_title,
+                title.build_kind,
                 door_size,
                 definition.title_parts,
-                version_id=record.version_id,
-                version_keys=frozenset({str(record.version_id), *aliases[record.version_id]})
-                if record.version_id is not None
-                else frozenset({"all_time"}),
-                edition=CategoryIdentity.edition_from_key(record.category_key),
+                edition=type_cast(Edition, title.edition),
             )
-            for record, definition, door_size in facts
+            for title, definition, door_size in rows
         }
 
     async def _retirement_recipients(
@@ -1137,7 +1155,16 @@ async def _build_tags(
     return tags_by_build
 
 
-type _PublishedChange = tuple[int, str, tuple[int, ...], tuple[int, ...], tuple[FrontierGain, ...]]
+@dataclass(frozen=True, slots=True)
+class _PublishedChange:
+    title_id: int
+    kind: str
+    previous_holder_ids: tuple[int, ...]
+    holder_ids: tuple[int, ...]
+    frontier_gains: tuple[FrontierGain, ...]
+    releases: tuple[int, ...] | None
+
+
 _frontier_gains = TypeAdapter(tuple[FrontierGain, ...])
 
 
@@ -1150,18 +1177,33 @@ def _record_changes(payload: dict[str, object]) -> list[_PublishedChange]:
             continue
         ids = [
             tuple(value for value in values if type(value) is int) if isinstance(values := entry.get(key), list) else ()
-            for key in ("previous_holder_ids", "holder_ids")
+            for key in ("previous_holder_ids", "holder_ids", "releases")
         ]
         changes.append(
-            (
+            _PublishedChange(
                 record_id,
                 str(entry.get("change")),
                 ids[0],
                 ids[1],
                 _frontier_gains.validate_python(entry.get("frontier_gains", ())),
+                None if entry.get("releases") is None else ids[2],
             )
         )
     return changes
+
+
+async def _release_aliases(session: AsyncSession, release_ids: set[int]) -> dict[int, set[str]]:
+    """The alias names that currently target each release."""
+    aliases: dict[int, set[str]] = defaultdict(set)
+    if release_ids:
+        for version_id, name in await session.execute(
+            select(RecordVersionAlias.version_id, RecordVersionAlias.name).where(
+                RecordVersionAlias.version_id.in_(release_ids)
+            )
+        ):
+            if version_id is not None:
+                aliases[version_id].add(name)
+    return aliases
 
 
 def _record_entry(record: _RecordGain) -> dict[str, object]:
