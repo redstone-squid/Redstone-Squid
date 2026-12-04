@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -29,7 +29,7 @@ from squid.core.records.application.models import (
     TagCount,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
-from squid.core.records.models import RecordChoiceCache, RecordResult
+from squid.core.records.models import RecordChoiceCache
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
 from squid_i18n import localization_scope
@@ -172,17 +172,21 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         everywhere = (await records.record_category_choices(filters=all_time)).tags
         assert TagCount(pattern.slug, "Woven", 6, 1, TagSemanticKind.PATTERN, None) in everywhere
 
-        (period,) = await records.get_record_history(two.record_id)
+        # A title shares its all-time record's ID.
+        standing = await records.get_title_standing(two.record_id, RecordVersionShortcut.ALL_TIME)
+        assert standing is not None
+        assert standing.holder_build_ids == (small_id,)
+        (period,) = standing.history
         assert period.build_ids == (small_id,)
         assert period.held_until is None
         assert period.metrics == two.metrics
-        siblings = await records.list_siblings(two.record_id)
-        assert two.record_id not in {sibling.record_id for sibling in siblings}
-        assert {(s.criterion, s.version_id) for s in siblings} >= {
-            (RecordCriterion.FASTEST, None),
-            (RecordCriterion.FIRST, None),
+        criteria = await records.list_title_criteria(two.record_id)
+        assert {tab.criterion for tab in criteria} >= {
+            RecordCriterion.SMALLEST,
+            RecordCriterion.FASTEST,
+            RecordCriterion.FIRST,
         }
-        assert all("2x2" in sibling.catalogue_name.formal.first_line for sibling in siblings)
+        assert all("2x2" in tab.catalogue_name.formal.first_line for tab in criteria)
         appeared = await records.list_holder_changes(filters=all_time, limit=5)
         assert appeared
         for change in appeared:
@@ -214,17 +218,6 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
     assert (fastest.previous_holder_build_ids, fastest.holder_build_ids) == ((small_id,), (faster_id,))
     assert (fastest.previous_metrics["opening_time"].value, fastest.metrics["opening_time"].value) == (10, 5)
     assert all(change.holder_build_ids != change.previous_holder_build_ids for change in changes)
-
-    # A record without a result or retirement has no page, so its sibling tab must not link to it.
-    async with factory() as uow:
-        (first,) = [s for s in await uow.records.list_siblings(two.record_id) if s.criterion is RecordCriterion.FIRST]
-    async with sessions() as session, session.begin():
-        await session.execute(delete(RecordResult).where(RecordResult.record_id == first.record_id))
-    async with factory() as uow:
-        assert await uow.records.get_latest_record(first.record_id) is None
-        siblings = await uow.records.list_siblings(two.record_id)
-    assert {sibling.record_id: sibling.published for sibling in siblings}[first.record_id] is False
-    assert first.published
 
 
 async def test_exact_tags_and_orientation_select_one_category_per_size(

@@ -1,5 +1,5 @@
 import { recordCriterionLabel } from "@/locales/vocabulary.gen";
-import { omit } from "es-toolkit";
+import { omit, pick } from "es-toolkit";
 import * as m from "@/locales/messages.gen";
 import type {
   BuildDetail,
@@ -114,7 +114,8 @@ export function buildScenarios() {
   };
 }
 
-const holderOf = (build: PublicBuildSummary): RecordHolderSummary => ({
+// A holder summary that also serves as a mention, as release runs name their holders.
+const holderOf = (build: PublicBuildSummary): RecordHolderSummary & PublicBuildMention => ({
   build_id: build.id,
   catalogue_name: build.catalogue_name,
   author_name: build.author_name,
@@ -343,16 +344,27 @@ export const recordPerCriterion = () =>
     }),
   );
 
-function detail(
+export function recordDetail(
   summary: PublicRecordSummary,
   holders: PublicBuildSummary[],
   overrides: Partial<RecordView> = {},
 ): RecordView {
   return {
-    ...omit(summary, ["holders"]),
-    holder_build_ids: holders.map(({ id }) => id),
+    ...pick(summary, [
+      "record_id",
+      "catalogue_name",
+      "build_kind",
+      "criterion",
+      "category_key",
+      "edition",
+      "metrics",
+      "frontier",
+      "holder_since",
+      "refresh_pending",
+    ]),
+    release: null,
     holder_builds: holders,
-    last_checked_at: "2026-02-03T00:00:00Z",
+    changed_at: "2026-02-03T00:00:00Z",
     ...overrides,
   };
 }
@@ -407,48 +419,47 @@ export function recordDetailScenarios() {
       ...overrides,
     });
   return {
-    single: detail(base(30), [standard], {
+    single: recordDetail(base(30), [standard], {
       history: history(),
-      siblings: [
+      criteria: [
+        { record_id: 30, catalogue_name: fixtureName(title), criterion: "fastest" },
         {
           record_id: 905,
           catalogue_name: fixtureName(m.storySmallestFlushDoor()),
           criterion: "smallest",
-          retired: false,
-          published: true,
+        },
+      ],
+      releases: [
+        {
+          releases: [
+            { version_id: 8, major: 1, minor: 21, patch: 8 },
+            { version_id: 7, major: 1, minor: 21, patch: 7 },
+          ],
+          holder_build_ids: [standard.id],
+          holders: [holderOf(standard)],
+          metrics: { opening_time: ticksMetric(8) },
         },
         {
-          record_id: 906,
-          catalogue_name: fixtureName(title),
-          criterion: "fastest",
-          release: "Java 1.21.7",
-          version_id: 7,
-          retired: false,
-          published: true,
-        },
-        {
-          record_id: 907,
-          catalogue_name: fixtureName(title),
-          criterion: "first",
-          retired: false,
-          published: false,
+          releases: [{ version_id: 6, major: 1, minor: 21, patch: 6 }],
+          holder_build_ids: [standard.id, crowded.id],
+          holders: [holderOf(standard), holderOf(crowded)],
+          metrics: { opening_time: ticksMetric(12) },
         },
       ],
     }),
-    shared: detail(base(31), [standard, crowded]),
-    sharedUndated: detail(base(32), [standard, unknownMeasurements], {
-      status: "unresolved",
+    shared: recordDetail(base(31), [standard, crowded]),
+    sharedUndated: recordDetail(base(32), [standard, unknownMeasurements], {
       gaps: [gap(unknownMeasurements.id, "completion_at")],
     }),
-    changeable: detail(base(33, { refresh_pending: true }), [standard], {
+    changeable: recordDetail(base(33, { refresh_pending: true }), [standard], {
       tied_builds: [noPreview],
       contender_builds: [unknownMeasurements],
       gaps: [gap(unknownMeasurements.id, "opening"), gap(unknownMeasurements.id, "closing")],
     }),
-    retired: detail(base(34), [], { retired_at: "2026-02-03T00:00:00Z", history: history() }),
-    noHolders: detail(base(35), []),
+    retired: recordDetail(base(34), [], { retired_at: "2026-02-03T00:00:00Z", history: history() }),
+    noHolders: recordDetail(base(35), []),
     // Both boundary points, and steps that only improve a later timing.
-    frontier: detail(base(36, { criterion: "frontier" }), [], {
+    frontier: recordDetail(base(36, { criterion: "frontier" }), [], {
       frontier: {
         points: [
           { volume: 96, timings: [null, null, null, null], holder_ids: [101], tied_ids: [] },

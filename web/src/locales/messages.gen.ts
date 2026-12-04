@@ -1040,19 +1040,16 @@ export function recordsReleasesBack(locale: Locale = getLocale()): string {
   }
 }
 
-/** Computed { DATETIME($date, dateStyle: "medium") } */
-export function recordComputed(
-  args: { date: Date | string },
-  locale: Locale = getLocale(),
-): string {
+/** Changed { DATETIME($date, dateStyle: "medium") } */
+export function recordChanged(args: { date: Date | string }, locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Computed " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+      return "Changed " + formatDateTime(locale, args.date, { dateStyle: "medium" });
     case "zh-CN":
-      return "计算于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+      return "更新于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
     case "en-XA":
       return (
-        "[" + "Çöɱþûţéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
+        "[" + "Çĥåñĝéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
       );
   }
 }
@@ -2233,26 +2230,6 @@ export function navPageRange(
   }
 }
 
-/** Last checked { DATETIME($date, dateStyle: "medium") } */
-export function recordLastChecked(
-  args: { date: Date | string },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "Last checked " + formatDateTime(locale, args.date, { dateStyle: "medium" });
-    case "zh-CN":
-      return "上次检查：" + formatDateTime(locale, args.date, { dateStyle: "medium" });
-    case "en-XA":
-      return (
-        "[" +
-        "Ļåšţ çĥéçķéđ " +
-        formatDateTime(locale, args.date, { dateStyle: "medium" }) +
-        "······]"
-      );
-  }
-}
-
 /** Update pending */
 export function recordRefreshPending(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3362,6 +3339,27 @@ export function recordNoHolders(locale: Locale = getLocale()): string {
   }
 }
 
+/** No build holds this record in { $release }. */
+export function recordNoHoldersIn(
+  args: { release: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "No build holds this record in " + formatValue(locale, args.release) + ".";
+    case "zh-CN":
+      return formatValue(locale, args.release) + " 中暂无作品保持此纪录。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ñö ƀûîļđ ĥöļđš ţĥîš ŕéçöŕđ îñ " +
+        formatValue(locale, args.release) +
+        "." +
+        "·············]"
+      );
+  }
+}
+
 /** Could take this record */
 export function recordContenders(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3513,6 +3511,46 @@ export function recordVersionScope(locale: Locale = getLocale()): string {
       return "适用版本";
     case "en-XA":
       return "[" + "Ṽéŕšîöñš" + "····]";
+  }
+}
+
+/** By release */
+export function recordByRelease(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "By release";
+    case "zh-CN":
+      return "按版本";
+    case "en-XA":
+      return "[" + "Ɓý ŕéļéåšé" + "····]";
+  }
+}
+
+/** Who holds this record at each release, with neighbouring releases that agree shown together. */
+export function recordByReleaseDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Who holds this record at each release, with neighbouring releases that agree shown together.";
+    case "zh-CN":
+      return "每个版本中保持此纪录的作品，结果相同的相邻版本合并显示。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵĥö ĥöļđš ţĥîš ŕéçöŕđ åţ éåçĥ ŕéļéåšé, ŵîţĥ ñéîĝĥƀöûŕîñĝ ŕéļéåšéš ţĥåţ åĝŕéé šĥöŵñ ţöĝéţĥéŕ." +
+        "·····································]"
+      );
+  }
+}
+
+/** Measurement */
+export function recordMeasurement(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Measurement";
+    case "zh-CN":
+      return "数值";
+    case "en-XA":
+      return "[" + "Ṁéåšûŕéɱéñţ" + "·····]";
   }
 }
 

@@ -1,7 +1,7 @@
 """Public catalogue API contract extensions."""
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, override
 from uuid import UUID
 
@@ -16,7 +16,12 @@ from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.messages.domain.models import MessageRef
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.models import PublicRecordDetail, PublishedRecordResult
+from squid.core.records.application.models import (
+    PublicRecordDetail,
+    StandingHolder,
+    StandingOutcome,
+    TitleStanding,
+)
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -55,17 +60,16 @@ def catalogue_build(build_id: int, **changes: Any) -> Build:
     return build
 
 
-def published_record(*holder_build_ids: int) -> PublishedRecordResult:
-    return PublishedRecordResult(
-        result_id=7,
-        definition_id=3,
-        record_id=2222,
+def published_record(*holder_build_ids: int) -> TitleStanding:
+    return TitleStanding(
+        2222,
+        None,
+        "Java",
+        BuildKind.DOOR,
+        "door:door|2x3|t[]|Door:r[]:p[]",
+        RecordCriterion.FASTEST,
+        StandingOutcome(tuple(StandingHolder(id_, {}) for id_ in holder_build_ids)),
         catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
-        criterion=RecordCriterion.FASTEST,
-        build_kind=BuildKind.DOOR,
-        category_key="door:door|2x3|t[]|Door:r[]:p[]",
-        holder_build_ids=holder_build_ids,
-        computed_at=datetime(2026, 8, 10, 12, tzinfo=UTC),
     )
 
 
@@ -79,17 +83,27 @@ class HolderQueries(MockBuildQueries):
 
 
 class PublicRecordFake(PublicRecordQueryService):
-    def __init__(self, record: PublishedRecordResult, builds: list[Build]) -> None:
+    def __init__(self, record: TitleStanding, builds: list[Build]) -> None:
         self.record = record
         self.builds = tuple(PublicBuildSummary.from_build(build) for build in builds)
         self.requests: list[int] = []
 
     @override
-    async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
+    async def get(
+        self,
+        record_id: int,
+        *,
+        version: str = "all_time",
+        at: datetime | None = None,
+        as_published_at: datetime | None = None,
+        context: ActingContext,
+    ) -> PublicRecordDetail | None:
         self.requests.append(record_id)
-        if record_id != self.record.record_id:
+        if record_id != self.record.title_id:
             return None
-        return PublicRecordDetail.with_builds(self.record, {build.id: build for build in self.builds})
+        name = self.record.catalogue_name
+        assert name is not None
+        return PublicRecordDetail.from_standing(self.record, name, {build.id: build for build in self.builds})
 
 
 def test_build_summary_exposes_catalogue_card_fields_and_stable_tag_keys() -> None:
@@ -211,11 +225,11 @@ async def test_record_detail_hydrates_holders_in_record_order() -> None:
     record = published_record(41, 42)
     records = PublicRecordFake(record, [catalogue_build(41), catalogue_build(42)])
 
-    detail = await get_record.fn(record.record_id, records, build_services(), ANONYMOUS)
+    detail = await get_record.fn(record.title_id, records, build_services(), ANONYMOUS)
 
     assert detail.holder_build_ids == (41, 42)
     assert [build.id for build in detail.holder_builds] == [41, 42]
-    assert records.requests == [record.record_id]
+    assert records.requests == [record.title_id]
 
 
 @pytest.mark.asyncio

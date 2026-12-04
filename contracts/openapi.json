@@ -18820,7 +18820,7 @@
           "records"
         ],
         "summary": "GetRecord",
-        "description": "Return a record's current result, or its retired state with its holder history.\n\nA record retires when no build competes for it, and keeps its ID and history\nin case a competitor brings it back.",
+        "description": "Return a record in one scope, as current, reconstructed at `at`, or as Squid showed it at `as_published_at`.\n\n`version` is `all_time`, a version ID or an alias such as `up_to_date`. A scope\nwithout holders keeps the history of who held it.",
         "operationId": "records_get",
         "parameters": [
           {
@@ -18831,6 +18831,56 @@
             },
             "required": true,
             "deprecated": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "all_time"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "as_published_at",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -21001,7 +21051,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.records.application.models.ReleaseStanding_"
+                  "$ref": "#/components/schemas/Page_squid.core.records.application.models.TitleStanding_"
                 }
               }
             }
@@ -21165,7 +21215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReleaseStanding"
+                  "$ref": "#/components/schemas/TitleStanding"
                 }
               }
             }
@@ -47737,11 +47787,11 @@
         ],
         "title": "Page[RecordDrift]"
       },
-      "Page_squid.core.records.application.models.ReleaseStanding_": {
+      "Page_squid.core.records.application.models.TitleStanding_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ReleaseStanding"
+              "$ref": "#/components/schemas/TitleStanding"
             },
             "type": "array"
           },
@@ -47776,7 +47826,7 @@
           "prev",
           "total"
         ],
-        "title": "Page[ReleaseStanding]"
+        "title": "Page[TitleStanding]"
       },
       "Page_squid.core.submissions.application.reviews.CreditedBuild_": {
         "properties": {
@@ -50760,6 +50810,26 @@
         "description": "A metric by which records are classified.",
         "default": "smallest"
       },
+      "RecordCriterionTab": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "criterion",
+          "record_id"
+        ],
+        "title": "RecordCriterionTab"
+      },
       "RecordDrift": {
         "properties": {
           "id": {
@@ -51345,25 +51415,6 @@
         ],
         "title": "RecordReleaseAlias"
       },
-      "RecordReleaseCoverage": {
-        "properties": {
-          "title_id": {
-            "type": "integer"
-          },
-          "releases": {
-            "items": {
-              "$ref": "#/components/schemas/RecordRelease"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "releases",
-          "title_id"
-        ],
-        "title": "RecordReleaseCoverage"
-      },
       "RecordResolution": {
         "properties": {
           "holder_ids": {
@@ -51631,54 +51682,6 @@
         ],
         "title": "RecordSeriesPage"
       },
-      "RecordSibling": {
-        "properties": {
-          "record_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "retired": {
-            "type": "boolean"
-          },
-          "published": {
-            "type": "boolean"
-          },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "release": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "catalogue_name",
-          "criterion",
-          "published",
-          "record_id",
-          "retired"
-        ],
-        "title": "RecordSibling"
-      },
       "RecordStatus": {
         "type": "string",
         "enum": [
@@ -51700,173 +51703,36 @@
       },
       "RecordView": {
         "properties": {
-          "result_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "definition_id": {
-            "type": "integer"
-          },
           "record_id": {
             "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
           },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
           "build_kind": {
             "$ref": "#/components/schemas/BuildKind"
           },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
           "category_key": {
             "type": "string"
-          },
-          "holder_build_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "computed_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "tied_build_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "default": []
-          },
-          "gaps": {
-            "items": {
-              "$ref": "#/components/schemas/CandidateGap"
-            },
-            "type": "array",
-            "default": []
-          },
-          "last_checked_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "refresh_pending": {
-            "type": "boolean",
-            "default": false
-          },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "release": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "door_evidence": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DoorRecordEvidence"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "frontier": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/FrontierResolution"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "frontier_history": {
-            "items": {
-              "$ref": "#/components/schemas/FrontierPeriod"
-            },
-            "type": "array",
-            "default": []
-          },
-          "frontier_configurations": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/FrontierResolution"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "retired_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "metrics": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/RecordMetric"
-            },
-            "type": "object"
-          },
-          "holder_since": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "edition": {
             "type": "string",
             "enum": [
               "Java",
               "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "holder_builds": {
@@ -51889,6 +51755,40 @@
             "type": "array",
             "default": []
           },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateGap"
+            },
+            "type": "array",
+            "default": []
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordMetric"
+            },
+            "type": "object"
+          },
+          "frontier": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder_since": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/RecordHolderPeriod"
@@ -51896,12 +51796,67 @@
             "type": "array",
             "default": []
           },
-          "siblings": {
+          "releases": {
             "items": {
-              "$ref": "#/components/schemas/RecordSibling"
+              "$ref": "#/components/schemas/ReleaseRun"
             },
             "type": "array",
             "default": []
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCriterionTab"
+            },
+            "type": "array",
+            "default": []
+          },
+          "changed_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refresh_pending": {
+            "type": "boolean",
+            "default": false
+          },
+          "retired_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_publication_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "viewer": {
             "oneOf": [
@@ -51933,16 +51888,6 @@
               }
             ]
           },
-          "release_coverage": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordReleaseCoverage"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "holder_media": {
             "items": {
               "$ref": "#/components/schemas/BuildMedia"
@@ -51956,15 +51901,11 @@
           "build_kind",
           "catalogue_name",
           "category_key",
-          "computed_at",
           "criterion",
-          "definition_id",
           "edition",
-          "holder_build_ids",
           "holder_builds",
           "record_id",
-          "result_id",
-          "status"
+          "release"
         ],
         "title": "RecordView"
       },
@@ -52017,49 +51958,19 @@
         ],
         "title": "ReleaseRange"
       },
-      "ReleaseStanding": {
+      "ReleaseRun": {
         "properties": {
-          "title_id": {
-            "type": "integer"
-          },
-          "version_id": {
-            "type": "integer"
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          },
-          "build_kind": {
-            "$ref": "#/components/schemas/BuildKind"
-          },
-          "category_key": {
-            "type": "string"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/StandingOutcome"
-          },
-          "catalogue_name": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CatalogueName"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "holders": {
+          "releases": {
             "items": {
-              "$ref": "#/components/schemas/PublicBuildMention"
+              "$ref": "#/components/schemas/RecordRelease"
             },
-            "type": "array",
-            "default": []
+            "type": "array"
+          },
+          "holder_build_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
           },
           "metrics": {
             "additionalProperties": {
@@ -52067,72 +51978,20 @@
             },
             "type": "object"
           },
-          "history": {
+          "holders": {
             "items": {
-              "$ref": "#/components/schemas/RecordHolderPeriod"
+              "$ref": "#/components/schemas/PublicBuildMention"
             },
             "type": "array",
             "default": []
-          },
-          "published_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "publication_baseline": {
-            "type": "boolean",
-            "default": false
-          },
-          "retired_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "previous_publication_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "release": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordRelease"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
         "required": [
-          "build_kind",
-          "category_key",
-          "criterion",
-          "edition",
-          "outcome",
-          "title_id",
-          "version_id"
+          "holder_build_ids",
+          "releases"
         ],
-        "title": "ReleaseStanding"
+        "title": "ReleaseRun"
       },
       "RendererCapabilities": {
         "properties": {
@@ -56280,6 +56139,141 @@
           "selection"
         ],
         "title": "TitleBaselineChoice"
+      },
+      "TitleStanding": {
+        "properties": {
+          "title_id": {
+            "type": "integer"
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "build_kind": {
+            "$ref": "#/components/schemas/BuildKind"
+          },
+          "category_key": {
+            "type": "string"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/StandingOutcome"
+          },
+          "catalogue_name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildMention"
+            },
+            "type": "array",
+            "default": []
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordMetric"
+            },
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RecordHolderPeriod"
+            },
+            "type": "array",
+            "default": []
+          },
+          "published_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publication_baseline": {
+            "type": "boolean",
+            "default": false
+          },
+          "retired_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_publication_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_kind",
+          "category_key",
+          "criterion",
+          "edition",
+          "outcome",
+          "title_id",
+          "version_id"
+        ],
+        "title": "TitleStanding"
       },
       "TooFewItems": {
         "additionalProperties": false,

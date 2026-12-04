@@ -12,13 +12,17 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    Integer,
     LargeBinary,
     Text,
     UniqueConstraint,
+    cast,
+    literal,
     text,
 )
 from sqlalchemy.dialects.postgresql import INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql.elements import ColumnElement
 from whenever import Instant
 
 from squid.core.persistence.base import Base
@@ -145,3 +149,12 @@ class TimelinePublishedOutcome(Base, kw_only=True):
     )
     outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
     releases: Mapped[list[Range[int]] | None] = mapped_column(INT4MULTIRANGE)
+
+
+def in_scope(
+    model: type[TimelineCurrent | TimelinePeriod | TimelinePublishedOutcome], version_id: int | None
+) -> ColumnElement[bool]:
+    """Match a model's rows in one scope: all-time when `version_id` is None, otherwise one release."""
+    if version_id is None:
+        return model.releases.is_(None)
+    return model.releases.contains(cast(literal(version_id), Integer))

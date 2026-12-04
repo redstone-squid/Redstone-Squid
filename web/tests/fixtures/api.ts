@@ -1,7 +1,7 @@
 import { text as readText } from "node:stream/consumers";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { doorEvidence } from "./door-record";
+import { pick } from "es-toolkit";
 import { routeDrafts } from "./drafts";
 
 import type {
@@ -20,7 +20,7 @@ import type {
   RecordSeriesPage,
   RecordHolderChange,
   RecordEditionReleases,
-  ReleaseStanding,
+  TitleStanding,
   BrowserProvider,
   PrivacyNoticeDetail,
   SessionSnapshot,
@@ -258,26 +258,25 @@ const records = [
 ] satisfies [PublicRecordSummary, PublicRecordSummary];
 
 const recordDetail: RecordView = {
-  ...records[0],
+  ...pick(records[0], ["record_id", "catalogue_name", "criterion", "build_kind", "edition"]),
+  ...pick(records[0], ["category_key", "metrics"]),
+  release: null,
   holder_builds: [builds[0]],
   holder_media: detail.media,
+  changed_at: frozenDate,
 };
 const fastestDoorRecord: RecordView = {
   ...recordDetail,
-  result_id: 14,
-  definition_id: 6,
   record_id: 44,
   catalogue_name: fixtureName("Fastest 5×5 seamless door"),
   criterion: "fastest",
   metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
 };
 const expandableRecord: RecordView = {
-  ...records[0],
-  result_id: 13,
+  ...recordDetail,
   record_id: 33,
   catalogue_name: fixtureName("Smallest 6×3 door"),
   criterion: "smallest",
-  door_evidence: doorEvidence,
   holder_media: [
     { kind: "image", url: "https://media.fixture.invalid/build-1-alt.png", alt: "Door open" },
   ],
@@ -450,7 +449,10 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
           catalogue_name: fixtureName("5×5 seamless door", "Observerless Directional"),
           changed_at: frozenDate,
           records: [
-            cell({ ...fastestDoorRecord, holders: door.holders }),
+            cell({
+              ...door,
+              ...pick(fastestDoorRecord, ["record_id", "catalogue_name", "criterion", "metrics"]),
+            }),
             cell({
               ...door,
               holder_build_ids: [...door.holder_build_ids, builds[1].id],
@@ -1095,7 +1097,7 @@ async function routeRequest(request: Request): Promise<Response> {
       outcome: {},
       metrics: records[0].metrics,
       holders: [{ ...builds[0], build_id: builds[0].id }],
-    } satisfies ReleaseStanding;
+    } satisfies TitleStanding;
     return url.pathname.endsWith("/11")
       ? json(standing)
       : json({ items: [standing], total: 1, next: null, prev: null });

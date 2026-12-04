@@ -14,7 +14,11 @@ import { ApiError } from "@/api-client/api-error";
 // The parameter is the record ID, optionally followed by a slug of its name.
 const id = Number(/^(\d+)(?:-|$)/.exec(Astro.params.id ?? "")?.[1]);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
-const record = await load(recordsGet({ client: Astro.locals.api, path: { record_id: id } }));
+// The scope is all-time unless `version` names a release or an alias such as up_to_date.
+const version = Astro.url.searchParams.get("version") ?? undefined;
+const record = await load(
+  recordsGet({ client: Astro.locals.api, path: { record_id: id }, query: { version } }),
+);
 const path = recordPath(record);
 // Names change with rules revisions, so a slug may go stale, and a link may name the wrong
 // edition; send readers to the current path.
@@ -48,7 +52,7 @@ const mediaBuild =
 <CatalogueLayout
   title={record.catalogue_name.inline}
   description={attribution ? `${attribution} · ${details}` : details}
-  canonicalPath={path}
+  canonicalPath={record.release ? `${path}?version=${String(record.release.version_id)}` : path}
   image={holder && buildShareImage(holder)}
 >
   {mediaBuild ? (

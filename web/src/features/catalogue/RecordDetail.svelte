@@ -1,9 +1,8 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { FrontierPoint, RecordView } from "@/generated/types.gen";
+  import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import {
     buildKindLabel,
@@ -40,15 +39,17 @@
     releaseNumber,
     tableLabels,
     timingMethods,
+    valueText,
   } from "./presentation";
-  import { CRITERION_COLUMNS, releaseStandingsPath } from "./records-route";
+  import { CRITERION_COLUMNS } from "./records-route";
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
    * the builds that could take it once their missing facts are known, and who held it
    * before, and for a smallest door, who holds it at other opening sizes. Shared records show the first missing tiebreaker. Retired records show their history.
-   * Other criteria at the same release appear as tabs under the title, beside a menu of the
-   * releases this criterion is ranked at. `media` replaces a sole holder's preview, such as
+   * The page shows one scope, all-time or a release. Other criteria in the same scope appear as
+   * tabs under the title, beside a menu of the releases this criterion is ranked at, and a table
+   * shows who holds it across each run of releases. `media` replaces a sole holder's preview, such as
    * with its hydrated gallery, and `frontierChart` replaces the static frontier chart, such as
    * with its hydrated one.
    */
@@ -101,6 +102,11 @@
   const contenders = $derived(record.contender_builds ?? []);
   const tied = $derived(record.tied_builds ?? []);
   const retiredAt = $derived(record.retired_at ?? null);
+  const noHolders = $derived(
+    record.release
+      ? m.recordNoHoldersIn({ release: releaseNumber(record.release) })
+      : m.recordNoHolders(),
+  );
   const history = $derived(record.history ?? []);
   const lastPeriod = $derived(history.at(-1));
   const lastNames = $derived(
@@ -109,62 +115,67 @@
       return holder ? buildName(holder) : m.recordHistoryBuild({ id });
     }) ?? [],
   );
-  // Siblings span criteria and releases of one category. Criterion tabs stay at this record's
-  // release and the version menu stays on its criterion, so each switch changes one thing.
-  const related = $derived([
-    { ...record, retired: retiredAt !== null, published: true, current: true },
-    ...(record.siblings ?? []).map((sibling) => ({
-      ...sibling,
-      edition: record.edition,
-      current: false,
-    })),
-  ]);
+  // A scope is all-time or one release. Switching criterion keeps the scope; the version menu
+  // stays on this criterion, so each switch changes one thing.
+  const version = $derived(record.release?.version_id ?? null);
+  const scoped = (
+    link: { record_id: number; catalogue_name: CatalogueName },
+    release: number | null,
+  ) =>
+    `${recordHref({ ...link, edition: record.edition })}${release === null ? "" : `?version=${String(release)}`}`;
   const criterionTabs = $derived(
-    related
-      .filter((sibling) => (sibling.version_id ?? null) === (record.version_id ?? null))
+    (record.criteria ?? [])
       .toSorted(
         (a, b) => CRITERION_COLUMNS.indexOf(a.criterion) - CRITERION_COLUMNS.indexOf(b.criterion),
       )
-      .map((sibling) => ({
-        label: recordCriterionLabel(sibling.criterion),
-        href: recordHref(sibling),
-        current: sibling.current,
-        disabled: !sibling.published,
+      .map((tab) => ({
+        label: recordCriterionLabel(tab.criterion),
+        href: scoped(tab, version),
+        current: tab.record_id === record.record_id,
       })),
   );
-  // The API lists releases newest first; all-time leads. A record without a page is left out.
-  const versions = $derived.by(() => {
-    const published = related
-      .filter((sibling) => sibling.criterion === record.criterion && sibling.published)
-      .map((sibling) => ({
-        version: sibling.version_id ?? null,
-        label: sibling.release ?? versionScopeLabel("all_time"),
-        href: recordHref(sibling),
-        current: sibling.current,
-      }));
-    const coverage = record.release_coverage;
-    if (!coverage)
-      return published.toSorted((a, b) => Number(a.version != null) - Number(b.version != null));
-    const legacy = new Map(published.map((entry) => [entry.version, entry]));
-    const choices = coverage.releases.map((release) => {
-      const version = release.version_id;
-      const own = legacy.get(version);
-      legacy.delete(version);
-      return (
-        own ?? {
-          version,
-          label: releaseNumber(release),
-          href: localizePath(
-            `${releaseStandingsPath(record.edition, version)}?title=${coverage.title_id}`,
-          ),
-          current: false,
-        }
-      );
-    });
-    const allTime = legacy.get(null);
-    legacy.delete(null);
-    return [...(allTime ? [allTime] : []), ...choices, ...legacy.values()];
-  });
+  const runs = $derived(record.releases ?? []);
+  // All-time leads, then every release the record is ranked at, newest first.
+  const versions = $derived([
+    { label: versionScopeLabel("all_time"), href: scoped(record, null), current: version === null },
+    ...runs
+      .flatMap((run) => run.releases)
+      .map((release) => ({
+        label: releaseNumber(release),
+        href: scoped(record, release.version_id),
+        current: release.version_id === version,
+      })),
+  ]);
+  const runColumns: DataTableColumn<ReleaseRun>[] = $derived([
+    {
+      id: "releases",
+      header: m.recordVersionScope(),
+      value: (run) => {
+        const [first, last] = [run.releases.at(-1), run.releases[0]].map(
+          (r) => r && releaseNumber(r),
+        );
+        return first === last
+          ? (first ?? "")
+          : m.buildReleaseRange({ first: first ?? "", last: last ?? "" });
+      },
+    },
+    {
+      id: "holders",
+      header: m.storyRecordHolders(),
+      value: (run) => formatList((run.holders ?? []).map(buildName)),
+    },
+    {
+      id: "measurement",
+      header: m.recordMeasurement(),
+      value: (run) => {
+        const [headline] = recordMeasurements({
+          criterion: record.criterion,
+          metrics: run.metrics,
+        });
+        return headline === undefined ? "" : valueText(headline.value);
+      },
+    },
+  ]);
 </script>
 
 <Layout pattern="stack" gap="xl">
@@ -180,20 +191,19 @@
                 holders: formatList(lastNames),
                 date: lastPeriod?.held_until ?? retiredAt,
               })
-            : m.recordNoHolders()}</Text
+            : noHolders}</Text
         >
       {/if}
-      <!-- A release's name already starts with its edition. -->
       <MetaList
-        items={record.release != null
-          ? [kind, record.release]
-          : [kind, editionLabel(record.edition), versionScopeLabel("all_time")]}
+        items={[
+          kind,
+          editionLabel(record.edition),
+          record.release ? releaseNumber(record.release) : versionScopeLabel("all_time"),
+        ]}
       />
-      <Text as="span" size="sm" tone="muted">
-        {record.last_checked_at != null
-          ? m.recordLastChecked({ date: record.last_checked_at })
-          : m.recordComputed({ date: record.computed_at })}
-      </Text>
+      {#if record.changed_at != null}
+        <Text as="span" size="sm" tone="muted">{m.recordChanged({ date: record.changed_at })}</Text>
+      {/if}
       {#if record.refresh_pending === true}
         <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
       {/if}
@@ -264,7 +274,7 @@
         {media}
       />
     {:else}
-      <EmptyState title={m.recordNoHolders()} />
+      <EmptyState title={noHolders} />
     {/if}
   {/if}
   {#if !record.frontier && tied.length > 0}
@@ -287,6 +297,30 @@
   {/if}
   {#if record.opening_regions}
     <OpeningRegions regions={record.opening_regions} />
+  {/if}
+  {#if runs.length > 0}
+    <Section title={m.recordByRelease()} description={m.recordByReleaseDescription()}>
+      <DataTable
+        caption={m.recordByRelease()}
+        columns={runColumns}
+        rows={runs}
+        getRowId={(run) => String(run.releases[0]?.version_id)}
+        labels={tableLabels()}
+      >
+        {#snippet cell(run, column)}
+          {#if column.id === "holders"}
+            <!-- One holder per line, since most runs have exactly one. -->
+            <Layout pattern="stack" gap="xs">
+              {#each run.holders ?? [] as holder (holder.build_id)}
+                <Link href={buildHref(holder.build_id)}>{buildName(holder)}</Link>
+              {/each}
+            </Layout>
+          {:else}
+            {column.value(run)}
+          {/if}
+        {/snippet}
+      </DataTable>
+    </Section>
   {/if}
   {#if history.length > 0}
     <Section title={m.recordHistory()}>

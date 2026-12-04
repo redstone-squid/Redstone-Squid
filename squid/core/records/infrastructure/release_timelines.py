@@ -7,12 +7,15 @@ from collections.abc import Collection, Sequence
 from dataclasses import replace
 from datetime import datetime
 from itertools import batched
+from re import fullmatch
+from typing import Literal
 from typing import cast as type_cast
 
 from sqlalchemy import (
     DateTime,
     Integer,
     Select,
+    and_,
     cast,
     delete,
     exists,
@@ -26,30 +29,34 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import MultiRange, Range, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from whenever import Instant
 
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.infrastructure.listing import door_opening_conditions
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.models import (
+    RecordCriterionTab,
     RecordHolderPeriod,
     RecordRelease,
-    ReleaseStanding,
+    ReleaseRun,
     StandingHolder,
     StandingOutcome,
+    TitleStanding,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.infrastructure.catalogue_order import (
     category_opening_flippable,
     category_order_key,
     door_opening,
 )
 from squid.core.records.infrastructure.frontier import FRONTIER
-from squid.core.records.models import ComputationRun, Record, RecordDefinition, RecordLedgerEntry
+from squid.core.records.models import ComputationRun, Record, RecordDefinition, RecordLedgerEntry, RecordVersionAlias
 from squid.core.records.timeline_models import (
     TimelineCurrent,
     TimelineOutcome,
@@ -58,6 +65,7 @@ from squid.core.records.timeline_models import (
     TimelinePublication,
     TimelinePublishedOutcome,
     TimelineTitle,
+    in_scope,
 )
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
@@ -305,42 +313,107 @@ async def release_outcome_at(
     return StandingOutcome.from_payload(row.payload) if row is not None else None
 
 
-async def release_standing(
+async def title_standing(
     session: AsyncSession,
     *,
     title_id: int,
-    version_id: int,
+    version: str,
     at: datetime | None = None,
     as_published_at: datetime | None = None,
-) -> ReleaseStanding | None:
+) -> TitleStanding | None:
+    """Return a title's standing in a scope, with its holder history when read as current.
+
+    `version` is `all_time`, a version ID or an alias name of the title's edition. A
+    current standing without holders keeps its history and, once archived, when it
+    retired. Return None for an unknown title or scope, or when nothing was held at
+    `at` or published by `as_published_at`.
+    """
+    title = await session.get(TimelineTitle, title_id)
+    if title is None:
+        return None
+    release = await _resolve_scope(session, title.edition, version)
+    if release is False:
+        return None
+    version_id = release.id if release is not None else None
     if as_published_at is not None:
-        return await _published_standing(session, title_id, version_id, as_published_at)
-    row = (await session.execute(_release_rows(version_id, at).where(TimelineTitle.id == title_id))).one_or_none()
-    if row is None:
-        return await _retired_standing(session, title_id, version_id) if at is None else None
-    standing = await _describe_standing(
-        session, _standing(row.TimelineTitle, StandingOutcome.from_payload(row.payload), version_id)
+        published = await _published_standing(session, title, release, as_published_at)
+        return await _name(session, published) if published is not None else None
+    model = TimelineCurrent if at is None else TimelinePeriod
+    query = (
+        select(TimelineOutcome.payload)
+        .join(model, model.outcome_id == TimelineOutcome.id)
+        .where(model.title_id == title_id, in_scope(model, version_id))
     )
     if at is not None:
-        return standing
+        if at.utcoffset() is None:
+            msg = "A record history lookup needs a timezone-aware instant."
+            raise ValueError(msg)
+        if release is not None and release.released_at is not None and release.released_at.to_stdlib() > at:
+            return None
+        query = query.where(TimelinePeriod.held_during.contains(literal(at, type_=DateTime(timezone=True))))
+    payload = await session.scalar(query)
+    if payload is None and at is not None:
+        return None
+    standing = _standing(title, StandingOutcome.from_payload(payload) if payload else StandingOutcome(), release)
+    if at is not None:
+        return await _name(session, standing)
+    changed_at = await session.scalar(
+        select(func.max(TimelinePublication.published_at)).where(TimelinePublication.title_id == title_id)
+    )
+    standing = replace(
+        standing,
+        history=await _history(session, title, release),
+        changed_at=changed_at.to_stdlib() if changed_at is not None else None,
+    )
+    if payload is None:
+        standing = await _retirement(session, standing)
+    return await _name(session, standing)
+
+
+async def _resolve_scope(session: AsyncSession, edition: str, version: str) -> Version | Literal[False] | None:
+    """Return the release a scope key names, None for all-time, or False when it names none."""
+    if version == RecordVersionShortcut.ALL_TIME:
+        return None
+    if fullmatch(r"[0-9]{1,5}", version):
+        release = await session.get(Version, int(version))
+    else:
+        release = await session.scalar(
+            select(Version)
+            .join(RecordVersionAlias, RecordVersionAlias.version_id == Version.id)
+            .where(RecordVersionAlias.edition == edition, RecordVersionAlias.name == version)
+        )
+    return release if release is not None and release.edition == edition else False
+
+
+async def _history(
+    session: AsyncSession, title: TimelineTitle, release: Version | None
+) -> tuple[RecordHolderPeriod, ...]:
+    """Return the scope's holder periods in order, merging neighbours with the same holders and metrics.
+
+    A release's history starts when it was released, since nothing held it earlier.
+    """
     period = TimelinePeriod
-    held_from = func.greatest(func.lower(period.held_during), Version.released_at, type_=DateTime(timezone=True))
+    lower = func.lower(period.held_during, type_=DateTime(timezone=True))
+    held_from = (
+        lower
+        if release is None or release.released_at is None
+        else func.greatest(lower, literal(release.released_at.to_stdlib(), type_=DateTime(timezone=True)))
+    )
     held_until = func.upper(period.held_during, type_=DateTime(timezone=True))
     rows = await session.execute(
         select(held_from, held_until, TimelineOutcome.payload)
         .select_from(period)
         .join(TimelineOutcome, TimelineOutcome.id == period.outcome_id)
-        .join(Version, Version.id == version_id)
         .where(
-            period.title_id == title_id,
-            period.releases.contains(cast(Version.id, Integer)),
+            period.title_id == title.id,
+            in_scope(period, release.id if release is not None else None),
             or_(held_until.is_(None), held_until > held_from),
         )
         .order_by(held_from)
     )
     history: list[RecordHolderPeriod] = []
-    for since, until, outcome in rows:
-        old = _standing(row.TimelineTitle, StandingOutcome.from_payload(outcome), version_id)
+    for since, until, payload in rows:
+        old = _standing(title, StandingOutcome.from_payload(payload), release)
         if (
             history
             and history[-1].held_until == since
@@ -353,70 +426,90 @@ async def release_standing(
             history[-1] = replace(history[-1], held_until=until)
         elif old.holder_build_ids:
             history.append(RecordHolderPeriod(old.holder_build_ids, since, until, old.metrics))
-    return replace(standing, history=tuple(history))
+    return tuple(history)
+
+
+async def _retirement(session: AsyncSession, standing: TitleStanding) -> TitleStanding:
+    """Add when the scope lost its holders, from the first publication after the last one that had any."""
+    previous = (
+        select(TimelinePublication.id, TimelinePublication.published_at)
+        .join(TimelinePublishedOutcome, TimelinePublishedOutcome.publication_id == TimelinePublication.id)
+        .where(
+            TimelinePublication.title_id == standing.title_id,
+            in_scope(TimelinePublishedOutcome, standing.version_id),
+        )
+        .order_by(TimelinePublication.id.desc())
+        .limit(1)
+        .subquery()
+    )
+    row = (
+        await session.execute(
+            select(TimelinePublication.published_at, previous.c.published_at)
+            .join(previous, TimelinePublication.id > previous.c.id)
+            .where(TimelinePublication.title_id == standing.title_id)
+            .order_by(TimelinePublication.id)
+            .limit(1)
+        )
+    ).one_or_none()
+    if row is None:
+        return standing
+    retired_at, last_seen_at = row
+    return replace(standing, retired_at=retired_at.to_stdlib(), previous_publication_at=last_seen_at.to_stdlib())
 
 
 async def _published_standing(
-    session: AsyncSession, title_id: int, version_id: int, at: datetime
-) -> ReleaseStanding | None:
+    session: AsyncSession, title: TimelineTitle, release: Version | None, at: datetime
+) -> TitleStanding | None:
+    version_id = release.id if release is not None else None
     publication_id = await session.scalar(
         select(TimelinePublication.id)
-        .where(TimelinePublication.title_id == title_id, TimelinePublication.published_at <= Instant(at))
+        .where(TimelinePublication.title_id == title.id, TimelinePublication.published_at <= Instant(at))
         .order_by(TimelinePublication.published_at.desc(), TimelinePublication.id.desc())
         .limit(1)
     )
     if publication_id is None:
-        return await _legacy_publication(session, title_id, version_id, at)
+        return await _legacy_publication(session, title, release, at)
     row = (
         await session.execute(
-            select(TimelineTitle, TimelineOutcome.payload, TimelinePublication.published_at, TimelinePublication.run_id)
+            select(TimelineOutcome.payload, TimelinePublication.published_at, TimelinePublication.run_id)
             .select_from(TimelinePublication)
-            .join(TimelineTitle, TimelineTitle.id == TimelinePublication.title_id)
             .join(TimelinePublishedOutcome, TimelinePublishedOutcome.publication_id == TimelinePublication.id)
             .join(TimelineOutcome, TimelineOutcome.id == TimelinePublishedOutcome.outcome_id)
-            .where(
-                TimelinePublication.id == publication_id,
-                TimelinePublishedOutcome.releases.contains(cast(literal(version_id), Integer)),
-            )
+            .where(TimelinePublication.id == publication_id, in_scope(TimelinePublishedOutcome, version_id))
         )
     ).one_or_none()
     if row is None:
         return None
-    title, payload, published_at, run_id = row
-    return await _describe_standing(
-        session,
-        replace(
-            _standing(title, StandingOutcome.from_payload(payload), version_id),
-            published_at=published_at.to_stdlib(),
-            publication_baseline=run_id is None,
-        ),
+    payload, published_at, run_id = row
+    return replace(
+        _standing(title, StandingOutcome.from_payload(payload), release),
+        published_at=published_at.to_stdlib(),
+        publication_baseline=run_id is None,
     )
 
 
 async def _legacy_publication(
-    session: AsyncSession, title_id: int, version_id: int, at: datetime
-) -> ReleaseStanding | None:
+    session: AsyncSession, title: TimelineTitle, release: Version | None, at: datetime
+) -> TitleStanding | None:
     row = (
         await session.execute(
-            select(TimelineTitle, RecordLedgerEntry, RecordDefinition)
-            .select_from(TimelineTitle)
-            .join(
-                Record,
-                (Record.version_id == version_id)
-                & (Record.build_kind == TimelineTitle.build_kind)
-                & (Record.category_key == TimelineTitle.category_key)
-                & (Record.criterion == TimelineTitle.base_title),
-            )
-            .join(RecordLedgerEntry, RecordLedgerEntry.record_id == Record.id)
+            select(RecordLedgerEntry, RecordDefinition)
+            .join(Record, Record.id == RecordLedgerEntry.record_id)
             .join(RecordDefinition, RecordDefinition.id == RecordLedgerEntry.definition_id)
-            .where(TimelineTitle.id == title_id, RecordLedgerEntry.published_at <= Instant(at))
+            .where(
+                Record.version_id.is_not_distinct_from(release.id if release is not None else None),
+                Record.build_kind == title.build_kind,
+                Record.category_key == title.category_key,
+                Record.criterion == title.base_title,
+                RecordLedgerEntry.published_at <= Instant(at),
+            )
             .order_by(RecordLedgerEntry.published_at.desc(), RecordLedgerEntry.id.desc())
             .limit(1)
         )
     ).one_or_none()
     if row is None:
         return None
-    title, entry, definition = row
+    entry, definition = row
     frontier = FRONTIER.validate_python(entry.frontier).standings if entry.frontier else None
     outcome = StandingOutcome(
         tuple(
@@ -426,56 +519,84 @@ async def _legacy_publication(
         gaps=frontier.gaps if frontier is not None else (),
         frontier=replace(frontier, gaps=()) if frontier is not None else None,
     )
-    standing = await _describe_standing(session, _standing(title, outcome, version_id))
     published_at = entry.published_at.to_stdlib()
     return replace(
-        standing,
+        _standing(title, outcome, release),
         catalogue_name=definition.catalogue_name,
         published_at=published_at,
         retired_at=published_at if entry.retired else None,
     )
 
 
-async def _retired_standing(session: AsyncSession, title_id: int, version_id: int) -> ReleaseStanding | None:
-    previous = (
-        select(TimelinePublication.id, TimelinePublication.published_at)
-        .join(TimelinePublishedOutcome, TimelinePublishedOutcome.publication_id == TimelinePublication.id)
-        .where(
-            TimelinePublication.title_id == title_id,
-            TimelinePublishedOutcome.releases.contains(cast(literal(version_id), Integer)),
-        )
-        .order_by(TimelinePublication.id.desc())
-        .limit(1)
-        .subquery()
-    )
-    row = (
-        await session.execute(
-            select(TimelineTitle, TimelinePublication.published_at, previous.c.published_at)
-            .select_from(TimelinePublication)
-            .join(TimelineTitle, TimelineTitle.id == TimelinePublication.title_id)
-            .join(previous, TimelinePublication.id > previous.c.id)
-            .where(TimelinePublication.title_id == title_id)
-            .order_by(TimelinePublication.id)
-            .limit(1)
-        )
-    ).one_or_none()
-    if row is None:
-        return None
-    title, retired_at, last_seen_at = row
-    return await _describe_standing(
-        session,
-        replace(
-            _standing(title, StandingOutcome(), version_id),
-            retired_at=retired_at.to_stdlib(),
-            previous_publication_at=last_seen_at.to_stdlib(),
-        ),
-    )
-
-
-async def _describe_standing(session: AsyncSession, standing: ReleaseStanding) -> ReleaseStanding:
+async def _name(session: AsyncSession, standing: TitleStanding) -> TitleStanding:
+    if standing.catalogue_name is not None:
+        return standing
     (standing,) = await _name_standings(session, (standing,))
-    release = await session.get(Version, standing.version_id)
-    return replace(standing, release=RecordRelease(release.id, *release.number)) if release is not None else standing
+    return standing
+
+
+async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun, ...]:
+    """Return a title's runs of releases with the same current outcome, newest first.
+
+    Holders are left for the caller to describe.
+    """
+    title = await session.get(TimelineTitle, title_id)
+    if title is None:
+        return ()
+    rows = await session.execute(
+        select(Version, TimelineCurrent.outcome_id, TimelineOutcome.payload)
+        .outerjoin(
+            TimelineCurrent,
+            and_(
+                TimelineCurrent.title_id == title_id,
+                TimelineCurrent.releases.contains(cast(Version.id, Integer)),
+            ),
+        )
+        .outerjoin(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
+        .where(Version.edition == title.edition)
+        .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+    )
+    runs: list[ReleaseRun] = []
+    previous = None
+    for release, outcome_id, payload in rows:
+        if outcome_id is None:
+            previous = None
+            continue
+        number = RecordRelease(release.id, *release.number)
+        if outcome_id == previous:
+            runs[-1] = replace(runs[-1], releases=(*runs[-1].releases, number))
+        else:
+            standing = _standing(title, StandingOutcome.from_payload(payload), release)
+            runs.append(ReleaseRun((number,), standing.holder_build_ids, standing.metrics))
+        previous = outcome_id
+    return tuple(runs)
+
+
+async def title_criteria(session: AsyncSession, title_id: int) -> tuple[RecordCriterionTab, ...]:
+    """Return every title of the title's category, including itself, in criterion order."""
+    title = aliased(TimelineTitle)
+    titles = (
+        await session.scalars(
+            select(TimelineTitle)
+            .join(
+                title,
+                and_(title.build_kind == TimelineTitle.build_kind, title.category_key == TimelineTitle.category_key),
+            )
+            .where(title.id == title_id)
+        )
+    ).all()
+    names = await _names(session, [each.id for each in titles])
+    order = list(RecordCriterion)
+    return tuple(
+        sorted(
+            (
+                RecordCriterionTab(each.id, RecordCriterion(each.base_title), name)
+                for each in titles
+                if (name := names.get(each.id)) is not None
+            ),
+            key=lambda tab: order.index(tab.criterion),
+        )
+    )
 
 
 async def list_release_standings(
@@ -487,7 +608,7 @@ async def list_release_standings(
     selector: PageSelector,
     page_size: int,
     opening: DoorOpeningFilter = ANY_DOOR_OPENING,
-) -> Page[ReleaseStanding]:
+) -> Page[TitleStanding]:
     query = _release_rows(version_id)
     if kind is not None:
         query = query.where(TimelineTitle.build_kind == kind)
@@ -512,15 +633,23 @@ async def list_release_standings(
         descending=False,
     )
     page = await order.page(session, query, selector, page_size=page_size, total=total)
-    standings = tuple(
-        _standing(title, StandingOutcome.from_payload(payload), version_id) for title, payload in page.items
-    )
+    release = await session.get(Version, version_id)
+    standings = tuple(_standing(title, StandingOutcome.from_payload(payload), release) for title, payload in page.items)
     return replace(page, items=await _name_standings(session, standings))
 
 
-async def _name_standings(session: AsyncSession, standings: tuple[ReleaseStanding, ...]) -> tuple[ReleaseStanding, ...]:
-    if not standings:
-        return ()
+async def _name_standings(session: AsyncSession, standings: tuple[TitleStanding, ...]) -> tuple[TitleStanding, ...]:
+    names = await _names(session, [standing.title_id for standing in standings])
+    return tuple(
+        replace(standing, catalogue_name=name) if (name := names.get(standing.title_id)) is not None else standing
+        for standing in standings
+    )
+
+
+async def _names(session: AsyncSession, title_ids: Sequence[int]) -> dict[int, CatalogueName]:
+    """Name titles by the latest wording of their records, preferring all-time."""
+    if not title_ids:
+        return {}
     definition_ids = (
         select(RecordDefinition.id)
         .join(Record, Record.id == RecordDefinition.record_id)
@@ -535,30 +664,28 @@ async def _name_standings(session: AsyncSession, standings: tuple[ReleaseStandin
         .scalar_subquery()
     )
     rows = await session.execute(
-        select(TimelineTitle.id, RecordDefinition)
+        select(TimelineTitle, RecordDefinition)
         .join(RecordDefinition, RecordDefinition.id == definition_ids)
-        .where(TimelineTitle.id.in_([standing.title_id for standing in standings]))
+        .where(TimelineTitle.id.in_(title_ids))
     )
-    names = {title_id: definition for title_id, definition in rows}
-    return tuple(
-        replace(standing, catalogue_name=name.name_for_category(standing.category_key, standing.criterion))
-        if (name := names.get(standing.title_id)) is not None
-        else standing
-        for standing in standings
-    )
+    return {
+        title.id: definition.name_for_category(title.category_key, RecordCriterion(title.base_title))
+        for title, definition in rows
+    }
 
 
-def _standing(title: TimelineTitle, outcome: StandingOutcome, version_id: int) -> ReleaseStanding:
+def _standing(title: TimelineTitle, outcome: StandingOutcome, release: Version | None) -> TitleStanding:
     first = outcome.holders[0] if outcome.holders else None
-    return ReleaseStanding(
+    return TitleStanding(
         title.id,
-        version_id,
+        release.id if release is not None else None,
         type_cast(Edition, title.edition),
         BuildKind(title.build_kind),
         title.category_key,
         RecordCriterion(title.base_title),
         outcome,
         metrics=holder_metrics(title.build_kind, first.measurement) if first is not None else {},
+        release=RecordRelease(release.id, *release.number) if release is not None else None,
     )
 
 

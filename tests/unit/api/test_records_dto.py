@@ -25,11 +25,8 @@ from squid.api.v1.schemas.builds import door_opening_filter
 from squid.core.builds.application import PublicBuildDimensions, PublicBuildPreview, PublicBuildSummary, PublicBuildTag
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildStatus
 from squid.core.builds.domain import BuildCategory, DoorOpeningFilter, OpeningChoice
-from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch
-from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.doors.live import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.application.doors.range_analysis import (
     DoorRangeQuery,
     DoorRangeResult,
@@ -54,17 +51,18 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordStatus,
+    StandingHolder,
+    StandingOutcome,
     TagCount,
+    TitleStanding,
 )
 from squid.core.records.domain import (
     BuildKind,
     CandidateGap,
     RecordCriterion,
     RecordFact,
-    RecordResolution,
     RecordVersionShortcut,
 )
-from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRegionAnalysis
 from squid.core.tags.domain import TagSemanticKind
 from tests.support.catalogue import catalogue_name
@@ -278,6 +276,18 @@ async def test_record_listing_serializes_holders_and_metrics_and_passes_filters(
     )
 
 
+_STANDING = TitleStanding(
+    2222,
+    None,
+    "Java",
+    BuildKind.DOOR,
+    "door:door|2x3|t[]|Door:r[]:p[]",
+    RecordCriterion.FASTEST,
+    StandingOutcome((StandingHolder(42, {}),)),
+    catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
+)
+
+
 @pytest.mark.parametrize(
     ("criterion", "volume_first"),
     [(RecordCriterion.FASTEST_SMALLEST, True), (RecordCriterion.SMALLEST_FASTEST, False)],
@@ -286,10 +296,9 @@ def test_record_detail_orders_stored_gaps_by_comparison_priority(
     criterion: RecordCriterion, volume_first: bool
 ) -> None:
     volume, timing, date = RecordFact.FIXED_VOLUME, RecordFact.OPENING_VISIBLE, RecordFact.COMPLETION_AT
-    result = replace(
-        _RECORD, criterion=criterion, gaps=tuple(CandidateGap(42, fact) for fact in (date, volume, timing))
-    )
-    detail = PublicRecordDetail.with_builds(result, {42: _holder()})
+    outcome = replace(_STANDING.outcome, gaps=tuple(CandidateGap(42, fact) for fact in (date, volume, timing)))
+    standing = replace(_STANDING, criterion=criterion, outcome=outcome)
+    detail = PublicRecordDetail.from_standing(standing, catalogue_name("Door"), {42: _holder()})
     assert [gap.field for gap in detail.gaps] == ([volume, timing, date] if volume_first else [timing, volume, date])
 
 
@@ -316,63 +325,12 @@ def _holder() -> PublicBuildSummary:
     )
 
 
-@pytest.mark.parametrize("expanded", [False, True])
-async def test_record_detail_serializes_the_application_read_model(expanded: bool) -> None:
-    holder = PublicBuildSummary(
-        id=42,
-        revision=3,
-        catalogue_name=catalogue_name("Fastest 2x3 door"),
-        author_name=None,
-        status=PublicBuildStatus.APPROVED,
-        category=BuildCategory.DOOR,
-        dimensions=PublicBuildDimensions(width=5, height=6, depth=None),
-        creators=(PublicBuildCreator("Alice", None),),
-        tags=(PublicBuildTag(key="official_delay", name="Delay", value=Decimal("1.5"), unit="second"),),
-        preview=PublicBuildPreview(kind="render", url="https://media.example/render.png"),
-        version_spec=">=1.21",
-        versions=("Java 1.21.5",),
-        version_ranges=(),
-        opening_time=8,
-        closing_time=None,
-        created_at=datetime(2026, 8, 1, 9, 30, tzinfo=UTC),
-        updated_at=None,
-        ai_generated=True,
-    )
+async def test_record_detail_serializes_the_application_read_model() -> None:
     records = create_autospec(PublicRecordQueryService, instance=True)
-    evidence = (
-        DoorRecordEvidence(
-            evaluation=LiveDoorRecord(
-                opening=(2, 3, 1),
-                criterion=RecordCriterion.FASTEST,
-                version_id=None,
-                evaluated_at=_RECORD.computed_at,
-                resolution=RecordResolution(holder_ids=(42,)),
-                holder_configuration_ids=(0,),
-                configurations=(
-                    LiveDoorConfiguration(
-                        id=0,
-                        build_id=42,
-                        branch_index=0,
-                        membership=PointStatus.SUPPORTED,
-                        parameters=(("n", 2),),
-                        volume=10,
-                    ),
-                ),
-            ),
-            sources=(
-                DoorParameterizationSource(
-                    build_id=42,
-                    parameterization=DoorParameterization(
-                        branches=(ExpansionBranch(volume="5n"),),
-                    ),
-                ),
-            ),
-        )
-        if expanded
-        else None
-    )
-    records.get.return_value = PublicRecordDetail.with_builds(
-        replace(_RECORD, door_evidence=evidence), {holder.id: holder}
+    name = _STANDING.catalogue_name
+    assert name is not None
+    records.get.return_value = replace(
+        PublicRecordDetail.from_standing(_STANDING, name, {42: _holder()}), refresh_pending=True
     )
     handler = get(
         "/records/{record_id:int}",
@@ -385,23 +343,33 @@ async def test_record_detail_serializes_the_application_read_model(expanded: boo
 
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
-        response = await client.get(f"/records/{_RECORD.record_id}")
+        response = await client.get("/records/2222?version=up_to_date")
 
     assert response.status_code == 200
+    assert records.get.call_args.kwargs["version"] == "up_to_date"
     assert response.json() == {
-        **_RECORD_JSON,
-        "frontier": None,
-        "frontier_configurations": None,
-        "frontier_history": [],
-        "door_evidence": evidence.model_dump(mode="json") if evidence is not None else None,
-        "viewer": None,
-        "gaps": [],
+        "record_id": 2222,
+        "catalogue_name": asdict(catalogue_name("Fastest 2x3 door", "All versions")),
+        "build_kind": "door",
+        "criterion": "fastest",
+        "category_key": "door:door|2x3|t[]|Door:r[]:p[]",
+        "edition": "Java",
+        "release": None,
         "tied_builds": [],
         "contender_builds": [],
+        "gaps": [],
+        "metrics": {},
+        "frontier": None,
+        "holder_since": None,
         "history": [],
-        "siblings": [],
-        "release_coverage": None,
+        "releases": [],
+        "criteria": [],
+        "changed_at": None,
+        "refresh_pending": True,
         "retired_at": None,
+        "published_at": None,
+        "previous_publication_at": None,
+        "viewer": None,
         "range_query_id": None,
         "opening_regions": None,
         "holder_media": [],

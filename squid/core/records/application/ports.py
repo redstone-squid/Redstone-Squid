@@ -24,20 +24,19 @@ from squid.core.records.application.models import (
     RecomputeTarget,
     RecordCategoryChoices,
     RecordCategorySort,
+    RecordCriterionTab,
     RecordDrift,
     RecordEditionReleases,
     RecordGap,
     RecordHolderChange,
-    RecordHolderPeriod,
     RecordLedgerState,
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
     RecordReleaseAlias,
-    RecordReleaseCoverage,
-    RecordSibling,
-    ReleaseStanding,
+    ReleaseRun,
     ScopedCategory,
+    TitleStanding,
 )
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
@@ -151,9 +150,19 @@ class RecordRunRepository(Protocol):
 
     async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication: ...
 
-    async def get_release_standing(
-        self, *, title_id: int, version_id: int, at: datetime | None = None, as_published_at: datetime | None = None
-    ) -> ReleaseStanding | None: ...
+    async def get_title_standing(
+        self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
+    ) -> TitleStanding | None:
+        """Return a title's standing in a scope key: `all_time`, a version ID or an alias name."""
+        ...
+
+    async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]: ...
+
+    async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]: ...
+
+    async def refresh_pending(self, kind: BuildKind) -> bool:
+        """Whether the kind has queued work that could still change its records."""
+        ...
 
     async def list_release_standings(
         self,
@@ -164,7 +173,7 @@ class RecordRunRepository(Protocol):
         selector: PageSelector,
         page_size: int,
         opening: DoorOpeningFilter,
-    ) -> Page[ReleaseStanding]: ...
+    ) -> Page[TitleStanding]: ...
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
         """Return every build with queued work for `kind`, claimed or not."""
@@ -180,19 +189,9 @@ class RecordRunRepository(Protocol):
 
     async def get_published_record(self, result_id: int) -> PublishedRecordResult | None: ...
 
-    async def get_latest_record(self, record_id: int) -> PublishedRecordResult | None:
-        """Return the current result, or a retired record's last name without holders."""
-        ...
-
-    async def get_record_history(self, record_id: int) -> tuple[RecordHolderPeriod, ...]: ...
-
     async def list_ledger(self, record_id: int) -> tuple[RecordLedgerState, ...]: ...
 
     async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None: ...
-
-    async def list_siblings(self, record_id: int) -> tuple[RecordSibling, ...]: ...
-
-    async def get_release_coverage(self, record_id: int) -> RecordReleaseCoverage | None: ...
 
     async def stored_record(self, record_id: int) -> StoredRecord | None: ...
 

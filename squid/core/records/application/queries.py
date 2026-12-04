@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from squid.core.actors import ActingContext
+from squid.core.builds.application.queries import PublicBuildMention
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -16,7 +17,6 @@ from squid.core.records.application.models import (
     OpeningRegions,
     PublicRecordDetail,
     PublicRecordSummary,
-    PublishedRecordResult,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCategorySummary,
@@ -25,7 +25,7 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordSeries,
-    ReleaseStanding,
+    TitleStanding,
 )
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
@@ -52,7 +52,7 @@ class PublicRecordQueryService:
         async with self._uow_factory() as uow:
             return await uow.records.list_releases()
 
-    async def get_release_standing(
+    async def get_standing(
         self,
         title_id: int,
         version_id: int,
@@ -60,10 +60,10 @@ class PublicRecordQueryService:
         at: datetime | None = None,
         as_published_at: datetime | None = None,
         context: ActingContext,
-    ) -> ReleaseStanding | None:
+    ) -> TitleStanding | None:
         async with self._uow_factory() as uow:
-            standing = await uow.records.get_release_standing(
-                title_id=title_id, version_id=version_id, at=at, as_published_at=as_published_at
+            standing = await uow.records.get_title_standing(
+                title_id, str(version_id), at=at, as_published_at=as_published_at
             )
         if standing is None:
             return None
@@ -80,7 +80,7 @@ class PublicRecordQueryService:
         page_size: int = 20,
         opening: DoorOpeningFilter = ANY_DOOR_OPENING,
         context: ActingContext,
-    ) -> Page[ReleaseStanding]:
+    ) -> Page[TitleStanding]:
         async with self._uow_factory() as uow:
             page = await uow.records.list_release_standings(
                 version_id=version_id,
@@ -93,8 +93,8 @@ class PublicRecordQueryService:
         return replace(page, items=await self._mention_standing_holders(page.items, context=context))
 
     async def _mention_standing_holders(
-        self, standings: tuple[ReleaseStanding, ...], *, context: ActingContext
-    ) -> tuple[ReleaseStanding, ...]:
+        self, standings: tuple[TitleStanding, ...], *, context: ActingContext
+    ) -> tuple[TitleStanding, ...]:
         ids = dict.fromkeys(id_ for standing in standings for id_ in standing.holder_build_ids)
         ids.update(
             dict.fromkeys(id_ for standing in standings for period in standing.history for id_ in period.build_ids)
@@ -195,7 +195,7 @@ class PublicRecordQueryService:
         items = tuple(
             replace(
                 RecordCategorySummary.of(records, mentions),
-                range_query_id=_covering_range(ranges, records[0]),
+                range_query_id=_covering_range(ranges, records[0].category_key, records[0].version_id),
             )
             for records in page.items
         )
@@ -256,61 +256,87 @@ class PublicRecordQueryService:
         builds = {build.id: build for build in await self._builds.get_public_summaries(ids, context=context)}
         return tuple(change.with_builds(builds) for change in changes)
 
-    async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
-        """Return a record's current result, or its retired state, with the builds it names.
+    async def get(
+        self,
+        record_id: int,
+        *,
+        version: str = RecordVersionShortcut.ALL_TIME,
+        at: datetime | None = None,
+        as_published_at: datetime | None = None,
+        context: ActingContext,
+    ) -> PublicRecordDetail | None:
+        """Return a record's standing in a scope, with the builds it names.
 
-        Raise `DataIntegrityError` when a current result has no holders or any
-        holder is unavailable in the public catalogue.
+        `version` is `all_time`, a version ID or an alias name. Read as current, the
+        detail also has the title's release runs and, for a smallest door, its opening
+        regions. Raise `DataIntegrityError` when a current holder is unavailable in the
+        public catalogue or the title has no name.
         """
+        current = at is None and as_published_at is None
         async with self._uow_factory() as uow:
-            result = await uow.records.get_latest_record(record_id)
-            if result is None:
+            standing = await uow.records.get_title_standing(record_id, version, at=at, as_published_at=as_published_at)
+            if standing is None:
                 return None
-            history = await uow.records.get_record_history(record_id)
-            siblings = await uow.records.list_siblings(record_id)
-            release_coverage = await uow.records.get_release_coverage(record_id)
-            ranges = await _registered_ranges(uow) if result.build_kind is BuildKind.DOOR else ()
+            runs = await uow.records.list_release_runs(record_id) if current else ()
+            criteria = await uow.records.list_title_criteria(record_id)
+            pending = await uow.records.refresh_pending(standing.build_kind)
+            ranges = await _registered_ranges(uow) if standing.build_kind is BuildKind.DOOR else ()
             regions: tuple[DoorWinningRegion, ...] = ()
-            identity = CategoryIdentity.from_key(result.category_key)
-            query = (
-                DoorRecordQuery.comparing(identity, result.version_id)
-                if identity is not None and result.criterion is RecordCriterion.SMALLEST
-                else None
-            )
-            # A versioned record matches only the release its category was last compared at.
+            identity = CategoryIdentity.from_key(standing.category_key)
+            # Regions are compared at one release, so only that scope shows them.
             if (
-                query is not None
+                current
+                and identity is not None
+                and standing.criterion is RecordCriterion.SMALLEST
+                and (query := DoorRecordQuery.comparing(identity, standing.version_id)) is not None
                 and (publication := await uow.record_regions.current(query)) is not None
                 and (published := publication.published) is not None
                 and published.result is not None
-                and published.version_id == result.version_id
+                and published.version_id == standing.version_id
             ):
                 regions = published.result.regions
-        if result.result_id is not None and not result.holder_build_ids:
-            msg = "A current record result has no holders."
-            raise DataIntegrityError(msg, context={"record_id": record_id, "result_id": result.result_id})
-        gap_ids = dict.fromkeys(gap.build_id for gap in result.gaps)
-        history_ids = dict.fromkeys(build_id for period in history for build_id in period.build_ids)
+        if standing.catalogue_name is None:
+            msg = "A record title has no name."
+            raise DataIntegrityError(msg, context={"record_id": record_id})
+        outcome = standing.outcome
         region_ids = dict.fromkeys(build_id for region in regions for build_id in region.holder_ids)
         named_ids = tuple(
-            dict.fromkeys((*result.holder_build_ids, *result.tied_build_ids, *gap_ids, *history_ids, *region_ids))
+            dict.fromkeys(
+                (
+                    *outcome.holder_build_ids,
+                    *outcome.ties,
+                    *(gap.build_id for gap in outcome.gaps),
+                    *(build_id for period in standing.history for build_id in period.build_ids),
+                    *(build_id for run in runs for build_id in run.holder_build_ids),
+                    *region_ids,
+                )
+            )
         )
-        found = await self._builds.get_public_summaries(named_ids, context=context)
-        by_id = {build.id: build for build in found}
-        unavailable_ids = [build_id for build_id in result.holder_build_ids if build_id not in by_id]
-        if unavailable_ids:
+        by_id = {build.id: build for build in await self._builds.get_public_summaries(named_ids, context=context)}
+        unavailable_ids = [build_id for build_id in outcome.holder_build_ids if build_id not in by_id]
+        if unavailable_ids and current:
             msg = "A published record references holder builds that are unavailable to the public catalogue."
             raise DataIntegrityError(
                 msg,
                 context={"record_id": record_id, "unavailable_holder_build_ids": unavailable_ids},
             )
-        detail = PublicRecordDetail.with_builds(result, by_id, history, siblings)
+        runs = tuple(
+            replace(
+                run,
+                holders=tuple(
+                    PublicBuildMention.from_summary(by_id[id_]) for id_ in run.holder_build_ids if id_ in by_id
+                ),
+            )
+            for run in runs
+        )
         region_builds = tuple(by_id[build_id] for build_id in region_ids if build_id in by_id)
         return replace(
-            detail,
-            range_query_id=_covering_range(ranges, result),
+            PublicRecordDetail.from_standing(standing, standing.catalogue_name, by_id, runs),
+            criteria=criteria,
+            changed_at=standing.changed_at,
+            refresh_pending=pending,
+            range_query_id=_covering_range(ranges, standing.category_key, standing.version_id),
             opening_regions=OpeningRegions(regions, region_builds) if region_builds else None,
-            release_coverage=release_coverage,
         )
 
 
@@ -330,9 +356,11 @@ async def _registered_ranges(uow: PublicRecordUnitOfWork) -> tuple[tuple[int, Do
     )
 
 
-def _covering_range(ranges: Sequence[tuple[int, DoorRangeQuery]], record: PublishedRecordResult) -> int | None:
+def _covering_range(
+    ranges: Sequence[tuple[int, DoorRangeQuery]], category_key: str, version_id: int | None
+) -> int | None:
     """Return the newest registered range query whose widths include a door record's opening."""
     return max(
-        (query_id for query_id, query in ranges if query.covers(record.category_key, record.version_id)),
+        (query_id for query_id, query in ranges if query.covers(category_key, version_id)),
         default=None,
     )

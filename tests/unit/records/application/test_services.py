@@ -55,6 +55,7 @@ from squid.core.records.application.models import (
     RecomputeTarget,
     RecordCategoryChoices,
     RecordCategorySort,
+    RecordCriterionTab,
     RecordDrift,
     RecordEditionReleases,
     RecordGap,
@@ -66,10 +67,11 @@ from squid.core.records.application.models import (
     RecordListSort,
     RecordNameDiagnostic,
     RecordReleaseAlias,
-    RecordReleaseCoverage,
-    RecordSibling,
-    ReleaseStanding,
+    ReleaseRun,
     ScopedCategory,
+    StandingHolder,
+    StandingOutcome,
+    TitleStanding,
 )
 from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
 from squid.core.records.domain import (
@@ -157,18 +159,24 @@ class FakeRuns:
         self.failed: tuple[BuildKind | None, str] | None = None
         self.current_version_id: int | None = None
         self.published_records: dict[int, PublishedRecordResult] = {}
-        self.history: dict[int, tuple[RecordHolderPeriod, ...]] = {}
+        self.standings: dict[tuple[int, str], TitleStanding] = {}
 
     async def active_rules_revision_id(self) -> int:
         return 7
 
-    async def get_release_standing(
-        self, *, title_id: int, version_id: int, at: datetime | None = None, as_published_at: datetime | None = None
-    ) -> ReleaseStanding | None:
-        raise NotImplementedError
+    async def get_title_standing(
+        self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
+    ) -> TitleStanding | None:
+        return self.standings.get((title_id, version))
 
-    async def get_release_coverage(self, record_id: int) -> RecordReleaseCoverage | None:
-        return None
+    async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]:
+        return ()
+
+    async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
+        return ()
+
+    async def refresh_pending(self, kind: BuildKind) -> bool:
+        return False
 
     async def list_release_standings(
         self,
@@ -179,7 +187,7 @@ class FakeRuns:
         selector: PageSelector,
         page_size: int,
         opening: DoorOpeningFilter,
-    ) -> Page[ReleaseStanding]:
+    ) -> Page[TitleStanding]:
         raise NotImplementedError
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
@@ -225,20 +233,11 @@ class FakeRuns:
     async def get_published_record(self, result_id: int) -> PublishedRecordResult | None:
         return self.published_records.get(result_id)
 
-    async def get_latest_record(self, record_id: int) -> PublishedRecordResult | None:
-        return next((result for result in self.published_records.values() if result.record_id == record_id), None)
-
-    async def get_record_history(self, record_id: int) -> tuple[RecordHolderPeriod, ...]:
-        return self.history.get(record_id, ())
-
     async def list_ledger(self, record_id: int) -> tuple[RecordLedgerState, ...]:
         return ()
 
     async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None:
         return None
-
-    async def list_siblings(self, record_id: int) -> tuple[RecordSibling, ...]:
-        return ()
 
     async def stored_record(self, record_id: int) -> StoredRecord | None:
         return None
@@ -419,6 +418,19 @@ def _published_record(*holder_build_ids: int) -> PublishedRecordResult:
         category_key="door:door|2x3|t[]|Door:r[]:p[]",
         holder_build_ids=holder_build_ids,
         computed_at=datetime(2026, 8, 10, 12, tzinfo=UTC),
+    )
+
+
+def _standing(*holder_build_ids: int, version_id: int | None = None) -> TitleStanding:
+    return TitleStanding(
+        2222,
+        version_id,
+        "Java",
+        BuildKind.DOOR,
+        "door:door|2x3|t[]|Door:r[]:p[]",
+        RecordCriterion.FASTEST,
+        StandingOutcome(tuple(StandingHolder(id_, {}) for id_ in holder_build_ids)),
+        catalogue_name=catalogue_name("Fastest 2x3 door"),
     )
 
 
@@ -741,11 +753,11 @@ async def test_gaps_delegates_active_result_query() -> None:
 @pytest.mark.asyncio
 async def test_public_record_query_preserves_holder_order() -> None:
     runs = FakeRuns()
-    runs.published_records[7] = _published_record(41, 42)
+    runs.standings[2222, "all_time"] = _standing(41, 42)
     builds = FakePublicBuilds((_public_build(42), _public_build(41)))
     service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
 
-    detail = await service.get(runs.published_records[7].record_id, context=ActingContext.direct(AnonymousActor()))
+    detail = await service.get(2222, context=ActingContext.direct(AnonymousActor()))
 
     assert detail is not None
     assert [build.id for build in detail.holder_builds] == [41, 42]
@@ -755,7 +767,7 @@ async def test_public_record_query_preserves_holder_order() -> None:
 @pytest.mark.asyncio
 async def test_public_record_links_the_newest_range_query_covering_its_opening() -> None:
     runs = FakeRuns()
-    runs.published_records[7] = _published_record(41)
+    runs.standings[2222, "all_time"] = _standing(41)
     ranges = (
         (1, DoorRangeQuery(height=3)),
         (2, DoorRangeQuery(height=3, maximum=8)),
@@ -778,8 +790,8 @@ async def test_public_record_links_the_newest_range_query_covering_its_opening()
 @pytest.mark.asyncio
 async def test_smallest_door_record_shows_its_category_across_opening_sizes() -> None:
     runs = FakeRuns()
-    record = replace(_published_record(41), criterion=RecordCriterion.SMALLEST)
-    runs.published_records[7] = record
+    standing = replace(_standing(41), criterion=RecordCriterion.SMALLEST)
+    runs.standings[2222, "all_time"] = standing
     regions = tuple(
         DoorWinningRegion(
             domain=OpeningGrid(origin=(width, 3, 1)), resolution=RecordResolution(holder_ids=holders), configurations=()
@@ -795,16 +807,16 @@ async def test_smallest_door_record_shows_its_category_across_opening_sizes() ->
     )
     context = ActingContext.direct(AnonymousActor())
 
-    detail = await service.get(record.record_id, context=context)
+    detail = await service.get(2222, context=context)
 
     assert detail is not None
     assert detail.opening_regions is not None
     assert detail.opening_regions.regions == regions
     # Build 99 is hidden, so its region names no holder.
     assert [build.id for build in detail.opening_regions.builds] == [41]
-    # A record for one release only matches a comparison at that release.
-    runs.published_records[7] = replace(record, version_id=7)
-    versioned = await service.get(record.record_id, context=context)
+    # A release's standing only matches a comparison at that release.
+    runs.standings[2222, "7"] = replace(standing, version_id=7)
+    versioned = await service.get(2222, version="7", context=context)
     assert versioned is not None
     assert versioned.opening_regions is None
 
@@ -898,16 +910,16 @@ def test_holder_change_kind_compares_holders(
 @pytest.mark.asyncio
 async def test_public_record_query_rejects_unavailable_holder() -> None:
     runs = FakeRuns()
-    runs.published_records[7] = _published_record(41, 42)
+    runs.standings[2222, "all_time"] = _standing(41, 42)
     service = PublicRecordQueryService(
         FakePublicBuilds((_public_build(41),)), uow_factory=lambda: RecordQueryScope(runs)
     )
 
     with pytest.raises(DataIntegrityError) as exc_info:
-        await service.get(runs.published_records[7].record_id, context=ActingContext.direct(AnonymousActor()))
+        await service.get(2222, context=ActingContext.direct(AnonymousActor()))
 
     assert exc_info.value.context == {
-        "record_id": runs.published_records[7].record_id,
+        "record_id": 2222,
         "unavailable_holder_build_ids": [42],
     }
 
@@ -916,29 +928,21 @@ async def test_public_record_query_rejects_unavailable_holder() -> None:
 async def test_public_record_query_shows_a_retired_record_with_its_history() -> None:
     runs = FakeRuns()
     retired_at = datetime(2026, 9, 1, tzinfo=UTC)
-    record = replace(_published_record(), result_id=None, retired_at=retired_at, computed_at=retired_at)
-    runs.published_records[7] = record
-    runs.history[record.record_id] = (RecordHolderPeriod((41,), datetime(2020, 1, 1, tzinfo=UTC), retired_at),)
+    runs.standings[2222, "all_time"] = replace(
+        _standing(),
+        retired_at=retired_at,
+        history=(RecordHolderPeriod((41,), datetime(2020, 1, 1, tzinfo=UTC), retired_at),),
+    )
     builds = FakePublicBuilds((_public_build(41),))
     service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
 
-    detail = await service.get(record.record_id, context=ActingContext.direct(AnonymousActor()))
+    detail = await service.get(2222, context=ActingContext.direct(AnonymousActor()))
 
     assert detail is not None
     assert detail.retired_at == retired_at
     assert detail.holder_builds == ()
     assert [period.build_ids for period in detail.history] == [(41,)]
     assert builds.requests == [(41,)]
-
-
-@pytest.mark.asyncio
-async def test_public_record_query_rejects_a_current_result_without_holders() -> None:
-    runs = FakeRuns()
-    runs.published_records[7] = _published_record()
-    service = PublicRecordQueryService(FakePublicBuilds(()), uow_factory=lambda: RecordQueryScope(runs))
-
-    with pytest.raises(DataIntegrityError, match="no holders"):
-        await service.get(runs.published_records[7].record_id, context=ActingContext.direct(AnonymousActor()))
 
 
 @pytest.mark.asyncio

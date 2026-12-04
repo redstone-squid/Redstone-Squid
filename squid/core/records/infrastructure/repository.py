@@ -37,7 +37,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, defer, selectinload
+from sqlalchemy.orm import defer, selectinload
 from sqlalchemy.sql.elements import SQLColumnExpression
 from sqlalchemy.sql.selectable import CTE, CompoundSelect, ScalarSelect
 from whenever import Instant
@@ -75,6 +75,7 @@ from squid.core.records.application.models import (
     RecomputeItem,
     RecordCategoryChoices,
     RecordCategorySort,
+    RecordCriterionTab,
     RecordDrift,
     RecordEditionReleases,
     RecordGap,
@@ -86,12 +87,11 @@ from squid.core.records.application.models import (
     RecordNameDiagnostic,
     RecordRelease,
     RecordReleaseAlias,
-    RecordReleaseCoverage,
-    RecordSibling,
     RecordStatus,
-    ReleaseStanding,
+    ReleaseRun,
     ScopedCategory,
     TagCount,
+    TitleStanding,
 )
 from squid.core.records.application.ports import RecomputeLease, StoredRecord
 from squid.core.records.domain import (
@@ -123,8 +123,10 @@ from squid.core.records.infrastructure.frontier import (
 )
 from squid.core.records.infrastructure.release_timelines import (
     list_release_standings,
-    release_standing,
+    release_runs,
     replace_release_timelines,
+    title_criteria,
+    title_standing,
 )
 from squid.core.records.models import (
     ComputationRun,
@@ -424,43 +426,21 @@ class PostgresRecordRepository:
             memberships={build_id: frozenset(categories) for build_id, categories in memberships.items()},
         )
 
-    async def get_release_standing(
-        self, *, title_id: int, version_id: int, at: datetime | None = None, as_published_at: datetime | None = None
-    ) -> ReleaseStanding | None:
-        return await release_standing(
-            self._session(), title_id=title_id, version_id=version_id, at=at, as_published_at=as_published_at
+    async def get_title_standing(
+        self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
+    ) -> TitleStanding | None:
+        return await title_standing(
+            self._session(), title_id=title_id, version=version, at=at, as_published_at=as_published_at
         )
 
-    async def get_release_coverage(self, record_id: int) -> RecordReleaseCoverage | None:
-        rows = (
-            await self._session().execute(
-                select(TimelineTitle.id, Version)
-                .select_from(Record)
-                .join(
-                    TimelineTitle,
-                    and_(
-                        TimelineTitle.category_key == Record.category_key,
-                        TimelineTitle.build_kind == Record.build_kind,
-                        TimelineTitle.base_title == Record.criterion,
-                    ),
-                )
-                .join(TimelineCurrent, TimelineCurrent.title_id == TimelineTitle.id)
-                .join(
-                    Version,
-                    and_(
-                        Version.edition == TimelineTitle.edition,
-                        TimelineCurrent.releases.contains(sql_cast(Version.id, Integer)),
-                    ),
-                )
-                .where(Record.id == record_id)
-                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
-            )
-        ).all()
-        if not rows:
-            return None
-        return RecordReleaseCoverage(
-            rows[0][0], tuple(RecordRelease(release.id, *release.number) for _, release in rows)
-        )
+    async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]:
+        return await release_runs(self._session(), title_id)
+
+    async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
+        return await title_criteria(self._session(), title_id)
+
+    async def refresh_pending(self, kind: BuildKind) -> bool:
+        return bool(await self._session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind))))
 
     async def list_release_standings(
         self,
@@ -471,7 +451,7 @@ class PostgresRecordRepository:
         selector: PageSelector,
         page_size: int,
         opening: DoorOpeningFilter,
-    ) -> Page[ReleaseStanding]:
+    ) -> Page[TitleStanding]:
         return await list_release_standings(
             self._session(),
             version_id=version_id,
@@ -988,7 +968,10 @@ class PostgresRecordRepository:
         return await self._active_record(RecordResult.id == result_id)
 
     async def get_latest_record(self, record_id: int) -> PublishedRecordResult | None:
-        """Return the record's current result, or its retired state."""
+        """Return the record's current result, or its retired state.
+
+        Only tests of per-version publication read this; it goes with those tables.
+        """
         if (current := await self._active_record(RecordResult.record_id == record_id)) is not None:
             return current
         session = self._session()
@@ -1068,39 +1051,6 @@ class PostgresRecordRepository:
             )
         ).first()
         return _ledger_state(*row) if row is not None else None
-
-    async def list_siblings(self, record_id: int) -> tuple[RecordSibling, ...]:
-        """Return the other records of the record's category, with their latest wording.
-
-        All-time records come first, then releases from newest to oldest.
-        """
-        record = aliased(Record)
-        published = or_(Record.retired_at.is_not(None), exists().where(RecordResult.record_id == Record.id))
-        rows = await self._session().execute(
-            select(RecordDefinition, Record.retired_at, published)
-            .join(Record, Record.id == RecordDefinition.record_id)
-            .join(record, (record.build_kind == Record.build_kind) & (record.category_key == Record.category_key))
-            .options(selectinload(RecordDefinition.record).joinedload(Record.version))
-            .where(record.id == record_id, Record.id != record_id)
-            .distinct(Record.criterion, Record.version_id, Record.id)
-            .order_by(Record.criterion, Record.version_id, Record.id, RecordDefinition.id.desc())
-        )
-        # Reversed, this puts all-time records first and then the newest releases.
-        ordered = sorted(
-            rows, key=lambda row: ((v := row[0].record.version) is None, v.number if v else (0, 0, 0)), reverse=True
-        )
-        return tuple(
-            RecordSibling(
-                record_id=definition.record_id,
-                catalogue_name=definition.display_name,
-                criterion=definition.criterion,
-                retired=retired_at is not None,
-                published=published,
-                version_id=definition.version_id,
-                release=definition.record.version.name if definition.record.version else None,
-            )
-            for definition, retired_at, published in ordered
-        )
 
     async def stored_record(self, record_id: int) -> StoredRecord | None:
         session = self._session()

@@ -7,6 +7,7 @@ methods still inherit production behavior; each test must supply the methods its
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import cast, override
 from unittest.mock import create_autospec
@@ -587,7 +588,15 @@ class MockPublicRecords(PublicRecordQueryService):
         """Publish no records."""
 
     @override
-    async def get(self, record_id: int, *, context: ActingContext) -> PublicRecordDetail | None:
+    async def get(
+        self,
+        record_id: int,
+        *,
+        version: str = "all_time",
+        at: datetime | None = None,
+        as_published_at: datetime | None = None,
+        context: ActingContext,
+    ) -> PublicRecordDetail | None:
         return None
 
     @override

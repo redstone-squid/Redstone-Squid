@@ -19,10 +19,10 @@ from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.release_timelines import (
     list_release_standings,
     release_outcome_at,
-    release_standing,
+    release_runs,
     replace_release_timelines,
+    title_standing,
 )
-from squid.core.records.infrastructure.repository import PostgresRecordRepository
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,
@@ -110,23 +110,23 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert excluded.total == 0
         shared = smallest.items[0]
         assert shared.outcome == live.outcome
-        title = Record(
-            criterion=RecordCriterion.SMALLEST, build_kind=BuildKind.DOOR, category_key=original.category_key
-        )
-        session.add(title)
-        await session.flush()
-        coverage = await PostgresRecordRepository(lambda: session).get_release_coverage(title.id)
-        assert coverage is not None
-        assert coverage.title_id == shared.title_id
-        assert [version.version_id for version in coverage.releases] == [last, first]
-        assert await release_standing(session, title_id=shared.title_id, version_id=middle) is None
-        historical = await release_standing(session, title_id=shared.title_id, version_id=last, at=start)
+        runs = await release_runs(session, shared.title_id)
+        assert [([r.version_id for r in run.releases], run.holder_build_ids) for run in runs] == [
+            ([last], (11,)),
+            ([first], (11,)),
+        ]
+        read = partial(title_standing, session, title_id=shared.title_id)
+        unheld = await read(version=str(middle))
+        assert unheld is not None
+        assert (unheld.holder_build_ids, unheld.history, unheld.retired_at) == ((), (), None)
+        assert await read(version="java-server") is None
+        historical = await read(version=str(last), at=start)
         assert historical is not None
         assert historical.outcome == original.outcome
-        current = await release_standing(session, title_id=shared.title_id, version_id=first)
+        current = await read(version=str(first))
         assert current is not None
         assert [(period.build_ids, period.held_from) for period in current.history] == [((10,), switch)]
-        older = await release_standing(session, title_id=shared.title_id, version_id=last)
+        older = await read(version=str(last))
         assert older is not None
         assert [(period.build_ids, period.held_from) for period in older.history] == [((7,), start), ((10,), switch)]
         await publish([original, successor, live])
@@ -224,7 +224,7 @@ async def test_release_publication_keeps_the_old_outcome_and_records_retirement(
         assert await session.scalar(select(func.count()).select_from(TimelineOutcome)) == 2
         title_id = await session.scalar(select(TimelineTitle.id))
         assert title_id is not None
-        read = partial(release_standing, session, version_id=version.id, title_id=title_id)
+        read = partial(title_standing, session, version=str(version.id), title_id=title_id)
         legacy = await read(as_published_at=legacy_at.to_stdlib())
         assert legacy is not None
         assert legacy.catalogue_name is not None
@@ -275,6 +275,11 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
             version_id=version.id,
         )
         assert outcome == release.outcome
+        title_id = await session.scalar(select(TimelineTitle.id))
+        assert title_id is not None
+        standing = await title_standing(session, title_id=title_id, version="all_time")
+        assert standing is not None
+        assert (standing.version_id, standing.holder_build_ids) == (None, (8,))
         indexed = await session.execute(select(TimelineOutcomeBuild.build_id, TimelineOutcomeBuild.tied))
         assert set(indexed) == {(7, False), (8, False)}
         with pytest.raises(IntegrityError, match="record_timeline_current_all_time_key"):

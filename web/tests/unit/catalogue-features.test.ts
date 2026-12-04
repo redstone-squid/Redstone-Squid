@@ -12,6 +12,7 @@ import * as m from "@/locales/messages.gen";
 import {
   buildDetailScenarios,
   buildFixtures,
+  recordDetail,
   recordDetailScenarios,
   recordFixtures,
 } from "@/workbench/fixtures";
@@ -124,13 +125,11 @@ describe("catalogue", () => {
     if (!fastest || !smallest || !holder || !tied || !contender)
       throw new Error("The workbench needs two record and three build fixtures.");
     const { unmount } = render(RecordDetail, {
-      record: {
-        ...fastest,
-        holder_builds: [{ ...holder, author_name: "Vault" }],
+      record: recordDetail(fastest, [{ ...holder, author_name: "Vault" }], {
         tied_builds: [tied],
         contender_builds: [contender],
         gaps: [{ build_id: contender.id, field: "opening_visible" }],
-      },
+      }),
     });
     expect(
       screen.getByRole("heading", { level: 1, name: fastest.catalogue_name.formal.first_line }),
@@ -151,45 +150,33 @@ describe("catalogue", () => {
     ).toBeNull();
     unmount();
 
-    render(RecordDetail, { record: { ...smallest, holder_builds: [] } });
+    render(RecordDetail, { record: recordDetail(smallest, []) });
     expect(screen.getByText(m.recordNoHolders())).toBeVisible();
   });
 
-  it("switches criterion within the release and release within the criterion", () => {
+  it("keeps the release when switching criterion and offers each ranked release", () => {
     const [fastest] = recordFixtures();
     if (!fastest) throw new Error("The workbench needs a record fixture.");
-    const sibling = (
-      record_id: number,
-      criterion: "fastest" | "smallest",
-      version_id?: number,
-    ) => ({
-      record_id,
-      catalogue_name: fastest.catalogue_name,
-      criterion,
-      retired: false,
-      published: true,
-      ...(version_id === undefined ? {} : { version_id, release: `Java 1.21.${version_id}` }),
-    });
+    const release = (patch: number) => ({ version_id: patch, major: 1, minor: 21, patch });
+    const name = fastest.catalogue_name;
     render(RecordDetail, {
-      record: {
-        ...fastest,
-        holder_builds: [],
+      record: recordDetail(fastest, [], {
         criterion: "fastest",
-        release: "Java 1.21.7",
-        version_id: 7,
-        siblings: [
-          sibling(1, "fastest"),
-          sibling(2, "smallest"),
-          sibling(6, "fastest", 6),
-          { ...sibling(5, "fastest", 5), published: false },
-          sibling(8, "smallest", 7),
+        release: release(7),
+        criteria: [
+          { record_id: fastest.record_id, catalogue_name: name, criterion: "fastest" },
+          { record_id: 8, catalogue_name: name, criterion: "smallest" },
         ],
-      },
+        releases: [
+          { releases: [release(7), release(6)], holder_build_ids: [] },
+          { releases: [release(4)], holder_build_ids: [] },
+        ],
+      }),
     });
     const criteria = screen.getByRole("navigation", { name: m.recordCriteria() });
     expect(within(criteria).getByRole("link", { name: "Smallest" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/records\/java\/8(-|$)/),
+      expect.stringMatching(/^\/records\/java\/8(-[^?]*)?\?version=7$/),
     );
     // The menu's popover is closed, which hides its list from role queries.
     const versions = screen.getByLabelText(m.recordVersionScope(), { selector: "ul" });
@@ -197,40 +184,69 @@ describe("catalogue", () => {
       within(versions)
         .getAllByRole("link", { hidden: true })
         .map((link) => link.textContent.trim()),
-    ).toEqual(["All time", "Java 1.21.7", "Java 1.21.6"]);
+    ).toEqual(["All time", "1.21.7", "1.21.6", "1.21.4"]);
   });
 
-  it("names the edition of an all-time record, which no release name carries", () => {
+  it("names the edition and the scope, and says when a release has no holder", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");
     const { unmount } = render(RecordDetail, {
-      record: { ...record, holder_builds: [], edition: "Bedrock", release: null },
+      record: recordDetail(record, [], { edition: "Bedrock" }),
     });
     expect(screen.getByText(m.recordsEditionBedrock())).toBeVisible();
     unmount();
 
+    const release = { version_id: 7, major: 1, minor: 21, patch: 7 };
+    render(RecordDetail, { record: recordDetail(record, [], { release }) });
+    expect(screen.getByText(m.recordsEditionJava())).toBeVisible();
+    expect(screen.getByText(m.recordNoHoldersIn({ release: "1.21.7" }))).toBeVisible();
+  });
+
+  it("lists each run of releases with every holder on its own line", () => {
+    const [record] = recordFixtures();
+    const [first, second] = buildFixtures();
+    if (!record || !first || !second)
+      throw new Error("The workbench needs record and build fixtures.");
+    const mention = (build: typeof first) => ({ ...build, build_id: build.id });
+    const release = (patch: number) => ({ version_id: patch, major: 1, minor: 21, patch });
     render(RecordDetail, {
-      record: { ...record, holder_builds: [], release: "Java 1.21.7", version_id: 7 },
+      record: recordDetail(record, [first], {
+        releases: [
+          { releases: [release(8), release(5)], holder_build_ids: [1], holders: [mention(first)] },
+          {
+            releases: [release(4)],
+            holder_build_ids: [1, 2],
+            holders: [mention(first), mention(second)],
+          },
+        ],
+      }),
     });
-    expect(screen.getByText("Java 1.21.7")).toBeVisible();
-    expect(screen.queryByText(m.recordsEditionJava())).toBeNull();
+    const table = screen.getByRole("table", { name: m.recordByRelease() });
+    const span = within(table).getByRole("row", {
+      name: new RegExp(m.buildReleaseRange({ first: "1.21.5", last: "1.21.8" })),
+    });
+    expect(within(span).getAllByRole("link")).toHaveLength(1);
+    const shared = within(table).getByRole("row", { name: /^1\.21\.4/ });
+    expect(
+      within(shared)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/builds/1", "/builds/2"]);
   });
 
   it("shows each frontier performance and links the build that earned it", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");
     render(RecordDetail, {
-      record: {
-        ...record,
+      record: recordDetail(record, [], {
         criterion: "frontier",
-        holder_builds: [],
         frontier: {
           points: [
             { volume: 80, timings: [12], holder_ids: [1], tied_ids: [] },
             { volume: 90, timings: [9], holder_ids: [2], tied_ids: [3] },
           ],
         },
-      },
+      }),
     });
     const table = screen.getByRole("table", { name: "Speed-Size Frontier" });
     const row = within(table).getByRole("row", { name: /90/ });
@@ -262,15 +278,13 @@ describe("catalogue", () => {
     const builds = buildFixtures().slice(0, 2);
     if (!record) throw new Error("The workbench needs a record fixture.");
     render(RecordDetail, {
-      record: {
-        ...record,
-        holder_builds: builds,
+      record: recordDetail(record, builds, {
         gaps: [
           { build_id: 99999, field: "opening" },
           ...builds.map((build) => ({ build_id: build.id, field: "opening_visible" as const })),
           ...builds.map((build) => ({ build_id: build.id, field: "completion_at" as const })),
         ],
-      },
+      }),
     });
     const holders = screen.getByRole("region", { name: m.recordCoHolders() });
     expect(

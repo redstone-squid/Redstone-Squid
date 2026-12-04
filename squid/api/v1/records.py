@@ -68,7 +68,7 @@ from squid.core.records.application.models import (
     RecordReleaseAlias,
     RecordSeries,
     RecordStatus,
-    ReleaseStanding,
+    TitleStanding,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.errors import RecordNotFoundError
@@ -195,14 +195,23 @@ async def export_records(
     opt=contract(cli=transport_only()),
 )
 async def get_record(
-    record_id: FromPath[int], records: PublicRecords, services: Services, caller: CurrentCaller
+    record_id: FromPath[int],
+    records: PublicRecords,
+    services: Services,
+    caller: CurrentCaller,
+    version: FromQuery[str] = RecordVersionShortcut.ALL_TIME,
+    at: FromQuery[datetime | None] = None,
+    as_published_at: FromQuery[datetime | None] = None,
 ) -> RecordView:
-    """Return a record's current result, or its retired state with its holder history.
+    """Return a record in one scope, as current, reconstructed at `at`, or as Squid showed it at `as_published_at`.
 
-    A record retires when no build competes for it, and keeps its ID and history
-    in case a competitor brings it back.
+    `version` is `all_time`, a version ID or an alias such as `up_to_date`. A scope
+    without holders keeps the history of who held it.
     """
-    detail = await records.get(record_id, context=caller.context())
+    _check_moments(at, as_published_at)
+    detail = await records.get(
+        record_id, version=version, at=at, as_published_at=as_published_at, context=caller.context()
+    )
     if detail is None:
         raise RecordNotFoundError(record_id)
     return await BrowserViews(services, caller).record(detail)
@@ -501,7 +510,7 @@ async def list_release_standings(
     criterion: FromQuery[RecordCriterion | None] = None,
     page_size: PageSizeParam = 20,
     cursor: CursorParam = None,
-) -> Page[ReleaseStanding]:
+) -> Page[TitleStanding]:
     """List current standings for a concrete Minecraft release."""
     page = await records.list_release_standings(
         version_id,
@@ -512,7 +521,7 @@ async def list_release_standings(
         opening=door_opening,
         context=caller.context(),
     )
-    return Page[ReleaseStanding].from_domain(page)
+    return Page[TitleStanding].from_domain(page)
 
 
 @get(
@@ -530,18 +539,22 @@ async def get_shared_release_standing(
     caller: CurrentCaller,
     at: FromQuery[datetime | None] = None,
     as_published_at: FromQuery[datetime | None] = None,
-) -> ReleaseStanding:
+) -> TitleStanding:
     """Read the current standing, reconstruct it at `at`, or read what Squid showed at `as_published_at`."""
-    if at is not None and as_published_at is not None:
-        raise ValidationError(context={"reason": "standing_lookup_accepts_one_timestamp"})
-    if any(moment is not None and moment.utcoffset() is None for moment in (at, as_published_at)):
-        raise ValidationError(context={"reason": "standing_lookup_requires_timezone"})
-    standing = await records.get_release_standing(
+    _check_moments(at, as_published_at)
+    standing = await records.get_standing(
         title_id, version_id, at=at, as_published_at=as_published_at, context=caller.context()
     )
     if standing is None:
         raise RecordNotFoundError(title_id)
     return standing
+
+
+def _check_moments(at: datetime | None, as_published_at: datetime | None) -> None:
+    if at is not None and as_published_at is not None:
+        raise ValidationError(context={"reason": "standing_lookup_accepts_one_timestamp"})
+    if any(moment is not None and moment.utcoffset() is None for moment in (at, as_published_at)):
+        raise ValidationError(context={"reason": "standing_lookup_requires_timezone"})
 
 
 class LiveRecordLookup(RootModel[DoorPointQuery | DoorRangeQuery]):

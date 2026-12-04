@@ -2722,10 +2722,10 @@ export type PageSquidCoreRecordsApplicationModelsRecordDrift = {
 };
 
 /**
- * Page[ReleaseStanding]
+ * Page[TitleStanding]
  */
-export type PageSquidCoreRecordsApplicationModelsReleaseStanding = {
-    items: Array<ReleaseStanding>;
+export type PageSquidCoreRecordsApplicationModelsTitleStanding = {
+    items: Array<TitleStanding>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -3468,6 +3468,15 @@ export type RecordCategorySummary = {
 export type RecordCriterion = 'first' | 'fastest' | 'smallest' | 'fastest_smallest' | 'smallest_fastest' | 'frontier';
 
 /**
+ * RecordCriterionTab
+ */
+export type RecordCriterionTab = {
+    record_id: number;
+    criterion: RecordCriterion;
+    catalogue_name: CatalogueName;
+};
+
+/**
  * RecordDrift
  */
 export type RecordDrift = {
@@ -3658,14 +3667,6 @@ export type RecordReleaseAlias = {
 };
 
 /**
- * RecordReleaseCoverage
- */
-export type RecordReleaseCoverage = {
-    title_id: number;
-    releases: Array<RecordRelease>;
-};
-
-/**
  * RecordResolution
  */
 export type RecordResolution = {
@@ -3738,19 +3739,6 @@ export type RecordSeriesPage = {
 };
 
 /**
- * RecordSibling
- */
-export type RecordSibling = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    criterion: RecordCriterion;
-    retired: boolean;
-    published: boolean;
-    version_id?: number | null;
-    release?: string | null;
-};
-
-/**
  * RecordStatus
  *
  * Whether a current result is settled; `UNRESOLVED` results have gaps.
@@ -3768,41 +3756,33 @@ export type RecordVersionShortcut = 'all_time' | 'up_to_date';
  * RecordView
  */
 export type RecordView = {
-    result_id: number | null;
-    definition_id: number;
     record_id: number;
     catalogue_name: CatalogueName;
-    criterion: RecordCriterion;
     build_kind: BuildKind;
+    criterion: RecordCriterion;
     category_key: string;
-    holder_build_ids: Array<number>;
-    computed_at: string;
-    tied_build_ids?: Array<number>;
-    gaps?: Array<CandidateGap>;
-    last_checked_at?: string | null;
-    refresh_pending?: boolean;
-    version_id?: number | null;
-    release?: string | null;
-    door_evidence?: DoorRecordEvidence | null;
-    frontier?: FrontierResolution | null;
-    frontier_history?: Array<FrontierPeriod>;
-    frontier_configurations?: FrontierResolution | null;
-    retired_at?: string | null;
-    metrics?: {
-        [key: string]: RecordMetric;
-    };
-    holder_since?: string | null;
-    status: RecordStatus | null;
     edition: 'Java' | 'Bedrock';
+    release: RecordRelease | null;
     holder_builds: Array<PublicBuildSummary>;
     tied_builds?: Array<PublicBuildSummary>;
     contender_builds?: Array<PublicBuildSummary>;
+    gaps?: Array<CandidateGap>;
+    metrics?: {
+        [key: string]: RecordMetric;
+    };
+    frontier?: FrontierResolution | null;
+    holder_since?: string | null;
     history?: Array<RecordHolderPeriod>;
-    siblings?: Array<RecordSibling>;
+    releases?: Array<ReleaseRun>;
+    criteria?: Array<RecordCriterionTab>;
+    changed_at?: string | null;
+    refresh_pending?: boolean;
+    retired_at?: string | null;
+    published_at?: string | null;
+    previous_publication_at?: string | null;
     viewer?: RecordViewer | null;
     range_query_id?: number | null;
     opening_regions?: OpeningRegions | null;
-    release_coverage?: RecordReleaseCoverage | null;
     holder_media?: Array<BuildMedia>;
 };
 
@@ -3828,27 +3808,15 @@ export type ReleaseRange = {
 };
 
 /**
- * ReleaseStanding
+ * ReleaseRun
  */
-export type ReleaseStanding = {
-    title_id: number;
-    version_id: number;
-    edition: 'Java' | 'Bedrock';
-    build_kind: BuildKind;
-    category_key: string;
-    criterion: RecordCriterion;
-    outcome: StandingOutcome;
-    catalogue_name?: CatalogueName | null;
-    holders?: Array<PublicBuildMention>;
+export type ReleaseRun = {
+    releases: Array<RecordRelease>;
+    holder_build_ids: Array<number>;
     metrics?: {
         [key: string]: RecordMetric;
     };
-    history?: Array<RecordHolderPeriod>;
-    published_at?: string | null;
-    publication_baseline?: boolean;
-    retired_at?: string | null;
-    previous_publication_at?: string | null;
-    release?: RecordRelease | null;
+    holders?: Array<PublicBuildMention>;
 };
 
 /**
@@ -4994,6 +4962,31 @@ export type TagViewer = {
  */
 export type TitleBaselineChoice = {
     selection: number | null;
+};
+
+/**
+ * TitleStanding
+ */
+export type TitleStanding = {
+    title_id: number;
+    version_id: number | null;
+    edition: 'Java' | 'Bedrock';
+    build_kind: BuildKind;
+    category_key: string;
+    criterion: RecordCriterion;
+    outcome: StandingOutcome;
+    catalogue_name?: CatalogueName | null;
+    holders?: Array<PublicBuildMention>;
+    metrics?: {
+        [key: string]: RecordMetric;
+    };
+    history?: Array<RecordHolderPeriod>;
+    published_at?: string | null;
+    publication_baseline?: boolean;
+    retired_at?: string | null;
+    previous_publication_at?: string | null;
+    changed_at?: string | null;
+    release?: RecordRelease | null;
 };
 
 /**
@@ -11120,7 +11113,11 @@ export type RecordsGetData = {
     path: {
         record_id: number;
     };
-    query?: never;
+    query?: {
+        version?: string;
+        at?: string | null;
+        as_published_at?: string | null;
+    };
     url: '/v1/records/{record_id}';
 };
 
@@ -11593,7 +11590,7 @@ export type RecordsListReleaseStandingsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationModelsReleaseStanding;
+    200: PageSquidCoreRecordsApplicationModelsTitleStanding;
 };
 
 export type RecordsListReleaseStandingsResponse = RecordsListReleaseStandingsResponses[keyof RecordsListReleaseStandingsResponses];
@@ -11640,7 +11637,7 @@ export type RecordsGetReleaseStandingResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: ReleaseStanding;
+    200: TitleStanding;
 };
 
 export type RecordsGetReleaseStandingResponse = RecordsGetReleaseStandingResponses[keyof RecordsGetReleaseStandingResponses];

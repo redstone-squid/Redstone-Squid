@@ -1916,10 +1916,10 @@ export const recordsExport = <ThrowOnError extends boolean = false>(options?: Op
 /**
  * GetRecord
  *
- * Return a record's current result, or its retired state with its holder history.
+ * Return a record in one scope, as current, reconstructed at `at`, or as Squid showed it at `as_published_at`.
  *
- * A record retires when no build competes for it, and keeps its ID and history
- * in case a competitor brings it back.
+ * `version` is `all_time`, a version ID or an alias such as `up_to_date`. A scope
+ * without holders keeps the history of who held it.
  */
 export const recordsGet = <ThrowOnError extends boolean = false>(options: Options<RecordsGetData, ThrowOnError>): RequestResult<RecordsGetResponses, RecordsGetErrors, ThrowOnError> => (options.client ?? client).get<RecordsGetResponses, RecordsGetErrors, ThrowOnError>({
     security: [{

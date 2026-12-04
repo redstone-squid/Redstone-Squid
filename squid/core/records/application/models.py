@@ -323,11 +323,26 @@ class RecordEditionReleases:
 
 
 @dataclass(frozen=True, slots=True)
-class RecordReleaseCoverage:
-    """The shared title ID and releases at which the record has a standing."""
+class ReleaseRun:
+    """Neighbouring releases, newest first, at which a title has the same holders and measurements.
 
-    title_id: int
+    A release without a standing ends a run, so a run never spans a gap.
+    """
+
     releases: tuple[RecordRelease, ...]
+    holder_build_ids: tuple[int, ...]
+    metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
+    holders: tuple[PublicBuildMention, ...] = ()
+    """Public holders, following `holder_build_ids`."""
+
+
+@dataclass(frozen=True, slots=True)
+class RecordCriterionTab:
+    """One criterion of a record's category."""
+
+    record_id: int
+    criterion: RecordCriterion
+    catalogue_name: CatalogueName
 
 
 @dataclass(frozen=True, slots=True)
@@ -469,14 +484,16 @@ class StandingOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class ReleaseStanding:
-    """The result for one release, addressed by a title shared across releases.
+class TitleStanding:
+    """A title's result in one scope: all-time when `version_id` is None, otherwise one release.
 
-    A retired standing has an empty outcome.
+    A retired standing has an empty outcome. `published_at` is set when the standing was
+    read as Squid published it, and `previous_publication_at` names the last publication
+    that still had holders in this scope.
     """
 
     title_id: int
-    version_id: int
+    version_id: int | None
     edition: Edition
     build_kind: BuildKind
     category_key: str
@@ -490,6 +507,8 @@ class ReleaseStanding:
     publication_baseline: bool = False
     retired_at: datetime | None = None
     previous_publication_at: datetime | None = None
+    changed_at: datetime | None = None
+    """When Squid last published a change to the title, in any scope."""
     release: RecordRelease | None = None
 
     @property
@@ -883,20 +902,6 @@ class RecordLedgerState:
 
 
 @dataclass(frozen=True, slots=True)
-class RecordSibling:
-    """Another record of the same category, under a different criterion or release."""
-
-    record_id: int
-    catalogue_name: CatalogueName
-    criterion: RecordCriterion
-    retired: bool
-    published: bool
-    """False when the record has neither a current result nor a retirement, so it has no detail."""
-    version_id: int | None = None
-    release: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
 class OpeningRegions:
     """Who holds a door category's smallest record at each opening size.
 
@@ -914,49 +919,85 @@ class RecordViewer:
 
 
 @dataclass(frozen=True, slots=True)
-class PublicRecordDetail(PublishedRecordResult):
-    """One record with the public builds it names.
+class PublicRecordDetail:
+    """A record's standing in one scope, with the public builds it names.
 
-    `holder_builds` and `tied_builds` follow their ID fields. `contender_builds` are
-    the non-holders named by `gaps`: builds that could take the record once their
-    missing facts are known. `history` lists past and current holder periods; a
-    retired record keeps it with its last period closed. `range_query_id` names a
-    registered door range query whose widths include this record's opening.
-    `opening_regions` compares a smallest door record's category across opening sizes. Hidden
-    builds are left out. The REST API serializes this type as it is, so a new field changes the
-    published contract.
+    `release` is None for all-time. A scope without holders has `retired_at`, and
+    `history` still shows who held it last. `contender_builds` are the non-holders
+    named by `gaps`: builds that could take the record once their missing facts are
+    known. `releases` lists the title's runs of releases with the same outcome, and
+    `criteria` the other criteria of its category. `range_query_id` names a registered
+    door range query whose widths include this record's opening, and `opening_regions`
+    compares a smallest door record across opening sizes. `published_at` is set when
+    the page shows what Squid published at that time. Hidden builds are left out. The
+    REST API serializes this type as it is, so a new field changes the published contract.
     """
 
+    record_id: int
+    catalogue_name: CatalogueName
+    build_kind: BuildKind
+    criterion: RecordCriterion
+    category_key: str
+    edition: Edition
+    release: RecordRelease | None
     holder_builds: tuple[PublicBuildSummary, ...]
     tied_builds: tuple[PublicBuildSummary, ...] = ()
     contender_builds: tuple[PublicBuildSummary, ...] = ()
+    gaps: tuple[CandidateGap, ...] = ()
+    metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
+    frontier: FrontierResolution | None = None
+    holder_since: datetime | None = None
     history: tuple[RecordHolderPeriod, ...] = ()
-    siblings: tuple[RecordSibling, ...] = ()
+    releases: tuple[ReleaseRun, ...] = ()
+    criteria: tuple[RecordCriterionTab, ...] = ()
+    changed_at: datetime | None = None
+    """When Squid last published a change to this title."""
+    refresh_pending: bool = False
+    retired_at: datetime | None = None
+    published_at: datetime | None = None
+    previous_publication_at: datetime | None = None
     viewer: RecordViewer | None = None
     range_query_id: int | None = None
     opening_regions: OpeningRegions | None = None
-    release_coverage: RecordReleaseCoverage | None = None
 
     @property
-    def contender_build_ids(self) -> tuple[int, ...]:
-        """Gap builds other than the holders, in gap order."""
-        holders = set(self.holder_build_ids)
-        return tuple(dict.fromkeys(gap.build_id for gap in self.gaps if gap.build_id not in holders))
+    def holder_build_ids(self) -> tuple[int, ...]:
+        return tuple(build.id for build in self.holder_builds)
 
     @classmethod
-    def with_builds(
+    def from_standing(
         cls,
-        result: PublishedRecordResult,
+        standing: TitleStanding,
+        catalogue_name: CatalogueName,
         builds: Mapping[int, PublicBuildSummary],
-        history: tuple[RecordHolderPeriod, ...] = (),
-        siblings: tuple[RecordSibling, ...] = (),
+        releases: tuple[ReleaseRun, ...] = (),
     ) -> Self:
-        """Attach public summaries; every holder must be present in `builds`."""
-        detail = cls(**_init_fields(result), holder_builds=())
-        priority = result.criterion.comparison_fields(result.build_kind)
-        return replace(
-            detail,
-            gaps=tuple(sorted(result.gaps, key=lambda gap: priority.index(gap.field))),
+        """Attach public summaries, leaving out builds missing from `builds`."""
+        outcome = standing.outcome
+        holders = set(outcome.holder_build_ids)
+        priority = standing.criterion.comparison_fields(standing.build_kind)
+        open_period = standing.history[-1] if standing.history else None
+        return cls(
+            record_id=standing.title_id,
+            catalogue_name=catalogue_name,
+            build_kind=standing.build_kind,
+            criterion=standing.criterion,
+            category_key=standing.category_key,
+            edition=standing.edition,
+            release=standing.release,
+            holder_builds=tuple(builds[id] for id in outcome.holder_build_ids if id in builds),
+            tied_builds=tuple(builds[id] for id in outcome.ties if id in builds),
+            contender_builds=tuple(
+                builds[id]
+                for id in dict.fromkeys(gap.build_id for gap in outcome.gaps if gap.build_id not in holders)
+                if id in builds
+            ),
+            gaps=tuple(sorted(outcome.gaps, key=lambda gap: priority.index(gap.field))),
+            metrics={} if standing.criterion is RecordCriterion.FRONTIER else standing.metrics,
+            frontier=outcome.frontier,
+            holder_since=open_period.held_from
+            if open_period is not None and open_period.held_until is None and set(open_period.build_ids) == holders
+            else None,
             history=tuple(
                 replace(
                     period,
@@ -964,12 +1005,12 @@ class PublicRecordDetail(PublishedRecordResult):
                         RecordHolderSummary.from_build(builds[id]) for id in period.build_ids if id in builds
                     ),
                 )
-                for period in history
+                for period in standing.history
             ),
-            siblings=siblings,
-            holder_builds=tuple(builds[id] for id in result.holder_build_ids),
-            tied_builds=tuple(builds[id] for id in result.tied_build_ids if id in builds),
-            contender_builds=tuple(builds[id] for id in detail.contender_build_ids if id in builds),
+            releases=releases,
+            retired_at=standing.retired_at,
+            published_at=standing.published_at,
+            previous_publication_at=standing.previous_publication_at,
         )
 
 
