@@ -6411,18 +6411,6 @@ export function commonNo(locale: Locale = getLocale()): string {
   }
 }
 
-/** Drafts needing correction */
-export function submissionCorrectionInbox(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Drafts needing correction";
-    case "zh-CN":
-      return "需要更正的草稿";
-    case "en-XA":
-      return "[" + "Đŕåƒţš ñééđîñĝ çöŕŕéçţîöñ" + "··········]";
-  }
-}
-
 /** Reports */
 export function reportsTitle(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6448,18 +6436,6 @@ export function reportsDescription(locale: Locale = getLocale()): string {
         "Ṁéɱƀéŕš' ŕéþöŕţš åƀöûţ þûƀļîšĥéđ ƀûîļđš, öļđéšţ ƒîŕšţ. Å đéçîšîöñ çļöšéš éṽéŕý ŕéþöŕţ îñ îţš ĝŕöûþ." +
         "········································]"
       );
-  }
-}
-
-/** No reports are waiting. */
-export function reportsEmpty(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No reports are waiting.";
-    case "zh-CN":
-      return "没有待处理的举报。";
-    case "en-XA":
-      return "[" + "Ñö ŕéþöŕţš åŕé ŵåîţîñĝ." + "··········]";
   }
 }
 
@@ -6774,6 +6750,826 @@ export function reportsTakenDown(locale: Locale = getLocale()): string {
         "Ţåķéñ đöŵñ. Îţš ɱåîñţåîñéŕš ŵéŕé ţöļđ, åñđ îţš ŕéþöŕţš åŕé çļöšéđ." +
         "···························]"
       );
+  }
+}
+
+/** Everything waiting on moderators, oldest first. */
+export function reviewDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Everything waiting on moderators, oldest first.";
+    case "zh-CN":
+      return "所有等待版主处理的事项，最早的排在前面。";
+    case "en-XA":
+      return "[" + "Éṽéŕýţĥîñĝ ŵåîţîñĝ öñ ɱöđéŕåţöŕš, öļđéšţ ƒîŕšţ." + "···················]";
+  }
+}
+
+/** Queues */
+export function reviewQueues(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Queues";
+    case "zh-CN":
+      return "队列";
+    case "en-XA":
+      return "[" + "Ǫûéûéš" + "···]";
+  }
+}
+
+/** { NUMBER($count) } */
+export function reviewCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count);
+    case "zh-CN":
+      return formatNumber(locale, args.count);
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + "]";
+  }
+}
+
+/** { NUMBER($count) }+ */
+export function reviewCountMore(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count) + "+";
+    case "zh-CN":
+      return formatNumber(locale, args.count) + "+";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + "+" + "·]";
+  }
+}
+
+/** Builds */
+export function reviewTabBuilds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Builds";
+    case "zh-CN":
+      return "作品";
+    case "en-XA":
+      return "[" + "Ɓûîļđš" + "···]";
+  }
+}
+
+/** Needs attention */
+export function reviewTabAttention(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Needs attention";
+    case "zh-CN":
+      return "需要处理";
+    case "en-XA":
+      return "[" + "Ñééđš åţţéñţîöñ" + "······]";
+  }
+}
+
+/** Corrections */
+export function reviewTabCorrections(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Corrections";
+    case "zh-CN":
+      return "更正";
+    case "en-XA":
+      return "[" + "Çöŕŕéçţîöñš" + "·····]";
+  }
+}
+
+/** Version results */
+export function reviewTabVersions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Version results";
+    case "zh-CN":
+      return "版本结果";
+    case "en-XA":
+      return "[" + "Ṽéŕšîöñ ŕéšûļţš" + "······]";
+  }
+}
+
+/** Tags */
+export function reviewTabTags(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tags";
+    case "zh-CN":
+      return "标签";
+    case "en-XA":
+      return "[" + "Ţåĝš" + "··]";
+  }
+}
+
+/** Claims */
+export function reviewTabClaims(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Claims";
+    case "zh-CN":
+      return "认领";
+    case "en-XA":
+      return "[" + "Çļåîɱš" + "···]";
+  }
+}
+
+/** New builds and edits waiting for votes. Open one to read it in full and vote. */
+export function reviewBuildsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "New builds and edits waiting for votes. Open one to read it in full and vote.";
+    case "zh-CN":
+      return "等待投票的新作品和编辑。打开一项即可查看全部内容并投票。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ñéŵ ƀûîļđš åñđ éđîţš ŵåîţîñĝ ƒöŕ ṽöţéš. Öþéñ öñé ţö ŕéåđ îţ îñ ƒûļļ åñđ ṽöţé." +
+        "·······························]"
+      );
+  }
+}
+
+/** Drafts stuck on something only staff can fix, mostly from Discord. Open one to correct it. */
+export function reviewAttentionDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Drafts stuck on something only staff can fix, mostly from Discord. Open one to correct it.";
+    case "zh-CN":
+      return "卡在只有工作人员才能修复的问题上的草稿，大多来自 Discord。打开一项进行更正。";
+    case "en-XA":
+      return (
+        "[" +
+        "Đŕåƒţš šţûçķ öñ šöɱéţĥîñĝ öñļý šţåƒƒ çåñ ƒîẋ, ɱöšţļý ƒŕöɱ Đîšçöŕđ. Öþéñ öñé ţö çöŕŕéçţ îţ." +
+        "····································]"
+      );
+  }
+}
+
+/** Changes the bot read from edited build-log posts. Each lapses after 7 days. */
+export function reviewCorrectionsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Changes the bot read from edited build-log posts. Each lapses after 7 days.";
+    case "zh-CN":
+      return "机器人从被编辑的作品记录帖中读取的更改。每项在 7 天后失效。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çĥåñĝéš ţĥé ƀöţ ŕéåđ ƒŕöɱ éđîţéđ ƀûîļđ-ļöĝ þöšţš. Éåçĥ ļåþšéš åƒţéŕ 7 đåýš." +
+        "······························]"
+      );
+  }
+}
+
+/** Corrections can't be reviewed on the website yet. Apply them from the build-log post on Discord. */
+export function reviewCorrectionsDiscord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Corrections can't be reviewed on the website yet. Apply them from the build-log post on Discord.";
+    case "zh-CN":
+      return "目前还不能在网站上审核更正。请在 Discord 的作品记录帖中应用。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çöŕŕéçţîöñš çåñ'ţ ƀé ŕéṽîéŵéđ öñ ţĥé ŵéƀšîţé ýéţ. Åþþļý ţĥéɱ ƒŕöɱ ţĥé ƀûîļđ-ļöĝ þöšţ öñ Đîšçöŕđ." +
+        "·······································]"
+      );
+  }
+}
+
+/** Builds whose members disagree on whether they work in a Minecraft version. Open the build to settle it. */
+export function reviewVersionsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Builds whose members disagree on whether they work in a Minecraft version. Open the build to settle it.";
+    case "zh-CN":
+      return "成员对其在某个 Minecraft 版本中能否运行意见不一的作品。打开作品进行裁定。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ɓûîļđš ŵĥöšé ɱéɱƀéŕš đîšåĝŕéé öñ ŵĥéţĥéŕ ţĥéý ŵöŕķ îñ å Ṁîñéçŕåƒţ ṽéŕšîöñ. Öþéñ ţĥé ƀûîļđ ţö šéţţļé îţ." +
+        "··········································]"
+      );
+  }
+}
+
+/** Showcase tags members proposed. Approving one lets everyone use it. */
+export function reviewTagsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Showcase tags members proposed. Approving one lets everyone use it.";
+    case "zh-CN":
+      return "成员提议的展示标签。批准后所有人都可以使用。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šĥöŵçåšé ţåĝš ɱéɱƀéŕš þŕöþöšéđ. Åþþŕöṽîñĝ öñé ļéţš éṽéŕýöñé ûšé îţ." +
+        "···························]"
+      );
+  }
+}
+
+/** Members asking for the credits under a name. Check that their identities match before approving. */
+export function reviewClaimsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Members asking for the credits under a name. Check that their identities match before approving.";
+    case "zh-CN":
+      return "成员申请认领某个署名下的作品。批准前请确认其身份是否相符。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ṁéɱƀéŕš åšķîñĝ ƒöŕ ţĥé çŕéđîţš ûñđéŕ å ñåɱé. Çĥéçķ ţĥåţ ţĥéîŕ îđéñţîţîéš ɱåţçĥ ƀéƒöŕé åþþŕöṽîñĝ." +
+        "·······································]"
+      );
+  }
+}
+
+/** Filter builds */
+export function reviewFilter(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Filter builds";
+    case "zh-CN":
+      return "筛选作品";
+    case "en-XA":
+      return "[" + "Ƒîļţéŕ ƀûîļđš" + "······]";
+  }
+}
+
+/** All */
+export function reviewFilterAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All";
+    case "zh-CN":
+      return "全部";
+    case "en-XA":
+      return "[" + "Åļļ" + "··]";
+  }
+}
+
+/** Not voted by me */
+export function reviewFilterUnvoted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not voted by me";
+    case "zh-CN":
+      return "我未投票的";
+    case "en-XA":
+      return "[" + "Ñöţ ṽöţéđ ƀý ɱé" + "······]";
+  }
+}
+
+/** Nothing is waiting here. */
+export function reviewEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Nothing is waiting here.";
+    case "zh-CN":
+      return "这里没有待处理的事项。";
+    case "en-XA":
+      return "[" + "Ñöţĥîñĝ îš ŵåîţîñĝ ĥéŕé." + "··········]";
+  }
+}
+
+/** You've voted on every open build. */
+export function reviewEmptyUnvoted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You've voted on every open build.";
+    case "zh-CN":
+      return "你已经对所有进行中的作品投过票了。";
+    case "en-XA":
+      return "[" + "Ýöû'ṽé ṽöţéđ öñ éṽéŕý öþéñ ƀûîļđ." + "··············]";
+  }
+}
+
+/** { $days -> [0] Waiting less than a day [one] Waiting 1 day *[other] Waiting { NUMBER($days) } days } */
+export function reviewWaiting(args: { days: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.days,
+        {
+          "0": "Waiting less than a day",
+          one: "Waiting 1 day",
+          other: "Waiting " + formatNumber(locale, args.days) + " days",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.days,
+        { "0": "已等待不到一天", other: "已等待 " + formatNumber(locale, args.days) + " 天" },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.days,
+          {
+            "0": "Ŵåîţîñĝ ļéšš ţĥåñ å đåý",
+            one: "Ŵåîţîñĝ 1 đåý",
+            other: "Ŵåîţîñĝ " + formatNumber(locale, args.days) + " đåýš",
+          },
+          "other",
+        ) +
+        "······]"
+      );
+  }
+}
+
+/** Submitted by { $name } */
+export function reviewSubmittedBy(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Submitted by " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "由 " + formatValue(locale, args.name) + " 提交";
+    case "en-XA":
+      return "[" + "Šûƀɱîţţéđ ƀý " + formatValue(locale, args.name) + "······]";
+  }
+}
+
+/** { NUMBER($up) } approve · { NUMBER($down) } reject */
+export function reviewTally(
+  args: { down: number; up: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatNumber(locale, args.up) + " approve · " + formatNumber(locale, args.down) + " reject"
+      );
+    case "zh-CN":
+      return (
+        formatNumber(locale, args.up) + " 票批准 · " + formatNumber(locale, args.down) + " 票拒绝"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatNumber(locale, args.up) +
+        " åþþŕöṽé · " +
+        formatNumber(locale, args.down) +
+        " ŕéĵéçţ" +
+        "········]"
+      );
+  }
+}
+
+/** Voted */
+export function reviewVoted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Voted";
+    case "zh-CN":
+      return "已投票";
+    case "en-XA":
+      return "[" + "Ṽöţéđ" + "··]";
+  }
+}
+
+/** Not voted */
+export function reviewNotVoted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not voted";
+    case "zh-CN":
+      return "未投票";
+    case "en-XA":
+      return "[" + "Ñöţ ṽöţéđ" + "····]";
+  }
+}
+
+/** Unmatched post */
+export function reviewUnmatched(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unmatched post";
+    case "zh-CN":
+      return "未匹配的帖子";
+    case "en-XA":
+      return "[" + "Ûñɱåţçĥéđ þöšţ" + "······]";
+  }
+}
+
+/** { $count -> [one] 1 changed field *[other] { NUMBER($count) } changed fields } */
+export function reviewChangedFields(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "1 changed field", other: formatNumber(locale, args.count) + " changed fields" },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个字段有更改";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "1 çĥåñĝéđ ƒîéļđ", other: formatNumber(locale, args.count) + " çĥåñĝéđ ƒîéļđš" },
+          "other",
+        ) +
+        "······]"
+      );
+  }
+}
+
+/** Lapses { DATETIME($date, dateStyle: "medium") } */
+export function reviewExpires(args: { date: Date | string }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Lapses " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return formatDateTime(locale, args.date, { dateStyle: "medium" }) + "失效";
+    case "en-XA":
+      return "[" + "Ļåþšéš " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "···]";
+  }
+}
+
+/** Review */
+export function reviewOpen(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Review";
+    case "zh-CN":
+      return "审核";
+    case "en-XA":
+      return "[" + "Ŕéṽîéŵ" + "···]";
+  }
+}
+
+/** Disputed in { $version } */
+export function reviewVersionPending(
+  args: { version: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Disputed in " + formatValue(locale, args.version);
+    case "zh-CN":
+      return "在 " + formatValue(locale, args.version) + " 中存在争议";
+    case "en-XA":
+      return "[" + "Đîšþûţéđ îñ " + formatValue(locale, args.version) + "·····]";
+  }
+}
+
+/** Proposed by { $name } */
+export function reviewProposedBy(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Proposed by " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "由 " + formatValue(locale, args.name) + " 提议";
+    case "en-XA":
+      return "[" + "Þŕöþöšéđ ƀý " + formatValue(locale, args.name) + "·····]";
+  }
+}
+
+/** No value */
+export function reviewTagValueNone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No value";
+    case "zh-CN":
+      return "无值";
+    case "en-XA":
+      return "[" + "Ñö ṽåļûé" + "····]";
+  }
+}
+
+/** Number */
+export function reviewTagValueNumeric(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Number";
+    case "zh-CN":
+      return "数字";
+    case "en-XA":
+      return "[" + "Ñûɱƀéŕ" + "···]";
+  }
+}
+
+/** Text */
+export function reviewTagValueText(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Text";
+    case "zh-CN":
+      return "文本";
+    case "en-XA":
+      return "[" + "Ţéẋţ" + "··]";
+  }
+}
+
+/** Yes or no */
+export function reviewTagValueBoolean(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Yes or no";
+    case "zh-CN":
+      return "是或否";
+    case "en-XA":
+      return "[" + "Ýéš öŕ ñö" + "····]";
+  }
+}
+
+/** Reject tag */
+export function reviewTagReject(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reject tag";
+    case "zh-CN":
+      return "拒绝标签";
+    case "en-XA":
+      return "[" + "Ŕéĵéçţ ţåĝ" + "····]";
+  }
+}
+
+/** Reject { $name }? It won't be offered to members. */
+export function reviewTagRejectHint(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Reject " + formatValue(locale, args.name) + "? It won't be offered to members.";
+    case "zh-CN":
+      return "拒绝“" + formatValue(locale, args.name) + "”？成员将无法使用它。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŕéĵéçţ " +
+        formatValue(locale, args.name) +
+        "? Îţ ŵöñ'ţ ƀé öƒƒéŕéđ ţö ɱéɱƀéŕš." +
+        "················]"
+      );
+  }
+}
+
+/** Tag approved. */
+export function reviewTagApproved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tag approved.";
+    case "zh-CN":
+      return "已批准标签。";
+    case "en-XA":
+      return "[" + "Ţåĝ åþþŕöṽéđ." + "······]";
+  }
+}
+
+/** Tag rejected. */
+export function reviewTagRejected(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tag rejected.";
+    case "zh-CN":
+      return "已拒绝标签。";
+    case "en-XA":
+      return "[" + "Ţåĝ ŕéĵéçţéđ." + "······]";
+  }
+}
+
+/** { $claimant } claims { $name } */
+export function reviewClaimTitle(
+  args: { claimant: string | number; name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.claimant) + " claims " + formatValue(locale, args.name);
+    case "zh-CN":
+      return formatValue(locale, args.claimant) + " 认领“" + formatValue(locale, args.name) + "”";
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.claimant) +
+        " çļåîɱš " +
+        formatValue(locale, args.name) +
+        "····]"
+      );
+  }
+}
+
+/** { $count -> [one] 1 credit *[other] { NUMBER($count) } credits } */
+export function reviewClaimCredits(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "1 credit", other: formatNumber(locale, args.count) + " credits" },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 项署名";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "1 çŕéđîţ", other: formatNumber(locale, args.count) + " çŕéđîţš" },
+          "other",
+        ) +
+        "····]"
+      );
+  }
+}
+
+/** Review the claim */
+export function reviewClaimOpen(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Review the claim";
+    case "zh-CN":
+      return "审核此认领";
+    case "en-XA":
+      return "[" + "Ŕéṽîéŵ ţĥé çļåîɱ" + "·······]";
+  }
+}
+
+/** Linked identities */
+export function reviewClaimIdentities(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Linked identities";
+    case "zh-CN":
+      return "已关联的身份";
+    case "en-XA":
+      return "[" + "Ļîñķéđ îđéñţîţîéš" + "·······]";
+  }
+}
+
+/** { $provider }: { $name } */
+export function reviewClaimIdentity(
+  args: { name: string | number; provider: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.provider) + ": " + formatValue(locale, args.name);
+    case "zh-CN":
+      return formatValue(locale, args.provider) + "：" + formatValue(locale, args.name);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.provider) + ": " + formatValue(locale, args.name) + "·]"
+      );
+  }
+}
+
+/** No linked identities */
+export function reviewClaimNoIdentities(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No linked identities";
+    case "zh-CN":
+      return "没有已关联的身份";
+    case "en-XA":
+      return "[" + "Ñö ļîñķéđ îđéñţîţîéš" + "········]";
+  }
+}
+
+/** Credits to give */
+export function reviewClaimCreditsLegend(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Credits to give";
+    case "zh-CN":
+      return "要授予的署名";
+    case "en-XA":
+      return "[" + "Çŕéđîţš ţö ĝîṽé" + "······]";
+  }
+}
+
+/** Now belongs to { $owner } */
+export function reviewClaimOwner(
+  args: { owner: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Now belongs to " + formatValue(locale, args.owner);
+    case "zh-CN":
+      return "目前属于 " + formatValue(locale, args.owner);
+    case "en-XA":
+      return "[" + "Ñöŵ ƀéļöñĝš ţö " + formatValue(locale, args.owner) + "······]";
+  }
+}
+
+/** Belongs to nobody yet */
+export function reviewClaimUnowned(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Belongs to nobody yet";
+    case "zh-CN":
+      return "尚不属于任何人";
+    case "en-XA":
+      return "[" + "Ɓéļöñĝš ţö ñöƀöđý ýéţ" + "·········]";
+  }
+}
+
+/** Replace current owners */
+export function reviewClaimReassign(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Replace current owners";
+    case "zh-CN":
+      return "替换当前所有者";
+    case "en-XA":
+      return "[" + "Ŕéþļåçé çûŕŕéñţ öŵñéŕš" + "·········]";
+  }
+}
+
+/** Checked credits that belong to someone else move to the claimant. Without this, they stay where they are. */
+export function reviewClaimReassignHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Checked credits that belong to someone else move to the claimant. Without this, they stay where they are.";
+    case "zh-CN":
+      return "已勾选且属于他人的署名会转给认领者。不勾选此项时，这些署名保持不变。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çĥéçķéđ çŕéđîţš ţĥåţ ƀéļöñĝ ţö šöɱéöñé éļšé ɱöṽé ţö ţĥé çļåîɱåñţ. Ŵîţĥöûţ ţĥîš, ţĥéý šţåý ŵĥéŕé ţĥéý åŕé." +
+        "··········································]"
+      );
+  }
+}
+
+/** Approve checked credits */
+export function reviewClaimApprove(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Approve checked credits";
+    case "zh-CN":
+      return "批准已勾选的署名";
+    case "en-XA":
+      return "[" + "Åþþŕöṽé çĥéçķéđ çŕéđîţš" + "··········]";
+  }
+}
+
+/** Reject claim */
+export function reviewClaimReject(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reject claim";
+    case "zh-CN":
+      return "拒绝认领";
+    case "en-XA":
+      return "[" + "Ŕéĵéçţ çļåîɱ" + "·····]";
+  }
+}
+
+/** None of the credits move. */
+export function reviewClaimRejectHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "None of the credits move.";
+    case "zh-CN":
+      return "所有署名都不会转移。";
+    case "en-XA":
+      return "[" + "Ñöñé öƒ ţĥé çŕéđîţš ɱöṽé." + "··········]";
+  }
+}
+
+/** Claim approved. */
+export function reviewClaimApproved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Claim approved.";
+    case "zh-CN":
+      return "已批准认领。";
+    case "en-XA":
+      return "[" + "Çļåîɱ åþþŕöṽéđ." + "······]";
+  }
+}
+
+/** Claim rejected. */
+export function reviewClaimRejected(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Claim rejected.";
+    case "zh-CN":
+      return "已拒绝认领。";
+    case "en-XA":
+      return "[" + "Çļåîɱ ŕéĵéçţéđ." + "······]";
   }
 }
 

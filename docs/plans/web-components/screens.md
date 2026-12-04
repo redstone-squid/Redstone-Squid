@@ -323,15 +323,18 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
 
 ## Moderation (permission-gated)
 
-**M1. Review queue `/review?tab=builds|attention|corrections|tags|claims`**
+**M1. Review queue `/review?tab=builds|attention|corrections|reports|versions|tags|claims`**
 - *Goal:* every queue waiting on staff, in one place, oldest first.
-- *Layout:* tabs with counts, each shown only with its permission. Each tab is a `DataTable`, cards on phones. The tab, filters and page live in the URL.
+- *Layout:* tabs with counts, each shown only to staff who can read that queue. Without `tab`, the page opens the first queue with work. Each tab says in a sentence what it holds, then lists rows that say what the item is, who raised it, and how long it has waited. The tab and page live in the URL.
 - *Tabs:*
-  - **Builds:** title linking to S3, new or edit, category, submitter, time waited, a tally bar with pass and fail marks, and my vote, with a "not voted by me" filter (items 39, 77).
-  - **Needs attention:** other people's drafts stuck in `needs_attention`, mostly from Discord intake. They open in S2 with staff access. The account menu's "Correction inbox" points here.
-  - **Corrections:** source, matched build or "Unmatched", change count, and expiry. They open M3.
-  - **Tags** (X3) and **Claims** (X4).
-- *Data:* `/v1/vote-sessions`, `/v1/submissions/inbox`, `/v1/submissions/revisions`.
+  - **Builds:** title linking to S3, new or edit, category, submitter, the tally, and whether I voted, with a "Not voted by me" filter (items 39, 77, 98).
+  - **Needs attention:** other people's drafts stuck in `needs_attention`, mostly from Discord intake. They open in S2 with staff access.
+  - **Corrections:** matched build or "Unmatched", change count, and when it lapses (item 99). M3 isn't built, so the Review button is disabled and a notice sends staff to the Discord post.
+  - **Reports:** a card per build and kind with what members said; mark fixed, dismiss, or take down with a reason for its maintainers.
+  - **Version results:** builds with disputed results, opening P5 to settle them (item 99).
+  - **Tags** (X3) and **Claims** (X4) are decided in place.
+- *Actions:* decisions are plain POST forms that redirect back to their tab with a notice. Rejecting a tag or claim and taking a build down sit behind a disclosure.
+- *Data:* `/v1/review-queues`, `/v1/vote-sessions`, `/v1/submissions/inbox`, `/v1/submissions/revisions`, `/v1/review-queues/reports`, `/v1/review-queues/versions/items`, `/v1/tags/proposals`, `/v1/claims` (item 100).
 
 **M2. Review panel (on S3)**
 - *Needs:* a weighted tally against the thresholds plus raw counts per option, the options with their multipliers ("Approve ×2"), my vote and weight, and clear vote. Approve and Reject appear only with `can_approve`/`can_reject`. Reject requires feedback, which the submitter sees.

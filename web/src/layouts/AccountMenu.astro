@@ -16,6 +16,8 @@ import Menu from "@/ui/overlays/Menu.svelte";
 const { session, requestedPath } = Astro.locals;
 const user = session?.user ?? null;
 const back = encodeURIComponent(requestedPath);
+// Queues `review_queue` doesn't count; the page shows each one its viewer can read.
+const REVIEW_PERMISSIONS = ["build.submission.edit", "catalogue.report.list", "account.claim.list"];
 const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
 ---
 
@@ -37,14 +39,9 @@ const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
       { label: m.accountDrafts(), href: localizePath("/drafts") },
       { label: m.accountBuilds(), href: localizePath("/me/builds") },
       { label: m.accountSubmissions(), href: localizePath("/me/submissions") },
-      ...(session?.counts.review_queue != null
+      ...(session?.counts.review_queue != null ||
+      REVIEW_PERMISSIONS.some((name) => session?.permissions.includes(name))
         ? [{ label: m.submissionReviewQueue(), href: localizePath("/review") }]
-        : []),
-      ...(session?.permissions.includes("build.submission.edit")
-        ? [{ label: m.submissionCorrectionInbox(), href: localizePath("/review?tab=corrections") }]
-        : []),
-      ...(session?.permissions.includes("catalogue.report.list")
-        ? [{ label: m.reportsTitle(), href: localizePath("/review/reports") }]
         : []),
       { label: m.settingsNotifications(), href: localizePath("/notifications"), icon: Bell },
       { label: m.navSettings(), href: localizePath("/settings"), icon: Settings },

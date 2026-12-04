@@ -8,6 +8,13 @@ import type {
   BuildDetail,
   CompatibilityReportRequest,
   CompatibilityReportResult,
+  CreditClaimReview,
+  DraftSummaryResponse,
+  QueueLinks,
+  RecalculationProposalResponse,
+  ReviewItem,
+  ReviewVoteSummary,
+  TagProposalDetail,
   ReportGroupView,
   ReportInput,
   VersionResults,
@@ -655,7 +662,20 @@ function session(request: Request): SessionSnapshot {
       display === null
         ? null
         : { id: "00000000-0000-4000-8000-000000000007", display_name: display, avatar_url: null },
-    permissions: name === "moderator" ? ["catalogue.report.list", "catalogue.report.resolve"] : [],
+    permissions:
+      name === "moderator"
+        ? [
+            "catalogue.report.list",
+            "catalogue.report.resolve",
+            "build.submission.edit",
+            "tag.proposal.list",
+            "tag.proposal.approve",
+            "tag.proposal.reject",
+            "account.claim.list",
+            "account.claim.approve",
+            "account.claim.reject",
+          ]
+        : [],
     counts: { unread_notifications: 0, drafts: 0, drafts_needing_attention: 0, review_queue: null },
     signed_in_at: display === null ? null : new Date().toISOString(),
   };
@@ -1063,6 +1083,26 @@ async function routeRequest(request: Request): Promise<Response> {
       prev: null,
     } satisfies BuildSchematicsListResponse);
   }
+  // Moderators read every queue, each holding one item; members may only submit reports.
+  if (url.pathname === "/v1/review-queues" && session(request).user !== null) {
+    const reads = session(request).permissions.includes("catalogue.report.list");
+    return json([
+      ...(reads
+        ? ["builds", "corrections", "versions", "tags"].map((key) => ({
+            key,
+            pending_path: `/v1/${key}`,
+            submit_path: null,
+          }))
+        : []),
+      {
+        key: "reports",
+        pending_path: reads ? "/v1/review-queues/reports" : null,
+        submit_path: "/v1/review-queues/reports",
+      },
+    ] satisfies QueueLinks[]);
+  }
+  const reviewQueue = reviewQueueItem(request, url);
+  if (reviewQueue !== undefined) return reviewQueue;
   if (url.pathname.startsWith("/v1/review-queues/reports") && session(request).user !== null) {
     const user = cookie(request, "__Host-squid_session") ?? "";
     if (url.pathname === "/v1/review-queues/reports" && request.method === "GET")
@@ -1308,3 +1348,102 @@ const server = createServer((incoming, outgoing) => {
 server.listen(port, "0.0.0.0");
 
 console.info(JSON.stringify({ event: "fixture_api_started", port, frozen_date: frozenDate }));
+
+/** One waiting item in each staff queue other than reports, for the moderator. */
+function reviewQueueItem(request: Request, url: URL): Response | undefined {
+  if (!session(request).permissions.includes("catalogue.report.list")) return undefined;
+  const page = (items: unknown[]) => json({ items, total: items.length, next: null, prev: null });
+  const actor = { display_name: "squidder", account_id: "00000000-0000-4000-8000-000000000011" };
+  const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  if (request.method === "POST" && url.pathname === "/v1/tags/proposals/5/approve")
+    return csrfMatches(request) ? json({}) : problem(request, 403, "FORBIDDEN");
+  switch (url.pathname) {
+    case "/v1/vote-sessions": {
+      // The fixture moderator hasn't voted, so "not voted by me" keeps the session.
+      return page([
+        {
+          id: 3,
+          kind: "build",
+          status: "open",
+          result: "pending",
+          pass_threshold: 3,
+          fail_threshold: -3,
+          submission_id: "00000000-0000-4000-8000-000000000031",
+          build_id: 1,
+          options: [],
+          tallies: { raw: {}, weighted: {}, upvotes: 2, downvotes: 1, net: 1 },
+          poll: null,
+          own_selection: null,
+          voters: null,
+          build: { ...detail, status: "pending" },
+          submitted_by: actor,
+        },
+      ] satisfies ReviewVoteSummary[]);
+    }
+    case "/v1/submissions/inbox": {
+      return page([] satisfies DraftSummaryResponse[]);
+    }
+    case "/v1/submissions/revisions": {
+      return page([
+        {
+          id: "00000000-0000-4000-8000-000000000041",
+          run_id: "00000000-0000-4000-8000-000000000042",
+          source_message_id: 1,
+          facts: {},
+          build_id: 1,
+          expected_revision: 1,
+          before: { normal_opening_time: 20 },
+          after: { normal_opening_time: 18 },
+          expires_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+          applied_revision: null,
+        },
+      ] satisfies RecalculationProposalResponse[]);
+    }
+    case "/v1/review-queues/versions/items": {
+      return json([
+        { id: "1:Java 1.21.4", subject: "build", subject_id: "1", description: "Java 1.21.4" },
+      ] satisfies ReviewItem[]);
+    }
+    case "/v1/tags/proposals": {
+      return page([
+        {
+          id: 5,
+          revision: 1,
+          edition: "Java",
+          name: "Seamless",
+          query_name: null,
+          value_type: "none",
+          status: "pending",
+          created_at: week,
+          proposer: actor,
+        },
+      ] satisfies TagProposalDetail[]);
+    }
+    case "/v1/claims": {
+      return page([
+        {
+          id: 9,
+          name: "RedFox",
+          created_at: week,
+          claimant: actor,
+          claimant_identities: [
+            { provider: "discord", subject: "1", display_name: "squidder", verified_at: week },
+            { provider: "java", subject: "2", display_name: "RedFox", verified_at: week },
+          ],
+          credits: [
+            {
+              credit_id: "00000000-0000-4000-8000-000000000051",
+              build_id: 1,
+              catalogue_name: detail.catalogue_name,
+              author_name: null,
+              owner: null,
+            },
+          ],
+        },
+      ] satisfies CreditClaimReview[]);
+    }
+    default: {
+      return undefined;
+    }
+  }
+}

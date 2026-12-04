@@ -1,0 +1,57 @@
+<script lang="ts">
+  import { buildHref, categoryLabel } from "@/features/catalogue/presentation";
+  import type { ReviewVoteSummary } from "@/generated/types.gen";
+  import { localizePath } from "@/locales/locale";
+  import * as m from "@/locales/messages.gen";
+  import Text from "@/ui/content/Text.svelte";
+  import ListItem from "@/ui/data/ListItem.svelte";
+  import List from "@/ui/data/List.svelte";
+  import Badge from "@/ui/feedback/Badge.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+
+  /**
+   * Open build reviews, one row each: the build, whether it is new or an edit, who submitted
+   * it, the votes so far, and whether the viewer has voted. Rows open the submission, where
+   * reviewers read the build in full and vote.
+   */
+  let { votes, label }: { votes: ReviewVoteSummary[]; label: string } = $props();
+
+  const href = (vote: ReviewVoteSummary) =>
+    vote.submission_id != null
+      ? localizePath(`/submissions/${vote.submission_id}`)
+      : vote.build_id != null
+        ? buildHref(vote.build_id)
+        : undefined;
+</script>
+
+<List {label}>
+  {#each votes as vote (vote.id)}
+    <ListItem
+      title={vote.build?.catalogue_name.inline ??
+        m.submissionBuildNumber({ id: vote.build_id ?? 0 })}
+      href={href(vote)}
+      description={m.reviewSubmittedBy({
+        name: vote.submitted_by?.display_name ?? m.reportsFormerMember(),
+      })}
+    >
+      {#snippet meta()}
+        <Layout pattern="cluster" gap="xs">
+          <Badge tone="info"
+            >{vote.kind === "build_edit" ? m.submissionEdit() : m.submissionNew()}</Badge
+          >
+          {#if vote.build}<Badge>{categoryLabel(vote.build.category)}</Badge>{/if}
+          {#if vote.own_selection}
+            <Badge tone="success">{m.reviewVoted()}</Badge>
+          {:else}
+            <Badge tone="warning">{m.reviewNotVoted()}</Badge>
+          {/if}
+        </Layout>
+      {/snippet}
+      {#if vote.tallies}
+        <Text size="sm" tone="muted">
+          {m.reviewTally({ up: vote.tallies.upvotes, down: vote.tallies.downvotes })}
+        </Text>
+      {/if}
+    </ListItem>
+  {/each}
+</List>

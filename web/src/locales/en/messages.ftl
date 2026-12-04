@@ -1193,10 +1193,8 @@ account-drafts = My Drafts
 submission-edit-build = Edit build
 common-yes = Yes
 common-no = No
-submission-correction-inbox = Drafts needing correction
 reports-title = Reports
 reports-description = Members' reports about published builds, oldest first. A decision closes every report in its group.
-reports-empty = No reports are waiting.
 reports-incorrect-data = { $count ->
     [one] Incorrect data, reported once
    *[other] Incorrect data, reported { $count } times
@@ -1222,6 +1220,73 @@ reports-take-down-hint = The build leaves the catalogue and its maintainers are 
 reports-fixed-done = Marked fixed and closed its reports.
 reports-dismissed-done = Dismissed.
 reports-taken-down = Taken down. Its maintainers were told, and its reports are closed.
+review-description = Everything waiting on moderators, oldest first.
+review-queues = Queues
+review-count = { NUMBER($count) }
+review-count-more = { NUMBER($count) }+
+review-tab-builds = Builds
+review-tab-attention = Needs attention
+review-tab-corrections = Corrections
+review-tab-versions = Version results
+review-tab-tags = Tags
+review-tab-claims = Claims
+review-builds-description = New builds and edits waiting for votes. Open one to read it in full and vote.
+review-attention-description = Drafts stuck on something only staff can fix, mostly from Discord. Open one to correct it.
+review-corrections-description = Changes the bot read from edited build-log posts. Each lapses after 7 days.
+review-corrections-discord = Corrections can't be reviewed on the website yet. Apply them from the build-log post on Discord.
+review-versions-description = Builds whose members disagree on whether they work in a Minecraft version. Open the build to settle it.
+review-tags-description = Showcase tags members proposed. Approving one lets everyone use it.
+review-claims-description = Members asking for the credits under a name. Check that their identities match before approving.
+review-filter = Filter builds
+review-filter-all = All
+review-filter-unvoted = Not voted by me
+review-empty = Nothing is waiting here.
+review-empty-unvoted = You've voted on every open build.
+review-waiting = { $days ->
+    [0] Waiting less than a day
+    [one] Waiting 1 day
+   *[other] Waiting { NUMBER($days) } days
+}
+review-submitted-by = Submitted by { $name }
+review-tally = { NUMBER($up) } approve · { NUMBER($down) } reject
+review-voted = Voted
+review-not-voted = Not voted
+review-unmatched = Unmatched post
+review-changed-fields = { $count ->
+    [one] 1 changed field
+   *[other] { NUMBER($count) } changed fields
+}
+review-expires = Lapses { DATETIME($date, dateStyle: "medium") }
+review-open = Review
+review-version-pending = Disputed in { $version }
+review-proposed-by = Proposed by { $name }
+review-tag-value-none = No value
+review-tag-value-numeric = Number
+review-tag-value-text = Text
+review-tag-value-boolean = Yes or no
+review-tag-reject = Reject tag
+review-tag-reject-hint = Reject { $name }? It won't be offered to members.
+review-tag-approved = Tag approved.
+review-tag-rejected = Tag rejected.
+review-claim-title = { $claimant } claims { $name }
+review-claim-credits = { $count ->
+    [one] 1 credit
+   *[other] { NUMBER($count) } credits
+}
+review-claim-open = Review the claim
+review-claim-identities = Linked identities
+review-claim-identity = { $provider }: { $name }
+review-claim-no-identities = No linked identities
+review-claim-credits-legend = Credits to give
+review-claim-owner = Now belongs to { $owner }
+review-claim-unowned = Belongs to nobody yet
+review-claim-reassign = Replace current owners
+review-claim-reassign-hint = Checked credits that belong to someone else move to the claimant. Without this, they stay where they are.
+review-claim-approve = Approve checked credits
+review-claim-reject = Reject claim
+review-claim-reject-hint = None of the credits move.
+review-claim-approved = Claim approved.
+review-claim-rejected = Claim rejected.
 submission-records-explanation = Compared with the builds approved today. New approvals and rule changes can change this.
 submission-records = Records
 submission-records-holds = Would hold

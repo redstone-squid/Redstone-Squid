@@ -1,6 +1,108 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import BuildVoteList from "@/features/catalogue/review/BuildVoteList.svelte";
+import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
+import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
+import ReportList from "@/features/catalogue/review/ReportList.svelte";
+import type { ReviewTab } from "@/navigation/review";
+import TagProposalList from "@/features/catalogue/review/TagProposalList.svelte";
+import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
+import DraftList from "@/features/submissions/DraftList.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { loadReviewQueue } from "@/server/review";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+import Tabs from "@/ui/navigation/Tabs.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// Every queue waiting on staff, one tab each, oldest first. Decisions are plain POST forms
+// that redirect back to the same tab and page with a notice.
+const page = await loadReviewQueue(Astro);
+if (page instanceof Response) return page;
+if (page.failure) Astro.response.status = page.failure.status;
+const { tab, listing } = page;
+
+const tabs: Record<ReviewTab, { label: () => string; description: () => string }> = {
+  builds: { label: m.reviewTabBuilds, description: m.reviewBuildsDescription },
+  attention: { label: m.reviewTabAttention, description: m.reviewAttentionDescription },
+  corrections: { label: m.reviewTabCorrections, description: m.reviewCorrectionsDescription },
+  reports: { label: m.reportsTitle, description: m.reportsDescription },
+  versions: { label: m.reviewTabVersions, description: m.reviewVersionsDescription },
+  tags: { label: m.reviewTabTags, description: m.reviewTagsDescription },
+  claims: { label: m.reviewTabClaims, description: m.reviewClaimsDescription },
+};
+const label = tabs[tab].label();
+const title = m.submissionReviewQueue();
 ---
 
-<PlaceholderPage title={m.submissionReviewQueue} />
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title} description={m.reviewDescription()} />
+    {page.notice && (
+      <Notice tone="success" role="status">
+        {page.notice}
+      </Notice>
+    )}
+    {page.failure && (
+      <Notice tone="danger" role="alert">
+        {page.failure.message}
+      </Notice>
+    )}
+    <Tabs
+      label={m.reviewQueues()}
+      items={page.tabs.map((item) => ({
+        label: tabs[item.key].label(),
+        href: item.href,
+        current: item.key === tab,
+        count: item.count,
+      }))}
+    />
+    <Layout pattern="stack" gap="lg">
+      <p>{tabs[tab].description()}</p>
+      {tab === "builds" && (
+        <SegmentedControl
+          label={m.reviewFilter()}
+          items={[
+            { label: m.reviewFilterAll(), href: page.filterHref(false), current: !page.unvoted },
+            { label: m.reviewFilterUnvoted(), href: page.filterHref(true), current: page.unvoted },
+          ]}
+        />
+      )}
+      {tab === "corrections" && <Notice tone="info">{m.reviewCorrectionsDiscord()}</Notice>}
+      {listing.items.length === 0 ? (
+        <EmptyState title={page.unvoted ? m.reviewEmptyUnvoted() : m.reviewEmpty()} />
+      ) : listing.tab === "builds" ? (
+        <BuildVoteList votes={listing.items} {label} />
+      ) : listing.tab === "attention" ? (
+        <DraftList drafts={listing.items} categories={page.categories} {label} />
+      ) : listing.tab === "corrections" ? (
+        <CorrectionList proposals={listing.items} {label} />
+      ) : listing.tab === "reports" ? (
+        <ReportList groups={listing.items} />
+      ) : listing.tab === "versions" ? (
+        <VersionResultList items={listing.items} {label} />
+      ) : listing.tab === "tags" ? (
+        <TagProposalList
+          tags={listing.items}
+          {label}
+          canApprove={page.can.approveTags}
+          canReject={page.can.rejectTags}
+        />
+      ) : (
+        <ClaimList
+          claims={listing.items}
+          {label}
+          canApprove={page.can.approveClaims}
+          canReject={page.can.rejectClaims}
+        />
+      )}
+      <Pagination
+        {...page.pagination}
+        labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+      />
+    </Layout>
+  </Layout>
+</CatalogueLayout>

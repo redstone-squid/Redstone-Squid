@@ -1,0 +1,94 @@
+<script lang="ts">
+  import { buildName, categoryLabel } from "@/features/catalogue/presentation";
+  import type { GroupedReport, ReportGroupView, ReportKind } from "@/generated/types.gen";
+  import { localizePath } from "@/locales/locale";
+  import * as m from "@/locales/messages.gen";
+  import Button from "@/ui/actions/Button.svelte";
+  import Text from "@/ui/content/Text.svelte";
+  import Card from "@/ui/data/Card.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
+  import ListItem from "@/ui/data/ListItem.svelte";
+  import List from "@/ui/data/List.svelte";
+  import TextareaField from "@/ui/forms/TextareaField.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+
+  /**
+   * Members' reports, one card per build and kind, with what each member said. A decision
+   * closes every report in the card. Taking a build down sits behind a disclosure with a
+   * reason for its maintainers; the forms post to the page.
+   */
+  let { groups }: { groups: ReportGroupView[] } = $props();
+
+  const kinds: Record<ReportKind, (count: number) => string> = {
+    incorrect_data: (count) => m.reportsIncorrectData({ count }),
+    wrong_category: (count) => m.reportsWrongCategory({ count }),
+    invalid: (count) => m.reportsInvalid({ count }),
+  };
+  const detail = (report: GroupedReport) =>
+    [
+      report.category != null && m.reportsBelongsIn({ category: categoryLabel(report.category) }),
+      m.reportsFiledBy({
+        reporter: report.reporter ?? m.reportsFormerMember(),
+        date: new Date(report.created_at),
+      }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+</script>
+
+<Layout pattern="stack" gap="lg">
+  {#each groups as group (`${group.build.id}:${group.kind}`)}
+    <Card
+      title={buildName(group.build)}
+      headingLevel={2}
+      href={localizePath(`/builds/${group.build.id}`)}
+      eyebrow={kinds[group.kind](group.reports.length)}
+    >
+      <Layout pattern="stack" gap="md">
+        <List>
+          {#each group.reports as report (report.id)}
+            <ListItem title={report.note ?? m.reportsNoDetails()} description={detail(report)} />
+          {/each}
+        </List>
+        {#if group.kind === "wrong_category"}<Text>{m.reportsCategoryHint()}</Text>{/if}
+        <form method="post">
+          <input type="hidden" name="build_id" value={group.build.id} />
+          <input type="hidden" name="kind" value={group.kind} />
+          {#if group.kind === "invalid"}
+            <Layout pattern="stack" gap="sm">
+              <Disclosure summary={m.reportsTakeDown()}>
+                <Layout pattern="stack" gap="sm">
+                  <TextareaField
+                    name="reason"
+                    label={m.reportsTakeDownReason()}
+                    hint={m.reportsTakeDownHint()}
+                    maxlength={2000}
+                  />
+                  <Layout pattern="cluster" gap="xs">
+                    <Button type="submit" name="action" value="report-take-down" variant="danger">
+                      {m.reportsTakeDown()}
+                    </Button>
+                  </Layout>
+                </Layout>
+              </Disclosure>
+              <Layout pattern="cluster" gap="xs">
+                <Button type="submit" name="action" value="report-dismissed">
+                  {m.reportsDismiss()}
+                </Button>
+              </Layout>
+            </Layout>
+          {:else}
+            <Layout pattern="cluster" gap="xs">
+              <Button type="submit" name="action" value="report-fixed" variant="primary">
+                {m.reportsFixed()}
+              </Button>
+              <Button type="submit" name="action" value="report-dismissed">
+                {m.reportsDismiss()}
+              </Button>
+            </Layout>
+          {/if}
+        </form>
+      </Layout>
+    </Card>
+  {/each}
+</Layout>

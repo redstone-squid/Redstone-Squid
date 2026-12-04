@@ -23,6 +23,12 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 97. **Draft limit (S1).** S1 should disable the category cards at the draft limit, but the API doesn't say what the limit is. Return it, or a `can_create` flag, with the draft list. Until then S1 shows the create error.
 81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
 
+### Review queue
+
+98. **When a review opened (M1).** `ReviewVoteSummary` has no time, so the Builds tab can't say how long a build has waited. Return the session's `created_at`.
+99. **Name the build in queue items (M1).** Correction proposals carry only `build_id`, and the version-results queue only `/v1/review-queues/{key}/items`' bare IDs, so their rows read "Build #12". Return a build summary on both, as reports already do.
+100. **Count reports and version results (M1).** Both page without a `total`, so their tabs read "20+" past one page. Page them like the other queues.
+
 ## Finished
 
 ### Search
