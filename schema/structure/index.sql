@@ -184,6 +184,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/record_recompute_queue_id_seq.sql
 \ir public/TABLES/record_timeline_current.sql
 \ir public/SEQUENCES/record_timeline_current_id_seq.sql
+\ir public/TABLES/record_timeline_outcome_builds.sql
 \ir public/TABLES/record_timeline_outcomes.sql
 \ir public/SEQUENCES/record_timeline_outcomes_id_seq.sql
 \ir public/TABLES/record_timeline_periods.sql

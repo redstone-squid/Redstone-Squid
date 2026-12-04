@@ -7,6 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     ForeignKey,
     Identity,
@@ -48,6 +49,21 @@ class TimelineOutcome(Base, kw_only=True):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     digest: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
     payload: Mapped[dict[str, object]] = mapped_column(JSONB)
+
+
+class TimelineOutcomeBuild(Base, kw_only=True):
+    """A build that holds or ties an outcome, so a build's standings can be found."""
+
+    __tablename__ = "record_timeline_outcome_builds"
+    __table_args__ = (Index("record_timeline_outcome_builds_build_idx", "build_id"),)
+
+    outcome_id: Mapped[int] = mapped_column(
+        ForeignKey("record_timeline_outcomes.id", ondelete="CASCADE"), primary_key=True
+    )
+    # No foreign key to builds: archived outcomes outlive deleted builds.
+    build_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    tied: Mapped[bool] = mapped_column(Boolean)
+    """Whether the build ties the holders rather than holding."""
 
 
 class TimelinePeriod(Base, kw_only=True):

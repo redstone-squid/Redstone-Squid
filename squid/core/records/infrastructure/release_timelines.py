@@ -39,6 +39,7 @@ from squid.core.records.models import ComputationRun, Record, RecordDefinition, 
 from squid.core.records.timeline_models import (
     TimelineCurrent,
     TimelineOutcome,
+    TimelineOutcomeBuild,
     TimelinePeriod,
     TimelinePublication,
     TimelinePublishedOutcome,
@@ -72,12 +73,14 @@ async def replace_release_timelines(
     }
     grouped: dict[tuple[str, str, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
     payloads: dict[bytes, dict[str, object]] = {}
+    outcomes: dict[bytes, StandingOutcome] = {}
     for period in periods:
         payload = period.outcome.payload()
         digest = hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         ).digest()
         payloads.setdefault(digest, payload)
+        outcomes.setdefault(digest, period.outcome)
         grouped[period.edition, period.category_key, period.criterion.value].append((period, digest))
 
     changed: list[tuple[TimelineTitle, list[tuple[ReleasePeriod, bytes]]]] = []
@@ -150,10 +153,22 @@ async def replace_release_timelines(
         outcome_ids.update((digest, id_) for digest, id_ in rows)
         missing = [{"digest": digest, "payload": payloads[digest]} for digest in chunk if digest not in outcome_ids]
         if missing:
-            rows = await session.execute(
-                insert(TimelineOutcome).returning(TimelineOutcome.digest, TimelineOutcome.id), missing
-            )
+            rows = (
+                await session.execute(
+                    insert(TimelineOutcome).returning(TimelineOutcome.digest, TimelineOutcome.id), missing
+                )
+            ).all()
             outcome_ids.update((digest, id_) for digest, id_ in rows)
+            builds = [
+                {"outcome_id": id_, "build_id": build_id, "tied": tied}
+                for digest, id_ in rows
+                for build_id, tied in {
+                    **dict.fromkeys(outcomes[digest].ties, True),
+                    **dict.fromkeys(outcomes[digest].holder_build_ids, False),
+                }.items()
+            ]
+            if builds:
+                await session.execute(insert(TimelineOutcomeBuild), builds)
 
     current: list[dict[str, object]] = []
     history: list[dict[str, object]] = []

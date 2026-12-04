@@ -417,6 +417,10 @@ class StandingOutcome:
     history_complete: bool = True
     frontier: FrontierResolution | None = None
 
+    @property
+    def holder_build_ids(self) -> tuple[int, ...]:
+        return tuple(holder.build_id for holder in self.holders)
+
     def payload(self) -> dict[str, object]:
         """The JSON form stored in `record_timeline_outcomes`, with gaps sorted."""
         payload: dict[str, object] = {
@@ -490,7 +494,7 @@ class ReleaseStanding:
 
     @property
     def holder_build_ids(self) -> tuple[int, ...]:
-        return tuple(holder.build_id for holder in self.outcome.holders)
+        return self.outcome.holder_build_ids
 
 
 @dataclass(frozen=True, slots=True)

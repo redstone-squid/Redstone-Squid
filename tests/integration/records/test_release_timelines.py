@@ -31,7 +31,13 @@ from squid.core.records.models import (
     RecordLedgerEntry,
     RulesRevision,
 )
-from squid.core.records.timeline_models import TimelineOutcome, TimelinePeriod, TimelinePublication, TimelineTitle
+from squid.core.records.timeline_models import (
+    TimelineOutcome,
+    TimelineOutcomeBuild,
+    TimelinePeriod,
+    TimelinePublication,
+    TimelineTitle,
+)
 from squid.core.versions.models import Version
 
 
@@ -269,6 +275,8 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
             version_id=version.id,
         )
         assert outcome == release.outcome
+        indexed = await session.execute(select(TimelineOutcomeBuild.build_id, TimelineOutcomeBuild.tied))
+        assert set(indexed) == {(7, False), (8, False)}
         with pytest.raises(IntegrityError, match="record_timeline_current_all_time_key"):
             async with session.begin_nested():
                 await publish([release, all_time, replace(all_time, outcome=StandingOutcome())])
