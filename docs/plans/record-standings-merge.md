@@ -84,7 +84,16 @@ and stay as they are.
    subscription names a title and a scope key: `all_time`, an alias name or a
    release ID. An alias subscription fires when its target is among the
    changed releases. Drift, backstop, inspection and `door:record:<id>` work
-   items move to titles.
+   items move to titles. Done. Decided along the way:
+   - A release new to a title compares with its nearest covered neighbour, so a
+     new Minecraft release is not announced as a new record.
+   - Releases sharing one change form one `RecordChange`. A notice links
+     all-time when a merged change covered it, else the newest release.
+   - Creator and filter follows without a scope hear every scope.
+   - Migrated follows of a release record take the alias targeting it,
+     preferring `up_to_date`, else the release ID.
+   - Drift and inspection still read the per-scope results for members and
+     gaps; step 7 has to keep membership per scope or derive it.
 6. **API and web.** `GET /v1/records/{id}?version=` serves any scope, including
    `at` and `as_published_at`. Done, except that old IDs still need their
    redirects. The standings endpoints are gone, and
