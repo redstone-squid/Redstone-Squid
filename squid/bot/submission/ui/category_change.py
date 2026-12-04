@@ -1,23 +1,28 @@
 """Moderator preview and confirmation for a build category change."""
 
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Literal, override
+from typing import Literal, Self, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.edit_controller import EditController
+from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.expandable_size import expandable_size_text
-from squid.core.actors import Actor
+from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_schema import DoorPatch, ExtenderPatch
 from squid.core.builds.application.edits import build_target
 from squid.core.builds.domain import BuildCategory
+from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.i18n import tr
+from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
 from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+router = AppRoutes()
 
 
 class BuildCategoryEditor(sd.Screen[int]):
@@ -36,6 +41,24 @@ class BuildCategoryEditor(sd.Screen[int]):
     ) -> None:
         self.build = build
         self.controller = EditController(edits, actor, refresh)
+
+    @router.route("/builds/{build_id}/category")
+    @classmethod
+    async def open(cls, request: AppRequest, build_id: int) -> Self:
+        """Open a private moderator preview for changing one build's category."""
+        client = request.client
+
+        async def actor() -> Actor:
+            return await client.actors.resolve(request, refresh=True)
+
+        async def refresh() -> None:
+            await client.refresh_posts("build", str(build_id))
+
+        await client.services.permissions.require(await actor(), BUILD_SUBMISSION_RECLASSIFY)
+        build = await client.services.builds.get(build_id, context=ActingContext.current())
+        if build is None:
+            raise BuildNotFoundError(build_id)
+        return cls(build, client.services.edits, actor, refresh)
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:

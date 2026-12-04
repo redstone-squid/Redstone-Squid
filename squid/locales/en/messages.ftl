@@ -1316,7 +1316,7 @@ bot-submission-schematics-signs = **Signs**: { $text }
 # squid/bot/catalogue/schematics/presentation.py:126
 bot-submission-schematics-tick-gt-after-input = tick { $tick } ({ $duration } gt after input)
 
-# squid/bot/submission/cog.py:175
+# squid/bot/submission/cog.py:174
 bot-submission-search-open-this-build-directly = Open this build directly.
 
 # squid/bot/catalogue/search/results.py:754
@@ -1386,13 +1386,13 @@ bot-submission-submit-check-build-size = Check the build dimensions
 # squid/bot/submission/form.py:80
 bot-submission-submit-check-door-size = Check the opening size
 
-# squid/bot/submission/cog.py:289
+# squid/bot/submission/cog.py:288
 bot-submission-submit-door-skydoor-or-trapdoor = Door, skydoor, or trapdoor.
 
 # squid/bot/submission/message_intake.py:103
 bot-submission-submit-nothing-to-recalculate = Nothing to recalculate
 
-# squid/bot/submission/cog.py:298
+# squid/bot/submission/cog.py:297
 bot-submission-submit-the-whole-build-e-g-x-x = Build dimensions as width x height x depth, e.g. `5x7x4`.
 
 # squid/bot/submission/ui/opening.py:105
@@ -1828,73 +1828,73 @@ build-browser-close-search = Done
 # squid/bot/catalogue/browse.py:756
 build-browser-edit-search = Edit search
 
-# squid/bot/submission/ui/category_change.py:73
+# squid/bot/submission/ui/category_change.py:96
 build-category-choose = Choose the new category
 
-# squid/bot/submission/ui/category_change.py:219
+# squid/bot/submission/ui/category_change.py:242
 build-category-closing-ticks = Closing (game ticks)
 
-# squid/bot/submission/ui/category_change.py:115
+# squid/bot/submission/ui/category_change.py:138
 build-category-confirm = Change category
 
-# squid/bot/submission/ui/category_change.py:55
+# squid/bot/submission/ui/category_change.py:78
 build-category-conflict = This build changed. Open the category editor again to review the latest build.
 
-# squid/bot/submission/ui/category_change.py:47
+# squid/bot/submission/ui/category_change.py:70
 build-category-current = Current category: { $current }
 
-# squid/bot/submission/ui/category_change.py:84
+# squid/bot/submission/ui/category_change.py:107
 build-category-destination = New category: { $destination }
 
-# squid/bot/submission/ui/category_change.py:233
+# squid/bot/submission/ui/category_change.py:256
 build-category-door-timings = Door timings
 
-# squid/bot/submission/ui/category_change.py:102
+# squid/bot/submission/ui/category_change.py:125
 build-category-edit-details = Edit new details
 
-# squid/bot/submission/ui/category_change.py:108
+# squid/bot/submission/ui/category_change.py:131
 build-category-edit-timings = Edit door timings
 
-# squid/bot/submission/ui/category_change.py:188
+# squid/bot/submission/ui/category_change.py:211
 build-category-extension-ticks = Extension (game ticks)
 
-# squid/bot/submission/ui/category_change.py:49
+# squid/bot/submission/ui/category_change.py:72
 build-category-heading = Change category for build #{ $build_id }
 
-# squid/bot/submission/ui/category_change.py:246
+# squid/bot/submission/ui/category_change.py:269
 build-category-history = Change build category
 
-# squid/bot/submission/ui/category_change.py:207
+# squid/bot/submission/ui/category_change.py:230
 build-category-new-details = New category details
 
-# squid/bot/submission/ui/category_change.py:218
+# squid/bot/submission/ui/category_change.py:241
 build-category-opening-ticks = Opening (game ticks)
 
-# squid/bot/submission/ui/category_change.py:92
+# squid/bot/submission/ui/category_change.py:115
 build-category-preserved = The build ID, credits, links, overall dimensions, and tags carry over. Facts specific to the old category stay in edit history.
 
-# squid/bot/submission/ui/category_change.py:193
+# squid/bot/submission/ui/category_change.py:216
 build-category-retraction-ticks = Retraction (game ticks)
 
-# squid/bot/submission/ui/category_change.py:43
+# squid/bot/submission/ui/category_change.py:66
 build-category-saved = Build category changed.
 
-# squid/bot/submission/ui/category_change.py:221
+# squid/bot/submission/ui/category_change.py:244
 build-category-visible-closing-ticks = Visible closing (game ticks)
 
-# squid/bot/submission/ui/category_change.py:220
+# squid/bot/submission/ui/category_change.py:243
 build-category-visible-opening-ticks = Visible opening (game ticks)
 
-# squid/bot/catalogue/build_feedback.py:274, squid/bot/submission/cog.py:442
+# squid/bot/catalogue/build_feedback.py:269, squid/bot/submission/cog.py:438
 build-compatibility-fails = Does not work
 
-# squid/bot/submission/cog.py:459
+# squid/bot/submission/cog.py:455
 build-compatibility-report-pending = Thanks! Your result shows once a maintainer or moderator confirms it.
 
-# squid/bot/submission/cog.py:455
+# squid/bot/submission/cog.py:451
 build-compatibility-report-saved = Compatibility report saved.
 
-# squid/bot/catalogue/build_feedback.py:273, squid/bot/submission/cog.py:441
+# squid/bot/catalogue/build_feedback.py:268, squid/bot/submission/cog.py:437
 build-compatibility-works = Works
 
 # squid/bot/catalogue/browse.py:1123
@@ -2071,43 +2071,43 @@ build-post-report = Report
 # squid/bot/catalogue/browse.py:884, squid/bot/posts/renderers.py:64
 build-post-versions = Versions
 
-# squid/bot/catalogue/build_feedback.py:101
+# squid/bot/catalogue/build_feedback.py:100
 build-report-category = Which category does it belong in?
 
-# squid/bot/catalogue/build_feedback.py:113
+# squid/bot/catalogue/build_feedback.py:112
 build-report-heading = Report { $title }
 
-# squid/bot/catalogue/build_feedback.py:122
+# squid/bot/catalogue/build_feedback.py:121
 build-report-incorrect-data = Incorrect data
 
-# squid/bot/catalogue/build_feedback.py:86
+# squid/bot/catalogue/build_feedback.py:85
 build-report-incorrect-data-title = Report incorrect data
 
-# squid/bot/catalogue/build_feedback.py:115
+# squid/bot/catalogue/build_feedback.py:114
 build-report-intro = What is wrong with this build? To say whether it works in a Minecraft release, use Versions instead.
 
-# squid/bot/catalogue/build_feedback.py:134
+# squid/bot/catalogue/build_feedback.py:133
 build-report-invalid = Not a real build
 
-# squid/bot/catalogue/build_feedback.py:111
+# squid/bot/catalogue/build_feedback.py:110
 build-report-invalid-title = Report a build that isn't real
 
-# squid/bot/catalogue/build_feedback.py:81
+# squid/bot/catalogue/build_feedback.py:80
 build-report-note = Anything moderators should know?
 
-# squid/bot/catalogue/build_feedback.py:75
+# squid/bot/catalogue/build_feedback.py:74
 build-report-sent = Thanks. Moderators will look at your report.
 
-# squid/bot/catalogue/build_feedback.py:90
+# squid/bot/catalogue/build_feedback.py:89
 build-report-what-is-wrong = What is wrong?
 
-# squid/bot/catalogue/build_feedback.py:91
+# squid/bot/catalogue/build_feedback.py:90
 build-report-what-is-wrong-help = For example: the door is 3x3, not 2x2.
 
-# squid/bot/catalogue/build_feedback.py:128
+# squid/bot/catalogue/build_feedback.py:127
 build-report-wrong-category = Wrong category
 
-# squid/bot/catalogue/build_feedback.py:97
+# squid/bot/catalogue/build_feedback.py:96
 build-report-wrong-category-title = Report the wrong category
 
 # squid/bot/catalogue/browse.py:312
@@ -2146,93 +2146,93 @@ build-search-load-failed = Could not load search results.
 # squid/bot/catalogue/search/results.py:413
 build-search-loading = Loading search results…
 
-# squid/bot/submission/cog.py:114
+# squid/bot/submission/cog.py:113
 build-search-matching-mode-help = Use keyword matching or smart meaning-based matching.
 
 # squid/bot/catalogue/search/results.py:544
 build-search-no-results = No results match this query.
 
-# squid/bot/submission/cog.py:124
+# squid/bot/submission/cog.py:123
 build-search-query-help = Search text and filters, e.g. `width:5`.
 
-# squid/bot/submission/cog.py:109
+# squid/bot/submission/cog.py:108
 build-search-sort-help = Order results by a field, ascending or descending.
 
-# squid/bot/submission/cog.py:96
+# squid/bot/submission/cog.py:95
 build-search-target-types-help = What to look through: records, builds, patterns, restrictions, or all.
 
-# squid/bot/catalogue/build_feedback.py:282
+# squid/bot/catalogue/build_feedback.py:277
 build-versions-add = Add a result
 
-# squid/bot/catalogue/build_feedback.py:261
+# squid/bot/catalogue/build_feedback.py:256
 build-versions-add-title = Add a result
 
-# squid/bot/catalogue/build_feedback.py:341
+# squid/bot/catalogue/build_feedback.py:336
 build-versions-added = Saved.
 
-# squid/bot/catalogue/build_feedback.py:343
+# squid/bot/catalogue/build_feedback.py:338
 build-versions-added-pending = Thanks! Your result shows once a maintainer or moderator confirms it.
 
-# squid/bot/catalogue/build_feedback.py:319
+# squid/bot/catalogue/build_feedback.py:314
 build-versions-cancel = Cancel
 
-# squid/bot/catalogue/build_feedback.py:257
+# squid/bot/catalogue/build_feedback.py:252
 build-versions-choose = Confirm or reject results for a release
 
-# squid/bot/catalogue/build_feedback.py:303
+# squid/bot/catalogue/build_feedback.py:298
 build-versions-confirm-fails = It does not work
 
-# squid/bot/catalogue/build_feedback.py:301
+# squid/bot/catalogue/build_feedback.py:296
 build-versions-confirm-works = It works
 
-# squid/bot/catalogue/build_feedback.py:310
+# squid/bot/catalogue/build_feedback.py:305
 build-versions-decide = What is true for { $version }? Results that agree are confirmed and the rest are rejected.
 
-# squid/bot/catalogue/build_feedback.py:234
+# squid/bot/catalogue/build_feedback.py:229
 build-versions-fails = Does not work in: { $fails }
 
-# squid/bot/catalogue/build_feedback.py:236
+# squid/bot/catalogue/build_feedback.py:231
 build-versions-heading = Versions of { $title }
 
-# squid/bot/catalogue/build_feedback.py:231
+# squid/bot/catalogue/build_feedback.py:226
 build-versions-none = No release is confirmed yet.
 
-# squid/bot/catalogue/build_feedback.py:305
+# squid/bot/catalogue/build_feedback.py:300
 build-versions-reject = Reject all
 
-# squid/bot/catalogue/build_feedback.py:265
+# squid/bot/catalogue/build_feedback.py:260
 build-versions-release = Minecraft release
 
-# squid/bot/catalogue/build_feedback.py:266
+# squid/bot/catalogue/build_feedback.py:261
 build-versions-release-help = For example 1.21.4, or Bedrock 1.21.50.
 
-# squid/bot/catalogue/build_feedback.py:271
+# squid/bot/catalogue/build_feedback.py:266
 build-versions-result = Does the build work there?
 
-# squid/bot/catalogue/build_feedback.py:355
+# squid/bot/catalogue/build_feedback.py:350
 build-versions-settled = Updated { $version }.
 
-# squid/bot/catalogue/build_feedback.py:368
+# squid/bot/catalogue/build_feedback.py:363
 build-versions-tally-fails =
     { $fails ->
         [one] { $version }: { $fails } member says it does not work
        *[other] { $version }: { $fails } members say it does not work
     }
 
-# squid/bot/catalogue/build_feedback.py:381
+# squid/bot/catalogue/build_feedback.py:376
 build-versions-tally-split = { $version }: { $works } say it works, { $fails } say it does not
 
-# squid/bot/catalogue/build_feedback.py:375
+# squid/bot/catalogue/build_feedback.py:370
 build-versions-tally-works =
     { $works ->
         [one] { $version }: { $works } member says it works
        *[other] { $version }: { $works } members say it works
     }
 
-# squid/bot/catalogue/build_feedback.py:243
+# squid/bot/catalogue/build_feedback.py:238
 build-versions-waiting = Waiting for confirmation
 
-# squid/bot/catalogue/build_feedback.py:229
+# squid/bot/catalogue/build_feedback.py:224
 build-versions-works = Works in: { $works }
 
 # squid/core/builds/errors.py:116
@@ -2301,10 +2301,10 @@ builds-revision-conflict-action = Fetch the latest build, merge the changes, and
 # squid/core/builds/application/tags.py:54
 builds-tag-edition-conflict = Remove { $tags } or change the Minecraft edition before saving.
 
-# squid/bot/submission/cog.py:169, squid/bot/submission/cog.py:90
+# squid/bot/submission/cog.py:168, squid/bot/submission/cog.py:89
 catalogue-command-private = Only show the results to you, using your title preference.
 
-# squid/bot/submission/cog.py:168, squid/bot/submission/cog.py:89
+# squid/bot/submission/cog.py:167, squid/bot/submission/cog.py:88
 catalogue-command-private-name = private
 
 # squid/core/catalogue/domain/titles.py:362
@@ -2880,139 +2880,145 @@ command-bug-message-name = message
 # squid/bot/feedback_cog.py:40
 command-bug-name = bug
 
-# squid/bot/submission/cog.py:174, squid/bot/submission/cog.py:398, squid/bot/submission/cog.py:428
+# squid/bot/submission/cog.py:173, squid/bot/submission/cog.py:406, squid/bot/submission/cog.py:424
 command-build-browse-build-id-name = id
 
-# squid/bot/submission/cog.py:165
+# squid/bot/submission/cog.py:164
 command-build-browse-help = Browse builds and record holders.
 
-# squid/bot/submission/cog.py:164
+# squid/bot/submission/cog.py:163
 command-build-browse-name = browse
 
-# squid/bot/submission/cog.py:394
+# squid/bot/submission/cog.py:402
 command-build-category-help = Change the category of a saved build.
 
-# squid/bot/submission/cog.py:399
+# squid/bot/submission/cog.py:407
 command-build-category-id = Build whose category you want to change.
 
-# squid/bot/submission/cog.py:393
+# squid/bot/submission/cog.py:401
 command-build-category-name = change-category
 
-# squid/bot/submission/cog.py:469
+# squid/bot/submission/cog.py:465
 command-build-drafts-help = Reopen saved drafts, or browse the staff correction inbox.
 
-# squid/bot/submission/cog.py:473
+# squid/bot/submission/cog.py:469
 command-build-drafts-inbox-help = Show drafts waiting for staff correction instead of your own.
 
-# squid/bot/submission/cog.py:472
+# squid/bot/submission/cog.py:468
 command-build-drafts-inbox-name = inbox
 
-# squid/bot/submission/cog.py:467
+# squid/bot/submission/cog.py:463
 command-build-drafts-name = drafts
 
-# squid/bot/submission/cog.py:63
+# squid/bot/submission/cog.py:62
 command-build-help = Browse and submit redstone builds
 
-# squid/bot/submission/cog.py:157
+# squid/bot/submission/cog.py:156
 command-build-issues-help = Review unresolved build attachments
 
-# squid/bot/submission/cog.py:156
+# squid/bot/submission/cog.py:155
 command-build-issues-name = issues
 
-# squid/bot/submission/cog.py:62
+# squid/bot/submission/cog.py:61
 command-build-name = build
 
-# squid/bot/submission/cog.py:429
+# squid/bot/submission/cog.py:425
 command-build-report-compatibility-build = Build to report on.
 
-# squid/bot/submission/cog.py:422
+# squid/bot/submission/cog.py:418
 command-build-report-compatibility-help = Record whether a build works on a Minecraft release.
 
-# squid/bot/submission/cog.py:421
+# squid/bot/submission/cog.py:417
 command-build-report-compatibility-name = report-compatibility
 
-# squid/bot/submission/cog.py:439
+# squid/bot/submission/cog.py:435
 command-build-report-compatibility-result = Whether the build works on that release.
 
-# squid/bot/submission/cog.py:438
+# squid/bot/submission/cog.py:434
 command-build-report-compatibility-result-name = result
 
-# squid/bot/submission/cog.py:434
+# squid/bot/submission/cog.py:430
 command-build-report-compatibility-version = Exact Minecraft release.
 
-# squid/bot/submission/cog.py:433
+# squid/bot/submission/cog.py:429
 command-build-report-compatibility-version-name = version
 
-# squid/bot/submission/cog.py:297
+# squid/bot/submission/cog.py:393
+command-build-reports-help = Work through members' reports about published builds.
+
+# squid/bot/submission/cog.py:392
+command-build-reports-name = reports
+
+# squid/bot/submission/cog.py:296
 command-build-submit-build-size-name = build_dimensions
 
-# squid/bot/submission/cog.py:267
+# squid/bot/submission/cog.py:266
 command-build-submit-category-name = kind
 
-# squid/bot/submission/cog.py:270
+# squid/bot/submission/cog.py:269
 command-build-submit-choice-category-door = Door
 
-# squid/bot/submission/cog.py:273
+# squid/bot/submission/cog.py:272
 command-build-submit-choice-category-entrance = Entrance
 
-# squid/bot/submission/cog.py:271
+# squid/bot/submission/cog.py:270
 command-build-submit-choice-category-extender = Extender
 
-# squid/bot/submission/cog.py:274
+# squid/bot/submission/cog.py:273
 command-build-submit-choice-category-other = Other
 
-# squid/bot/submission/cog.py:272
+# squid/bot/submission/cog.py:271
 command-build-submit-choice-category-utility = Utility
 
-# squid/bot/submission/cog.py:291
+# squid/bot/submission/cog.py:290
 command-build-submit-choice-door-type-door = Door
 
-# squid/bot/submission/cog.py:292
+# squid/bot/submission/cog.py:291
 command-build-submit-choice-door-type-skydoor = Skydoor
 
-# squid/bot/submission/cog.py:293
+# squid/bot/submission/cog.py:292
 command-build-submit-choice-door-type-trapdoor = Trapdoor
 
-# squid/bot/submission/cog.py:303
+# squid/bot/submission/cog.py:302
 command-build-submit-creators-name = creators
 
-# squid/bot/submission/cog.py:331
+# squid/bot/submission/cog.py:330
 command-build-submit-description-name = description
 
-# squid/bot/submission/cog.py:282
+# squid/bot/submission/cog.py:281
 command-build-submit-door-size-name = opening_size
 
-# squid/bot/submission/cog.py:288
+# squid/bot/submission/cog.py:287
 command-build-submit-door-type-name = orientation
 
-# squid/bot/submission/cog.py:339
+# squid/bot/submission/cog.py:338
 command-build-submit-file-2-name = file_2
 
-# squid/bot/submission/cog.py:343
+# squid/bot/submission/cog.py:342
 command-build-submit-file-3-name = file_3
 
-# squid/bot/submission/cog.py:347
+# squid/bot/submission/cog.py:346
 command-build-submit-file-4-name = file_4
 
-# squid/bot/submission/cog.py:335
+# squid/bot/submission/cog.py:334
 command-build-submit-file-name = file
 
-# squid/bot/submission/cog.py:262
+# squid/bot/submission/cog.py:261
 command-build-submit-help = Submit a build. Every option is optional; fill in the rest in the form that opens.
 
-# squid/bot/submission/cog.py:260
+# squid/bot/submission/cog.py:259
 command-build-submit-name = submit
 
-# squid/bot/submission/cog.py:278
+# squid/bot/submission/cog.py:277
 command-build-submit-name-name = name
 
-# squid/bot/submission/cog.py:317
+# squid/bot/submission/cog.py:316
 command-build-submit-patterns-name = patterns
 
-# squid/bot/submission/cog.py:324
+# squid/bot/submission/cog.py:323
 command-build-submit-restrictions-name = restrictions
 
-# squid/bot/submission/cog.py:310
+# squid/bot/submission/cog.py:309
 command-build-submit-versions-name = versions
 
 # squid/bot/diagnostics/cog.py:27
@@ -3090,13 +3096,13 @@ command-errors-reference-help = The error reference, full ID, or ID prefix to op
 # squid/bot/diagnostics/cog.py:63
 command-errors-reference-name = reference
 
-# squid/bot/submission/cog.py:210
+# squid/bot/submission/cog.py:209
 command-fastest-help = Browse fastest records and their holder builds
 
-# squid/bot/submission/cog.py:209
+# squid/bot/submission/cog.py:208
 command-fastest-name = fastest
 
-# squid/bot/submission/cog.py:215
+# squid/bot/submission/cog.py:214
 command-fastest-query-help = Search text or filters, e.g. observerless 3x3.
 
 # squid/bot/help_cog.py:209
@@ -3177,16 +3183,16 @@ command-poll-review-help = Inspect a paused poll or confirm a review decision.
 # squid/bot/voting/cog.py:223
 command-poll-review-name = poll-review
 
-# squid/bot/submission/cog.py:79
+# squid/bot/submission/cog.py:78
 command-recalculate-build-name = Scan Build Message
 
-# squid/bot/submission/cog.py:191
+# squid/bot/submission/cog.py:190
 command-records-browse-help = Browse records and their holder builds
 
-# squid/bot/submission/cog.py:190
+# squid/bot/submission/cog.py:189
 command-records-name = records
 
-# squid/bot/submission/cog.py:194, squid/bot/submission/cog.py:214, squid/bot/submission/cog.py:229
+# squid/bot/submission/cog.py:193, squid/bot/submission/cog.py:213, squid/bot/submission/cog.py:228
 command-records-query-name = query
 
 # squid/bot/recount_cog.py:87
@@ -3234,43 +3240,43 @@ command-runtime-settings-value-help = New JSON value, such as true or 0.25. Omit
 # squid/bot/admin_cog.py:201
 command-runtime-settings-value-name = value
 
-# squid/bot/submission/cog.py:118
+# squid/bot/submission/cog.py:117
 command-search-choice-mode-keyword = keyword
 
-# squid/bot/submission/cog.py:119
+# squid/bot/submission/cog.py:118
 command-search-choice-mode-smart = smart
 
-# squid/bot/submission/cog.py:101
+# squid/bot/submission/cog.py:100
 command-search-choice-scope-builds = builds
 
-# squid/bot/submission/cog.py:104
+# squid/bot/submission/cog.py:103
 command-search-choice-scope-everything = everything
 
-# squid/bot/submission/cog.py:102
+# squid/bot/submission/cog.py:101
 command-search-choice-scope-patterns = patterns
 
-# squid/bot/submission/cog.py:100
+# squid/bot/submission/cog.py:99
 command-search-choice-scope-records = records
 
-# squid/bot/submission/cog.py:103
+# squid/bot/submission/cog.py:102
 command-search-choice-scope-restrictions = restrictions
 
-# squid/bot/submission/cog.py:86
+# squid/bot/submission/cog.py:85
 command-search-help = Search builds, records, and tags
 
-# squid/bot/submission/cog.py:113
+# squid/bot/submission/cog.py:112
 command-search-mode-name = mode
 
 # squid/bot/catalogue/search/contextual.py:37
 command-search-name = search
 
-# squid/bot/submission/cog.py:123
+# squid/bot/submission/cog.py:122
 command-search-query-name = query
 
 # squid/bot/catalogue/search/contextual.py:38
 command-search-scope-name = scope
 
-# squid/bot/submission/cog.py:108
+# squid/bot/submission/cog.py:107
 command-search-sort-name = sort
 
 # squid/bot/settings/cog.py:28
@@ -3279,13 +3285,13 @@ command-settings-help = Configure this server
 # squid/bot/settings/cog.py:27
 command-settings-name = settings
 
-# squid/bot/submission/cog.py:225
+# squid/bot/submission/cog.py:224
 command-smallest-help = Browse smallest records and their holder builds
 
-# squid/bot/submission/cog.py:224
+# squid/bot/submission/cog.py:223
 command-smallest-name = smallest
 
-# squid/bot/submission/cog.py:230
+# squid/bot/submission/cog.py:229
 command-smallest-query-help = Search text or filters, e.g. observerless 3x3.
 
 # squid/bot/starboard/cog.py:221
@@ -4216,7 +4222,7 @@ expandable-size-branches = Branches
 # squid/bot/submission/ui/expandable_size.py:126
 expandable-size-clear = Clear expandable size
 
-# squid/bot/submission/ui/category_change.py:150, squid/bot/submission/ui/expandable_size.py:28
+# squid/bot/submission/ui/category_change.py:173, squid/bot/submission/ui/expandable_size.py:28
 expandable-size-depth = Opening depth
 
 # squid/bot/submission/ui/expandable_size.py:217, squid/bot/submission/ui/expandable_size.py:322
@@ -4243,7 +4249,7 @@ expandable-size-form = Expandable size
 # squid/bot/submission/ui/expandable_size.py:317
 expandable-size-fragment-too-long = This item is too long for a Discord input. Use the build API to edit it.
 
-# squid/bot/submission/ui/category_change.py:149, squid/bot/submission/ui/expandable_size.py:27
+# squid/bot/submission/ui/category_change.py:172, squid/bot/submission/ui/expandable_size.py:27
 expandable-size-height = Opening height
 
 # squid/bot/submission/ui/build_edit.py:264
@@ -4303,7 +4309,7 @@ expandable-size-unknown = Unknown
 # squid/bot/submission/ui/expandable_size.py:46
 expandable-size-unset = Expandable size: Not set
 
-# squid/bot/submission/ui/category_change.py:148, squid/bot/submission/ui/expandable_size.py:26
+# squid/bot/submission/ui/category_change.py:171, squid/bot/submission/ui/expandable_size.py:26
 expandable-size-width = Opening width
 
 # squid/bot/give_redstoner_cog.py:239
@@ -5080,7 +5086,7 @@ minecraft-auth-server-profile-length = Server profile { $label } must contain 1 
 # squid/core/minecraft_auth/errors.py:131
 minecraft-auth-too-many-authorization = Too many authorization challenges are active.
 
-# squid/bot/catalogue/browse.py:1114, squid/bot/catalogue/browse.py:627, squid/bot/catalogue/build_feedback.py:45
+# squid/bot/catalogue/browse.py:1114, squid/bot/catalogue/browse.py:627, squid/bot/catalogue/build_feedback.py:44
 navigation-build-unavailable = That build is unavailable.
 
 # squid/bot/submission/ui/drafts.py:610
@@ -5916,7 +5922,7 @@ record-rule-smallest = Lowest volume; earliest completion breaks a tie.
 # squid/bot/catalogue/record_display.py:110
 record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest completion.
 
-# squid/bot/submission/cog.py:195
+# squid/bot/submission/cog.py:194
 record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:smallest.
 
 # squid/bot/catalogue/records.py:277, squid/bot/catalogue/records.py:347
@@ -6096,13 +6102,97 @@ redstoner-role-restored = { $member } — just kidding, here is your role back.
 # squid/bot/give_redstoner_cog.py:263
 redstoner-role-self-removed = { $owner }, { $member } has removed their own redstoner role.
 
-# squid/core/reports/application.py:73
+# squid/bot/catalogue/report_inbox.py:102
+report-inbox-build = { $title }
+
+# squid/bot/catalogue/report_inbox.py:155
+report-inbox-change-category = Change category
+
+# squid/bot/catalogue/report_inbox.py:162
+report-inbox-dismiss = Dismiss
+
+# squid/bot/catalogue/report_inbox.py:225
+report-inbox-dismissed = Dismissed.
+
+# squid/bot/catalogue/report_inbox.py:96
+report-inbox-empty = No reports are waiting.
+
+# squid/bot/catalogue/report_inbox.py:161
+report-inbox-fixed = Mark fixed
+
+# squid/bot/catalogue/report_inbox.py:221
+report-inbox-fixed-done = Marked fixed and closed its reports.
+
+# squid/bot/catalogue/report_inbox.py:91
+report-inbox-heading = Reports
+
+# squid/bot/catalogue/report_inbox.py:248
+report-inbox-incorrect-data =
+    { $count ->
+        [one] Incorrect data, reported once
+       *[other] Incorrect data, reported { $count } times
+    }
+
+# squid/bot/catalogue/report_inbox.py:262
+report-inbox-invalid =
+    { $count ->
+        [one] Not a real build, reported once
+       *[other] Not a real build, reported { $count } times
+    }
+
+# squid/bot/catalogue/report_inbox.py:193
+report-inbox-line = No details — { $reporter }, { $when }
+
+# squid/bot/catalogue/report_inbox.py:189
+report-inbox-line-category = **{ $category }** — { $reporter }, { $when }
+
+# squid/bot/catalogue/report_inbox.py:187
+report-inbox-line-category-note = **{ $category }**: { $note } — { $reporter }, { $when }
+
+# squid/bot/catalogue/report_inbox.py:191
+report-inbox-line-note = { $note } — { $reporter }, { $when }
+
+# squid/bot/catalogue/report_inbox.py:107
+report-inbox-more = …and { $hidden } more.
+
+# squid/bot/catalogue/report_inbox.py:123
+report-inbox-next = Next
+
+# squid/bot/catalogue/report_inbox.py:164
+report-inbox-open-build = Open build
+
+# squid/bot/catalogue/report_inbox.py:118
+report-inbox-previous = Previous
+
+# squid/bot/catalogue/report_inbox.py:145
+report-inbox-take-down = Take down
+
+# squid/bot/catalogue/report_inbox.py:135
+report-inbox-take-down-reason = Reason for its maintainers
+
+# squid/bot/catalogue/report_inbox.py:131
+report-inbox-take-down-title = Take this build down
+
+# squid/bot/catalogue/report_inbox.py:238
+report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed.
+
+# squid/bot/catalogue/report_inbox.py:178
+report-inbox-unknown-reporter = a former member
+
+# squid/bot/catalogue/report_inbox.py:255
+report-inbox-wrong-category =
+    { $count ->
+        [one] Wrong category, reported once
+       *[other] Wrong category, reported { $count } times
+    }
+
+# squid/core/reports/application.py:78
 reports-category-required = Choose the category this build belongs in instead.
 
-# squid/core/reports/application.py:68
+# squid/core/reports/application.py:73
 reports-note-length = Keep the note under 2000 characters.
 
-# squid/core/reports/application.py:70
+# squid/core/reports/application.py:75
 reports-note-required = Say what is wrong so it can be fixed.
 
 # squid/bot/catalogue/schematics/presentation.py:77
@@ -6745,7 +6835,7 @@ submissions-application-forms-door = Door
 # squid/core/submissions/application/forms.py:580
 submissions-application-forms-door-geometry = Opening size and door type
 
-# squid/bot/submission/ui/category_change.py:141, squid/core/submissions/application/forms.py:559
+# squid/bot/submission/ui/category_change.py:164, squid/core/submissions/application/forms.py:559
 submissions-application-forms-door-orientation = Door type
 
 # squid/core/submissions/application/forms.py:522
@@ -6757,7 +6847,7 @@ submissions-application-forms-extender = Extender
 # squid/core/submissions/application/forms.py:621
 submissions-application-forms-extender-movement = Extender size and direction
 
-# squid/bot/submission/ui/category_change.py:183, squid/core/submissions/application/forms.py:646
+# squid/bot/submission/ui/category_change.py:206, squid/core/submissions/application/forms.py:646
 submissions-application-forms-extension-length = Extension length
 
 # squid/core/submissions/application/forms.py:659
@@ -6775,7 +6865,7 @@ submissions-application-forms-known-restrictions = Restrictions
 # squid/core/submissions/application/forms.py:736
 submissions-application-forms-mechanism-patterns = Patterns
 
-# squid/bot/submission/ui/category_change.py:174, squid/core/submissions/application/forms.py:625
+# squid/bot/submission/ui/category_change.py:197, squid/core/submissions/application/forms.py:625
 submissions-application-forms-movement-orientation = Direction
 
 # squid/core/submissions/application/forms.py:547
@@ -7213,10 +7303,10 @@ submissions-visible-closing-time = Visible closing time
 # squid/core/submissions/application/forms.py:594
 submissions-visible-opening-time = Visible opening time
 
-# squid/bot/submission/cog.py:340, squid/bot/submission/cog.py:344, squid/bot/submission/cog.py:348
+# squid/bot/submission/cog.py:339, squid/bot/submission/cog.py:343, squid/bot/submission/cog.py:347
 submit-another-attachment-help = Another schematic, image, or video.
 
-# squid/bot/submission/cog.py:336
+# squid/bot/submission/cog.py:335
 submit-attachment-types-help = Your schematic, an image, or a video.
 
 # squid/bot/submission/message_intake.py:125
@@ -7231,19 +7321,19 @@ submit-build-log-channel-required = Builds are only read out of messages posted 
 # squid/bot/submission/form.py:91
 submit-build-size-format = Write it as width x height x depth, such as `5x7x4`.
 
-# squid/bot/submission/cog.py:268
+# squid/bot/submission/cog.py:267
 submit-category-help = The kind of build to submit.
 
-# squid/bot/submission/cog.py:325
+# squid/bot/submission/cog.py:324
 submit-comma-separated-examples-help = Restrictions, comma separated, e.g. `seamless, observerless`.
 
-# squid/bot/submission/cog.py:311
+# squid/bot/submission/cog.py:310
 submit-confirmed-version-prompt = A Minecraft release the build works in, e.g. Java 1.21.4.
 
-# squid/bot/submission/cog.py:304
+# squid/bot/submission/cog.py:303
 submit-credit-reference-prompt = Credits, comma separated: Name, discord:@user, java:IGN, bedrock:Name.
 
-# squid/bot/submission/cog.py:283
+# squid/bot/submission/cog.py:282
 submit-door-dimensions-help = Opening size as width x height x depth, e.g. `2x2x1`. Depth is optional.
 
 # squid/bot/submission/form.py:61
@@ -7255,16 +7345,16 @@ submit-door-size-format = Write it as width x height x depth, such as `2x2x1` or
 # squid/bot/submission/form.py:60, squid/bot/submission/form.py:65
 submit-inapplicable-options = Options do not apply
 
-# squid/bot/submission/cog.py:279
+# squid/bot/submission/cog.py:278
 submit-name-help = An optional name for the build.
 
 # squid/bot/submission/form.py:66
 submit-pattern-options-only = Patterns can only be supplied for doors and extenders.
 
-# squid/bot/submission/cog.py:318
+# squid/bot/submission/cog.py:317
 submit-pattern-type-examples-help = Patterns, comma separated, e.g. `full lamp, funnel`.
 
-# squid/bot/submission/cog.py:332
+# squid/bot/submission/cog.py:331
 submit-staff-notes-prompt = A short description of the build.
 
 # squid/core/suggestions/application/registry.py:82

@@ -13,6 +13,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
+from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.catalogue.search.contextual import SEARCH_COMMAND_NAME, SEARCH_SCOPE_NAME, search_autocomplete
 from squid.bot.catalogue.search.entry import SearchTarget, open_search
 from squid.bot.catalogue.search.results import SearchScreen
@@ -32,11 +33,9 @@ from squid.bot.submission.ui.inference import reopen_inference
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.utils.autocomplete import suggests
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import ActingContext
 from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
-from squid.core.builds.errors import BuildNotFoundError
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
 from squid.core.search.domain import SearchMode
 from squid_i18n import md_tr, tr
 
@@ -390,6 +389,15 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             await request.respond(form)
 
     @build_group.command(
+        name=tr(t"command-build-reports-name = reports"),
+        description=tr(t"command-build-reports-help = Work through members' reports about published builds."),
+        defer="private",
+    )
+    async def reports(self, request: sd.Request[Self, BotT]) -> ReportInboxScreen:
+        """Open the report inbox at the oldest open report."""
+        return await ReportInboxScreen.open(request)
+
+    @build_group.command(
         name=tr(t"command-build-category-name = change-category"),
         description=tr(t"command-build-category-help = Change the category of a saved build."),
         defer="private",
@@ -403,19 +411,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     )
     async def change_category(self, request: sd.Request[Self, BotT], build_id: int) -> BuildCategoryEditor:
         """Open a private moderator preview for a category change."""
-        client = request.client
-
-        async def actor() -> Actor:
-            return await client.actors.resolve(request, refresh=True)
-
-        async def refresh() -> None:
-            await client.refresh_posts("build", str(build_id))
-
-        await client.services.permissions.require(await actor(), BUILD_SUBMISSION_RECLASSIFY)
-        build = await client.services.builds.get(build_id, context=ActingContext.current())
-        if build is None:
-            raise BuildNotFoundError(build_id)
-        return BuildCategoryEditor(build, client.services.edits, actor, refresh)
+        return await BuildCategoryEditor.open(request, build_id=build_id)
 
     @build_group.command(
         name=tr(t"command-build-report-compatibility-name = report-compatibility"),
@@ -493,6 +489,8 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         BuildCreatorsScreen.open,
         BuildReportScreen.open,
         BuildVersionsScreen.open,
+        BuildCategoryEditor.open,
+        ReportInboxScreen.open,
         open_indexing_settings,
         enable_indexing,
         disable_indexing,
