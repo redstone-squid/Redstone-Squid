@@ -8,8 +8,9 @@ export type FieldMessages = {
   error?: string | null;
   /**
    * Background the reader may want but doesn't need to fill the field, behind a "?" after the
-   * label. `label` names that button, such as "About creator". Put anything the reader needs
-   * to act in `hint`.
+   * label. `label` names that button, such as "About the creator filter": give it a message
+   * of its own, because a template around the field's label can't be translated well. Put
+   * anything the reader needs to act in `hint`.
    */
   help?: FieldHelp;
   /** Hide the label only where a visible heading names the field, such as a table cell. */

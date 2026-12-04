@@ -1361,21 +1361,6 @@ export function commonPrevious(locale: Locale = getLocale()): string {
   }
 }
 
-/** About { $subject } */
-export function commonAbout(
-  args: { subject: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "About " + formatValue(locale, args.subject);
-    case "zh-CN":
-      return "关于" + formatValue(locale, args.subject);
-    case "en-XA":
-      return "[" + "Åƀöûţ " + formatValue(locale, args.subject) + "···]";
-  }
-}
-
 /** Return home */
 export function commonHome(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3079,6 +3064,18 @@ export function recordsFilterRequiredRestrictionsHint(locale: Locale = getLocale
   }
 }
 
+/** About required restrictions */
+export function recordsFilterRequiredRestrictionsHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "About required restrictions";
+    case "zh-CN":
+      return "关于必需的限制";
+    case "en-XA":
+      return "[" + "Åƀöûţ ŕéǫûîŕéđ ŕéšţŕîçţîöñš" + "···········]";
+  }
+}
+
 /** Creator */
 export function recordsFilterCreator(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3100,6 +3097,18 @@ export function recordsFilterCreatorHint(locale: Locale = getLocale()): string {
       return "当前持有作品署名了此作者的纪录。";
     case "en-XA":
       return "[" + "Ŕéçöŕđš ŵĥöšé çûŕŕéñţ ĥöļđéŕ çŕéđîţš ţĥîš çŕéåţöŕ." + "····················]";
+  }
+}
+
+/** About the creator filter */
+export function recordsFilterCreatorHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "About the creator filter";
+    case "zh-CN":
+      return "关于作者筛选";
+    case "en-XA":
+      return "[" + "Åƀöûţ ţĥé çŕéåţöŕ ƒîļţéŕ" + "··········]";
   }
 }
 

@@ -156,7 +156,7 @@
       label={m.recordsFilterRequiredRestrictions()}
       help={{
         text: m.recordsFilterRequiredRestrictionsHint(),
-        label: m.commonAbout({ subject: m.recordsFilterRequiredRestrictions() }),
+        label: m.recordsFilterRequiredRestrictionsHelp(),
       }}
       options={tagOptions(restrictions)}
       value={filters.restrictions}
@@ -171,7 +171,7 @@
     label={m.recordsFilterCreator()}
     help={{
       text: m.recordsFilterCreatorHint(),
-      label: m.commonAbout({ subject: m.recordsFilterCreator() }),
+      label: m.recordsFilterCreatorHelp(),
     }}
     options={[
       any,
