@@ -463,3 +463,29 @@ async def test_record_follows_hear_only_their_scope(migrated_session_factory: as
     message = NotificationMessage.from_payload(notified[0].kind, notified[0].payload)
     (announced,) = message.records
     assert announced.href.endswith(f"/{record.id}?version={newer.id}")
+
+
+async def test_release_runs_merge_releases_that_differ_only_by_ties(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+):
+    async with migrated_session_factory.begin() as session:
+        versions = [Version(edition="Java", major_version=43, minor_version=0, patch_number=i) for i in range(3)]
+        session.add_all(versions)
+        await session.flush()
+        first, middle, last = (version.id for version in versions)
+        tied = ReleasePeriod(
+            edition="Java",
+            category_key="door:door|2x3|t[]|Trapdoor:r[]:p[]",
+            criterion=RecordCriterion.SMALLEST,
+            held_from=None,
+            held_until=None,
+            releases=((first, first + 1),),
+            outcome=StandingOutcome((StandingHolder(11, {}),), ties=(12,)),
+            current=True,
+        )
+        alone = replace(tied, releases=((middle, last + 1),), outcome=StandingOutcome((StandingHolder(11, {}),)))
+        await replace_release_timelines(session, BuildKind.DOOR, [tied, alone])
+        title_id = await session.scalar(select(TimelineTitle.id))
+        assert title_id is not None
+        runs = await release_runs(session, title_id)
+        assert [[release.version_id for release in run.releases] for run in runs] == [[last, middle, first]]

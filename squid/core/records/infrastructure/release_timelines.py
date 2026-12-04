@@ -645,9 +645,10 @@ async def _name(session: AsyncSession, standing: TitleStanding) -> TitleStanding
 
 
 async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun, ...]:
-    """Return a title's runs of releases with the same current outcome, newest first.
+    """Return a title's runs of releases with the same holders and measurements, newest first.
 
-    Holders are left for the caller to describe.
+    Ties and contenders' missing facts may differ inside a run. Holders are left for the
+    caller to describe.
     """
     title = await session.get(TimelineTitle, title_id)
     if title is None:
@@ -666,18 +667,22 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
         .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
     )
     runs: list[ReleaseRun] = []
-    previous = None
+    outcomes: dict[int, ReleaseRun] = {}
+    continues = False
     for release, outcome_id, payload in rows:
         if outcome_id is None:
-            previous = None
+            continues = False
             continue
         number = RecordRelease(release.id, *release.number)
-        if outcome_id == previous:
+        if outcome_id not in outcomes:
+            standing = _standing(title, StandingOutcome.from_payload(payload), release)
+            outcomes[outcome_id] = ReleaseRun((), standing.holder_build_ids, standing.metrics)
+        run = outcomes[outcome_id]
+        if continues and (run.holder_build_ids, run.metrics) == (runs[-1].holder_build_ids, runs[-1].metrics):
             runs[-1] = replace(runs[-1], releases=(*runs[-1].releases, number))
         else:
-            standing = _standing(title, StandingOutcome.from_payload(payload), release)
-            runs.append(ReleaseRun((number,), standing.holder_build_ids, standing.metrics))
-        previous = outcome_id
+            runs.append(replace(run, releases=(number,)))
+        continues = True
     return tuple(runs)
 
 
