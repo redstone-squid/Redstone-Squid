@@ -33,7 +33,8 @@ class TimelineTitle(Base, kw_only=True):
         UniqueConstraint("build_kind", "edition", "category_key", "base_title", name="record_timeline_titles_identity"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    """Shared with one of the title's records, preferably all-time, so record links keep working."""
     build_kind: Mapped[str] = mapped_column(Text)
     edition: Mapped[str] = mapped_column(Text)
     category_key: Mapped[str] = mapped_column(Text)

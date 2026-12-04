@@ -3392,3 +3392,56 @@ def test_expandable_tag_hierarchy_uses_existing_definitions(
             assert dict(connection.execute(text("SELECT stable_key, id FROM tag_definitions")).all()) == identifiers
     finally:
         engine.dispose()
+
+
+def test_timeline_titles_take_their_record_ids(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Renumber titles whose old IDs collide with other titles' new IDs, keeping their rows."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "c81f4b6d2e07")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            # Title 1 maps to record 2 and title 2 to record 1; title 3 has no record.
+            connection.execute(
+                text("""
+                INSERT INTO record_titles (id, base_title, build_kind, version_id, category_key) OVERRIDING SYSTEM VALUE
+                VALUES (1, 'smallest', 'door', NULL, 'b'), (2, 'smallest', 'door', NULL, 'a')
+                """)
+            )
+            connection.execute(text("SELECT setval('record_titles_id_seq', 2)"))
+            connection.execute(
+                text("""
+                INSERT INTO record_timeline_titles (id, build_kind, edition, category_key, base_title, fingerprint)
+                OVERRIDING SYSTEM VALUE
+                VALUES (1, 'door', 'Java', 'a', 'smallest', '\\x01'), (2, 'door', 'Java', 'b', 'smallest', '\\x02'),
+                       (3, 'door', 'Java', 'c', 'smallest', '\\x03')
+                """)
+            )
+            connection.execute(
+                text("INSERT INTO record_timeline_outcomes (id, digest, payload) VALUES (1, '\\x01', '{}')")
+            )
+            connection.execute(
+                text("""
+                INSERT INTO record_timeline_current (title_id, outcome_id, releases)
+                VALUES (1, 1, '{[1,2)}'), (2, 1, '{[1,2)}'), (3, 1, NULL)
+                """)
+            )
+        command.upgrade(config, "5b7e3a90c4d1")
+        with engine.connect() as connection:
+            titles = dict(connection.execute(text("SELECT category_key, id FROM record_timeline_titles")).all())
+            current = dict(
+                connection.execute(
+                    text("""
+                    SELECT t.category_key, c.title_id FROM record_timeline_current c
+                    JOIN record_timeline_titles t ON t.id = c.title_id
+                    """)
+                ).all()
+            )
+        assert titles["a"] == 2
+        assert titles["b"] == 1
+        assert titles["c"] > 2
+        assert current == titles
+        command.downgrade(config, "c81f4b6d2e07")
+    finally:
+        engine.dispose()

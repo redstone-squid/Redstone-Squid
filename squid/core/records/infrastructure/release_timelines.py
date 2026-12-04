@@ -9,8 +9,22 @@ from datetime import datetime
 from itertools import batched
 from typing import cast as type_cast
 
-from sqlalchemy import DateTime, Integer, Select, cast, delete, exists, func, insert, literal, or_, select
-from sqlalchemy.dialects.postgresql import MultiRange, Range
+from sqlalchemy import (
+    DateTime,
+    Integer,
+    Select,
+    cast,
+    delete,
+    exists,
+    func,
+    insert,
+    literal,
+    literal_column,
+    or_,
+    select,
+    tuple_,
+)
+from sqlalchemy.dialects.postgresql import MultiRange, Range, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -83,6 +97,7 @@ async def replace_release_timelines(
         outcomes.setdefault(digest, period.outcome)
         grouped[period.edition, period.category_key, period.criterion.value].append((period, digest))
 
+    title_ids = await _record_ids(session, kind, [key for key in grouped if key not in existing])
     changed: list[tuple[TimelineTitle, list[tuple[ReleasePeriod, bytes]]]] = []
     replaced_ids: list[int] = []
     for key, entries in grouped.items():
@@ -109,7 +124,12 @@ async def replace_release_timelines(
         if title is None:
             edition, category, criterion = key
             title = TimelineTitle(
-                build_kind=kind, edition=edition, category_key=category, base_title=criterion, fingerprint=fingerprint
+                id=title_ids[key],
+                build_kind=kind,
+                edition=edition,
+                category_key=category,
+                base_title=criterion,
+                fingerprint=fingerprint,
             )
             session.add(title)
         elif title.fingerprint == fingerprint:
@@ -207,6 +227,35 @@ async def replace_release_timelines(
                 ~exists().where(TimelinePublishedOutcome.outcome_id == TimelineOutcome.id),
             )
         )
+
+
+async def _record_ids(
+    session: AsyncSession, kind: BuildKind, keys: Sequence[tuple[str, str, str]]
+) -> dict[tuple[str, str, str], int]:
+    """Choose IDs for new titles that keep their record's public ID.
+
+    A title takes its all-time record's ID, or the lowest ID among its other records.
+    A title without records draws from the records' sequence, so IDs never collide.
+    """
+    ids: dict[tuple[str, str, str], int] = {}
+    by_category = {(key[1], RecordCriterion(key[2])): key for key in keys}
+    for chunk in batched(by_category, 1000, strict=False):
+        rows = await session.execute(
+            select(Record.category_key, Record.criterion, Record.id)
+            .ext(distinct_on(Record.category_key, Record.criterion))
+            .where(Record.build_kind == kind, tuple_(Record.category_key, Record.criterion).in_(chunk))
+            .order_by(Record.category_key, Record.criterion, Record.version_id.is_not(None), Record.id)
+        )
+        ids.update((by_category[category, criterion], id_) for category, criterion, id_ in rows)
+    missing = [key for key in keys if key not in ids]
+    if missing:
+        fresh = await session.scalars(
+            select(func.nextval(literal_column("'record_titles_id_seq'"))).select_from(
+                func.generate_series(1, len(missing))
+            )
+        )
+        ids.update(zip(missing, fresh, strict=True))
+    return ids
 
 
 async def _archive_standings(

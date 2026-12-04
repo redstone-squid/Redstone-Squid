@@ -194,7 +194,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/record_timeline_published_outcomes.sql
 \ir public/SEQUENCES/record_timeline_published_outcomes_id_seq.sql
 \ir public/TABLES/record_timeline_titles.sql
-\ir public/SEQUENCES/record_timeline_titles_id_seq.sql
 \ir public/TABLES/record_titles.sql
 \ir public/SEQUENCES/record_titles_id_seq.sql
 \ir public/TABLES/record_version_aliases.sql

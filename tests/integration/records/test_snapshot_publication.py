@@ -31,6 +31,7 @@ from squid.core.records.models import (
     RecordInputGeneration,
     RecordRecomputeQueueItem,
 )
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
@@ -168,6 +169,11 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
         holders = (await session.scalars(select(RecordHolder))).all()
         assert holders
         assert all(holder.metric_snapshot.get("volume") == 50 for holder in holders)
+        # Each shared title keeps its all-time record's public ID.
+        title_ids = (await session.scalars(select(TimelineTitle.id))).all()
+        all_time_ids = (await session.scalars(select(Record.id).where(Record.version_id.is_(None)))).all()
+        assert title_ids
+        assert set(title_ids) <= set(all_time_ids)
 
 
 async def test_source_edit_during_computation_survives_atomic_acknowledgement(
