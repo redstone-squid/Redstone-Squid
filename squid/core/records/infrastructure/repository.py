@@ -47,7 +47,6 @@ from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATION_NAMES,
-    DoorOpeningFilter,
 )
 from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS
 from squid.core.builds.infrastructure.listing import count_opening_choices, door_opening_conditions
@@ -128,7 +127,6 @@ from squid.core.records.infrastructure.frontier import (
 )
 from squid.core.records.infrastructure.release_timelines import (
     describe_standings,
-    list_release_standings,
     release_runs,
     replace_release_timelines,
     standing_rows,
@@ -296,7 +294,7 @@ class PostgresRecordRepository:
         return {release.id: release.name for release in releases}
 
     async def list_releases(self) -> tuple[RecordEditionReleases, ...]:
-        """List aliases, published releases, and releases with stored standings."""
+        """List each edition's aliases and the releases with current standings."""
         session = self._session()
         aliases = (
             await session.execute(
@@ -306,13 +304,6 @@ class PostgresRecordRepository:
             )
         ).all()
         releases = (
-            await session.scalars(
-                select(Version)
-                .where(exists().where(PublishedCategory.version_id == Version.id))
-                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
-            )
-        ).all()
-        standing_releases = (
             await session.scalars(
                 select(Version)
                 .where(
@@ -337,11 +328,6 @@ class PostgresRecordRepository:
                     if release.edition == edition
                 ),
                 tuple(RecordRelease(release.id, *release.number) for release in releases if release.edition == edition),
-                tuple(
-                    RecordRelease(release.id, *release.number)
-                    for release in standing_releases
-                    if release.edition == edition
-                ),
             )
             for edition in get_args(Edition)
         )
@@ -456,26 +442,6 @@ class PostgresRecordRepository:
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return bool(await self._session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind))))
-
-    async def list_release_standings(
-        self,
-        *,
-        version_id: int,
-        kind: BuildKind | None,
-        criterion: RecordCriterion | None,
-        selector: PageSelector,
-        page_size: int,
-        opening: DoorOpeningFilter,
-    ) -> Page[TitleStanding]:
-        return await list_release_standings(
-            self._session(),
-            version_id=version_id,
-            kind=kind,
-            criterion=criterion,
-            selector=selector,
-            page_size=page_size,
-            opening=opening,
-        )
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
         builds = await self._session().scalars(

@@ -8,7 +8,6 @@ from typing import Protocol
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
-from squid.core.builds.domain import DoorOpeningFilter
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
@@ -163,17 +162,6 @@ class RecordRunRepository(Protocol):
     async def refresh_pending(self, kind: BuildKind) -> bool:
         """Whether the kind has queued work that could still change its records."""
         ...
-
-    async def list_release_standings(
-        self,
-        *,
-        version_id: int,
-        kind: BuildKind | None,
-        criterion: RecordCriterion | None,
-        selector: PageSelector,
-        page_size: int,
-        opening: DoorOpeningFilter,
-    ) -> Page[TitleStanding]: ...
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
         """Return every build with queued work for `kind`, claimed or not."""

@@ -319,12 +319,11 @@ class RecordReleaseAlias:
 
 @dataclass(frozen=True, slots=True)
 class RecordEditionReleases:
-    """An edition's aliases and release coverage, newest first."""
+    """An edition's aliases and the releases with current standings, newest first."""
 
     edition: Edition
     aliases: tuple[RecordReleaseAlias, ...]
     releases: tuple[RecordRelease, ...]
-    standing_releases: tuple[RecordRelease, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -505,7 +504,6 @@ class TitleStanding:
     criterion: RecordCriterion
     outcome: StandingOutcome
     catalogue_name: CatalogueName | None = None
-    holders: tuple[PublicBuildMention, ...] = ()
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     history: tuple[RecordHolderPeriod, ...] = ()
     published_at: datetime | None = None

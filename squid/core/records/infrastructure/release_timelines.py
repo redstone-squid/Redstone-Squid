@@ -34,12 +34,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from whenever import Instant
 
-from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter
-from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
-from squid.core.pagination import Page, PageSelector
-from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.metrics import holder_metrics
@@ -54,11 +50,6 @@ from squid.core.records.application.models import (
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
-from squid.core.records.infrastructure.catalogue_order import (
-    category_opening_flippable,
-    category_order_key,
-    door_opening,
-)
 from squid.core.records.infrastructure.frontier import FRONTIER
 from squid.core.records.models import (
     ComputationRun,
@@ -612,45 +603,6 @@ async def title_criteria(session: AsyncSession, title_id: int) -> tuple[RecordCr
             key=lambda tab: order.index(tab.criterion),
         )
     )
-
-
-async def list_release_standings(
-    session: AsyncSession,
-    *,
-    version_id: int,
-    kind: BuildKind | None,
-    criterion: RecordCriterion | None,
-    selector: PageSelector,
-    page_size: int,
-    opening: DoorOpeningFilter = ANY_DOOR_OPENING,
-) -> Page[TitleStanding]:
-    query = _release_rows(version_id)
-    if kind is not None:
-        query = query.where(TimelineTitle.build_kind == kind)
-    if criterion is not None:
-        query = query.where(TimelineTitle.base_title == criterion)
-    if not opening.is_any:
-        category = TimelineTitle.category_key.expression
-        size = door_opening(category)
-        width, height, depth = (
-            cast(func.nullif(func.split_part(size, "x", axis), ""), Integer()) for axis in (1, 2, 3)
-        )
-        query = query.where(
-            *door_opening_conditions(
-                opening, width, height, func.coalesce(depth, 1), flippable=category_opening_flippable(category)
-            )
-        )
-    total = await session.scalar(select(func.count()).select_from(query.subquery())) or 0
-    order = KeysetOrder(
-        f"release-standings:{version_id}",
-        category_order_key(TimelineTitle.category_key.expression),
-        TimelineTitle.id,
-        descending=False,
-    )
-    page = await order.page(session, query, selector, page_size=page_size, total=total)
-    release = await session.get(Version, version_id)
-    standings = tuple(_standing(title, StandingOutcome.from_payload(payload), release) for title, payload in page.items)
-    return replace(page, items=await _name_standings(session, standings))
 
 
 async def _name_standings(session: AsyncSession, standings: tuple[TitleStanding, ...]) -> tuple[TitleStanding, ...]:

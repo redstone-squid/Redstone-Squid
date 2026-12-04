@@ -16,7 +16,7 @@ from squid.core.builds.application.queries import (
     PublicBuildStatus,
     PublicBuildSummary,
 )
-from squid.core.builds.domain import BuildCategory, DoorOpeningFilter
+from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.expansion import (
     DoorParameterization,
     ExpansionBranch,
@@ -177,18 +177,6 @@ class FakeRuns:
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return False
-
-    async def list_release_standings(
-        self,
-        *,
-        version_id: int,
-        kind: BuildKind | None,
-        criterion: RecordCriterion | None,
-        selector: PageSelector,
-        page_size: int,
-        opening: DoorOpeningFilter,
-    ) -> Page[TitleStanding]:
-        raise NotImplementedError
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
         return {} if self.current_version_id is None else {self.current_version_id: "Java 1.21.7"}

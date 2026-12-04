@@ -20,39 +20,12 @@ export const editionPath = (edition: Edition): string => `/records/${edition.toL
 /** Every version of `edition` a catalogue lists, for readers whose version picker can't search. */
 export const releasesPath = (edition: Edition): string => `${editionPath(edition)}/releases`;
 
-export const releaseStandingsPath = (edition: Edition, version: number): string =>
-  `${releasesPath(edition)}/${String(version)}`;
-
-/** Offer every release with results and keep published releases on their existing pages. */
-export function recordReleaseChoices(
-  url: URL,
-  { edition, releases, standing_releases = [] }: RecordEditionReleases,
-) {
-  const filters = new URLSearchParams(
-    [...url.searchParams].filter(([key]) => ["kind", "criterion", "opening"].includes(key)),
-  );
-  // The release list uses one criterion at a time.
-  const criterion = filters.get("criterion");
-  if (criterion !== null) filters.set("criterion", criterion);
-  const query = filters.size ? `?${filters}` : "";
-  const choices = new Map(
-    standing_releases.map((release) => [
-      release.version_id,
-      {
-        release,
-        href: localizePath(`${releaseStandingsPath(edition, release.version_id)}${query}`),
-      },
-    ]),
-  );
-  for (const release of releases) {
-    choices.set(release.version_id, {
-      release,
-      href: scopeHref(url, edition, String(release.version_id)),
-    });
-  }
-  return [...choices.values()].sort(
-    ({ release: a }, { release: b }) => b.major - a.major || b.minor - a.minor || b.patch - a.patch,
-  );
+/** Offer every release with current standings, each listing the records at that release. */
+export function recordReleaseChoices(url: URL, { edition, releases }: RecordEditionReleases) {
+  return releases.map((release) => ({
+    release,
+    href: scopeHref(url, edition, String(release.version_id)),
+  }));
 }
 
 /**

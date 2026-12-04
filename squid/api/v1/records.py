@@ -68,7 +68,6 @@ from squid.core.records.application.models import (
     RecordReleaseAlias,
     RecordSeries,
     RecordStatus,
-    TitleStanding,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.errors import RecordNotFoundError
@@ -492,64 +491,6 @@ async def set_record_version_alias(
     return await administration.set_version_alias(edition, name, data.version_id, context=caller.context())
 
 
-@get(
-    "/standings/{version_id:int}",
-    responses=responses(400, 422, 503),
-    response_class=ListResponse,
-    operation_id="records_list_release_standings",
-    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def list_release_standings(
-    version_id: Annotated[int, PathParameter(ge=1, le=32767)],
-    records: PublicRecords,
-    caller: CurrentCaller,
-    door_opening: DoorOpening,
-    build_kind: FromQuery[BuildKind | None] = None,
-    criterion: FromQuery[RecordCriterion | None] = None,
-    page_size: PageSizeParam = 20,
-    cursor: CursorParam = None,
-) -> Page[TitleStanding]:
-    """List current standings for a concrete Minecraft release."""
-    page = await records.list_release_standings(
-        version_id,
-        kind=build_kind,
-        criterion=criterion,
-        selector=resolve_selector(offset=None, cursor=cursor),
-        page_size=page_size,
-        opening=door_opening,
-        context=caller.context(),
-    )
-    return Page[TitleStanding].from_domain(page)
-
-
-@get(
-    "/standings/{version_id:int}/{title_id:int}",
-    responses=responses(400, 404, 422, 503),
-    operation_id="records_get_release_standing",
-    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def get_shared_release_standing(
-    version_id: Annotated[int, PathParameter(ge=1, le=32767)],
-    title_id: Annotated[int, PathParameter(ge=1, le=2**63 - 1)],
-    records: PublicRecords,
-    caller: CurrentCaller,
-    at: FromQuery[datetime | None] = None,
-    as_published_at: FromQuery[datetime | None] = None,
-) -> TitleStanding:
-    """Read the current standing, reconstruct it at `at`, or read what Squid showed at `as_published_at`."""
-    _check_moments(at, as_published_at)
-    standing = await records.get_standing(
-        title_id, version_id, at=at, as_published_at=as_published_at, context=caller.context()
-    )
-    if standing is None:
-        raise RecordNotFoundError(title_id)
-    return standing
-
-
 def _check_moments(at: datetime | None, as_published_at: datetime | None) -> None:
     if at is not None and as_published_at is not None:
         raise ValidationError(context={"reason": "standing_lookup_accepts_one_timestamp"})
@@ -840,8 +781,6 @@ router = Router(
         list_holder_changes,
         list_record_versions,
         set_record_version_alias,
-        list_release_standings,
-        get_shared_release_standing,
         lookup_record,
         lookup_published_record,
         list_door_ranges,

@@ -262,8 +262,12 @@ describe("records page", () => {
       releases: {
         edition: "Java",
         aliases: [],
-        releases: [release(7, 7), release(6, 6), { version_id: 3, major: 1, minor: 20, patch: 1 }],
-        standing_releases: [release(4, 4), release(6, 6)],
+        releases: [
+          release(7, 7),
+          release(6, 6),
+          release(4, 4),
+          { version_id: 3, major: 1, minor: 20, patch: 1 },
+        ],
       },
     });
 
@@ -278,7 +282,7 @@ describe("records page", () => {
     );
     expect(screen.getByRole("link", { name: "1.21.4" })).toHaveAttribute(
       "href",
-      "/records/java/releases/4?kind=extender",
+      "/records/java?kind=extender&scope=4",
     );
     expect(screen.getByRole("link", { name: m.recordsReleasesBack() })).toHaveAttribute(
       "href",

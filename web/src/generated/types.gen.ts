@@ -2703,16 +2703,6 @@ export type PageSquidCoreRecordsApplicationModelsRecordDrift = {
 };
 
 /**
- * Page[TitleStanding]
- */
-export type PageSquidCoreRecordsApplicationModelsTitleStanding = {
-    items: Array<TitleStanding>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
  * Page[CreditedBuild]
  */
 export type PageSquidCoreSubmissionsApplicationReviewsCreditedBuild = {
@@ -3470,7 +3460,6 @@ export type RecordEditionReleases = {
     edition: 'Java' | 'Bedrock';
     aliases: Array<RecordReleaseAlias>;
     releases: Array<RecordRelease>;
-    standing_releases?: Array<RecordRelease>;
 };
 
 /**
@@ -4517,27 +4506,6 @@ export type StaffSubmissionNotification = {
 };
 
 /**
- * StandingHolder
- */
-export type StandingHolder = {
-    build_id: number;
-    measurement: {
-        [key: string]: unknown;
-    };
-};
-
-/**
- * StandingOutcome
- */
-export type StandingOutcome = {
-    holders?: Array<StandingHolder>;
-    ties?: Array<number>;
-    gaps?: Array<CandidateGap>;
-    history_complete?: boolean;
-    frontier?: FrontierResolution | null;
-};
-
-/**
  * StartImpersonation
  */
 export type StartImpersonation = {
@@ -4930,33 +4898,6 @@ export type TagViewer = {
  */
 export type TitleBaselineChoice = {
     selection: number | null;
-};
-
-/**
- * TitleStanding
- */
-export type TitleStanding = {
-    title_id: number;
-    version_id: number | null;
-    edition: 'Java' | 'Bedrock';
-    build_kind: BuildKind;
-    category_key: string;
-    criterion: RecordCriterion;
-    outcome: StandingOutcome;
-    catalogue_name?: CatalogueName | null;
-    holders?: Array<PublicBuildMention>;
-    metrics?: {
-        [key: string]: RecordMetric;
-    };
-    history?: Array<RecordHolderPeriod>;
-    published_at?: string | null;
-    publication_baseline?: boolean;
-    retired_at?: string | null;
-    previous_publication_at?: string | null;
-    changed_at?: string | null;
-    release?: RecordRelease | null;
-    holder_since?: string | null;
-    refresh_pending?: boolean;
 };
 
 /**
@@ -11507,110 +11448,6 @@ export type RecordsSetVersionAliasResponses = {
 };
 
 export type RecordsSetVersionAliasResponse = RecordsSetVersionAliasResponses[keyof RecordsSetVersionAliasResponses];
-
-export type RecordsListReleaseStandingsData = {
-    body?: never;
-    headers?: {
-        'If-None-Match'?: string;
-    };
-    path: {
-        version_id: number;
-    };
-    query?: {
-        /**
-         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
-         */
-        opening?: string | null;
-        build_kind?: BuildKind | null;
-        criterion?: RecordCriterion | null;
-        /**
-         * Maximum number of items to return.
-         */
-        page_size?: number;
-        /**
-         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
-         */
-        cursor?: string | null;
-    };
-    url: '/v1/records/standings/{version_id}';
-};
-
-export type RecordsListReleaseStandingsErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsListReleaseStandingsError = RecordsListReleaseStandingsErrors[keyof RecordsListReleaseStandingsErrors];
-
-export type RecordsListReleaseStandingsResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: PageSquidCoreRecordsApplicationModelsTitleStanding;
-};
-
-export type RecordsListReleaseStandingsResponse = RecordsListReleaseStandingsResponses[keyof RecordsListReleaseStandingsResponses];
-
-export type RecordsGetReleaseStandingData = {
-    body?: never;
-    path: {
-        version_id: number;
-        title_id: number;
-    };
-    query?: {
-        at?: string | null;
-        as_published_at?: string | null;
-    };
-    url: '/v1/records/standings/{version_id}/{title_id}';
-};
-
-export type RecordsGetReleaseStandingErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsGetReleaseStandingError = RecordsGetReleaseStandingErrors[keyof RecordsGetReleaseStandingErrors];
-
-export type RecordsGetReleaseStandingResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: TitleStanding;
-};
-
-export type RecordsGetReleaseStandingResponse = RecordsGetReleaseStandingResponses[keyof RecordsGetReleaseStandingResponses];
 
 export type RecordsLookupData = {
     body: LiveRecordLookup;

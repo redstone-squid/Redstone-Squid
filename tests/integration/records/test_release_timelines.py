@@ -10,15 +10,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
-from squid.core.builds.domain import DoorOpeningFilter
-from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.models import StandingHolder, StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.release_timelines import (
     build_titles,
-    list_release_standings,
     release_outcome_at,
     release_runs,
     replace_release_timelines,
@@ -84,7 +81,6 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert await lookup(version_id=first, at=switch) == successor.outcome
         assert await lookup(version_id=first) == live.outcome
 
-        list_page = partial(list_release_standings, session, version_id=first, kind=BuildKind.DOOR, page_size=1)
         additional = replace(
             live,
             criterion=RecordCriterion.FRONTIER,
@@ -93,31 +89,16 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             ),
         )
         await publish([original, successor, live, additional])
-        first_page = await list_page(selector=FIRST_PAGE, criterion=None)
-        assert first_page.total == 2
-        assert first_page.next is not None
-        second_page = await list_page(selector=PageSelector(cursor=first_page.next.cursor), criterion=None)
-        assert first_page.items[0].title_id != second_page.items[0].title_id
-        (frontier,) = (
-            standing.outcome.frontier
-            for standing in (*first_page.items, *second_page.items)
-            if standing.outcome.frontier
+        live_title = await session.scalar(
+            select(TimelineTitle.id).where(TimelineTitle.base_title == RecordCriterion.SMALLEST.value)
         )
-        assert frontier.points[0].holder_ids == (11,)
-        smallest = await list_page(selector=FIRST_PAGE, criterion=RecordCriterion.SMALLEST)
-        assert smallest.total == 1
-        flipped = await list_page(selector=FIRST_PAGE, criterion=None, opening=DoorOpeningFilter.parse("3x2"))
-        assert flipped.total == 2
-        excluded = await list_page(selector=FIRST_PAGE, criterion=None, opening=DoorOpeningFilter.parse("3x3"))
-        assert excluded.total == 0
-        shared = smallest.items[0]
-        assert shared.outcome == live.outcome
-        runs = await release_runs(session, shared.title_id)
+        assert live_title is not None
+        runs = await release_runs(session, live_title)
         assert [([r.version_id for r in run.releases], run.holder_build_ids) for run in runs] == [
             ([last], (11,)),
             ([first], (11,)),
         ]
-        read = partial(title_standing, session, title_id=shared.title_id)
+        read = partial(title_standing, session, title_id=live_title)
         unheld = await read(version=str(middle))
         assert unheld is not None
         assert (unheld.holder_build_ids, unheld.history, unheld.retired_at) == ((), (), None)
