@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from functools import partial
 from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -18,6 +18,7 @@ from squid.core.notifications.models import InboxNotification, NotificationProfi
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.timeline_models import TimelinePublication, TimelinePublishedOutcome
 from tests.support.build_edits import build_edit_session
 
 
@@ -72,17 +73,10 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     replay = await rebuild()
     assert replay.changed == 0
     async with factory() as uow:
-        record = await uow.records.get_latest_record(record_id)
-        ledger = await uow.records.list_ledger(record_id)
-    assert record is not None
-    assert record.frontier is not None
-    assert [point.volume for point in record.frontier.points] == [80, 85, 160]
-    assert [p.volume for p in record.frontier_history if p.held_until == completed] == [90, 120]
-    assert [[p.volume for p in state.frontier.points] for state in ledger if state.frontier] == [
-        [80, 90, 120, 160],
-        [80, 85, 160],
-    ]
-    assert {entrant.volume for entrant in ledger[-1].frontier_candidates} == {80, 85, 160}
+        standing = await uow.records.get_title_standing(record_id, "all_time")
+    assert standing is not None
+    assert standing.outcome.frontier is not None
+    assert [point.volume for point in standing.outcome.frontier.points] == [80, 85, 160]
     async with sessions() as session:
         events = (
             await session.scalars(select(DomainEvent).where(DomainEvent.event_type == "record_run.published"))
@@ -172,9 +166,16 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
             assert door is not None
             door.submission_status = status
         await rebuild()
-    async with factory() as uow:
-        ledger = await uow.records.list_ledger(record_id)
-    assert [s.retired for s in ledger] == [False, False, True, False]
+    async with sessions() as session:
+        held = (
+            await session.scalars(
+                select(exists().where(TimelinePublishedOutcome.publication_id == TimelinePublication.id))
+                .where(TimelinePublication.title_id == record_id)
+                .order_by(TimelinePublication.id)
+            )
+        ).all()
+    # Squid published the standing, its narrower frontier, the retirement and the revival.
+    assert held == [True, True, False, True]
     async with sessions() as session:
         ordered = (
             await session.scalars(

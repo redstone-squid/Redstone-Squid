@@ -3654,3 +3654,61 @@ def test_title_ledger_is_archived_as_publications(migration_database_url: str, m
         command.downgrade(config, "e7b3f1a92c56")
     finally:
         engine.dispose()
+
+
+def test_per_version_records_fold_into_titles(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep one definition per title and revision, and never reuse a dropped record ID."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "e7b3f1a92c56")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            version = connection.execute(
+                text(
+                    "INSERT INTO versions (edition, major_version, minor_version, patch_number) "
+                    "VALUES ('Java', 95, 0, 0) RETURNING id"
+                )
+            ).scalar_one()
+            all_time, release = connection.execute(
+                text("""
+                INSERT INTO record_titles (base_title, build_kind, version_id, category_key, input_generation)
+                VALUES ('smallest', 'door', NULL, 'k', 4), ('smallest', 'door', :version, 'k', 7) RETURNING id
+                """),
+                {"version": version},
+            ).scalars()
+            rules = connection.execute(
+                text("""
+                INSERT INTO rules_revisions (rules_source_digest, ranking_version, title_format_version)
+                VALUES ('d', '1', '1') RETURNING id
+                """)
+            ).scalar_one()
+            connection.execute(
+                text("""
+                INSERT INTO title_definitions (title_id, rules_revision_id, title, inline_name, materialization_source)
+                VALUES (:all_time, :rules, 'All time', 'all time', 'eager'),
+                       (:release, :rules, 'Release', 'release', 'public_lookup')
+                """),
+                {"all_time": all_time, "release": release, "rules": rules},
+            )
+        command.upgrade(config, "a8d4e2f61c37")
+        with engine.begin() as connection:
+            definitions = connection.execute(
+                text("SELECT title_id, title, materialization_source FROM title_definitions")
+            ).all()
+            title = connection.execute(text("SELECT id, input_generation FROM record_timeline_titles")).one()
+            fresh = connection.execute(
+                text("""
+                INSERT INTO record_timeline_titles (build_kind, edition, category_key, base_title, fingerprint)
+                VALUES ('door', 'Java', 'k2', 'smallest', '') RETURNING id
+                """)
+            ).scalar_one()
+        assert [tuple(row) for row in definitions] == [(all_time, "All time", "public_lookup")]
+        assert tuple(title) == (all_time, 7)
+        assert fresh > release
+        command.downgrade(config, "f3a9c1d2e8b4")
+        with engine.connect() as connection:
+            restored = connection.execute(text("SELECT id, version_id FROM record_titles ORDER BY id")).all()
+        assert [tuple(row) for row in restored] == [(all_time, None), (fresh, None)]
+    finally:
+        engine.dispose()

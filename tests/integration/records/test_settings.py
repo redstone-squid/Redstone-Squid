@@ -167,7 +167,7 @@ async def test_current_range_without_a_pin_stays_pending(
     assert publication.latest.error == "current_version_unset"
 
 
-async def test_moving_a_server_alias_preserves_the_original_release_record(
+async def test_moving_a_server_alias_keeps_the_original_release_standing(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
@@ -243,33 +243,35 @@ async def test_moving_a_server_alias_preserves_the_original_release_record(
     current = await smallest("up_to_date")
     assert current[1] == newer_id
     assert current[2] != original[2]
-    async with sessions.begin() as session:
-        worker = SearchProjectionWorker(session)
-        while True:
-            succeeded, failed = await worker.process_batch(context=ActingContext.worker("test-worker"))
-            assert failed == 0
-            if not succeeded:
-                break
+
+    async def index() -> None:
+        async with sessions.begin() as session:
+            worker = SearchProjectionWorker(session)
+            while True:
+                succeeded, failed = await worker.process_batch(context=ActingContext.worker("test-worker"))
+                assert failed == 0
+                if not succeeded:
+                    break
+
+    await index()
 
     async def indexed_matches(version: str) -> set[str]:
         query = SearchQueryParser().parse(f"record_version:{version} criterion:smallest")
         async with sessions() as session:
             return set(await session.scalars(select(SearchDocument.source_key).where(compile_query(query))))
 
-    assert await indexed_matches("example-server") == {f"record:{original[0]}"}
+    # Search indexes a title at each alias target.
+    assert await indexed_matches("example-server") == {f"record:{original[0]}@{older_id}"}
 
     async with factory() as uow:
         await uow.records.set_version_alias("Java", "example-server", newer_id)
         await uow.records.set_version_alias("Java", "another-server", newer_id)
         await uow.commit()
     await service.rebuild(kinds=(BuildKind.DOOR,), context=context)
+    await index()
 
     assert await smallest("example-server") == await smallest(str(newer_id)) == current
     assert await smallest(str(older_id)) == original
-    assert await indexed_matches("example-server") == {f"record:{current[0]}"}
-    assert await indexed_matches(str(older_id)) == {f"record:{original[0]}"}
-    async with factory() as uow:
-        old_record = await uow.records.get_latest_record(original[0])
-        assert old_record is not None
-        assert old_record.retired_at is None
-        assert old_record.release == "Java 42.0.0"
+    assert await indexed_matches("example-server") == {f"record:{current[0]}@{newer_id}"}
+    # Releases no alias targets are reached by browsing, not search.
+    assert await indexed_matches(str(older_id)) == set()

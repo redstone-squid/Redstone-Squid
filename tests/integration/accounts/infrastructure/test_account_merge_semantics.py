@@ -28,7 +28,7 @@ from squid.core.notifications.models import (
 )
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.models import Record
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.settings.models import RuntimeSettingChange, ServerSetting
 from squid.core.submissions.domain import SubmissionOrigin
 from squid.core.submissions.models.entities import SubmissionDraft
@@ -236,10 +236,12 @@ async def test_record_key_merge_replay_and_stale_delivery_completion_are_idempot
                 NotificationProfile(account_id=absorbed.id, web_enabled=True, dm_enabled=True),
             ]
         )
-        record = Record(
-            criterion=RecordCriterion.FASTEST,
+        record = TimelineTitle(
+            base_title=RecordCriterion.FASTEST,
             build_kind=BuildKind.DOOR,
+            edition="Java",
             category_key="account-merge-test",
+            fingerprint=b"",
         )
         session.add(record)
         await session.flush()

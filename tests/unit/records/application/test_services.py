@@ -49,7 +49,6 @@ from squid.core.records.application.models import (
     ComputationBatch,
     GroupedStanding,
     PriorPublication,
-    PublishedRecordResult,
     RebuildSummary,
     RecomputeItem,
     RecomputeTarget,
@@ -62,7 +61,6 @@ from squid.core.records.application.models import (
     RecordHolderChange,
     RecordHolderChangeKind,
     RecordHolderPeriod,
-    RecordLedgerState,
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
@@ -217,15 +215,6 @@ class FakeRuns:
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]:
         return self.title_gap_rows
-
-    async def get_published_record(self, result_id: int) -> PublishedRecordResult | None:
-        return None
-
-    async def list_ledger(self, record_id: int) -> tuple[RecordLedgerState, ...]:
-        return ()
-
-    async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None:
-        return None
 
     async def stored_record(self, title_id: int, version: str = "all_time") -> StoredRecord | None:
         return None

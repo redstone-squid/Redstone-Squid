@@ -39,7 +39,8 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.models import MaterializationSource
-from squid.core.records.models import Record, RecordDefinition, RulesRevision
+from squid.core.records.models import RecordDefinition, RulesRevision
+from squid.core.records.timeline_models import TimelineTitle
 from tests.support.creator_credits import publish_credits
 
 
@@ -54,10 +55,12 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
     # Creator follows take their name from the creator's credits on approved builds.
     await publish_credits(migrated_session_factory, ["Discovered builder"], owner=creator.id)
     async with migrated_session_factory.begin() as session:
-        title = Record(
-            criterion=RecordCriterion.SMALLEST,
+        title = TimelineTitle(
+            base_title=RecordCriterion.SMALLEST,
             build_kind=BuildKind.DOOR,
+            edition="Java",
             category_key="discovery-test",
+            fingerprint=b"",
         )
         session.add(title)
         await session.flush()

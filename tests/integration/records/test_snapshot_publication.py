@@ -20,18 +20,16 @@ from squid.core.builds.models import BuildVersion, Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.models import ComputationBatch, RebuildSummary, StandingHolder
+from squid.core.records.application.models import ComputationBatch, RebuildSummary, StandingHolder, StandingOutcome
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.infrastructure.release_timelines import release_outcome_at
 from squid.core.records.models import (
-    Record,
     RecordCategoryMembership,
-    RecordHolder,
     RecordInputGeneration,
     RecordRecomputeQueueItem,
 )
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelineTitle
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
@@ -162,18 +160,13 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
     assert old_results[0].changed == 0
     async with sessions() as session:
         generations = set(
-            (await session.scalars(select(Record.input_generation).where(Record.retired_at.is_(None)))).all()
+            (
+                await session.scalars(select(TimelineTitle.input_generation).where(TimelineTitle.fingerprint != b""))
+            ).all()
         )
         assert generations
         assert all(generation is not None and generation > inputs[0].input_generation for generation in generations)
-        holders = (await session.scalars(select(RecordHolder))).all()
-        assert holders
-        assert all(holder.metric_snapshot.get("volume") == 50 for holder in holders)
-        # Each shared title keeps its all-time record's public ID.
-        title_ids = (await session.scalars(select(TimelineTitle.id))).all()
-        all_time_ids = (await session.scalars(select(Record.id).where(Record.version_id.is_(None)))).all()
-        assert title_ids
-        assert set(title_ids) <= set(all_time_ids)
+        assert await _current_volumes(session) == {50}
 
 
 async def test_source_edit_during_computation_survives_atomic_acknowledgement(
@@ -215,10 +208,8 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         ).one()
         assert pending.claim_token is None
         assert pending.build_id == build_id
-        initial_generations = set((await session.scalars(select(Record.input_generation))).all())
-        holders = (await session.scalars(select(RecordHolder))).all()
-        assert holders
-        assert all(holder.metric_snapshot.get("volume") == 100 for holder in holders)
+        initial_generations = set((await session.scalars(select(TimelineTitle.input_generation))).all())
+        assert await _current_volumes(session) == {100}
 
     async with factory() as uow:
         records = (await uow.records.list_published_records(page_size=100)).items
@@ -232,11 +223,9 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         assert all(not record.refresh_pending and record.changed_at is not None for record in records)
     async with sessions() as session:
         assert (await session.scalars(select(RecordRecomputeQueueItem))).all() == []
-        generations = set((await session.scalars(select(Record.input_generation))).all())
+        generations = set((await session.scalars(select(TimelineTitle.input_generation))).all())
         assert min(g for g in generations if g is not None) > max(g for g in initial_generations if g is not None)
-        # Results update in place, so only the latest measurements remain.
-        volumes = {holder.metric_snapshot.get("volume") for holder in await session.scalars(select(RecordHolder))}
-        assert volumes == {50}
+        assert await _current_volumes(session) == {50}
 
 
 async def test_tag_changes_advance_both_input_generations(
@@ -344,3 +333,12 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
         stored = await session.get(Door, incumbent)
         assert stored is not None
         assert stored.width == 10
+
+
+async def _current_volumes(session: AsyncSession) -> set[object]:
+    """Return the volumes the current standings' holders are measured at."""
+    payloads = await session.scalars(
+        select(TimelineOutcome.payload).join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcome.id)
+    )
+    outcomes = [StandingOutcome.from_payload(payload) for payload in payloads]
+    return {holder.measurement.get("volume") for outcome in outcomes for holder in outcome.holders}

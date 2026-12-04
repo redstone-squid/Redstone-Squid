@@ -17,7 +17,6 @@ from squid.core.records.application.models import (
     ComputationBatch,
     GroupedStanding,
     PriorPublication,
-    PublishedRecordResult,
     RebuildSummary,
     RecomputeItem,
     RecomputeTarget,
@@ -28,7 +27,6 @@ from squid.core.records.application.models import (
     RecordEditionReleases,
     RecordGap,
     RecordHolderChange,
-    RecordLedgerState,
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
@@ -174,12 +172,6 @@ class RecordRunRepository(Protocol):
     async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]: ...
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]: ...
-
-    async def get_published_record(self, result_id: int) -> PublishedRecordResult | None: ...
-
-    async def list_ledger(self, record_id: int) -> tuple[RecordLedgerState, ...]: ...
-
-    async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None: ...
 
     async def stored_record(self, title_id: int, version: str = "all_time") -> StoredRecord | None: ...
 

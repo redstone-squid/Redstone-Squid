@@ -37,13 +37,19 @@ class TimelineTitle(Base, kw_only=True):
         UniqueConstraint("build_kind", "edition", "category_key", "base_title", name="record_timeline_titles_identity"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    """Shared with one of the title's records, preferably all-time, so record links keep working."""
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    """Titles that existed before the merge keep their all-time record's ID."""
     build_kind: Mapped[str] = mapped_column(Text)
     edition: Mapped[str] = mapped_column(Text)
     category_key: Mapped[str] = mapped_column(Text)
     base_title: Mapped[str] = mapped_column(Text)
     fingerprint: Mapped[bytes] = mapped_column(LargeBinary)
+    """A digest of the title's periods, empty while it has none."""
+    input_generation: Mapped[int | None] = mapped_column(
+        BigInteger,
+        default=None,
+        comment="The input generation that last published the title's category; older batches leave it alone.",
+    )
 
 
 class TimelineOutcome(Base, kw_only=True):

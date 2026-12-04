@@ -83,7 +83,6 @@ from squid.core.records.application.models import (
     ALL_RECORDS,
     PublicRecordDetail,
     PublicRecordSummary,
-    PublishedRecordResult,
     RecordListFilters,
     RecordListSort,
 )
@@ -559,10 +558,6 @@ class MockRangePublication(RangePublicationService):
 class MockRecords(RecordService):
     def __init__(self) -> None:
         """Publish no records."""
-
-    @override
-    async def get(self, result_id: int, *, context: ActingContext) -> PublishedRecordResult | None:
-        return None
 
 
 class MockRecordAdministration(RecordAdministrationService):

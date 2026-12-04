@@ -42,7 +42,7 @@ from squid.core.permissions.models import (
 from squid.core.persistence.base import Base
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.models import Record
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import record_queries
 from tests.support.unit_of_work import transact
@@ -59,9 +59,9 @@ _TABLES = [
     Base.metadata.tables["domain_events"],
     Base.metadata.tables["domain_event_deliveries"],
     Base.metadata.tables["notification_profiles"],
-    # Record follows reference record titles, which may name a version.
+    # Record follows reference titles and name a scope.
     Base.metadata.tables["versions"],
-    Base.metadata.tables["record_titles"],
+    Base.metadata.tables["record_timeline_titles"],
     Base.metadata.tables["notification_subscriptions"],
     Base.metadata.tables["notifications"],
     Base.metadata.tables["notification_deliveries"],
@@ -347,10 +347,12 @@ async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
     async with async_session_factory.begin() as session:
         account_id = (await session.scalars(select(NotificationProfile.account_id))).one()
         records = [
-            Record(
-                criterion=RecordCriterion.FASTEST,
+            TimelineTitle(
+                base_title=RecordCriterion.FASTEST,
                 build_kind=BuildKind.DOOR,
+                edition="Java",
                 category_key=f"unfollow-test-{index}",
+                fingerprint=b"",
             )
             for index in (1, 2)
         ]

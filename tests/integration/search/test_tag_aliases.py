@@ -22,10 +22,10 @@ from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.infrastructure.release_timelines import replace_release_timelines
 from squid.core.records.models import (
     MaterializationSource,
-    Record,
     RecordDefinition,
     RulesRevision,
 )
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.search.application import SearchService
 from squid.core.search.application.results import BuildSearchHit, SearchPage
 from squid.core.search.domain import SearchRequest, SearchScope, SearchSort
@@ -309,10 +309,12 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
             (BuildKind.EXTENDER, ("extender:extender|Horizontal|4|t[Double]:r[]:p[]",)),
         ):
             for key in categories:
-                record = Record(
-                    criterion=RecordCriterion.SMALLEST,
+                record = TimelineTitle(
                     build_kind=kind,
+                    edition="Java",
+                    base_title=RecordCriterion.SMALLEST,
                     category_key=key,
+                    fingerprint=b"",
                 )
                 session.add(record)
                 await session.flush()

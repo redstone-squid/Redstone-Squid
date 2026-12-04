@@ -1,17 +1,10 @@
-"""Persist records and their results under rules revisions.
+"""Persist record wording, computation bookkeeping and door queries.
 
-Record combines a criterion, build kind, version scope, and record category
-into a stable public identity. RecordDefinition stores its wording under one
-RulesRevision, identified by the rules document hash and calculator/formatter
-versions. RecordDefinitionTag stores the tags a definition requires.
-
-RecordResult is a record's current outcome: one row per record that some build
-competes for, updated in place while the record lives. RecordHolder stores each
-holder and RecordTiedBuild each build tied with them. RecordCategoryMembership indexes the builds
-in each live category, so a build change can find the records it
-used to affect. RecordHolderHistory keeps reconstructed holder periods per
-record, and survives the record's retirement. RecordLedgerEntry is the
-append-only log of what was actually published.
+Titles and their standings live in `timeline_models`. RecordDefinition stores a
+title's wording under one RulesRevision, identified by the rules document hash
+and calculator/formatter versions. RecordDefinitionTag stores the tags a
+definition requires. RecordCategoryMembership indexes the builds in each
+category per scope, so a build change can find the categories it used to affect.
 
 ComputationRun logs one published batch. RecordDrift stores differences that a
 backstop recompute found but no queued change explained.
@@ -30,7 +23,6 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Identity,
     Index,
-    Integer,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -55,10 +47,8 @@ from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.models import RELEASE_KEY, MaterializationSource, RecomputeTarget, RecordTagRole
-from squid.core.records.persistence_types import DoorRecordEvidenceJSON
-from squid.core.versions.models import Version
+from squid.core.records.timeline_models import TimelineTitle
 
 
 class RecordVersionAlias(Base, kw_only=True):
@@ -138,7 +128,7 @@ class RecordDefinition(Base, kw_only=True):
     record_id: Mapped[int] = mapped_column(
         "title_id",
         BigInteger,
-        ForeignKey("record_titles.id", name="title_definitions_title_id_fkey", ondelete="RESTRICT"),
+        ForeignKey("record_timeline_titles.id", name="title_definitions_title_id_fkey", ondelete="RESTRICT"),
         nullable=False,
     )
     rules_revision_id: Mapped[int] = mapped_column(
@@ -146,7 +136,7 @@ class RecordDefinition(Base, kw_only=True):
         ForeignKey("rules_revisions.id", name="title_definitions_rules_revision_id_fkey", ondelete="RESTRICT"),
         nullable=False,
     )
-    record: Mapped[Record] = relationship(lazy="raise_on_sql", init=False, repr=False)
+    title: Mapped[TimelineTitle] = relationship(lazy="raise_on_sql", init=False, repr=False)
 
     first_line: Mapped[str] = mapped_column("title", Text, nullable=False)
     second_line: Mapped[str | None] = mapped_column("subtitle", Text, default=None)
@@ -214,78 +204,15 @@ class RecordDefinition(Base, kw_only=True):
 
     @property
     def criterion(self) -> RecordCriterion:
-        return self.record.criterion
+        return RecordCriterion(self.title.base_title)
 
     @property
     def build_kind(self) -> BuildKind:
-        return self.record.build_kind
-
-    @property
-    def version_id(self) -> int | None:
-        return self.record.version_id
+        return BuildKind(self.title.build_kind)
 
     @property
     def category_key(self) -> str:
-        return self.record.category_key
-
-
-class Record(Base, kw_only=True):
-    """A record with a stable public identity across rules revisions."""
-
-    __tablename__ = "record_titles"
-    __table_args__ = (
-        Index("record_titles_category_idx", "build_kind", "base_title", "category_key"),
-        CheckConstraint(
-            "base_title IN ('first', 'fastest', 'smallest', 'fastest_smallest', 'smallest_fastest', 'frontier')",
-            name="record_titles_base_title_check",
-        ),
-        CheckConstraint(
-            "build_kind IN ('door', 'entrance', 'extender', 'utility')",
-            name="record_titles_build_kind_check",
-        ),
-        UniqueConstraint(
-            "base_title",
-            "build_kind",
-            "version_id",
-            "category_key",
-            name="record_titles_identity_key",
-            postgresql_nulls_not_distinct=True,
-        ),
-        {"comment": "A stable public identity for a record title across rules revisions."},
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    criterion: Mapped[RecordCriterion] = mapped_column("base_title", StrEnumText(RecordCriterion), nullable=False)
-    build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind), nullable=False)
-    version_id: Mapped[int | None] = mapped_column(
-        SmallInteger,
-        ForeignKey("versions.id", name="record_titles_version_id_fkey", ondelete="RESTRICT"),
-        default=None,
-    )
-    version: Mapped[Version | None] = relationship(lazy="raise", init=False)
-    category_key: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[Instant] = mapped_column(
-        InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
-    )
-    input_generation: Mapped[int | None] = mapped_column(
-        BigInteger,
-        default=None,
-        comment="The kind's input generation last published or retired here; older batches leave the record alone.",
-    )
-    retired_at: Mapped[Instant | None] = mapped_column(
-        InstantUTC(), default=None, comment="When the record last lost its competitors; null while it has a result."
-    )
-
-    frontier_history: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-
-    @classmethod
-    def door_orientation_in(cls, orientations: Sequence[str]) -> ColumnElement[bool]:
-        """Whether the record is a door with one of `orientations`."""
-        # A door's base key ends with its orientation: door:door|5x5|t[3]|Door:r[...]:p[...].
-        return and_(
-            cls.category_key.startswith("door:"),
-            or_(*(cls.category_key.contains(f"|{orientation}:r[") for orientation in orientations)),
-        )
+        return self.title.category_key
 
 
 class RecordChoiceCache(Base, kw_only=True):
@@ -299,32 +226,6 @@ class RecordChoiceCache(Base, kw_only=True):
     invalidated_by: Mapped[str | None] = mapped_column(Text)
     java: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     bedrock: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
-
-
-class PublishedCategory(Base, kw_only=True):
-    """One live category in a catalogue version scope."""
-
-    __tablename__ = "published_record_categories"
-    __table_args__ = (
-        Index("published_categories_catalogue_idx", "version_id", "build_kind", "catalogue_order", "category_key"),
-        UniqueConstraint(
-            "version_id",
-            "category_key",
-            name="published_record_categories_identity_key",
-            postgresql_nulls_not_distinct=True,
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    version_id: Mapped[int | None] = mapped_column(SmallInteger, ForeignKey("versions.id", ondelete="RESTRICT"))
-    category_key: Mapped[str] = mapped_column(Text)
-    build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind))
-    door_width: Mapped[int | None] = mapped_column(Integer)
-    door_height: Mapped[int | None] = mapped_column(Integer)
-    door_depth: Mapped[int | None] = mapped_column(Integer, comment="1 for a flat opening; null for other kinds.")
-    catalogue_order: Mapped[list[int | None]] = mapped_column(ARRAY(BigInteger))
-    criteria: Mapped[list[str]] = mapped_column(ARRAY(Text))
-    changed_at: Mapped[Instant] = mapped_column(InstantUTC())
 
 
 class RecordDefinitionTag(Base, kw_only=True):
@@ -432,56 +333,6 @@ class ComputationRun(Base, kw_only=True):
     )
 
 
-class RecordResult(Base, kw_only=True):
-    """A live record's current outcome; a record without competitors has none."""
-
-    __tablename__ = "title_results"
-    __table_args__ = (
-        CheckConstraint(
-            "door_evidence IS NULL OR (jsonb_typeof(door_evidence) = 'object' "
-            "AND door_evidence->'schema_version' = '1'::jsonb) IS TRUE",
-            name="title_results_door_evidence_check",
-        ),
-        UniqueConstraint("title_id", name="title_results_title_key"),
-        Index("title_results_definition_idx", "definition_id"),
-        Index("title_results_run_idx", "run_id"),
-    )
-
-    frontier: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    record_id: Mapped[int] = mapped_column(
-        "title_id",
-        BigInteger,
-        ForeignKey("record_titles.id", name="title_results_title_id_fkey", ondelete="CASCADE"),
-        nullable=False,
-    )
-    run_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("record_computation_runs.id", name="title_results_run_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
-        comment="The batch that last changed this result.",
-    )
-    definition_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("title_definitions.id", name="title_results_definition_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    gap_reasons: Mapped[dict[str, object]] = mapped_column(
-        JSONB, nullable=False, server_default=text("'{}'::jsonb"), default_factory=dict
-    )
-    door_evidence: Mapped[DoorRecordEvidence | None] = mapped_column(DoorRecordEvidenceJSON(), default=None)
-    history_complete: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"), default=True)
-    fingerprint: Mapped[str] = mapped_column(
-        Text, nullable=False, comment="A digest of the published contents, to skip republishing unchanged results."
-    )
-    computed_at: Mapped[Instant] = mapped_column(
-        InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
-    )
-    last_checked_at: Mapped[Instant] = mapped_column(
-        InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
-    )
-
-
 class RecordCategoryMembership(Base, kw_only=True):
     """Build IDs at the last publication of a scoped category, including deleted builds awaiting recomputation."""
 
@@ -504,145 +355,6 @@ class RecordCategoryMembership(Base, kw_only=True):
     build_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
 
 
-class RecordHolder(Base, kw_only=True):
-    """A co-holder of a resolved computed record."""
-
-    __tablename__ = "title_holders"
-    __table_args__ = (
-        CheckConstraint("rank > 0", name="title_holders_rank_check"),
-        Index("title_holders_build_idx", "build_id"),
-    )
-
-    result_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("title_results.id", name="title_holders_result_id_fkey", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    build_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("builds.id", name="title_holders_build_id_fkey", ondelete="RESTRICT"),
-        primary_key=True,
-    )
-    rank: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("1"))
-    metric_snapshot: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    subtitle: Mapped[str | None] = mapped_column(Text, default=None)
-    completion_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
-
-
-class RecordTiedBuild(Base, kw_only=True):
-    """A build that matches a record's holders on every metric but was completed later."""
-
-    __tablename__ = "title_tied_builds"
-    __table_args__ = (Index("title_tied_builds_build_idx", "build_id"),)
-
-    result_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("title_results.id", name="title_tied_builds_result_id_fkey", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    build_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("builds.id", name="title_tied_builds_build_id_fkey", ondelete="CASCADE"),
-        primary_key=True,
-    )
-
-
-class RecordHolderHistory(Base, kw_only=True):
-    """A reconstructed interval in a record's beaten-record chronology.
-
-    Each publication replaces a record's periods. Retirement keeps them and
-    closes the open one.
-    """
-
-    __tablename__ = "title_holder_history"
-    __table_args__ = (
-        Index("title_holder_history_build_idx", "build_id"),
-        CheckConstraint(
-            "held_until IS NULL OR held_until >= held_from",
-            name="title_holder_history_interval_check",
-        ),
-        UniqueConstraint("title_id", "build_id", "held_from", name="title_holder_history_identity_key"),
-        Index("title_holder_history_definition_idx", "definition_id"),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    record_id: Mapped[int] = mapped_column(
-        "title_id",
-        BigInteger,
-        ForeignKey("record_titles.id", name="title_holder_history_title_id_fkey", ondelete="CASCADE"),
-        nullable=False,
-    )
-    definition_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("title_definitions.id", name="title_holder_history_definition_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    build_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("builds.id", name="title_holder_history_build_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    predecessor_id: Mapped[int | None] = mapped_column(
-        BigInteger,
-        ForeignKey(
-            "title_holder_history.id",
-            name="title_holder_history_predecessor_id_fkey",
-            ondelete="SET NULL",
-        ),
-        default=None,
-    )
-    held_from: Mapped[Instant] = mapped_column(InstantUTC(), nullable=False)
-    held_until: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
-    metric_snapshot: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
-
-
-class RecordLedgerEntry(Base, kw_only=True):
-    """What Squid published for a record from `published_at` until the record's next entry.
-
-    Unlike RecordHolderHistory, entries are never rewritten: they keep the
-    holders and measurements as published, even after later edits or rules
-    changes would compute something else. A publication appends an entry when a
-    record appears, retires, or revives, or when its holders or their
-    measurements change. Records published before the ledger existed start with
-    their result at that time; retired ones start at their next revival.
-    """
-
-    __tablename__ = "title_ledger"
-    __table_args__ = (
-        Index("title_ledger_title_published_idx", "title_id", "published_at"),
-        Index("title_ledger_run_idx", "run_id"),
-        Index("title_ledger_definition_idx", "definition_id"),
-        CheckConstraint("NOT retired OR holders = '[]'::jsonb", name="title_ledger_retired_holders_check"),
-    )
-
-    frontier: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    record_id: Mapped[int] = mapped_column(
-        "title_id",
-        BigInteger,
-        ForeignKey("record_titles.id", name="title_ledger_title_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    run_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("record_computation_runs.id", name="title_ledger_run_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    definition_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("title_definitions.id", name="title_ledger_definition_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
-        comment="The rules revision the entry was published under; a retirement keeps the last one.",
-    )
-    published_at: Mapped[Instant] = mapped_column(InstantUTC(), nullable=False)
-    retired: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    # No foreign key to builds: the ledger outlives deleted builds.
-    holders: Mapped[list[dict[str, object]]] = mapped_column(
-        JSONB, nullable=False, comment="Holders as objects with build_id and metric_snapshot."
-    )
-
-
 class RecordDrift(Base, kw_only=True):
     """A title's scope a backstop recompute changed although no queued change explained it."""
 
@@ -658,7 +370,7 @@ class RecordDrift(Base, kw_only=True):
     record_id: Mapped[int] = mapped_column(
         "title_id",
         BigInteger,
-        ForeignKey("record_titles.id", name="record_drift_title_id_fkey", ondelete="CASCADE"),
+        ForeignKey("record_timeline_titles.id", name="record_drift_title_id_fkey", ondelete="CASCADE"),
         nullable=False,
     )
     version_id: Mapped[int | None] = mapped_column(
@@ -714,7 +426,7 @@ class RecordRecomputeQueueItem(QueueColumns, Base, kw_only=True):
     record_id: Mapped[int | None] = mapped_column(
         "title_id",
         BigInteger,
-        ForeignKey("record_titles.id", name="record_recompute_queue_title_id_fkey", ondelete="CASCADE"),
+        ForeignKey("record_timeline_titles.id", name="record_recompute_queue_title_id_fkey", ondelete="CASCADE"),
         default=None,
     )
     reasons: Mapped[list[str]] = mapped_column(

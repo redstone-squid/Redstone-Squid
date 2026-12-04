@@ -590,53 +590,6 @@ class DoorOpeningSize:
 
 
 @dataclass(frozen=True, slots=True)
-class PublishedRecordResult:
-    """A record's current result, or a retired record's last name.
-
-    `record_id` stays stable for the record's lifetime. `result_id` identifies the
-    current result and stays the same while it is updated; it is `None` once the
-    record retires, which happens when no build competes for it. `definition_id`
-    identifies the record's wording under one rules revision.
-
-    `metrics` are the first holder's measurements; co-holders match it on the
-    criterion. `holder_since` is when the current holders' period began, which
-    comes from completion dates, while `computed_at` is when the result last
-    changed.
-    """
-
-    result_id: int | None
-    definition_id: int
-    record_id: int
-    catalogue_name: CatalogueName
-    criterion: RecordCriterion
-    build_kind: BuildKind
-    category_key: str
-    holder_build_ids: tuple[int, ...]
-    computed_at: datetime
-    tied_build_ids: tuple[int, ...] = field(default=(), kw_only=True)
-    gaps: tuple[CandidateGap, ...] = field(default=(), kw_only=True)
-    last_checked_at: datetime | None = field(default=None, kw_only=True)
-    refresh_pending: bool = field(default=False, kw_only=True)
-    version_id: int | None = field(default=None, kw_only=True)
-    release: str | None = field(default=None, kw_only=True)
-    door_evidence: DoorRecordEvidence | None = field(default=None, kw_only=True)
-    frontier: FrontierResolution | None = field(default=None, kw_only=True)
-    frontier_history: tuple[FrontierPeriod, ...] = field(default=(), kw_only=True)
-    frontier_configurations: FrontierResolution | None = field(default=None, kw_only=True)
-    retired_at: datetime | None = field(default=None, kw_only=True)
-    metrics: Mapping[str, RecordMetric] = field(default_factory=dict, kw_only=True)
-    holder_since: datetime | None = field(default=None, kw_only=True)
-    status: RecordStatus | None = field(init=False)
-    """Null once the record retires."""
-    edition: Edition = field(init=False)
-
-    def __post_init__(self) -> None:
-        status = None if self.result_id is None else RecordStatus.UNRESOLVED if self.gaps else RecordStatus.RESOLVED
-        object.__setattr__(self, "status", status)
-        object.__setattr__(self, "edition", CategoryIdentity.edition_from_key(self.category_key))
-
-
-@dataclass(frozen=True, slots=True)
 class GroupedStanding:
     """A standing listed under its category, named without its criterion.
 
@@ -866,7 +819,7 @@ class RecordHolderChangeKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RecordHolderChange:
-    """A published change of a live record's holders, as the ledger recorded it.
+    """A published change of a live title's holders, as the publication archive recorded it.
 
     `metrics` and `previous_metrics` are the first holder's measurements as published on
     each side; a new record has no previous side. `holders` and `previous_holders`
@@ -907,24 +860,6 @@ class RecordHolderChange:
             holders=summaries(self.holder_build_ids),
             previous_holders=summaries(self.previous_holder_build_ids),
         )
-
-
-@dataclass(frozen=True, slots=True)
-class RecordLedgerState:
-    """What Squid published for a record from `published_at` until its next state.
-
-    Unlike `RecordHolderPeriod`, the first holder's `metrics` are as published, not
-    recomputed from current facts. `inline_name` is the current wording of the rules
-    revision the state was published under. A retired state has no holders.
-    """
-
-    published_at: datetime
-    retired: bool
-    build_ids: tuple[int, ...]
-    inline_name: str
-    metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
-    frontier: FrontierResolution | None = None
-    frontier_candidates: tuple[FrontierEntrant, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1051,8 +986,8 @@ def _render_scalar(value: Decimal | str | bool) -> str:
 class RebuildSummary:
     """What one or more batches published.
 
-    `records` counts the recomputed records that have holders, `changed` those
-    whose published result changed, and `retired` those left without competitors.
+    `records` counts the titles recomputed with competitors, `changed` those whose
+    holders changed in some scope, and `retired` those left without competitors.
     `drift` counts backstop differences that no pending change explained.
     """
 

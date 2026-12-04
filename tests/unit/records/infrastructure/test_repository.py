@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from sqlalchemy import CheckConstraint
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,16 +19,9 @@ from squid.core.records.infrastructure.repository import (
     RANKING_VERSION,
     TITLE_FORMAT_VERSION,
     PostgresRecordRepository,
-    _gap_from_row,
 )
-from squid.core.records.models import (
-    MaterializationSource,
-    Record,
-    RecordDefinition,
-    RecordResult,
-)
+from squid.core.records.models import RecordDefinition
 from squid.core.tags.domain import TagSemanticKind
-from tests.support.schema import model_table
 
 
 def test_fastest_holder_snapshot_includes_volume_and_timing() -> None:
@@ -59,51 +51,8 @@ def test_requested_category_parser_ignores_malformed_legacy_key() -> None:
     assert CategoryIdentity.from_key("not-a-record-category") is None
 
 
-def test_gap_rows_carry_the_definition_title() -> None:
-    definition = RecordDefinition(
-        record_id=1,
-        rules_revision_id=1,
-        first_line="Fastest 2x2 Door",
-        second_line="All-time",
-        inline_name="Fastest 2x2 Door (All-time)",
-        materialization_source=MaterializationSource.EAGER,
-    )
-    definition.record = Record(
-        criterion=RecordCriterion.FASTEST,
-        build_kind=BuildKind.DOOR,
-        category_key="door:door|2x2|t[20]|Door:r[]:p[]",
-    )
-    definition.id = 5
-    result = RecordResult(
-        record_id=definition.record_id,
-        run_id=1,
-        definition_id=5,
-        fingerprint="",
-        gap_reasons={"missing": [{"build_id": 4, "field": "closing"}]},
-    )
-
-    gap = _gap_from_row(definition, result)
-
-    assert gap.record_id == 1
-    assert gap.catalogue_name.formal.first_line == "Fastest 2x2 Door"
-    assert gap.catalogue_name.formal.second_line == "All-time"
-    assert gap.build_ids == (4,)
-    assert gap.fields == ("closing",)
-
-
 def test_title_definitions_persist_canonical_title_metadata() -> None:
     assert {"title", "subtitle", "title_diagnostics"} <= set(RecordDefinition.__table__.columns.keys())
-
-
-def test_title_definitions_allow_every_base_title() -> None:
-    table = model_table(Record)
-    constraint = next(
-        constraint
-        for constraint in table.constraints
-        if isinstance(constraint, CheckConstraint) and constraint.name == "record_titles_base_title_check"
-    )
-
-    assert all(criterion.value in str(constraint.sqltext) for criterion in RecordCriterion)
 
 
 def test_rules_versions_are_pinned() -> None:

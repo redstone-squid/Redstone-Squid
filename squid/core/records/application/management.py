@@ -9,7 +9,6 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.computation import RecordComputationService
 from squid.core.records.application.models import (
-    PublishedRecordResult,
     RebuildSummary,
     RecomputeItem,
     RecomputeTarget,
@@ -110,12 +109,6 @@ class RecordService:
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             return await uow.records.list_title_gaps(kind=kind)
-
-    @application_operation
-    async def get(self, result_id: int, *, context: ActingContext) -> PublishedRecordResult | None:
-        """Return one current record result."""
-        async with self._uow_factory() as uow:
-            return await uow.records.get_published_record(result_id)
 
     @application_operation
     async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool:

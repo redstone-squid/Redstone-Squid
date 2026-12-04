@@ -30,7 +30,6 @@ from squid.core.records.infrastructure.release_timelines import (
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,
-    Record,
     RecordDefinition,
     RecordVersionAlias,
     RulesRevision,
@@ -260,8 +259,12 @@ async def test_build_titles_list_each_title_once_with_its_scopes(
             outcome=StandingOutcome((StandingHolder(7, {}),)),
             current=True,
         )
-        record = Record(
-            build_kind=BuildKind.DOOR, criterion=current.criterion, version_id=None, category_key=current.category_key
+        record = TimelineTitle(
+            build_kind=BuildKind.DOOR,
+            edition="Java",
+            base_title=current.criterion,
+            category_key=current.category_key,
+            fingerprint=b"",
         )
         session.add(record)
         await session.flush()
@@ -331,9 +334,14 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
 ) -> None:
     async with migrated_session_factory.begin() as session:
         versions = [Version(edition="Java", major_version=43, minor_version=0, patch_number=i) for i in range(4)]
-        session.add_all(versions)
+        rules = RulesRevision(rules_source_digest="changes", ranking_version="1", title_format_version="1")
+        session.add_all((*versions, rules))
         await session.flush()
         v1, v2, v3, v4 = (version.id for version in versions)
+        # A run archives each publication, which tells a revival from a first appearance.
+        run = ComputationRun(rules_revision_id=rules.id, build_kind=BuildKind.DOOR, input_generation=0)
+        session.add(run)
+        await session.flush()
         held = ReleasePeriod(
             edition="Java",
             category_key="door:door|3x3|t[]|Door:r[]:p[]",
@@ -344,7 +352,7 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
             outcome=StandingOutcome((StandingHolder(7, {}),)),
             current=True,
         )
-        publish = partial(replace_release_timelines, session, BuildKind.DOOR)
+        publish = partial(replace_release_timelines, session, BuildKind.DOOR, run=run)
         (appeared, at_releases) = await publish([held, replace(held, releases=((v1, v2 + 1),))])
         title_id = appeared.record_id
         assert (appeared.kind, appeared.releases, appeared.holder_ids) == (RecordChangeKind.APPEARED, None, (7,))
@@ -381,11 +389,12 @@ async def test_record_follows_hear_only_their_scope(migrated_session_factory: as
         session.add_all((older, newer, rules, *accounts))
         await session.flush()
         await session.merge(RecordVersionAlias(edition="Java", name="up_to_date", version_id=newer.id))
-        record = Record(
+        record = TimelineTitle(
             build_kind=BuildKind.DOOR,
-            criterion=RecordCriterion.SMALLEST,
-            version_id=None,
+            edition="Java",
+            base_title=RecordCriterion.SMALLEST,
             category_key="door:door|4x4|t[]|Door:r[]:p[]",
+            fingerprint=b"",
         )
         session.add(record)
         await session.flush()

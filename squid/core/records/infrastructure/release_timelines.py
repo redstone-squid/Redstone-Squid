@@ -14,7 +14,10 @@ from sqlalchemy import (
     DateTime,
     Integer,
     Select,
+    String,
+    all_,
     and_,
+    any_,
     cast,
     delete,
     exists,
@@ -22,13 +25,12 @@ from sqlalchemy import (
     func,
     insert,
     literal,
-    literal_column,
     null,
     or_,
     select,
-    tuple_,
+    update,
 )
-from sqlalchemy.dialects.postgresql import MultiRange, Range, distinct_on
+from sqlalchemy.dialects.postgresql import ARRAY, MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from whenever import Instant
@@ -51,7 +53,6 @@ from squid.core.records.domain.events import FrontierGain, RecordChange, RecordC
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.models import (
     ComputationRun,
-    Record,
     RecordDefinition,
     RecordRecomputeQueueItem,
     RecordVersionAlias,
@@ -87,9 +88,19 @@ async def replace_release_timelines(
 
     A title among them without periods retires. Categories in `skip`, which a newer
     batch has published, are left as they are. Changed standings are archived for
-    the accepted `run`. Return how each changed title's current standing changed, by
-    scope; frontier gains are left out until the kind's frontier is baselined.
+    the accepted `run`, and the titles take its input generation. Return how each
+    changed title's current standing changed, by scope; frontier gains are left out
+    until the kind's frontier is baselined.
     """
+    if run is not None:
+        # Bind the keys as arrays: a full batch can name more categories than PostgreSQL has parameters.
+        replaced = update(TimelineTitle).where(
+            TimelineTitle.build_kind == kind,
+            TimelineTitle.category_key != all_(literal(sorted(skip), type_=ARRAY(String))),
+        )
+        if keys is not None:
+            replaced = replaced.where(TimelineTitle.category_key == any_(literal(sorted(keys), type_=ARRAY(String))))
+        await session.execute(replaced.values(input_generation=run.input_generation))
     titles = await session.scalars(select(TimelineTitle).where(TimelineTitle.build_kind == kind))
     existing = {
         (title.edition, title.category_key, title.base_title): title
@@ -110,10 +121,9 @@ async def replace_release_timelines(
         outcomes.setdefault(digest, period.outcome)
         grouped[period.edition, period.category_key, period.criterion.value].append((period, digest))
 
-    title_ids = await _record_ids(session, kind, [key for key in grouped if key not in existing])
     changed: list[tuple[TimelineTitle, list[tuple[ReleasePeriod, bytes]]]] = []
     replaced_ids: list[int] = []
-    revived: set[int] = set()
+    unheld: list[int] = []
     for key, entries in grouped.items():
         record_rebuild_checkpoint("preparing release timelines")
         # Include the boundaries and the outcome. Sort the hashes so calculator
@@ -138,19 +148,19 @@ async def replace_release_timelines(
         if title is None:
             edition, category, criterion = key
             title = TimelineTitle(
-                id=title_ids[key],
                 build_kind=kind,
                 edition=edition,
                 category_key=category,
                 base_title=criterion,
                 fingerprint=fingerprint,
+                input_generation=run.input_generation if run is not None else None,
             )
             session.add(title)
         elif title.fingerprint == fingerprint:
             continue
         else:
             if not title.fingerprint:
-                revived.add(title.id)
+                unheld.append(title.id)
             title.fingerprint = fingerprint
             replaced_ids.append(title.id)
         changed.append((title, entries))
@@ -162,6 +172,12 @@ async def replace_release_timelines(
         # Preserve the title ID if this category gains eligible builds again.
         title.fingerprint = b""
     await session.flush()
+    # A title without periods revives if it was ever published; otherwise it appears.
+    revived = (
+        set(await session.scalars(select(TimelinePublication.title_id).where(TimelinePublication.title_id.in_(unheld))))
+        if unheld
+        else set()
+    )
     # Outcomes are shared across kinds. Serialize interning and garbage collection
     # so another publisher cannot adopt an outcome while we remove its last use.
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("record-timeline-outcomes", 0))))
@@ -254,35 +270,6 @@ async def replace_release_timelines(
             )
         )
     return changes
-
-
-async def _record_ids(
-    session: AsyncSession, kind: BuildKind, keys: Sequence[tuple[str, str, str]]
-) -> dict[tuple[str, str, str], int]:
-    """Choose IDs for new titles that keep their record's public ID.
-
-    A title takes its all-time record's ID, or the lowest ID among its other records.
-    A title without records draws from the records' sequence, so IDs never collide.
-    """
-    ids: dict[tuple[str, str, str], int] = {}
-    by_category = {(key[1], RecordCriterion(key[2])): key for key in keys}
-    for chunk in batched(by_category, 1000, strict=False):
-        rows = await session.execute(
-            select(Record.category_key, Record.criterion, Record.id)
-            .ext(distinct_on(Record.category_key, Record.criterion))
-            .where(Record.build_kind == kind, tuple_(Record.category_key, Record.criterion).in_(chunk))
-            .order_by(Record.category_key, Record.criterion, Record.version_id.is_not(None), Record.id)
-        )
-        ids.update((by_category[category, criterion], id_) for category, criterion, id_ in rows)
-    missing = [key for key in keys if key not in ids]
-    if missing:
-        fresh = await session.scalars(
-            select(func.nextval(literal_column("'record_titles_id_seq'"))).select_from(
-                func.generate_series(1, len(missing))
-            )
-        )
-        ids.update(zip(missing, fresh, strict=True))
-    return ids
 
 
 async def _archive_standings(
@@ -734,25 +721,12 @@ async def _names(session: AsyncSession, title_ids: Collection[int]) -> dict[int,
 async def title_definitions(
     session: AsyncSession, title_ids: Collection[int]
 ) -> dict[int, tuple[TimelineTitle, RecordDefinition]]:
-    """Return each title with the latest wording of its records, preferring all-time."""
+    """Return each title with its latest wording."""
     if not title_ids:
         return {}
-    definition_ids = (
-        select(RecordDefinition.id)
-        .join(Record, Record.id == RecordDefinition.record_id)
-        .where(
-            Record.build_kind == TimelineTitle.build_kind,
-            Record.category_key == TimelineTitle.category_key,
-            Record.criterion == TimelineTitle.base_title,
-        )
-        .order_by(Record.version_id.is_not(None), RecordDefinition.id.desc())
-        .limit(1)
-        .correlate(TimelineTitle)
-        .scalar_subquery()
-    )
     rows = await session.execute(
         select(TimelineTitle, RecordDefinition)
-        .join(RecordDefinition, RecordDefinition.id == definition_ids)
+        .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
         .where(TimelineTitle.id.in_(title_ids))
     )
     return {title.id: (title, definition) for title, definition in rows}

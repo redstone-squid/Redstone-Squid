@@ -4,7 +4,8 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
-from itertools import batched, pairwise
+from itertools import batched
+from operator import itemgetter
 from re import fullmatch
 from typing import Any, cast, get_args
 
@@ -13,17 +14,14 @@ from sqlalchemy import (
     BigInteger,
     ColumnElement,
     Integer,
-    Row,
     Select,
     String,
     and_,
     any_,
     case,
-    delete,
     exists,
     false,
     func,
-    inspect,
     literal,
     not_,
     or_,
@@ -38,7 +36,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, defer, selectinload
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import SQLColumnExpression
 from sqlalchemy.sql.selectable import CTE, CompoundSelect, ScalarSelect
 from whenever import Instant
@@ -57,20 +55,15 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
-from squid.core.records.application.history import DoorHolderPeriod
-from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.models import (
     ALL_RECORDS,
-    CategoryCandidates,
     ChoiceCount,
     ComputationBatch,
-    ComputedRecordResult,
     CreatorCount,
     DoorOpeningSize,
     GroupedStanding,
     PriorPublication,
-    PublishedRecordResult,
     RebuildSummary,
     RecomputeItem,
     RecordCategoryChoices,
@@ -80,8 +73,6 @@ from squid.core.records.application.models import (
     RecordEditionReleases,
     RecordGap,
     RecordHolderChange,
-    RecordHolderPeriod,
-    RecordLedgerState,
     RecordListFilters,
     RecordListSort,
     RecordNameDiagnostic,
@@ -96,7 +87,6 @@ from squid.core.records.application.models import (
 from squid.core.records.application.ports import RecomputeLease, StoredRecord
 from squid.core.records.domain import (
     BuildKind,
-    Candidate,
     CandidateGap,
     FormattedTitle,
     RecordCriterion,
@@ -104,8 +94,7 @@ from squid.core.records.domain import (
     RecordVersionShortcut,
 )
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.door_evidence import LiveDoorConfiguration
-from squid.core.records.domain.events import RecordRunPublished
+from squid.core.records.domain.events import RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, RecordRelease
 from squid.core.records.infrastructure.catalogue_order import (
@@ -117,13 +106,6 @@ from squid.core.records.infrastructure.catalogue_order import (
     door_opening_axes,
 )
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
-from squid.core.records.infrastructure.fingerprint import record_fingerprint
-from squid.core.records.infrastructure.frontier import (
-    FRONTIER,
-    FRONTIER_HISTORY,
-    FrontierPublication,
-    build_frontier_history,
-)
 from squid.core.records.infrastructure.release_timelines import (
     describe_standings,
     release_ids,
@@ -137,20 +119,13 @@ from squid.core.records.infrastructure.release_timelines import (
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,
-    PublishedCategory,
-    Record,
     RecordCategoryMembership,
     RecordChoiceCache,
     RecordDefinition,
     RecordDefinitionTag,
-    RecordHolder,
-    RecordHolderHistory,
     RecordInputGeneration,
-    RecordLedgerEntry,
     RecordRecomputeQueueItem,
-    RecordResult,
     RecordTagRole,
-    RecordTiedBuild,
     RecordVersionAlias,
     RulesRevision,
 )
@@ -283,10 +258,12 @@ class PostgresRecordRepository:
         return rules_revision.id
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
-        """Include alias targets and releases that have already received public record IDs."""
+        """Return the releases whose category members are kept: alias targets, current or former."""
         targets = union(
             select(RecordVersionAlias.version_id).where(RecordVersionAlias.version_id.is_not(None)),
-            select(Record.version_id).where(Record.build_kind == kind, Record.version_id.is_not(None)),
+            select(RecordCategoryMembership.version_id).where(
+                RecordCategoryMembership.build_kind == kind, RecordCategoryMembership.version_id.is_not(None)
+            ),
         ).subquery()
         releases = await self._session().scalars(
             select(Version).join(targets, targets.c.version_id == Version.id).order_by(Version.id)
@@ -469,11 +446,12 @@ class PostgresRecordRepository:
     async def publish(self, batch: ComputationBatch) -> RebuildSummary:
         """Publish a batch's affected categories in the caller's transaction.
 
-        Each record in `batch.affected_categories` ends up with the computed result, or
-        retires when the batch computed none for it. A record already published
-        from a newer input generation is left alone, so a slow batch cannot
-        undo a faster, newer one. Unchanged results only record the check.
-        Changes of holders and liveness become one `RecordRunPublished` event.
+        The titles of `batch.affected_categories` take the batch's release periods;
+        a title without periods retires. A category a newer input generation already
+        published is left alone, so a slow batch cannot undo a faster, newer one.
+        Each scope's category members are kept for later affected sets. A backstop
+        batch records drift for scopes outside `batch.expected_changes`. Changed
+        standings become one `RecordRunPublished` event.
         """
         session = self._session()
         await session.execute(
@@ -503,217 +481,99 @@ class PostgresRecordRepository:
         session.add(run)
         await session.flush()
 
-        definitions = await self._ensure_definitions(session, batch)
-        computed = {
-            definition.record_id: (record, definition)
-            for record, definition in zip(batch.records, definitions, strict=True)
-        }
-        existing = await self._results_in(session, batch.kind, batch.affected_categories)
-        record_ids = computed.keys() | existing.keys()
-        records = (
-            {record.id: record for record in await session.scalars(select(Record).where(_id_in(Record.id, record_ids)))}
-            if record_ids
-            else {}
+        keys = None if batch.full else {key for _, key in batch.affected_categories}
+        newer_titles = select(TimelineTitle.category_key).where(
+            TimelineTitle.build_kind == batch.kind, TimelineTitle.input_generation > batch.input_generation
         )
-        holders = await _holder_snapshots_of(session, tuple(result.id for result in existing.values()))
-        populations = await _category_memberships(session, batch.kind, batch.affected_categories)
-        previous_sets = {key: frozenset(row.build_ids) for key, row in populations.items()}
-        now = Instant.now()
+        if keys is not None:
+            newer_titles = newer_titles.where(
+                TimelineTitle.category_key == any_(literal(sorted(keys), type_=ARRAY(String)))
+            )
+        newer = set(await session.scalars(newer_titles.distinct()))
+        categories = frozenset(category for category in batch.affected_categories if category[1] not in newer)
+        records = tuple(record for record in batch.records if record.category.identity.key not in newer)
+        definitions = await self._write_definitions(
+            session,
+            rules_revision_id=batch.rules_revision_id,
+            kind=batch.kind,
+            writes=[
+                _DefinitionWrite(
+                    record.criterion,
+                    record.category.identity.key,
+                    record.title,
+                    MaterializationSource(record.category.source),
+                    tuple((RecordTagRole.RESTRICTION, tag_id) for tag_id in record.category.identity.restriction_ids),
+                )
+                for record in records
+            ],
+        )
+        memberships = await _category_memberships(session, batch.kind, categories)
+        members: dict[ScopedCategory, frozenset[int]] = dict.fromkeys(categories, frozenset())
+        for record in records:
+            members[record.version_id, record.category.identity.key] = frozenset(
+                candidate.build_id for candidate in record.category.candidates
+            )
         drift: list[RecordDriftRow] = []
-        ledger: list[RecordLedgerEntry] = []
-        updated_categories: dict[str, CategoryCandidates | None] = {}
-        changed = retired = 0
-        next_sets: dict[ScopedCategory, frozenset[int]] = {}
-        newer_categories: set[ScopedCategory] = set()
-        for record_id in sorted(record_ids):
-            record_rebuild_checkpoint("publishing records")
-            record = records[record_id]
-            category = (record.version_id, record.category_key)
-            if record.input_generation is not None and record.input_generation > batch.input_generation:
-                newer_categories.add(category)
-                continue
-            record.input_generation = batch.input_generation
-            result = existing.get(record_id)
-            previous_snapshots = holders.get(result.id, {}) if result is not None else {}
-            previous = tuple(previous_snapshots)
-            previous_members = previous_sets.get(category, frozenset()) if result is not None else frozenset()
-            expected = batch.expected_changes is None or category in batch.expected_changes
-            old_frontier = FRONTIER.validate_python(result.frontier) if result is not None and result.frontier else None
-            previous_points = old_frontier.standings if old_frontier else None
-            if record_id not in computed:
-                assert result is not None
-                if not expected:
-                    drift.append(
-                        RecordDriftRow(
-                            run_id=run.id,
-                            record_id=record_id,
-                            version_id=record.version_id,
-                            published=_drift_facts(previous, _stored_gaps(result), previous_members, previous_points),
-                            computed={},
-                        )
-                    )
-                await session.delete(result)
-                next_sets.setdefault(category, frozenset())
-                await session.execute(
-                    update(RecordHolderHistory)
-                    .where(RecordHolderHistory.record_id == record_id, RecordHolderHistory.held_until.is_(None))
-                    .values(held_until=now)
-                )
-                record.retired_at = now
-                updated_categories.setdefault(record.category_key, None)
-                retired += 1
-                if record.frontier_history is not None:
-                    periods = FRONTIER_HISTORY.validate_python(record.frontier_history)
-                    record.frontier_history = FRONTIER_HISTORY.dump_python(
-                        tuple(replace(p, held_until=now.to_stdlib()) if p.held_until is None else p for p in periods),
-                        mode="json",
-                    )
-                ledger.append(
-                    RecordLedgerEntry(
-                        record_id=record_id,
-                        run_id=run.id,
-                        definition_id=result.definition_id,
-                        published_at=now,
-                        retired=True,
-                        holders=[],
-                    )
-                )
-                continue
-
-            computed_record, definition = computed[record_id]
-            new_members = frozenset(candidate.build_id for candidate in computed_record.category.candidates)
-            next_sets[category] = new_members
-            fingerprint = record_fingerprint(computed_record)
-            if result is not None and result.fingerprint == fingerprint:
-                result.definition_id = definition.id
-                result.last_checked_at = now
-                if not expected and new_members != previous_members:
-                    gaps = computed_record.resolution.gaps
-                    drift.append(
-                        RecordDriftRow(
-                            run_id=run.id,
-                            record_id=record_id,
-                            version_id=record.version_id,
-                            published=_drift_facts(previous, gaps, previous_members, previous_points),
-                            computed=_drift_facts(
-                                computed_record.resolution.holder_ids, gaps, new_members, computed_record.frontier
-                            ),
-                        )
-                    )
-                continue
-
-            if not expected:
-                drift.append(
-                    RecordDriftRow(
-                        run_id=run.id,
-                        record_id=record_id,
-                        version_id=record.version_id,
-                        published={}
-                        if result is None
-                        else _drift_facts(previous, _stored_gaps(result), previous_members, previous_points),
-                        computed=_drift_facts(
-                            computed_record.resolution.holder_ids,
-                            computed_record.resolution.gaps,
-                            new_members,
-                            computed_record.frontier,
-                        ),
-                    )
-                )
-            # A new result always enters the ledger, since it ends a retirement or a gap in coverage.
-            enters_ledger = result is None
-            frontier = FrontierPublication.from_record(computed_record)
-            if result is None:
-                result = RecordResult(
-                    record_id=record_id, run_id=run.id, definition_id=definition.id, fingerprint=fingerprint
-                )
-                session.add(result)
-            else:
-                await session.execute(delete(RecordHolder).where(RecordHolder.result_id == result.id))
-                await session.execute(delete(RecordTiedBuild).where(RecordTiedBuild.result_id == result.id))
-            ledger_frontier = None
-            if frontier is not None:
-                result.frontier = FRONTIER.dump_python(frontier, mode="json")
-                record.frontier_history = FRONTIER_HISTORY.dump_python(computed_record.frontier_history, mode="json")
-                ledger_frontier = frontier.ledger()
-                enters_ledger |= old_frontier is None or old_frontier.ledger() != ledger_frontier
-            result.run_id = run.id
-            result.definition_id = definition.id
-            result.fingerprint = fingerprint
-            result.gap_reasons = {
-                "missing": [{"build_id": gap.build_id, "field": gap.field} for gap in computed_record.resolution.gaps]
+        if batch.expected_changes is not None:
+            unexpected = categories - batch.expected_changes
+            published = await _published_standings(session, batch.kind, unexpected)
+            computed = {
+                (record.version_id, record.category.identity.key, record.criterion): record
+                for record in records
+                if (record.version_id, record.category.identity.key) in unexpected
             }
-            result.history_complete = computed_record.history_complete
-            result.door_evidence = computed_record.door_evidence
-            result.computed_at = now
-            result.last_checked_at = now
-            record.retired_at = None
-            updated_categories[record.category_key] = computed_record.category
-            changed += 1
-            await session.flush()
-            published = self._write_holders(session, result, computed_record)
-            if frontier is None:
-                enters_ledger |= previous_snapshots != {h["build_id"]: h["metric_snapshot"] for h in published}
-            if enters_ledger:
-                ledger.append(
-                    RecordLedgerEntry(
-                        record_id=record_id,
-                        run_id=run.id,
-                        definition_id=definition.id,
-                        published_at=now,
-                        retired=False,
-                        holders=published,
-                        frontier=FRONTIER.dump_python(ledger_frontier, mode="json") if ledger_frontier else None,
+            for scope in published.keys() | computed.keys():
+                version_id, key, criterion = scope
+                standing = published.get(scope)
+                record = computed.get(scope)
+                title_id = standing[0] if standing is not None else definitions[criterion, key].record_id
+                old: dict[str, object] = {}
+                new: dict[str, object] = {}
+                if standing is not None:
+                    outcome = standing[1]
+                    previous = memberships.get((version_id, key))
+                    old = _drift_facts(
+                        outcome.holder_build_ids,
+                        outcome.gaps,
+                        frozenset(previous.build_ids) if previous is not None else frozenset(),
+                        outcome.frontier,
                     )
-                )
-            await session.execute(delete(RecordHolderHistory).where(RecordHolderHistory.record_id == record_id))
-            await self._write_history(session, record_id, definition.id, computed_record)
-
-        for category, build_ids in next_sets.items():
-            if category in newer_categories or build_ids == previous_sets.get(category, frozenset()):
-                continue
-            row = populations.get(category)
+                if record is not None:
+                    new = _drift_facts(
+                        record.resolution.holder_ids, record.resolution.gaps, members[version_id, key], record.frontier
+                    )
+                if old != new:
+                    drift.append(
+                        RecordDriftRow(
+                            run_id=run.id, record_id=title_id, version_id=version_id, published=old, computed=new
+                        )
+                    )
+        record_rebuild_checkpoint("saving category members")
+        for (version_id, key), build_ids in members.items():
+            row = memberships.get((version_id, key))
             if row is None:
-                version_id, key = category
-                session.add(
-                    RecordCategoryMembership(
-                        build_kind=batch.kind, version_id=version_id, category_key=key, build_ids=sorted(build_ids)
+                if build_ids:
+                    session.add(
+                        RecordCategoryMembership(
+                            build_kind=batch.kind, version_id=version_id, category_key=key, build_ids=sorted(build_ids)
+                        )
                     )
-                )
-            elif build_ids:
-                row.build_ids = sorted(build_ids)
-            else:
+            elif not build_ids:
                 await session.delete(row)
-        record_rebuild_checkpoint("saving publication history")
-        if drift:
-            # Drift names the title: its all-time record, or else its lowest, which ordering puts last.
-            title_ids = {
-                (key, criterion): title_id
-                for key, criterion, title_id in await session.execute(
-                    select(Record.category_key, Record.criterion, Record.id)
-                    .where(
-                        Record.build_kind == batch.kind,
-                        Record.category_key.in_({records[row.record_id].category_key for row in drift}),
-                    )
-                    .order_by(Record.version_id.is_(None), Record.id.desc())
-                )
-            }
-            for row in drift:
-                record = records[row.record_id]
-                row.record_id = title_ids[record.category_key, record.criterion]
+            elif frozenset(row.build_ids) != build_ids:
+                row.build_ids = sorted(build_ids)
         session.add_all(drift)
-        session.add_all(ledger)
         await session.flush()
-        await self._publish_categories(session, batch.kind, updated_categories)
         if batch.door_regions is not None and batch.input_generation == await self.input_generation(BuildKind.DOOR):
-            await self.regions.publish(run, batch.door_regions, now)
+            await self.regions.publish(run, batch.door_regions, now=Instant.now())
         # A title spans every scope of its category, so a newer publication in any
         # scope leaves the whole category to that batch.
         changes = await replace_release_timelines(
             session,
             batch.kind,
             batch.release_periods,
-            None if batch.full else {key for _, key in batch.affected_categories},
-            skip={key for _, key in newer_categories},
+            keys,
+            skip=newer,
             run=run,
             frontier_baselined=bool(frontier_baselined),
         )
@@ -729,172 +589,14 @@ class PostgresRecordRepository:
             )
         return RebuildSummary(
             run_ids=(run.id,),
-            records=len(batch.records),
-            changed=changed,
-            retired=retired,
-            with_gaps=sum(bool(record.resolution.gaps) for record in batch.records),
+            records=len({(record.criterion, record.category.identity.key) for record in batch.records}),
+            changed=len({change.record_id for change in changes if change.kind is not RecordChangeKind.RETIRED}),
+            retired=sum(change.kind is RecordChangeKind.RETIRED and change.releases is None for change in changes),
+            with_gaps=len(
+                {(record.criterion, record.category.identity.key) for record in batch.records if record.resolution.gaps}
+            ),
             drift=len(drift),
         )
-
-    @staticmethod
-    async def _publish_categories(
-        session: AsyncSession,
-        kind: BuildKind,
-        updated: Mapping[str, CategoryCandidates | None],
-    ) -> None:
-        # The publisher holds the kind lock. Read the surviving results after generation
-        # checks and retirements, including records outside this batch's version.
-        for chunk in batched(sorted(updated), _CATEGORY_FILTER_LIMIT, strict=False):
-            record_rebuild_checkpoint("publishing categories")
-            previous = await session.execute(
-                delete(PublishedCategory)
-                .where(PublishedCategory.category_key.in_(chunk))
-                .returning(
-                    PublishedCategory.version_id,
-                    PublishedCategory.category_key,
-                    PublishedCategory.door_width,
-                    PublishedCategory.door_height,
-                    PublishedCategory.door_depth,
-                    PublishedCategory.catalogue_order,
-                )
-            )
-            # A retirement can leave a different scope live without computing any new result.
-            fields = {
-                (version, key): ((width, height, depth), order)
-                for version, key, width, height, depth, order in previous
-            }
-            rows = await session.execute(
-                select(
-                    Record.version_id,
-                    Record.category_key,
-                    func.array_agg(Record.criterion.distinct()),
-                    func.max(RecordResult.computed_at),
-                )
-                .join(RecordResult, RecordResult.record_id == Record.id)
-                .where(Record.build_kind == kind, Record.category_key.in_(chunk))
-                .group_by(Record.version_id, Record.category_key)
-            )
-            categories = []
-            for version, key, criteria, changed_at in rows:
-                computed = updated[key]
-                if computed is None:
-                    opening, order = fields[version, key]
-                else:
-                    axes = computed.dimensions
-                    opening = (
-                        (axes[0], axes[1], axes[2] if len(axes) == 3 else 1)
-                        if kind is BuildKind.DOOR and axes
-                        else (None, None, None)
-                    )
-                    order = [
-                        len(computed.identity.restriction_ids),
-                        axes[0] if axes else None,
-                        axes[1] if len(axes) >= 2 else None,
-                        axes[2] if len(axes) == 3 else 1,
-                    ]
-                categories.append(
-                    PublishedCategory(
-                        version_id=version,
-                        category_key=key,
-                        build_kind=kind,
-                        door_width=opening[0],
-                        door_height=opening[1],
-                        door_depth=opening[2],
-                        catalogue_order=order,
-                        criteria=[criterion.value for criterion in criteria],
-                        changed_at=changed_at,
-                    )
-                )
-            session.add_all(categories)
-
-    async def _results_in(
-        self, session: AsyncSession, kind: BuildKind, categories: frozenset[ScopedCategory]
-    ) -> dict[int, RecordResult]:
-        """Load the current results of the records in `categories`."""
-        if not categories:
-            return {}
-        statement = (
-            select(RecordResult, Record.version_id, Record.category_key)
-            .join(Record, Record.id == RecordResult.record_id)
-            .where(Record.build_kind == kind)
-            # Publication compares fingerprints and only ever overwrites the evidence.
-            .options(defer(RecordResult.door_evidence))
-        )
-        # A large affected set, such as a full batch, is cheaper to filter here
-        # than to send as thousands of bound parameters.
-        if len(categories) <= _CATEGORY_FILTER_LIMIT:
-            by_version: dict[int | None, list[str]] = defaultdict(list)
-            for version_id, key in categories:
-                by_version[version_id].append(key)
-            statement = statement.where(
-                or_(
-                    *(
-                        and_(Record.version_id.is_not_distinct_from(version_id), Record.category_key.in_(keys))
-                        for version_id, keys in by_version.items()
-                    )
-                )
-            )
-        rows = await session.execute(statement)
-        return {result.record_id: result for result, version_id, key in rows if (version_id, key) in categories}
-
-    @staticmethod
-    def _write_holders(
-        session: AsyncSession, result: RecordResult, computed: ComputedRecordResult
-    ) -> list[dict[str, object]]:
-        """Add the result's holder rows and return them as ledger holders."""
-        candidates_by_id = {candidate.build_id: candidate for candidate in computed.category.candidates}
-        name = computed.title.catalogue_name
-        published: list[dict[str, object]] = []
-        for build_id in computed.resolution.holder_ids:
-            candidate = candidates_by_id[build_id]
-            snapshot = metric_snapshot(computed, candidate)
-            published.append({"build_id": build_id, "metric_snapshot": snapshot})
-            session.add(
-                RecordHolder(
-                    result_id=result.id,
-                    build_id=build_id,
-                    rank=1,
-                    metric_snapshot=snapshot,
-                    title=name.formal.first_line,
-                    subtitle=name.formal.second_line,
-                    completion_at=_holder_completion(computed, candidate),
-                )
-            )
-        session.add_all(RecordTiedBuild(result_id=result.id, build_id=id) for id in computed.resolution.tied_ids)
-        return published
-
-    @staticmethod
-    async def _write_history(
-        session: AsyncSession, record_id: int, definition_id: int, computed: ComputedRecordResult
-    ) -> None:
-        candidates_by_id = {candidate.build_id: candidate for candidate in computed.category.candidates}
-        chain: list[RecordHolderHistory] = []
-        periods = (
-            build_frontier_history(computed.frontier_history) if computed.frontier is not None else computed.history
-        )
-        for period in periods:
-            for build_id in period.build_ids:
-                history = RecordHolderHistory(
-                    record_id=record_id,
-                    definition_id=definition_id,
-                    build_id=build_id,
-                    predecessor_id=None,
-                    held_from=Instant(period.held_from),
-                    held_until=Instant(period.held_until) if period.held_until is not None else None,
-                    metric_snapshot={}
-                    if computed.frontier is not None
-                    else metric_snapshot(
-                        computed,
-                        candidates_by_id[build_id],
-                        configuration_ids=period.configuration_ids if isinstance(period, DoorHolderPeriod) else None,
-                    ),
-                )
-                session.add(history)
-                chain.append(history)
-        if chain and computed.frontier is None:
-            await session.flush()
-            for predecessor, history in pairwise(chain):
-                history.predecessor_id = predecessor.id
 
     async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
         """List titles whose current standings missing facts could change, merging their scopes' gaps."""
@@ -947,95 +649,6 @@ class PostgresRecordRepository:
             )
             for title_id, build_kind, definition in await session.execute(statement)
         )
-
-    async def get_published_record(self, result_id: int) -> PublishedRecordResult | None:
-        """Return a current result by its identifier."""
-        return await self._active_record(RecordResult.id == result_id)
-
-    async def get_latest_record(self, record_id: int) -> PublishedRecordResult | None:
-        """Return the record's current result, or its retired state.
-
-        Only tests of per-version publication read this; it goes with those tables.
-        """
-        if (current := await self._active_record(RecordResult.record_id == record_id)) is not None:
-            return current
-        session = self._session()
-        row = (
-            await session.execute(
-                select(RecordDefinition, Record.retired_at, _refresh_pending())
-                .options(selectinload(RecordDefinition.record).joinedload(Record.version))
-                .join(Record, Record.id == RecordDefinition.record_id)
-                .where(Record.id == record_id, Record.retired_at.is_not(None))
-                .order_by(RecordDefinition.id.desc())
-                .limit(1)
-            )
-        ).one_or_none()
-        if row is None:
-            return None
-        definition, retired_at, pending = row
-        assert retired_at is not None
-        return PublishedRecordResult(
-            result_id=None,
-            definition_id=definition.id,
-            record_id=record_id,
-            catalogue_name=definition.display_name,
-            criterion=definition.criterion,
-            build_kind=definition.build_kind,
-            category_key=definition.category_key,
-            holder_build_ids=(),
-            computed_at=retired_at.to_stdlib(),
-            refresh_pending=pending,
-            version_id=definition.version_id,
-            release=definition.record.version.name if definition.record.version else None,
-            retired_at=retired_at.to_stdlib(),
-            frontier_history=FRONTIER_HISTORY.validate_python(definition.record.frontier_history or ()),
-        )
-
-    async def get_record_history(self, record_id: int) -> tuple[RecordHolderPeriod, ...]:
-        """Return holder periods in order; builds sharing a period are grouped."""
-        rows = await self._session().execute(
-            select(
-                RecordHolderHistory.held_from,
-                RecordHolderHistory.held_until,
-                RecordHolderHistory.build_id,
-                RecordHolderHistory.metric_snapshot,
-                Record.build_kind,
-            )
-            .join(Record, Record.id == RecordHolderHistory.record_id)
-            .where(RecordHolderHistory.record_id == record_id)
-            .order_by(RecordHolderHistory.held_from, RecordHolderHistory.build_id)
-        )
-        periods: dict[tuple[Instant, Instant | None], list[int]] = {}
-        snapshots: dict[tuple[Instant, Instant | None], tuple[BuildKind, dict[str, object]]] = {}
-        for held_from, held_until, build_id, snapshot, kind in rows:
-            periods.setdefault((held_from, held_until), []).append(build_id)
-            snapshots.setdefault((held_from, held_until), (kind, snapshot))
-        return tuple(
-            RecordHolderPeriod(
-                build_ids=tuple(build_ids),
-                held_from=held_from.to_stdlib(),
-                held_until=held_until.to_stdlib() if held_until is not None else None,
-                metrics=holder_metrics(*snapshots[held_from, held_until]),
-            )
-            for (held_from, held_until), build_ids in periods.items()
-        )
-
-    async def list_ledger(self, record_id: int) -> tuple[RecordLedgerState, ...]:
-        """Return what Squid published for the record, oldest first."""
-        rows = await self._session().execute(_ledger_states(record_id).order_by(RecordLedgerEntry.id))
-        return tuple(_ledger_state(*row) for row in rows)
-
-    async def get_ledger_state_at(self, record_id: int, at: datetime) -> RecordLedgerState | None:
-        """Return the state published as of `at`, or None if the record's ledger starts later."""
-        row = (
-            await self._session().execute(
-                _ledger_states(record_id)
-                .where(RecordLedgerEntry.published_at <= Instant(at))
-                .order_by(RecordLedgerEntry.published_at.desc(), RecordLedgerEntry.id.desc())
-                .limit(1)
-            )
-        ).first()
-        return _ledger_state(*row) if row is not None else None
 
     async def stored_record(self, title_id: int, version: str = RecordVersionShortcut.ALL_TIME) -> StoredRecord | None:
         session = self._session()
@@ -1588,136 +1201,18 @@ class PostgresRecordRepository:
             return None
         return {tag_id: found[tag_id] for tag_id in wanted if tag_id in found}
 
-    @staticmethod
-    def _published_statement(
-        *, include_evidence: bool, include_frontier: bool = False
-    ) -> Select[RecordResult, RecordDefinition, bool]:
-        """Select published results; without evidence, `include_frontier` still loads frontier points."""
-        statement = (
-            select(RecordResult, RecordDefinition, _refresh_pending())
-            .options(selectinload(RecordDefinition.record).joinedload(Record.version))
-            .join(RecordDefinition, RecordDefinition.id == RecordResult.definition_id)
-            .join(Record, Record.id == RecordResult.record_id)
-        )
-        return (
-            statement
-            if include_evidence
-            else statement.options(
-                defer(RecordResult.door_evidence),
-                *(() if include_frontier else (defer(RecordResult.frontier),)),
-                selectinload(RecordDefinition.record).defer(Record.frontier_history),
-            )
-        )
-
-    async def _active_record(self, condition: ColumnElement[bool]) -> PublishedRecordResult | None:
-        rows = (await self._session().execute(self._published_statement(include_evidence=True).where(condition))).all()
-        records = await self._published(rows, include_evidence=True)
-        return records[0] if records else None
-
-    async def _published(
-        self, rows: Sequence[Row[RecordResult, RecordDefinition, bool]], *, include_evidence: bool
-    ) -> tuple[PublishedRecordResult, ...]:
-        if not rows:
-            return ()
-        session = self._session()
-        result_ids = [result.id for result, _definition, _pending in rows]
-        holders = await _holders_of(session, result_ids)
-        tied_rows = (
-            await session.execute(
-                select(RecordTiedBuild.result_id, RecordTiedBuild.build_id)
-                .where(_id_in(RecordTiedBuild.result_id, result_ids))
-                .order_by(RecordTiedBuild.result_id, RecordTiedBuild.build_id)
-            )
-        ).all()
-        tied: dict[int, list[int]] = {}
-        for tied_result_id, build_id in tied_rows:
-            tied.setdefault(tied_result_id, []).append(build_id)
-        # The first holder's snapshot, which co-holders match on the criterion.
-        snapshots = dict(
-            (
-                await session.execute(
-                    select(RecordHolder.result_id, RecordHolder.metric_snapshot)
-                    .where(_id_in(RecordHolder.result_id, result_ids))
-                    .distinct(RecordHolder.result_id)
-                    .order_by(RecordHolder.result_id, RecordHolder.rank, RecordHolder.build_id)
-                )
-            )
-            .tuples()
-            .all()
-        )
-        since = dict(
-            (
-                await session.execute(
-                    select(RecordHolderHistory.record_id, func.min(RecordHolderHistory.held_from))
-                    .where(
-                        _id_in(
-                            RecordHolderHistory.record_id, [result.record_id for result, _definition, _pending in rows]
-                        ),
-                        RecordHolderHistory.held_until.is_(None),
-                    )
-                    .group_by(RecordHolderHistory.record_id)
-                )
-            )
-            .tuples()
-            .all()
-        )
-        return tuple(
-            PublishedRecordResult(
-                result_id=result.id,
-                definition_id=definition.id,
-                record_id=definition.record_id,
-                catalogue_name=definition.display_name,
-                criterion=definition.criterion,
-                build_kind=definition.build_kind,
-                category_key=definition.category_key,
-                holder_build_ids=holders.get(result.id, ()),
-                tied_build_ids=tuple(tied.get(result.id, ())),
-                gaps=_stored_gaps(result),
-                computed_at=result.computed_at.to_stdlib(),
-                last_checked_at=result.last_checked_at.to_stdlib(),
-                refresh_pending=pending,
-                version_id=definition.version_id,
-                release=definition.record.version.name if definition.record.version else None,
-                door_evidence=result.door_evidence if include_evidence else None,
-                frontier=publication.standings if publication else None,
-                frontier_configurations=publication.configurations if publication else None,
-                frontier_history=FRONTIER_HISTORY.validate_python(definition.record.frontier_history or ())
-                if include_evidence
-                else (),
-                metrics={}
-                if definition.criterion is RecordCriterion.FRONTIER
-                else holder_metrics(definition.build_kind, snapshots.get(result.id, {})),
-                holder_since=held_from.to_stdlib() if (held_from := since.get(result.record_id)) is not None else None,
-            )
-            for result, definition, pending in rows
-            for publication in (
-                # Series listings load frontier points without the rest of the evidence.
-                FRONTIER.validate_python(result.frontier)
-                if "frontier" not in inspect(result).unloaded and result.frontier
-                else None,
-            )
-        )
-
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
         """Return exact categories previously accepted through public lookup."""
-        session = self._session()
-        keys = (
-            await session.execute(
-                select(Record.category_key)
-                .join(RecordDefinition, RecordDefinition.record_id == Record.id)
-                .where(
-                    Record.build_kind == kind,
-                    RecordDefinition.materialization_source == MaterializationSource.PUBLIC_LOOKUP,
-                )
-                .distinct()
+        keys = await self._session().scalars(
+            select(TimelineTitle.category_key)
+            .join(RecordDefinition, RecordDefinition.record_id == TimelineTitle.id)
+            .where(
+                TimelineTitle.build_kind == kind,
+                RecordDefinition.materialization_source == MaterializationSource.PUBLIC_LOOKUP,
             )
-        ).scalars()
-        identities: list[CategoryIdentity] = []
-        for key in keys:
-            identity = CategoryIdentity.from_key(key)
-            if identity is not None:
-                identities.append(identity)
-        return tuple(identities)
+            .distinct()
+        )
+        return tuple(identity for key in keys if (identity := CategoryIdentity.from_key(key)) is not None)
 
     async def save_requested_category(
         self,
@@ -1725,38 +1220,28 @@ class PostgresRecordRepository:
         category: CategoryIdentity,
         titles: Mapping[RecordCriterion, FormattedTitle],
     ) -> int:
-        """Persist an accepted category in every maintained scope and queue its records."""
+        """Persist an accepted category's titles and queue them; return how many titles it has."""
         session = self._session()
-        releases = await self.catalogue_releases(category.kind)
-        edition_releases = await session.scalars(
-            select(Version.id).where(Version.edition == category.edition, Version.id.in_(releases)).order_by(Version.id)
+        definitions = await self._write_definitions(
+            session,
+            rules_revision_id=rules_revision_id,
+            kind=category.kind,
+            writes=[
+                _DefinitionWrite(
+                    criterion,
+                    category.key,
+                    title,
+                    MaterializationSource.PUBLIC_LOOKUP,
+                    tuple((RecordTagRole.RESTRICTION, tag_id) for tag_id in category.restriction_ids),
+                )
+                for criterion, title in titles.items()
+            ],
         )
-        queued = 0
-        title_id: int | None = None
-        for version_id in (None, *edition_releases):
-            definitions = await self._write_definitions(
-                session,
-                rules_revision_id=rules_revision_id,
-                kind=category.kind,
-                version_id=version_id,
-                writes=tuple(
-                    _DefinitionWrite(
-                        criterion,
-                        category.key,
-                        title,
-                        MaterializationSource.PUBLIC_LOOKUP,
-                        tuple((RecordTagRole.RESTRICTION, tag_id) for tag_id in category.restriction_ids),
-                    )
-                    for criterion, title in titles.items()
-                ),
-            )
-            if definitions and title_id is None:
-                title_id = definitions[0].record_id
-            queued += len(definitions)
         # One title's item recomputes every criterion of its category in every scope.
-        if title_id is not None:
+        if definitions:
+            title_id = min(definition.record_id for definition in definitions.values())
             await _enqueue(session, category.kind, RecomputeTarget.RECORD, "requested_category", record_id=title_id)
-        return queued
+        return len(definitions)
 
     async def request_record_recompute(self, record_id: int) -> bool:
         session = self._session()
@@ -1867,71 +1352,45 @@ class PostgresRecordRepository:
             ),
         )
 
-    async def _ensure_definitions(self, session: AsyncSession, batch: ComputationBatch) -> tuple[RecordDefinition, ...]:
-        """Write the definitions of a batch's records, returned in record order."""
-        by_scope: dict[int | None, list[int]] = defaultdict(list)
-        for index, computed in enumerate(batch.records):
-            by_scope[computed.version_id].append(index)
-        definitions: list[RecordDefinition | None] = [None] * len(batch.records)
-        for version_id, indexes in by_scope.items():
-            record_rebuild_checkpoint("writing record definitions")
-            written = await self._write_definitions(
-                session,
-                rules_revision_id=batch.rules_revision_id,
-                kind=batch.kind,
-                version_id=version_id,
-                writes=tuple(
-                    _DefinitionWrite(
-                        batch.records[index].criterion,
-                        batch.records[index].category.identity.key,
-                        batch.records[index].title,
-                        MaterializationSource(batch.records[index].category.source),
-                        tuple(
-                            (RecordTagRole.RESTRICTION, tag_id)
-                            for tag_id in batch.records[index].category.identity.restriction_ids
-                        ),
-                    )
-                    for index in indexes
-                ),
-            )
-            for index, definition in zip(indexes, written, strict=True):
-                definitions[index] = definition
-        return tuple(definition for definition in definitions if definition is not None)
-
     async def _write_definitions(
         self,
         session: AsyncSession,
         *,
         rules_revision_id: int,
         kind: BuildKind,
-        version_id: int | None,
         writes: Sequence[_DefinitionWrite],
-    ) -> tuple[RecordDefinition, ...]:
-        """Persist one scope in bulk, preserving stable IDs and explicit public requests."""
+    ) -> dict[tuple[RecordCriterion, str], RecordDefinition]:
+        """Persist titles' wording in bulk, creating missing titles and keeping explicit public requests."""
         if not writes:
-            return ()
+            return {}
         # Sort conflict keys consistently so concurrent lookups acquire row locks in the same order.
         ordered = sorted({write.key: write for write in writes}.values(), key=lambda write: write.key)
-        scope_values: dict[str, object] = {"build_kind": kind, "version_id": version_id}
-        identities = [
-            dict(scope_values, criterion=write.criterion, category_key=write.category_key) for write in ordered
-        ]
         # RETURNING enables SQLAlchemy's paged insertmanyvalues path instead of one statement
-        # per definition. Passing parameter rows separately keeps large catalogues below bind limits.
+        # per row. Passing parameter rows separately keeps large catalogues below bind limits.
         await session.execute(
-            insert(Record).on_conflict_do_nothing(constraint="record_titles_identity_key").returning(Record.id),
-            identities,
+            insert(TimelineTitle)
+            .on_conflict_do_nothing(constraint="record_timeline_titles_identity")
+            .returning(TimelineTitle.id),
+            [
+                {
+                    "build_kind": kind,
+                    "edition": CategoryIdentity.edition_from_key(write.category_key),
+                    "category_key": write.category_key,
+                    "base_title": write.criterion,
+                    "fingerprint": b"",
+                }
+                for write in ordered
+            ],
         )
-        categories = await session.scalars(
-            select(Record).where(
-                Record.build_kind == kind,
-                Record.version_id.is_not_distinct_from(version_id),
-                Record.criterion.in_({write.criterion for write in ordered}),
-                Record.category_key
+        titles = await session.execute(
+            select(TimelineTitle.base_title, TimelineTitle.category_key, TimelineTitle.id).where(
+                TimelineTitle.build_kind == kind,
+                TimelineTitle.base_title.in_({write.criterion for write in ordered}),
+                TimelineTitle.category_key
                 == any_(literal(sorted({write.category_key for write in ordered}), type_=ARRAY(String))),
             )
         )
-        record_ids = {(row.criterion, row.category_key): row.id for row in categories}
+        title_ids = {(RecordCriterion(criterion), key): id_ for criterion, key, id_ in titles}
         statement = insert(RecordDefinition)
         statement = statement.on_conflict_do_update(
             constraint="title_definitions_identity_key",
@@ -1952,11 +1411,11 @@ class PostgresRecordRepository:
         ).returning(RecordDefinition)
         definitions = await session.scalars(
             statement,
-            [write.values(rules_revision_id, record_ids[write.key]) for write in ordered],
+            [write.values(rules_revision_id, title_ids[write.key]) for write in ordered],
             execution_options={"render_nulls": True},
         )
-        by_category = {row.record_id: row for row in definitions}
-        by_key = {key: by_category[record_id] for key, record_id in record_ids.items() if record_id in by_category}
+        by_title = {row.record_id: row for row in definitions}
+        by_key = {key: by_title[title_id] for key, title_id in title_ids.items() if title_id in by_title}
         tags = {
             (by_key[write.key].id, tag_role, tag_id): order
             for write in ordered
@@ -1975,48 +1434,7 @@ class PostgresRecordRepository:
                     for (definition_id, tag_role, tag_id), order in sorted(tags.items())
                 ],
             )
-        return tuple(by_key[write.key] for write in writes)
-
-
-def _holder_configurations(computed: ComputedRecordResult, build_id: int) -> tuple[LiveDoorConfiguration, ...]:
-    if computed.door_evidence is None:
-        return ()
-    evaluation = computed.door_evidence.evaluation
-    ids = set(evaluation.holder_configuration_ids)
-    return tuple(c for c in evaluation.configurations if c.id in ids and c.build_id == build_id)
-
-
-def _holder_completion(computed: ComputedRecordResult, candidate: Candidate) -> Instant | None:
-    if computed.door_evidence is None:
-        return Instant(candidate.completion_at) if candidate.completion_at is not None else None
-    dates = {c.completion_at for c in _holder_configurations(computed, candidate.build_id)}
-    date = next(iter(dates)) if len(dates) == 1 else None
-    return Instant(date) if date is not None else None
-
-
-def _stored_gaps(result: RecordResult) -> tuple[CandidateGap, ...]:
-    missing = result.gap_reasons.get("missing", [])
-    entries = cast(list[object], missing) if isinstance(missing, list) else []
-    return tuple(
-        CandidateGap(build_id, RecordFact(field))
-        for entry in entries
-        if isinstance(entry, Mapping)
-        and isinstance(build_id := entry.get("build_id"), int)
-        and isinstance(field := entry.get("field"), str)
-        and field in RecordFact
-    )
-
-
-def _gap_from_row(definition: RecordDefinition, result: RecordResult) -> RecordGap:
-    gaps = _stored_gaps(result)
-    return RecordGap(
-        record_id=definition.record_id,
-        catalogue_name=definition.display_name,
-        criterion=definition.criterion,
-        build_ids=tuple(gap.build_id for gap in gaps),
-        fields=tuple(gap.field for gap in gaps),
-        build_kind=definition.build_kind,
-    )
+        return by_key
 
 
 def _as_datetime(value: Instant | None) -> datetime | None:
@@ -2177,66 +1595,6 @@ def _title_order(sort: RecordListSort, definition: type[RecordDefinition]) -> Ke
             return KeysetOrder(sort, title, TimelineTitle.id, descending=False)
 
 
-def _refresh_pending() -> ColumnElement[bool]:
-    """Whether the record's kind has queued work that could still change it."""
-    return exists().where(RecordRecomputeQueueItem.build_kind == Record.build_kind).label("refresh_pending")
-
-
-async def _holders_of(session: AsyncSession, result_ids: Sequence[int]) -> dict[int, tuple[int, ...]]:
-    if not result_ids:
-        return {}
-    rows = await session.execute(
-        select(RecordHolder.result_id, RecordHolder.build_id)
-        .where(_id_in(RecordHolder.result_id, result_ids))
-        .order_by(RecordHolder.result_id, RecordHolder.rank, RecordHolder.build_id)
-    )
-    holders: dict[int, list[int]] = defaultdict(list)
-    for result_id, build_id in rows:
-        holders[result_id].append(build_id)
-    return {result_id: tuple(build_ids) for result_id, build_ids in holders.items()}
-
-
-def _ledger_states(record_id: int) -> Select[RecordLedgerEntry, RecordDefinition, BuildKind]:
-    return (
-        select(RecordLedgerEntry, RecordDefinition, Record.build_kind)
-        .join(RecordDefinition, RecordDefinition.id == RecordLedgerEntry.definition_id)
-        .join(Record, Record.id == RecordLedgerEntry.record_id)
-        .where(RecordLedgerEntry.record_id == record_id)
-    )
-
-
-def _ledger_state(entry: RecordLedgerEntry, definition: RecordDefinition, kind: BuildKind) -> RecordLedgerState:
-    publication = FRONTIER.validate_python(entry.frontier) if entry.frontier else None
-    return RecordLedgerState(
-        frontier=publication.standings if publication else None,
-        frontier_candidates=publication.entrants if publication else (),
-        published_at=entry.published_at.to_stdlib(),
-        retired=entry.retired,
-        build_ids=tuple(cast(int, holder["build_id"]) for holder in entry.holders),
-        inline_name=definition.catalogue_name.inline,
-        metrics=holder_metrics(kind, cast(dict[str, object], entry.holders[0]["metric_snapshot"]))
-        if entry.holders and publication is None
-        else {},
-    )
-
-
-async def _holder_snapshots_of(
-    session: AsyncSession, result_ids: Sequence[int]
-) -> dict[int, dict[int, dict[str, object]]]:
-    """Map each result to its holders' metric snapshots, in rank order."""
-    if not result_ids:
-        return {}
-    rows = await session.execute(
-        select(RecordHolder.result_id, RecordHolder.build_id, RecordHolder.metric_snapshot)
-        .where(_id_in(RecordHolder.result_id, result_ids))
-        .order_by(RecordHolder.result_id, RecordHolder.rank, RecordHolder.build_id)
-    )
-    holders: dict[int, dict[int, dict[str, object]]] = defaultdict(dict)
-    for result_id, build_id, snapshot in rows:
-        holders[result_id][build_id] = snapshot
-    return holders
-
-
 async def _category_memberships(
     session: AsyncSession, kind: BuildKind, categories: frozenset[ScopedCategory]
 ) -> dict[ScopedCategory, RecordCategoryMembership]:
@@ -2258,6 +1616,37 @@ async def _category_memberships(
     return populations
 
 
+async def _published_standings(
+    session: AsyncSession, kind: BuildKind, categories: frozenset[ScopedCategory]
+) -> dict[tuple[int | None, str, RecordCriterion], tuple[int, StandingOutcome]]:
+    """Read the title and current outcome of each criterion in `categories`' scopes."""
+    scopes: dict[str, set[int | None]] = defaultdict(set)
+    for version_id, key in categories:
+        scopes[key].add(version_id)
+    standings: dict[tuple[int | None, str, RecordCriterion], tuple[int, StandingOutcome]] = {}
+    for chunk in batched(sorted(scopes), _CATEGORY_FILTER_LIMIT, strict=False):
+        rows = await session.execute(
+            select(
+                TimelineTitle.id,
+                TimelineTitle.category_key,
+                TimelineTitle.base_title,
+                TimelineCurrent.releases,
+                TimelineOutcome.payload,
+            )
+            .join(TimelineCurrent, TimelineCurrent.title_id == TimelineTitle.id)
+            .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
+            .where(TimelineTitle.build_kind == kind, TimelineTitle.category_key.in_(chunk))
+        )
+        for title_id, key, criterion, releases, payload in rows:
+            covered: set[int | None] = {None} if releases is None else set(release_ids(releases))
+            for version_id in scopes[key] & covered:
+                standings[version_id, key, RecordCriterion(criterion)] = (
+                    title_id,
+                    StandingOutcome.from_payload(payload),
+                )
+    return standings
+
+
 def _drift_facts(
     holder_ids: Sequence[int],
     gaps: Sequence[CandidateGap],
@@ -2266,7 +1655,9 @@ def _drift_facts(
 ) -> dict[str, object]:
     return {
         "holder_build_ids": list(holder_ids),
-        "gaps": [{"build_id": gap.build_id, "field": gap.field.value} for gap in gaps],
+        "gaps": sorted(
+            ({"build_id": gap.build_id, "field": gap.field.value} for gap in gaps), key=itemgetter("build_id", "field")
+        ),
         "member_build_ids": sorted(members),
         **({"frontier_points": [asdict(point) for point in frontier.points]} if frontier else {}),
     }

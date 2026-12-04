@@ -51,7 +51,6 @@ from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.records.infrastructure.catalogue_order import door_opening
 from squid.core.records.models import (
-    Record,
     RecordDefinition,
     RecordVersionAlias,
 )
@@ -354,9 +353,9 @@ class PostgresNotificationRepository:
                 RecordDefinition.record_id,
                 RecordDefinition.inline_name.label("title"),
                 RecordDefinition.title_parts,
-                Record.category_key,
+                TimelineTitle.category_key,
             )
-            .join(Record, Record.id == RecordDefinition.record_id)
+            .join(TimelineTitle, TimelineTitle.id == RecordDefinition.record_id)
             .distinct(RecordDefinition.record_id)
             .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
             .subquery()

@@ -40,8 +40,8 @@ from squid_i18n import md_tr
 class Population:
     """Releases of one edition with the same eligible builds, so every result is the same.
 
-    `releases` is None for all-time. `scopes` lists the version scopes with record IDs
-    that the population serves: all-time, alias targets and releases that have IDs.
+    `releases` is None for all-time. `scopes` lists the catalogue scopes the population
+    serves, whose category members are kept: all-time and current or former alias targets.
     """
 
     releases: frozenset[int] | None

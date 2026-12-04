@@ -14,8 +14,8 @@ from squid.core.builds.models import BuildVersion, Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.models import Record, RecordDefinition, RecordVersionAlias
-from squid.core.records.timeline_models import TimelineCurrent
+from squid.core.records.models import RecordDefinition, RecordVersionAlias
+from squid.core.records.timeline_models import TimelineCurrent, TimelineTitle
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain import SearchQuery, SearchRequest
 from squid.core.search.infrastructure.coverage import missing_current_records
@@ -272,9 +272,7 @@ async def test_title_rank_refreshes_the_existing_record_and_build_documents(
     await _refresh(sessions)
     async with sessions() as session:
         record_id = (
-            await session.scalars(
-                select(Record.id).where(Record.criterion == RecordCriterion.SMALLEST, Record.version_id.is_(None))
-            )
+            await session.scalars(select(TimelineTitle.id).where(TimelineTitle.base_title == RecordCriterion.SMALLEST))
         ).one()
 
     async def assert_titles(expected: str) -> None:

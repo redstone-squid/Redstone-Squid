@@ -1,6 +1,6 @@
 """Publishing only affected categories must match recomputing everything.
 
-The test keeps an in-memory publication: a fingerprint per live record and the
+The test keeps an in-memory publication: the outcome of each live record and the
 members of each live category, as the repository stores them. Random build
 edits are applied one at a time through the affected-set path, and after each
 the publication must equal a full recompute from nothing. Populations mix
@@ -28,7 +28,6 @@ from squid.core.records.application.models import (
 )
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion, TimingVariant
 from squid.core.records.domain.models import RecordTagRole
-from squid.core.records.infrastructure.fingerprint import record_fingerprint
 
 _PIN = 2
 _TYPE = CandidateTag(id=20, kind=RecordTagRole.PATTERN, name="Regular")
@@ -106,7 +105,7 @@ def _builds(draw: st.DrawFn, build_id: int) -> CandidateBuild:
 class _Publication:
     """What the repository would store: live record contents and live category members."""
 
-    records: dict[tuple[int | None, str, RecordCriterion], str] = field(default_factory=dict)
+    records: dict[tuple[int | None, str, RecordCriterion], object] = field(default_factory=dict)
     members: dict[ScopedCategory, frozenset[int]] = field(default_factory=dict)
 
     def prior(self, changed: frozenset[int]) -> PriorPublication:
@@ -126,7 +125,7 @@ class _Publication:
         for record in batch.records:
             category = (record.version_id, record.category.identity.key)
             assert category in batch.affected_categories
-            self.records[(*category, record.criterion)] = record_fingerprint(record)
+            self.records[(*category, record.criterion)] = (record.resolution, record.frontier, record.title)
             self.members[category] = frozenset(candidate.build_id for candidate in record.category.candidates)
 
 

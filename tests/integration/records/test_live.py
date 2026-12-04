@@ -29,11 +29,11 @@ from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRan
 from squid.core.records.models import (
     ComputationRun,
     DoorTimingVariant,
-    Record,
     RecordDefinition,
     RecordRecomputeQueueItem,
     RulesRevision,
 )
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import record_queries
@@ -214,7 +214,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
         session.add_all([family, fixed, other_version, pending])
         await session.flush()
         family_id, fixed_id, version_id = family.id, fixed.id, version.id
-    models = (Record, RecordDefinition, ComputationRun, RulesRevision, RecordRecomputeQueueItem)
+    models = (TimelineTitle, RecordDefinition, ComputationRun, RulesRevision, RecordRecomputeQueueItem)
     async with sessions() as session:
         before = [await session.scalar(select(func.count()).select_from(model)) for model in models]
     factory = partial(SqlAlchemyUnitOfWork, sessions)
