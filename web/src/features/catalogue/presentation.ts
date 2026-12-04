@@ -23,7 +23,12 @@ import { localizePath } from "@/locales/locale";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
 import * as m from "@/locales/messages.gen";
-import { buildKindLabel, buildStatusLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+import {
+  buildKindLabel,
+  buildStatusLabel,
+  recordFactLabel,
+  versionScopeLabel,
+} from "@/locales/vocabulary.gen";
 import { doorOpeningName } from "./door-opening";
 import { editionPath, type Edition } from "./records-route";
 
@@ -111,6 +116,20 @@ export const releaseNumber = ({ major, minor, patch }: Omit<MinecraftVersion, "e
  * Consecutive releases as one span. A span reaching the newest release reads as open-ended
  * ("1.21.0+") unless `exact`, which evidence uses because it covers only the listed releases.
  */
+/** The scopes a build holds a title in, such as "All time · Current version · 1.19.0–1.21.4". */
+export const titleScopesText = (title: {
+  all_time?: boolean;
+  aliases?: string[];
+  releases?: ReleaseRange[];
+}): string =>
+  [
+    ...(title.all_time === true ? [versionScopeLabel("all_time")] : []),
+    ...(title.aliases ?? []).map((alias) =>
+      alias === "up_to_date" ? versionScopeLabel(alias) : alias,
+    ),
+    ...(title.releases ?? []).map((range) => releaseRangeText(range)),
+  ].join(" · ");
+
 export function releaseRangeText(range: ReleaseRange, exact = false): string {
   const [first, last] = [releaseNumber(range.first), releaseNumber(range.last)];
   if (first === last) return first;

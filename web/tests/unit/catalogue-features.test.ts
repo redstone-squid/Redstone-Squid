@@ -494,6 +494,18 @@ describe("build detail links", () => {
   });
 });
 
+describe("build records", () => {
+  it("lists each title once with the scopes the build holds it in", () => {
+    const { door } = buildDetailScenarios();
+    render(BuildDetailPage, { build: door });
+    const records = screen.getByRole("region", { name: m.buildRecords() });
+    expect(
+      within(records).getByRole("link", { name: m.storyFastestFlushDoor() }),
+    ).toBeInTheDocument();
+    expect(within(records).getByText("All time · Current version · 1.19.0+")).toBeInTheDocument();
+  });
+});
+
 describe("record showcase", () => {
   const name = (inline: string) => ({ formal: { first_line: inline, second_line: null }, inline });
   const holder = (build_id: number, title: string) => ({

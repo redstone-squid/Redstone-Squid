@@ -83,6 +83,7 @@ from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
+from squid.core.records.infrastructure.release_timelines import build_titles
 from squid.core.records.models import DoorTimingVariant, ExtenderTimingVariant
 from squid.core.search.models import SearchDocument
 from squid.core.settings.infrastructure.repository import ensure_server_settings
@@ -256,7 +257,7 @@ class BuildRepository:
         evidence, so those aggregate-only facts never cross this read boundary.
         """
         by_id = await self._public_display_summaries(build_ids)
-        for build_id, holdings in (await self._loader.records(self._session(), tuple(by_id))).items():
+        for build_id, holdings in (await build_titles(self._session(), tuple(by_id))).items():
             by_id[build_id] = replace(
                 by_id[build_id], record_summary=BuildRecordSummary(len(holdings.held), len(holdings.former))
             )
@@ -516,7 +517,7 @@ class BuildRepository:
                 years[int(year)] += 1
         held = {}
         ever = set()
-        for records in (await BuildLoader.records(session, ids)).values():
+        for records in (await build_titles(session, ids)).values():
             for record in records.held:
                 held[record.record_id] = CreatorRecord(record.record_id, record.catalogue_name, record.edition)
             ever.update(record.record_id for record in records.former)

@@ -24,7 +24,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
-from squid.core.records.domain.build_records import BuildRecord
+from squid.core.records.domain.build_records import BuildTitle
 
 
 class BuildStatusFilter(StrEnum):
@@ -225,9 +225,9 @@ class BuildDetail(PublicBuildSummary):
     last_edited: BuildLastEdit | None = None
     history_count: int = 0
     vote_session_id: int | None = None
-    records_held: tuple[BuildRecord, ...] = ()
-    records_former: tuple[BuildRecord, ...] = ()
-    records_tied: tuple[BuildRecord, ...] = ()
+    records_held: tuple[BuildTitle, ...] = ()
+    records_former: tuple[BuildTitle, ...] = ()
+    records_tied: tuple[BuildTitle, ...] = ()
     submitted_at: datetime | None
     schematics: BuildSchematicOverview | None = None
     viewer: BuildViewer | None = None

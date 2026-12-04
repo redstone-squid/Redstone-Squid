@@ -632,6 +632,15 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
           catalogue_name: fixtureName(m.storyFastestFlushDoor()),
           edition: "Java",
           criterion: "fastest",
+          all_time: true,
+          aliases: ["up_to_date"],
+          releases: [
+            {
+              first: { edition: "Java", major: 1, minor: 19, patch: 0 },
+              last: { edition: "Java", major: 1, minor: 21, patch: 7 },
+              through_newest: true,
+            },
+          ],
           since: "2026-01-12T00:00:00Z",
         },
       ],
@@ -641,8 +650,8 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
           catalogue_name: fixtureName(m.storySmallestIris()),
           edition: "Java",
           criterion: "smallest",
-          release: "Java 1.21.7",
-          since: null,
+          since: "2025-11-02T00:00:00Z",
+          until: "2026-01-05T00:00:00Z",
         },
       ],
       sponsor: {

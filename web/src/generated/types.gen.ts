@@ -285,9 +285,9 @@ export type BuildDetail = {
     last_edited?: BuildLastEdit | null;
     history_count?: number;
     vote_session_id?: number | null;
-    records_held?: Array<BuildRecord>;
-    records_former?: Array<BuildRecord>;
-    records_tied?: Array<BuildRecord>;
+    records_held?: Array<BuildTitle>;
+    records_former?: Array<BuildTitle>;
+    records_tied?: Array<BuildTitle>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
     viewer?: BuildViewer | null;
@@ -402,23 +402,6 @@ export type BuildPatch = {
 };
 
 /**
- * BuildRecord
- */
-export type BuildRecord = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    criterion: RecordCriterion;
-    since: string | null;
-    edition: 'Java' | 'Bedrock';
-    version_id?: number | null;
-    release?: string | null;
-    retired?: boolean;
-    until?: string | null;
-    frontier_points?: Array<FrontierPoint>;
-    frontier_history?: Array<FrontierPeriod>;
-};
-
-/**
  * BuildRecordSummary
  */
 export type BuildRecordSummary = {
@@ -464,6 +447,22 @@ export type BuildSponsor = {
  * Moderation state selectable on the authoritative build collection.
  */
 export type BuildStatusFilter = 'pending' | 'approved' | 'rejected';
+
+/**
+ * BuildTitle
+ */
+export type BuildTitle = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    criterion: RecordCriterion;
+    edition: 'Java' | 'Bedrock';
+    all_time?: boolean;
+    aliases?: Array<string>;
+    releases?: Array<ReleaseRange>;
+    since?: string | null;
+    until?: string | null;
+    retired?: boolean;
+};
 
 /**
  * BuildViewer

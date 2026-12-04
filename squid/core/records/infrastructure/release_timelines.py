@@ -3,8 +3,8 @@
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Collection, Sequence
-from dataclasses import replace
+from collections.abc import Collection, Iterator, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from itertools import batched
 from re import fullmatch
@@ -24,6 +24,7 @@ from sqlalchemy import (
     insert,
     literal,
     literal_column,
+    null,
     or_,
     select,
     tuple_,
@@ -52,6 +53,7 @@ from squid.core.records.application.models import (
     TitleStanding,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.build_records import BuildRecords, BuildTitle
 from squid.core.records.infrastructure.catalogue_order import (
     category_opening_flippable,
     category_order_key,
@@ -76,7 +78,7 @@ from squid.core.records.timeline_models import (
     TimelineTitle,
     in_scope,
 )
-from squid.core.versions.domain import Edition
+from squid.core.versions.domain import Edition, ReleaseCatalogue
 from squid.core.versions.models import Version
 
 type _Releases = tuple[Range[int], ...] | None
@@ -692,6 +694,114 @@ async def title_definitions(
         .where(TimelineTitle.id.in_(title_ids))
     )
     return {title.id: (title, definition) for title, definition in rows}
+
+
+@dataclass(slots=True)
+class _Standing:
+    """Where one build has one standing on a title now, and when it held the title."""
+
+    all_time: bool = False
+    releases: set[int] = field(default_factory=set)
+    # (held_from, held_until, all-time) of each reconstructed period the build held.
+    periods: list[tuple[datetime, datetime | None, bool]] = field(default_factory=list)
+
+    def dates(self, *, current: bool) -> tuple[datetime | None, datetime | None]:
+        """When the build's current holding began, or its former holding's span.
+
+        All-time periods are preferred when the build held the title there.
+        """
+        periods = [p for p in self.periods if not current or p[1] is None]
+        periods = [p for p in periods if p[2]] or periods
+        if not periods:
+            return None, None
+        if current:
+            return min(start for start, _, _ in periods), None
+        ends = [end for _, end, _ in periods if end is not None]
+        return min(start for start, _, _ in periods), max(ends) if ends else None
+
+
+async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dict[int, BuildRecords]:
+    """Return the titles each build holds, ties or held, each once with its scopes.
+
+    A build holds a title where a current outcome lists it as a holder, and held it
+    where a reconstructed period did. A title held before but in no scope now is former.
+    """
+    if not build_ids:
+        return {}
+    held: dict[tuple[int, int, bool], _Standing] = defaultdict(_Standing)
+    builds = TimelineOutcomeBuild
+    no_period = null().cast(TimelinePeriod.held_during.type)
+    current = (
+        select(builds.build_id, builds.tied, TimelineCurrent.title_id, TimelineCurrent.releases, no_period)
+        .join(TimelineCurrent, TimelineCurrent.outcome_id == builds.outcome_id)
+        .where(builds.build_id.in_(build_ids))
+    )
+    past = (
+        select(
+            builds.build_id, builds.tied, TimelinePeriod.title_id, TimelinePeriod.releases, TimelinePeriod.held_during
+        )
+        .join(TimelinePeriod, TimelinePeriod.outcome_id == builds.outcome_id)
+        .where(builds.build_id.in_(build_ids), ~builds.tied)
+    )
+    for build_id, tied, title_id, releases, during in await session.execute(current.union_all(past)):
+        standing = held[build_id, title_id, tied]
+        if during is not None:
+            assert during.lower is not None
+            standing.periods.append((during.lower, during.upper, releases is None))
+        elif releases is None:
+            standing.all_time = True
+        else:
+            standing.releases.update(_release_ids(releases))
+    if not held:
+        return {}
+    titles = await title_definitions(session, {title_id for _, title_id, _ in held})
+    versions = {version.id: version for version in await session.scalars(select(Version))}
+    catalogue = ReleaseCatalogue(version.release for version in versions.values())
+    aliases: dict[int, list[str]] = defaultdict(list)
+    for name, version_id in await session.execute(
+        select(RecordVersionAlias.name, RecordVersionAlias.version_id)
+        .where(RecordVersionAlias.version_id.is_not(None))
+        .order_by(RecordVersionAlias.name != RecordVersionShortcut.UP_TO_DATE, RecordVersionAlias.name)
+    ):
+        aliases[type_cast(int, version_id)].append(name)
+
+    found: dict[int, dict[str, list[BuildTitle]]] = defaultdict(lambda: defaultdict(list))
+    for (build_id, title_id, tied), standing in held.items():
+        if (named := titles.get(title_id)) is None:
+            continue
+        title, definition = named
+        current = standing.all_time or bool(standing.releases)
+        since, until = (None, None) if tied else standing.dates(current=current)
+        found[build_id]["tied" if tied else "held" if current else "former"].append(
+            BuildTitle(
+                title.id,
+                definition.name_for_category(title.category_key, title.base_title),
+                RecordCriterion(title.base_title),
+                type_cast(Edition, title.edition),
+                all_time=standing.all_time,
+                aliases=tuple(name for id_ in sorted(standing.releases) for name in aliases.get(id_, ())),
+                releases=catalogue.ranges(versions[id_].name for id_ in standing.releases if id_ in versions),
+                since=since,
+                until=until,
+                retired=not title.fingerprint,
+            )
+        )
+    return {
+        build_id: BuildRecords(
+            *(
+                tuple(sorted(groups[group], key=lambda t: (t.catalogue_name.inline, t.record_id)))
+                for group in ("held", "former", "tied")
+            )
+        )
+        for build_id, groups in found.items()
+    }
+
+
+def _release_ids(releases: Sequence[Range[int]]) -> Iterator[int]:
+    # PostgreSQL stores integer ranges in their canonical half-open form.
+    for run in releases:
+        assert run.lower is not None and run.upper is not None
+        yield from range(run.lower, run.upper)
 
 
 def standing_rows(scope: frozenset[int] | None) -> Select[TimelineTitle, dict[str, object], Version | None]:

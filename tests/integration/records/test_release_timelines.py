@@ -17,6 +17,7 @@ from squid.core.records.application.models import StandingHolder, StandingOutcom
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.release_timelines import (
+    build_titles,
     list_release_standings,
     release_outcome_at,
     release_runs,
@@ -29,6 +30,7 @@ from squid.core.records.models import (
     Record,
     RecordDefinition,
     RecordLedgerEntry,
+    RecordVersionAlias,
     RulesRevision,
 )
 from squid.core.records.timeline_models import (
@@ -285,3 +287,88 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
         with pytest.raises(IntegrityError, match="record_timeline_current_all_time_key"):
             async with session.begin_nested():
                 await publish([release, all_time, replace(all_time, outcome=StandingOutcome())])
+
+
+async def test_build_titles_list_each_title_once_with_its_scopes(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        versions = [Version(edition="Java", major_version=42, minor_version=0, patch_number=i) for i in range(4)]
+        rules = RulesRevision(rules_source_digest="build", ranking_version="1", title_format_version="1")
+        session.add_all((*versions, rules))
+        await session.flush()
+        ids = [version.id for version in versions]
+        await session.merge(RecordVersionAlias(edition="Java", name="up_to_date", version_id=ids[3]))
+        session.add(RecordVersionAlias(edition="Java", name="java-server", version_id=ids[2]))
+        start = datetime(2026, 1, 1, tzinfo=UTC)
+        current = ReleasePeriod(
+            edition="Java",
+            category_key="door:door|2x2|t[]|Door:r[]:p[]",
+            criterion=RecordCriterion.SMALLEST,
+            held_from=None,
+            held_until=None,
+            releases=((ids[0], ids[2]), (ids[3], ids[3] + 1)),
+            outcome=StandingOutcome((StandingHolder(7, {}),)),
+            current=True,
+        )
+        record = Record(
+            build_kind=BuildKind.DOOR, criterion=current.criterion, version_id=None, category_key=current.category_key
+        )
+        session.add(record)
+        await session.flush()
+        session.add(
+            RecordDefinition(
+                record_id=record.id,
+                rules_revision_id=rules.id,
+                first_line="Smallest door",
+                inline_name="Smallest door",
+                materialization_source=MaterializationSource.EAGER,
+            )
+        )
+        all_time = replace(current, releases=None)
+        await replace_release_timelines(
+            session,
+            BuildKind.DOOR,
+            [
+                current,
+                replace(
+                    current,
+                    releases=((ids[2], ids[3]),),
+                    outcome=StandingOutcome((StandingHolder(9, {}),), ties=(7,)),
+                ),
+                all_time,
+                replace(
+                    all_time,
+                    held_from=start - timedelta(days=1),
+                    held_until=start,
+                    outcome=StandingOutcome((StandingHolder(5, {}),)),
+                    current=False,
+                ),
+                replace(all_time, held_from=start, current=False),
+            ],
+        )
+
+        builds = await build_titles(session, [5, 7, 9])
+
+    (held,) = builds[7].held
+    assert held.catalogue_name.inline == "Smallest door"
+    assert (held.all_time, held.aliases, held.since) == (True, ("up_to_date",), start)
+    assert [(r.first.number, r.last.number, r.through_newest) for r in held.releases] == [
+        ("42.0.0", "42.0.1", False),
+        ("42.0.3", "42.0.3", True),
+    ]
+    (tied,) = builds[7].tied
+    assert (tied.all_time, tied.aliases, [r.first.number for r in tied.releases]) == (
+        False,
+        ("java-server",),
+        ["42.0.2"],
+    )
+    assert builds[9].held[0].since is None
+    (former,) = builds[5].former
+    assert (former.all_time, former.releases, former.since, former.until) == (
+        False,
+        (),
+        start - timedelta(days=1),
+        start,
+    )
+    assert builds[5].held == ()

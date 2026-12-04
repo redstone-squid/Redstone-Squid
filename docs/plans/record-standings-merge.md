@@ -76,7 +76,9 @@ and stay as they are.
    reads one title in a scope, and the page shows release runs and criteria
    from the timeline. Listings, categories, series, choice counts, holder
    changes and exports are done too: a list with no version
-   key shows all-time, and its links carry the list's scope.
+   key shows all-time, and its links carry the list's scope. Build pages and
+   creator stats find a build's titles through the outcome index and list
+   each once with its scopes; build holdings no longer carry frontier points.
    `get_latest_record`, `get_record_history` and `get_published_record` stay
    only for tests of per-version publication and go in step 7.
 5. **Events and notifications.** Derive `RecordChange` from timeline diffs,

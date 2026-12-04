@@ -39200,21 +39200,21 @@
           },
           "records_held": {
             "items": {
-              "$ref": "#/components/schemas/BuildRecord"
+              "$ref": "#/components/schemas/BuildTitle"
             },
             "type": "array",
             "default": []
           },
           "records_former": {
             "items": {
-              "$ref": "#/components/schemas/BuildRecord"
+              "$ref": "#/components/schemas/BuildTitle"
             },
             "type": "array",
             "default": []
           },
           "records_tied": {
             "items": {
-              "$ref": "#/components/schemas/BuildRecord"
+              "$ref": "#/components/schemas/BuildTitle"
             },
             "type": "array",
             "default": []
@@ -39839,95 +39839,6 @@
         "required": [],
         "title": "BuildPatch"
       },
-      "BuildRecord": {
-        "properties": {
-          "record_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "since": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "release": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "retired": {
-            "type": "boolean",
-            "default": false
-          },
-          "until": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "frontier_points": {
-            "items": {
-              "$ref": "#/components/schemas/FrontierPoint"
-            },
-            "type": "array",
-            "default": []
-          },
-          "frontier_history": {
-            "items": {
-              "$ref": "#/components/schemas/FrontierPeriod"
-            },
-            "type": "array",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "catalogue_name",
-          "criterion",
-          "edition",
-          "record_id",
-          "since"
-        ],
-        "title": "BuildRecord"
-      },
       "BuildRecordSummary": {
         "properties": {
           "held_count": {
@@ -40087,6 +39998,78 @@
         ],
         "title": "BuildStatusFilter",
         "description": "Moderation state selectable on the authoritative build collection."
+      },
+      "BuildTitle": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "all_time": {
+            "type": "boolean",
+            "default": false
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRange"
+            },
+            "type": "array",
+            "default": []
+          },
+          "since": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "until": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retired": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "criterion",
+          "edition",
+          "record_id"
+        ],
+        "title": "BuildTitle"
       },
       "BuildViewer": {
         "properties": {

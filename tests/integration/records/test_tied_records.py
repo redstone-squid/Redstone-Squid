@@ -9,11 +9,11 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.infrastructure.loading import BuildLoader
 from squid.core.builds.models import Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
+from squid.core.records.infrastructure.release_timelines import build_titles
 from tests.support.build_edits import build_edit_session
 
 
@@ -64,13 +64,13 @@ async def test_publication_separates_holder_tied_builds_and_contenders(
         assert smallest.title_id in {gap.record_id for gap in gaps}
 
     async with sessions() as session:
-        builds = await BuildLoader.records(session, [earliest_id, later_id, undated_id, beaten_id])
+        builds = await build_titles(session, [earliest_id, later_id, undated_id, beaten_id])
     held = next(r for r in builds[earliest_id].held if r.criterion is RecordCriterion.FRONTIER)
-    assert [(p.volume, p.holder_ids, p.tied_ids) for p in held.frontier_points] == [(64, (earliest_id,), (later_id,))]
-    assert [p.holder_ids for p in held.frontier_history] == [(earliest_id,)]
+    assert held.all_time
+    assert held.until is None
     tied = next(r for r in builds[later_id].tied if r.record_id == held.record_id)
-    assert tied.frontier_points == held.frontier_points
-    assert tied.frontier_history == ()
+    assert (tied.all_time, tied.since) == (True, None)
     former = next(r for r in builds[beaten_id].former if r.record_id == held.record_id)
-    assert former.frontier_points == ()
-    assert [(p.volume, p.held_until) for p in former.frontier_history] == [(80, datetime(2020, 1, 1, tzinfo=UTC))]
+    assert not former.all_time
+    assert former.releases == ()
+    assert former.until == datetime(2020, 1, 1, tzinfo=UTC)

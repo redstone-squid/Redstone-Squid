@@ -4,6 +4,7 @@
     RecordCriterion,
     RecordHolderSummary,
     RecordMetric,
+    ReleaseRange,
   } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -11,13 +12,20 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import { buildName, holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import {
+    buildName,
+    holderBuild,
+    recordHref,
+    recordMeasurements,
+    titleScopesText,
+  } from "./presentation";
   import type { Edition } from "./records-route";
 
   /**
    * A record as one row of a `List`, for the records a build or creator holds. It shows what
    * the data carries: the holder's thumbnail and name from a record summary, the headline
-   * number when there are metrics, and since when a build has held it, or that it was lost.
+   * number when there are metrics, the scopes a build holds it in, and since when a build has
+   * held it, or that it was lost.
    */
   type Props = {
     record: {
@@ -29,6 +37,9 @@
       holders?: RecordHolderSummary[];
       since?: string | null;
       until?: string | null;
+      all_time?: boolean;
+      aliases?: string[];
+      releases?: ReleaseRange[];
     };
     /** The build lost this record, for a build's former records. */
     former?: boolean;
@@ -41,7 +52,9 @@
       : recordMeasurements({ criterion: record.criterion, metrics: record.metrics }).slice(0, 1),
   );
   const description = $derived(
-    holders.length > 0 ? formatList(holders.map((holder) => buildName(holder))) : undefined,
+    holders.length > 0
+      ? formatList(holders.map((holder) => buildName(holder)))
+      : titleScopesText(record) || undefined,
   );
 </script>
 

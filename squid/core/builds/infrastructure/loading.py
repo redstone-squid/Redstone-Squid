@@ -4,8 +4,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from pydantic import TypeAdapter
-from sqlalchemy import and_, case, func, literal, null, select, text
+from sqlalchemy import and_, case, func, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -31,25 +30,12 @@ from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.media.domain.models import VIDEO_CONTENT_TYPES
 from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
-from squid.core.records.domain import RecordCriterion
-from squid.core.records.domain.build_records import BuildRecord, BuildRecords
-from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.frontier import FrontierPeriod, FrontierPoint
-from squid.core.records.models import (
-    Record,
-    RecordDefinition,
-    RecordHolder,
-    RecordHolderHistory,
-    RecordResult,
-    RecordTiedBuild,
-)
+from squid.core.records.domain.build_records import BuildRecords
+from squid.core.records.infrastructure.release_timelines import build_titles
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.versions.domain import ReleaseCatalogue
 from squid.core.versions.models import Version
-
-_FRONTIER_POINTS = TypeAdapter(tuple[FrontierPoint, ...])
-_FRONTIER_HISTORY = TypeAdapter(tuple[FrontierPeriod, ...])
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,111 +107,6 @@ class BuildLoader:
             .order_by(BuildCredit.build_id, BuildCredit.position)
         )
 
-    @staticmethod
-    async def records(session: AsyncSession, build_ids: Sequence[int]) -> dict[int, BuildRecords]:
-        """Collect current holdings, ties, and former holdings for a page of builds.
-
-        A retired record stays among a former holder's records, marked retired.
-        """
-        if not build_ids:
-            return {}
-        unknown_date = null().cast(RecordHolderHistory.held_until.type)
-        current = (
-            select(
-                RecordHolder.build_id,
-                RecordResult.record_id,
-                RecordHolder.completion_at.label("since"),
-                literal("held").label("standing"),
-                unknown_date.label("until"),
-            )
-            .join(RecordResult, RecordResult.id == RecordHolder.result_id)
-            .where(RecordHolder.build_id.in_(build_ids))
-        )
-        intervals = select(
-            RecordHolderHistory.build_id,
-            RecordHolderHistory.record_id,
-            RecordHolderHistory.held_from,
-            literal("former"),
-            RecordHolderHistory.held_until,
-        ).where(RecordHolderHistory.build_id.in_(build_ids))
-        tied = (
-            select(RecordTiedBuild.build_id, RecordResult.record_id, unknown_date, literal("tied"), unknown_date)
-            .join(RecordResult, RecordResult.id == RecordTiedBuild.result_id)
-            .where(RecordTiedBuild.build_id.in_(build_ids))
-        )
-        holdings = current.union_all(intervals, tied).subquery()
-        build_id, record_id, since, standing, until = holdings.c
-        # A build can hold one record under several definitions; name it by the newest.
-        rows = await session.execute(
-            select(
-                build_id,
-                RecordDefinition,
-                Record.criterion,
-                Record.category_key,
-                Version,
-                Record.retired_at.is_not(None),
-                func.max(since),
-                func.array_agg(standing.distinct()),
-                func.max(until),
-            )
-            .select_from(holdings)
-            .join(Record, Record.id == record_id)
-            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(Record.id))
-            .outerjoin(Version, Version.id == Record.version_id)
-            .group_by(build_id, Record.id, RecordDefinition.id, Version.id)
-            .order_by(RecordDefinition.inline_name, Record.id)
-        )
-        records = rows.all()
-        frontiers = {row[1].record_id for row in records if row[2] is RecordCriterion.FRONTIER}
-        points: dict[tuple[int, int], list[FrontierPoint]] = defaultdict(list)
-        periods: dict[tuple[int, int], list[FrontierPeriod]] = defaultdict(list)
-        if frontiers:
-            # Fetch each frontier once even if several builds on the page hold it.
-            frontier_rows = await session.execute(
-                select(Record.id, RecordResult.frontier["standings"]["points"], Record.frontier_history)
-                .outerjoin(RecordResult, RecordResult.record_id == Record.id)
-                .where(Record.id.in_(frontiers))
-            )
-            requested = set(build_ids)
-            for record_id, current_points, history in frontier_rows:
-                for point in _FRONTIER_POINTS.validate_python(current_points or ()):
-                    for identifier in requested.intersection((*point.holder_ids, *point.tied_ids)):
-                        points[record_id, identifier].append(point)
-                for period in _FRONTIER_HISTORY.validate_python(history or ()):
-                    for identifier in requested.intersection(period.holder_ids):
-                        periods[record_id, identifier].append(period)
-        held_records: dict[int, list[BuildRecord]] = defaultdict(list)
-        former_records: dict[int, list[BuildRecord]] = defaultdict(list)
-        tied_records: dict[int, list[BuildRecord]] = defaultdict(list)
-        for identifier, definition, criterion, category_key, version, retired, start, standings, end in records:
-            is_held = "held" in standings
-            key = definition.record_id, identifier
-            record = BuildRecord(
-                definition.record_id,
-                definition.name_for_category(category_key, criterion),
-                criterion,
-                start.to_stdlib() if start else None,
-                CategoryIdentity.edition_from_key(category_key),
-                version_id=version.id if version else None,
-                release=version.name if version else None,
-                retired=bool(retired),
-                until=end.to_stdlib() if end and not is_held else None,
-                frontier_points=tuple(points.get(key, ())),
-                frontier_history=tuple(periods.get(key, ())),
-            )
-            if is_held:
-                held_records[identifier].append(record)
-            elif "former" in standings:
-                former_records[identifier].append(record)
-            if "tied" in standings:
-                tied_records[identifier].append(replace(record, since=None, until=None))
-        return {
-            identifier: BuildRecords(
-                tuple(held_records[identifier]), tuple(former_records[identifier]), tuple(tied_records[identifier])
-            )
-            for identifier in held_records.keys() | former_records.keys() | tied_records.keys()
-        }
-
     async def load(self, session: AsyncSession, sql_build: Build) -> Build:
         mapped = await self.load_many(session, [sql_build])
         return mapped[0]
@@ -240,7 +121,7 @@ class BuildLoader:
             return []
         values = await self._load_cross_context(session, sql_builds)
         approved = [build.id for build in sql_builds if build.submission_status is BuildStatus.APPROVED]
-        records = await self.records(session, approved)
+        records = await build_titles(session, approved)
         previews = await self.retained_previews(session, approved)
         for build in sql_builds:
             build.retained_preview = previews.get(build.id)
