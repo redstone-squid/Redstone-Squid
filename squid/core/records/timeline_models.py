@@ -1,22 +1,27 @@
-"""Store release-specific record results and their reconstructed history."""
+"""Store record results shared across releases and their reconstructed history.
+
+A null `releases` holds the all-time scope.
+"""
 
 from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
-    DateTime,
     ForeignKey,
     Identity,
     Index,
     LargeBinary,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
 from sqlalchemy.orm import Mapped, mapped_column
+from whenever import Instant
 
 from squid.core.persistence.base import Base
+from squid.core.persistence.types import InstantUTC
 
 
 class TimelineTitle(Base, kw_only=True):
@@ -54,8 +59,15 @@ class TimelinePeriod(Base, kw_only=True):
         ExcludeConstraint(
             ("title_id", "="), ("releases", "&&"), ("held_during", "&&"), name="record_timeline_periods_no_overlap"
         ),
+        ExcludeConstraint(
+            ("title_id", "="),
+            ("held_during", "&&"),
+            where="releases IS NULL",
+            name="record_timeline_periods_all_time_no_overlap",
+        ),
         CheckConstraint(
-            "NOT isempty(releases) AND NOT isempty(held_during) AND lower_inc(held_during) AND NOT upper_inc(held_during)",
+            "(releases IS NULL OR NOT isempty(releases)) AND NOT isempty(held_during) "
+            "AND lower_inc(held_during) AND NOT upper_inc(held_during)",
             name="record_timeline_periods_bounds",
         ),
     )
@@ -64,7 +76,7 @@ class TimelinePeriod(Base, kw_only=True):
     title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="CASCADE"))
     outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
     held_during: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
-    releases: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE)
+    releases: Mapped[list[Range[int]] | None] = mapped_column(INT4MULTIRANGE)
 
 
 class TimelineCurrent(Base, kw_only=True):
@@ -74,13 +86,19 @@ class TimelineCurrent(Base, kw_only=True):
     __table_args__ = (
         Index("record_timeline_current_outcome_idx", "outcome_id"),
         ExcludeConstraint(("title_id", "="), ("releases", "&&"), name="record_timeline_current_no_overlap"),
+        Index(
+            "record_timeline_current_all_time_key",
+            "title_id",
+            unique=True,
+            postgresql_where=text("releases IS NULL"),
+        ),
         CheckConstraint("NOT isempty(releases)", name="record_timeline_current_releases"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="CASCADE"))
     outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
-    releases: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE)
+    releases: Mapped[list[Range[int]] | None] = mapped_column(INT4MULTIRANGE)
 
 
 class TimelinePublication(Base, kw_only=True):
@@ -92,7 +110,7 @@ class TimelinePublication(Base, kw_only=True):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="RESTRICT"))
     run_id: Mapped[int | None] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
-    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[Instant] = mapped_column(InstantUTC())
 
 
 class TimelinePublishedOutcome(Base, kw_only=True):
@@ -109,4 +127,4 @@ class TimelinePublishedOutcome(Base, kw_only=True):
         ForeignKey("record_timeline_publications.id", ondelete="RESTRICT"), index=True
     )
     outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
-    releases: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE)
+    releases: Mapped[list[Range[int]] | None] = mapped_column(INT4MULTIRANGE)

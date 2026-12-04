@@ -47,6 +47,9 @@ from squid.core.records.timeline_models import (
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
+type _Releases = tuple[Range[int], ...] | None
+"""Stored release runs, or None for all-time."""
+
 
 async def replace_release_timelines(
     session: AsyncSession,
@@ -124,7 +127,7 @@ async def replace_release_timelines(
     # so another publisher cannot adopt an outcome while we remove its last use.
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("record-timeline-outcomes", 0))))
     orphan_candidates: set[int] = set()
-    previous: dict[int, set[tuple[int, tuple[Range[int], ...]]]] = defaultdict(set)
+    previous: dict[int, set[tuple[int, _Releases]]] = defaultdict(set)
     for chunk in batched((*replaced_ids, *(title.id for title in retired)), 1000, strict=False):
         for model in (TimelinePeriod, TimelineCurrent):
             removed = await session.execute(
@@ -135,7 +138,7 @@ async def replace_release_timelines(
             for title_id, outcome_id, releases in removed:
                 orphan_candidates.add(outcome_id)
                 if model is TimelineCurrent and run is not None:
-                    previous[title_id].add((outcome_id, tuple(releases)))
+                    previous[title_id].add((outcome_id, tuple(releases) if releases is not None else None))
 
     wanted = {digest for _, entries in changed for _, digest in entries}
     outcome_ids: dict[bytes, int] = {}
@@ -154,15 +157,17 @@ async def replace_release_timelines(
 
     current: list[dict[str, object]] = []
     history: list[dict[str, object]] = []
-    current_by_title: dict[int, set[tuple[int, tuple[Range[int], ...]]]] = defaultdict(set)
+    current_by_title: dict[int, set[tuple[int, _Releases]]] = defaultdict(set)
     for title, entries in changed:
         for period, digest in entries:
-            ranges = tuple(Range(start, stop) for start, stop in period.releases)
+            ranges = (
+                tuple(Range(start, stop) for start, stop in period.releases) if period.releases is not None else None
+            )
             outcome_id = outcome_ids[digest]
             values: dict[str, object] = {
                 "title_id": title.id,
                 "outcome_id": outcome_id,
-                "releases": MultiRange(ranges),
+                "releases": MultiRange(ranges) if ranges is not None else None,
             }
             if period.current:
                 current.append(values)
@@ -192,8 +197,8 @@ async def replace_release_timelines(
 async def _archive_standings(
     session: AsyncSession,
     run: ComputationRun,
-    previous: dict[int, set[tuple[int, tuple[Range[int], ...]]]],
-    current: dict[int, set[tuple[int, tuple[Range[int], ...]]]],
+    previous: dict[int, set[tuple[int, _Releases]]],
+    current: dict[int, set[tuple[int, _Releases]]],
 ) -> None:
     changed = sorted(
         title_id for title_id in previous.keys() | current.keys() if previous.get(title_id) != current.get(title_id)
@@ -202,13 +207,14 @@ async def _archive_standings(
         record_rebuild_checkpoint("archiving release standings")
         versions = await session.execute(
             insert(TimelinePublication).returning(TimelinePublication.id, TimelinePublication.title_id),
-            [
-                {"title_id": title_id, "run_id": run.id, "published_at": run.completed_at.to_stdlib()}
-                for title_id in chunk
-            ],
+            [{"title_id": title_id, "run_id": run.id, "published_at": run.completed_at} for title_id in chunk],
         )
         states = [
-            {"publication_id": publication_id, "outcome_id": outcome_id, "releases": MultiRange(ranges)}
+            {
+                "publication_id": publication_id,
+                "outcome_id": outcome_id,
+                "releases": MultiRange(ranges) if ranges is not None else None,
+            }
             for publication_id, title_id in versions
             for outcome_id, ranges in current.get(title_id, ())
         ]
@@ -291,7 +297,7 @@ async def _published_standing(
 ) -> ReleaseStanding | None:
     publication_id = await session.scalar(
         select(TimelinePublication.id)
-        .where(TimelinePublication.title_id == title_id, TimelinePublication.published_at <= at)
+        .where(TimelinePublication.title_id == title_id, TimelinePublication.published_at <= Instant(at))
         .order_by(TimelinePublication.published_at.desc(), TimelinePublication.id.desc())
         .limit(1)
     )
@@ -317,7 +323,7 @@ async def _published_standing(
         session,
         replace(
             _standing(title, StandingOutcome.from_payload(payload), version_id),
-            published_at=published_at,
+            published_at=published_at.to_stdlib(),
             publication_baseline=run_id is None,
         ),
     )
@@ -395,7 +401,9 @@ async def _retired_standing(session: AsyncSession, title_id: int, version_id: in
     return await _describe_standing(
         session,
         replace(
-            _standing(title, StandingOutcome(), version_id), retired_at=retired_at, previous_publication_at=last_seen_at
+            _standing(title, StandingOutcome(), version_id),
+            retired_at=retired_at.to_stdlib(),
+            previous_publication_at=last_seen_at.to_stdlib(),
         ),
     )
 

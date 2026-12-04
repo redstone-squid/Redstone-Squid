@@ -207,8 +207,7 @@ class RecordComputationService:
                 for key in sorted(keys):
                     ranked.add(key)
                     for record in self._resolve_category(plan.snapshot, population.version_id, scope.categories[key]):
-                        if population.releases is not None:
-                            history.add(plan.edition, population.releases, record)
+                        history.add(plan.edition, population.releases, record)
                         records.extend(record.at_version(version) for version in population.scopes)
                     record_rebuild_checkpoint("ranking categories")
             keys = plan.keys if plan.keys is not None else ranked | {key for _, key in plan.snapshot.prior.live}

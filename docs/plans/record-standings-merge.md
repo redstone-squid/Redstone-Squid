@@ -28,25 +28,24 @@ stay compatible with each other.
 ## Target model
 
 - A **title** is `(build_kind, category_key, criterion)`. The category key
-  already includes the edition. `record_titles` loses `version_id` and is the
-  only identity table. Names stay in `title_definitions`, one per rules revision.
+  already includes the edition. One table holds titles. Names stay in
+  `title_definitions`, one per rules revision.
 - A **scope** is all-time or a set of concrete releases. Aliases resolve to a
   release when read, so moving one republishes nothing.
-- `title_results`, `title_holders` and `title_tied_builds` hold one current
-  result per title and scope. `releases INT4MULTIRANGE` is null for all-time,
-  and no two of a title's rows overlap. Holders stay normalized: build pages,
-  search, tag filters and creator filters query them.
-- `title_holder_history` and `title_ledger` gain the same `releases` column. A
-  ledger publication writes one row for each distinct outcome. When a run of
-  releases loses its holders, it gets a retired row. The ledger is the only
-  record of what Squid showed. The timeline archive and its baseline fold into
-  it.
-- Old record IDs survive. The merged title keeps the all-time record's ID, or
-  the lowest ID if there is no all-time record. `record_title_redirects`
-  maps every other old ID to its title and release, for links and
-  subscriptions.
+- A title's current standing is one row per distinct outcome, covering
+  `releases INT4MULTIRANGE`, null for all-time. No two of a title's rows
+  overlap. Reconstructed holder periods and published snapshots use the same
+  shape. Holders are indexed per outcome, so build pages, search, tag filters
+  and creator filters can find a build's titles.
+- Old record IDs survive. A title takes the all-time record's ID, or the
+  lowest ID if there is no all-time record. `record_title_redirects` maps
+  every other old ID to its title and release, for links and subscriptions.
 - The computation and the API share one typed outcome: holders with their
   measurement snapshots, ties, gaps, history completeness and frontier points.
+
+The `record_timeline_*` tables already have this shape for releases. They
+grow until they hold everything, readers move to them one at a time, and then
+the old tables go. Every commit keeps a working tree.
 
 Door regions and registered width ranges are keyed by query, not by record ID,
 and stay as they are.
@@ -64,27 +63,29 @@ and stay as they are.
    categories twice: once to find affected keys, once to rank them.
    Release history now follows published holder history, so ties no longer
    split a period.
-3. **Range-aware storage.** In one migration, merge `record_titles` by title,
-   write redirects, add `releases` to results, history and ledger, and move the
-   timeline rows into them. Drop the `record_timeline_*` tables. Publication
-   diffs and fingerprints work per title and scope. Retirement is per scope;
-   a title retires when it has no rows.
-4. **Readers.** Listings, categories, series, choice counts, build pages, tags,
-   suggestions, search projection, the bot browser, exports and the submission
-   preview all resolve a scope to `all_time` or one release, then filter on
-   `releases @> v`. Search indexes each title at all-time and at each alias
-   target. Older releases are reached by browsing.
-5. **Events and notifications.** `RecordChange` names a title and the releases
-   that changed (null for all-time). A subscription names a title and a scope
-   key: `all_time`, an alias name or a release ID. An alias subscription fires
-   when its target is among the changed releases. Drift, backstop, inspection
-   and `door:record:<id>` work items move to titles.
+3. **Complete the timeline.** Store all-time standings with null releases.
+   Index holders per outcome. Store what the old result rows keep that the
+   outcome lacks: door evidence, gap reasons and frontier entrants.
+4. **Readers.** Move listings, categories, series, choice counts, build pages,
+   tags, suggestions, the search projection, the bot browser, exports and
+   the submission preview to titles. Each resolves a scope to all-time or one
+   release and filters on `releases @> v`. Search indexes each title at
+   all-time and at each alias target. Older releases are reached by browsing.
+5. **Events and notifications.** Derive `RecordChange` from timeline diffs,
+   naming a title and the releases that changed (null for all-time). A
+   subscription names a title and a scope key: `all_time`, an alias name or a
+   release ID. An alias subscription fires when its target is among the
+   changed releases. Drift, backstop, inspection and `door:record:<id>` work
+   items move to titles.
 6. **API and web.** `GET /v1/records/{id}?version=` serves any scope, including
    `at` and `as_published_at`. `/v1/records/standings/{version}` becomes the
    listing's `version` filter. Old IDs redirect. One record page, whose version
    picker comes from coverage, and no `legacy` map.
-7. **Docs.** Rewrite `record-computation.md` around titles and scopes, and
-   move this plan to `completed/`.
+7. **Contract.** Copy `title_ledger` into the publication archive, renumber
+   titles to the old record IDs, write redirects, and drop `record_titles`'
+   version scope and the `title_*` result, holder, history and ledger
+   tables. Stop publishing per version scope. Rewrite `record-computation.md`
+   around titles and scopes, and move this plan to `completed/`.
 
 ## Verification
 

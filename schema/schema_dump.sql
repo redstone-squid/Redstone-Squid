@@ -5429,7 +5429,7 @@ CREATE TABLE public.record_timeline_current (
     id bigint NOT NULL,
     title_id bigint NOT NULL,
     outcome_id bigint NOT NULL,
-    releases int4multirange NOT NULL,
+    releases int4multirange,
     CONSTRAINT record_timeline_current_releases CHECK ((NOT isempty(releases)))
 );
 
@@ -5496,8 +5496,8 @@ CREATE TABLE public.record_timeline_periods (
     title_id bigint NOT NULL,
     outcome_id bigint NOT NULL,
     held_during tstzrange NOT NULL,
-    releases int4multirange NOT NULL,
-    CONSTRAINT record_timeline_periods_bounds CHECK (((NOT isempty(releases)) AND (NOT isempty(held_during)) AND lower_inc(held_during) AND (NOT upper_inc(held_during))))
+    releases int4multirange,
+    CONSTRAINT record_timeline_periods_bounds CHECK ((((releases IS NULL) OR (NOT isempty(releases))) AND (NOT isempty(held_during)) AND lower_inc(held_during) AND (NOT upper_inc(held_during))))
 );
 
 
@@ -5535,6 +5535,13 @@ CREATE TABLE public.record_timeline_publications (
 
 
 --
+-- Name: TABLE record_timeline_publications; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.record_timeline_publications IS 'A snapshot of the releases and outcomes shown for a title.';
+
+
+--
 -- Name: record_timeline_publications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -5556,9 +5563,16 @@ CREATE TABLE public.record_timeline_published_outcomes (
     id bigint NOT NULL,
     publication_id bigint NOT NULL,
     outcome_id bigint NOT NULL,
-    releases int4multirange NOT NULL,
+    releases int4multirange,
     CONSTRAINT record_timeline_published_outcomes_releases CHECK ((NOT isempty(releases)))
 );
+
+
+--
+-- Name: TABLE record_timeline_published_outcomes; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.record_timeline_published_outcomes IS 'One outcome shared by the releases inside an archived publication.';
 
 
 --
@@ -8968,6 +8982,14 @@ ALTER TABLE ONLY public.record_timeline_outcomes
 
 
 --
+-- Name: record_timeline_periods record_timeline_periods_all_time_no_overlap; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_timeline_periods
+    ADD CONSTRAINT record_timeline_periods_all_time_no_overlap EXCLUDE USING gist (title_id WITH =, held_during WITH &&) WHERE ((releases IS NULL));
+
+
+--
 -- Name: record_timeline_periods record_timeline_periods_no_overlap; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10581,6 +10603,13 @@ CREATE INDEX record_recompute_queue_title_idx ON public.record_recompute_queue U
 
 
 --
+-- Name: record_timeline_current_all_time_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX record_timeline_current_all_time_key ON public.record_timeline_current USING btree (title_id) WHERE (releases IS NULL);
+
+
+--
 -- Name: record_timeline_current_outcome_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11736,6 +11765,20 @@ CREATE TRIGGER record_recompute_queue_work_activity AFTER INSERT OR DELETE OR UP
 
 
 --
+-- Name: record_timeline_publications record_timeline_publications_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER record_timeline_publications_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.record_timeline_publications FOR EACH STATEMENT EXECUTE FUNCTION public.reject_title_ledger_mutation();
+
+
+--
+-- Name: record_timeline_published_outcomes record_timeline_published_outcomes_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER record_timeline_published_outcomes_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.record_timeline_published_outcomes FOR EACH STATEMENT EXECUTE FUNCTION public.reject_title_ledger_mutation();
+
+
+--
 -- Name: record_titles record_titles_enqueue_search_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11747,20 +11790,6 @@ CREATE TRIGGER record_titles_enqueue_search_delete AFTER DELETE ON public.record
 --
 
 CREATE TRIGGER record_titles_enqueue_search_update AFTER UPDATE ON public.record_titles REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_search_projection();
-
-
---
--- Name: record_timeline_publications reject_mutation; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reject_mutation BEFORE DELETE OR UPDATE OR TRUNCATE ON public.record_timeline_publications FOR EACH STATEMENT EXECUTE FUNCTION public.reject_title_ledger_mutation();
-
-
---
--- Name: record_timeline_published_outcomes reject_mutation; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reject_mutation BEFORE DELETE OR UPDATE OR TRUNCATE ON public.record_timeline_published_outcomes FOR EACH STATEMENT EXECUTE FUNCTION public.reject_title_ledger_mutation();
 
 
 --

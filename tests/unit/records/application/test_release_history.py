@@ -24,7 +24,7 @@ def source(build: int, day: int | None, volume: int, *versions: int) -> Candidat
     )
 
 
-def smallest(*sources: CandidateBuild) -> list[ReleasePeriod]:
+def smallest(*sources: CandidateBuild, all_time: bool = False) -> list[ReleasePeriod]:
     snapshot = RecordSnapshot(
         kind=BuildKind.DOOR,
         captured_at=datetime.now(UTC),
@@ -38,7 +38,7 @@ def smallest(*sources: CandidateBuild) -> list[ReleasePeriod]:
     return [
         row
         for row in RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot).release_periods
-        if row.criterion is RecordCriterion.SMALLEST
+        if row.criterion is RecordCriterion.SMALLEST and (row.releases is None) == all_time
     ]
 
 
@@ -63,6 +63,16 @@ def test_undated_winners_only_appear_in_current_standings_and_ties_keep_the_peri
     assert current.outcome.history_complete is False
     assert current.current
     assert current.held_from is None
+
+
+def test_all_time_periods_follow_every_build_without_release_runs() -> None:
+    rows = smallest(source(1, 1, 40, 1), source(2, 2, 30, 2), all_time=True)
+    current = [row for row in rows if row.current]
+    assert [row.outcome.holders[0].build_id for row in current] == [2]
+    assert [(row.held_from.day, row.held_until.day if row.held_until else None) for row in rows if row.held_from] == [
+        (1, 2),
+        (2, None),
+    ]
 
 
 def test_dual_edition_build_only_competes_in_matching_release_ids() -> None:
@@ -95,7 +105,7 @@ def test_family_frontier_current_matches_live_configuration_standings() -> None:
     service = RecordComputationService(uow_factory=Mock())
     records = {record.criterion: record for record in service.compute_snapshot(snapshot).records if record.version_id}
     for period in service.compute_snapshot(snapshot).release_periods:
-        if not period.current:
+        if not period.current or period.releases is None:
             continue
         record = records[period.criterion]
         candidates = {c.build_id: c for c in record.category.candidates}
@@ -128,6 +138,10 @@ def test_undated_frontier_holder_leaves_history_incomplete() -> None:
         full=True,
     )
     periods = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot).release_periods
-    frontier = next(period for period in periods if period.criterion is RecordCriterion.FRONTIER and period.current)
+    frontier = next(
+        period
+        for period in periods
+        if period.criterion is RecordCriterion.FRONTIER and period.current and period.releases
+    )
     assert 2 in {holder.build_id for holder in frontier.outcome.holders}
     assert frontier.outcome.history_complete is False

@@ -238,3 +238,37 @@ async def test_release_publication_keeps_the_old_outcome_and_records_retirement(
         assert retired.retired_at == start + timedelta(days=3)
         assert retired.previous_publication_at == new.published_at
         assert retired.holder_build_ids == ()
+
+
+async def test_all_time_standing_shares_the_title_without_covering_releases(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        version = Version(edition="Java", major_version=42, minor_version=0, patch_number=0)
+        session.add(version)
+        await session.flush()
+        release = ReleasePeriod(
+            edition="Java",
+            category_key="door:door|2x2|t[]|Door:r[]:p[]",
+            criterion=RecordCriterion.SMALLEST,
+            held_from=None,
+            held_until=None,
+            releases=((version.id, version.id + 1),),
+            outcome=StandingOutcome((StandingHolder(7, {}),)),
+            current=True,
+        )
+        all_time = replace(release, releases=None, outcome=StandingOutcome((StandingHolder(8, {}),)))
+        publish = partial(replace_release_timelines, session, BuildKind.DOOR)
+        await publish([release, all_time])
+        assert await session.scalar(select(func.count()).select_from(TimelineTitle)) == 1
+        outcome = await release_outcome_at(
+            session,
+            kind=BuildKind.DOOR,
+            category_key=release.category_key,
+            criterion=release.criterion,
+            version_id=version.id,
+        )
+        assert outcome == release.outcome
+        with pytest.raises(IntegrityError, match="record_timeline_current_all_time_key"):
+            async with session.begin_nested():
+                await publish([release, all_time, replace(all_time, outcome=StandingOutcome())])
