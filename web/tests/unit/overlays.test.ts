@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const text = (value: string) => createRawSnippet(() => ({ render: () => `<p>${value}</p>` }));
+const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe("Dialog and Sheet", () => {
   it.each([false, true])(
@@ -188,24 +188,16 @@ describe("Picker", () => {
 });
 
 describe("Popover", () => {
-  it("opens a named panel and returns focus to the trigger when closed", async () => {
-    const user = userEvent.setup();
+  it("renders a native popover right after its trigger", () => {
     render(Popover, {
-      label: "What pending means",
-      closeLabel: "Close",
       trigger: { label: "Help" },
-      children: text("A moderator checks the evidence."),
+      children: text("Checked first."),
     });
     const trigger = screen.getByRole("button", { name: "Help" });
-    await user.click(trigger);
-    const panel = await screen.findByRole("dialog", { hidden: true });
-    expect(panel).toHaveAttribute("aria-label", "What pending means");
-    expect(panel).toHaveTextContent("A moderator checks the evidence.");
-    await user.click(within(panel).getByRole("button", { hidden: true }));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument(),
-    );
-    expect(trigger).toHaveFocus();
+    const panel = trigger.nextElementSibling as HTMLElement;
+    expect(trigger).toHaveAttribute("popovertarget", panel.id);
+    expect(panel).toHaveAttribute("popover", "auto");
+    expect(panel).toHaveTextContent("Checked first.");
   });
 });
 

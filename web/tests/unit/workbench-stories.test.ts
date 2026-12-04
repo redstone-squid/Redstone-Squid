@@ -24,7 +24,12 @@ import ChartStories from "@/workbench/stories/ChartStories.svelte";
 import MotionStories from "@/workbench/stories/MotionStories.svelte";
 
 // Building blocks of other components, with no use on their own.
-const INTERNAL = new Set(["forms/FieldFrame", "forms/CharacterCount", "overlays/ModalFrame"]);
+const INTERNAL = new Set([
+  "forms/FieldFrame",
+  "forms/FieldHelp",
+  "forms/CharacterCount",
+  "overlays/ModalFrame",
+]);
 
 describe("workbench", () => {
   it("has a story for every src/ui component", () => {

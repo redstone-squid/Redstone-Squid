@@ -115,6 +115,12 @@
         placeholder="CircuitSage"
       />
     </Variant>
+    <Variant label={m.storyHelp()}>
+      <TextField
+        label={m.storyCreator()}
+        help={{ text: m.storyCreatorHelp(), label: m.storyAboutCreator() }}
+      />
+    </Variant>
     <Variant label={m.storyOptional()}>
       <TextField label={m.storyVideoLink()} detail={m.storyOptional()} type="url" />
     </Variant>
@@ -366,6 +372,16 @@
           inputmode="numeric"
           width="xs"
         />
+      </FieldGroup>
+    </Variant>
+    <Variant label={m.storyHelp()}>
+      <FieldGroup
+        label={m.storyDoorSize()}
+        help={{ text: m.storyDoorSizeHelp(), label: m.storyAboutDoorSize() }}
+        layout="row"
+      >
+        <TextField label={m.storyWidth()} inputmode="numeric" value="3" width="xs" />
+        <TextField label={m.storyHeight()} inputmode="numeric" value="3" width="xs" />
       </FieldGroup>
     </Variant>
     <Variant label={m.storyError()}>

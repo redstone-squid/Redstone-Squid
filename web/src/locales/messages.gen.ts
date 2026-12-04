@@ -1309,6 +1309,18 @@ export function baselineSearchHint(
   }
 }
 
+/** About title preference filters */
+export function baselineSearchHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "About title preference filters";
+    case "zh-CN":
+      return "关于标题偏好筛选";
+    case "en-XA":
+      return "[" + "Åƀöûţ ţîţļé þŕéƒéŕéñçé ƒîļţéŕš" + "············]";
+  }
+}
+
 /** Search by size, type, or name. Add restriction filters to narrow the results. */
 export function searchByFacts(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1346,6 +1358,21 @@ export function commonPrevious(locale: Locale = getLocale()): string {
       return "上一页";
     case "en-XA":
       return "[" + "Þŕéṽîöûš" + "····]";
+  }
+}
+
+/** About { $subject } */
+export function commonAbout(
+  args: { subject: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "About " + formatValue(locale, args.subject);
+    case "zh-CN":
+      return "关于" + formatValue(locale, args.subject);
+    case "en-XA":
+      return "[" + "Åƀöûţ " + formatValue(locale, args.subject) + "···]";
   }
 }
 

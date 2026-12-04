@@ -59,7 +59,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | A modal task, or a panel from a screen edge               | `overlays/Dialog`, `overlays/Sheet`; give triggers a `fallbackHref`                  |
 | Actions or links behind a button                          | `overlays/Menu`; `nojs` for links and forms that work without JavaScript             |
 | Picking one link from a long set, such as a version       | `overlays/Picker`, searchable once hydrated; `sets` adds a switch such as edition    |
-| Help beside a control, names of icon buttons              | `overlays/Popover`, `overlays/Tooltip` (never the only source of information)        |
+| Background behind a "?", names of icon buttons            | a field's `help`, `overlays/Popover`, `overlays/Tooltip` (never essential)           |
 | Filters in the URL, focus after a change, island fetching | `lib/url-state`, `lib/focus`, `lib/query-client`, `lib/page-swap`                    |
 
 Features and layouts build on these: lint rejects raw `<button>`, `<input>`, `<select>`,

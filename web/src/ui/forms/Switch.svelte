@@ -4,6 +4,7 @@
   import { cn } from "@/ui/cn";
   import Spinner from "@/ui/feedback/Spinner.svelte";
   import { fieldAttributes, type FieldMessages } from "@/ui/forms/field";
+  import FieldHelp from "./FieldHelp.svelte";
   import { fieldErrorClass, fieldMessageClass, labelClass } from "./styles";
 
   /**
@@ -19,6 +20,7 @@
     label,
     detail,
     hint,
+    help,
     error,
     id,
     "aria-describedby": describedBy,
@@ -42,10 +44,12 @@
 
 <div class={cn("flex min-w-0 items-start justify-between gap-4 text-sm", className)}>
   <div class="grid min-w-0 gap-1">
-    <label class={labelClass} for={control.id}
-      >{label}{#if detail !== undefined}
-        <span class="ms-1 font-normal text-fg-muted">({detail})</span>{/if}</label
-    >
+    <div class="flex items-start gap-1">
+      <label class={labelClass} for={control.id}
+        >{label}{#if detail !== undefined}
+          <span class="ms-1 font-normal text-fg-muted">({detail})</span>{/if}</label
+      ><FieldHelp {help} />
+    </div>
     {#if hint != null && hint !== ""}<p id={`${control.id}-hint`} class={fieldMessageClass}>
         {hint}
       </p>{/if}

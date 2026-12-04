@@ -4,6 +4,7 @@
   import type { ClassValue, HTMLAttributes } from "svelte/elements";
   import { cn } from "@/ui/cn";
   import { fieldAttributes, type FieldMessages } from "@/ui/forms/field";
+  import FieldHelp from "./FieldHelp.svelte";
   import { fieldErrorClass, fieldMessageClass, labelClass } from "./styles";
 
   /**
@@ -28,6 +29,7 @@
     label,
     detail,
     hint,
+    help,
     error,
     labelVisibility = "visible",
     width = "full",
@@ -48,16 +50,20 @@
 {#snippet caption()}{label}{#if detail !== undefined}
     <span class="ms-1 font-normal text-fg-muted">({detail})</span>{/if}{/snippet}
 <div class={cn("grid min-w-0 content-start gap-1.5 text-sm", className)}>
+  <!-- The "?" sits outside the label, so its name never joins the control's. -->
   {#if inline}
-    <label class="flex items-start gap-2.5" for={control.id}
-      >{@render children(control)}<span class={labelClass}>{@render caption()}</span></label
-    >
+    <div class="flex items-start gap-1">
+      <label class="flex items-start gap-2.5" for={control.id}
+        >{@render children(control)}<span class={labelClass}>{@render caption()}</span></label
+      >
+      <FieldHelp {help} />
+    </div>
   {:else}
-    <label
-      id={`${control.id}-label`}
-      class={cn(labelClass, labelVisibility === "hidden" && "sr-only")}
-      for={control.id}>{@render caption()}</label
-    >
+    <div class={cn("flex items-start gap-1", labelVisibility === "hidden" && "sr-only")}>
+      <label id={`${control.id}-label`} class={labelClass} for={control.id}
+        >{@render caption()}</label
+      ><FieldHelp {help} />
+    </div>
     <div class={cn("relative min-w-0", widths[width])}>{@render children(control)}</div>
   {/if}
   {#if hasHint || aside}

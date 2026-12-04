@@ -263,19 +263,13 @@
 
 <Story name="Popover" source="overlays/Popover" description={m.storyPopoverDescription()}>
   <div class="flex flex-wrap gap-6">
-    {#each ["bottom", "top", "end"] as const as placement (placement)}
-      <Variant label={placement}>
+    {#each ["start", "end"] as const as align (align)}
+      <Variant label={align}>
         <Popover
-          {placement}
-          label={m.storyWhatPendingMeans()}
-          closeLabel={m.storyClose()}
+          {align}
           trigger={{ label: m.storyStatusHelp(), icon: Info, variant: "quiet", size: "sm" }}
+          >{m.storyAModeratorChecksTheEvidenceBeforeTheRecord()}</Popover
         >
-          <p class="font-semibold">{m.storyPendingReview()}</p>
-          <p class="text-fg-muted">
-            {m.storyAModeratorChecksTheEvidenceBeforeTheRecord()}
-          </p>
-        </Popover>
       </Variant>
     {/each}
   </div>

@@ -350,27 +350,19 @@ export function storyNojsLinks(locale: Locale = getLocale()): string {
   }
 }
 
-/** Non-modal help beside its trigger. */
+/** A short explanation behind a button. Works without JavaScript. */
 export function storyPopoverDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Non-modal help beside its trigger.";
+      return "A short explanation behind a button. Works without JavaScript.";
     case "zh-CN":
-      return "在触发控件旁显示的非模态帮助。";
+      return "藏在按钮后的简短说明，无需 JavaScript 即可使用。";
     case "en-XA":
-      return "[" + "Ñöñ-ɱöđåļ ĥéļþ ƀéšîđé îţš ţŕîĝĝéŕ." + "··············]";
-  }
-}
-
-/** What pending means */
-export function storyWhatPendingMeans(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "What pending means";
-    case "zh-CN":
-      return "待审核是什么意思";
-    case "en-XA":
-      return "[" + "Ŵĥåţ þéñđîñĝ ɱéåñš" + "········]";
+      return (
+        "[" +
+        "Å šĥöŕţ éẋþļåñåţîöñ ƀéĥîñđ å ƀûţţöñ. Ŵöŕķš ŵîţĥöûţ ĴåṽåŠçŕîþţ." +
+        "·························]"
+      );
   }
 }
 

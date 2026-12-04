@@ -154,7 +154,10 @@
       type="checkbox"
       name="restriction"
       label={m.recordsFilterRequiredRestrictions()}
-      hint={m.recordsFilterRequiredRestrictionsHint()}
+      help={{
+        text: m.recordsFilterRequiredRestrictionsHint(),
+        label: m.commonAbout({ subject: m.recordsFilterRequiredRestrictions() }),
+      }}
       options={tagOptions(restrictions)}
       value={filters.restrictions}
       {search}
@@ -166,7 +169,10 @@
   <ChoiceGroup
     name="creator"
     label={m.recordsFilterCreator()}
-    hint={m.recordsFilterCreatorHint()}
+    help={{
+      text: m.recordsFilterCreatorHint(),
+      label: m.commonAbout({ subject: m.recordsFilterCreator() }),
+    }}
     options={[
       any,
       ...choices.creators.map((choice) => ({

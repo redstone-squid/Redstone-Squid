@@ -2218,6 +2218,74 @@ export function storyAddLink(locale: Locale = getLocale()): string {
   }
 }
 
+/** Help */
+export function storyHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Help";
+    case "zh-CN":
+      return "帮助";
+    case "en-XA":
+      return "[" + "Ĥéļþ" + "··]";
+  }
+}
+
+/** Whoever designed the build, even if someone else submitted it. */
+export function storyCreatorHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Whoever designed the build, even if someone else submitted it.";
+    case "zh-CN":
+      return "设计这个作品的人，即使提交者另有其人。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵĥöéṽéŕ đéšîĝñéđ ţĥé ƀûîļđ, éṽéñ îƒ šöɱéöñé éļšé šûƀɱîţţéđ îţ." +
+        "·························]"
+      );
+  }
+}
+
+/** About creator */
+export function storyAboutCreator(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "About creator";
+    case "zh-CN":
+      return "关于作者";
+    case "en-XA":
+      return "[" + "Åƀöûţ çŕéåţöŕ" + "······]";
+  }
+}
+
+/** Width and height count the opening, not the frame around it. */
+export function storyDoorSizeHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Width and height count the opening, not the frame around it.";
+    case "zh-CN":
+      return "宽和高按门洞计算，不含周围的框架。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵîđţĥ åñđ ĥéîĝĥţ çöûñţ ţĥé öþéñîñĝ, ñöţ ţĥé ƒŕåɱé åŕöûñđ îţ." +
+        "························]"
+      );
+  }
+}
+
+/** About door size */
+export function storyAboutDoorSize(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "About door size";
+    case "zh-CN":
+      return "关于门的尺寸";
+    case "en-XA":
+      return "[" + "Åƀöûţ đööŕ šîžé" + "······]";
+  }
+}
+
 /** Add “{ $text }” */
 export function storyAddOption(
   args: { text: string | number },

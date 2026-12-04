@@ -17,6 +17,7 @@
     label,
     detail,
     hint,
+    help,
     error,
     labelVisibility,
     width,
@@ -42,6 +43,7 @@
   {label}
   {detail}
   {hint}
+  {help}
   {error}
   {labelVisibility}
   {width}

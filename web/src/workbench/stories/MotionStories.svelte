@@ -156,9 +156,7 @@
     <Sheet title="Filters" closeLabel="Close" trigger={{ label: "Sheet" }}>
       <p>312 builds match.</p>
     </Sheet>
-    <Popover trigger={{ label: "Popover" }} label="What pending means" closeLabel="Close">
-      <p class="text-sm">A moderator checks the evidence first.</p>
-    </Popover>
+    <Popover trigger={{ label: "Popover" }}>A moderator checks the evidence first.</Popover>
     <Menu trigger={{ label: "Menu" }} label="Build actions" items={menuItems} />
     <Menu trigger={{ label: "Language" }} label="Language" items={linkItems} nojs />
     <Tooltip content="Status help">

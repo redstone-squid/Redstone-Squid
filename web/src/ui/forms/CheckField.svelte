@@ -11,6 +11,7 @@
     label,
     detail,
     hint,
+    help,
     error,
     id,
     "aria-describedby": describedBy,
@@ -25,6 +26,7 @@
   {label}
   {detail}
   {hint}
+  {help}
   {error}
   {id}
   aria-describedby={describedBy}

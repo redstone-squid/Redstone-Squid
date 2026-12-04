@@ -3,6 +3,7 @@
   import type { HTMLFieldsetAttributes } from "svelte/elements";
   import { cn } from "@/ui/cn";
   import { fieldAttributes, type FieldMessages } from "@/ui/forms/field";
+  import FieldHelp from "./FieldHelp.svelte";
   import { fieldErrorClass, fieldMessageClass, labelClass } from "./styles";
 
   /**
@@ -18,6 +19,7 @@
     label,
     detail,
     hint,
+    help,
     error,
     labelVisibility = "visible",
     layout = "stack",
@@ -31,15 +33,24 @@
   const hasHint = $derived(hint != null && hint !== "");
 </script>
 
+<!-- The legend holds the "?", so the label alone names the fieldset. -->
 <fieldset
   {...props}
   id={attributes.id}
+  aria-labelledby={`${attributes.id}-label`}
   aria-describedby={attributes["aria-describedby"]}
   class={cn("grid min-w-0 content-start gap-3 text-sm", className)}
 >
-  <legend class={cn(labelClass, "mb-1.5", labelVisibility === "hidden" && "sr-only")}
-    >{label}{#if detail !== undefined}
-      <span class="ms-1 font-normal text-fg-muted">({detail})</span>{/if}</legend
+  <legend
+    class={cn(
+      labelClass,
+      "mb-1.5 flex items-start gap-1",
+      labelVisibility === "hidden" && "sr-only",
+    )}
+    ><span id={`${attributes.id}-label`}
+      >{label}{#if detail !== undefined}
+        <span class="ms-1 font-normal text-fg-muted">({detail})</span>{/if}</span
+    ><FieldHelp {help} /></legend
   >
   {#if hasHint}<p id={`${attributes.id}-hint`} class={fieldMessageClass}>
       {hint}

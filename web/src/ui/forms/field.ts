@@ -6,11 +6,19 @@ export type FieldMessages = {
   detail?: string;
   hint?: string | null;
   error?: string | null;
+  /**
+   * Background the reader may want but doesn't need to fill the field, behind a "?" after the
+   * label. `label` names that button, such as "About creator". Put anything the reader needs
+   * to act in `hint`.
+   */
+  help?: FieldHelp;
   /** Hide the label only where a visible heading names the field, such as a table cell. */
   labelVisibility?: "visible" | "hidden";
   /** Size the control to its expected value: `md`, `sm` and `xs` fit 30, 16 and 8 characters. */
   width?: "full" | "md" | "sm" | "xs";
 };
+
+export type FieldHelp = { text: string; label: string };
 
 type FieldAccessibility = Pick<FieldMessages, "hint" | "error"> & {
   "aria-describedby"?: string | null;

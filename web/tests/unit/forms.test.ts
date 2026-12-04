@@ -68,6 +68,29 @@ describe("text fields", () => {
     expect(status).toHaveTextContent("9/10");
   });
 
+  it("puts help behind a button that never joins the field's name", () => {
+    const help = { text: "Whoever designed it.", label: "About creator" };
+    render(TextField, { label: "Creator", help });
+    expect(screen.getByRole("textbox", { name: "Creator" })).not.toHaveAccessibleDescription();
+    const button = screen.getByRole("button", { name: "About creator" });
+    const panel = button.nextElementSibling as HTMLElement;
+    expect(button).toHaveAttribute("popovertarget", panel.id);
+    expect(panel).toHaveAttribute("popover", "auto");
+    expect(panel).toHaveTextContent(help.text);
+  });
+
+  it("names a fieldset by its legend's label without the help button", () => {
+    render(ChoiceGroup, {
+      name: "creator",
+      label: "Creator",
+      help: { text: "Credited by the holder.", label: "About creator" },
+      options: [{ value: "1", label: "Kiyo" }],
+    });
+    expect(screen.getByRole("group", { name: "Creator" })).toContainElement(
+      screen.getByRole("button", { name: "About creator" }),
+    );
+  });
+
   it("renders select options after a placeholder", () => {
     render(SelectField, {
       label: "Category",

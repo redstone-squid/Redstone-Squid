@@ -9,5 +9,5 @@ import Text from "@/ui/content/Text.svelte";
 <CatalogueLayout title={m.searchHelpTitle()} canonicalPath="/search/help" noindex>
   <PageHeader title={m.searchHelpTitle()} />
   <Text>{m.searchByFacts()}</Text>
-  <BaselineHint prefs={Astro.locals.baselines} url={Astro.url} />
+  <BaselineHint prefs={Astro.locals.baselines} url={Astro.url} explain="inline" />
 </CatalogueLayout>
