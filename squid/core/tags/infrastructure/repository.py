@@ -14,7 +14,8 @@ from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
 from squid.core.edits.domain import Revision
 from squid.core.persistence.revisions import flush_revision
-from squid.core.records.models import Record, RecordResult
+from squid.core.records.models import RecordDefinition, RecordDefinitionTag
+from squid.core.records.timeline_models import TimelineCurrent, TimelineTitle
 from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagSlug
@@ -91,10 +92,17 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             .correlate(TagDefinition)
             .scalar_subquery()
         )
+        # Count each title once, at its all-time standing.
         records = (
-            select(func.count(RecordResult.id))
-            .join(Record, Record.id == RecordResult.record_id)
-            .where(RecordResult.matches_tag(TagDefinition.id))
+            select(func.count())
+            .select_from(TimelineCurrent)
+            .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
+            .where(
+                TimelineCurrent.releases.is_(None),
+                RecordDefinitionTag.matches(
+                    RecordDefinition.latest_id(TimelineTitle.id), TimelineTitle.category_key, TagDefinition.id
+                ),
+            )
             .correlate(TagDefinition)
             .scalar_subquery()
         )

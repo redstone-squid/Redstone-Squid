@@ -482,10 +482,6 @@ class RecordResult(Base, kw_only=True):
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
     )
 
-    @classmethod
-    def matches_tag(cls, tag_id: int | InstrumentedAttribute[int]) -> ColumnElement[bool]:
-        return RecordDefinitionTag.matches(cls.definition_id, Record.category_key, tag_id)
-
 
 class RecordCategoryMembership(Base, kw_only=True):
     """Build IDs at the last publication of a scoped category, including deleted builds awaiting recomputation."""
