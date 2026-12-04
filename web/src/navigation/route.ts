@@ -10,6 +10,7 @@ type FormDestination = {
 };
 
 /** Features extend this interface with context their destinations can consume. */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- Context keys use interface merging.
 export interface NavigationContext {
   locale?: Locale;
 }

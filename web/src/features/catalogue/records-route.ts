@@ -12,6 +12,7 @@ export type Edition = RecordView["edition"];
 export type RecordScope = { edition: Edition; scope: string };
 
 declare module "@/navigation/route" {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- Context keys use interface merging.
   interface NavigationContext {
     recordScope?: RecordScope;
   }

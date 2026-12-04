@@ -4,6 +4,7 @@ import type { Group } from "./groups";
 
 type Appearance = { theme: Theme; contrast: Contrast };
 declare module "@/navigation/route" {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- Context keys use interface merging.
   interface NavigationContext {
     appearance?: { theme: Theme; contrast: Contrast | null };
   }
