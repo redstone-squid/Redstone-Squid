@@ -37,9 +37,10 @@ stay compatible with each other.
   overlap. Reconstructed holder periods and published snapshots use the same
   shape. Holders are indexed per outcome, so build pages, search, tag filters
   and creator filters can find a build's titles.
-- Old record IDs survive. A title takes the all-time record's ID, or the
-  lowest ID if there is no all-time record. `record_title_redirects` maps
-  every other old ID to its title and release, for links and subscriptions.
+- A title takes its all-time record's ID, or the lowest ID if there is no
+  all-time record, so all-time links keep working. Other old record IDs are a
+  clean break, decided with the maintainer: follows were migrated in step 5,
+  and links to per-release records stop resolving.
 - The computation and the API share one typed outcome: holders with their
   measurement snapshots, ties, gaps, history completeness and frontier points.
 
@@ -96,8 +97,7 @@ and stay as they are.
    - Drift and inspection still read the per-scope results for members and
      gaps; step 7 has to keep membership per scope or derive it.
 6. **API and web.** `GET /v1/records/{id}?version=` serves any scope, including
-   `at` and `as_published_at`. Done, except that old IDs still need their
-   redirects. The standings endpoints are gone, and
+   `at` and `as_published_at`. Done. The standings endpoints are gone, and
    `/records/{edition}/releases/{version}` redirects to the list at that
    release or, with `?title=`, to the record. Decided with the maintainer:
    - The record page is addressed by title with `?version=`, all-time when
@@ -108,10 +108,10 @@ and stay as they are.
    - A scope without holders says so and links to its last holder.
    - The build page lists each title once, with the scopes the build holds it
      in, such as *all-time · up to date · 1.19–1.21*.
-7. **Contract.** Copy `title_ledger` into the publication archive, renumber
-   titles to the old record IDs, write redirects, and drop `record_titles`'
-   version scope and the `title_*` result, holder, history and ledger
-   tables. Stop publishing per version scope. Rewrite `record-computation.md`
+7. **Contract.** Copy `title_ledger` into the publication archive, keep
+   category membership per scope for drift and inspection, point follows at
+   titles, and drop `record_titles`' version scope and the `title_*` result,
+   holder, history and ledger tables. Stop publishing per version scope. Rewrite `record-computation.md`
    around titles and scopes, and move this plan to `completed/`.
 
 ## Verification
@@ -119,6 +119,6 @@ and stay as they are.
 - A rebuild from an empty catalogue, then a single-build edit, publishes
   identical results at all-time, `up_to_date` and an older release. The
   backstop reports no drift.
-- Every old record URL and subscription reaches the same title and scope.
+- Every follow reaches the same title and scope.
 - `as_published_at` before and after the migration returns what the old ledger
   and archive returned.
