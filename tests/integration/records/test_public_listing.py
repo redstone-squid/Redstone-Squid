@@ -178,6 +178,8 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         standing = await records.get_title_standing(two.title_id, RecordVersionShortcut.ALL_TIME)
         assert standing is not None
         assert standing.holder_build_ids == (small_id,)
+        # Follows key releases without leading zeros, so lookups do too.
+        assert await records.get_title_standing(two.title_id, "01") is None
         (period,) = standing.history
         assert period.build_ids == (small_id,)
         assert period.held_until is None

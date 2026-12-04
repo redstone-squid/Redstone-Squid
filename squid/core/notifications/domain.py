@@ -30,7 +30,7 @@ from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, St
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
 from squid.core.records.domain.events import FrontierGain
-from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RecordCriterion
+from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RELEASE_KEY, RecordCriterion
 from squid.core.validation import BelowMinimum, BelowMinimumParams, FieldErrorCode, SimpleIssue
 from squid.core.versions.domain import Edition
 from squid_i18n import Text, md_tr
@@ -39,7 +39,7 @@ _BUILD_KINDS = frozenset({"door", "entrance", "extender", "utility"})
 _RECORD_CRITERIA = frozenset(criterion.value for criterion in RecordCriterion)
 _VERSION_SCOPES = frozenset({"all_time", "up_to_date"})
 # `all_time`, an alias name or a release ID; alias names follow record_version_aliases_name_check.
-RECORD_SCOPE_PATTERN = re.compile(r"[a-z][a-z0-9_-]{0,63}|[1-9][0-9]{0,4}")
+RECORD_SCOPE_PATTERN = re.compile(rf"[a-z][a-z0-9_-]{{0,63}}|{RELEASE_KEY.pattern}")
 
 
 class SubscriptionKind(StrEnum):
@@ -399,7 +399,7 @@ class RecordSubscriptionFilter:
             key
             for key in self.version_scopes
             if re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", key) is None
-            and not (re.fullmatch(r"[0-9]{1,5}", key) and 0 < int(key) <= 32767)
+            and not (RELEASE_KEY.fullmatch(key) and int(key) <= 32767)
         )
         if invalid_versions:
             name, value = "record version", invalid_versions[0]

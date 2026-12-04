@@ -7,7 +7,6 @@ from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from itertools import batched
-from re import fullmatch
 from typing import Literal
 from typing import cast as type_cast
 
@@ -50,7 +49,7 @@ from squid.core.records.application.models import (
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind
-from squid.core.records.domain.models import RecordRelease
+from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure.frontier import FRONTIER
 from squid.core.records.models import (
     ComputationRun,
@@ -534,7 +533,7 @@ async def _resolve_scope(session: AsyncSession, edition: str, version: str) -> V
     """Return the release a scope key names, None for all-time, or False when it names none."""
     if version == RecordVersionShortcut.ALL_TIME:
         return None
-    if fullmatch(r"[0-9]{1,5}", version):
+    if RELEASE_KEY.fullmatch(version):
         release = await session.get(Version, int(version))
     else:
         release = await session.scalar(

@@ -107,7 +107,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.events import RecordRunPublished
 from squid.core.records.domain.frontier import FrontierResolution
-from squid.core.records.domain.models import RecomputeTarget, RecordRelease
+from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, RecordRelease
 from squid.core.records.infrastructure.catalogue_order import (
     category_door_orientation,
     category_opening_flippable,
@@ -1462,7 +1462,7 @@ class PostgresRecordRepository:
         for key in dict.fromkeys(keys):
             if key == RecordVersionShortcut.ALL_TIME:
                 scopes.append(None)
-            elif fullmatch(r"[0-9]{1,5}", key):
+            elif RELEASE_KEY.fullmatch(key):
                 scopes.append(frozenset({int(key)}))
             else:
                 aliases = select(RecordVersionAlias.version_id).where(

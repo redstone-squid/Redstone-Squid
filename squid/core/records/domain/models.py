@@ -1,5 +1,6 @@
 """Value objects used by record calculators."""
 
+import re
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
@@ -61,6 +62,10 @@ class RecordRelease:
     def name(self, edition: Edition) -> str:
         """The release's catalogue name, such as `Java 1.21.5`."""
         return f"{edition} {self.major}.{self.minor}.{self.patch}"
+
+
+RELEASE_KEY = re.compile(r"[1-9][0-9]{0,4}")
+"""A version scope key naming a release by ID, without leading zeros; other keys are aliases."""
 
 
 class RecordVersionShortcut(StrEnum):

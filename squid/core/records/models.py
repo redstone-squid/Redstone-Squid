@@ -19,7 +19,6 @@ backstop recompute found but no queued change explained.
 
 import uuid
 from collections.abc import Sequence
-from re import fullmatch
 
 from sqlalchemy import (
     UUID,
@@ -57,7 +56,7 @@ from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
-from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
+from squid.core.records.domain.models import RELEASE_KEY, MaterializationSource, RecomputeTarget, RecordTagRole
 from squid.core.records.persistence_types import DoorRecordEvidenceJSON
 from squid.core.versions.models import Version
 
@@ -90,7 +89,7 @@ class RecordVersionAlias(Base, kw_only=True):
         """Match a fixed release, all time, or any edition's target of an alias."""
         if key == "all_time":
             return version_id.is_(None)
-        if fullmatch(r"[0-9]{1,5}", key):
+        if RELEASE_KEY.fullmatch(key):
             return version_id == int(key) if 0 < int(key) <= 32767 else false()
         return version_id.in_(select(cls.version_id).where(cls.name == key, cls.version_id.is_not(None)))
 
