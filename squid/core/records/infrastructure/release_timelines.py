@@ -376,7 +376,7 @@ def _by_scope(
         if releases is None:
             scopes[None] = outcomes[outcome_id]
         else:
-            for id_ in _release_ids(releases):
+            for id_ in release_ids(releases):
                 scopes[id_] = outcomes[outcome_id]
     return scopes
 
@@ -813,7 +813,7 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
         elif releases is None:
             standing.all_time = True
         else:
-            standing.releases.update(_release_ids(releases))
+            standing.releases.update(release_ids(releases))
     if not held:
         return {}
     titles = await title_definitions(session, {title_id for _, title_id, _ in held})
@@ -865,7 +865,8 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
     }
 
 
-def _release_ids(releases: Sequence[Range[int]]) -> Iterator[int]:
+def release_ids(releases: Sequence[Range[int]]) -> Iterator[int]:
+    """Yield the release IDs a stored multirange covers."""
     # PostgreSQL stores integer ranges in their canonical half-open form.
     for run in releases:
         assert run.lower is not None and run.upper is not None

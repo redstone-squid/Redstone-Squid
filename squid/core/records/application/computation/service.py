@@ -364,26 +364,23 @@ class RecordComputationService:
 
     @application_operation
     async def inspect(self, stored: StoredRecord, *, context: ActingContext) -> RecordInspection:
-        """Compute one stored record from current builds, without publishing, and compare the two."""
+        """Compute one stored record in its scope from current builds, without publishing, and compare the two."""
         record_id = stored.record_id
-        lease = RecomputeLease(kind=stored.kind, records=frozenset({record_id}))
-        snapshot = await self._capture(stored.kind, lease)
-        batch = await anyio.to_thread.run_sync(self.compute_snapshot, snapshot, limiter=self._compute_limiter)
-        category = (stored.version_id, stored.category_key)
-        computed = next(
-            (
-                record
-                for record in batch.records
-                if (record.version_id, record.category.identity.key) == category
-                and record.criterion is stored.criterion
-            ),
-            None,
-        )
+        snapshot = await self._capture(stored.kind, RecomputeLease(kind=stored.kind, records=frozenset({record_id})))
         identity = CategoryIdentity.from_key(stored.category_key)
         edition = identity.edition if identity else "Java"
-        scope = self.planner.scope_categories(snapshot.for_edition(edition), stored.version_id, edition)
-        members = scope.categories.get(stored.category_key)
-        member_ids = {candidate.build_id for candidate in members.candidates} if members is not None else set()
+
+        def compute() -> tuple[ComputedRecordResult | None, set[int]]:
+            scoped = snapshot.for_edition(edition)
+            scope = self.planner.scope_categories(scoped, stored.version_id, edition)
+            members = scope.categories.get(stored.category_key)
+            if members is None:
+                return None, set()
+            records = self._resolve_category(scoped, stored.version_id, members)
+            computed = next((record for record in records if record.criterion is stored.criterion), None)
+            return computed, {candidate.build_id for candidate in members.candidates}
+
+        computed, member_ids = await anyio.to_thread.run_sync(compute, limiter=self._compute_limiter)
         return RecordInspection(
             record_id=record_id,
             catalogue_name=stored.catalogue_name,

@@ -126,6 +126,7 @@ from squid.core.records.infrastructure.frontier import (
 )
 from squid.core.records.infrastructure.release_timelines import (
     describe_standings,
+    release_ids,
     release_runs,
     replace_release_timelines,
     standing_rows,
@@ -283,12 +284,12 @@ class PostgresRecordRepository:
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
         """Include alias targets and releases that have already received public record IDs."""
-        release_ids = union(
+        targets = union(
             select(RecordVersionAlias.version_id).where(RecordVersionAlias.version_id.is_not(None)),
             select(Record.version_id).where(Record.build_kind == kind, Record.version_id.is_not(None)),
         ).subquery()
         releases = await self._session().scalars(
-            select(Version).join(release_ids, release_ids.c.version_id == Version.id).order_by(Version.id)
+            select(Version).join(targets, targets.c.version_id == Version.id).order_by(Version.id)
         )
         return {release.id: release.name for release in releases}
 
@@ -399,16 +400,23 @@ class PostgresRecordRepository:
         ).scalar_one()
 
     async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication:
-        """Read the kind's live categories and the live categories `build_ids` belong to."""
+        """Read the kind's live categories and the live categories `build_ids` belong to.
+
+        A category is live in a catalogue scope while one of its titles has a current standing there.
+        """
         session = self._session()
-        live = (
-            await session.execute(
-                select(Record.version_id, Record.category_key)
-                .join(RecordResult, RecordResult.record_id == Record.id)
-                .where(Record.build_kind == kind)
-                .distinct()
-            )
-        ).all()
+        releases = await self.catalogue_releases(kind)
+        live: set[ScopedCategory] = set()
+        for key, ranges in await session.execute(
+            select(TimelineTitle.category_key, TimelineCurrent.releases)
+            .join(TimelineCurrent, TimelineCurrent.title_id == TimelineTitle.id)
+            .where(TimelineTitle.build_kind == kind)
+            .distinct()
+        ):
+            if ranges is None:
+                live.add((None, key))
+            else:
+                live.update((id_, key) for id_ in release_ids(ranges) if id_ in releases)
         memberships: dict[int, set[ScopedCategory]] = defaultdict(set)
         if build_ids:
             rows = await session.scalars(
@@ -421,7 +429,7 @@ class PostgresRecordRepository:
                 for build_id in build_ids.intersection(row.build_ids):
                     memberships[build_id].add((row.version_id, row.category_key))
         return PriorPublication(
-            live=frozenset((version_id, key) for version_id, key in live),
+            live=frozenset(live),
             region_queries=await self.regions.registered() if kind is BuildKind.DOOR else (),
             memberships={build_id: frozenset(categories) for build_id, categories in memberships.items()},
         )
@@ -453,10 +461,10 @@ class PostgresRecordRepository:
     async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]:
         if not record_ids:
             return frozenset()
-        rows = await self._session().execute(
-            select(Record.version_id, Record.category_key).where(_id_in(Record.id, record_ids))
+        keys = await self._session().scalars(
+            select(TimelineTitle.category_key).where(_id_in(TimelineTitle.id, record_ids))
         )
-        return frozenset((version_id, key) for version_id, key in rows)
+        return frozenset((None, key) for key in keys)
 
     async def publish(self, batch: ComputationBatch) -> RebuildSummary:
         """Publish a batch's affected categories in the caller's transaction.
@@ -889,42 +897,55 @@ class PostgresRecordRepository:
                 history.predecessor_id = predecessor.id
 
     async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
-        """List current results that missing facts could change."""
+        """List titles whose current standings missing facts could change, merging their scopes' gaps."""
         session = self._session()
         statement = (
-            select(RecordDefinition, RecordResult)
-            .options(selectinload(RecordDefinition.record))
-            .join(Record, Record.id == RecordDefinition.record_id)
-            .join(RecordResult, RecordResult.definition_id == RecordDefinition.id)
-            .where(func.jsonb_array_length(RecordResult.gap_reasons["missing"]) > 0)
+            select(TimelineCurrent.title_id, TimelineOutcome.payload["gaps"])
+            .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
+            .where(func.jsonb_array_length(TimelineOutcome.payload["gaps"]) > 0)
         )
         if kind is not None:
-            statement = statement.where(Record.build_kind == kind)
-        rows = (await session.execute(statement)).all()
-        return tuple(_gap_from_row(definition, result) for definition, result in rows)
+            statement = statement.join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id).where(
+                TimelineTitle.build_kind == kind
+            )
+        gaps: dict[int, set[tuple[int, str]]] = defaultdict(set)
+        for title_id, entries in await session.execute(statement):
+            gaps[title_id].update((build_id, fact) for build_id, fact in entries)
+        titles = await title_definitions(session, gaps)
+        return tuple(
+            RecordGap(
+                record_id=title_id,
+                catalogue_name=definition.name_for_category(title.category_key, title.base_title),
+                criterion=RecordCriterion(title.base_title),
+                build_ids=tuple(build_id for build_id, _ in sorted(gaps[title_id])),
+                fields=tuple(RecordFact(fact) for _, fact in sorted(gaps[title_id])),
+                build_kind=BuildKind(title.build_kind),
+            )
+            for title_id, (title, definition) in sorted(titles.items())
+        )
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]:
-        """List current canonical titles containing formatter diagnostics."""
+        """List the latest names of titles with current standings that contain formatter diagnostics."""
         session = self._session()
         statement = (
-            select(RecordDefinition)
-            .options(selectinload(RecordDefinition.record))
-            .join(Record, Record.id == RecordDefinition.record_id)
-            .join(RecordResult, RecordResult.definition_id == RecordDefinition.id)
-            .where(RecordDefinition.title_diagnostics != [])
-            .order_by(RecordDefinition.id)
+            select(TimelineTitle.id, TimelineTitle.build_kind, RecordDefinition)
+            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
+            .where(
+                exists().where(TimelineCurrent.title_id == TimelineTitle.id),
+                RecordDefinition.title_diagnostics != [],
+            )
+            .order_by(TimelineTitle.id)
         )
         if kind is not None:
-            statement = statement.where(Record.build_kind == kind)
-        definitions = (await session.execute(statement)).scalars()
+            statement = statement.where(TimelineTitle.build_kind == kind)
         return tuple(
             RecordNameDiagnostic(
-                record_id=definition.record_id,
+                record_id=title_id,
                 title=definition.catalogue_name.inline,
                 diagnostics=tuple(definition.title_diagnostics),
-                build_kind=definition.build_kind,
+                build_kind=BuildKind(build_kind),
             )
-            for definition in definitions
+            for title_id, build_kind, definition in await session.execute(statement)
         )
 
     async def get_published_record(self, result_id: int) -> PublishedRecordResult | None:
@@ -1018,44 +1039,23 @@ class PostgresRecordRepository:
 
     async def stored_record(self, title_id: int, version: str = RecordVersionShortcut.ALL_TIME) -> StoredRecord | None:
         session = self._session()
-        title = await session.get(Record, title_id)
-        if title is None:
+        standing = await title_standing(session, title_id=title_id, version=version)
+        if standing is None:
             return None
-        record = await session.scalar(
-            select(Record).where(
-                Record.build_kind == title.build_kind,
-                Record.category_key == title.category_key,
-                Record.criterion == title.criterion,
-                RecordVersionAlias.matches(Record.version_id, version),
-            )
-        )
-        if record is None:
-            return None
-        record_id = record.id
-        definition = await session.scalar(
-            select(RecordDefinition)
-            .where(RecordDefinition.record_id == record_id)
-            .order_by(RecordDefinition.id.desc())
-            .limit(1)
-        )
-        result = await session.scalar(select(RecordResult).where(RecordResult.record_id == record_id))
-        holders = await _holders_of(session, (result.id,)) if result is not None else {}
-        category = (record.version_id, record.category_key)
-        populations = await _category_memberships(session, record.build_kind, frozenset({category})) if result else {}
-        membership = populations.get(category)
+        category = (standing.version_id, standing.category_key)
+        memberships = await _category_memberships(session, standing.build_kind, frozenset({category}))
+        membership = memberships.get(category)
         return StoredRecord(
             record_id=title_id,
-            catalogue_name=definition.catalogue_name if definition else None,
-            kind=record.build_kind,
-            criterion=record.criterion,
-            version_id=record.version_id,
-            category_key=record.category_key,
-            holder_build_ids=holders.get(result.id, ()) if result is not None else (),
-            gaps=_stored_gaps(result) if result is not None else (),
+            catalogue_name=standing.catalogue_name,
+            kind=standing.build_kind,
+            criterion=standing.criterion,
+            version_id=standing.version_id,
+            category_key=standing.category_key,
+            holder_build_ids=standing.holder_build_ids,
+            gaps=standing.outcome.gaps,
             member_build_ids=tuple(membership.build_ids) if membership else (),
-            frontier=FRONTIER.validate_python(result.frontier).standings
-            if result is not None and result.frontier
-            else None,
+            frontier=standing.outcome.frontier,
         )
 
     async def list_published_records(
@@ -1760,10 +1760,10 @@ class PostgresRecordRepository:
 
     async def request_record_recompute(self, record_id: int) -> bool:
         session = self._session()
-        kind = await session.scalar(select(Record.build_kind).where(Record.id == record_id))
+        kind = await session.scalar(select(TimelineTitle.build_kind).where(TimelineTitle.id == record_id))
         if kind is None:
             return False
-        await _enqueue(session, kind, RecomputeTarget.RECORD, "requested", record_id=record_id)
+        await _enqueue(session, BuildKind(kind), RecomputeTarget.RECORD, "requested", record_id=record_id)
         return True
 
     async def request_full_recompute(self, kinds: Sequence[BuildKind], *, target: RecomputeTarget) -> None:
