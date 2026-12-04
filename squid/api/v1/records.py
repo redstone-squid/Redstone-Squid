@@ -484,27 +484,6 @@ async def set_record_version_alias(
 
 
 @get(
-    "/{record_id:int}/standings/{version_id:int}",
-    responses=responses(404, 422, 503),
-    operation_id="records_release_standing",
-    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def get_release_standing(
-    record_id: FromPath[int],
-    version_id: Annotated[int, PathParameter(ge=1, le=32767)],
-    records: PublicRecords,
-    caller: CurrentCaller,
-) -> dict[str, object]:
-    """Read the current standing at any release with eligible builds in the record's category."""
-    outcome = await records.release_standing(record_id, version_id, context=caller.context())
-    if outcome is None:
-        raise RecordNotFoundError(record_id)
-    return outcome
-
-
-@get(
     "/standings/{version_id:int}",
     responses=responses(400, 422, 503),
     response_class=ListResponse,
@@ -848,7 +827,6 @@ router = Router(
         list_holder_changes,
         list_record_versions,
         set_record_version_alias,
-        get_release_standing,
         list_release_standings,
         get_shared_release_standing,
         lookup_record,

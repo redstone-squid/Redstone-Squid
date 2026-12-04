@@ -220,7 +220,12 @@ const pageHref = (next: string | null | undefined) => {
             </Text>
           ))}
           <RecordHolder holders={(detail.holders ?? []).map(holderBuild)} />
-          {detail.frontier && <RecordFrontierChart record={detail} client:visible />}
+          {detail.outcome.frontier && (
+            <RecordFrontierChart
+              record={{ build_kind: detail.build_kind, frontier: detail.outcome.frontier }}
+              client:visible
+            />
+          )}
           {detail.history && detail.history.length > 0 && (
             <Section title={m.recordHistory()}>
               <HolderTimeline

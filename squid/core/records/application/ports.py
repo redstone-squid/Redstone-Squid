@@ -151,18 +151,6 @@ class RecordRunRepository(Protocol):
 
     async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication: ...
 
-    async def release_outcome_at(
-        self,
-        *,
-        kind: BuildKind,
-        category_key: str,
-        criterion: RecordCriterion,
-        version_id: int,
-        at: datetime | None = None,
-    ) -> dict[str, object] | None:
-        """Look up a release result at a completion date, or its current standing when omitted."""
-        ...
-
     async def get_release_standing(
         self, *, title_id: int, version_id: int, at: datetime | None = None, as_published_at: datetime | None = None
     ) -> ReleaseStanding | None: ...

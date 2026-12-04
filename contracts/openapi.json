@@ -20851,123 +20851,6 @@
         ]
       }
     },
-    "/v1/records/{record_id}/standings/{version_id}": {
-      "get": {
-        "tags": [
-          "records"
-        ],
-        "summary": "GetReleaseStanding",
-        "description": "Read the current standing at any release with eligible builds in the record's category.",
-        "operationId": "records_release_standing",
-        "parameters": [
-          {
-            "name": "record_id",
-            "in": "path",
-            "schema": {
-              "type": "integer"
-            },
-            "required": true,
-            "deprecated": false
-          },
-          {
-            "name": "version_id",
-            "in": "path",
-            "schema": {
-              "type": "integer",
-              "maximum": 32767.0,
-              "minimum": 1.0
-            },
-            "required": true,
-            "deprecated": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {},
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "headers": {
-              "Request-Id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [
-          {}
-        ],
-        "x-squid-cli": {
-          "classification": "transport-only"
-        }
-      }
-    },
     "/v1/records/standings/{version_id}": {
       "get": {
         "tags": [
@@ -52159,8 +52042,7 @@
             "$ref": "#/components/schemas/RecordCriterion"
           },
           "outcome": {
-            "additionalProperties": {},
-            "type": "object"
+            "$ref": "#/components/schemas/StandingOutcome"
           },
           "catalogue_name": {
             "oneOf": [
@@ -52233,16 +52115,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/RecordRelease"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "frontier": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/FrontierResolution"
               },
               {
                 "type": "null"
@@ -54840,6 +54712,65 @@
           "kind"
         ],
         "title": "StaffSubmissionNotification"
+      },
+      "StandingHolder": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "measurement": {
+            "additionalProperties": {},
+            "type": "object"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "measurement"
+        ],
+        "title": "StandingHolder"
+      },
+      "StandingOutcome": {
+        "properties": {
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/StandingHolder"
+            },
+            "type": "array",
+            "default": []
+          },
+          "ties": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateGap"
+            },
+            "type": "array",
+            "default": []
+          },
+          "history_complete": {
+            "type": "boolean",
+            "default": true
+          },
+          "frontier": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierResolution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "StandingOutcome"
       },
       "StartImpersonation": {
         "properties": {

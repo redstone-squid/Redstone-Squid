@@ -9,7 +9,6 @@ from datetime import datetime
 from itertools import batched
 from typing import cast as type_cast
 
-from pydantic import TypeAdapter
 from sqlalchemy import DateTime, Integer, Select, cast, delete, exists, func, insert, literal, or_, select
 from sqlalchemy.dialects.postgresql import MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,9 +21,14 @@ from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.metrics import holder_metrics
-from squid.core.records.application.models import RecordHolderPeriod, RecordRelease, ReleaseStanding
+from squid.core.records.application.models import (
+    RecordHolderPeriod,
+    RecordRelease,
+    ReleaseStanding,
+    StandingHolder,
+    StandingOutcome,
+)
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.catalogue_order import (
     category_opening_flippable,
     category_order_key,
@@ -43,8 +47,6 @@ from squid.core.records.timeline_models import (
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
-_FRONTIER_POINTS = TypeAdapter(tuple[FrontierPoint, ...])
-
 
 async def replace_release_timelines(
     session: AsyncSession, kind: BuildKind, periods: Sequence[ReleasePeriod], *, run: ComputationRun | None = None
@@ -53,9 +55,13 @@ async def replace_release_timelines(
     titles = await session.scalars(select(TimelineTitle).where(TimelineTitle.build_kind == kind))
     existing = {(title.edition, title.category_key, title.base_title): title for title in titles}
     grouped: dict[tuple[str, str, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
+    payloads: dict[bytes, dict[str, object]] = {}
     for period in periods:
-        payload = json.dumps(period.outcome, sort_keys=True, separators=(",", ":"), allow_nan=False)
-        digest = hashlib.sha256(payload.encode()).digest()
+        payload = period.outcome.payload()
+        digest = hashlib.sha256(
+            json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        ).digest()
+        payloads.setdefault(digest, payload)
         grouped[period.edition, period.category_key, period.criterion.value].append((period, digest))
 
     changed: list[tuple[TimelineTitle, list[tuple[ReleasePeriod, bytes]]]] = []
@@ -118,9 +124,9 @@ async def replace_release_timelines(
                 if model is TimelineCurrent and run is not None:
                     previous[title_id].add((outcome_id, tuple(releases)))
 
-    payloads = {digest: period.outcome for _, entries in changed for period, digest in entries}
+    wanted = {digest for _, entries in changed for _, digest in entries}
     outcome_ids: dict[bytes, int] = {}
-    for chunk in batched(payloads, 1000, strict=False):
+    for chunk in batched(wanted, 1000, strict=False):
         record_rebuild_checkpoint("publishing release outcomes")
         rows = await session.execute(
             select(TimelineOutcome.digest, TimelineOutcome.id).where(TimelineOutcome.digest.in_(chunk))
@@ -205,7 +211,7 @@ async def release_outcome_at(
     criterion: RecordCriterion,
     version_id: int,
     at: datetime | None = None,
-) -> dict[str, object] | None:
+) -> StandingOutcome | None:
     """Return a release's current outcome, or its reconstructed outcome at a UTC instant."""
     query = _release_rows(version_id, at).where(
         TimelineTitle.build_kind == kind,
@@ -213,7 +219,7 @@ async def release_outcome_at(
         TimelineTitle.base_title == criterion,
     )
     row = (await session.execute(query)).one_or_none()
-    return row.payload if row is not None else None
+    return StandingOutcome.from_payload(row.payload) if row is not None else None
 
 
 async def release_standing(
@@ -229,7 +235,9 @@ async def release_standing(
     row = (await session.execute(_release_rows(version_id, at).where(TimelineTitle.id == title_id))).one_or_none()
     if row is None:
         return await _retired_standing(session, title_id, version_id) if at is None else None
-    standing = await _describe_standing(session, _standing(row.TimelineTitle, row.payload, version_id))
+    standing = await _describe_standing(
+        session, _standing(row.TimelineTitle, StandingOutcome.from_payload(row.payload), version_id)
+    )
     if at is not None:
         return standing
     period = TimelinePeriod
@@ -249,7 +257,7 @@ async def release_standing(
     )
     history: list[RecordHolderPeriod] = []
     for since, until, outcome in rows:
-        old = _standing(row.TimelineTitle, outcome, version_id)
+        old = _standing(row.TimelineTitle, StandingOutcome.from_payload(outcome), version_id)
         if (
             history
             and history[-1].held_until == since
@@ -291,10 +299,14 @@ async def _published_standing(
     ).one_or_none()
     if row is None:
         return None
-    title, outcome, published_at, run_id = row
+    title, payload, published_at, run_id = row
     return await _describe_standing(
         session,
-        replace(_standing(title, outcome, version_id), published_at=published_at, publication_baseline=run_id is None),
+        replace(
+            _standing(title, StandingOutcome.from_payload(payload), version_id),
+            published_at=published_at,
+            publication_baseline=run_id is None,
+        ),
     )
 
 
@@ -322,12 +334,15 @@ async def _legacy_publication(
     if row is None:
         return None
     title, entry, definition = row
-    outcome: dict[str, object] = {
-        "holders": [
-            {"build_id": holder["build_id"], "measurements": [holder["metric_snapshot"]]} for holder in entry.holders
-        ],
-        "published_frontier": entry.frontier,
-    }
+    frontier = FRONTIER.validate_python(entry.frontier).standings if entry.frontier else None
+    outcome = StandingOutcome(
+        tuple(
+            StandingHolder(type_cast(int, holder["build_id"]), type_cast(dict[str, object], holder["metric_snapshot"]))
+            for holder in entry.holders
+        ),
+        gaps=frontier.gaps if frontier is not None else (),
+        frontier=replace(frontier, gaps=()) if frontier is not None else None,
+    )
     standing = await _describe_standing(session, _standing(title, outcome, version_id))
     published_at = entry.published_at.to_stdlib()
     return replace(
@@ -365,7 +380,10 @@ async def _retired_standing(session: AsyncSession, title_id: int, version_id: in
         return None
     title, retired_at, last_seen_at = row
     return await _describe_standing(
-        session, replace(_standing(title, {}, version_id), retired_at=retired_at, previous_publication_at=last_seen_at)
+        session,
+        replace(
+            _standing(title, StandingOutcome(), version_id), retired_at=retired_at, previous_publication_at=last_seen_at
+        ),
     )
 
 
@@ -409,7 +427,9 @@ async def list_release_standings(
         descending=False,
     )
     page = await order.page(session, query, selector, page_size=page_size, total=total)
-    standings = tuple(_standing(title, outcome, version_id) for title, outcome in page.items)
+    standings = tuple(
+        _standing(title, StandingOutcome.from_payload(payload), version_id) for title, payload in page.items
+    )
     return replace(page, items=await _name_standings(session, standings))
 
 
@@ -443,39 +463,8 @@ async def _name_standings(session: AsyncSession, standings: tuple[ReleaseStandin
     )
 
 
-def _standing(title: TimelineTitle, outcome: dict[str, object], version_id: int) -> ReleaseStanding:
-    holders = outcome.get("holders")
-    first = holders[0] if isinstance(holders, list) and holders else None
-    measurements = first.get("measurements") if isinstance(first, dict) else None
-    snapshots = (
-        [holder_metrics(title.build_kind, snapshot) for snapshot in measurements if isinstance(snapshot, dict)]
-        if isinstance(measurements, list)
-        else []
-    )
-    metrics = (
-        {name: metric for name, metric in snapshots[0].items() if all(s.get(name) == metric for s in snapshots[1:])}
-        if snapshots
-        else {}
-    )
-    points = outcome.get("points")
-    legacy_frontier = outcome.get("published_frontier")
-    frontier = None
-    if isinstance(points, list):
-        frontier = FrontierResolution(
-            _FRONTIER_POINTS.validate_python(
-                [
-                    {
-                        "volume": point["volume"],
-                        "timings": point["timings"],
-                        "holder_ids": point["holders"],
-                        "tied_ids": point["ties"],
-                    }
-                    for point in points
-                ]
-            )
-        )
-    elif legacy_frontier:
-        frontier = FRONTIER.validate_python(legacy_frontier).standings
+def _standing(title: TimelineTitle, outcome: StandingOutcome, version_id: int) -> ReleaseStanding:
+    first = outcome.holders[0] if outcome.holders else None
     return ReleaseStanding(
         title.id,
         version_id,
@@ -484,8 +473,7 @@ def _standing(title: TimelineTitle, outcome: dict[str, object], version_id: int)
         title.category_key,
         RecordCriterion(title.base_title),
         outcome,
-        metrics=metrics,
-        frontier=frontier,
+        metrics=holder_metrics(title.build_kind, first.measurement) if first is not None else {},
     )
 
 

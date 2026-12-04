@@ -14,10 +14,15 @@ from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import evaluate_door_record
 from squid.core.records.application.measurements import configuration_metric_snapshot, fixed_metric_snapshot
-from squid.core.records.application.models import CandidateBuild, CategoryCandidates
+from squid.core.records.application.models import (
+    CandidateBuild,
+    CategoryCandidates,
+    StandingHolder,
+    StandingOutcome,
+)
 from squid.core.records.domain.comparison import ranked_timings
 from squid.core.records.domain.credit import BuildCredit
-from squid.core.records.domain.frontier import resolve_frontier
+from squid.core.records.domain.frontier import FrontierResolution, resolve_frontier
 from squid.core.records.domain.models import (
     Candidate,
     RecordCriterion,
@@ -40,13 +45,13 @@ class ReleasePeriod:
     held_until: datetime | None
     releases: tuple[tuple[int, int], ...]
     """Half-open runs of actual version IDs in this edition."""
-    outcome: dict[str, object]
+    outcome: StandingOutcome
     current: bool
 
 
 @dataclass(slots=True)
 class _Coverage:
-    outcome: dict[str, object]
+    outcome: StandingOutcome
     current_releases: set[int] = field(default_factory=set)
     # Entering and leaving an outcome both toggle these releases at the boundary.
     boundaries: dict[datetime, set[int]] = field(default_factory=lambda: defaultdict(set))
@@ -191,27 +196,20 @@ class _Entrants:
         for candidate in candidates:
             if candidate.entrant_id in holders:
                 winners[candidate.build_id].append(candidate)
-        measurements = [
-            {
-                "build_id": build,
-                "measurements": [
+        outcome = StandingOutcome(
+            tuple(
+                StandingHolder(
+                    build,
                     configuration_metric_snapshot(criterion, self.opening, winners[build])
                     if self.opening is not None and (self.has_family or points is not None)
-                    else fixed_metric_snapshot(criterion, winners[build][0])
-                ],
-            }
-            for build in builds.holder_ids
-        ]
-        result: dict[str, object] = {
-            "holders": measurements,
-            "ties": list(builds.tied_ids),
-            "gaps": sorted((gap.build_id, gap.field.value) for gap in builds.gaps),
-            "history_complete": self.frontier_complete if points is not None else self.complete,
-        }
-        if points is not None:
-            result["points"] = [
-                {"volume": p.volume, "timings": p.timings, "holders": p.holder_ids, "ties": p.tied_ids}
-                for p in points.points
-            ]
-        key = json.dumps(result, sort_keys=True, separators=(",", ":"))
-        return coverage.setdefault(key, _Coverage(result))
+                    else fixed_metric_snapshot(criterion, winners[build][0]),
+                )
+                for build in builds.holder_ids
+            ),
+            builds.tied_ids,
+            builds.gaps,
+            self.frontier_complete if points is not None else self.complete,
+            FrontierResolution(points.points) if points is not None else None,
+        )
+        key = json.dumps(outcome.payload(), sort_keys=True, separators=(",", ":"))
+        return coverage.setdefault(key, _Coverage(outcome))

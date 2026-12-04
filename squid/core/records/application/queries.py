@@ -52,17 +52,6 @@ class PublicRecordQueryService:
         async with self._uow_factory() as uow:
             return await uow.records.list_releases()
 
-    async def release_standing(
-        self, record_id: int, version_id: int, *, context: ActingContext
-    ) -> dict[str, object] | None:
-        async with self._uow_factory() as uow:
-            record = await uow.records.stored_record(record_id)
-            if record is None:
-                return None
-            return await uow.records.release_outcome_at(
-                kind=record.kind, category_key=record.category_key, criterion=record.criterion, version_id=version_id
-            )
-
     async def get_release_standing(
         self,
         title_id: int,
@@ -119,15 +108,18 @@ class PublicRecordQueryService:
             replace(
                 standing,
                 holders=tuple(mentions[id_] for id_ in standing.holder_build_ids if id_ in mentions),
-                frontier=replace(
-                    standing.frontier,
-                    points=tuple(
-                        replace(point, holder_ids=tuple(id_ for id_ in point.holder_ids if id_ in mentions))
-                        for point in standing.frontier.points
+                outcome=replace(
+                    standing.outcome,
+                    frontier=replace(
+                        frontier,
+                        points=tuple(
+                            replace(point, holder_ids=tuple(id_ for id_ in point.holder_ids if id_ in mentions))
+                            for point in frontier.points
+                        ),
                     ),
                 )
-                if standing.frontier is not None
-                else None,
+                if (frontier := standing.outcome.frontier) is not None
+                else standing.outcome,
                 history=tuple(
                     replace(
                         period,

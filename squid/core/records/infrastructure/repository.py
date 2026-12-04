@@ -123,7 +123,6 @@ from squid.core.records.infrastructure.frontier import (
 )
 from squid.core.records.infrastructure.release_timelines import (
     list_release_standings,
-    release_outcome_at,
     release_standing,
     replace_release_timelines,
 )
@@ -423,19 +422,6 @@ class PostgresRecordRepository:
             live=frozenset((version_id, key) for version_id, key in live),
             region_queries=await self.regions.registered() if kind is BuildKind.DOOR else (),
             memberships={build_id: frozenset(categories) for build_id, categories in memberships.items()},
-        )
-
-    async def release_outcome_at(
-        self,
-        *,
-        kind: BuildKind,
-        category_key: str,
-        criterion: RecordCriterion,
-        version_id: int,
-        at: datetime | None = None,
-    ) -> dict[str, object] | None:
-        return await release_outcome_at(
-            self._session(), kind=kind, category_key=category_key, criterion=criterion, version_id=version_id, at=at
         )
 
     async def get_release_standing(

@@ -162,17 +162,6 @@ class FakeRuns:
     async def active_rules_revision_id(self) -> int:
         return 7
 
-    async def release_outcome_at(
-        self,
-        *,
-        kind: BuildKind,
-        category_key: str,
-        criterion: RecordCriterion,
-        version_id: int,
-        at: datetime | None = None,
-    ) -> dict[str, object] | None:
-        raise NotImplementedError
-
     async def get_release_standing(
         self, *, title_id: int, version_id: int, at: datetime | None = None, as_published_at: datetime | None = None
     ) -> ReleaseStanding | None:

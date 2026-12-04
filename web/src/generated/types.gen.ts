@@ -3837,9 +3837,7 @@ export type ReleaseStanding = {
     build_kind: BuildKind;
     category_key: string;
     criterion: RecordCriterion;
-    outcome: {
-        [key: string]: unknown;
-    };
+    outcome: StandingOutcome;
     catalogue_name?: CatalogueName | null;
     holders?: Array<PublicBuildMention>;
     metrics?: {
@@ -3851,7 +3849,6 @@ export type ReleaseStanding = {
     retired_at?: string | null;
     previous_publication_at?: string | null;
     release?: RecordRelease | null;
-    frontier?: FrontierResolution | null;
 };
 
 /**
@@ -4581,6 +4578,27 @@ export type SourceKind = 'enumerable' | 'queried';
 export type StaffSubmissionNotification = {
     kind: 'staff_build_submitted';
     build: NotifiedBuildDetail;
+};
+
+/**
+ * StandingHolder
+ */
+export type StandingHolder = {
+    build_id: number;
+    measurement: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * StandingOutcome
+ */
+export type StandingOutcome = {
+    holders?: Array<StandingHolder>;
+    ties?: Array<number>;
+    gaps?: Array<CandidateGap>;
+    history_complete?: boolean;
+    frontier?: FrontierResolution | null;
 };
 
 /**
@@ -11522,48 +11540,6 @@ export type RecordsSetVersionAliasResponses = {
 };
 
 export type RecordsSetVersionAliasResponse = RecordsSetVersionAliasResponses[keyof RecordsSetVersionAliasResponses];
-
-export type RecordsReleaseStandingData = {
-    body?: never;
-    path: {
-        record_id: number;
-        version_id: number;
-    };
-    query?: never;
-    url: '/v1/records/{record_id}/standings/{version_id}';
-};
-
-export type RecordsReleaseStandingErrors = {
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsReleaseStandingError = RecordsReleaseStandingErrors[keyof RecordsReleaseStandingErrors];
-
-export type RecordsReleaseStandingResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: {
-        [key: string]: unknown;
-    };
-};
-
-export type RecordsReleaseStandingResponse = RecordsReleaseStandingResponses[keyof RecordsReleaseStandingResponses];
 
 export type RecordsListReleaseStandingsData = {
     body?: never;

@@ -20,9 +20,10 @@ from squid.core.builds.models import BuildVersion, Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.models import ComputationBatch, RebuildSummary
+from squid.core.records.application.models import ComputationBatch, RebuildSummary, StandingHolder
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.infrastructure.release_timelines import release_outcome_at
 from squid.core.records.models import (
     Record,
     RecordCategoryMembership,
@@ -143,22 +144,19 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
             release.set()
 
     assert newer is not None
-    async with factory() as uow:
-
-        async def outcome(version: int, date: datetime | None) -> dict[str, object] | None:
-            return await uow.records.release_outcome_at(
-                kind=BuildKind.DOOR,
-                category_key="door:door|2x2|t[]|Door:r[]:p[]",
-                criterion=RecordCriterion.SMALLEST,
-                version_id=version,
-                at=date,
-            )
-
-        historical = await outcome(release_id, completed)
+    async with sessions() as session:
+        outcome = partial(
+            release_outcome_at,
+            session,
+            kind=BuildKind.DOOR,
+            category_key="door:door|2x2|t[]|Door:r[]:p[]",
+            criterion=RecordCriterion.SMALLEST,
+        )
+        historical = await outcome(version_id=release_id, at=completed)
         assert historical is not None
-        assert historical["holders"] == [{"build_id": build_id, "measurements": [{"volume": 50, "timing": None}]}]
-        assert await outcome(release_id, None) == historical
-        assert await outcome(latest_id, None) is None
+        assert historical.holders == (StandingHolder(build_id, {"volume": 50, "timing": None}),)
+        assert await outcome(version_id=release_id) == historical
+        assert await outcome(version_id=latest_id) is None
     assert newer.changed > 0
     assert old_results[0].changed == 0
     async with sessions() as session:

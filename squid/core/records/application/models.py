@@ -33,7 +33,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence, LiveDoorConfiguration
-from squid.core.records.domain.frontier import FrontierPeriod, FrontierResolution
+from squid.core.records.domain.frontier import FrontierPeriod, FrontierPoint, FrontierResolution
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.tags.domain import TagSemanticKind
@@ -382,8 +382,84 @@ class RecordCategorySort(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class StandingHolder:
+    """A build holding a title, with the measurements that won it."""
+
+    build_id: int
+    measurement: Mapping[str, object]
+    """A metric snapshot: the fields `holder_metrics` renders, and `opening` and
+    `configuration_ids` for an expandable door. A field is null when the winning
+    configurations disagree on it."""
+
+
+@dataclass(frozen=True, slots=True)
+class StandingOutcome:
+    """Who holds a title at a set of releases during a period.
+
+    `history_complete` is false when an entrant has no completion date, so the
+    reconstructed holder periods may be wrong. `frontier` holds the points of a
+    frontier title. Its gaps are in `gaps`.
+    """
+
+    holders: tuple[StandingHolder, ...] = ()
+    ties: tuple[int, ...] = ()
+    gaps: tuple[CandidateGap, ...] = ()
+    history_complete: bool = True
+    frontier: FrontierResolution | None = None
+
+    def payload(self) -> dict[str, object]:
+        """The JSON form stored in `record_timeline_outcomes`, with gaps sorted."""
+        payload: dict[str, object] = {
+            "holders": [{"build_id": h.build_id, "measurements": [dict(h.measurement)]} for h in self.holders],
+            "ties": list(self.ties),
+            "gaps": sorted([gap.build_id, gap.field.value] for gap in self.gaps),
+            "history_complete": self.history_complete,
+        }
+        if self.frontier is not None:
+            payload["points"] = [
+                {
+                    "volume": p.volume,
+                    "timings": list(p.timings),
+                    "holders": list(p.holder_ids),
+                    "ties": list(p.tied_ids),
+                }
+                for p in self.frontier.points
+            ]
+        return payload
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> Self:
+        """Read a stored outcome. An empty payload is a retired standing."""
+        holders: list[StandingHolder] = []
+        for holder in payload.get("holders", ()):
+            # Outcomes stored before f9725a71b keep one snapshot per winning
+            # configuration. Keep only the measurements they agree on.
+            first, *rest = holder["measurements"]
+            agreed = {name: value for name, value in first.items() if all(s.get(name) == value for s in rest)}
+            holders.append(StandingHolder(holder["build_id"], agreed))
+        points = payload.get("points")
+        return cls(
+            tuple(holders),
+            tuple(payload.get("ties", ())),
+            tuple(CandidateGap(build_id, RecordFact(fact)) for build_id, fact in payload.get("gaps", ())),
+            payload.get("history_complete", True),
+            None
+            if points is None
+            else FrontierResolution(
+                tuple(
+                    FrontierPoint(p["volume"], tuple(p["timings"]), tuple(p["holders"]), tuple(p["ties"]))
+                    for p in points
+                )
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class ReleaseStanding:
-    """The result for one release, addressed by a title shared across releases."""
+    """The result for one release, addressed by a title shared across releases.
+
+    A retired standing has an empty outcome.
+    """
 
     title_id: int
     version_id: int
@@ -391,7 +467,7 @@ class ReleaseStanding:
     build_kind: BuildKind
     category_key: str
     criterion: RecordCriterion
-    outcome: Mapping[str, object]
+    outcome: StandingOutcome
     catalogue_name: CatalogueName | None = None
     holders: tuple[PublicBuildMention, ...] = ()
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
@@ -401,16 +477,10 @@ class ReleaseStanding:
     retired_at: datetime | None = None
     previous_publication_at: datetime | None = None
     release: RecordRelease | None = None
-    frontier: FrontierResolution | None = None
 
     @property
     def holder_build_ids(self) -> tuple[int, ...]:
-        holders = self.outcome.get("holders")
-        if not isinstance(holders, list):
-            return ()
-        return tuple(
-            id_ for holder in holders if isinstance(holder, dict) and isinstance(id_ := holder.get("build_id"), int)
-        )
+        return tuple(holder.build_id for holder in self.outcome.holders)
 
 
 @dataclass(frozen=True, slots=True)

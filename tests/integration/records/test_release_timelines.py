@@ -13,7 +13,9 @@ from whenever import Instant
 from squid.core.builds.domain import DoorOpeningFilter
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.release_history import ReleasePeriod
+from squid.core.records.application.models import StandingHolder, StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.release_timelines import (
     list_release_standings,
     release_outcome_at,
@@ -49,11 +51,15 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             held_from=start,
             held_until=switch,
             releases=((first, first + 1), (last, last + 1)),
-            outcome={"holders": [{"build_id": 7}]},
+            outcome=StandingOutcome((StandingHolder(7, {}),)),
             current=False,
         )
-        successor = replace(original, held_from=switch, held_until=None, outcome={"holders": [{"build_id": 10}]})
-        live = replace(original, held_from=None, held_until=None, outcome={"holders": [{"build_id": 11}]}, current=True)
+        successor = replace(
+            original, held_from=switch, held_until=None, outcome=StandingOutcome((StandingHolder(10, {}),))
+        )
+        live = replace(
+            original, held_from=None, held_until=None, outcome=StandingOutcome((StandingHolder(11, {}),)), current=True
+        )
         publish = partial(replace_release_timelines, session, BuildKind.DOOR)
         lookup = partial(
             release_outcome_at,
@@ -74,10 +80,9 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         additional = replace(
             live,
             criterion=RecordCriterion.FRONTIER,
-            outcome={
-                "holders": [{"build_id": 11}],
-                "points": [{"volume": 30, "timings": [2], "holders": [11], "ties": []}],
-            },
+            outcome=StandingOutcome(
+                (StandingHolder(11, {}),), frontier=FrontierResolution((FrontierPoint(30, (2,), (11,), ()),))
+            ),
         )
         await publish([original, successor, live, additional])
         first_page = await list_page(selector=FIRST_PAGE, criterion=None)
@@ -85,7 +90,11 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert first_page.next is not None
         second_page = await list_page(selector=PageSelector(cursor=first_page.next.cursor), criterion=None)
         assert first_page.items[0].title_id != second_page.items[0].title_id
-        (frontier,) = (standing.frontier for standing in (*first_page.items, *second_page.items) if standing.frontier)
+        (frontier,) = (
+            standing.outcome.frontier
+            for standing in (*first_page.items, *second_page.items)
+            if standing.outcome.frontier
+        )
         assert frontier.points[0].holder_ids == (11,)
         smallest = await list_page(selector=FIRST_PAGE, criterion=RecordCriterion.SMALLEST)
         assert smallest.total == 1
@@ -159,10 +168,10 @@ async def test_release_publication_keeps_the_old_outcome_and_records_retirement(
             held_from=None,
             held_until=None,
             releases=((version.id, version.id + 1),),
-            outcome={"holders": [{"build_id": 7}]},
+            outcome=StandingOutcome((StandingHolder(7, {}),)),
             current=True,
         )
-        corrected = replace(original, outcome={"holders": [{"build_id": 10}]})
+        corrected = replace(original, outcome=StandingOutcome((StandingHolder(10, {}),)))
         legacy_record = Record(
             build_kind=BuildKind.DOOR,
             criterion=original.criterion,
