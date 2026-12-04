@@ -179,8 +179,8 @@ class BrowserViews:
         )
         return SubmissionView(**{field.name: getattr(detail, field.name) for field in fields(detail)}, build=reviewed)
 
-    async def record(self, detail: PublicRecordDetail) -> RecordView:
-        """Add the sole holder's gallery and the viewer's subscription."""
+    async def record(self, detail: PublicRecordDetail, version: str) -> RecordView:
+        """Add the sole holder's gallery and the viewer's follow of the record in the `version` scope."""
         view = RecordView(**{field.name: getattr(detail, field.name) for field in fields(detail) if field.init})
         if len(detail.holder_build_ids) == 1 and (
             holder := await self.services.build_queries.get(detail.holder_build_ids[0], context=self.caller.context())
@@ -189,7 +189,8 @@ class BrowserViews:
         if self.account_id is None:
             return view
         sub = await self.services.viewer_queries.subscription(
-            SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id), context=self.caller.context()
+            SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id, record_scope=version),
+            context=self.caller.context(),
         )
         return replace(view, viewer=RecordViewer(sub))
 

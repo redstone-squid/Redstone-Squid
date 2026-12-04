@@ -213,7 +213,7 @@ async def get_record(
     )
     if detail is None:
         raise RecordNotFoundError(record_id)
-    return await BrowserViews(services, caller).record(detail)
+    return await BrowserViews(services, caller).record(detail, version)
 
 
 @get(
