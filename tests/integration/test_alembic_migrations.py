@@ -3651,6 +3651,13 @@ def test_title_ledger_is_archived_as_publications(migration_database_url: str, m
             ("2026-02-01", None, payload),
             ("2026-02-01", f"{{[{newer},{newer + 1})}}", payload),
         ]
+        command.upgrade(config, "b9e5d3c7f214")
+        with engine.connect() as connection:
+            repairs = connection.execute(
+                text("SELECT build_kind, target FROM record_recompute_queue WHERE reasons = '[\"all_time_repair\"]'")
+            ).all()
+            assert [tuple(row) for row in repairs] == [("door", "kind")]
+        command.downgrade(config, "f3a9c1d2e8b4")
         command.downgrade(config, "e7b3f1a92c56")
     finally:
         engine.dispose()

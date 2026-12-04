@@ -83,6 +83,7 @@ async def replace_release_timelines(
     skip: Collection[str] = (),
     run: ComputationRun | None = None,
     frontier_baselined: bool = True,
+    restore_all_time: bool = False,
 ) -> tuple[RecordChange, ...]:
     """Replace the titles of the category `keys`, or every title of the kind when None.
 
@@ -90,7 +91,8 @@ async def replace_release_timelines(
     batch has published, are left as they are. Changed standings are archived for
     the accepted `run`, and the titles take its input generation. Return how each
     changed title's current standing changed, by scope; frontier gains are left out
-    until the kind's frontier is baselined.
+    until the kind's frontier is baselined. With `restore_all_time`, adding a missing
+    all-time standing to an existing title produces no record change.
     """
     if run is not None:
         # Bind the keys as arrays: a full batch can name more categories than PostgreSQL has parameters.
@@ -255,6 +257,7 @@ async def replace_release_timelines(
         known,
         revived=revived,
         frontier_baselined=frontier_baselined,
+        restoring_all_time=set(replaced_ids) if restore_all_time else set(),
     )
     # Archive after comparing, so a revived frontier title finds its last awarded performances.
     if run is not None:
@@ -309,6 +312,7 @@ async def _standing_changes(
     *,
     revived: set[int],
     frontier_baselined: bool,
+    restoring_all_time: set[int],
 ) -> tuple[RecordChange, ...]:
     """Compare each title's current standing before and after, scope by scope.
 
@@ -334,6 +338,8 @@ async def _standing_changes(
         grouped = defaultdict(list)
         for scope in sorted(before.keys() | after.keys(), key=lambda scope: -1 if scope is None else scope):
             old, new = before.get(scope), after.get(scope)
+            if scope is None and old is None and title_id in restoring_all_time:
+                continue
             if old is None and new is not None and scope is not None and covered:
                 # Releases have increasing IDs, so the nearest covered one is the closest release.
                 old = before[min(covered, key=lambda id_: (abs(id_ - scope), -id_))]

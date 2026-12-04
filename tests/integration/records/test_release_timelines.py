@@ -215,8 +215,14 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
         )
         all_time = replace(release, releases=None, outcome=StandingOutcome((StandingHolder(8, {}),)))
         publish = partial(replace_release_timelines, session, BuildKind.DOOR)
-        await publish([release, all_time])
-        assert await session.scalar(select(func.count()).select_from(TimelineTitle)) == 1
+        await publish([replace(release, outcome=StandingOutcome((StandingHolder(9, {}),)))])
+        title_id = await session.scalar(select(TimelineTitle.id))
+        assert title_id is not None
+        changes = await publish([release, all_time], restore_all_time=True)
+        assert changes == (
+            RecordChange(title_id, RecordChangeKind.HOLDERS_CHANGED, (9,), (7,), releases=(version.id,)),
+        )
+        assert (await session.scalars(select(TimelineTitle.id))).all() == [title_id]
         outcome = await release_outcome_at(
             session,
             kind=BuildKind.DOOR,
@@ -225,8 +231,6 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
             version_id=version.id,
         )
         assert outcome == release.outcome
-        title_id = await session.scalar(select(TimelineTitle.id))
-        assert title_id is not None
         standing = await title_standing(session, title_id=title_id, version="all_time")
         assert standing is not None
         assert (standing.version_id, standing.holder_build_ids) == (None, (8,))

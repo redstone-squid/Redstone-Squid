@@ -568,6 +568,9 @@ class PostgresRecordRepository:
             await self.regions.publish(run, batch.door_regions, now=Instant.now())
         # A title spans every scope of its category, so a newer publication in any
         # scope leaves the whole category to that batch.
+        restore_all_time = await session.scalar(
+            select(exists().where(RecordRecomputeQueueItem.scope_key == f"{batch.kind.value}:all-time-repair"))
+        )
         changes = await replace_release_timelines(
             session,
             batch.kind,
@@ -576,6 +579,7 @@ class PostgresRecordRepository:
             skip=newer,
             run=run,
             frontier_baselined=bool(frontier_baselined),
+            restore_all_time=bool(restore_all_time),
         )
         if batch.full and not frontier_baselined:
             await session.execute(
