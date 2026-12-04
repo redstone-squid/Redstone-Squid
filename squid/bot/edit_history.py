@@ -22,15 +22,13 @@ class _LocalEdit[ValueT]:
     replacement: ValueT
     authorize: Callable[[], Awaitable[bool]]
     replace: Callable[[ValueT, ValueT], Awaitable[bool]]
-    refresh: Callable[[], Awaitable[None]]
 
     async def reverse(self) -> ReversibleOperation:
         if not await self.authorize():
             raise ReactiveConflictError(ConflictDetail(self.target, 0, 1), "Permission to edit was revoked")
         if not await self.replace(self.expected, self.replacement):
             raise ReactiveConflictError(ConflictDetail(self.target, 0, 1), "The saved value changed elsewhere")
-        await self.refresh()
-        return _LocalEdit(self.target, self.replacement, self.expected, self.authorize, self.replace, self.refresh)
+        return _LocalEdit(self.target, self.replacement, self.expected, self.authorize, self.replace)
 
 
 def _record_local_edit[ValueT](
@@ -43,11 +41,10 @@ def _record_local_edit[ValueT](
     target: str,
     authorize: Callable[[], Awaitable[bool]],
     replace: Callable[[ValueT, ValueT], Awaitable[bool]],
-    refresh: Callable[[], Awaitable[None]],
 ) -> None:
     """Capture widget values after a local transition."""
     if before != after:
-        stack.record_operation(transaction, label, _LocalEdit(target, after, before, authorize, replace, refresh))
+        stack.record_operation(transaction, label, _LocalEdit(target, after, before, authorize, replace))
 
 
 async def apply_history(
@@ -109,9 +106,6 @@ def track_local_edits[StateT, ValueT](
         driver.machine_state = restore(driver.machine_state, replacement)
         return True
 
-    async def refresh() -> None:
-        driver.invalidate()
-
     async def changed(event: sp.TransitionEvent[StateT]) -> None:
         if original is not None:
             await original(event)
@@ -125,7 +119,6 @@ def track_local_edits[StateT, ValueT](
                 target="local-editor",
                 authorize=allowed,
                 replace=replace_values,
-                refresh=refresh,
             )
 
     driver.on_change = changed

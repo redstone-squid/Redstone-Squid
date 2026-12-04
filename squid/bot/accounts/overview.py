@@ -96,7 +96,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
         self._profile = AccountProfile.empty(account_id)
         self._profile_editor = None
         self._edit_actor = actor
-        self.edits = EditController(edits, actor, self._reload)
+        self.edits = EditController(edits, actor, self._refresh)
 
     @override
     async def on_load(self) -> None:
@@ -281,10 +281,6 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
         await self.edits.bind(PROFILE_EDIT, account_target(self._account_id), self._revision).save(
             ProfileValues.patch(update), tr(t"account-history-profile = Edit profile")
         )
-
-    async def _reload(self) -> None:
-        await self._refresh()
-        self.invalidate()
 
     def _fields(self) -> list[CardField]:
         fields = own_profile_fields(self._profile)
