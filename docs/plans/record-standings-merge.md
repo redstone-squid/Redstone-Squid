@@ -72,16 +72,11 @@ and stay as they are.
    the submission preview to titles. Each resolves a scope to all-time or one
    release and filters on `releases @> v`. Search indexes each title at
    all-time and at each alias target. Older releases are reached by browsing.
-   The record page is done, together with its part of step 6: `/v1/records/{id}`
-   reads one title in a scope, and the page shows release runs and criteria
-   from the timeline. Listings, categories, series, choice counts, holder
-   changes and exports are done too: a list with no version
-   key shows all-time, and its links carry the list's scope. Build pages and
-   creator stats find a build's titles through the outcome index and list
-   each once with its scopes; build holdings no longer carry frontier points.
-   Tag counts, suggestions and the submission preview read titles. Search
+   Done. Lists with no version key show all-time and link with their scope.
+   Build pages find a build's titles through the outcome index. Search
    documents are keyed `record:<title>` and `record:<title>@<version>`, and
-   triggers on the timeline and the aliases queue them.
+   triggers on the timeline and the aliases queue them. The bot browser
+   needed nothing beyond the listing.
    `get_latest_record`, `get_record_history` and `get_published_record` stay
    only for tests of per-version publication and go in step 7.
 5. **Events and notifications.** Derive `RecordChange` from timeline diffs,
@@ -91,10 +86,10 @@ and stay as they are.
    changed releases. Drift, backstop, inspection and `door:record:<id>` work
    items move to titles.
 6. **API and web.** `GET /v1/records/{id}?version=` serves any scope, including
-   `at` and `as_published_at`. `/v1/records/standings/{version}` becomes the
-   listing's `version` filter, and `/records/{edition}/releases/{version}`
-   redirects to the records list with that scope, keeping its full filters.
-   Old IDs redirect. Decided with the maintainer:
+   `at` and `as_published_at`. Done, except that old IDs still need their
+   redirects. The standings endpoints are gone, and
+   `/records/{edition}/releases/{version}` redirects to the list at that
+   release or, with `?title=`, to the record. Decided with the maintainer:
    - The record page is addressed by title with `?version=`, all-time when
      omitted. Links from the list carry the list's scope. The version picker
      comes from coverage, so the `legacy` map goes.
