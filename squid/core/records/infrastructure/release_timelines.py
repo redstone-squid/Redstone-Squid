@@ -42,7 +42,6 @@ from squid.core.records.application.models import (
     RecordCriterionTab,
     RecordHolderPeriod,
     ReleaseRun,
-    StandingHolder,
     StandingOutcome,
     TitleStanding,
 )
@@ -50,12 +49,10 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionS
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
-from squid.core.records.infrastructure.frontier import FRONTIER
 from squid.core.records.models import (
     ComputationRun,
     Record,
     RecordDefinition,
-    RecordLedgerEntry,
     RecordRecomputeQueueItem,
     RecordVersionAlias,
 )
@@ -627,7 +624,7 @@ async def _published_standing(
         .limit(1)
     )
     if publication_id is None:
-        return await _legacy_publication(session, title, release, at)
+        return None
     row = (
         await session.execute(
             select(TimelineOutcome.payload, TimelinePublication.published_at, TimelinePublication.run_id)
@@ -644,46 +641,6 @@ async def _published_standing(
         _standing(title, StandingOutcome.from_payload(payload), release),
         published_at=published_at.to_stdlib(),
         publication_baseline=run_id is None,
-    )
-
-
-async def _legacy_publication(
-    session: AsyncSession, title: TimelineTitle, release: Version | None, at: datetime
-) -> TitleStanding | None:
-    row = (
-        await session.execute(
-            select(RecordLedgerEntry, RecordDefinition)
-            .join(Record, Record.id == RecordLedgerEntry.record_id)
-            .join(RecordDefinition, RecordDefinition.id == RecordLedgerEntry.definition_id)
-            .where(
-                Record.version_id.is_not_distinct_from(release.id if release is not None else None),
-                Record.build_kind == title.build_kind,
-                Record.category_key == title.category_key,
-                Record.criterion == title.base_title,
-                RecordLedgerEntry.published_at <= Instant(at),
-            )
-            .order_by(RecordLedgerEntry.published_at.desc(), RecordLedgerEntry.id.desc())
-            .limit(1)
-        )
-    ).one_or_none()
-    if row is None:
-        return None
-    entry, definition = row
-    frontier = FRONTIER.validate_python(entry.frontier).standings if entry.frontier else None
-    outcome = StandingOutcome(
-        tuple(
-            StandingHolder(type_cast(int, holder["build_id"]), type_cast(dict[str, object], holder["metric_snapshot"]))
-            for holder in entry.holders
-        ),
-        gaps=frontier.gaps if frontier is not None else (),
-        frontier=replace(frontier, gaps=()) if frontier is not None else None,
-    )
-    published_at = entry.published_at.to_stdlib()
-    return replace(
-        _standing(title, outcome, release),
-        catalogue_name=definition.catalogue_name,
-        published_at=published_at,
-        retired_at=published_at if entry.retired else None,
     )
 
 

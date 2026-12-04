@@ -32,7 +32,6 @@ from squid.core.records.models import (
     MaterializationSource,
     Record,
     RecordDefinition,
-    RecordLedgerEntry,
     RecordVersionAlias,
     RulesRevision,
 )
@@ -167,37 +166,6 @@ async def test_release_publication_keeps_the_old_outcome_and_records_retirement(
             current=True,
         )
         corrected = replace(original, outcome=StandingOutcome((StandingHolder(10, {}),)))
-        legacy_record = Record(
-            build_kind=BuildKind.DOOR,
-            criterion=original.criterion,
-            version_id=version.id,
-            category_key=original.category_key,
-        )
-        legacy_at = Instant(start - timedelta(days=1))
-        legacy_run = ComputationRun(
-            rules_revision_id=rules.id, build_kind=BuildKind.DOOR, input_generation=0, completed_at=legacy_at
-        )
-        session.add_all((legacy_record, legacy_run))
-        await session.flush()
-        definition = RecordDefinition(
-            record_id=legacy_record.id,
-            rules_revision_id=rules.id,
-            first_line="Published title",
-            inline_name="Published title",
-            materialization_source=MaterializationSource.EAGER,
-        )
-        session.add(definition)
-        await session.flush()
-        session.add(
-            RecordLedgerEntry(
-                record_id=legacy_record.id,
-                run_id=legacy_run.id,
-                definition_id=definition.id,
-                published_at=legacy_at,
-                retired=False,
-                holders=[{"build_id": 6, "metric_snapshot": {"volume": 30}}],
-            )
-        )
         for day, rows in enumerate(([original], [original], [corrected], [])):
             run = ComputationRun(
                 rules_revision_id=rules.id,
@@ -214,12 +182,6 @@ async def test_release_publication_keeps_the_old_outcome_and_records_retirement(
         title_id = await session.scalar(select(TimelineTitle.id))
         assert title_id is not None
         read = partial(title_standing, session, version=str(version.id), title_id=title_id)
-        legacy = await read(as_published_at=legacy_at.to_stdlib())
-        assert legacy is not None
-        assert legacy.catalogue_name is not None
-        assert legacy.catalogue_name.inline == "Published title"
-        assert legacy.holder_build_ids == (6,)
-        assert legacy.metrics["volume"].value == 30
         old = await read(as_published_at=start + timedelta(days=1))
         assert old is not None
         assert old.outcome == original.outcome

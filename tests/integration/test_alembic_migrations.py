@@ -3562,3 +3562,95 @@ def test_drift_and_record_recomputes_name_titles(migration_database_url: str, mo
         command.downgrade(config, "d4a8c2e61b9f")
     finally:
         engine.dispose()
+
+
+def test_title_ledger_is_archived_as_publications(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replay the ledger into the timeline archive, one snapshot of every scope per publication time."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "e7b3f1a92c56")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            older, newer = connection.execute(
+                text("""
+                INSERT INTO versions (edition, major_version, minor_version, patch_number)
+                VALUES ('Java', 96, 0, 0), ('Java', 96, 1, 0) RETURNING id
+                """)
+            ).scalars()
+            all_time, at_older, at_newer = connection.execute(
+                text("""
+                INSERT INTO record_titles (base_title, build_kind, version_id, category_key)
+                VALUES ('smallest', 'door', NULL, 'k'), ('smallest', 'door', :older, 'k'),
+                       ('smallest', 'door', :newer, 'k')
+                RETURNING id
+                """),
+                {"older": older, "newer": newer},
+            ).scalars()
+            rules = connection.execute(
+                text("""
+                INSERT INTO rules_revisions (rules_source_digest, ranking_version, title_format_version)
+                VALUES ('d', '1', '1') RETURNING id
+                """)
+            ).scalar_one()
+            run = connection.execute(
+                text("""
+                INSERT INTO record_computation_runs (rules_revision_id, build_kind, input_generation)
+                VALUES (:rules, 'door', 1) RETURNING id
+                """),
+                {"rules": rules},
+            ).scalar_one()
+            definition = connection.execute(
+                text("""
+                INSERT INTO title_definitions (title_id, rules_revision_id, title, inline_name)
+                VALUES (:title, :rules, 'Smallest door', 'smallest door') RETURNING id
+                """),
+                {"title": all_time, "rules": rules},
+            ).scalar_one()
+            holder = json.dumps([{"build_id": 6, "metric_snapshot": {"volume": 30}}])
+            connection.execute(
+                text("""
+                INSERT INTO title_ledger (title_id, run_id, definition_id, published_at, retired, holders)
+                VALUES (:all_time, :run, :definition, '2026-01-01Z', false, CAST(:holder AS jsonb)),
+                       (:older, :run, :definition, '2026-01-01Z', false, CAST(:holder AS jsonb)),
+                       (:newer, :run, :definition, '2026-01-01Z', false, CAST(:holder AS jsonb)),
+                       (:older, :run, :definition, '2026-02-01Z', true, '[]')
+                """),
+                {
+                    "all_time": all_time,
+                    "older": at_older,
+                    "newer": at_newer,
+                    "run": run,
+                    "definition": definition,
+                    "holder": holder,
+                },
+            )
+        command.upgrade(config, "f3a9c1d2e8b4")
+        with engine.connect() as connection:
+            title = connection.execute(text("SELECT id, edition FROM record_timeline_titles")).one()
+            rows = connection.execute(
+                text("""
+                SELECT p.published_at::date::text, o.releases::text, x.payload
+                FROM record_timeline_publications p
+                JOIN record_timeline_published_outcomes o ON o.publication_id = p.id
+                JOIN record_timeline_outcomes x ON x.id = o.outcome_id
+                ORDER BY p.published_at, o.releases NULLS FIRST
+                """)
+            ).all()
+        assert tuple(title) == (all_time, "Java")
+        payload = {
+            "holders": [{"build_id": 6, "measurements": [{"volume": 30}]}],
+            "ties": [],
+            "gaps": [],
+            "history_complete": True,
+        }
+        assert [tuple(row) for row in rows] == [
+            ("2026-01-01", None, payload),
+            ("2026-01-01", f"{{[{older},{newer + 1})}}", payload),
+            # The retirement snapshot keeps the scopes still published.
+            ("2026-02-01", None, payload),
+            ("2026-02-01", f"{{[{newer},{newer + 1})}}", payload),
+        ]
+        command.downgrade(config, "e7b3f1a92c56")
+    finally:
+        engine.dispose()
