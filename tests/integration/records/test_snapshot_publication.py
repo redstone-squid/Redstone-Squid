@@ -300,12 +300,18 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
         now,
     )
     result = await previews.draft(key, context=ctx)
-    smallest = next(row for row in result.records if row.criterion == "smallest" and row.version_id is None)
+    smallest = next(row for row in result.records if row.criterion == "smallest" and row.release is None)
     assert result.revision == 4
     assert result.catalogue_name is not None
     assert result.catalogue_name.inline == "2x2 Door"
     assert smallest.outcome == "holds"
     assert smallest.record_id is not None
+    async with sessions() as session:
+        title = await session.get(TimelineTitle, smallest.record_id)
+    assert title is not None
+    assert (title.category_key, title.base_title) == (smallest.category_key, "smallest")
+    pinned = [row.release for row in result.records if row.release is not None]
+    assert all(release.version_id == pinned[0].version_id for release in pinned)
     assert [holder.build_id for holder in smallest.current_holders] == [incumbent]
     assert next(delta.difference for delta in smallest.current_holders[0].deltas if delta.metric == "volume") == -94
     first = next(row for row in result.records if row.criterion == "first")

@@ -2874,8 +2874,7 @@ export type PreviewRecord = {
     category_key: string;
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
-    version_id: number | null;
-    release: string | null;
+    release: RecordRelease | null;
     outcome: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided';
     missing: Array<PreviewGap>;
     current_holders: Array<PreviewHolder>;

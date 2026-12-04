@@ -17,15 +17,16 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
 from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.application.models import RecordRelease
 from squid.core.records.application.preview import PreviewInputs, RecordPreview
-from squid.core.records.domain import TimingVariant
+from squid.core.records.domain import RecordCriterion, TimingVariant
 from squid.core.records.infrastructure.candidates import (
     PostgresRecordCandidateRepository,
     door_candidate,
     extender_candidate,
 )
 from squid.core.records.infrastructure.repository import PostgresRecordRepository
-from squid.core.records.models import Record
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.submissions.application.build_answers import BuildAnswers, patch_from_answers
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
@@ -194,14 +195,19 @@ class PostgresPreviewReader:
             captured_at=at,
         )
         identities = {
-            (version, key, criterion): identifier
-            for version, key, criterion, identifier in await session.execute(
-                select(Record.version_id, Record.category_key, Record.criterion, Record.id).where(
-                    Record.build_kind == kind
+            (key, RecordCriterion(criterion)): title_id
+            for key, criterion, title_id in await session.execute(
+                select(TimelineTitle.category_key, TimelineTitle.base_title, TimelineTitle.id).where(
+                    TimelineTitle.build_kind == kind
                 )
             )
         }
-        return PreviewInputs(revision, snapshot, candidate, identities, name)
+        ranked = [version for version in snapshot.version_ids if version is not None]
+        releases = {
+            release.id: RecordRelease(release.id, *release.number)
+            for release in await session.scalars(select(Version).where(Version.id.in_(ranked)))
+        }
+        return PreviewInputs(revision, snapshot, candidate, identities, releases, name)
 
 
 def _historical_build(

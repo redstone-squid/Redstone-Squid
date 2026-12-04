@@ -13,7 +13,7 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { buildHref, metricLabel, metricValue, recordHref } from "./presentation";
+  import { buildHref, metricLabel, metricValue, recordHref, releaseNumber } from "./presentation";
 
   /**
    * The records a submission would hold, share, tie, or lose against the builds approved today,
@@ -53,25 +53,21 @@
       />
     {/if}
     <Layout as="ul" pattern="stack" gap="md">
-      {#each preview.records as row (JSON.stringify( [row.category_key, row.criterion, row.version_id] ))}
+      {#each preview.records as row (JSON.stringify( [row.category_key, row.criterion, row.release?.version_id] ))}
         {@const outcome = outcomes[row.outcome]}
         <Card as="li">
           <Layout pattern="split" align="start">
             <Layout pattern="stack" gap="2xs">
               <Heading level={3} size="md">
                 {#if row.record_id !== null}
-                  <Link
-                    href={recordHref({
-                      record_id: row.record_id,
-                      catalogue_name: row.catalogue_name,
-                      edition: row.edition,
-                      release: row.version_id === null ? null : { version_id: row.version_id },
-                    })}
-                    variant="standalone">{row.catalogue_name.inline}</Link
+                  <Link href={recordHref({ ...row, record_id: row.record_id })} variant="standalone"
+                    >{row.catalogue_name.inline}</Link
                   >
                 {:else}{row.catalogue_name.inline}{/if}
               </Heading>
-              <Text size="sm" tone="muted">{row.release ?? versionScopeLabel("all_time")}</Text>
+              <Text size="sm" tone="muted"
+                >{row.release ? releaseNumber(row.release) : versionScopeLabel("all_time")}</Text
+              >
             </Layout>
             <Badge tone={outcome.tone} size="md" dot>{outcome.label()}</Badge>
           </Layout>

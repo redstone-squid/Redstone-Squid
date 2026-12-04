@@ -1,6 +1,6 @@
 """Recompute and publish records from approved builds."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -29,6 +29,7 @@ from squid.core.records.application.models import (
     RebuildSummary,
     RecomputeTarget,
     RecordInspection,
+    RecordRelease,
     ScopedCategory,
 )
 from squid.core.records.application.ports import (
@@ -36,7 +37,7 @@ from squid.core.records.application.ports import (
     RecordUnitOfWork,
     StoredRecord,
 )
-from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
+from squid.core.records.application.preview import PreviewRecord, TitleKey, preview_record
 from squid.core.records.domain import (
     BuildKind,
     FormattedTitle,
@@ -142,9 +143,13 @@ class RecordComputationService:
         self,
         snapshot: RecordSnapshot,
         proposed: CandidateBuild,
-        identities: dict[RecordKey, int],
+        identities: dict[TitleKey, int],
+        releases: Mapping[int, RecordRelease],
     ) -> tuple[PreviewRecord, ...]:
-        """Resolve categories twice, before and after replacing the proposed build."""
+        """Resolve categories twice, before and after replacing the proposed build.
+
+        `identities` names each published title and `releases` each version the snapshot ranks.
+        """
 
         def compare_edition(snapshot: RecordSnapshot, edition: Edition) -> tuple[PreviewRecord, ...]:
             if edition not in proposed.editions:
@@ -171,12 +176,17 @@ class RecordComputationService:
                             record,
                             existing.get(record.criterion),
                             build_id,
-                            identities.get((version, key, record.criterion)),
-                            release=snapshot.release_names.get(version) if version is not None else None,
+                            identities.get((key, record.criterion)),
+                            release=None if version is None else releases[version],
                         )
                         for record in self._resolve_category(after, version, category, include_empty=True)
                     )
-            return tuple(sorted(rows, key=lambda row: (row.version_id or 0, row.category_key, row.criterion)))
+            return tuple(
+                sorted(
+                    rows,
+                    key=lambda row: (row.release.version_id if row.release else 0, row.category_key, row.criterion),
+                )
+            )
 
         def compare() -> tuple[PreviewRecord, ...]:
             return (

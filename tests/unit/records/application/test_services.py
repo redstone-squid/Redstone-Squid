@@ -457,7 +457,7 @@ async def test_preview_uses_publication_precedence(volume: int, day: int | None,
         requested=(),
         captured_at=datetime.now(UTC),
     )
-    rows = await service.preview(snapshot, proposed, {})
+    rows = await service.preview(snapshot, proposed, {}, {})
     row = next(row for row in rows if row.criterion == RecordCriterion.SMALLEST)
     assert row.outcome == outcome
     assert row.current_holders[0].build_id == 1
@@ -480,7 +480,7 @@ async def test_preview_identifies_two_displaced_interior_points() -> None:
         requested=(),
         captured_at=datetime.now(UTC),
     )
-    rows = await service.preview(snapshot, proposed, {})
+    rows = await service.preview(snapshot, proposed, {}, {})
     row = next(row for row in rows if row.criterion is RecordCriterion.FRONTIER)
     assert row.outcome == "holds"
     assert [point.volume for point in row.frontier_gained] == [85]

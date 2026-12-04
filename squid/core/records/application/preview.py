@@ -14,7 +14,7 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
-from squid.core.records.application.models import CandidateBuild, ComputedRecordResult
+from squid.core.records.application.models import CandidateBuild, ComputedRecordResult, RecordRelease
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint
@@ -57,12 +57,16 @@ class PreviewHolder:
 
 @dataclass(frozen=True)
 class PreviewRecord:
+    """A record the build would enter, at all-time (`release` None) or at one release.
+
+    `record_id` is the title's, or None when the title has never been published.
+    """
+
     record_id: int | None
     category_key: str
     catalogue_name: CatalogueName
     criterion: RecordCriterion
-    version_id: int | None
-    release: str | None
+    release: RecordRelease | None
     outcome: Literal["holds", "shares", "ties_later", "loses", "undecided"]
     missing: tuple[PreviewGap, ...]
     current_holders: tuple[PreviewHolder, ...]
@@ -101,7 +105,7 @@ _FACT_FIELDS = {
 }
 
 
-type RecordKey = tuple[int | None, str, RecordCriterion]
+type TitleKey = tuple[str, RecordCriterion]
 
 
 def preview_record(
@@ -110,7 +114,7 @@ def preview_record(
     build_id: int,
     record_id: int | None,
     *,
-    release: str | None,
+    release: RecordRelease | None,
 ) -> PreviewRecord:
     resolution = proposed.resolution
     relevant = tuple(
@@ -184,7 +188,6 @@ def preview_record(
         proposed.category.identity.key,
         proposed.title.catalogue_name,
         proposed.criterion,
-        proposed.version_id,
         release,
         outcome,
         tuple(
@@ -212,7 +215,9 @@ class PreviewInputs:
     revision: int | None
     snapshot: RecordSnapshot
     candidate: CandidateBuild
-    identities: dict[RecordKey, int]
+    identities: dict[TitleKey, int]
+    releases: dict[int, RecordRelease]
+    """The snapshot's releases by version ID."""
     catalogue_name: CatalogueName
 
 
@@ -263,7 +268,7 @@ class RecordPreviews:
             inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec, context=context))
         if isinstance(inputs, RecordPreview):
             return inputs
-        results = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.identities)
+        results = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.identities, inputs.releases)
         holder_ids = sorted({holder.build_id for record in results for holder in record.current_holders})
         if holder_ids:
             async with self._uow_factory() as uow:

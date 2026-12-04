@@ -48252,20 +48252,10 @@
           "criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
           },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "release": {
             "oneOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RecordRelease"
               },
               {
                 "type": "null"
@@ -48333,8 +48323,7 @@
           "missing",
           "outcome",
           "record_id",
-          "release",
-          "version_id"
+          "release"
         ],
         "title": "PreviewRecord"
       },
