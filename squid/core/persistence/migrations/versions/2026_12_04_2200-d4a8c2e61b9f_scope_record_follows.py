@@ -2,9 +2,8 @@
 
 A record follow named a version-scoped record. It now names the title, which keeps
 its all-time record's ID, and the scope it watches: `all_time`, an alias name, or a
-release ID. A follow of a release record watches the alias that targets the release,
-preferring `up_to_date`, or else the release itself. Follows that now coincide keep
-only the oldest enabled.
+release ID. A release record was pinned to its release, whatever aliases targeted it,
+so its follows watch that release ID.
 """
 
 from alembic import op
@@ -34,31 +33,12 @@ def upgrade() -> None:
                 ORDER BY t.version_id IS NOT NULL, t.id
                 LIMIT 1
             ),
-            record_scope = CASE
-                WHEN r.version_id IS NULL THEN 'all_time'
-                ELSE COALESCE(
-                    (SELECT a.name FROM record_version_aliases a
-                     JOIN versions v ON v.id = r.version_id AND v.edition = a.edition
-                     WHERE a.version_id = r.version_id
-                     ORDER BY a.name <> 'up_to_date', a.name
-                     LIMIT 1),
-                    r.version_id::text
-                )
-            END
+            record_scope = COALESCE(r.version_id::text, 'all_time')
         FROM record_titles r
         WHERE r.id = s.record_id
         """
     )
-    op.execute(
-        """
-        UPDATE notification_subscriptions s SET enabled = false
-        WHERE s.enabled AND s.record_id IS NOT NULL AND EXISTS (
-            SELECT 1 FROM notification_subscriptions o
-            WHERE o.enabled AND o.account_id = s.account_id AND o.record_id = s.record_id
-              AND o.record_scope = s.record_scope AND o.id < s.id
-        )
-        """
-    )
+    # Each record was one title in one scope, so no two follows now coincide.
     op.create_check_constraint(
         "notification_subscriptions_record_scope_complete",
         "notification_subscriptions",

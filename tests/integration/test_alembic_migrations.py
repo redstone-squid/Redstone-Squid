@@ -3448,7 +3448,7 @@ def test_timeline_titles_take_their_record_ids(migration_database_url: str, monk
 
 
 def test_record_follows_name_titles_and_scopes(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Map release-record follows to their title and alias, keeping one of each duplicate."""
+    """Map record follows to their title, pinning release-record follows to their release."""
     monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "9c3e5a1f7b24")
@@ -3493,9 +3493,10 @@ def test_record_follows_name_titles_and_scopes(migration_database_url: str, monk
         assert [tuple(row) for row in rows] == [
             (all_time, "all_time", True),
             (all_time, str(older), True),
-            (all_time, "up_to_date", True),
+            # A release follow stays on its release even while an alias targets it.
+            (all_time, str(newer), True),
             # A title without an all-time record keeps its lowest record ID.
-            (again, "up_to_date", True),
+            (again, str(newer), True),
         ]
         command.downgrade(config, "9c3e5a1f7b24")
     finally:
