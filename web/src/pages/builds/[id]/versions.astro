@@ -1,0 +1,201 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import { buildName, buildVersions, releaseRangeText } from "@/features/catalogue/presentation";
+import {
+  buildsDecideVersionResults,
+  buildsGet,
+  buildsPendingVersionResults,
+  buildsReportCompatibility,
+} from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { formatList } from "@/locales/format";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { apiSessionCookie } from "@/server/cookies";
+import { writeHeaders } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import DescriptionList from "@/ui/data/DescriptionList.svelte";
+import List from "@/ui/data/List.svelte";
+import ListItem from "@/ui/data/ListItem.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import TextField from "@/ui/forms/TextField.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+// Which releases a build works in, and members' results waiting for confirmation. Anyone can
+// read it; signed-in members add results, and maintainers and moderators settle waiting ones.
+// Each POST redirects back here with `done` naming the notice to show.
+const id = Number(Astro.params.id);
+if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const client = Astro.locals.api;
+const cookie = apiSessionCookie(Astro);
+const headers = cookie ? { Cookie: cookie } : {};
+const path = localizePath(`/builds/${id}/versions`);
+let failure: string | null = null;
+let added = { version: "", works: "" };
+if (Astro.request.method === "POST") {
+  const writes = writeHeaders(Astro);
+  if (!writes) throw new ApiError(401);
+  const form = await Astro.request.formData();
+  const text = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value.trim() : "";
+  };
+  try {
+    if (text("intent") === "decide") {
+      const outcome = text("outcome");
+      const compatible = outcome === "works" ? true : outcome === "fails" ? false : null;
+      const version = text("version");
+      await load(
+        buildsDecideVersionResults({
+          client,
+          headers: writes,
+          path: { build_id: id },
+          body: { version, compatible },
+        }),
+      );
+      return Astro.redirect(`${path}?done=decided&version=${encodeURIComponent(version)}`, 303);
+    }
+    added = { version: text("version"), works: text("works") };
+    if (added.works !== "works" && added.works !== "fails")
+      return new Response(null, { status: 400 });
+    const result = await load(
+      buildsReportCompatibility({
+        client,
+        headers: writes,
+        path: { build_id: id },
+        body: { version: added.version, compatible: added.works === "works" },
+      }),
+    );
+    return Astro.redirect(`${path}?done=${result.counted ? "added" : "pending"}`, 303);
+  } catch (caught) {
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    failure = errorMessage(error);
+    Astro.response.status = error.status;
+  }
+}
+const [build, results] = await Promise.all([
+  load(buildsGet({ client, headers, path: { build_id: id } })),
+  load(buildsPendingVersionResults({ client, headers, path: { build_id: id } })),
+]);
+const done = Astro.url.searchParams.get("done");
+const notices: Record<string, () => string> = {
+  added: () => m.buildVersionsAdded(),
+  pending: () => m.buildVersionsAddedPending(),
+  decided: () => m.buildVersionsDecided({ version: Astro.url.searchParams.get("version") ?? "" }),
+};
+const notice = done !== null && done in notices ? notices[done]!() : null;
+const fails = formatList(
+  (build.compatibility_evidence ?? [])
+    .filter((item) => item.origin === "incompatible")
+    .map((item) => releaseRangeText(item.releases)),
+);
+const facts = [
+  { term: m.buildVersionsWorks(), value: buildVersions(build) ?? m.buildVersionsNone() },
+  ...(fails ? [{ term: m.buildVersionsFails(), value: fails }] : []),
+];
+const tally = (works: number, fails: number) =>
+  formatList([
+    ...(works > 0 ? [m.buildVersionsTallyWorks({ count: works })] : []),
+    ...(fails > 0 ? [m.buildVersionsTallyFails({ count: fails })] : []),
+  ]);
+const signedIn = Boolean(Astro.locals.session?.user);
+const name = buildName(build);
+const title = m.buildVersionsTitle({ build: name });
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title}>
+      <Link slot="meta" href={localizePath(`/builds/${id}`)}>
+        {m.buildBack()}
+      </Link>
+    </PageHeader>
+    {notice && (
+      <Notice tone="success" role="status">
+        {notice}
+      </Notice>
+    )}
+    {failure && (
+      <Notice tone="danger" role="alert">
+        {failure}
+      </Notice>
+    )}
+    <DescriptionList layout="grid" items={facts} />
+    {results.pending.length > 0 && (
+      <Section title={m.buildVersionsWaiting()} description={m.buildVersionsWaitingDescription()}>
+        <List>
+          {results.pending.map((result) => (
+            <ListItem title={result.version} description={tally(result.works, result.fails)}>
+              {results.can_decide && (
+                <form method="post" slot="trailing">
+                  <input type="hidden" name="intent" value="decide" />
+                  <input type="hidden" name="version" value={result.version} />
+                  <Layout pattern="cluster" gap="xs">
+                    <Button type="submit" name="outcome" value="works" size="sm">
+                      {m.buildVersionsConfirmWorks()}
+                    </Button>
+                    <Button type="submit" name="outcome" value="fails" size="sm">
+                      {m.buildVersionsConfirmFails()}
+                    </Button>
+                    <Button type="submit" name="outcome" value="reject" size="sm" variant="quiet">
+                      {m.buildVersionsReject()}
+                    </Button>
+                  </Layout>
+                </form>
+              )}
+            </ListItem>
+          ))}
+        </List>
+      </Section>
+    )}
+    <Section title={m.buildVersionsAdd()}>
+      {signedIn ? (
+        <form method="post">
+          <input type="hidden" name="intent" value="add" />
+          <Layout pattern="stack" gap="md">
+            <TextField
+              name="version"
+              label={m.buildVersionsRelease()}
+              hint={m.buildVersionsReleaseHint()}
+              width="sm"
+              maxlength={80}
+              required
+              value={added.version}
+            />
+            <ChoiceGroup
+              name="works"
+              label={m.buildVersionsResult()}
+              variant="inline"
+              required
+              value={added.works}
+              options={[
+                { value: "works", label: m.buildVersionsResultWorks() },
+                { value: "fails", label: m.buildVersionsResultFails() },
+              ]}
+            />
+            <FormActions>
+              <Button slot="primary" type="submit" variant="primary">
+                {m.buildVersionsAdd()}
+              </Button>
+            </FormActions>
+          </Layout>
+        </form>
+      ) : (
+        <Link
+          href={`${localizePath("/sign-in")}?redirect_to=${encodeURIComponent(path)}`}
+          variant="standalone"
+        >
+          {m.buildVersionsSignIn()}
+        </Link>
+      )}
+    </Section>
+  </Layout>
+</CatalogueLayout>

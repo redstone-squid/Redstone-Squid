@@ -8667,10 +8667,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PendingVersionResultsView"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/VersionResults"
                 }
               }
             }
@@ -56620,6 +56617,25 @@
           "version"
         ],
         "title": "VersionResultDecision"
+      },
+      "VersionResults": {
+        "properties": {
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/PendingVersionResultsView"
+            },
+            "type": "array"
+          },
+          "can_decide": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "can_decide",
+          "pending"
+        ],
+        "title": "VersionResults"
       },
       "VideoCamera": {
         "properties": {

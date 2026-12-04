@@ -1,6 +1,7 @@
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel } from "@/locales/vocabulary.gen";
 import { expect, test } from "@tests/support/test";
+import { signInAs } from "@tests/support/session";
 
 // Build 1 in tests/fixtures/api.ts has two displayable images.
 test("pages through a build's images in the lightbox instead of leaving for the file", async ({
@@ -87,4 +88,37 @@ test("answers 404 past the last page and links back to it", async ({ request }) 
   const response = await request.get("/builds?page=3");
   expect(response.status()).toBe(404);
   expect(await response.text()).toContain(m.buildsLastPage({ last: 1 }, "en"));
+});
+
+test.describe("signed in", () => {
+  test.beforeEach(async ({ context }) => {
+    await signInAs(context, "member");
+  });
+
+  test("reports a build in the wrong category from its page", async ({ page }) => {
+    await page.goto("/builds/1");
+    await page.getByRole("link", { name: m.buildReport("en") }).click();
+    await page.getByRole("radio", { name: m.buildReportWrongCategory("en") }).check();
+    await page
+      .getByRole("combobox", { name: m.buildReportCategory("en") })
+      .selectOption("Extender");
+    await expect(page).toPassAxe();
+    await page.getByRole("button", { name: m.buildReportSend("en") }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: m.buildReportSent("en") }),
+    ).toBeVisible();
+  });
+
+  test("adds a version result that waits for confirmation", async ({ page }) => {
+    await page.goto("/builds/1");
+    await page.getByRole("link", { name: m.buildVersions("en") }).click();
+    await expect(page.getByText(m.buildVersionsTallyFails({ count: 2 }, "en"))).toBeVisible();
+    await page.getByRole("textbox", { name: m.buildVersionsRelease("en") }).fill("1.21.5");
+    await page.getByRole("radio", { name: m.buildVersionsResultFails("en") }).check();
+    await expect(page).toPassAxe();
+    await page.getByRole("button", { name: m.buildVersionsAdd("en") }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: m.buildVersionsAddedPending("en") }),
+    ).toBeVisible();
+  });
 });

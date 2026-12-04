@@ -221,6 +221,12 @@ class PendingVersionResultsView(BaseModel):
     fails: int
 
 
+class VersionResults(BaseModel):
+    pending: list[PendingVersionResultsView]
+    can_decide: bool
+    """Whether the caller maintains or moderates the build, so may confirm or reject results."""
+
+
 class VersionResultDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

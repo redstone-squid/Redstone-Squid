@@ -15,7 +15,6 @@ from squid.core.builds.application import BuildQueryService, BuildService
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.models import Build
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid.core.reports.application import CatalogueReports
 from squid.core.reports.domain import ReportKind
 from squid_i18n import Text
@@ -198,11 +197,7 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
         services = request.client.services
         context = ActingContext.current()
         build = await _approved(services.build_queries, build_id, context)
-        actor = context.effective
-        may_decide = (
-            build.is_maintainer(actor.linked_account_id)
-            or (await services.permissions.check(actor, BUILD_SUBMISSION_EDIT)).allowed
-        )
+        may_decide = await services.builds.may_settle_version_results(build_id, context=context)
         return cls(
             build,
             await services.builds.pending_version_results(build_id, context=context),

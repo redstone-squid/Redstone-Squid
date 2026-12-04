@@ -6,6 +6,10 @@ import { routeDrafts } from "./drafts";
 
 import type {
   BuildDetail,
+  CompatibilityReportRequest,
+  CompatibilityReportResult,
+  ReportInput,
+  VersionResults,
   PublicBuildSummary,
   SearchResultPage as SearchPage,
   BuildsListResponse,
@@ -1032,6 +1036,25 @@ async function routeRequest(request: Request): Promise<Response> {
       next: null,
       prev: null,
     } satisfies BuildSchematicsListResponse);
+  }
+  if (url.pathname === "/v1/builds/1/version-results")
+    return json({
+      pending: [{ build_id: 1, version: "Java 1.21.4", works: 0, fails: 2 }],
+      can_decide: false,
+    } satisfies VersionResults);
+  if (
+    request.method === "POST" &&
+    ["/v1/builds/1/compatibility-reports", "/v1/review-queues/reports"].includes(url.pathname)
+  ) {
+    if (session(request).user === null) return problem(request, 401, "AUTHENTICATION_REQUIRED");
+    if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+    const body = (await request.json()) as Partial<ReportInput & CompatibilityReportRequest>;
+    if (url.pathname.endsWith("/compatibility-reports"))
+      return json({ counted: false } satisfies CompatibilityReportResult);
+    // As the API does, a wrong-category report must say where the build belongs.
+    if ((body.kind === "wrong_category") !== (body.category != null))
+      return problem(request, 422, "VALIDATION_ERROR");
+    return json(1);
   }
   if (url.pathname === "/v1/builds/1")
     return json({

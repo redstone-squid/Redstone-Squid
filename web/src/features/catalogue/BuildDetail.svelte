@@ -1,5 +1,7 @@
 <script lang="ts">
   import BuildLabel from "./BuildLabel.svelte";
+  import Flag from "@lucide/svelte/icons/flag";
+  import History from "@lucide/svelte/icons/history";
   import Pencil from "@lucide/svelte/icons/pencil";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
@@ -42,7 +44,7 @@
    * A build's page: its media, headline timings and size, the records it holds and held,
    * its specifications, credits, downloads, and the server that sponsors it. The page passes
    * `media`, a hydrated `BuildMedia`, so only the gallery ships JavaScript. The edit button posts
-   * to `/builds/{id}/edit`.
+   * to `/builds/{id}/edit`; Versions and Report link to their own pages.
    */
   type Props = { build: BuildDetail; media?: Snippet };
   let { build, media }: Props = $props();
@@ -307,26 +309,29 @@
       </List>
     </Section>
   {/if}
-  {#if specifications.length > 0 || compatibility.length > 0}
-    <Section title={m.buildSpecifications()}>
-      {#if specifications.length > 0}
-        <DescriptionList layout="grid" items={specifications} />
-      {/if}
-      {#if compatibility.length > 0}
-        <Disclosure summary={m.buildCompatibilityEvidence()}>
-          <List>
-            {#each compatibility as item (JSON.stringify(item))}
-              <ListItem
-                title={`${editionLabel(item.releases.first.edition)} ${releaseRangeText(item.releases, true)}`}
-                description={compatibilityNote(item)}
-                density="compact"
-              />
-            {/each}
-          </List>
-        </Disclosure>
-      {/if}
-    </Section>
-  {/if}
+  <Section title={m.buildSpecifications()}>
+    {#snippet actions()}
+      <Button href={localizePath(`/builds/${build.id}/versions`)} size="sm" icon={History}>
+        {m.buildVersions()}
+      </Button>
+    {/snippet}
+    {#if specifications.length > 0}
+      <DescriptionList layout="grid" items={specifications} />
+    {/if}
+    {#if compatibility.length > 0}
+      <Disclosure summary={m.buildCompatibilityEvidence()}>
+        <List>
+          {#each compatibility as item (JSON.stringify(item))}
+            <ListItem
+              title={`${editionLabel(item.releases.first.edition)} ${releaseRangeText(item.releases, true)}`}
+              description={compatibilityNote(item)}
+              density="compact"
+            />
+          {/each}
+        </List>
+      </Disclosure>
+    {/if}
+  </Section>
   {#if downloads.length > 0 || videos.length > 0}
     <Section title={m.buildDownloads()}>
       <List>
@@ -363,7 +368,12 @@
       </Layout>
     </Section>
   {/if}
-  {#if history.length > 0}
-    <DescriptionList layout="inline" size="sm" items={history} />
-  {/if}
+  <Layout pattern="cluster" gap="md" justify="between">
+    {#if history.length > 0}
+      <DescriptionList layout="inline" size="sm" items={history} />
+    {/if}
+    <Button href={localizePath(`/builds/${build.id}/report`)} variant="quiet" size="sm" icon={Flag}>
+      {m.buildReport()}
+    </Button>
+  </Layout>
 </Layout>

@@ -1290,6 +1290,54 @@ build-compatibility-previously-listed = Previously listed as compatible
 build-compatibility-server = Reported on { $server }
 build-compatibility-server-only = Only on { $server }
 build-compatibility-by = By { $name }
+build-report = Report
+build-versions = Versions
+build-back = Back to the build
+build-report-title = Report { $build }
+build-report-description = Tell moderators what is wrong with this build.
+build-report-kind = What is wrong?
+build-report-incorrect-data = Incorrect data
+build-report-incorrect-data-hint = Something on the page is wrong, such as its size or timings.
+build-report-wrong-category = Wrong category
+build-report-wrong-category-hint = It belongs in another category, such as an extender listed as a door.
+build-report-invalid = Not a real build
+build-report-invalid-hint = A meme, a joke or a test post.
+build-report-category = Category it belongs in
+build-report-category-hint = Only for a wrong category.
+build-report-note = Details
+build-report-note-hint = Needed for incorrect data, such as “The door is 3x3, not 2x2.”
+build-report-versions-hint = To say whether it works in a Minecraft release, use Versions instead.
+build-report-send = Send report
+build-report-sent = Thanks. Moderators will look at your report.
+build-versions-title = Versions of { $build }
+build-versions-works = Works in
+build-versions-fails = Doesn’t work in
+build-versions-none = None confirmed yet
+build-versions-waiting = Waiting for confirmation
+build-versions-waiting-description = Members’ results count once a maintainer or moderator confirms them.
+build-versions-tally-works =
+    { $count ->
+        [one] 1 member says it works
+       *[other] { $count } members say it works
+    }
+build-versions-tally-fails =
+    { $count ->
+        [one] 1 member says it doesn’t work
+       *[other] { $count } members say it doesn’t work
+    }
+build-versions-confirm-works = It works
+build-versions-confirm-fails = It doesn’t work
+build-versions-reject = Reject all
+build-versions-add = Add a result
+build-versions-release = Minecraft release
+build-versions-release-hint = For example 1.21.4, or Bedrock 1.21.50.
+build-versions-result = Does the build work there?
+build-versions-result-works = It works
+build-versions-result-fails = It doesn’t work
+build-versions-sign-in = Sign in to add a result
+build-versions-added = Saved.
+build-versions-added-pending = Thanks! Your result shows once a maintainer or moderator confirms it.
+build-versions-decided = Updated { $version }.
 build-tags = Tags
 build-tag-value = { $name }: { $value }
 build-downloads = Downloads

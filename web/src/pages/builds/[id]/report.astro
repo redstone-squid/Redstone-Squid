@@ -1,0 +1,142 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import { buildName, categoryLabel } from "@/features/catalogue/presentation";
+import { buildsGet, catalogueReportSubmit } from "@/generated/sdk.gen";
+import type { BuildCategory, ReportKind } from "@/generated/types.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { requireSession, writeHeaders } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import SelectField from "@/ui/forms/SelectField.svelte";
+import TextareaField from "@/ui/forms/TextareaField.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// The build page's Report link opens this form. A report is filed only by its POST.
+const id = Number(Astro.params.id);
+if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+const build = await load(buildsGet({ client, headers, path: { build_id: id } }));
+const kinds: Record<ReportKind, { label: string; description: string }> = {
+  incorrect_data: {
+    label: m.buildReportIncorrectData(),
+    description: m.buildReportIncorrectDataHint(),
+  },
+  wrong_category: {
+    label: m.buildReportWrongCategory(),
+    description: m.buildReportWrongCategoryHint(),
+  },
+  invalid: { label: m.buildReportInvalid(), description: m.buildReportInvalidHint() },
+};
+const categories: BuildCategory[] = ["Door", "Extender", "Utility", "Entrance", "Other"];
+let failure: string | null = null;
+let sent = false;
+let values = { kind: "", category: "", note: "" };
+if (Astro.request.method === "POST") {
+  const writes = writeHeaders(Astro);
+  if (!writes) throw new ApiError(403);
+  const form = await Astro.request.formData();
+  const text = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  values = { kind: text("kind"), category: text("category"), note: text("note") };
+  if (!(values.kind in kinds)) return new Response(null, { status: 400 });
+  const kind = values.kind as ReportKind;
+  const category = categories.find((item) => item === values.category);
+  try {
+    await load(
+      catalogueReportSubmit({
+        client,
+        headers: writes,
+        body: {
+          build_id: id,
+          kind,
+          note: values.note.trim() || null,
+          category: kind === "wrong_category" ? (category ?? null) : null,
+        },
+      }),
+    );
+    sent = true;
+  } catch (caught) {
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    failure = errorMessage(error);
+    Astro.response.status = error.status;
+  }
+}
+const name = buildName(build);
+const title = m.buildReportTitle({ build: name });
+const buildPath = localizePath(`/builds/${id}`);
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title} description={m.buildReportDescription()} />
+    {sent ? (
+      <Layout pattern="stack" gap="md">
+        <Notice tone="success" role="status">
+          {m.buildReportSent()}
+        </Notice>
+        <Link href={buildPath} variant="standalone">
+          {m.buildBack()}
+        </Link>
+      </Layout>
+    ) : (
+      <form method="post">
+        <Layout pattern="stack" gap="lg">
+          {failure && (
+            <Notice tone="danger" role="alert">
+              {failure}
+            </Notice>
+          )}
+          <ChoiceGroup
+            name="kind"
+            label={m.buildReportKind()}
+            type="radio"
+            variant="cards"
+            required
+            value={values.kind}
+            options={Object.entries(kinds).map(([value, kind]) => ({ value, ...kind }))}
+          />
+          <SelectField
+            name="category"
+            label={m.buildReportCategory()}
+            detail={m.draftOptional()}
+            hint={m.buildReportCategoryHint()}
+            placeholder=""
+            value={values.category}
+            options={categories
+              .filter((category) => category !== build.category)
+              .map((category) => ({ value: category, label: categoryLabel(category) }))}
+          />
+          <TextareaField
+            name="note"
+            label={m.buildReportNote()}
+            detail={m.draftOptional()}
+            hint={m.buildReportNoteHint()}
+            maxlength={2000}
+            value={values.note}
+          />
+          <Link href={localizePath(`/builds/${id}/versions`)}>{m.buildReportVersionsHint()}</Link>
+          <FormActions>
+            <Button slot="primary" type="submit" variant="primary">
+              {m.buildReportSend()}
+            </Button>
+            <Button slot="secondary" href={buildPath}>
+              {m.draftCancel()}
+            </Button>
+          </FormActions>
+        </Layout>
+      </form>
+    )}
+  </Layout>
+</CatalogueLayout>

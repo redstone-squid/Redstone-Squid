@@ -47,6 +47,7 @@ from squid.api.v1.schemas.builds import (
     DoorOpening,
     PendingVersionResultsView,
     VersionResultDecision,
+    VersionResults,
     door_opening_filter,
 )
 from squid.api.v1.schemas.submissions import FormManifestResponse, SavedBuildFormResponse
@@ -573,12 +574,15 @@ async def report_compatibility(
     security=[ANONYMOUS, WEB, DEVICE],
     opt=contract(cli=transport_only()),
 )
-async def pending_version_results(
-    build_id: FromPath[int], services: Services, caller: CurrentCaller
-) -> list[PendingVersionResultsView]:
+async def pending_version_results(build_id: FromPath[int], services: Services, caller: CurrentCaller) -> VersionResults:
     """Members' unconfirmed results on a build, per release."""
-    results = await services.builds.pending_version_results(build_id, context=caller.context())
-    return [PendingVersionResultsView.model_validate(result) for result in results]
+    context = caller.context()
+    results = await services.builds.pending_version_results(build_id, context=context)
+    return VersionResults(
+        pending=[PendingVersionResultsView.model_validate(result) for result in results],
+        can_decide=caller.account_id is not None
+        and await services.builds.may_settle_version_results(build_id, context=context),
+    )
 
 
 @post(

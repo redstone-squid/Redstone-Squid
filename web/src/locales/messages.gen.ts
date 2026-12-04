@@ -7011,6 +7011,565 @@ export function buildCompatibilityBy(
   }
 }
 
+/** Report */
+export function buildReport(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Report";
+    case "zh-CN":
+      return "举报";
+    case "en-XA":
+      return "[" + "Ŕéþöŕţ" + "···]";
+  }
+}
+
+/** Versions */
+export function buildVersions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Versions";
+    case "zh-CN":
+      return "版本";
+    case "en-XA":
+      return "[" + "Ṽéŕšîöñš" + "····]";
+  }
+}
+
+/** Back to the build */
+export function buildBack(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Back to the build";
+    case "zh-CN":
+      return "返回作品";
+    case "en-XA":
+      return "[" + "Ɓåçķ ţö ţĥé ƀûîļđ" + "·······]";
+  }
+}
+
+/** Report { $build } */
+export function buildReportTitle(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Report " + formatValue(locale, args.build);
+    case "zh-CN":
+      return "举报 " + formatValue(locale, args.build);
+    case "en-XA":
+      return "[" + "Ŕéþöŕţ " + formatValue(locale, args.build) + "···]";
+  }
+}
+
+/** Tell moderators what is wrong with this build. */
+export function buildReportDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tell moderators what is wrong with this build.";
+    case "zh-CN":
+      return "告诉管理员这个作品有什么问题。";
+    case "en-XA":
+      return "[" + "Ţéļļ ɱöđéŕåţöŕš ŵĥåţ îš ŵŕöñĝ ŵîţĥ ţĥîš ƀûîļđ." + "···················]";
+  }
+}
+
+/** What is wrong? */
+export function buildReportKind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "What is wrong?";
+    case "zh-CN":
+      return "有什么问题？";
+    case "en-XA":
+      return "[" + "Ŵĥåţ îš ŵŕöñĝ?" + "······]";
+  }
+}
+
+/** Incorrect data */
+export function buildReportIncorrectData(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Incorrect data";
+    case "zh-CN":
+      return "数据有误";
+    case "en-XA":
+      return "[" + "Îñçöŕŕéçţ đåţå" + "······]";
+  }
+}
+
+/** Something on the page is wrong, such as its size or timings. */
+export function buildReportIncorrectDataHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Something on the page is wrong, such as its size or timings.";
+    case "zh-CN":
+      return "页面上的信息有误，例如尺寸或时间。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šöɱéţĥîñĝ öñ ţĥé þåĝé îš ŵŕöñĝ, šûçĥ åš îţš šîžé öŕ ţîɱîñĝš." +
+        "························]"
+      );
+  }
+}
+
+/** Wrong category */
+export function buildReportWrongCategory(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Wrong category";
+    case "zh-CN":
+      return "类别错误";
+    case "en-XA":
+      return "[" + "Ŵŕöñĝ çåţéĝöŕý" + "······]";
+  }
+}
+
+/** It belongs in another category, such as an extender listed as a door. */
+export function buildReportWrongCategoryHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "It belongs in another category, such as an extender listed as a door.";
+    case "zh-CN":
+      return "它属于另一个类别，例如被列为门的伸缩装置。";
+    case "en-XA":
+      return (
+        "[" +
+        "Îţ ƀéļöñĝš îñ åñöţĥéŕ çåţéĝöŕý, šûçĥ åš åñ éẋţéñđéŕ ļîšţéđ åš å đööŕ." +
+        "····························]"
+      );
+  }
+}
+
+/** Not a real build */
+export function buildReportInvalid(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not a real build";
+    case "zh-CN":
+      return "不是真正的作品";
+    case "en-XA":
+      return "[" + "Ñöţ å ŕéåļ ƀûîļđ" + "·······]";
+  }
+}
+
+/** A meme, a joke or a test post. */
+export function buildReportInvalidHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A meme, a joke or a test post.";
+    case "zh-CN":
+      return "梗图、玩笑或测试帖。";
+    case "en-XA":
+      return "[" + "Å ɱéɱé, å ĵöķé öŕ å ţéšţ þöšţ." + "············]";
+  }
+}
+
+/** Category it belongs in */
+export function buildReportCategory(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Category it belongs in";
+    case "zh-CN":
+      return "应属类别";
+    case "en-XA":
+      return "[" + "Çåţéĝöŕý îţ ƀéļöñĝš îñ" + "·········]";
+  }
+}
+
+/** Only for a wrong category. */
+export function buildReportCategoryHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Only for a wrong category.";
+    case "zh-CN":
+      return "仅用于类别错误。";
+    case "en-XA":
+      return "[" + "Öñļý ƒöŕ å ŵŕöñĝ çåţéĝöŕý." + "···········]";
+  }
+}
+
+/** Details */
+export function buildReportNote(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Details";
+    case "zh-CN":
+      return "详情";
+    case "en-XA":
+      return "[" + "Đéţåîļš" + "···]";
+  }
+}
+
+/** Needed for incorrect data, such as “The door is 3x3, not 2x2.” */
+export function buildReportNoteHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Needed for incorrect data, such as “The door is 3x3, not 2x2.”";
+    case "zh-CN":
+      return "数据有误时必填，例如“这扇门是 3x3，不是 2x2。”";
+    case "en-XA":
+      return (
+        "[" +
+        "Ñééđéđ ƒöŕ îñçöŕŕéçţ đåţå, šûçĥ åš “Ţĥé đööŕ îš 3ẋ3, ñöţ 2ẋ2.”" +
+        "·························]"
+      );
+  }
+}
+
+/** To say whether it works in a Minecraft release, use Versions instead. */
+export function buildReportVersionsHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "To say whether it works in a Minecraft release, use Versions instead.";
+    case "zh-CN":
+      return "若要说明它能否在某个 Minecraft 版本中运行，请改用“版本”。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţö šåý ŵĥéţĥéŕ îţ ŵöŕķš îñ å Ṁîñéçŕåƒţ ŕéļéåšé, ûšé Ṽéŕšîöñš îñšţéåđ." +
+        "····························]"
+      );
+  }
+}
+
+/** Send report */
+export function buildReportSend(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Send report";
+    case "zh-CN":
+      return "发送举报";
+    case "en-XA":
+      return "[" + "Šéñđ ŕéþöŕţ" + "·····]";
+  }
+}
+
+/** Thanks. Moderators will look at your report. */
+export function buildReportSent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Thanks. Moderators will look at your report.";
+    case "zh-CN":
+      return "谢谢。管理员会查看你的举报。";
+    case "en-XA":
+      return "[" + "Ţĥåñķš. Ṁöđéŕåţöŕš ŵîļļ ļööķ åţ ýöûŕ ŕéþöŕţ." + "··················]";
+  }
+}
+
+/** Versions of { $build } */
+export function buildVersionsTitle(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Versions of " + formatValue(locale, args.build);
+    case "zh-CN":
+      return formatValue(locale, args.build) + " 的版本";
+    case "en-XA":
+      return "[" + "Ṽéŕšîöñš öƒ " + formatValue(locale, args.build) + "·····]";
+  }
+}
+
+/** Works in */
+export function buildVersionsWorks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Works in";
+    case "zh-CN":
+      return "可用版本";
+    case "en-XA":
+      return "[" + "Ŵöŕķš îñ" + "····]";
+  }
+}
+
+/** Doesn’t work in */
+export function buildVersionsFails(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Doesn’t work in";
+    case "zh-CN":
+      return "不可用版本";
+    case "en-XA":
+      return "[" + "Đöéšñ’ţ ŵöŕķ îñ" + "······]";
+  }
+}
+
+/** None confirmed yet */
+export function buildVersionsNone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "None confirmed yet";
+    case "zh-CN":
+      return "尚无已确认的版本";
+    case "en-XA":
+      return "[" + "Ñöñé çöñƒîŕɱéđ ýéţ" + "········]";
+  }
+}
+
+/** Waiting for confirmation */
+export function buildVersionsWaiting(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Waiting for confirmation";
+    case "zh-CN":
+      return "等待确认";
+    case "en-XA":
+      return "[" + "Ŵåîţîñĝ ƒöŕ çöñƒîŕɱåţîöñ" + "··········]";
+  }
+}
+
+/** Members’ results count once a maintainer or moderator confirms them. */
+export function buildVersionsWaitingDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Members’ results count once a maintainer or moderator confirms them.";
+    case "zh-CN":
+      return "成员提交的结果需经维护者或管理员确认后才会生效。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ṁéɱƀéŕš’ ŕéšûļţš çöûñţ öñçé å ɱåîñţåîñéŕ öŕ ɱöđéŕåţöŕ çöñƒîŕɱš ţĥéɱ." +
+        "····························]"
+      );
+  }
+}
+
+/** { $count -> [one] 1 member says it works *[other] { $count } members say it works } */
+export function buildVersionsTallyWorks(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "1 member says it works",
+          other: formatNumber(locale, args.count) + " members say it works",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 名成员说可以运行";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "1 ɱéɱƀéŕ šåýš îţ ŵöŕķš",
+            other: formatNumber(locale, args.count) + " ɱéɱƀéŕš šåý îţ ŵöŕķš",
+          },
+          "other",
+        ) +
+        "·········]"
+      );
+  }
+}
+
+/** { $count -> [one] 1 member says it doesn’t work *[other] { $count } members say it doesn’t work } */
+export function buildVersionsTallyFails(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "1 member says it doesn’t work",
+          other: formatNumber(locale, args.count) + " members say it doesn’t work",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 名成员说无法运行";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "1 ɱéɱƀéŕ šåýš îţ đöéšñ’ţ ŵöŕķ",
+            other: formatNumber(locale, args.count) + " ɱéɱƀéŕš šåý îţ đöéšñ’ţ ŵöŕķ",
+          },
+          "other",
+        ) +
+        "············]"
+      );
+  }
+}
+
+/** It works */
+export function buildVersionsConfirmWorks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "It works";
+    case "zh-CN":
+      return "可以运行";
+    case "en-XA":
+      return "[" + "Îţ ŵöŕķš" + "····]";
+  }
+}
+
+/** It doesn’t work */
+export function buildVersionsConfirmFails(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "It doesn’t work";
+    case "zh-CN":
+      return "无法运行";
+    case "en-XA":
+      return "[" + "Îţ đöéšñ’ţ ŵöŕķ" + "······]";
+  }
+}
+
+/** Reject all */
+export function buildVersionsReject(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reject all";
+    case "zh-CN":
+      return "全部驳回";
+    case "en-XA":
+      return "[" + "Ŕéĵéçţ åļļ" + "····]";
+  }
+}
+
+/** Add a result */
+export function buildVersionsAdd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add a result";
+    case "zh-CN":
+      return "添加结果";
+    case "en-XA":
+      return "[" + "Åđđ å ŕéšûļţ" + "·····]";
+  }
+}
+
+/** Minecraft release */
+export function buildVersionsRelease(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minecraft release";
+    case "zh-CN":
+      return "Minecraft 版本";
+    case "en-XA":
+      return "[" + "Ṁîñéçŕåƒţ ŕéļéåšé" + "·······]";
+  }
+}
+
+/** For example 1.21.4, or Bedrock 1.21.50. */
+export function buildVersionsReleaseHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "For example 1.21.4, or Bedrock 1.21.50.";
+    case "zh-CN":
+      return "例如 1.21.4，或 Bedrock 1.21.50。";
+    case "en-XA":
+      return "[" + "Ƒöŕ éẋåɱþļé 1.21.4, öŕ Ɓéđŕöçķ 1.21.50." + "················]";
+  }
+}
+
+/** Does the build work there? */
+export function buildVersionsResult(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Does the build work there?";
+    case "zh-CN":
+      return "作品在该版本中能运行吗？";
+    case "en-XA":
+      return "[" + "Đöéš ţĥé ƀûîļđ ŵöŕķ ţĥéŕé?" + "···········]";
+  }
+}
+
+/** It works */
+export function buildVersionsResultWorks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "It works";
+    case "zh-CN":
+      return "可以运行";
+    case "en-XA":
+      return "[" + "Îţ ŵöŕķš" + "····]";
+  }
+}
+
+/** It doesn’t work */
+export function buildVersionsResultFails(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "It doesn’t work";
+    case "zh-CN":
+      return "无法运行";
+    case "en-XA":
+      return "[" + "Îţ đöéšñ’ţ ŵöŕķ" + "······]";
+  }
+}
+
+/** Sign in to add a result */
+export function buildVersionsSignIn(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign in to add a result";
+    case "zh-CN":
+      return "登录以添加结果";
+    case "en-XA":
+      return "[" + "Šîĝñ îñ ţö åđđ å ŕéšûļţ" + "··········]";
+  }
+}
+
+/** Saved. */
+export function buildVersionsAdded(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Saved.";
+    case "zh-CN":
+      return "已保存。";
+    case "en-XA":
+      return "[" + "Šåṽéđ." + "···]";
+  }
+}
+
+/** Thanks! Your result shows once a maintainer or moderator confirms it. */
+export function buildVersionsAddedPending(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Thanks! Your result shows once a maintainer or moderator confirms it.";
+    case "zh-CN":
+      return "谢谢！你的结果经维护者或管理员确认后就会显示。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥåñķš! Ýöûŕ ŕéšûļţ šĥöŵš öñçé å ɱåîñţåîñéŕ öŕ ɱöđéŕåţöŕ çöñƒîŕɱš îţ." +
+        "····························]"
+      );
+  }
+}
+
+/** Updated { $version }. */
+export function buildVersionsDecided(
+  args: { version: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Updated " + formatValue(locale, args.version) + ".";
+    case "zh-CN":
+      return "已更新 " + formatValue(locale, args.version) + "。";
+    case "en-XA":
+      return "[" + "Ûþđåţéđ " + formatValue(locale, args.version) + "." + "····]";
+  }
+}
+
 /** Tags */
 export function buildTags(locale: Locale = getLocale()): string {
   switch (locale) {

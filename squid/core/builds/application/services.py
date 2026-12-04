@@ -220,6 +220,13 @@ class BuildService:
             return await uow.builds.pending_version_results(build_id)
 
     @application_operation
+    async def may_settle_version_results(self, build_id: int, *, context: ActingContext) -> bool:
+        """Whether the caller maintains or moderates the build, so may confirm members' results."""
+        async with self._uow_factory() as uow:
+            build = await uow.builds.get_by_id(build_id)
+            return build is not None and await self._settles_results(build, context.effective, uow)
+
+    @application_operation
     async def pending_version_result_page(
         self, offset: int, limit: int, *, context: ActingContext
     ) -> list[PendingVersionResults]:

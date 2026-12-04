@@ -5200,6 +5200,14 @@ export type VersionResultDecision = {
 };
 
 /**
+ * VersionResults
+ */
+export type VersionResults = {
+    pending: Array<PendingVersionResultsView>;
+    can_decide: boolean;
+};
+
+/**
  * VideoCamera
  */
 export type VideoCamera = {
@@ -8046,7 +8054,7 @@ export type BuildsPendingVersionResultsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<PendingVersionResultsView>;
+    200: VersionResults;
 };
 
 export type BuildsPendingVersionResultsResponse = BuildsPendingVersionResultsResponses[keyof BuildsPendingVersionResultsResponses];
