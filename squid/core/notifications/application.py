@@ -55,7 +55,9 @@ class FollowedSubject:
             case SubscriptionKind.CREATOR if self.label is not None:
                 return f"/creators/{self.subscription.creator_id}"
             case SubscriptionKind.RECORD:
-                return f"/records/{(self.edition or 'Java').lower()}/{self.subscription.record_id}"
+                path = f"/records/{(self.edition or 'Java').lower()}/{self.subscription.record_id}"
+                scope = self.subscription.record_scope
+                return path if scope in {None, "all_time"} else f"{path}?version={scope}"
             case _:
                 return None
 

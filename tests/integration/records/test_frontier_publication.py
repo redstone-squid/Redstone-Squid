@@ -63,7 +63,9 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
         session.add_all(
             [
                 NotificationProfile(account_id=owner.id, web_enabled=True),
-                NotificationSubscription(account_id=owner.id, kind=SubscriptionKind.RECORD, record_id=record_id),
+                NotificationSubscription(
+                    account_id=owner.id, kind=SubscriptionKind.RECORD, record_id=record_id, record_scope="all_time"
+                ),
             ]
         )
     await service.process_queue(context=ActingContext.worker("test-frontier"))

@@ -82,8 +82,12 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
             NotificationSubscription(
                 account_id=owner.id, kind=SubscriptionKind.CREATOR, creator_id=creator.public_account_id
             ),
-            NotificationSubscription(account_id=owner.id, kind=SubscriptionKind.RECORD, record_id=title.id),
-            NotificationSubscription(account_id=creator.id, kind=SubscriptionKind.RECORD, record_id=title.id),
+            NotificationSubscription(
+                account_id=owner.id, kind=SubscriptionKind.RECORD, record_id=title.id, record_scope="all_time"
+            ),
+            NotificationSubscription(
+                account_id=creator.id, kind=SubscriptionKind.RECORD, record_id=title.id, record_scope="all_time"
+            ),
         ]
         session.add_all(follows)
         await session.flush()

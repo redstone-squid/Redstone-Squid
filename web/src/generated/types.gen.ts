@@ -2291,6 +2291,7 @@ export type NotificationSubscriptionCreate = {
     kind: SubscriptionKind;
     creator_id?: string | null;
     record_id?: number | null;
+    record_scope?: string | null;
     filter?: RecordFilterInput | null;
 };
 
@@ -2302,6 +2303,7 @@ export type NotificationSubscriptionDetail = {
     kind: SubscriptionKind;
     creator_id: string | null;
     record_id: number | null;
+    record_scope: string | null;
     filter: {
         [key: string]: unknown;
     } | null;

@@ -10,9 +10,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.core.accounts.models import Account
+from squid.core.events.models import DomainEvent
+from squid.core.notifications.domain import NotificationMessage, SubscriptionKind
+from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
+from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.models import StandingHolder, StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordRelease
+from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.release_timelines import (
     build_titles,
@@ -356,3 +362,129 @@ async def test_build_titles_list_each_title_once_with_its_scopes(
         start,
     )
     assert builds[5].held == ()
+
+
+async def test_changes_group_releases_and_compare_new_releases_with_their_neighbour(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        versions = [Version(edition="Java", major_version=43, minor_version=0, patch_number=i) for i in range(4)]
+        session.add_all(versions)
+        await session.flush()
+        v1, v2, v3, v4 = (version.id for version in versions)
+        held = ReleasePeriod(
+            edition="Java",
+            category_key="door:door|3x3|t[]|Door:r[]:p[]",
+            criterion=RecordCriterion.SMALLEST,
+            held_from=None,
+            held_until=None,
+            releases=None,
+            outcome=StandingOutcome((StandingHolder(7, {}),)),
+            current=True,
+        )
+        publish = partial(replace_release_timelines, session, BuildKind.DOOR)
+        (appeared, at_releases) = await publish([held, replace(held, releases=((v1, v2 + 1),))])
+        title_id = appeared.record_id
+        assert (appeared.kind, appeared.releases, appeared.holder_ids) == (RecordChangeKind.APPEARED, None, (7,))
+        assert (at_releases.kind, at_releases.releases) == (RecordChangeKind.APPEARED, (v1, v2))
+
+        # The new release v3 starts out held by 9 like v2, so both report one change from 7.
+        taken = replace(held, outcome=StandingOutcome((StandingHolder(9, {}),)))
+        changes = await publish(
+            [held, replace(held, releases=((v1, v1 + 1),)), replace(taken, releases=((v2, v3 + 1),))]
+        )
+        assert changes == (RecordChange(title_id, RecordChangeKind.HOLDERS_CHANGED, (7,), (9,), releases=(v2, v3)),)
+        # A new release whose holders match its neighbour changes nothing.
+        assert (
+            await publish([held, replace(held, releases=((v1, v1 + 1),)), replace(taken, releases=((v2, v4 + 1),))])
+            == ()
+        )
+
+        retired = await publish([])
+        assert {(change.kind, change.releases, change.previous_holder_ids) for change in retired} == {
+            (RecordChangeKind.RETIRED, None, (7,)),
+            (RecordChangeKind.RETIRED, (v1,), (7,)),
+            (RecordChangeKind.RETIRED, (v2, v3, v4), (9,)),
+        }
+        (revived, *_) = await publish([held])
+        assert (revived.kind, revived.releases) == (RecordChangeKind.REVIVED, None)
+
+
+async def test_record_follows_hear_only_their_scope(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
+    sessions = migrated_session_factory
+    async with sessions.begin() as session:
+        older, newer = (Version(edition="Java", major_version=44, minor_version=0, patch_number=i) for i in range(2))
+        rules = RulesRevision(rules_source_digest="follow", ranking_version="1", title_format_version="1")
+        accounts = [Account() for _ in range(4)]
+        session.add_all((older, newer, rules, *accounts))
+        await session.flush()
+        await session.merge(RecordVersionAlias(edition="Java", name="up_to_date", version_id=newer.id))
+        record = Record(
+            build_kind=BuildKind.DOOR,
+            criterion=RecordCriterion.SMALLEST,
+            version_id=None,
+            category_key="door:door|4x4|t[]|Door:r[]:p[]",
+        )
+        session.add(record)
+        await session.flush()
+        session.add(
+            RecordDefinition(
+                record_id=record.id,
+                rules_revision_id=rules.id,
+                first_line="Smallest 4x4 door",
+                inline_name="Smallest 4x4 door",
+                materialization_source=MaterializationSource.EAGER,
+            )
+        )
+        period = ReleasePeriod(
+            edition="Java",
+            category_key=record.category_key,
+            criterion=RecordCriterion.SMALLEST,
+            held_from=None,
+            held_until=None,
+            releases=None,
+            outcome=StandingOutcome((StandingHolder(7, {}),)),
+            current=True,
+        )
+        await replace_release_timelines(
+            session, BuildKind.DOOR, [period, replace(period, releases=((older.id, newer.id + 1),))]
+        )
+        taken = replace(period, outcome=StandingOutcome((StandingHolder(9, {}),)))
+        # Build 9 takes the newest release only.
+        changes = await replace_release_timelines(
+            session,
+            BuildKind.DOOR,
+            [
+                period,
+                replace(period, releases=((older.id, older.id + 1),)),
+                replace(taken, releases=((newer.id, newer.id + 1),)),
+            ],
+        )
+        scopes = ("all_time", "up_to_date", str(newer.id), str(older.id))
+        session.add_all(
+            [NotificationProfile(account_id=account.id, web_enabled=True) for account in accounts]
+            + [
+                NotificationSubscription(
+                    account_id=account.id, kind=SubscriptionKind.RECORD, record_id=record.id, record_scope=scope
+                )
+                for account, scope in zip(accounts, scopes, strict=True)
+            ]
+        )
+        published = RecordRunPublished(1, BuildKind.DOOR.value, changes)
+        event = DomainEvent(
+            event_type=published.event_type,
+            schema_version=published.schema_version,
+            aggregate_kind=published.aggregate_kind,
+            aggregate_id=published.aggregate_id,
+            payload=published.payload(),
+        )
+        session.add(event)
+    async with SqlAlchemyUnitOfWork(sessions) as uow:
+        await uow.notifications.materialize(event)
+        await uow.commit()
+    async with sessions() as session:
+        notified = (await session.scalars(select(InboxNotification))).all()
+    assert {notice.account_id for notice in notified} == {accounts[1].id, accounts[2].id}
+    message = NotificationMessage.from_payload(notified[0].kind, notified[0].payload)
+    (announced,) = message.records
+    assert announced.href.endswith(f"/{record.id}?version={newer.id}")

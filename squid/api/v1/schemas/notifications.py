@@ -94,7 +94,9 @@ class NotificationSubscriptionCreate(BaseModel):
     """A subscription to a creator, a record, or a record filter.
 
     Each kind requires its own subject and forbids the others: creator_id for a
-    creator, record_id for a record, and filter for a record filter.
+    creator, record_id for a record, and filter for a record filter. A record follow
+    watches record_scope: all_time when omitted, an alias such as up_to_date, or a
+    release ID.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -102,6 +104,7 @@ class NotificationSubscriptionCreate(BaseModel):
     kind: SubscriptionKind
     creator_id: UUID | None = None
     record_id: int | None = None
+    record_scope: str | None = None
     filter: RecordFilterInput | None = None
 
     @model_validator(mode="after")
@@ -113,8 +116,9 @@ class NotificationSubscriptionCreate(BaseModel):
         return self
 
     def to_target(self) -> SubscriptionTarget:
+        scope = self.record_scope or ("all_time" if self.record_id is not None else None)
         return SubscriptionTarget(
-            self.kind, self.creator_id, self.record_id, None if self.filter is None else self.filter.to_domain()
+            self.kind, self.creator_id, self.record_id, None if self.filter is None else self.filter.to_domain(), scope
         )
 
 
@@ -131,6 +135,7 @@ class NotificationSubscriptionDetail(BaseModel):
     kind: SubscriptionKind
     creator_id: UUID | None
     record_id: int | None
+    record_scope: str | None
     filter: dict[str, object] | None
     subject_label: str | None
     subject_href: str | None
@@ -148,6 +153,7 @@ class NotificationSubscriptionDetail(BaseModel):
             kind=subscription.kind,
             creator_id=subscription.creator_id,
             record_id=subscription.record_id,
+            record_scope=subscription.record_scope,
             filter=criteria_filter,
             subject_label=follow.label,
             subject_href=follow.href,

@@ -164,6 +164,8 @@ class SubscriptionTargetValues(BaseModel):
     creator_id: UUID | None = None
     record_id: int | None = None
     record_filter: dict[str, JsonValue] | None = None
+    # Revisions saved before record follows had scopes followed all-time.
+    record_scope: str | None = None
 
     @classmethod
     def of(cls, target: SubscriptionTarget) -> Self:
@@ -172,6 +174,7 @@ class SubscriptionTargetValues(BaseModel):
             creator_id=target.creator_id,
             record_id=target.record_id,
             record_filter=None if target.record_filter is None else target.record_filter.as_dict(),
+            record_scope=target.record_scope,
         )
 
     def to_target(self) -> SubscriptionTarget:
@@ -181,7 +184,8 @@ class SubscriptionTargetValues(BaseModel):
             )
         except DataIntegrityError as error:
             raise ValidationError(str(error)) from error
-        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, record_filter)
+        scope = self.record_scope or ("all_time" if self.record_id is not None else None)
+        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, record_filter, scope)
 
 
 class SubscriptionValues(SubscriptionTargetValues):
@@ -196,6 +200,7 @@ class SubscriptionValues(SubscriptionTargetValues):
             creator_id=row.creator_id,
             record_id=row.record_id,
             record_filter=None if row.record_filter is None else row.record_filter.as_dict(),
+            record_scope=row.record_scope,
             enabled=row.enabled,
         )
 
@@ -238,6 +243,7 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     creator_id=target.creator_id,
                     record_id=target.record_id,
                     record_filter=target.record_filter,
+                    record_scope=target.record_scope,
                     enabled=False,
                 )
             previous = SubscriptionValues.from_row(existing)
@@ -294,6 +300,7 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     creator_id=desired.creator_id,
                     record_id=desired.record_id,
                     record_filter=desired.to_target().record_filter,
+                    record_scope=desired.to_target().record_scope,
                     enabled=desired.enabled,
                 )
             else:

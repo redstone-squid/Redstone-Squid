@@ -344,7 +344,9 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
 
     async def _record_picked(self, event: sd.ActionEvent, item: Suggestion) -> None:
         # The lookup carries the record ID, never a definition's.
-        await self._save_follow(SubscriptionTarget(SubscriptionKind.RECORD, record_id=int(item.value)))
+        await self._save_follow(
+            SubscriptionTarget(SubscriptionKind.RECORD, record_id=int(item.value), record_scope="all_time")
+        )
         await event.notice(tr(t"bot-notifications-view-following-that-record = Following that record."))
 
     async def _choose_filter_tag(self, event: sd.PressEvent[RedstoneSquid]) -> None:

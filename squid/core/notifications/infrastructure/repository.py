@@ -48,7 +48,7 @@ from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, retry_delay
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain
-from squid.core.records.domain.models import RecordCriterion
+from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.records.infrastructure.catalogue_order import door_opening
 from squid.core.records.models import (
     Record,
@@ -62,6 +62,7 @@ from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDr
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.models import TagAssignment, TagDefinition
 from squid.core.versions.domain import Edition
+from squid.core.versions.models import Version
 
 
 def _durable_staff_notification_role_ids():
@@ -198,6 +199,7 @@ class PostgresNotificationRepository:
                 NotificationSubscription.creator_id.is_not_distinct_from(target.creator_id),
                 NotificationSubscription.record_id.is_not_distinct_from(target.record_id),
                 NotificationSubscription.record_filter.is_not_distinct_from(target.record_filter),
+                NotificationSubscription.record_scope.is_not_distinct_from(target.record_scope),
             )
             .order_by(NotificationSubscription.enabled.desc(), NotificationSubscription.id)
             .limit(1)
@@ -309,7 +311,19 @@ class PostgresNotificationRepository:
                 )
             )
         elif target.record_id is not None:
-            statement = select(exists().where(Record.id == target.record_id))
+            title = exists().where(TimelineTitle.id == target.record_id)
+            scope = target.record_scope
+            if scope is not None and scope != RecordVersionShortcut.ALL_TIME:
+                # An alias need not target a release yet; a release must exist in the title's edition.
+                scope_exists = (
+                    exists().where(Version.id == int(scope), Version.edition == TimelineTitle.edition)
+                    if scope.isdigit()
+                    else exists().where(
+                        RecordVersionAlias.name == scope, RecordVersionAlias.edition == TimelineTitle.edition
+                    )
+                )
+                title = exists().where(TimelineTitle.id == target.record_id, scope_exists)
+            statement = select(title)
         else:
             return True
         return bool(await self._session().scalar(statement))
@@ -871,14 +885,17 @@ class PostgresNotificationRepository:
         by_id = {record.record_id: record for record, _previous in retired}
         exact = await session.execute(
             select(
-                NotificationSubscription.account_id, NotificationSubscription.record_id, NotificationSubscription.id
+                NotificationSubscription.account_id,
+                NotificationSubscription.record_id,
+                NotificationSubscription.record_scope,
+                NotificationSubscription.id,
             ).where(
                 NotificationSubscription.record_id.in_(by_id),
                 NotificationSubscription.enabled.is_(True),
             )
         )
-        for account_id, record_id, subscription_id in exact:
-            if record_id is not None:
+        for account_id, record_id, scope, subscription_id in exact:
+            if record_id is not None and scope in by_id[record_id].version_keys:
                 add(account_id, subscription_id, by_id[record_id])
         filters = (
             await session.execute(
@@ -1088,6 +1105,7 @@ class PostgresNotificationRepository:
                     NotificationSubscription.account_id,
                     NotificationSubscription.creator_id,
                     NotificationSubscription.record_id,
+                    NotificationSubscription.record_scope,
                     NotificationSubscription.id,
                 ).where(
                     or_(
@@ -1098,10 +1116,10 @@ class PostgresNotificationRepository:
                 )
             )
         ).all()
-        for account_id, creator_id, record_id, subscription_id in exact_subscriptions:
+        for account_id, creator_id, record_id, scope, subscription_id in exact_subscriptions:
             for build_id, build_gains in gains.items():
                 if creator_id in public_account_ids[build_id] or any(
-                    gain.record_id == record_id for gain in build_gains
+                    gain.record_id == record_id and scope in gain.version_keys for gain in build_gains
                 ):
                     follows = recipients[build_id].setdefault(account_id, set())
                     if follows is not None:

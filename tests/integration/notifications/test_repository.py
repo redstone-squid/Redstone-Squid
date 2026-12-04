@@ -357,7 +357,9 @@ async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
         session.add_all(records)
         await session.flush()
         first, second = [
-            NotificationSubscription(account_id=account_id, kind=SubscriptionKind.RECORD, record_id=record.id)
+            NotificationSubscription(
+                account_id=account_id, kind=SubscriptionKind.RECORD, record_id=record.id, record_scope="all_time"
+            )
             for record in records
         ]
         event = DomainEvent(event_type="record_run.activated", aggregate_kind="record_run", aggregate_id=1)

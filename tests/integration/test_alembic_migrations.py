@@ -3445,3 +3445,58 @@ def test_timeline_titles_take_their_record_ids(migration_database_url: str, monk
         command.downgrade(config, "c81f4b6d2e07")
     finally:
         engine.dispose()
+
+
+def test_record_follows_name_titles_and_scopes(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Map release-record follows to their title and alias, keeping one of each duplicate."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "9c3e5a1f7b24")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            account = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
+            older, newer = connection.execute(
+                text("""
+                INSERT INTO versions (edition, major_version, minor_version, patch_number)
+                VALUES ('Java', 98, 0, 0), ('Java', 98, 1, 0) RETURNING id
+                """)
+            ).scalars()
+            connection.execute(
+                text(
+                    "UPDATE record_version_aliases SET version_id = :newer WHERE edition = 'Java' AND name = 'up_to_date'"
+                ),
+                {"newer": newer},
+            )
+            all_time, at_older, at_newer, again = connection.execute(
+                text("""
+                INSERT INTO record_titles (base_title, build_kind, version_id, category_key)
+                VALUES ('smallest', 'door', NULL, 'k'), ('smallest', 'door', :older, 'k'),
+                       ('smallest', 'door', :newer, 'k'), ('smallest', 'door', :newer, 'k2')
+                RETURNING id
+                """),
+                {"older": older, "newer": newer},
+            ).scalars()
+            connection.execute(
+                text("""
+                INSERT INTO notification_subscriptions (account_id, kind, record_id)
+                VALUES (:account, 'record', :all_time), (:account, 'record', :at_older),
+                       (:account, 'record', :at_newer), (:account, 'record', :again)
+                """),
+                {"account": account, "all_time": all_time, "at_older": at_older, "at_newer": at_newer, "again": again},
+            )
+        command.upgrade(config, "d4a8c2e61b9f")
+        with engine.connect() as connection:
+            rows = connection.execute(
+                text("SELECT record_id, record_scope, enabled FROM notification_subscriptions ORDER BY id")
+            ).all()
+        assert [tuple(row) for row in rows] == [
+            (all_time, "all_time", True),
+            (all_time, str(older), True),
+            (all_time, "up_to_date", True),
+            # A title without an all-time record keeps its lowest record ID.
+            (again, "up_to_date", True),
+        ]
+        command.downgrade(config, "9c3e5a1f7b24")
+    finally:
+        engine.dispose()

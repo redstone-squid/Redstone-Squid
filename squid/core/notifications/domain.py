@@ -38,6 +38,8 @@ from squid_i18n import Text, md_tr
 _BUILD_KINDS = frozenset({"door", "entrance", "extender", "utility"})
 _RECORD_CRITERIA = frozenset(criterion.value for criterion in RecordCriterion)
 _VERSION_SCOPES = frozenset({"all_time", "up_to_date"})
+# `all_time`, an alias name or a release ID; alias names follow record_version_aliases_name_check.
+RECORD_SCOPE_PATTERN = re.compile(r"[a-z][a-z0-9_-]{0,63}|[1-9][0-9]{0,4}")
 
 
 class SubscriptionKind(StrEnum):
@@ -497,14 +499,24 @@ class RecordSubscriptionFilter:
 
 @dataclass(frozen=True, slots=True)
 class SubscriptionTarget:
-    """The subject or filter that identifies an equivalent follow within one account."""
+    """The subject or filter that identifies an equivalent follow within one account.
+
+    A record follow names a title and the scope it watches: `all_time`, an alias such as
+    `up_to_date`, which follows the alias's current release, or a release ID.
+    """
 
     kind: SubscriptionKind
     creator_id: UUID | None = None
     record_id: int | None = None
     record_filter: RecordSubscriptionFilter | None = None
+    record_scope: str | None = None
 
     def __post_init__(self) -> None:
+        if (self.record_id is None) != (self.record_scope is None) or (
+            self.record_scope is not None and RECORD_SCOPE_PATTERN.fullmatch(self.record_scope) is None
+        ):
+            message = "A record follow requires a scope: all_time, an alias name or a release ID."
+            raise ValidationError(message)
         present = (self.creator_id is not None, self.record_id is not None, self.record_filter is not None)
         expected = (
             self.kind is SubscriptionKind.CREATOR,

@@ -290,7 +290,12 @@ async def test_subscriptions_filter_by_subject_and_name_their_subjects() -> None
         ),
         FollowedSubject(
             NotificationSubscription(
-                id=2, account_id=7, kind=SubscriptionKind.RECORD, record_id=record, created_at=Instant.now()
+                id=2,
+                account_id=7,
+                kind=SubscriptionKind.RECORD,
+                record_id=record,
+                record_scope="all_time",
+                created_at=Instant.now(),
             ),
             "Fastest 2x2",
         ),

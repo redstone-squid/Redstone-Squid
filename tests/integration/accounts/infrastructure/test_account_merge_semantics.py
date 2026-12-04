@@ -245,7 +245,9 @@ async def test_record_key_merge_replay_and_stale_delivery_completion_are_idempot
         await session.flush()
         event = DomainEvent(event_type="record_run.activated", aggregate_kind="record_run", aggregate_id=5)
         survivor_follow, absorbed_follow = [
-            NotificationSubscription(account_id=account_id, kind=SubscriptionKind.RECORD, record_id=record.id)
+            NotificationSubscription(
+                account_id=account_id, kind=SubscriptionKind.RECORD, record_id=record.id, record_scope="all_time"
+            )
             for account_id in (survivor.id, absorbed.id)
         ]
         session.add_all([event, survivor_follow, absorbed_follow])

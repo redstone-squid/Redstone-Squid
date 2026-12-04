@@ -45735,6 +45735,16 @@
               }
             ]
           },
+          "record_scope": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "filter": {
             "oneOf": [
               {
@@ -45775,6 +45785,16 @@
             "oneOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "record_scope": {
+            "oneOf": [
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -45831,6 +45851,7 @@
           "id",
           "kind",
           "record_id",
+          "record_scope",
           "subject_href",
           "subject_label"
         ],

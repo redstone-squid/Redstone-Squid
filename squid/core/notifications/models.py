@@ -91,6 +91,9 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
         CheckConstraint(
             "(kind = 'record') = (record_id IS NOT NULL)", name="notification_subscriptions_record_complete"
         ),
+        CheckConstraint(
+            "(record_id IS NULL) = (record_scope IS NULL)", name="notification_subscriptions_record_scope_complete"
+        ),
         Index("notification_subscriptions_creator_idx", "creator_id"),
         Index("notification_subscriptions_record_idx", "record_id"),
         Index("notification_subscriptions_account_idx", "account_id", "created_at"),
@@ -105,6 +108,7 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
             "notification_subscriptions_record_key",
             "account_id",
             "record_id",
+            "record_scope",
             unique=True,
             postgresql_where=text("enabled AND record_id IS NOT NULL"),
         ),
@@ -132,11 +136,14 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
         default=None,
     )
     record_filter: Mapped[RecordSubscriptionFilter | None] = mapped_column("filter", RecordFilterJSON(), default=None)
+    record_scope: Mapped[str | None] = mapped_column(
+        Text, default=None, comment="all_time, an alias name or a release ID; set for record follows."
+    )
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"), default=True)
 
     @property
     def target(self) -> SubscriptionTarget:
-        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, self.record_filter)
+        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, self.record_filter, self.record_scope)
 
 
 class InboxNotification(CreatedAtMixin, Revisioned, Base, kw_only=True):
