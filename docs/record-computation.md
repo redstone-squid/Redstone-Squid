@@ -2,13 +2,15 @@
 
 A **category** groups eligible builds by edition, kind, and features such as opening
 and restrictions. The **criterion** says how to compare them, such as smallest or
-fastest. Each **record** has a stable ID for one category, criterion, and version
-scope. A release standing uses a title ID shared by all concrete releases of
-that category and criterion. Moving a version alias changes the scope it selects.
+fastest. A **title** is one criterion in one category, with a stable public ID.
+Its wording lives in `title_definitions`, one row per rules revision.
 
-A **title** names a record. A **result** identifies its holders, ties and gaps in
-the evidence. Members belong to the category even if a missing measurement
-prevents them from competing. A record retires when it has no result.
+A **scope** is all-time or one concrete release. A title's **standing** in a
+scope is its outcome there: holders with their measurements, ties, gaps in the
+evidence, and frontier points. Aliases such as `up_to_date` resolve to a release
+when read, so moving one republishes nothing. Members belong to a category even
+if a missing measurement prevents them from competing. A title retires when no
+scope has competitors.
 
 ## Door records across openings
 
@@ -64,9 +66,9 @@ causes an individual catalogue record to exist.
    All-time is one more population. It lists the category keys to rank: every
    key the changes can affect in any population, ranked in every population.
    Correcting a Java door from 3×3 to 4×4 affects both openings.
-3. The computation ranks each population once, publishes the result under
-   every version scope with record IDs that the population serves, and
-   [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py).
+3. The computation ranks each population once and
+   [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py)
+   into each title's timeline.
    For door edits or a full rebuild, it also [compares doors across opening sizes](../squid/core/records/application/doors/region_computation.py).
    Publication and acknowledgement of the claim share a transaction.
 4. [Registered width ranges](../squid/core/records/application/doors/range_publication.py) have a separate worker. Enqueuing door work also
@@ -93,10 +95,9 @@ keys a batch of changed builds can affect:
   never in.
 
 A batch still loads every candidate of the kind and generates every category,
-but resolves and publishes only the affected ones. The worker maintains all-time
-records, alias targets, and releases with existing record IDs. This preserves
-links and standings when an alias moves. The Records version picker also offers
-other releases with compatible builds, using their stored standings directly.
+but resolves and publishes only the affected ones. Memberships are kept for
+all-time and for **catalogue scopes**: every release an alias targets or once
+targeted. Other releases share their population's affected keys.
 
 ## Release aliases
 
@@ -125,33 +126,30 @@ versions local to those evidence formats.
 
 ## Publication
 
-`title_results` holds one current result per record, updated in place, so a
-result ID is stable while its record lives. A batch publishes its whole
-affected set in one transaction under a per-kind advisory lock, so a build
-moving between categories is still atomic. Each record row stores the input
-generation it was last published or retired from, and an older batch leaves
-it alone. Unchanged results, compared by a per-record fingerprint, only record
-the check. `record_computation_runs` is a log of published batches. Results
-and drift rows name the run that wrote them.
+A title's standings live in the `record_timeline_*` tables. `record_timeline_current`
+holds one row per distinct current outcome, covering a set of releases, or null
+for all-time. `record_timeline_periods` holds the holder periods reconstructed
+from completion dates, in the same shape. Outcomes are interned by digest, and
+`record_timeline_outcome_builds` indexes their holders and ties.
 
-A record with no competitors has no result. Retirement deletes the result and
-membership rows in the same transaction, closes the open holder period, and
-sets `retired_at`. The record row and its holder history remain, so former
-holders and subscriptions keep linking to it, and a later competitor revives
-it with the same public ID. `records_get` shows a retired record with its
-history. `ResolutionStatus` is gone. An empty `RecordResolution` means no
-competitor, which also covers live lookups and range regions.
+A batch publishes its whole affected set in one transaction under a per-kind
+advisory lock, so a build moving between categories is atomic. Each title
+stores the input generation that last published its category, and an older
+batch leaves the whole category alone. A title whose periods are unchanged,
+compared by fingerprint, is not rewritten. A title without competitors retires:
+its timeline rows go, and the title keeps its ID, follows and archive, so a
+later competitor revives it. `record_computation_runs` logs published batches.
 
-Each batch publishes one `record_run.published` event listing records that
-appeared, revived, retired, or changed holders. Notifications treat revivals as
-gains, and send `record_retired` to followers of retired records.
+Every change also appends one snapshot of the title's current outcomes to
+`record_timeline_publications`, which is append-only. `GET /v1/records/{id}`
+takes `at` for the reconstructed history and `as_published_at` for what Squid
+showed. Snapshots from before the merge were copied from the per-record ledger.
 
-Release standings keep their own append-only publication history. On a
-change, one snapshot per shared title records the outcome coverage across
-its releases. The archive starts with a baseline of the existing standings.
-The release standings API accepts `at` for reconstructed history and
-`as_published_at` for what Squid showed, including the original ledger
-before the baseline.
+Each batch publishes one `record_run.published` event listing, per title and
+group of releases, standings that appeared, revived, retired, or changed
+holders. A release new to a title is compared with its nearest covered release,
+so a new Minecraft release is not a new record. Notifications treat revivals as
+gains, and send `record_retired` to followers of retired standings.
 
 ## Queue
 
@@ -159,15 +157,15 @@ Work items are keyed by target: `door` for a whole kind, `door:backstop`,
 `door:build:12` and `door:record:<id>`. A worker claims a batch of one kind
 at a time, and no other worker claims that kind while the claim lives. A full
 item in the batch recomputes every category. A backstop also reads every build
-with pending work, and reports as drift each changed record outside those
-builds' affected sets. Rules, pin and tag changes queue plain full items,
+with pending work, and reports as drift each title and catalogue scope whose
+holders, gaps, frontier or members changed outside those builds' affected sets. Rules, pin and tag changes queue plain full items,
 because their differences are expected.
 
 ## Admin operations
 
-- `POST /v1/records/{id}/recompute` queues every criterion of the record's
+- `POST /v1/records/{id}/recompute` queues every criterion of the title's
   category and returns 202.
-- `GET /v1/records/{id}/inspection` computes the record fresh without
+- `GET /v1/records/{id}/inspection` computes the title in one scope without
   publishing it, and compares holders, gaps and members with what is stored.
 - `POST /v1/records/recomputes {kinds}` queues the backstop. The worker also
   queues it daily.

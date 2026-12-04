@@ -112,7 +112,14 @@ and stay as they are.
    category membership per scope for drift and inspection, point follows at
    titles, and drop `record_titles`' version scope and the `title_*` result,
    holder, history and ledger tables. Stop publishing per version scope. Rewrite `record-computation.md`
-   around titles and scopes, and move this plan to `completed/`.
+   around titles and scopes, and move this plan to `completed/`. Done:
+   - The ledger is replayed into the archive, one snapshot per publication
+     time holding every scope's latest state.
+   - `record_category_memberships` already kept members per scope, so it stays.
+     Drift compares the timeline's current outcomes with the computed records.
+   - `record_titles` folded into `record_timeline_titles`, which took its ID
+     sequence and the input generation that guards publication. Definitions
+     of release records moved to their title, one per rules revision.
 
 ## Verification
 

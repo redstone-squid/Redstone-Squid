@@ -95,18 +95,15 @@ After entering verified dates for an edition, run `SELECT public.backfill_build_
 appropriate edition. It only fills builds with a reliable submission time, a known edition, and no existing evidence. A blank version field on a
 Discord, Paper, or Fabric submission counts as Java for this inference.
 
-A `Record` identifies a criterion in a category and an optional release. The category includes the edition.
-A null release compares all qualifying builds of that edition. A concrete release compares builds that work on it.
-The integer `record_id` survives recomputation and rules changes. Release aliases point to releases independently
-of these IDs. See [Record computation](record-computation.md).
+A title (`TimelineTitle`) identifies a criterion in a category; the category includes the edition. Its integer ID
+survives recomputation and rules changes. A title has a standing at all-time, which compares every qualifying build
+of the edition, and at each release, which compares builds that work on it. Release aliases resolve to a release
+when read. See [Record computation](record-computation.md).
 
-A `RecordDefinition` stores the record name and tags under a `RulesRevision`. A `ComputationRun` produces
-`RecordResult` rows, with zero or more `RecordHolder` rows. The public detail URL takes the stable `record_id` and
-reads the active result. Pagination uses the calculation's `result_id`.
-
-Records keep two timelines. Holder history (`title_holder_history`) replays today's catalogue by completion date and is
-rewritten on every publication. The ledger (`title_ledger`) is append-only and keeps what Squid actually published:
-the holders and measurements, the definition they were published under, and retirements.
+A `RecordDefinition` stores a title's name and tags under a `RulesRevision`. A `ComputationRun` publishes the
+current outcomes of titles, interned and shared across releases. Titles keep two timelines. Holder periods
+(`record_timeline_periods`) replay today's catalogue by completion date and are rewritten on every publication.
+The archive (`record_timeline_publications`) is append-only and keeps what Squid actually published.
 
 At each concrete door opening or extender length, the Speed-Size Frontier records the fastest configuration for
 each volume budget. Each improvement adds a point. Branches of an expandable family compete only at openings
@@ -114,4 +111,4 @@ they support, and distinct branches can earn different points. Completion eviden
 point. A later exact match is tied. The result retains measured competitors so publication can distinguish
 an improved performance from one promoted after a withdrawal. The migration queues the initial rebuild for existing catalogues.
 The first full publication seeds each build kind silently. Once frontier records exist, reverting the migration
-requires restoring the pre-migration database or explicitly archiving those records and their ledger.
+requires restoring the pre-migration database or explicitly archiving those titles and their publications.
