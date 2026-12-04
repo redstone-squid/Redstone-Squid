@@ -9,7 +9,8 @@ import { buildFixtures, recordFixtures } from "@/workbench/fixtures";
 
 function searchResults(): SearchResultPage {
   const [build] = buildFixtures();
-  const [record] = recordFixtures();
+  // A record at a release, so its link keeps that release.
+  const record = recordFixtures()[1];
   if (!build || !record) throw new Error("Search needs a build and a record fixture.");
   return {
     normalized_query: "door",
@@ -23,7 +24,7 @@ function searchResults(): SearchResultPage {
       { score: 1, build },
       {
         score: 1,
-        record: { ...record, release: null, build_id: build.id, metrics: record.metrics ?? {} },
+        record: { ...record, build_id: build.id, metrics: record.metrics ?? {} },
       },
       {
         score: 1,
@@ -57,6 +58,10 @@ it("changes search scope, keeps the query and drops the old page", () => {
   const list = screen.getByRole("list", { name: m.searchResults() });
   expect(list.children).toHaveLength(3);
   expect(within(list).getByText("Seamless")).toBeInTheDocument();
+  expect(within(list).getByRole("link", { name: m.storySmallestIris() })).toHaveAttribute(
+    "href",
+    "/records/java/902-smallest-iris-door?version=7",
+  );
   const tabs = screen.getByRole("navigation", { name: m.searchScopes() });
   expect(within(tabs).getByRole("link", { name: new RegExp(m.navRecords()) })).toHaveAttribute(
     "href",

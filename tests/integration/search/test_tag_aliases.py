@@ -16,13 +16,14 @@ from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import Door, OtherBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.application.computation.release_history import ReleasePeriod
+from squid.core.records.application.models import StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.infrastructure.release_timelines import replace_release_timelines
 from squid.core.records.models import (
-    ComputationRun,
     MaterializationSource,
     Record,
     RecordDefinition,
-    RecordResult,
     RulesRevision,
 )
 from squid.core.search.application import SearchService
@@ -307,9 +308,6 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
             ),
             (BuildKind.EXTENDER, ("extender:extender|Horizontal|4|t[Double]:r[]:p[]",)),
         ):
-            run = ComputationRun(rules_revision_id=rules.id, build_kind=kind, input_generation=1)
-            session.add(run)
-            await session.flush()
             for key in categories:
                 record = Record(
                     criterion=RecordCriterion.SMALLEST,
@@ -327,10 +325,13 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
                 )
                 session.add(definition)
                 await session.flush()
-                result = RecordResult(record_id=record.id, run_id=run.id, definition_id=definition.id, fingerprint="")
-                session.add(result)
-                await session.flush()
                 result_ids.append(f"record:{record.id}")
+            # A current all-time standing without holders, as for a category whose entrants all have gaps.
+            periods = [
+                ReleasePeriod("Java", key, RecordCriterion.SMALLEST, None, None, None, StandingOutcome(), current=True)
+                for key in categories
+            ]
+            await replace_release_timelines(session, kind, periods)
     await _refresh(migrated_session_factory)
 
     service = SearchService(

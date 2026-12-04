@@ -51323,20 +51323,10 @@
               "Bedrock"
             ]
           },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "release": {
             "oneOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RecordRelease"
               },
               {
                 "type": "null"

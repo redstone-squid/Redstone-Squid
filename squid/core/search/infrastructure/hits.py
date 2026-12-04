@@ -5,6 +5,7 @@ from typing import Literal, cast
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, StoredTitleTerm
 from squid.core.records.application.metrics import holder_metrics
+from squid.core.records.application.models import RecordRelease
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
@@ -68,8 +69,9 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             metrics=holder_metrics(_string(data, "build_kind", ""), cast(dict[str, object], metrics)),
             matched_holder_id=holder_id,
             retired=document.status == "retired",
-            version_id=version if isinstance(version := data.get("version_id"), int) else None,
-            release=release if isinstance(release := data.get("release"), str) else None,
+            release=RecordRelease(**cast(dict[str, int], release))
+            if isinstance(release := data.get("release"), dict)
+            else None,
             edition=CategoryIdentity.edition_from_key(_string(data, "category_key", "")),
         )
     if document.resource_kind == "build":

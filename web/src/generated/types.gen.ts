@@ -3662,8 +3662,7 @@ export type RecordSearchEntry = {
     build_id: number;
     criterion: RecordCriterion;
     edition: 'Java' | 'Bedrock';
-    version_id?: number | null;
-    release?: string | null;
+    release?: RecordRelease | null;
     metrics: {
         [key: string]: RecordMetric;
     };

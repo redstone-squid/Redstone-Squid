@@ -1,4 +1,4 @@
-"""Record changes queue each affected record once, by its ID."""
+"""Record changes queue each affected title once in each scope it is indexed in."""
 
 from dataclasses import dataclass
 from functools import partial
@@ -6,24 +6,17 @@ from functools import partial
 import pytest
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from whenever import Instant
 
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import Door, OtherBuild
+from squid.core.builds.models import BuildVersion, Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.models import (
-    ComputationRun,
-    MaterializationSource,
-    Record,
-    RecordDefinition,
-    RecordHolder,
-    RecordResult,
-    RulesRevision,
-)
+from squid.core.records.models import Record, RecordDefinition, RecordVersionAlias
+from squid.core.records.timeline_models import TimelineCurrent
+from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain import SearchQuery, SearchRequest
 from squid.core.search.infrastructure.coverage import missing_current_records
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
@@ -31,6 +24,7 @@ from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument, SearchProjectionQueueItem
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
+from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 
 
@@ -56,62 +50,58 @@ async def _queued(sessions: async_sessionmaker[AsyncSession]) -> set[tuple[str, 
 
 
 @dataclass(frozen=True)
-class HeldRecords:
-    """Two indexed records whose results share one holder."""
+class HeldTitles:
+    """The titles one door holds, indexed at all-time and at the up-to-date release."""
 
-    records: tuple[int, int]
-    results: tuple[int, int]
+    titles: tuple[int, ...]
     build_id: int
+    older_id: int
+    newer_id: int
 
-    def keys(self) -> set[tuple[str, str]]:
-        return {(f"record:{record_id}", "upsert") for record_id in self.records}
+    def requests(self, *titles: int) -> set[tuple[str, str]]:
+        return {
+            (f"record:{title}{scope}", "upsert")
+            for title in titles or self.titles
+            for scope in ("", f"@{self.newer_id}")
+        }
 
 
 @pytest.fixture
-async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> HeldRecords:
-    async with build_edit_session(migrated_session_factory) as session:
+async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> HeldTitles:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    async with build_edit_session(sessions) as session:
         account = Account()
-        session.add(account)
+        older = Version(edition="Java", major_version=42, minor_version=0, patch_number=0)
+        newer = Version(edition="Java", major_version=42, minor_version=1, patch_number=0)
+        session.add_all([account, older, newer])
         await session.flush()
-        build = OtherBuild(
+        door = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
-            submission_time=Instant.now(),
-            edited_time=Instant.now(),
+            orientation="Door",
+            door_width=2,
+            door_height=2,
+            width=3,
+            height=3,
+            depth=2,
+            normal_opening_time=10,
+            build_versions=[BuildVersion(version_id=older.id), BuildVersion(version_id=newer.id)],
         )
-        rules = RulesRevision(rules_source_digest="record-requests", ranking_version="1", title_format_version="1")
-        session.add_all([build, rules])
+        session.add(door)
         await session.flush()
-        run = ComputationRun(rules_revision_id=rules.id, build_kind=BuildKind.DOOR, input_generation=1)
-        session.add(run)
-        await session.flush()
-        records: list[int] = []
-        results: list[int] = []
-        for key in ("door:door|2x2|t[]|Door:r[]:p[]", "door:door|3x3|t[]|Door:r[]:p[]"):
-            record = Record(
-                criterion=RecordCriterion.SMALLEST,
-                build_kind=BuildKind.DOOR,
-                category_key=key,
-            )
-            session.add(record)
-            await session.flush()
-            definition = RecordDefinition(
-                record_id=record.id,
-                rules_revision_id=rules.id,
-                first_line="Smallest",
-                inline_name="Smallest",
-                materialization_source=MaterializationSource.EAGER,
-            )
-            session.add(definition)
-            await session.flush()
-            result = RecordResult(record_id=record.id, run_id=run.id, definition_id=definition.id, fingerprint="")
-            session.add(result)
-            await session.flush()
-            session.add(RecordHolder(result_id=result.id, build_id=build.id, rank=1, metric_snapshot={}, title="Door"))
-            records.append(record.id)
-            results.append(result.id)
-    await _refresh(migrated_session_factory)
-    return HeldRecords((records[0], records[1]), (results[0], results[1]), build.id)
+        build_id, older_id, newer_id = door.id, older.id, newer.id
+    async with factory() as uow:
+        await uow.records.refresh_current_version()
+        await uow.commit()
+    await RecordComputationService(uow_factory=factory).rebuild(
+        kinds=(BuildKind.DOOR,), context=ActingContext.worker("test-worker")
+    )
+    await _refresh(sessions)
+    async with sessions() as session:
+        titles = tuple(sorted((await session.scalars(select(TimelineCurrent.title_id).distinct())).all()))
+    assert titles
+    return HeldTitles(titles, build_id, older_id, newer_id)
 
 
 async def _document_states(sessions: async_sessionmaker[AsyncSession]) -> dict[str, str | None]:
@@ -122,65 +112,84 @@ async def _document_states(sessions: async_sessionmaker[AsyncSession]) -> dict[s
         return dict(rows.tuples().all())
 
 
-async def test_a_holder_change_queues_its_record(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldRecords
+async def test_titles_are_indexed_at_all_time_and_each_alias_target(
+    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
-    async with migrated_session_factory.begin() as session:
-        await session.execute(update(RecordHolder).where(RecordHolder.result_id == held.results[0]).values(rank=2))
+    # The older release has standings too, but no alias names it.
+    assert await _document_states(migrated_session_factory) == dict.fromkeys(
+        (key for key, _ in held.requests()), "current"
+    )
+    request = SearchRequest("version_scope:up_to_date", page_size=50)
+    async with migrated_session_factory() as session:
+        backend = PostgresSearchBackend(lambda: session)
+        page = await backend.search(request, SearchQueryParser().parse(request.query))
+    assert {hit.source_id for hit in page.hits} == {f"record:{title}@{held.newer_id}" for title in held.titles}
 
-    assert await _queued(migrated_session_factory) == {(f"record:{held.records[0]}", "upsert")}
 
-
-async def test_a_bulk_delete_queues_each_record_once(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldRecords
+async def test_a_standing_change_queues_its_title_in_every_scope(
+    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
+    first = held.titles[0]
     async with migrated_session_factory.begin() as session:
-        # Holders go with their results; they must not queue anything of their own.
-        await session.execute(delete(RecordResult).where(RecordResult.id.in_(held.results)))
+        await session.execute(
+            update(TimelineCurrent).where(TimelineCurrent.title_id == first).values(releases=TimelineCurrent.releases)
+        )
 
-    assert await _queued(migrated_session_factory) == held.keys()
+    assert await _queued(migrated_session_factory) == held.requests(first)
+
+
+async def test_retired_titles_stay_searchable(
+    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
+) -> None:
+    async with build_edit_session(migrated_session_factory) as session:
+        door = await session.get(Door, held.build_id)
+        assert door is not None
+        door.submission_status = BuildStatus.PENDING
+    await RecordComputationService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)).rebuild(
+        kinds=(BuildKind.DOOR,), context=ActingContext.worker("test-worker")
+    )
     await _refresh(migrated_session_factory)
-    # Neither record retired, so with no result neither is searchable.
-    assert await _document_states(migrated_session_factory) == {}
+
+    assert await _document_states(migrated_session_factory) == dict.fromkeys(
+        (key for key, _ in held.requests()), "retired"
+    )
 
 
-async def test_a_retired_record_stays_searchable(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldRecords
+async def test_moving_an_alias_queues_its_old_and_new_targets(
+    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
-    first, second = held.records
     async with migrated_session_factory.begin() as session:
-        await session.execute(update(Record).where(Record.id == first).values(retired_at=Instant.now()))
-        await session.execute(delete(RecordResult).where(RecordResult.id == held.results[0]))
+        await session.execute(
+            update(RecordVersionAlias)
+            .where(RecordVersionAlias.edition == "Java", RecordVersionAlias.name == "up_to_date")
+            .values(version_id=held.older_id)
+        )
+    assert await _queued(migrated_session_factory) == {
+        (f"record:{title}@{version}", "upsert") for title in held.titles for version in (held.older_id, held.newer_id)
+    }
     await _refresh(migrated_session_factory)
 
-    assert await _document_states(migrated_session_factory) == {
-        f"record:{first}": "retired",
-        f"record:{second}": "current",
+    assert set(await _document_states(migrated_session_factory)) == {
+        f"record:{title}{scope}" for title in held.titles for scope in ("", f"@{held.older_id}")
     }
 
 
-async def test_recompute_bookkeeping_does_not_queue_records(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldRecords
+async def test_an_unchanged_rebuild_does_not_queue_records(
+    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
-    async with migrated_session_factory.begin() as session:
-        await session.execute(update(Record).values(input_generation=func.coalesce(Record.input_generation, 0) + 1))
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    await RecordComputationService(uow_factory=factory).rebuild(
+        kinds=(BuildKind.DOOR,), context=ActingContext.worker("test-worker")
+    )
 
     assert await _queued(migrated_session_factory) == set()
 
 
 async def test_records_follow_changes_to_their_holders_documents(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldRecords
+    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
     build_key = str(held.build_id)
-    async with migrated_session_factory.begin() as session:
-        await session.execute(select(func.upsert_search_projection_request("build", build_key, "upsert")))
-    await _refresh(migrated_session_factory)
-    async with migrated_session_factory() as session:
-        refreshed = await session.scalar(
-            select(SearchDocument.refreshed_at).where(
-                SearchDocument.resource_kind == "record", SearchDocument.source_key == f"record:{held.records[0]}"
-            )
-        )
+    key = f"record:{held.titles[0]}"
     async with migrated_session_factory.begin() as session:
         await session.execute(select(func.upsert_search_projection_request("build", build_key, "upsert")))
         await SearchProjectionWorker(session).process_batch(context=ActingContext.worker("test-worker"), limit=1)
@@ -193,31 +202,30 @@ async def test_records_follow_changes_to_their_holders_documents(
             .where(SearchDocument.resource_kind == "build", SearchDocument.source_key == build_key)
             .values(title="Renamed Door")
         )
-    assert await _queued(migrated_session_factory) == held.keys()
+    assert await _queued(migrated_session_factory) == held.requests()
     await _refresh(migrated_session_factory)
     async with migrated_session_factory() as session:
         document = await session.scalar(
-            select(SearchDocument).where(
-                SearchDocument.resource_kind == "record", SearchDocument.source_key == f"record:{held.records[0]}"
-            )
+            select(SearchDocument).where(SearchDocument.resource_kind == "record", SearchDocument.source_key == key)
         )
     assert document is not None
     assert document.document_data["build_title"] == "Renamed Door"
-    assert document.refreshed_at != refreshed
 
 
 async def test_short_record_page_tracks_projection_coverage(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldRecords
+    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
-    request = SearchRequest("", include_record_index_health=True)
+    request = SearchRequest("", include_record_index_health=True, page_size=50)
     query = SearchQuery(None, "")
+    key = f"record:{held.titles[0]}@{held.newer_id}"
     async with migrated_session_factory.begin() as session:
         backend = PostgresSearchBackend(lambda: session)
         assert not (await backend.search(request, query)).records_indexing
-        await session.execute(update(RecordHolder).where(RecordHolder.result_id == held.results[0]).values(rank=2))
+        await session.execute(delete(SearchDocument).where(SearchDocument.source_key == key))
+        assert list(await session.scalars(missing_current_records)) == [key]
         assert (await backend.search(request, query)).records_indexing
-        await session.execute(delete(SearchDocument).where(SearchDocument.source_key == f"record:{held.records[0]}"))
-        assert list(await session.scalars(missing_current_records)) == [held.results[0]]
+    async with migrated_session_factory.begin() as session:
+        await session.execute(select(func.enqueue_title_search([held.titles[0]])))
     await _refresh(migrated_session_factory)
     async with migrated_session_factory() as session:
         assert not (await PostgresSearchBackend(lambda: session).search(request, query)).records_indexing

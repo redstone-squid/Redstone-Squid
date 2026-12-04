@@ -335,7 +335,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             RecordCriterion(record.criterion),
             record.holder_build_ids,
             self._open_holder,
-            release=record.release,
+            release=record.release.name(record.edition) if record.release else None,
             render_line=lambda line: _highlighted(record.evidence.highlight(line, "title", "subtitle")),
             current_holder=int(self.hit.source_id),
             details=(sl.paragraph(metrics),) if metrics else (),
@@ -501,7 +501,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
                 RecordCriterion(hit.criterion),
                 hit.holder_build_ids,
                 self._open_holder,
-                release=hit.release,
+                release=hit.release.name(hit.edition) if hit.release else None,
                 render_line=lambda line: _highlighted(hit.evidence.highlight(line, "title", "subtitle")),
                 details=details,
             )
@@ -750,7 +750,7 @@ def _detail_text(hit: SearchHit) -> sl.TextLike:
         build_title = hit.build_title
         build_id = hit.build_id
         criterion = RECORD_CRITERIA[RecordCriterion(hit.criterion)]
-        version_scope = hit.release or VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
+        version_scope = hit.release.name(hit.edition) if hit.release else VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
         fields = md_tr(
             t"""
             bot-submission-search-view-build-base-title =

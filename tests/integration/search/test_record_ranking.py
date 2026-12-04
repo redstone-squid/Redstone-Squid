@@ -43,10 +43,6 @@ async def _builds(store: SearchProjectionRepository, *holders: RecordHolderProje
 async def test_record_heading_and_holder_matches(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
     source = RecordProjectionSource(
         record_id=GENERAL,
-        result_id=1,
-        definition_id=1,
-        history_complete=True,
-        gap_reasons={},
         criterion="fastest",
         build_kind="door",
         category_key="door",
@@ -62,7 +58,6 @@ async def test_record_heading_and_holder_matches(migrated_session_factory: async
                 replace(
                     source,
                     record_id=RESTRICTED,
-                    result_id=2,
                     catalogue_name=CatalogueName(
                         FormalHeading("Fastest 2x2 Door", "Observerless"), "Fastest Observerless 2x2 Door"
                     ),
@@ -99,10 +94,6 @@ async def test_record_measurements_match_one_known_holder(
 ) -> None:
     source = RecordProjectionSource(
         record_id=GENERAL,
-        result_id=1,
-        definition_id=1,
-        history_complete=True,
-        gap_reasons={},
         criterion="fastest",
         build_kind="door",
         category_key="door",
@@ -233,10 +224,6 @@ async def test_record_category_order_across_openings(
             title = f"Smallest {size} No Clocks{' Contained' if extra else ''} Door"
             source = RecordProjectionSource(
                 record_id=index,
-                result_id=index,
-                definition_id=index,
-                history_complete=True,
-                gap_reasons={},
                 criterion="smallest",
                 build_kind="door",
                 category_key=f"door:door|{size}|t[]|Door:r[{'1,2' if extra else '1'}]:p[]",

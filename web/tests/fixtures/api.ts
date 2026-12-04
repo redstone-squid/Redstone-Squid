@@ -1157,7 +1157,6 @@ async function routeRequest(request: Request): Promise<Response> {
             build_id: 1,
             criterion: records[0].criterion,
             release: null,
-            version_id: null,
             metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
           },
         },

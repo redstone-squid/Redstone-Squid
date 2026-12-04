@@ -13,6 +13,8 @@ from whenever import Instant
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.catalogue.domain.titles import StoredTitleTerm
+from squid.core.records.application.models import RecordRelease
+from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import FieldValue
 from squid.core.search.infrastructure.documents import SearchProjection
 from squid.core.search.infrastructure.projection import (
@@ -31,19 +33,27 @@ from tests.support.catalogue import catalogue_name
 _RECORD_ID = 61
 
 
-def test_records_are_keyed_by_their_id() -> None:
-    assert parse_projection_key("record", f"record:{_RECORD_ID}") == ("record", _RECORD_ID)
-    assert parse_projection_key("record", "result:1") is None
+def test_records_are_keyed_by_title_and_scope() -> None:
+    assert RecordDocumentKey.parse(f"record:{_RECORD_ID}") == RecordDocumentKey(_RECORD_ID)
+    assert RecordDocumentKey.parse(f"record:{_RECORD_ID}@7") == RecordDocumentKey(_RECORD_ID, 7)
+    assert RecordDocumentKey.parse("result:1") is None
+    assert RecordDocumentKey.parse("record:1@") is None
+    assert parse_projection_key("record", f"record:{_RECORD_ID}") is None
+
+
+def test_a_release_document_names_its_release() -> None:
+    projection = build_record_projection(_record_source(release=RecordRelease(7, 1, 21, 7)))
+
+    assert projection.source_key == f"record:{_RECORD_ID}@7"
+    assert projection.document_data["release"] == {"version_id": 7, "major": 1, "minor": 21, "patch": 7}
+    assert FieldValue("record_version", "7") in projection.values
+    assert not any(value.field == "version_scope" for value in projection.values)
     assert parse_projection_key("record", "record:not-a-number") is None
 
 
-def _record_source(*, result_id: int | None = 3, **changes: object) -> RecordProjectionSource:
+def _record_source(**changes: object) -> RecordProjectionSource:
     source = RecordProjectionSource(
         record_id=_RECORD_ID,
-        result_id=result_id,
-        definition_id=7,
-        history_complete=True,
-        gap_reasons={},
         criterion="fastest",
         build_kind="door",
         category_key="door:door|2x2|t[20]|Door:r[]:p[]",
@@ -96,7 +106,7 @@ def test_search_indexes_the_chinese_title_and_its_individual_terms() -> None:
 
 
 def test_a_retired_record_keeps_its_key_and_lists_former_holders() -> None:
-    projection = build_record_projection(_record_source(result_id=None, former_holder_ids=(9, 12), tied_build_ids=()))
+    projection = build_record_projection(_record_source(retired=True, former_holder_ids=(9, 12), tied_build_ids=()))
 
     assert projection.source_key == f"record:{_RECORD_ID}"
     assert projection.status == "retired"

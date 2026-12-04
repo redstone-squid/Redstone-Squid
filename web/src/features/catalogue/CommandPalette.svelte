@@ -6,6 +6,7 @@
   import { BrowserApi } from "@/api-client/mutation";
   import BuildRow from "./BuildRow.svelte";
   import RecordRow from "./RecordRow.svelte";
+  import { recordHref } from "./presentation";
   import { searchExecute } from "@/generated/sdk.gen";
   import type { BuildSearchResult, RecordSearchResult } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -143,7 +144,7 @@
       <p role="status" class={showHits ? "sr-only" : "text-sm text-fg-muted"}>{status}</p>
       {#if showHits}
         <List label={m.searchTitle()} surface={false}>
-          {#each hits as hit ("build" in hit ? `build:${hit.build.id}` : `record:${hit.record.record_id}`)}
+          {#each hits as hit ("build" in hit ? `build:${hit.build.id}` : recordHref(hit.record))}
             {#if "build" in hit}
               <BuildRow build={hit.build} density="compact" />
             {:else}
@@ -154,6 +155,7 @@
                   edition: hit.record.edition,
                   holders: hit.record.holders,
                 }}
+                version={hit.record.release?.version_id}
               />
             {/if}
           {/each}

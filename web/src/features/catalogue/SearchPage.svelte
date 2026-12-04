@@ -4,6 +4,7 @@
   import SearchX from "@lucide/svelte/icons/search-x";
   import BuildRow from "./BuildRow.svelte";
   import RecordRow from "./RecordRow.svelte";
+  import { recordHref } from "./presentation";
   import type { BaselinePreferences, SearchResultPage } from "@/generated/types.gen";
   import { localizePath } from "@/locales/locale";
   import { searchFieldLabel } from "@/locales/vocabulary.gen";
@@ -92,11 +93,11 @@
       <ResultsView view="cards" status={results.items.length > 0 ? "ready" : "empty"}>
         {#snippet cards()}
           <List label={m.searchResults()}>
-            {#each results.items as item ("build" in item ? `build:${item.build.id}` : "record" in item ? `record:${item.record.record_id}` : item.metadata.id)}
+            {#each results.items as item ("build" in item ? `build:${item.build.id}` : "record" in item ? recordHref(item.record) : item.metadata.id)}
               {#if "build" in item}
                 <BuildRow build={item.build} />
               {:else if "record" in item}
-                <RecordRow record={item.record} />
+                <RecordRow record={item.record} version={item.record.release?.version_id} />
               {:else}
                 {@const kind = metadataKind(item.metadata.metadata_kind)}
                 <ListItem

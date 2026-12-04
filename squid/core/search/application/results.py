@@ -2,19 +2,46 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Literal
+from re import fullmatch
+from typing import Literal, Self
 
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
+from squid.core.records.application.models import RecordRelease
 from squid.core.records.domain import RecordCriterion
 from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery
 from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True)
+class RecordDocumentKey:
+    """A record title's search document in one scope.
+
+    Search indexes each title at all-time, as `record:<title ID>`, and at each
+    release an alias targets, as `record:<title ID>@<version ID>`.
+    """
+
+    record_id: int
+    version_id: int | None = None
+
+    @classmethod
+    def parse(cls, key: str) -> Self | None:
+        """Read a key, or return None when it is not a record document's."""
+        match = fullmatch(r"record:([0-9]{1,18})(?:@([0-9]{1,5}))?", key)
+        if match is None:
+            return None
+        record_id, version_id = match.groups()
+        return cls(int(record_id), int(version_id) if version_id is not None else None)
+
+    def __str__(self) -> str:
+        scope = "" if self.version_id is None else f"@{self.version_id}"
+        return f"record:{self.record_id}{scope}"
+
+
+@dataclass(frozen=True, slots=True)
 class RecordSearchHit:
-    """A record search result. `source_id` is `record:<record ID>`."""
+    """A record search result in one scope. `source_id` is a `RecordDocumentKey`."""
 
     source_id: str
     catalogue_name: CatalogueName
@@ -32,14 +59,18 @@ class RecordSearchHit:
     """The values that made this hit match."""
     retired: bool = False
     """A retired record has no competitors and no holders; only a `record_state` query finds it."""
-    version_id: int | None = None
-    release: str | None = None
+    release: RecordRelease | None = None
+    """The release the hit is read at, or None for all-time."""
     edition: Edition = "Java"
     resource_kind: Literal["record"] = field(default="record", init=False)
 
     @property
     def record_id(self) -> int:
-        return int(self.source_id.removeprefix("record:"))
+        key = RecordDocumentKey.parse(self.source_id)
+        if key is None:
+            msg = f"Not a record document key: {self.source_id!r}"
+            raise ValueError(msg)
+        return key.record_id
 
 
 @dataclass(frozen=True, slots=True)

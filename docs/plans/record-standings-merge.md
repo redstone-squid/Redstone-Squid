@@ -79,6 +79,9 @@ and stay as they are.
    key shows all-time, and its links carry the list's scope. Build pages and
    creator stats find a build's titles through the outcome index and list
    each once with its scopes; build holdings no longer carry frontier points.
+   Tag counts, suggestions and the submission preview read titles. Search
+   documents are keyed `record:<title>` and `record:<title>@<version>`, and
+   triggers on the timeline and the aliases queue them.
    `get_latest_record`, `get_record_history` and `get_published_record` stay
    only for tests of per-version publication and go in step 7.
 5. **Events and notifications.** Derive `RecordChange` from timeline diffs,

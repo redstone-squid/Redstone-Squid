@@ -8,16 +8,17 @@ spellings, so `NOT slime` excludes only what was typed.
 """
 
 from decimal import Decimal
+from re import fullmatch
 from typing import cast
 
-from sqlalchemy import BigInteger, Text, and_, case, false, func, not_, null, or_, select, true
+from sqlalchemy import Text, and_, false, func, not_, null, or_, select, true
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from sqlalchemy.sql.selectable import ScalarSelect, Select
 
-from squid.core.records.models import Record, RecordVersionAlias
+from squid.core.records.models import RecordVersionAlias
 from squid.core.search.application.query_analysis import TAG_HIERARCHY_FIELDS
 from squid.core.search.domain import (
     BooleanExpression,
@@ -151,24 +152,16 @@ class _Compiler:
         if storage == "record_version" or (storage == "version_scope" and stored_value == "up_to_date"):
             if expression.operator is not ComparisonOperator.EQUAL or not isinstance(stored_value, str):
                 return false()
-            # Other resource types can have nonnumeric keys. Guard the cast even if
-            # PostgreSQL evaluates it before the resource-kind condition.
-            record_id = sql_cast(
-                case(
-                    (
-                        SearchDocument.source_key.regexp_match(r"^record:[0-9]{1,18}$"),
-                        func.substr(SearchDocument.source_key, 8),
-                    )
-                ),
-                BigInteger,
-            )
-            return and_(
-                SearchDocument.resource_kind == "record",
-                select(Record.id)
-                .where(Record.id == record_id, RecordVersionAlias.matches(Record.version_id, stored_value))
-                .correlate(SearchDocument)
-                .exists(),
-            )
+            # A document stores the release it reads, so an alias resolves to its current
+            # targets here and moving it needs only the old and new targets reprojected.
+            if stored_value == "all_time" or fullmatch(r"[0-9]{1,5}", stored_value):
+                scope = SearchValue.normalized_text == normalize_text(stored_value)
+            else:
+                targets = select(sql_cast(RecordVersionAlias.version_id, Text)).where(
+                    RecordVersionAlias.name == stored_value, RecordVersionAlias.version_id.is_not(None)
+                )
+                scope = SearchValue.normalized_text.in_(targets)
+            return and_(SearchDocument.resource_kind == "record", _values("record_version", scope).exists())
         if field.value_type is FieldType.TEXT:
             if expression.operator is not ComparisonOperator.EQUAL or isinstance(stored_value, RangeValue):
                 return false()

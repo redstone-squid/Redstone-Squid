@@ -53,6 +53,7 @@ from squid.core.search.application import SearchService
 from squid.core.search.application.completion import render_value
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.search.application.parser import QuerySyntaxError, SearchQueryParser
+from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import RecordQuery, SearchMode, SearchRequest, SearchResultAnchor, SearchScope, SearchSort
 from squid.core.search.domain.query import (
     ACCOUNT_ID_STORAGE,
@@ -1049,7 +1050,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 if focus is not None:
                     return focus
             elif (browser := self._record_browser) is not None and (record := browser.opened) is not None:
-                record_id = f"record:{record.record_id}"
+                version_id = record.release.version_id if record.release else None
+                record_id = str(RecordDocumentKey(record.record_id, version_id))
                 return SearchFocus(SearchResultAnchor("record", record_id), record_id=record_id, show_records=True)
         if self._selected is not None:
             build = self._selected.opened

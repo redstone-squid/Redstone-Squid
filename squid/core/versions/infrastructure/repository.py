@@ -10,7 +10,8 @@ from whenever import Instant
 
 from squid.core.errors import ConflictError
 from squid.core.i18n import tr
-from squid.core.records.models import Record, RecordVersionAlias
+from squid.core.records.models import RecordVersionAlias
+from squid.core.search.models import SearchDocument
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry, parse_version_string
 from squid.core.versions.errors import InvalidVersionError, VersionExistsError, VersionInUseError
 from squid.core.versions.models import Version
@@ -93,12 +94,13 @@ class VersionRepository:
             raise
         await self._session().execute(select(func.refresh_build_compatibility(None)))
         if row.name != previous_label:
+            # Record documents at this release show its number.
             await self._session().execute(
                 select(
                     func.upsert_search_projection_requests(
-                        "record", func.array_agg(func.concat("record:", Record.id)), "upsert"
+                        "record", func.array_agg(SearchDocument.source_key), "upsert"
                     )
-                ).where(Record.version_id == entry.id)
+                ).where(SearchDocument.resource_kind == "record", SearchDocument.source_key.endswith(f"@{entry.id}"))
             )
         return self._to_entry(row)
 

@@ -16,14 +16,14 @@ should not keep this database transaction open.
 import logging
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from decimal import Decimal
 from math import prod
 
-from sqlalchemy import Text, case, cast, delete, func, select
+from sqlalchemy import case, cast, delete, func, select
 from sqlalchemy.dialects.postgresql import TSVECTOR, insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import selectinload
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import CreatorAlias
@@ -47,16 +47,13 @@ from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.metrics import MetricUnit, snapshot_values
-from squid.core.records.domain import BuildKind
+from squid.core.records.application.models import RecordRelease
+from squid.core.records.domain import BuildKind, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape
-from squid.core.records.models import (
-    Record,
-    RecordDefinition,
-    RecordHolder,
-    RecordHolderHistory,
-    RecordResult,
-    RecordTiedBuild,
-)
+from squid.core.records.infrastructure.release_timelines import title_definitions, title_standing
+from squid.core.records.models import RecordVersionAlias
+from squid.core.records.timeline_models import TimelineCurrent, in_scope
+from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue
 from squid.core.search.infrastructure.documents import SearchProjection, index_document
 from squid.core.search.models import (
@@ -103,30 +100,22 @@ SEARCH_PROJECTION_QUEUE_SPEC = QueueSpec(
 
 @dataclass(frozen=True, slots=True)
 class RecordProjectionSource:
-    """Record fields needed to build its search document.
+    """A record title's fields in one scope, for its search document.
 
-    A retired record has no result. Its title comes from its latest definition.
+    `release` is None for all-time. A retired standing has no holders in its scope.
     """
 
     record_id: int
-    result_id: int | None
-    definition_id: int
-    history_complete: bool
-    gap_reasons: dict[str, object]
     criterion: str
     build_kind: str
     category_key: str
     catalogue_name: CatalogueName
+    retired: bool = False
     title_parts: list[StoredTitleTerm] | None = None
     category_values: tuple[FieldValue, ...] = ()
     former_holder_ids: tuple[int, ...] = ()
     tied_build_ids: tuple[int, ...] = ()
-    version_id: int | None = None
-    release: str | None = None
-
-    @property
-    def retired(self) -> bool:
-        return self.result_id is None
+    release: RecordRelease | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -355,12 +344,13 @@ class SearchProjectionLoader:
 
     async def load(self, resource_kind: str, source_key: str) -> SearchProjection | None:
         """Load a searchable resource, or return None for missing, ineligible, or invalid keys."""
+        if resource_kind == "record":
+            key = RecordDocumentKey.parse(source_key)
+            return await self._record(key) if key is not None else None
         parsed = parse_projection_key(resource_kind, source_key)
         if parsed is None:
             return None
         subtype, source_id = parsed
-        if resource_kind == "record":
-            return await self._record(source_id)
         if resource_kind == "build":
             return await self._build(source_id)
         if resource_kind == "metadata":
@@ -529,91 +519,80 @@ class SearchProjectionLoader:
             values=tuple(values),
         )
 
-    async def _record(self, record_id: int) -> SearchProjection | None:
-        """Load a current or retired record; a record that never had competitors is not searchable."""
-        record = await self._session.scalar(
-            select(Record).where(Record.id == record_id).options(joinedload(Record.version))
+    async def _record(self, key: RecordDocumentKey) -> SearchProjection | None:
+        """Load a title at all-time or at a release an alias targets.
+
+        A scope without a current standing is retired, and is searchable only if it once had one.
+        """
+        if key.version_id is not None and not await self._session.scalar(
+            select(RecordVersionAlias.version_id)
+            .where(RecordVersionAlias.version_id == key.version_id)
+            .exists()
+            .select()
+        ):
+            return None
+        scope = RecordVersionShortcut.ALL_TIME if key.version_id is None else str(key.version_id)
+        standing = await title_standing(self._session, title_id=key.record_id, version=scope)
+        if standing is None:
+            return None
+        current = await self._session.scalar(
+            select(TimelineCurrent.id)
+            .where(TimelineCurrent.title_id == key.record_id, in_scope(TimelineCurrent, key.version_id))
+            .exists()
+            .select()
         )
-        if record is None:
+        if not (current or standing.history or standing.retired_at):
             return None
-        result = await self._session.scalar(select(RecordResult).where(RecordResult.record_id == record_id))
-        if result is None and record.retired_at is None:
-            return None
-        definition_query = select(RecordDefinition).where(RecordDefinition.record_id == record_id)
-        if result is not None:
-            definition_query = definition_query.where(RecordDefinition.id == result.definition_id)
-        definition = await self._session.scalar(definition_query.order_by(RecordDefinition.id.desc()).limit(1))
-        if definition is None:
-            return None
-        holders: tuple[RecordHolderProjectionSource, ...] = ()
-        tied: tuple[int, ...] = ()
-        if result is not None:
-            # Holder snapshots carry the record category title. The build document
-            # supplies the actual build title and its public credits in one join.
-            rows = await self._session.execute(
+        definitions = await title_definitions(self._session, (key.record_id,))
+        title_parts = definitions[key.record_id][1].title_parts if key.record_id in definitions else None
+        outcome = standing.outcome
+        # Holder snapshots carry the record category title. The build document
+        # supplies the actual build title and its public credits in one join.
+        rows = (
+            await self._session.execute(
                 select(
-                    RecordHolder,
+                    SearchDocument.source_key,
                     SearchDocument.title,
                     SearchDocument.document_data["creators"],
                     SearchDocument.document_data["account_ids"],
+                ).where(
+                    SearchDocument.resource_kind == "build",
+                    SearchDocument.source_key.in_([str(holder.build_id) for holder in outcome.holders]),
+                    SearchDocument.status == "approved",
                 )
-                .join(
-                    SearchDocument,
-                    (SearchDocument.resource_kind == "build")
-                    & (SearchDocument.source_key == cast(RecordHolder.build_id, Text)),
-                )
-                .where(RecordHolder.result_id == result.id, SearchDocument.status == "approved")
-                .order_by(RecordHolder.rank, RecordHolder.build_id)
             )
-            holders = tuple(
-                RecordHolderProjectionSource(
-                    build_id=holder.build_id,
-                    title=title,
-                    creators=tuple(creators or ()),
-                    account_ids=tuple(account_ids or ()),
-                    metric=holder.metric_snapshot,
-                )
-                for holder, title, creators, account_ids in rows
+            if outcome.holders
+            else ()
+        )
+        documents = {int(build_id): (title, creators, account_ids) for build_id, title, creators, account_ids in rows}
+        holders = tuple(
+            RecordHolderProjectionSource(
+                build_id=holder.build_id,
+                title=title,
+                creators=tuple(creators or ()),
+                account_ids=tuple(account_ids or ()),
+                metric=dict(holder.measurement),
             )
-            tied = tuple(
-                (
-                    await self._session.scalars(
-                        select(RecordTiedBuild.build_id)
-                        .where(RecordTiedBuild.result_id == result.id)
-                        .order_by(RecordTiedBuild.build_id)
-                    )
-                ).all()
-            )
-        current = {holder.build_id for holder in holders}
-        former = tuple(
-            build_id
-            for build_id in (
-                await self._session.scalars(
-                    select(RecordHolderHistory.build_id)
-                    .where(RecordHolderHistory.record_id == record_id)
-                    .distinct()
-                    .order_by(RecordHolderHistory.build_id)
-                )
-            ).all()
-            if build_id not in current
+            for holder in outcome.holders
+            if holder.build_id in documents
+            for title, creators, account_ids in (documents[holder.build_id],)
+        )
+        former = sorted(
+            {build_id for period in standing.history for build_id in period.build_ids} - set(outcome.holder_build_ids)
         )
         return build_record_projection(
             RecordProjectionSource(
-                record_id=record_id,
-                result_id=result.id if result is not None else None,
-                definition_id=definition.id,
-                history_complete=result.history_complete if result is not None else True,
-                gap_reasons=result.gap_reasons if result is not None else {},
-                criterion=definition.criterion,
-                build_kind=definition.build_kind,
-                category_key=definition.category_key,
-                catalogue_name=definition.source_name,
-                title_parts=definition.title_parts,
-                category_values=await self._record_category_values(definition.category_key),
-                former_holder_ids=former,
-                tied_build_ids=tied,
-                version_id=definition.version_id,
-                release=record.version.name if record.version else None,
+                record_id=key.record_id,
+                criterion=standing.criterion,
+                build_kind=standing.build_kind,
+                category_key=standing.category_key,
+                catalogue_name=standing.name,
+                retired=not current,
+                title_parts=title_parts,
+                category_values=await self._record_category_values(standing.category_key),
+                former_holder_ids=tuple(former),
+                tied_build_ids=outcome.ties,
+                release=standing.release,
             ),
             holders,
         )
@@ -796,16 +775,15 @@ class PostgresSearchProjection:
 
 
 def parse_projection_key(resource_kind: str, source_key: str) -> tuple[str, int] | None:
-    """Return the subtype and ID encoded by a queue key.
+    """Return the subtype and ID encoded by a build or metadata queue key.
 
-    Builds use a bare ID, records use `record:ID`, and metadata uses
-    `subtype:ID`. Return None for an unsupported resource kind or malformed key.
-    Metadata subtypes are checked later by the loader.
+    Builds use a bare ID and metadata uses `subtype:ID`. Return None for another
+    resource kind or a malformed key. Metadata subtypes are checked later by the loader.
     """
     if resource_kind == "build" and source_key.isdecimal():
         return "build", int(source_key)
     subtype, separator, raw_id = source_key.partition(":")
-    if separator and raw_id.isdecimal() and (resource_kind == "metadata" or subtype == resource_kind == "record"):
+    if separator and raw_id.isdecimal() and resource_kind == "metadata":
         return subtype, int(raw_id)
     return None
 
@@ -831,26 +809,23 @@ def build_record_projection(
     source: RecordProjectionSource,
     holders: Sequence[RecordHolderProjectionSource] = (),
 ) -> SearchProjection:
-    """Index a record's category, its current holders, and the builds that held or tie it."""
+    """Index a title's category in one scope, its current holders, and the builds that held or tie it."""
     first_holder = holders[0] if holders else None
     holder_ids = tuple(holder.build_id for holder in holders)
     state = "retired" if source.retired else "current"
     return SearchProjection(
         resource_kind="record",
-        source_key=f"record:{source.record_id}",
+        source_key=str(RecordDocumentKey(source.record_id, source.release.version_id if source.release else None)),
         title=source.catalogue_name.formal.first_line,
         subtitle=source.catalogue_name.formal.second_line,
         status=state,
         document_data={
             "record_id": source.record_id,
-            "result_id": source.result_id,
-            "definition_id": source.definition_id,
             "title_parts": source.title_parts,
             "inline_name": source.catalogue_name.inline,
             "base_title": source.criterion,
             "build_kind": source.build_kind,
-            "version_id": source.version_id,
-            "release": source.release,
+            "release": asdict(source.release) if source.release is not None else None,
             "category_key": source.category_key,
             "holder_build_ids": holder_ids,
             "build_title": first_holder.title if first_holder is not None else source.catalogue_name.formal.first_line,
@@ -858,8 +833,6 @@ def build_record_projection(
             "metric": first_holder.metric if first_holder is not None else {},
             "former_holder_ids": source.former_holder_ids,
             "tied_build_ids": source.tied_build_ids,
-            "history_complete": source.history_complete,
-            "gap_reasons": source.gap_reasons,
         },
         values=(
             FieldValue("title", source.catalogue_name.formal.first_line),
@@ -877,8 +850,8 @@ def build_record_projection(
             FieldValue("base_title", source.criterion),
             FieldValue("record_state", state),
             FieldValue("kind", source.build_kind),
-            *((FieldValue("version_scope", "all_time"),) if source.version_id is None else ()),
-            FieldValue("record_version", str(source.version_id) if source.version_id is not None else "all_time"),
+            *((FieldValue("version_scope", "all_time"),) if source.release is None else ()),
+            FieldValue("record_version", str(source.release.version_id) if source.release else "all_time"),
             *source.category_values,
             *(FieldValue("creator", name) for name in dict.fromkeys(n for holder in holders for n in holder.creators)),
             *(

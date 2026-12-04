@@ -172,8 +172,8 @@ class CatalogueExports:
                             details = {
                                 "catalogue_name": asdict(hit.catalogue_name),
                                 "criterion": hit.criterion,
-                                "version_id": hit.version_id,
-                                "release": hit.release,
+                                "version_id": hit.release.version_id if hit.release else None,
+                                "release": hit.release.name(hit.edition) if hit.release else None,
                                 "holder_build_ids": [str(holder.build_id) for holder in hit.holders],
                                 "retired": hit.retired,
                             }

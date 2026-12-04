@@ -10,6 +10,7 @@ from squid.api.pagination import PageAnchor
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
+from squid.core.records.application.models import RecordRelease
 from squid.core.records.domain import RecordCriterion
 from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit
 from squid.core.search.domain import (
@@ -116,8 +117,8 @@ class RecordSearchEntry(BaseModel):
     build_id: int
     criterion: RecordCriterion
     edition: Edition
-    version_id: int | None = None
-    release: str | None = None
+    release: RecordRelease | None = None
+    """The release the record is read at, or null for all-time."""
     metrics: dict[str, RecordMetric]
     """The measurements of `build_id`'s holder."""
     holder_build_ids: list[int] = Field(default_factory=list)
@@ -135,7 +136,6 @@ class RecordSearchEntry(BaseModel):
             build_id=hit.build_id,
             criterion=hit.criterion,
             edition=hit.edition,
-            version_id=hit.version_id,
             release=hit.release,
             metrics=dict(hit.metrics),
             holder_build_ids=list(hit.holder_build_ids),
