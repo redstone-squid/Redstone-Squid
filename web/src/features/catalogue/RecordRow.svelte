@@ -53,11 +53,11 @@
       ? []
       : recordMeasurements({ criterion: record.criterion, metrics: record.metrics }).slice(0, 1),
   );
-  const description = $derived(
-    holders.length > 0
-      ? formatList(holders.map((holder) => buildName(holder)))
-      : titleScopesText(record) || undefined,
-  );
+  const description = $derived.by(() => {
+    if (holders.length > 0) return formatList(holders.map((holder) => buildName(holder)));
+    const scopes = titleScopesText(record);
+    return scopes === "" ? undefined : scopes;
+  });
 </script>
 
 {#snippet thumbnail()}

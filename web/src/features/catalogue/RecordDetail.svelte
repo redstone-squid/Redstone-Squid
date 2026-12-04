@@ -61,6 +61,7 @@
     /** Never rendered. Astro's type check passes two or more named slots as `children`. */
     children?: Snippet;
   };
+  // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
   let { record, requestedScope, media, frontierChart }: Props = $props();
   const kind = $derived(buildKindLabel(record.build_kind));
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
@@ -163,12 +164,12 @@
       id: "releases",
       header: m.recordVersionScope(),
       value: (run) => {
-        const [first, last] = [run.releases.at(-1), run.releases[0]].map(
-          (r) => r && releaseNumber(r),
-        );
-        return first === last
-          ? (first ?? "")
-          : m.buildReleaseRange({ first: first ?? "", last: last ?? "" });
+        // Releases run newest first.
+        const [newest, oldest] = [run.releases[0], run.releases.at(-1)];
+        if (newest === undefined || oldest === undefined) return "";
+        return newest === oldest
+          ? releaseNumber(newest)
+          : m.buildReleaseRange({ first: releaseNumber(oldest), last: releaseNumber(newest) });
       },
     },
     {

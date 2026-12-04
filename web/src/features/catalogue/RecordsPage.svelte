@@ -55,6 +55,7 @@
     /** Never rendered. Astro's type check passes two or more named slots as `children`. */
     children?: Snippet;
   };
+  // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
   let { url, state, listing, pagination, lastPage = null, scope, filters }: Props = $props();
 
   const nav = $derived(recordsRoute(state.edition).at(url));

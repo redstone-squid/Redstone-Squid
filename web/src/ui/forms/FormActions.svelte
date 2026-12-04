@@ -18,6 +18,7 @@
     sticky?: boolean;
     class?: string;
   };
+  // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
   let { primary, secondary, destructive, note, sticky = false, class: className }: Props = $props();
 </script>
 
