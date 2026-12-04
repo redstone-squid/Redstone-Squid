@@ -7,16 +7,14 @@ from whenever import Instant
 
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.utils.permissions import Grants
-from squid.core.accounts.application.services import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, UserActor
-from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import Door
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY, REPORT_RESOLVE
 from squid.core.permissions.domain.models import PermissionNode
-from squid.core.reports.application import CatalogueReports
+from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
 from squid_ui.ext.discord.testing import stage
@@ -33,15 +31,14 @@ def _report(kind: ReportKind, *, note: str | None = None, category: BuildCategor
 def _screen(
     *groups: ReportGroup, held: tuple[PermissionNode, ...] = (REPORT_RESOLVE, BUILD_SUBMISSION_RECLASSIFY)
 ) -> tuple[ReportInboxScreen, Any]:
-    reports = create_autospec(CatalogueReports, instance=True)
-    reports.open_groups.side_effect = lambda offset, limit, *, context: list(groups[offset : offset + limit])
-    builds = create_autospec(BuildQueryService, instance=True)
-    builds.get.return_value = Door(id=12, submission_status=BuildStatus.APPROVED, door_width=2, door_height=2)
-    accounts = create_autospec(AccountService, instance=True)
+    build = Door(id=12, submission_status=BuildStatus.APPROVED, door_width=2, door_height=2)
     discord = AccountIdentity(provider=IdentityProvider.DISCORD, subject="555", display_name="squidder", id=1)
-    accounts.get_accounts.return_value = {3: Account(id=3, identities=(discord,))}
+    reporters = {3: Account(id=3, identities=(discord,))}
+    cases = [ReportCase(group, build, reporters) for group in groups]
+    reports = create_autospec(CatalogueReports, instance=True)
+    reports.open_cases.side_effect = lambda offset, limit, *, context: cases[offset : offset + limit]
     grants = Grants(frozenset(held), AsyncMock(return_value=True))
-    return ReportInboxScreen(reports, builds, accounts, CONTEXT, grants), reports
+    return ReportInboxScreen(reports, CONTEXT, grants), reports
 
 
 def _keys(ui: object) -> set[str]:
@@ -57,7 +54,7 @@ async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
         assert "Not a real build, reported once" in text
         assert "Just a meme — <@555>" in text
         assert "fixed" not in _keys(ui)
-        reports.open_groups.side_effect = lambda offset, limit, *, context: []
+        reports.open_cases.side_effect = lambda offset, limit, *, context: []
         form = await ui.press_for_form("take-down")
         await form.submit({"reason": "Memes go in #off-topic"})
         assert any("Taken down" in text for text in ui.texts())

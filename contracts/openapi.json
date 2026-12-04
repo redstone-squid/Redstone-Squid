@@ -45080,6 +45080,60 @@
         ],
         "title": "GrantRequest"
       },
+      "GroupedReport": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reporter": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "created_at",
+          "id",
+          "kind",
+          "note",
+          "reporter"
+        ],
+        "title": "GroupedReport"
+      },
       "HistoryActor": {
         "properties": {
           "display_name": {
@@ -52015,22 +52069,22 @@
       },
       "ReportGroupView": {
         "properties": {
-          "build_id": {
-            "type": "integer"
+          "build": {
+            "$ref": "#/components/schemas/PublicBuildSummary"
           },
           "kind": {
             "$ref": "#/components/schemas/ReportKind"
           },
           "reports": {
             "items": {
-              "$ref": "#/components/schemas/Report"
+              "$ref": "#/components/schemas/GroupedReport"
             },
             "type": "array"
           }
         },
         "type": "object",
         "required": [
-          "build_id",
+          "build",
           "kind",
           "reports"
         ],

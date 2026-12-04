@@ -1,6 +1,6 @@
 """Discover accessible review queues and report published builds."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from litestar import Router, get, post
 from litestar.params import FromPath, JSONBody, QueryParameter
@@ -12,10 +12,14 @@ from squid.api.dependencies import CurrentCaller, Services
 from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
+from squid.core.accounts.domain import IdentityProvider
+from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildCategory
 from squid.core.errors import NotFoundError
 from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
+from squid.core.reports.application import ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
+from squid.core.reports.models import CatalogueReport
 from squid.core.review_queues import REVIEW_QUEUES, ReviewItem
 
 
@@ -43,12 +47,32 @@ class Report(BaseModel):
     created_at: Instant
 
 
+class GroupedReport(Report):
+    reporter: str | None
+    """The reporter's Discord name, or null when the account is gone or has none."""
+
+
 class ReportGroupView(BaseModel):
     """Every open report of one kind on one build. Resolving closes them together."""
 
-    build_id: int
+    build: PublicBuildSummary
     kind: ReportKind
-    reports: list[Report]
+    reports: list[GroupedReport]
+
+    @classmethod
+    def from_case(cls, case: ReportCase) -> Self:
+        def reporter(report: CatalogueReport) -> str | None:
+            account = case.reporter(report)
+            identity = None if account is None else account.most_recent_identity_for(IdentityProvider.DISCORD)
+            return None if identity is None else identity.display_name
+
+        return cls(
+            build=PublicBuildSummary.from_build(case.build),
+            kind=case.group.kind,
+            reports=[
+                GroupedReport(**Report.model_validate(r).model_dump(), reporter=reporter(r)) for r in case.group.reports
+            ],
+        )
 
 
 class TakeDown(BaseModel):
@@ -107,11 +131,8 @@ async def open_reports(
 ) -> list[ReportGroupView]:
     """Page open reports grouped by build and kind, oldest first."""
     caller.require_account_id()
-    groups = await services.catalogue_reports.open_groups(offset, limit, context=caller.context())
-    return [
-        ReportGroupView(build_id=g.build_id, kind=g.kind, reports=[Report.model_validate(r) for r in g.reports])
-        for g in groups
-    ]
+    cases = await services.catalogue_reports.open_cases(offset, limit, context=caller.context())
+    return [ReportGroupView.from_case(case) for case in cases]
 
 
 @get(

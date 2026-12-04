@@ -1,12 +1,16 @@
 """Filing and settling reports against published builds."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Protocol
 
+from squid.core.accounts.application.ports import AccountRepository
+from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.models import Build
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision
 from squid.core.errors import NotFoundError, ValidationError
@@ -30,6 +34,21 @@ class CatalogueReportRepository(Protocol):
 class CatalogueReportUnitOfWork(UnitOfWork, Protocol):
     @property
     def catalogue_reports(self) -> CatalogueReportRepository: ...
+
+    @property
+    def accounts(self) -> AccountRepository: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ReportCase:
+    """An open report group with the build it is about and the accounts that filed it."""
+
+    group: ReportGroup
+    build: Build
+    reporters: Mapping[int, Account]
+
+    def reporter(self, report: CatalogueReport) -> Account | None:
+        return None if report.reporter_id is None else self.reporters.get(report.reporter_id)
 
 
 class CatalogueReports:
@@ -88,6 +107,17 @@ class CatalogueReports:
         await self.permissions.require(context.effective, REPORT_LIST)
         async with self._uow_factory() as uow:
             return await uow.catalogue_reports.open_groups(offset, limit)
+
+    async def open_cases(self, offset: int, limit: int, *, context: ActingContext) -> list[ReportCase]:
+        """Page open groups as `open_groups` does, with their builds and reporters loaded for moderators."""
+        groups = await self.open_groups(offset, limit, context=context)
+        builds = {
+            build.id: build for build in await self.builds.get_many([g.build_id for g in groups], context=context)
+        }
+        reporter_ids = {r.reporter_id for g in groups for r in g.reports if r.reporter_id is not None}
+        async with self._uow_factory() as uow:
+            reporters = await uow.accounts.get_many(list(reporter_ids))
+        return [ReportCase(g, builds[g.build_id], reporters) for g in groups if g.build_id in builds]
 
     async def open_for_build(self, build_id: int, *, context: ActingContext) -> list[CatalogueReport]:
         """Open reports on a build, for its maintainers and moderators."""

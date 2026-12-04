@@ -1923,6 +1923,18 @@ export type GrantRequest = {
 };
 
 /**
+ * GroupedReport
+ */
+export type GroupedReport = {
+    id: number;
+    kind: ReportKind;
+    category: BuildCategory | null;
+    note: string | null;
+    created_at: string;
+    reporter: string | null;
+};
+
+/**
  * HistoryActor
  */
 export type HistoryActor = {
@@ -3814,9 +3826,9 @@ export type Report = {
  * ReportGroupView
  */
 export type ReportGroupView = {
-    build_id: number;
+    build: PublicBuildSummary;
     kind: ReportKind;
-    reports: Array<Report>;
+    reports: Array<GroupedReport>;
 };
 
 /**

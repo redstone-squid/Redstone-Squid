@@ -41,11 +41,14 @@ async def test_reports_group_by_build_and_kind_until_resolved(
     await reports.submit(build.id, ReportKind.INCORRECT_DATA, note="Slower", context=as_(staff.id))
     await reports.submit(build.id, ReportKind.WRONG_CATEGORY, category=BuildCategory.EXTENDER, context=as_(member.id))
 
-    groups = await reports.open_groups(0, 10, context=as_(staff.id, owner=True))
-    assert [(g.kind, [r.note for r in g.reports]) for g in groups] == [
+    builds.get_many.return_value = [build]
+    cases = await reports.open_cases(0, 10, context=as_(staff.id, owner=True))
+    assert [(c.group.kind, [r.note for r in c.group.reports]) for c in cases] == [
         (ReportKind.INCORRECT_DATA, ["3x3", "Slower"]),
         (ReportKind.WRONG_CATEGORY, [None]),
     ]
+    reporters = [cases[0].reporter(r) for r in cases[0].group.reports]
+    assert [account.id if account else None for account in reporters] == [member.id, staff.id]
 
     # Maintainers settle data reports on their builds; moving it between categories is for moderators.
     with pytest.raises(AuthorizationError):

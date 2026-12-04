@@ -1,6 +1,5 @@
 """Moderators work through members' reports, one build and kind at a time, oldest first."""
 
-from collections.abc import Mapping
 from typing import Any, Self, cast, override
 
 import discord
@@ -15,14 +14,11 @@ from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants
-from squid.core.accounts.application.services import AccountService
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
-from squid.core.builds.application import BuildQueryService
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY, REPORT_LIST, REPORT_RESOLVE
-from squid.core.reports.application import CatalogueReports
+from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
 from squid_i18n import Text, md_tr
@@ -46,28 +42,20 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     policy = sd.ResponseSpec(audience="personal", timeout=900)
     position: int = sl.state(0)
-    group: ReportGroup | None = sl.state(opaque=True)
-    build: Build | None = sl.state(opaque=True)
-    reporters: Mapping[int, Account] = sl.state(opaque=True)
+    case: ReportCase | None = sl.state(opaque=True)
     has_next: bool = sl.state(False)
     notice: Text | None = sl.state(None)
 
     def __init__(
         self,
         reports: CatalogueReports,
-        builds: BuildQueryService,
-        accounts: AccountService,
         context: ActingContext,
         grants: Grants,
     ) -> None:
         self.reports = reports
-        self.builds = builds
-        self.accounts = accounts
         self.context = context
         self.grants = grants
-        self.group = None
-        self.build = None
-        self.reporters = {}
+        self.case = None
 
     @router.route("/reports")
     @classmethod
@@ -78,8 +66,6 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
         await services.permissions.require(context.effective, REPORT_LIST)
         screen = cls(
             services.catalogue_reports,
-            services.build_queries,
-            services.accounts,
             context,
             await Grants.load(request, REPORT_RESOLVE, BUILD_SUBMISSION_RECLASSIFY),
         )
@@ -89,13 +75,13 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
     @override
     def render(self) -> tuple[_Node, ...]:
         heading = sl.heading(tr(t"report-inbox-heading = Reports"))
-        if self.group is None or self.build is None:
+        if self.case is None:
             nodes: list[_Node] = [heading]
             if self.notice is not None:
                 nodes.append(sl.status(self.notice, tone=sl.Tone.SUCCESS))
             nodes.append(sl.paragraph(tr(t"report-inbox-empty = No reports are waiting.")))
             return tuple(nodes)
-        group, build = self.group, self.build
+        group, build = self.case.group, self.case.build
         title = build_label(build, formal=True).resolve()
         nodes = [
             heading,
@@ -170,7 +156,8 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     def _line(self, report: CatalogueReport) -> Text:
-        account = self.reporters.get(report.reporter_id) if report.reporter_id is not None else None
+        assert self.case is not None
+        account = self.case.reporter(report)
         identity = account.most_recent_identity_for(IdentityProvider.DISCORD) if account is not None else None
         reporter = (
             mention(identity.discord_id)
@@ -193,18 +180,12 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
                 return md_tr(t"report-inbox-line = No details — {reporter}, {when}")
 
     async def _load(self) -> None:
-        groups = await self.reports.open_groups(self.position, 2, context=self.context)
-        if not groups and self.position > 0:
+        cases = await self.reports.open_cases(self.position, 2, context=self.context)
+        if not cases and self.position > 0:
             self.position -= 1
-            groups = await self.reports.open_groups(self.position, 2, context=self.context)
-        self.group = groups[0] if groups else None
-        self.has_next = len(groups) > 1
-        if self.group is None:
-            self.build = None
-            return
-        self.build = await self.builds.get(self.group.build_id, context=self.context)
-        ids = [report.reporter_id for report in self.group.reports if report.reporter_id is not None]
-        self.reporters = await self.accounts.get_accounts(ids)
+            cases = await self.reports.open_cases(self.position, 2, context=self.context)
+        self.case = cases[0] if cases else None
+        self.has_next = len(cases) > 1
 
     async def _previous(self, _event: sl.PressEvent) -> None:
         self.position -= 1
@@ -225,15 +206,16 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._resolve(ReportStatus.DISMISSED, tr(t"report-inbox-dismissed = Dismissed."))
 
     async def _resolve(self, status: ReportStatus, notice: Text) -> None:
-        assert self.group is not None
-        await self.reports.resolve(self.group.build_id, self.group.kind, status, context=self.context)
+        assert self.case is not None
+        group = self.case.group
+        await self.reports.resolve(group.build_id, group.kind, status, context=self.context)
         self.notice = notice
         await self._load()
 
     async def _take_down(self, event: sl.SubmitEvent[Any]) -> None:
-        assert self.group is not None
+        assert self.case is not None
         await self.reports.take_down(
-            self.group.build_id, cast(str | None, event.values.get("reason")), context=self.context
+            self.case.group.build_id, cast(str | None, event.values.get("reason")), context=self.context
         )
         self.notice = tr(
             t"report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed."
