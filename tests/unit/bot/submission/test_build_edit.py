@@ -46,7 +46,7 @@ def editor(build: Build, *, showcase_only: bool = False) -> BuildEditScreen:
         edits=BuildEditRecorder(),
         actor=build_edit_actor,
         authorize=AsyncMock(return_value=True),
-        render_build=AsyncMock(return_value=sl.paragraph("Preview")),
+        render_build=Mock(return_value=sl.paragraph("Preview")),
         refresh_posts=AsyncMock(),
     )
 

@@ -1,13 +1,15 @@
 """Compose build cards for browsing, editing, and publication in Discord.
 
-Media previews are resolved before layout composition. Callers own destination
-selection and wrap the returned node with their controls or message payload.
+render_build_card resolves media and the schematic summary before composing, for
+posts. Interactive screens place a BuildCard, which shows the text first. Callers
+own destination selection and wrap the card with their controls or message payload.
 """
 
 import logging
 import mimetypes
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import batched
+from typing import override
 from urllib.parse import urlsplit
 
 import squid_ui as sl
@@ -38,6 +40,9 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 logger = logging.getLogger(__name__)
+
+type CardRenderer = Callable[[Build], sl.LayoutNode[ComponentsV2Target, sd.Request]]
+"""Draw a build's card for an interactive screen."""
 
 PENDING = sl.Role("build.pending", base=sl.Tone.WARNING, marker="⏳ ")
 APPROVED = sl.Role("build.approved", base=sl.Tone.SUCCESS)
@@ -146,6 +151,63 @@ async def render_build_card(
         mirrored_sources = {item.source_url for item in items if item.source_url}
     thumbnail, media = await _get_media_urls(build, media_previews, attached_images, attached_videos, mirrored_sources)
     return build_card(build, thumbnail=thumbnail, media=media, schematic=summary)
+
+
+class BuildCard(sl.Component[ComponentsV2Target, sd.Request]):
+    """A build card that appears at once and gains its media and schematic summary when they load.
+
+    Until they load, or if loading them fails, it shows the card without them.
+    """
+
+    def __init__(
+        self,
+        build: Build,
+        media_previews: MediaPreviewClient,
+        *,
+        schematic_summaries: BuildSchematicSummaryProvider | None = None,
+        published_media: PublishedBuildMedia | None = None,
+    ) -> None:
+        self.build = build
+        text_only = build_card(build)
+        resolved = _ResolvedBuildCard(
+            build, media_previews, schematic_summaries=schematic_summaries, published_media=published_media
+        )
+        self._card = sl.ErrorBoundary(sl.Suspense(resolved, text_only), lambda _: text_only)
+
+    @override
+    def render(self) -> sl.ErrorBoundary[ComponentsV2Target, sd.Request]:
+        return self._card
+
+
+class _ResolvedBuildCard(sl.Component[ComponentsV2Target, sd.Request]):
+    _node: sl.LayoutNode[ComponentsV2Target, sd.Request] | None = sl.state(None, opaque=True)
+
+    def __init__(
+        self,
+        build: Build,
+        media_previews: MediaPreviewClient,
+        *,
+        schematic_summaries: BuildSchematicSummaryProvider | None,
+        published_media: PublishedBuildMedia | None,
+    ) -> None:
+        self.build = build
+        self._media_previews = media_previews
+        self._schematic_summaries = schematic_summaries
+        self._published_media = published_media
+
+    @override
+    async def on_load(self) -> None:
+        self._node = await render_build_card(
+            self.build,
+            self._media_previews,
+            schematic_summaries=self._schematic_summaries,
+            published_media=self._published_media,
+        )
+
+    @override
+    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+        assert self._node is not None
+        return self._node
 
 
 def build_card(

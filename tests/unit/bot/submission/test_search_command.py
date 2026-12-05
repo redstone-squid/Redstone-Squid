@@ -514,7 +514,7 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
         loaded.append(build_id)
         return Door(id=build_id, submission_status=BuildStatus.APPROVED)
 
-    async def render(build: Build) -> sl.LayoutNode:
+    def render(build: Build) -> sl.LayoutNode:
         return sl.paragraph(f"Build card #{build.id}")
 
     screen = SearchScreen(
@@ -548,7 +548,7 @@ async def test_a_build_card_that_fails_to_load_offers_a_retry_in_its_place() -> 
             raise failures.pop()
         return Door(id=build_id, submission_status=BuildStatus.APPROVED)
 
-    async def render(build: Build) -> sl.LayoutNode:
+    def render(build: Build) -> sl.LayoutNode:
         return sl.paragraph(f"Build card #{build.id}")
 
     hit = grouped_build()

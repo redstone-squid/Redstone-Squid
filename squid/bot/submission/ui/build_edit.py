@@ -27,6 +27,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.edit_controller import EditController
 from squid.bot.edit_history import history_controls
+from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
 from squid.bot.submission.ui.expandable_size import DoorSizeEditor
 from squid.bot.submission.ui.sections import form_sections, problem_text, section_text
@@ -56,8 +57,6 @@ if TYPE_CHECKING:
 
 type OptionLoader = Callable[[str], Awaitable[tuple[ChoiceOption, ...]]]
 """Fetch the current choices of one option source, such as `approved_restrictions`."""
-
-type CardRenderer = Callable[[Build], Awaitable[sl.LayoutNode[ComponentsV2Target, sd.Request]]]
 
 _CATEGORY_CHANGED = tr(t"build-editor-category-changed = This build's category changed. Open a new editor.")
 _MAX_SELECT_OPTIONS = 25
@@ -331,7 +330,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         if latest is None:
             message = f"build {self._build_id} no longer exists"
             raise LookupError(message)
-        return latest, await self._render_build(latest)
+        return latest, self._render_build(latest)
 
     def _current(self) -> tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request] | None]:
         if self._seed is not None:
@@ -585,7 +584,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     async def _preview(self, event: sd.PressEvent) -> None:
         preview = deepcopy(self.build)
         self.workspace.patch().apply(preview)
-        await self.open_child(event, BuildEditPreview(await self._render_build(preview)), on_result=self._child_closed)
+        await self.open_child(event, BuildEditPreview(self._render_build(preview)), on_result=self._child_closed)
 
     async def _review(self, event: sl.ActionEventView) -> None:
         if not await self._may_event(event):
@@ -647,7 +646,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self.confirming = False
         self.conflict = False
         self._base_revision = current.revision
-        node = await self._render_build(current)
+        node = self._render_build(current)
         if self._seed is not None:
             self._seed = (current, node)
         else:

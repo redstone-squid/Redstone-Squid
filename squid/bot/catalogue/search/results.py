@@ -13,6 +13,7 @@ from squid.bot.catalogue.record_display import record_result_line, record_standi
 from squid.bot.catalogue.rows import DETAIL_INDENT, build_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
+from squid.bot.submission.build_card import CardRenderer
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
@@ -51,7 +52,6 @@ class BuildLoader(Protocol):
     async def __call__(self, build_id: int, *, context: ActingContext) -> Build | None: ...
 
 
-type BuildRenderer = Callable[[Build], Awaitable[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]]
 type BuildDetailFactory = Callable[[int], sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]
 """Build the full, interactive view of one build, given its ID, for a host that has one."""
 
@@ -134,7 +134,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
         hit: SearchHit,
         *,
         load_build: BuildLoader | None,
-        render_build: BuildRenderer | None,
+        render_build: CardRenderer | None,
         build_detail: BuildDetailFactory | None = None,
     ) -> None:
         self.hit = hit
@@ -184,7 +184,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
         if build is None:
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
             return
-        self._build_node = await self._render_build(build)
+        self._build_node = self._render_build(build)
 
 
 class _SearchBuildCard(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
@@ -198,7 +198,7 @@ class _SearchBuildCard(sl.Component[ComponentsV2Target, sd.Request[Any, Redstone
         build_id: int,
         *,
         load_build: BuildLoader | None,
-        render_build: BuildRenderer | None,
+        render_build: CardRenderer | None,
     ) -> None:
         self.hit = hit
         self.build_id = build_id
@@ -214,7 +214,7 @@ class _SearchBuildCard(sl.Component[ComponentsV2Target, sd.Request[Any, Redstone
         if build is None or build.submission_status is not BuildStatus.APPROVED:
             self._node = sl.note(tr(t"build-search-build-unavailable = That build is no longer available."))
         else:
-            self._node = await self._render_build(build)
+            self._node = self._render_build(build)
 
     @override
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
@@ -248,7 +248,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         scope: SearchScope,
         *,
         load_build: BuildLoader | None,
-        render_build: BuildRenderer | None,
+        render_build: CardRenderer | None,
         build_detail: BuildDetailFactory | None = None,
     ) -> None:
         self.hit = hit
@@ -397,7 +397,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         page: SearchPage,
         *,
         load_build: BuildLoader | None = None,
-        render_build: BuildRenderer | None = None,
+        render_build: CardRenderer | None = None,
         build_detail: BuildDetailFactory | None = None,
         open_holder: Callable[[int, sl.PressEvent], Awaitable[None]] | None = None,
     ) -> None:

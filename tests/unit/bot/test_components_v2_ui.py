@@ -13,7 +13,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.routes import ScreenUnavailable
 from squid.bot.submission import build_card as build_card_module
-from squid.bot.submission.build_card import build_metadata_fields, render_build_card
+from squid.bot.submission.build_card import BuildCard, build_metadata_fields, render_build_card
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.ui import render_payload
@@ -37,6 +37,8 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagAssignment, TagDefinition
 from squid_i18n import source_text
 from squid_ui.ext.discord import SessionSpec
+from squid_ui.ext.discord.delivery import DeliveryResult
+from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import (
     AsyncCallRecorder,
@@ -259,6 +261,37 @@ async def test_build_card_resolves_imgur_album_image_and_video(display_build: Bu
     ] == [video]
 
 
+def _thumbnails(view: discord.ui.LayoutView) -> list[str]:
+    return [item.media.url for item in view.walk_children() if isinstance(item, discord.ui.Thumbnail)]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+async def test_a_live_build_card_shows_its_text_first_and_edits_in_media(display_build: Build, fails: bool) -> None:
+    image = "https://i.imgur.com/YQ2b2aO.jpg"
+    display_build.links = [BuildLink(url="https://imgur.com/a/SYA1OuC", media_type="image")]
+    previews = AsyncMock(spec=MediaPreviewClient)
+    previews.get.return_value = {"image": image, "video": None}
+    # A failing gallery read is not absorbed by the card itself, so it reaches the boundary.
+    gallery = AsyncMock(spec=PublishedBuildMedia, **{"gallery.side_effect": RuntimeError("storage down")})
+    if fails:
+        display_build.submission_status = BuildStatus.APPROVED
+    message = message_harness()
+    sent: list[discord.ui.LayoutView] = []
+
+    async def destination(payload: MessagePayload) -> DeliveryResult:
+        sent.append(payload.layout)
+        return await delivered_to(message)(payload)
+
+    card = BuildCard(display_build, previews, published_media=gallery)
+    root = make_layout_bot().ui.mount(card, access=sd.Owner(7), timeout=300)
+    await root.send(destination)
+
+    assert _thumbnails(sent[0]) == []
+    assert any("Submission ID: 7" in text for text in sd.testing.payload_texts(sent[0]))
+    edits = message.edit.await_args_list
+    assert [_thumbnails(call.kwargs["view"]) for call in edits] == ([] if fails else [[image]])
+
+
 async def test_build_card_keeps_remaining_images_and_videos(display_build: Build) -> None:
     images = [f"https://example.com/image-{index}.png" for index in range(12)]
     video = "https://example.com/demo.mp4?signature=abc"
@@ -333,7 +366,7 @@ async def test_build_editor_shows_the_edit_form_sections(display_build: Build) -
         edits=BuildEditRecorder(),
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
-        render_build=AsyncCallRecorder(),
+        render_build=MagicMock(return_value=None),
         refresh_posts=AsyncCallRecorder(),
     )
 
@@ -367,7 +400,7 @@ async def test_expired_build_editor_retains_only_the_fresh_recovery_route(displa
         edits=BuildEditRecorder(),
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
-        render_build=AsyncCallRecorder(result=sl.status("card")),
+        render_build=MagicMock(return_value=sl.status("card")),
         refresh_posts=AsyncCallRecorder(),
     )
     bot = make_layout_bot()
@@ -405,7 +438,7 @@ async def test_build_editor_commits_against_the_revision_it_presented(
         edits=builds.runner,
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
-        render_build=AsyncCallRecorder(result=sl.status("updated")),
+        render_build=MagicMock(return_value=sl.status("updated")),
         refresh_posts=AsyncCallRecorder(),
     )
 
@@ -431,7 +464,7 @@ async def test_closing_build_editor_cancels_without_saving(display_build: Build)
         edits=builds.runner,
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
-        render_build=AsyncCallRecorder(result=sl.status("card")),
+        render_build=MagicMock(return_value=sl.status("card")),
         refresh_posts=AsyncCallRecorder(),
     )
 
@@ -457,7 +490,7 @@ async def test_build_editor_turns_a_revision_conflict_into_a_reload_choice(
         edits=builds.runner,
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
-        render_build=AsyncCallRecorder(),
+        render_build=MagicMock(return_value=None),
         refresh_posts=AsyncCallRecorder(),
     )
 
@@ -663,7 +696,7 @@ async def test_build_history_survives_a_failed_card_refresh(display_build: Build
     workspace = edit_workspace(display_build)
     assert workspace.prefill({"version_compatibility": "1.21+"}) is None
 
-    async def unavailable_card(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    def unavailable_card(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         raise RuntimeError("card service unavailable")
 
     component = BuildEditScreen(

@@ -10,7 +10,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.routes import AppRequest
-from squid.bot.submission.build_card import render_build_card
+from squid.bot.submission.build_card import BuildCard
 from squid.bot.submission.draft_intake import receive_attachments
 from squid.bot.submission.input import optional_text, split_values
 from squid.bot.submission.parse import parse_dimensions, parse_hallway_dimensions
@@ -163,7 +163,7 @@ async def open_submission_form(
         draft_id,
         changes=request.client.topic_bus.topic("submission_draft", str(draft_id)),
         resolve_actor=partial(request.client.actors.resolve, request, refresh=True),
-        render_card=lambda build: render_build_card(
+        render_card=lambda build: BuildCard(
             build,
             request.client.media_previews,
             schematic_summaries=request.client.services.schematic_summaries,

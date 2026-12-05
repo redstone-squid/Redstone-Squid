@@ -360,7 +360,7 @@ async def test_discord_drafts_do_not_ask_for_the_exported_version() -> None:
 @pytest.mark.parametrize("category", ["door", "extender", "utility", "entrance", "other"])
 async def test_overview_is_one_card_within_discord_limits(category: str) -> None:
     services, drafts = setup(category)
-    editor = await open_editor(services, drafts, render_card=AsyncMock())
+    editor = await open_editor(services, drafts, render_card=Mock())
     root = sd.MessageRoot(editor, access=sd.Owner(7), timeout=None)
     payload = commit_render(root).to_components()
     assert len(payload) == 1
@@ -583,7 +583,7 @@ async def test_door_editor_pages_after_adding_a_schematic() -> None:
     intake = services.submission_intake
     assert isinstance(intake, Intake)
     intake.files = (SuppliedAttachment(uuid4(), "door.litematic", "schematic", IntakeStatus.READY),)
-    editor = await open_editor(services, drafts, render_card=AsyncMock(return_value=sl.paragraph("Preview card")))
+    editor = await open_editor(services, drafts, render_card=Mock(return_value=sl.paragraph("Preview card")))
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"ai_generated": False})
 
@@ -611,7 +611,7 @@ async def test_preview_draws_partial_facts_and_updates_as_they_are_filled() -> N
     drafts.current = replace(drafts.current, source_messages=(source,))
     drawn: list[Build] = []
 
-    async def render_card(build: Build) -> Any:
+    def render_card(build: Build) -> Any:
         drawn.append(build)
         return sl.paragraph("card")
 

@@ -6,7 +6,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.record_browser import CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.routes import AppRequest
-from squid.bot.submission.build_card import render_build_card
+from squid.bot.submission.build_card import BuildCard
 from squid.core.actors import ActingContext
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.search.application.parser import SearchQueryParser
@@ -96,7 +96,7 @@ async def open_search(
         search_request,
         page,
         load_build=client.services.build_queries.get,
-        render_build=lambda build: render_build_card(
+        render_build=lambda build: BuildCard(
             build,
             client.media_previews,
             schematic_summaries=client.services.schematic_summaries,

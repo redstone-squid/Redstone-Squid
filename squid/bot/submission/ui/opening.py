@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import squid_ui.ext.discord as sd
-from squid.bot.submission.build_card import render_build_card
+from squid.bot.submission.build_card import BuildCard
 from squid.bot.submission.ui.build_edit import BuildEditScreen, BuildEditWorkspace
 from squid.bot.ui import error_node, tr
 from squid.core.actors import ActingContext, Actor
@@ -50,8 +50,8 @@ async def prepare_build_editor(
         current = await access(build if prepared is None else prepared.build)
         return scope is not EditAccess.NONE and current in {scope, EditAccess.FULL}
 
-    async def render_build(current: Build) -> Any:
-        return await render_build_card(
+    def render_build(current: Build) -> BuildCard:
+        return BuildCard(
             current,
             client.media_previews,
             schematic_summaries=client.services.schematic_summaries,
@@ -84,7 +84,7 @@ async def prepare_build_editor(
         build,
         client.services.builds if builds is None else builds,
         workspace,
-        node=await render_build(build),
+        node=render_build(build),
         authorize=authorize,
         edits=client.services.edits,
         actor=actor,

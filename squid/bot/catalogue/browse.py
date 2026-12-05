@@ -24,7 +24,7 @@ from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
-from squid.bot.submission.build_card import render_build_card
+from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
@@ -72,7 +72,6 @@ from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import batch_fingerprint
 
-type BuildRenderer = Callable[[Build], Awaitable[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]]
 type RefreshPosts = Callable[[int], Awaitable[None]]
 
 router = AppRoutes()
@@ -190,7 +189,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         edits: EditRunner,
         actor: Callable[[], Awaitable[Actor]],
         schematics: SchematicService,
-        render_build: BuildRenderer,
+        render_build: CardRenderer,
         grants: Grants,
         actor_account_id: int | None,
         refresh_posts: RefreshPosts,
@@ -242,7 +241,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             if self._accounts is not None and build.credits
             else {}
         )
-        return build, await self._render_build(build), has_schematic, owners
+        return build, self._render_build(build), has_schematic, owners
 
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
@@ -422,7 +421,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         *,
         topics: TopicBus,
         initial_id: int | None,
-        render_build: BuildRenderer,
+        render_build: CardRenderer,
         grants: Grants,
         actor_account_id: int | None,
         refresh_posts: RefreshPosts,
@@ -531,7 +530,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             request.client.services.schematics,
             topics=request.client.topic_bus,
             initial_id=build_id,
-            render_build=lambda build: render_build_card(
+            render_build=lambda build: BuildCard(
                 build,
                 request.client.media_previews,
                 schematic_summaries=request.client.services.schematic_summaries,

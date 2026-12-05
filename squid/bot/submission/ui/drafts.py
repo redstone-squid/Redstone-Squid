@@ -40,7 +40,7 @@ from squid.bot.accounts.identity import ensure_account
 from squid.bot.edit_controller import EditController
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission import draft_intake
-from squid.bot.submission.build_card import render_build_card
+from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
 from squid.bot.submission.ui.sections import (
@@ -58,7 +58,6 @@ from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.domain.compatibility import BuildEditions
-from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.submissions.application import FinalizationJobSnapshot, StoredDraft
@@ -95,10 +94,6 @@ router = AppRoutes()
 
 MAX_FILES_PER_UPLOAD = 4
 """Files accepted by one Add files modal, matching the four file options of /build submit."""
-
-
-type CardRenderer = Callable[[Build], Awaitable[sl.LayoutNode[ComponentsV2Target, sd.Request]]]
-"""Draws a build card exactly as posted builds are drawn; it needs the bot, which screens do not hold."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -599,7 +594,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 draft_id,
                 changes=request.client.topic_bus.topic("submission_draft", str(draft_id)),
                 resolve_actor=resolve_actor,
-                render_card=lambda build: render_build_card(
+                render_card=lambda build: BuildCard(
                     build,
                     request.client.media_previews,
                     schematic_summaries=services.schematic_summaries,
@@ -1062,7 +1057,7 @@ class BuildPreviewScreen(sd.Screen[None]):
         build = preview_build(ws.category, answers, definitions)
         if build is None or ws.render_card is None:
             return None
-        return await ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
+        return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:

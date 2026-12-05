@@ -16,7 +16,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen, _BuildDetail, _open_cr
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.results import SearchFocus
-from squid.bot.submission.build_card import render_build_card
+from squid.bot.submission.build_card import BuildCard
 from squid.bot.ui import HOST_DEFAULTS
 from squid.bot.utils.web import MediaPreviewClient
 from squid.core.accounts.application import AccountService
@@ -119,7 +119,7 @@ def _screen(
 
     schematics.featured_for_build.return_value = Mock() if schematic_attached else None
 
-    async def render_build(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    def render_build(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         return sl.paragraph(f"Build #{build.id}")
 
     async def refresh_posts(_build_id: int) -> None:
@@ -555,7 +555,7 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
 
 async def test_full_build_card_fits_with_catalogue_navigation() -> None:
     screen = _screen(status=BuildStatus.PENDING, schematics_available=True)
-    screen._render_build = lambda build: render_build_card(build, MediaPreviewClient())
+    screen._render_build = lambda build: BuildCard(build, MediaPreviewClient())
     async with stage(screen, owner=object()) as ui:
         ui.control("linked-build.item-next")
         ui.control("schematic-tools")
@@ -936,7 +936,7 @@ async def test_search_help_precedes_the_selected_build() -> None:
 
 async def test_help_keeps_an_open_builds_schematic_tools() -> None:
     screen = _screen(status=BuildStatus.PENDING, schematics_available=True, video_enabled=True)
-    screen._render_build = lambda build: render_build_card(build, MediaPreviewClient())
+    screen._render_build = lambda build: BuildCard(build, MediaPreviewClient())
     async with stage(screen, owner=object()) as ui:
         await ui.press("schematic-tools")
         ui.assert_within_limits()
@@ -1433,7 +1433,7 @@ async def test_examples_keep_help_and_editor_in_sync() -> None:
 
 async def test_expanded_search_filters_and_help_survive_expanding_a_build() -> None:
     screen = _screen(initial_id=None, schematics_available=True, video_enabled=True)
-    screen._render_build = lambda build: render_build_card(build, MediaPreviewClient())
+    screen._render_build = lambda build: BuildCard(build, MediaPreviewClient())
     build = Door(
         id=7,
         submission_status=BuildStatus.APPROVED,
