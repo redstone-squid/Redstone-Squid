@@ -71,7 +71,6 @@ from squid.core.records.application.models import (
     RecordCriterionTab,
     RecordDrift,
     RecordEditionReleases,
-    RecordFilterMenu,
     RecordFilterOption,
     RecordGap,
     RecordHolderChange,
@@ -863,61 +862,37 @@ class PostgresRecordRepository:
                 if any(predicate.contains((w, h, d), flippable=flippable) for w, h, d, flippable in openings):
                     suggestions.append(expression)
 
-        selected_tags = ()
-        slugs = (*filters.tag_slugs, *filters.any_pattern_slugs)
-        if slugs:
-            selected_tags = tuple(
-                RecordFilterOption(slug, name)
-                for slug, name in await session.execute(
-                    select(TagSlug.slug, TagDefinition.display_name)
-                    .join(TagDefinition, TagDefinition.id == TagSlug.tag_id)
-                    .where(TagSlug.slug.in_(slugs))
-                )
-            )
-        selected_creators = ()
-        if filters.creator_name_ids:
-            selected_creators = tuple(
-                RecordFilterOption(str(id_), name)
-                for id_, name in await session.execute(
-                    select(CreatorAlias.id, CreatorAlias.name).where(CreatorAlias.id.in_(filters.creator_name_ids))
-                )
-            )
         return RecordCategoryChoices(
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
             openings=tuple(suggestions),
             door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
-            selected_tags=selected_tags,
-            selected_creators=selected_creators,
+            patterns=await self._tag_options(TagSemanticKind.PATTERN, replace(filters, any_pattern_slugs=())),
+            restrictions=await self._tag_options(TagSemanticKind.RESTRICTION, replace(filters, unrestricted=False)),
+            tags=await self._tag_options(TagSemanticKind.SHOWCASE, filters),
+            creators=await self._creator_options(replace(filters, creator_name_ids=())),
         )
 
-    async def record_filter_options(
-        self, *, menu: RecordFilterMenu, query: str, offset: int, limit: int, filters: RecordListFilters
-    ) -> tuple[RecordFilterOption, ...]:
-        """Page the available values for one filter, with the other filters applied."""
-        session = self._session()
-        if menu is RecordFilterMenu.CREATOR:
-            standings = await self._standings(replace(filters, creator_name_ids=()))
-            outcomes = standings.with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
-            creators = (
-                select(CreatorAlias.id, CreatorAlias.name)
-                .select_from(outcomes)
-                .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == outcomes.c.outcome_id)
-                .join(BuildCredit, BuildCredit.build_id == TimelineOutcomeBuild.build_id)
-                .join(CreatorAlias, CreatorAlias.id == BuildCredit.alias_id)
-                .where(~TimelineOutcomeBuild.tied, CreatorAlias.name.icontains(query, autoescape=True))
-                .distinct()
-                .order_by(CreatorAlias.name, CreatorAlias.id)
-                .offset(offset)
-                .limit(limit)
-            )
-            return tuple(RecordFilterOption(str(id_), name) for id_, name in await session.execute(creators))
+    async def _creator_options(self, filters: RecordListFilters) -> tuple[RecordFilterOption, ...]:
+        """The creator names credited on the current holders matching `filters`."""
+        outcomes = (await self._standings(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        creators = (
+            select(CreatorAlias.id, CreatorAlias.name)
+            .select_from(outcomes)
+            .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == outcomes.c.outcome_id)
+            .join(BuildCredit, BuildCredit.build_id == TimelineOutcomeBuild.build_id)
+            .join(CreatorAlias, CreatorAlias.id == BuildCredit.alias_id)
+            .where(~TimelineOutcomeBuild.tied)
+            .distinct()
+            .order_by(CreatorAlias.name, CreatorAlias.id)
+        )
+        return tuple(RecordFilterOption(str(id_), name) for id_, name in await self._session().execute(creators))
 
-        if menu is RecordFilterMenu.PATTERN:
-            filters = replace(filters, any_pattern_slugs=())
-        if menu is RecordFilterMenu.RESTRICTION:
-            filters = replace(filters, unrestricted=False)
+    async def _tag_options(self, role: TagSemanticKind, filters: RecordListFilters) -> tuple[RecordFilterOption, ...]:
+        """The published tags of `role` on the standings matching `filters`.
+
+        Showcase tags come from current holders' builds; patterns and restrictions from the categories.
+        """
         standings = await self._standings(filters)
-        role = TagSemanticKind(menu.value)
         if role is TagSemanticKind.SHOWCASE:
             outcomes = standings.with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
             available = (
@@ -959,18 +934,12 @@ class PostgresRecordRepository:
                 TagDefinition.semantic_kind == role,
                 TagDefinition.moderation_status == TagModerationStatus.APPROVED,
                 ~TagDefinition.withdrawn,
-                or_(
-                    TagDefinition.display_name.icontains(query, autoescape=True),
-                    TagDefinition.slug.icontains(query, autoescape=True),
-                ),
             )
             .order_by(TagDefinition.display_name, TagDefinition.id)
-            .offset(offset)
-            .limit(limit)
         )
         return tuple(
             RecordFilterOption(slug, name, cast(RestrictionTypeLiteral | None, restriction_type))
-            for slug, name, restriction_type in await session.execute(tags)
+            for slug, name, restriction_type in await self._session().execute(tags)
         )
 
     async def list_holder_changes(

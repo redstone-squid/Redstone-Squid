@@ -56,8 +56,6 @@ from squid.core.records.application.models import (
     RecordCriterionTab,
     RecordDrift,
     RecordEditionReleases,
-    RecordFilterMenu,
-    RecordFilterOption,
     RecordGap,
     RecordHolderChange,
     RecordHolderChangeKind,
@@ -270,12 +268,7 @@ class FakeRuns:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
-        return RecordCategoryChoices((), (), (), (), ())
-
-    async def record_filter_options(
-        self, *, menu: RecordFilterMenu, query: str, offset: int, limit: int, filters: RecordListFilters
-    ) -> tuple[RecordFilterOption, ...]:
-        return ()
+        return RecordCategoryChoices((), (), (), (), (), (), ())
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int

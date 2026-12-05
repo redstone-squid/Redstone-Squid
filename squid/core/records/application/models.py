@@ -519,13 +519,6 @@ class TitleStanding:
         return self.catalogue_name
 
 
-class RecordFilterMenu(StrEnum):
-    CREATOR = "creator"
-    PATTERN = "pattern"
-    RESTRICTION = "restriction"
-    SHOWCASE = "showcase"
-
-
 @dataclass(frozen=True, slots=True)
 class RecordFilterOption:
     """A selectable tag slug or creator alias ID, with its display name."""
@@ -537,13 +530,20 @@ class RecordFilterOption:
 
 @dataclass(frozen=True, slots=True)
 class RecordCategoryChoices:
-    """Available criteria, door types and openings, plus names for active filters."""
+    """What a category listing could be narrowed to.
+
+    Each choice ignores its own filter, so a listing can offer the alternatives. Tags and
+    creator names come in name order; `tags` holds showcase tags on current holders' builds,
+    and `creators` the names credited on them.
+    """
 
     criteria: tuple[RecordCriterion, ...]
     openings: tuple[str, ...]
     door_orientations: tuple[DoorOrientationLiteral, ...]
-    selected_tags: tuple[RecordFilterOption, ...]
-    selected_creators: tuple[RecordFilterOption, ...]
+    patterns: tuple[RecordFilterOption, ...]
+    restrictions: tuple[RecordFilterOption, ...]
+    tags: tuple[RecordFilterOption, ...]
+    creators: tuple[RecordFilterOption, ...]
 
 
 @dataclass(frozen=True, slots=True)

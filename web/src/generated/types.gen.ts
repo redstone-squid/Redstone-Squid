@@ -3379,8 +3379,10 @@ export type RecordCategoryChoices = {
     criteria: Array<RecordCriterion>;
     openings: Array<string>;
     door_orientations: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
-    selected_tags: Array<RecordFilterOption>;
-    selected_creators: Array<RecordFilterOption>;
+    patterns: Array<RecordFilterOption>;
+    restrictions: Array<RecordFilterOption>;
+    tags: Array<RecordFilterOption>;
+    creators: Array<RecordFilterOption>;
 };
 
 /**
@@ -3485,26 +3487,12 @@ export type RecordFilterInput = {
 };
 
 /**
- * RecordFilterMenu
- */
-export type RecordFilterMenu = 'creator' | 'pattern' | 'restriction' | 'showcase';
-
-/**
  * RecordFilterOption
  */
 export type RecordFilterOption = {
     value: string;
     name: string;
     restriction_type?: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
-};
-
-/**
- * RecordFilterOptions
- */
-export type RecordFilterOptions = {
-    items: Array<RecordFilterOption>;
-    next_offset: number | null;
-    prev_offset: number | null;
 };
 
 /**
@@ -11467,64 +11455,6 @@ export type RecordsSeriesResponses = {
 };
 
 export type RecordsSeriesResponse = RecordsSeriesResponses[keyof RecordsSeriesResponses];
-
-export type RecordsFilterOptionsData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
-         */
-        opening?: string | null;
-        menu: RecordFilterMenu;
-        q?: string;
-        criterion?: Array<RecordCriterion> | null;
-        edition?: 'Java' | 'Bedrock' | null;
-        build_kind?: Array<BuildKind> | null;
-        tag_slug?: Array<string> | null;
-        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
-        exact_tags?: boolean;
-        any_pattern_slug?: Array<string> | null;
-        unrestricted?: boolean;
-        creator_name_id?: Array<number> | null;
-        version?: string | null;
-        /**
-         * Number of items to skip. Excludes cursor.
-         */
-        offset?: number | null;
-    };
-    url: '/v1/records/filter-options';
-};
-
-export type RecordsFilterOptionsErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsFilterOptionsError = RecordsFilterOptionsErrors[keyof RecordsFilterOptionsErrors];
-
-export type RecordsFilterOptionsResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: RecordFilterOptions;
-};
-
-export type RecordsFilterOptionsResponse = RecordsFilterOptionsResponses[keyof RecordsFilterOptionsResponses];
 
 export type RecordsChangesData = {
     body?: never;

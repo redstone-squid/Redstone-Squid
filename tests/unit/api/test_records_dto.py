@@ -89,8 +89,10 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         criteria=(RecordCriterion.FASTEST,),
         openings=("2x3",),
         door_orientations=("Door",),
-        selected_tags=(RecordFilterOption("glass", "Glass"),),
-        selected_creators=(RecordFilterOption("7", "Alice"),),
+        patterns=(RecordFilterOption("full", "Full"),),
+        restrictions=(RecordFilterOption("glass", "Glass", "component"),),
+        tags=(),
+        creators=(RecordFilterOption("7", "Alice"),),
     )
     records = create_autospec(PublicRecordQueryService, instance=True)
     records.list_categories.return_value = (
@@ -128,8 +130,10 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         "criteria": ["fastest"],
         "openings": ["2x3"],
         "door_orientations": ["Door"],
-        "selected_tags": [{"value": "glass", "name": "Glass", "restriction_type": None}],
-        "selected_creators": [{"value": "7", "name": "Alice", "restriction_type": None}],
+        "patterns": [{"value": "full", "name": "Full", "restriction_type": None}],
+        "restrictions": [{"value": "glass", "name": "Glass", "restriction_type": "component"}],
+        "tags": [],
+        "creators": [{"value": "7", "name": "Alice", "restriction_type": None}],
     }
     kwargs = records.list_categories.call_args.kwargs
     assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME

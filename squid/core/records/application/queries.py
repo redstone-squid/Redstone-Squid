@@ -19,8 +19,6 @@ from squid.core.records.application.models import (
     RecordCategorySort,
     RecordCategorySummary,
     RecordEditionReleases,
-    RecordFilterMenu,
-    RecordFilterOption,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
@@ -150,15 +148,6 @@ class PublicRecordQueryService:
         }
         items = tuple(RecordSeries.of(key, records, mentions) for key, records in page.items)
         return Page(items, page.total, page.next, page.prev), choices
-
-    async def filter_options(
-        self, *, menu: RecordFilterMenu, query: str, offset: int, limit: int, filters: RecordListFilters
-    ) -> tuple[RecordFilterOption, ...]:
-        """Find available values for an open filter menu."""
-        async with self._uow_factory() as uow:
-            return await uow.records.record_filter_options(
-                menu=menu, query=query.strip(), offset=offset, limit=limit, filters=filters
-            )
 
     async def holder_changes(
         self,

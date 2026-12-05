@@ -18,7 +18,6 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
     DoorOpeningSize,
-    RecordFilterMenu,
     RecordFilterOption,
     RecordHolderChangeKind,
     RecordListFilters,
@@ -169,7 +168,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert [record.standing.title_id for record in tagged_category] == [two.title_id]
         tagged_choices = await records.record_category_choices(filters=tagged)
         assert tagged_choices.openings == ("2x2", "nxn")
-        assert tagged_choices.selected_tags == (RecordFilterOption(pattern.slug, "Woven"),)
+        assert tagged_choices.patterns == (RecordFilterOption(pattern.slug, "Woven"),)
 
         # A title shares its all-time record's ID.
         standing = await records.get_title_standing(two.title_id, RecordVersionShortcut.ALL_TIME)
@@ -387,34 +386,16 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         trapdoors = replace(smallest, door_orientations=("Trapdoor",))
         choices = await uow.records.record_category_choices(filters=trapdoors)
         assert choices.door_orientations == ("Door", "Trapdoor")
-        assert await uow.records.record_filter_options(
-            menu=RecordFilterMenu.CREATOR, query="", offset=0, limit=1, filters=trapdoors
-        ) == (RecordFilterOption(str(bob.id), "Bob"),)
-        bobs = replace(smallest, creator_name_ids=(bob.id,))
-        assert (await uow.records.record_category_choices(filters=bobs)).selected_creators == (
-            RecordFilterOption(str(bob.id), "Bob"),
-        )
-        assert await uow.records.record_filter_options(
-            menu=RecordFilterMenu.CREATOR, query="lic", offset=0, limit=1, filters=bobs
-        ) == (RecordFilterOption(str(alice.id), "Alice"),)
-        assert (
-            await uow.records.record_filter_options(
-                menu=RecordFilterMenu.SHOWCASE, query="", offset=0, limit=25, filters=trapdoors
-            )
-            == ()
-        )
-        assert await uow.records.record_filter_options(
-            menu=RecordFilterMenu.SHOWCASE, query="SILENT", offset=0, limit=25, filters=smallest
-        ) == (RecordFilterOption(silent.slug, "Silent"),)
-        options = await uow.records.record_filter_options(
-            menu=RecordFilterMenu.RESTRICTION, query="", offset=0, limit=25, filters=smallest
-        )
-        assert RecordFilterOption(no_slime.slug, "Slimeless", "component") in options
-        one = replace(smallest, any_pattern_slugs=(full.slug,))
-        options = await uow.records.record_filter_options(
-            menu=RecordFilterMenu.PATTERN, query="", offset=0, limit=25, filters=one
-        )
-        assert {option.value for option in options} == {full.slug, funnel.slug}
+        assert choices.creators == (RecordFilterOption(str(bob.id), "Bob"),)
+        assert choices.tags == ()
+        # The creator choices ignore the creator filter.
+        bobs = await uow.records.record_category_choices(filters=replace(smallest, creator_name_ids=(bob.id,)))
+        assert RecordFilterOption(str(alice.id), "Alice") in bobs.creators
+        everything = await uow.records.record_category_choices(filters=smallest)
+        assert everything.tags == (RecordFilterOption(silent.slug, "Silent"),)
+        assert RecordFilterOption(no_slime.slug, "Slimeless", "component") in everything.restrictions
+        one = await uow.records.record_category_choices(filters=replace(smallest, any_pattern_slugs=(full.slug,)))
+        assert {option.value for option in one.patterns} == {full.slug, funnel.slug}
 
 
 async def test_reclassifying_a_holder_keeps_the_java_record_id(

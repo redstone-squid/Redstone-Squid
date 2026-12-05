@@ -25,8 +25,6 @@ from squid.core.records.application.models import (
     RecordCriterionTab,
     RecordDrift,
     RecordEditionReleases,
-    RecordFilterMenu,
-    RecordFilterOption,
     RecordGap,
     RecordHolderChange,
     RecordListFilters,
@@ -192,10 +190,6 @@ class RecordRunRepository(Protocol):
     ) -> Page[tuple[str, tuple[GroupedStanding, ...]]]: ...
 
     async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
-
-    async def record_filter_options(
-        self, *, menu: RecordFilterMenu, query: str, offset: int, limit: int, filters: RecordListFilters
-    ) -> tuple[RecordFilterOption, ...]: ...
 
     async def list_holder_changes(self, *, filters: RecordListFilters, limit: int) -> tuple[RecordHolderChange, ...]:
         """Return the latest holder changes of live records, newest first."""
