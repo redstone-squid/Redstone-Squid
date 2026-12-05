@@ -20,7 +20,7 @@ import squid_ui.runtime.owner as owner_module
 from squid_reactivity import Reactive
 from squid_reactivity.topics import CellAddress
 from squid_ui import Component, ContextKey, PressEvent, state
-from squid_ui.authoring.document import Asset, Document, InlineAsset
+from squid_ui.authoring.document import Document
 from squid_ui.authoring.semantic import (
     Action,
     Actions,
@@ -32,6 +32,7 @@ from squid_ui.authoring.semantic import (
     List,
     ListItem,
 )
+from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.primitives import (

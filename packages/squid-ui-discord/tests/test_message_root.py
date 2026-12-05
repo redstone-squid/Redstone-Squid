@@ -44,9 +44,9 @@ from squid_ui import (
     state,
 )
 from squid_ui import form_trigger as sl_form
-from squid_ui.authoring.document import Asset, InlineAsset
 from squid_ui.authoring.semantic import Paragraph
 from squid_ui.chrome import LOCALIZATION_CONTEXT, Chrome
+from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.content.text import Localization
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import (

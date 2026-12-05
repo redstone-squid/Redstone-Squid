@@ -50,28 +50,28 @@ def recovery_summary(report: RecoveryReport | None) -> str:
     return f"restored={len(report.restored)} failed={len(report.failed)}"
 
 
-def scene_attachment(snapshot: MessageRootSnapshot) -> sl.document.Asset | None:
+def scene_attachment(snapshot: MessageRootSnapshot) -> sl.assets.Asset | None:
     """The message root's committed scene as the protocol JSON, for reading outside Discord."""
     if snapshot.scene is None:
         return None
-    return sl.document.Asset(
+    return sl.assets.Asset(
         key="scene",
         name=f"scene-{snapshot.id}-gen{snapshot.generation}.json",
         media_type="application/json",
-        source=sl.document.InlineAsset(sl.scene.Codec.dumps(snapshot.scene).encode()),
+        source=sl.assets.InlineAsset(sl.scene.Codec.dumps(snapshot.scene).encode()),
     )
 
 
 def operational_attachment(
     snapshot: OperationalSnapshot,
-) -> sl.document.Asset:
+) -> sl.assets.Asset:
     """The operational snapshot as an inline JSON download."""
     encoded = json.dumps(snapshot, default=_json_default, indent=2, sort_keys=True).encode()
-    return sl.document.Asset(
+    return sl.assets.Asset(
         key="operational-snapshot",
         name="squid-operational-snapshot.json",
         media_type="application/json",
-        source=sl.document.InlineAsset(encoded),
+        source=sl.assets.InlineAsset(encoded),
     )
 
 

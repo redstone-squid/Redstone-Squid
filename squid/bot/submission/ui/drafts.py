@@ -139,7 +139,7 @@ class DraftWorkspace(sl.Reactive):
 
     notice: sl.TextLike = sl.state("")
     """An error from the last action, shown until the next action replaces it."""
-    hallway_report: sl.document.Asset | None = sl.state(None, opaque=True)
+    hallway_report: sl.assets.Asset | None = sl.state(None, opaque=True)
     """Block coordinates for the inference result in the current notice."""
     option_sets: Mapping[str, tuple[ChoiceOption, ...]] = sl.state({})
     """Catalogue options keyed by option source, used for labels and select menus."""

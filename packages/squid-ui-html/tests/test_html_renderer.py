@@ -119,11 +119,11 @@ def test_renderer_validates_scene_urls_and_escapes_attributes() -> None:
 
 
 def test_renderer_resolves_declared_inline_assets_without_exposing_callbacks() -> None:
-    asset = sl.document.Asset(
+    asset = sl.assets.Asset(
         "report",
         'report"><script>.txt',
         "text/plain",
-        sl.document.InlineAsset(b"hello"),
+        sl.assets.InlineAsset(b"hello"),
     )
     result = sl.planning.plan(sl.download(asset, label="Report", key="report"), target=squid_ui.ext.html.target())
 
@@ -180,7 +180,7 @@ def test_renderer_rejects_non_html_bodies_versions_and_invalid_reference_placeme
 
 @pytest.mark.parametrize("figure", [False, True])
 def test_renderer_resolves_media_assets(figure: bool) -> None:
-    asset = sl.document.Asset("image", "image.png", "image/png", sl.document.InlineAsset(b"image"))
+    asset = sl.assets.Asset("image", "image.png", "image/png", sl.assets.InlineAsset(b"image"))
     document = sl.figure(asset) if figure else sl.media(asset, key="image")
     result = sl.planning.plan(document, target=squid_ui.ext.html.target())
     assert result.resources["asset:image"] == asset

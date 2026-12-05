@@ -8,7 +8,7 @@ from typing import Any
 
 from squid_i18n import Text as TextExpression
 from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.document import DocumentLike, as_document
+from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.content.text import Localization, resolve_text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
@@ -33,7 +33,7 @@ def _nested_form(node: object) -> bool:
 
 
 def modal_form(rendered: DocumentLike[Any]) -> sem.FormTrigger:
-    document = as_document(rendered)
+    document = Document.of(rendered)
     roots = tuple(child for child in document.children if isinstance(child, sem.FormTrigger))
     if len(roots) != 1:
         message = "Slack modal planning requires exactly one top-level sl.form_trigger()"

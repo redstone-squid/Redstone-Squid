@@ -42,7 +42,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
 
     _conversion_version: Suggestion | None = sl.state(None)
     _schematic_result: sl.TextLike | None = sl.state(None)
-    _asset: sl.document.Asset | None = sl.state(None, opaque=True)
+    _asset: sl.assets.Asset | None = sl.state(None, opaque=True)
     _video_job_id: int | None = sl.state(None)
     _video_recipe: VideoRenderRequest = sl.state(VideoRenderRequest())
 
@@ -362,7 +362,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
             t"bot-submission-build-browse-conversion-report = Conversion report: {loss_summary}"
         )
 
-    def _schematic_asset(self, data: bytes, extension: str) -> sl.document.Asset:
+    def _schematic_asset(self, data: bytes, extension: str) -> sl.assets.Asset:
         return sl.file(data, filename=f"build-{self._build_id}.{extension}")
 
 

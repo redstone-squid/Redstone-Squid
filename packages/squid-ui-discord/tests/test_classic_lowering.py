@@ -1,7 +1,6 @@
 """Semantic nodes lowered to classic message content, embeds, and controls."""
 
 from squid_ui import Tone
-from squid_ui.authoring.document import Asset, InlineAsset
 from squid_ui.authoring.semantic import (
     Article,
     Aside,
@@ -18,6 +17,7 @@ from squid_ui.authoring.semantic import (
     Table,
     TableRow,
 )
+from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.ext.discord import DISCORD_V1_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.planning import plan

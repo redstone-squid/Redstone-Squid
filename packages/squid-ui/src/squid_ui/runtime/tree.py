@@ -13,8 +13,8 @@ from squid_reactivity import Dependencies
 from squid_reactivity.resources import AsyncBinding
 from squid_reactivity.topics import DependencyAddress
 from squid_ui._query_index import QueryIndexOwner
-from squid_ui.authoring.document import Asset
 from squid_ui.authoring.semantic import LayoutNode
+from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
 from squid_ui.runtime.definition import AnyComponent, ContextT, RenderTargetT
 from squid_ui.target_types import RenderTarget

@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING
 
 from squid_i18n import Text
-from squid_ui.authoring.document import DocumentLike, as_document
+from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import (
     Article,
     Aside,
@@ -145,7 +145,7 @@ def context[R, C](
     if not key:
         message = "a contextual occurrence requires a nonempty key"
         raise ValueError(message)
-    document = as_document(initial)
+    document = Document.of(initial)
     if document.assets or document.key is not None:
         message = "context initial content cannot declare document assets or identity"
         raise ValueError(message)

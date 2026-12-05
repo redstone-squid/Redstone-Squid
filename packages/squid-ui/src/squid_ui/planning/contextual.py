@@ -6,7 +6,7 @@ from typing import Any
 
 from squid_ui import scene
 from squid_ui._contextual import evaluate_contextual
-from squid_ui.authoring.document import Document, DocumentLike, as_document
+from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import Contextual, Group, LayoutNode, PreparedSlot
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
 from squid_ui.boundary import Boundary
@@ -146,7 +146,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
         )
 
     def _output(self, block: Contextual[R, Any], value: DocumentLike[R, Any]) -> tuple[LayoutNode[R, Any], ...]:
-        document = as_document(value)
+        document = Document.of(value)
         if document.key is not None:
             message = f"context {block.key}: generated content cannot replace the document identity"
             raise LayoutError(message)

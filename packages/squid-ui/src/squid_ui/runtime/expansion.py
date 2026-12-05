@@ -22,10 +22,11 @@ from squid_reactivity.resources import (
 )
 from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
-from squid_ui.authoring.document import Asset, Document, DocumentLike
+from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import ComponentPlacement, Contextual, Group, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
 from squid_ui.boundary import Boundary
+from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.runtime.async_bindings import async_render_policy
@@ -43,17 +44,15 @@ from squid_ui.runtime.tree import (
 from squid_ui.target_types import RenderTarget
 
 
-def _items[RenderTargetT: RenderTarget, ContextT = object](
+def _document[RenderTargetT: RenderTarget, ContextT = object](
     rendered: DocumentLike[RenderTargetT, ContextT], path: str
-) -> tuple[tuple[LayoutNode[RenderTargetT, ContextT], ...], tuple[Asset, ...], str | None]:
-    """Normalize whatever `render()` returned into nodes, assets, and a document key."""
-    if isinstance(rendered, Document):
-        if rendered.key is not None and path != "$":
-            message = f"{path}: only the root component may return a keyed Document"
-            raise LayoutInvariantError(message)
-        return rendered.children, rendered.assets, rendered.key
-    nodes = tuple(rendered) if isinstance(rendered, Sequence) else (rendered,)
-    return nodes, (), None
+) -> Document[RenderTargetT, ContextT]:
+    """Normalize whatever `render()` returned, allowing a document key only at the root."""
+    document = Document.of(rendered)
+    if document.key is not None and path != "$":
+        message = f"{path}: only the root component may return a keyed Document"
+        raise LayoutInvariantError(message)
+    return document
 
 
 class _Caught(Exception):
@@ -241,7 +240,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         try:
             with read_only(), capture_reads() as observation, observe_async_bindings() as bindings:
                 value = component.render()
-                own_nodes, own_assets, own_key = _items(value, path)
+                own = _document(value, path)
         finally:
             _CURRENT_CONTEXT.reset(token)
         snapshot = _ComponentRender[RenderTargetT, ContextT](
@@ -249,16 +248,16 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             path == "$",
             dict(inherited_context),
             local_context,
-            own_nodes,
-            own_assets,
-            own_key,
+            own.children,
+            own.assets,
+            own.key,
             observation,
             observation.addresses(),
             unique_async_bindings(bindings),
         )
         self.observed_addresses.extend(snapshot.addresses)
         self.observed_bindings.extend(snapshot.async_bindings)
-        self.assets.extend(own_assets)
+        self.assets.extend(own.assets)
         render_cache[(component, path)] = snapshot
         # State can move again before delivery. Invalidate speculative placements too.
         if incremental.component_paths is not None:
@@ -366,9 +365,9 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             suspense._settle = partial(_settle_loads, suspense.child, dict(context))
             self.observed_bindings.append(suspense.loaded)
             self.observed_addresses.append(suspense.loaded.address)
-            fallback, fallback_assets, _ = _items(suspense.fallback, path)
-            self.assets.extend(fallback_assets)
-            return expand_nodes(fallback)
+            fallback = _document(suspense.fallback, path)
+            self.assets.extend(fallback.assets)
+            return expand_nodes(fallback.children)
 
         try:
             try:

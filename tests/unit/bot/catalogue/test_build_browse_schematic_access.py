@@ -155,7 +155,7 @@ async def test_schematic_actions_publish_their_results_inside_a_transaction(monk
         assert detail._schematic_result is not None
         assert detail._asset is not None
         assert detail._asset.name == "build-7.litematic"
-        assert detail._asset.source == sl.document.InlineAsset(b"schematic")
+        assert detail._asset.source == sl.assets.InlineAsset(b"schematic")
 
 
 async def test_a_failed_schematic_action_discards_its_results(monkeypatch: pytest.MonkeyPatch) -> None:

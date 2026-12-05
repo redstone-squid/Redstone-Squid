@@ -322,7 +322,7 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
     async def replacement(_event: ActionEvent) -> None:
         pass
 
-    asset = sl.document.Asset("report", "report.txt", "text/plain", sl.document.InlineAsset(b"report"))
+    asset = sl.assets.Asset("report", "report.txt", "text/plain", sl.assets.InlineAsset(b"report"))
     cache = PartitionHintCache()
     request = PlanRequest(target=MESSAGE)
     first = plan_request(

@@ -193,7 +193,7 @@ async def test_schematic_results_preview_images_and_download_schematics(
 ) -> None:
     component, _, _ = delivery
     monkeypatch.setattr(component._schematics, "available", False)
-    component._asset = sl.document.Asset("result", filename, media_type, sl.document.InlineAsset(b"result"))
+    component._asset = sl.assets.Asset("result", filename, media_type, sl.assets.InlineAsset(b"result"))
     client = Mock(spec=discord.Client)
     scope = sd.install(client).scope(object())
     try:

@@ -7,8 +7,8 @@ import pytest
 
 from squid_i18n import tr
 from squid_ui import Document, paragraph, scene, zoned_timestamp
-from squid_ui.authoring.document import Asset, InlineAsset
 from squid_ui.authoring.presentations import corresponds
+from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Localization, Markup
 from squid_ui.errors import LayoutInvariantError, UnsolvableLayoutError

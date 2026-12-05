@@ -8,7 +8,7 @@ from types import MappingProxyType
 from typing import override
 
 from squid_ui import scene
-from squid_ui.authoring.document import Document, DocumentLike, as_document
+from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import Group
 from squid_ui.content.assets import Asset
 from squid_ui.errors import LayoutError, LayoutInvariantError, LayoutSearchExhaustedError
@@ -128,7 +128,7 @@ def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, Prepa
 ) -> PlanResult[BodyT]:
     resolved = ResolvedComposition.for_options(request, options)
     if has_contextual(rendered):
-        source = as_document(rendered)
+        source = Document.of(rendered)
         resolver = ContextualResolution[RenderTargetT, BodyT](
             source, work_limit=resolved.work_limit, localization=request.localization
         )
@@ -189,7 +189,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
     context = _context(request, resolved, work)
     if options is not None:
         context = replace(context, page_overrides=options.pages)
-    document = as_document(rendered)
+    document = Document.of(rendered)
     context = replace(context, assets=document.assets)
     if not automatic and (document.assets or request.positions or request.nav is not None):
         violation = UnsupportedCapability(
@@ -449,7 +449,7 @@ class PreparedCompositionRequest[RenderTargetT, AdapterT, BodyT: scene.Body]:
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         options: CompositionOptions | None,
     ) -> PreparedCompositionRequest[RenderTargetT, AdapterT, BodyT]:
-        document = as_document(rendered)
+        document = Document.of(rendered)
         if options is None or options.automatic:
             prepared = prepare_composition(document, request)
             if prepared.limitation is not None:

@@ -356,11 +356,11 @@ class ErrorReportScreen(sd.Screen[int]):
 def report_attachment(report: ErrorReport) -> discord.File:
     """Bundle the traceback and the log tail, for reading outside Discord."""
     asset = report_asset(report)
-    assert isinstance(asset.source, sl.document.InlineAsset)
+    assert isinstance(asset.source, sl.assets.InlineAsset)
     return discord.File(io.BytesIO(asset.source.data), filename=asset.name)
 
 
-def report_asset(report: ErrorReport) -> sl.document.Asset:
+def report_asset(report: ErrorReport) -> sl.assets.Asset:
     """Describe the full report as a portable inline text asset."""
     lines = [
         f"reference: {report.reference}",
@@ -380,11 +380,11 @@ def report_asset(report: ErrorReport) -> sl.document.Asset:
         "log tail:",
         *report.log_tail,
     ]
-    return sl.document.Asset(
+    return sl.assets.Asset(
         key="full-report",
         name=f"error-{report.reference}.txt",
         media_type="text/plain",
-        source=sl.document.InlineAsset("\n".join(lines).encode()),
+        source=sl.assets.InlineAsset("\n".join(lines).encode()),
     )
 
 

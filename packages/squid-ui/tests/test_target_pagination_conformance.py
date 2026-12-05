@@ -214,7 +214,7 @@ def test_slack_list_continuations_do_not_insert_extra_separators() -> None:
 
 @pytest.mark.parametrize("target", TARGETS[:3], ids=lambda target: target.id)
 def test_repeated_media_deduplicates_its_attachment(target: Target[Any, Any, Any, Any]) -> None:
-    asset = sl.document.Asset("image", "image.png", "image/png", sl.document.InlineAsset(b"image"))
+    asset = sl.assets.Asset("image", "image.png", "image/png", sl.assets.InlineAsset(b"image"))
     node = sl.paginated(
         sl.semantic.Media((sl.semantic.MediaItem("one", asset), sl.semantic.MediaItem("two", asset)), key="gallery"),
         key="r",

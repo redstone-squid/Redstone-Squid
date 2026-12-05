@@ -201,7 +201,7 @@ class TestSceneDump:
 
         assert asset is not None
         assert asset.name.endswith(".json")
-        assert isinstance(asset.source, sl.document.InlineAsset)
+        assert isinstance(asset.source, sl.assets.InlineAsset)
         assert sl.scene.Codec.loads(asset.source.data.decode()) == subject.snapshot().scene
 
     def test_a_message_root_with_no_committed_render_has_no_scene(self) -> None:
@@ -290,7 +290,7 @@ class TestOperationalInspectorSections:
     def test_overview_snapshot_download_is_round_trippable_json(self) -> None:
         asset = operational_attachment(DevToolsRuntime().snapshot())
 
-        assert isinstance(asset.source, sl.document.InlineAsset)
+        assert isinstance(asset.source, sl.assets.InlineAsset)
         payload = json.loads(asset.source.data)
         assert payload["sessions"] == []
         assert payload["message_roots"] == []

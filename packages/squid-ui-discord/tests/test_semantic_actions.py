@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 
 from squid_ui import fallback, truncate
-from squid_ui.authoring.document import Asset, InlineAsset
 from squid_ui.authoring.presentations import corresponds
 from squid_ui.authoring.semantic import (
     Action,
@@ -22,6 +21,7 @@ from squid_ui.authoring.semantic import (
     Paragraph,
     Stack,
 )
+from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.primitives import Lines, Paginate, Panel, Sep, Text, Variant, Variants, alts

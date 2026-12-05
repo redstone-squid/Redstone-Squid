@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from enum import Enum, auto
 from typing import Any
 
-from squid_ui.authoring.document import Asset
+from squid_ui.content.assets import Asset
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.messages.candidates import (
     _ApplicationCandidate,

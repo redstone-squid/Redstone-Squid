@@ -7,7 +7,8 @@ import jsonschema
 import pytest
 
 from squid_ui import scene
-from squid_ui.authoring.document import Asset, Document, InlineAsset, as_document
+from squid_ui.authoring.document import Document
+from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.text import Markup
 from squid_ui.errors import LayoutInvariantError
@@ -51,8 +52,8 @@ def _scene() -> scene.Scene:
 
 def test_document_normalization_keeps_assets() -> None:
     document = Document((Text("hello"),), (Asset("report", "r.txt", "text/plain", InlineAsset(b"x")),))
-    assert as_document(document) is document
-    assert as_document(Text("hello")).children == (Text("hello"),)
+    assert Document.of(document) is document
+    assert Document.of(Text("hello")).children == (Text("hello"),)
 
 
 def test_scene_json_is_canonical_and_round_trips() -> None:

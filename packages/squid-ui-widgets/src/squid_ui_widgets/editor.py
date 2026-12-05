@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Generic, TypeVar, cast
 
-from squid_ui.authoring.document import DocumentLike, as_document
+from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import (
     Action,
     Choice,
@@ -446,7 +446,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 return stack(
                     heading(self.title),
                     heading(section.label, level=3),
-                    *as_document(nested).children,
+                    *Document.of(nested).children,
                     build_actions(
                         controls.action(controls.chrome.back, "back", key=f"{self.key}.back"),
                         key=f"{self.key}.workspace",

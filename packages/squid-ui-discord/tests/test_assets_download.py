@@ -24,8 +24,8 @@ from squid_ui.runtime.definition import Component
 from squid_ui.selectors import select as select_node
 
 
-def _inline() -> sl.document.Asset:
-    return sl.document.Asset("report", "report.txt", "text/plain", sl.document.InlineAsset(b"full report"))
+def _inline() -> sl.assets.Asset:
+    return sl.assets.Asset("report", "report.txt", "text/plain", sl.assets.InlineAsset(b"full report"))
 
 
 def test_download_factory_hoists_its_asset_and_preserves_file_metadata() -> None:
@@ -58,7 +58,7 @@ def test_equal_asset_keys_deduplicate_but_conflicting_assets_raise() -> None:
     result = sl.planning.plan(sl.Document((node,), (asset,)), target=DISCORD_V2_DPY27)
     assert result.scene.assets == (sl.scene.Asset(key="report", name="report.txt", media_type="text/plain"),)
 
-    conflicting = sl.document.Asset("report", "other.txt", "text/plain", sl.document.InlineAsset(b"other"))
+    conflicting = sl.assets.Asset("report", "other.txt", "text/plain", sl.assets.InlineAsset(b"other"))
     with pytest.raises(CompositionInfeasibleError):
         sl.planning.plan(sl.Document((node,), (conflicting,)), target=DISCORD_V2_DPY27)
 
@@ -83,8 +83,8 @@ def test_discord_renderer_draws_an_attachment_file_or_url_link() -> None:
     inline_view = V2Renderer().view(inline.scene, plan=inline)
     assert query(inline_view, "File").exists()
 
-    stored = sl.document.Asset(
-        "report", "report.txt", "text/plain", sl.document.StoredAsset("https://example.com/report.txt")
+    stored = sl.assets.Asset(
+        "report", "report.txt", "text/plain", sl.assets.StoredAsset("https://example.com/report.txt")
     )
     linked = sl.planning.plan(sl.download(stored, label="Report", key="report-download"), target=DISCORD_V2_DPY27)
     linked_view = V2Renderer().view(linked.scene, plan=linked)
@@ -93,7 +93,7 @@ def test_discord_renderer_draws_an_attachment_file_or_url_link() -> None:
 
 
 class _DownloadComponent(Component[ComponentsV2Target]):
-    def __init__(self, asset: sl.document.Asset) -> None:
+    def __init__(self, asset: sl.assets.Asset) -> None:
         self.asset = asset
 
     @override
@@ -120,8 +120,8 @@ async def test_message_root_attaches_inline_bytes_and_does_not_attach_url_assets
     assert files[0].filename == "report.txt"
     assert files[0].fp.read() == b"full report"
 
-    stored = sl.document.Asset(
-        "report", "report.txt", "text/plain", sl.document.StoredAsset("https://example.com/report.txt")
+    stored = sl.assets.Asset(
+        "report", "report.txt", "text/plain", sl.assets.StoredAsset("https://example.com/report.txt")
     )
     view, linked_files = await _send(MessageRoot(_DownloadComponent(stored), access=Everyone(), timeout=None))
     assert linked_files == []
@@ -129,7 +129,7 @@ async def test_message_root_attaches_inline_bytes_and_does_not_attach_url_assets
 
 
 async def test_message_root_keeps_raising_for_non_url_stored_references() -> None:
-    stored = sl.document.Asset("report", "report.txt", "text/plain", sl.document.StoredAsset("reports/current"))
+    stored = sl.assets.Asset("report", "report.txt", "text/plain", sl.assets.StoredAsset("reports/current"))
 
     with pytest.raises(TypeError, match="needs a host resolver"):
         await _send(MessageRoot(_DownloadComponent(stored), access=Everyone(), timeout=None))

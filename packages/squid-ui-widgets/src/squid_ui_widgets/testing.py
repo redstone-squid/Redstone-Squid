@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, cast, overload
 
 from squid_ui import testing as engine
-from squid_ui.authoring.document import DocumentLike, as_document
+from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import Action, AnyLayoutNode, LayoutNode, RoutedAction, RoutedChoices
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.planning import PlanResult, Target, plan
@@ -253,7 +253,7 @@ def routed[StateT, RenderTargetT: RenderTarget, ContextT = object](
         raise ValueError(message)
     # This helper inspects scenes; it never supplies the callbacks' application context.
     planned = None if target is None else plan(cast(DocumentLike[Any], result), target=target, chrome=chrome, nav=nav)
-    rendered = RoutedRender(as_document(result).children, tuple(recorder.routes), planned)
+    rendered = RoutedRender(Document.of(result).children, tuple(recorder.routes), planned)
     if planned is None:
         return rendered
     ids = set(rendered.route_ids())

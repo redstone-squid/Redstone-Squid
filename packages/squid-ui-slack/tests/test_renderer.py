@@ -76,11 +76,11 @@ def test_message_renderer_draws_sdk_blocks_and_client_kwargs() -> None:
 
 
 def test_message_renderer_resolves_stored_and_injected_asset_urls() -> None:
-    stored = sl.document.Asset(
+    stored = sl.assets.Asset(
         "report",
         "report.txt",
         "text/plain",
-        sl.document.StoredAsset("https://example.com/report.txt"),
+        sl.assets.StoredAsset("https://example.com/report.txt"),
     )
     result = sl.planning.plan(
         sl.download(stored, label="Report", key="report-download"),

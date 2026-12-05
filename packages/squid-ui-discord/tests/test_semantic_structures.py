@@ -372,7 +372,7 @@ def test_fields_step_down_their_own_ladders_and_never_lose_a_field() -> None:
 
 @pytest.mark.parametrize("media_type", ["image/png", "video/mp4"])
 def test_media_collects_assets_and_renders_attachment_previews(media_type: str) -> None:
-    asset = sl.document.Asset("preview", "preview.bin", media_type, sl.document.InlineAsset(b"preview"))
+    asset = sl.assets.Asset("preview", "preview.bin", media_type, sl.assets.InlineAsset(b"preview"))
     document = sl.stack(
         sl.media(sl.media_item(asset, description="Preview"), "https://example.invalid/image.png", key="media"),
         sl.download(asset, label="Save", key="save"),
@@ -400,7 +400,7 @@ def test_media_collects_assets_and_renders_attachment_previews(media_type: str) 
 
 
 def test_figure_collects_asset_for_classic_embed() -> None:
-    asset = sl.document.Asset("preview", "preview.png", "image/png", sl.document.InlineAsset(b"preview"))
+    asset = sl.assets.Asset("preview", "preview.png", "image/png", sl.assets.InlineAsset(b"preview"))
     result = plan(sl.figure(asset, caption="Preview"), target=DISCORD_V1_DPY27)
     assert len(result.scene.assets) == 1
     assert result.scene.body.embeds[0].image is not None

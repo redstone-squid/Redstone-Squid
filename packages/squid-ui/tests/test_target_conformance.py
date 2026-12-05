@@ -48,7 +48,7 @@ async def _submitted(_event: SubmitEvent) -> None:
     pass
 
 
-_ASSET = sl.document.Asset("report", "report.txt", "text/plain", sl.document.InlineAsset(b"report"))
+_ASSET = sl.assets.Asset("report", "report.txt", "text/plain", sl.assets.InlineAsset(b"report"))
 _FORM = FormSpec("Edit", (TextField("Name", "name"),))
 _INSTANT = datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
 

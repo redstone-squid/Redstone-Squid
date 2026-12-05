@@ -27,7 +27,7 @@ from itertools import pairwise, product
 from typing import Any
 
 from squid_ui import scene
-from squid_ui.authoring.document import Document, DocumentLike, as_document
+from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import ComponentPlacement, KeepWithNext, LayoutNode, List, Stack
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.planning.exact_plan_cache import ExactPlanCache
@@ -381,7 +381,7 @@ def plan_spread[RenderTargetT: RenderTarget, AdapterT, BodyT: scene.Body](
         raise ValueError(message)
     if max_messages == 1:
         return MessageSpread((plan_request(rendered, request, cache=cache, snapshot=snapshot),))
-    document = as_document(rendered)
+    document = Document.of(rendered)
     passes = (
         (request,) if request.strict or request.preserve_content else (replace(request, preserve_content=True), request)
     )

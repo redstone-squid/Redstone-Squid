@@ -343,7 +343,7 @@ def test_html_searches_authored_fallbacks_only_under_an_explicit_budget() -> Non
 
 
 def test_html_plans_assets_and_rebuilds_ephemeral_bindings_on_cache_hits() -> None:
-    asset = sl.document.Asset("report", "report.txt", "text/plain", sl.document.InlineAsset(b"report"))
+    asset = sl.assets.Asset("report", "report.txt", "text/plain", sl.assets.InlineAsset(b"report"))
     cache = PartitionHintCache()
     snapshot = ExactPlanCache()
     first = sl.planning.plan(
