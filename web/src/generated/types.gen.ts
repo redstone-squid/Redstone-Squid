@@ -70,6 +70,14 @@ export type AccountSubjectRequest = {
 };
 
 /**
+ * AddEntry
+ */
+export type AddEntry = {
+    target: CatalogueTarget | CreatorTarget;
+    note?: string | null;
+};
+
+/**
  * ApiCapabilities
  */
 export type ApiCapabilities = {
@@ -506,6 +514,14 @@ export type CatalogueStatsDetail = {
 };
 
 /**
+ * CatalogueTarget
+ */
+export type CatalogueTarget = {
+    kind: 'build' | 'record' | 'tag';
+    id: number;
+};
+
+/**
  * CategoryFormResponse
  */
 export type CategoryFormResponse = {
@@ -706,6 +722,60 @@ export type CliSessionExchangeRequest = {
 };
 
 /**
+ * CollectionDetail
+ */
+export type CollectionDetail = {
+    id: string;
+    title: string;
+    public: boolean;
+    revision: number;
+    entries: Array<CollectionItem>;
+};
+
+/**
+ * CollectionEntryNote
+ */
+export type CollectionEntryNote = {
+    note: string | null;
+};
+
+/**
+ * CollectionEntryPosition
+ */
+export type CollectionEntryPosition = {
+    before_entry_id: string | null;
+};
+
+/**
+ * CollectionItem
+ */
+export type CollectionItem = {
+    id: string;
+    note: string | null;
+    target: CatalogueTarget | CreatorTarget | null;
+    title: string | null;
+    holder_build_ids?: Array<number>;
+};
+
+/**
+ * CollectionSettings
+ */
+export type CollectionSettings = {
+    title: string;
+    public?: boolean;
+};
+
+/**
+ * CollectionSummary
+ */
+export type CollectionSummary = {
+    id: string;
+    title: string;
+    public: boolean;
+    revision: number;
+};
+
+/**
  * ComparisonOperator
  *
  * Allowlisted field comparison operators.
@@ -791,6 +861,14 @@ export type CreatorStats = {
     records_held: Array<CreatorRecord>;
     records_ever: number;
     collaborators: Array<CreatorCollaborator>;
+};
+
+/**
+ * CreatorTarget
+ */
+export type CreatorTarget = {
+    kind: 'creator';
+    id: string;
 };
 
 /**
@@ -8607,6 +8685,551 @@ export type CliSessionRevokeResponses = {
 };
 
 export type CliSessionRevokeResponse = CliSessionRevokeResponses[keyof CliSessionRevokeResponses];
+
+export type CollectionsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        offset?: number;
+        limit?: number;
+    };
+    url: '/v1/collections';
+};
+
+export type CollectionsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsListError = CollectionsListErrors[keyof CollectionsListErrors];
+
+export type CollectionsListResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<CollectionSummary>;
+};
+
+export type CollectionsListResponse = CollectionsListResponses[keyof CollectionsListResponses];
+
+export type CollectionsCreateData = {
+    body: CollectionSettings;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/collections';
+};
+
+export type CollectionsCreateErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsCreateError = CollectionsCreateErrors[keyof CollectionsCreateErrors];
+
+export type CollectionsCreateResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: CollectionSummary;
+};
+
+export type CollectionsCreateResponse = CollectionsCreateResponses[keyof CollectionsCreateResponses];
+
+export type CollectionsDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+        'If-Match'?: string | null;
+    };
+    path: {
+        collection_id: string;
+    };
+    query?: never;
+    url: '/v1/collections/{collection_id}';
+};
+
+export type CollectionsDeleteErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsDeleteError = CollectionsDeleteErrors[keyof CollectionsDeleteErrors];
+
+export type CollectionsDeleteResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CollectionsDeleteResponse = CollectionsDeleteResponses[keyof CollectionsDeleteResponses];
+
+export type CollectionsGetData = {
+    body?: never;
+    path: {
+        collection_id: string;
+    };
+    query?: never;
+    url: '/v1/collections/{collection_id}';
+};
+
+export type CollectionsGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsGetError = CollectionsGetErrors[keyof CollectionsGetErrors];
+
+export type CollectionsGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CollectionDetail;
+};
+
+export type CollectionsGetResponse = CollectionsGetResponses[keyof CollectionsGetResponses];
+
+export type CollectionsUpdateData = {
+    body: CollectionSettings;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+        'If-Match'?: string | null;
+    };
+    path: {
+        collection_id: string;
+    };
+    query?: never;
+    url: '/v1/collections/{collection_id}';
+};
+
+export type CollectionsUpdateErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsUpdateError = CollectionsUpdateErrors[keyof CollectionsUpdateErrors];
+
+export type CollectionsUpdateResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CollectionDetail;
+};
+
+export type CollectionsUpdateResponse = CollectionsUpdateResponses[keyof CollectionsUpdateResponses];
+
+export type CollectionsEntriesAddData = {
+    body: AddEntry;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+        'If-Match'?: string | null;
+    };
+    path: {
+        collection_id: string;
+    };
+    query?: never;
+    url: '/v1/collections/{collection_id}/entries';
+};
+
+export type CollectionsEntriesAddErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsEntriesAddError = CollectionsEntriesAddErrors[keyof CollectionsEntriesAddErrors];
+
+export type CollectionsEntriesAddResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CollectionDetail;
+};
+
+export type CollectionsEntriesAddResponse = CollectionsEntriesAddResponses[keyof CollectionsEntriesAddResponses];
+
+export type CollectionsEntriesNoteData = {
+    body: CollectionEntryNote;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+        'If-Match'?: string | null;
+    };
+    path: {
+        collection_id: string;
+        entry_id: string;
+    };
+    query?: never;
+    url: '/v1/collections/{collection_id}/entries/{entry_id}/note';
+};
+
+export type CollectionsEntriesNoteErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsEntriesNoteError = CollectionsEntriesNoteErrors[keyof CollectionsEntriesNoteErrors];
+
+export type CollectionsEntriesNoteResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CollectionDetail;
+};
+
+export type CollectionsEntriesNoteResponse = CollectionsEntriesNoteResponses[keyof CollectionsEntriesNoteResponses];
+
+export type CollectionsEntriesMoveData = {
+    body: CollectionEntryPosition;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+        'If-Match'?: string | null;
+    };
+    path: {
+        collection_id: string;
+        entry_id: string;
+    };
+    query?: never;
+    url: '/v1/collections/{collection_id}/entries/{entry_id}/position';
+};
+
+export type CollectionsEntriesMoveErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsEntriesMoveError = CollectionsEntriesMoveErrors[keyof CollectionsEntriesMoveErrors];
+
+export type CollectionsEntriesMoveResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CollectionDetail;
+};
+
+export type CollectionsEntriesMoveResponse = CollectionsEntriesMoveResponses[keyof CollectionsEntriesMoveResponses];
+
+export type CollectionsEntriesRemoveData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+        'If-Match'?: string | null;
+    };
+    path: {
+        collection_id: string;
+        entry_id: string;
+    };
+    query?: never;
+    url: '/v1/collections/{collection_id}/entries/{entry_id}';
+};
+
+export type CollectionsEntriesRemoveErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsEntriesRemoveError = CollectionsEntriesRemoveErrors[keyof CollectionsEntriesRemoveErrors];
+
+export type CollectionsEntriesRemoveResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CollectionDetail;
+};
+
+export type CollectionsEntriesRemoveResponse = CollectionsEntriesRemoveResponses[keyof CollectionsEntriesRemoveResponses];
 
 export type PrivacyPolicyGetData = {
     body?: never;
