@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from squid_ui.ext.discord.navigation_controls import SEEK_OPTION_LIMIT, _seek_pages
+from squid_ui.planning.pagination.navigation import SEEK_OPTION_LIMIT, seek_pages
 
 
 @pytest.mark.parametrize(
@@ -12,7 +12,7 @@ from squid_ui.ext.discord.navigation_controls import SEEK_OPTION_LIMIT, _seek_pa
     [(0, 2), (0, 25), (12, 26), (0, 200), (137, 200), (199, 200), (500, 5000)],
 )
 def test_a_jump_select_always_fits_and_always_offers_the_visible_page(page: int, extent: int) -> None:
-    pages = _seek_pages(page, extent)
+    pages = seek_pages(page, extent)
 
     assert len(pages) <= SEEK_OPTION_LIMIT
     assert pages == sorted(set(pages))
@@ -30,7 +30,7 @@ def test_the_same_four_properties_hold_for_any_page_of_any_extent(extent: int, o
     """
     page = offset % extent
 
-    pages = _seek_pages(page, extent)
+    pages = seek_pages(page, extent)
 
     assert len(pages) <= SEEK_OPTION_LIMIT
     assert pages == sorted(set(pages))

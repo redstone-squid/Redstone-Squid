@@ -15,10 +15,10 @@ import squid_ui.ext.discord as sd
 from squid.bot.help_cog import REGULATIONS_URL, SUBMISSION_FORM_URL, HelpCog, HelpScreen
 from squid_ui.ext.discord import SessionSpec
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness
 from squid_ui.planning.composition import CertificateScope
+from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.testing import labels, texts, walk
 
 

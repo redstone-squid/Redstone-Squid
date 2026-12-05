@@ -602,6 +602,11 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """Admission for the press that opens the form; the submission is not re-admitted."""
     record: History | None = None
     """History the successful submission enters under this trigger's label."""
+    unavailable: TextLike | None = None
+    """Reject a submission with this notice once a newer render has dropped the trigger.
+
+    None keeps the opened form submittable after its trigger disappears.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -725,6 +730,8 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     maximum: int = 1
     flexibility: Flexibility = Flexibility.NORMAL
     rows: tuple[ChoiceRow, ...] = field(default=(), kw_only=True)
+    placeholder: TextLike | None = field(default=None, kw_only=True)
+    """Shown in a menu while nothing is selected."""
 
     def __post_init__(self) -> None:
         if self.rows and tuple(choice for row in self.rows for choice in row.choices) != self.choices:

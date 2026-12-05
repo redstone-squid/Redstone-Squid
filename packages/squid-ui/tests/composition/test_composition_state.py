@@ -11,7 +11,6 @@ from squid_ui import scene
 from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.navigation_controls import default_nav, page_select_nav
 from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter
@@ -19,7 +18,7 @@ from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.pages import PagePosition
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.pagination.navigation import TurnPage
+from squid_ui.planning.pagination.navigation import TurnPage, default_nav, page_select_nav
 from squid_ui.planning.resources import TargetLimits
 from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState

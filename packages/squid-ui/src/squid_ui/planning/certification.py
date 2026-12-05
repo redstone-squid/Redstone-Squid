@@ -19,6 +19,7 @@ from squid_ui.planning.composition import (
     CertificateScope,
     ConstraintViolation,
     Evaluation,
+    IndependentPageRules,
     OccurrenceId,
     Placement,
     PlanningContext,
@@ -31,6 +32,7 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.fragments import FragmentTree
 from squid_ui.planning.layout_snapshot import FamilyLayout
+from squid_ui.planning.realizations import ActionsRealization, ControlRealization, SelectRealization, TextRealization
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.reveals import RevealResolver
 from squid_ui.planning.semantic_correspondence import budget_floor
@@ -173,6 +175,25 @@ def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, Preparation
     return tuple(violations), costs, break_shortfalls
 
 
+def _portable_navigation[R, C, P](page: CandidateComposition[R, C, P]) -> bool:
+    """Whether every navigation offer on ``page`` is a portable paragraph, button group, or select.
+
+    Those realize to independent top-level components, so certifying them with one part
+    keeps holding once the parts are joined. Target-native navigation may not.
+    """
+    pending = [page]
+    while pending:
+        candidate = pending.pop()
+        offer = candidate.offer
+        if offer.occurrence.placement is Placement.NAVIGATION and type(offer.payload) not in _PORTABLE_NAVIGATION:
+            return False
+        pending.extend(candidate.children)
+    return True
+
+
+_PORTABLE_NAVIGATION = (TextRealization, ActionsRealization, ControlRealization, SelectRealization)
+
+
 class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
     """Certify families within one search, retaining progress if its allowance expires."""
 
@@ -201,13 +222,14 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
             and sum(len(region.pages) > 1 for region in family.regions.values()) >= 2
             and not any(policy.goals for policy in self.policies.values())
         ):
-            # Opt-in targets guarantee each returned part has root placement
-            # and that concatenating their outputs introduces no new local checks.
-            independent_parts = getattr(self.rules, "independent_page_parts", None)
-            if independent_parts is not None and (parts := independent_parts(family.root, self.context)) is not None:
-                certificate = self._certify_independent(family, regions, *parts)
-                if certificate is not None:
-                    return certificate
+            rules = self.rules
+            if (
+                isinstance(rules, IndependentPageRules)
+                and (parts := rules.independent_page_parts(family.root, self.context)) is not None
+                and (certificate := self._certify_independent(family, regions, parts, rules.join_independent_pages))
+                is not None
+            ):
+                return certificate
         peaks: dict[OccurrenceId, ResourceCost] = {}
         page_violations: dict[tuple[OccurrenceId, int], int] = {}
         pages: list[CertifiedPage[OutputT]] = []
@@ -342,6 +364,8 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
                         page = family.contextualize(page, layout.for_view({identity: index}), self.context)
                     except FactUnavailableError:
                         return None
+                if not _portable_navigation(page):
+                    return None
                 measured = self._measure_page(page, family, regions)
                 if isinstance(measured, FamilyRejection):
                     return measured

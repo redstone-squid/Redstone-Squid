@@ -18,7 +18,6 @@ from squid_ui.ext.discord import (
     V2_LIMITS as LIMITS,
 )
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.primitives import (
     ControlGroup,
     Fidelity,
@@ -37,6 +36,7 @@ from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.composition import LocalCapacityExceeded
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionSearchExhaustedError
+from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.planning.result import PlanResult
 from squid_ui.selectors import query, select
 from tests.support.planning import retained_allocation

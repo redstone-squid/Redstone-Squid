@@ -550,12 +550,12 @@ def _choices_offers[RenderTargetT, ContextT](
         if choice.available
     )
     key = control_key(occurrence, consume=context.work.consume)
+    placeholder = (
+        "".join(tree.plain(node) for node in resolve_text(value.placeholder, context.localization).nodes)
+        if value.placeholder is not None
+        else None
+    )
     if isinstance(value, sem.RoutedChoices):
-        placeholder = (
-            "".join(tree.plain(node) for node in resolve_text(value.placeholder, context.localization).nodes)
-            if value.placeholder is not None
-            else None
-        )
         payload = SelectRealization(
             controls.RoutedSelect(
                 options, value.route_id, placeholder, value.minimum, value.maximum, not value.available
@@ -563,7 +563,9 @@ def _choices_offers[RenderTargetT, ContextT](
         )
         binding = None
     else:
-        payload = SelectRealization(controls.Select(options, key, min_values=value.minimum, max_values=value.maximum))
+        payload = SelectRealization(
+            controls.Select(options, key, placeholder, min_values=value.minimum, max_values=value.maximum)
+        )
         binding = ActionBinding(
             key,
             SelectChoices(ChoiceCommit(value.selection, previous)),
@@ -638,7 +640,9 @@ def _action_control_offers[RenderTargetT, ContextT](
             if not {Capability.FORMS_MODAL, Capability.FORMS_INLINE}.intersection(context.capabilities):
                 return ()
             spec = value.spec.adapt(context.capabilities)
-            form = FormBinding(key, spec, value.on_submit, value.mode, value.label, value.record)
+            form = FormBinding(
+                key, spec, value.on_submit, value.mode, value.label, value.record, unavailable=value.unavailable
+            )
             binding = ActionBinding(
                 key,
                 PresentForm(spec, key, value.on_submit, value.mode, value.label, value.record),

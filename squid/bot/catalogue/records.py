@@ -114,7 +114,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     """
 
     policy = sd.ResponseSpec(
-        nav=sd.navigation_controls.page_jump_nav,
+        nav=sl.page_jump_nav,
         timeout=300,
         session=sd.SessionSpec("records", scope=sd.ScopeKind.USER_GUILD),
     )

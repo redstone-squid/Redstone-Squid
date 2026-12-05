@@ -102,7 +102,6 @@ from squid_ui.ext.discord.messages.wiring import (
     _WiredButton,
     _WiredSelect,
 )
-from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.planning.discord import CLASSIC_TARGET_ID, V2_TARGET_ID
 from squid_ui.ext.discord.primitives.nodes import Button, Row
 from squid_ui.ext.discord.rendering.api import render_message
@@ -131,7 +130,7 @@ from squid_ui.interactions import (
 from squid_ui.interactions.forms import FormSpec, FormValidationMode, SubmitHandler
 from squid_ui.interactions.guards import Challenge, GuardLedger, approvals
 from squid_ui.palette import Palette
-from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT
+from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT, default_nav
 from squid_ui.planning.planner import plan as plan_document
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult, PlanSeverity

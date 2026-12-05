@@ -14,13 +14,13 @@ from squid_ui.authoring.semantic import Document
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import ClassicLimits, DiscordAxis, EmbedLimits
-from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.target_types import Axis, Renderable

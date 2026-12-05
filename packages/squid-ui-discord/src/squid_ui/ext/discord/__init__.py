@@ -12,8 +12,7 @@ reply and acknowledgement context for a particular command or interaction.
 
 # Deeper-tier namespaces: no names of their own promoted to squid_ui.ext.discord's root, reachable
 # as squid_ui.ext.discord.<name>.X. One namespace per physical module (modal.py -> modals, to avoid
-# reading like sl.forms; navigation_controls named apart from discord.navigation because
-# they are two distinct source modules that would otherwise collide on one attribute).
+# reading like sl.forms).
 from importlib import import_module
 
 # `target.v2()` and `target.classic()` are deliberately not promoted here: `classic` at this
@@ -60,7 +59,6 @@ from squid_ui.ext.discord import limits as limits
 from squid_ui.ext.discord import (
     modal as modals,
 )
-from squid_ui.ext.discord import navigation_controls as navigation_controls
 from squid_ui.ext.discord.access import (
     AccessPolicy,
     Everyone,
@@ -396,7 +394,6 @@ __all__ = [
     "messages",
     "modals",
     "navigation",
-    "navigation_controls",
     "on_choice",
     "on_entity",
     "on_entity_selection",

@@ -21,8 +21,8 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.context_keys import ContextKey
-from squid_ui.interactions import ActionEvent, ActionMode, ChoiceEvent, PressEvent, SelectionEvent, SubmitEvent
-from squid_ui.interactions.forms import FormBinding, FormSpec, IntField
+from squid_ui.interactions import ActionEvent, ActionMode, ChoiceEvent, PressEvent, SubmitEvent
+from squid_ui.interactions.forms import FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled, bind_ownership
 from squid_ui.layout import Fact, Known, PageCoordinate
@@ -89,20 +89,22 @@ class TurnPage(_HandlerComposition):
 
 @dataclass(frozen=True, slots=True)
 class SeekPageSelection(_HandlerComposition):
+    """Seek to the page a jump menu's chosen key names."""
+
     seek: Callable[[ActionEvent, int], Awaitable[None]]
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
         # A component's own seek method needs no binding; a pager's commit may hold a
         # frontend-specific on_change.
-        if isinstance(self.seek, PageCommit):
+        if isinstance(self.seek, _HandlerComposition):
             seek = binder.composition(self.seek)
             return replace(self, seek=seek) if seek is not self.seek else self
         return self
 
-    async def __call__(self, event: SelectionEvent) -> None:
-        if event.values:
-            await self.seek(event, int(event.values[0]))
+    async def __call__(self, event: ChoiceEvent) -> None:
+        if event.selected:
+            await self.seek(event, int(event.selected[0]))
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,25 +120,6 @@ class SubmitPageJump(_HandlerComposition):
 
     async def __call__(self, event: SubmitEvent) -> None:
         await self.seek(event, cast(int, event.values["page"]) - 1)
-
-
-@dataclass(frozen=True, slots=True)
-class PresentPageForm(_HandlerComposition):
-    form: FormBinding
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        form = binder.form(self.form)
-        return replace(self, form=form) if form is not self.form else self
-
-    async def __call__(self, event: PressEvent) -> None:
-        await event.present_form(
-            self.form.spec,
-            key=self.form.key,
-            on_submit=self.form.on_submit,
-            mode=self.form.mode,
-            label=self.form.label,
-        )
 
 
 class NavigationUnit(StrEnum):
@@ -345,6 +328,7 @@ __all__ = [
     "MATERIALIZED_PREVIOUS_KEY",
     "MATERIALIZED_SEEK_KEY",
     "NAV_FACTORY_CONTEXT",
+    "SEEK_OPTION_LIMIT",
     "NavFactory",
     "NavNode",
     "NavigationContext",
@@ -352,18 +336,22 @@ __all__ = [
     "NavigationUnit",
     "PageCommit",
     "PlannedNav",
+    "SeekPageSelection",
+    "SubmitPageJump",
     "TurnPage",
     "default_nav",
     "fetch_size_button",
     "fetch_size_form",
     "materialized_navigation",
     "page_jump_form",
+    "page_jump_nav",
     "page_select_nav",
+    "seek_pages",
 ]
 
 
-def default_nav(context: NavigationContext) -> Sequence[NavNode]:
-    """Build a portable group of navigation buttons."""
+def _controls(context: NavigationContext, *extra: sem.RoutedAction | sem.FormTrigger[Any]) -> sem.Actions[Any]:
+    """Previous/Next buttons, then ``extra`` and the optional batch-size form."""
     state = context.state
 
     def control(
@@ -381,12 +369,15 @@ def default_nav(context: NavigationContext) -> Sequence[NavNode]:
         else ()
     )
     size = (context.fetch_size,) if context.fetch_size is not None else ()
-    return (
-        sem.Actions(
-            (*previous, control(state.next_label, context.on_next, state.next_key, state.has_next), *size),
-            key=f"{state.next_key}.navigation",
-        ),
+    return sem.Actions(
+        (*previous, control(state.next_label, context.on_next, state.next_key, state.has_next), *extra, *size),
+        key=f"{state.next_key}.navigation",
     )
+
+
+def default_nav(context: NavigationContext) -> Sequence[NavNode]:
+    """Previous/Next buttons: the stock factory for every pager."""
+    return (_controls(context),)
 
 
 def fetch_size_button(
@@ -407,33 +398,71 @@ def fetch_size_button(
     )
 
 
-@dataclass(frozen=True, slots=True)
-class _SeekChoice(_HandlerComposition):
-    seek: Callable[[ActionEvent, int], Awaitable[None]]
+SEEK_OPTION_LIMIT = 25
+"""Most pages a jump menu offers: Discord's select limit, and still a readable menu elsewhere."""
 
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        if isinstance(self.seek, _HandlerComposition):
-            seek = binder.composition(self.seek)
-            return replace(self, seek=seek) if seek is not self.seek else self
-        return self
 
-    async def __call__(self, event: ChoiceEvent) -> None:
-        if event.selected:
-            await self.seek(event, int(event.selected[0]))
+def seek_pages(page: int, extent: int) -> list[int]:
+    """Which zero-based pages a jump menu should offer, always including ``page``."""
+    if extent <= SEEK_OPTION_LIMIT:
+        return list(range(extent))
+    # Spread jump choices across the whole range so distant pages remain accessible.
+    step = (extent - 1) / (SEEK_OPTION_LIMIT - 1)
+    ladder = {round(index * step) for index in range(SEEK_OPTION_LIMIT)}
+    if page not in ladder:
+        # Trade the nearest rung for the visible page, so the menu can show it as selected
+        # without growing past the option limit. The ends stay: they are the whole range.
+        ladder.discard(min(ladder - {0, extent - 1}, key=lambda rung: abs(rung - page)))
+        ladder.add(page)
+    return sorted(ladder)
 
 
 def page_select_nav(context: NavigationContext) -> Sequence[NavNode]:
-    """Previous/Next plus portable page choices when random access is available."""
+    """`default_nav` plus a jump menu wherever the cursor can address a page.
+
+    Opt in per mount (``nav=page_select_nav``): on Discord a menu costs a whole
+    component row, so spending one on every pager is the host's call. Long ranges
+    offer `seek_pages`: an evenly spaced ladder that keeps both ends and the visible page.
+    """
     state, seek = context.state, context.on_seek
     if seek is None or state.index is None or state.extent is None or state.extent < 2 or state.page_option is None:
         return default_nav(context)
-    choices = tuple(sem.Choice(str(page), state.page_option(page + 1)) for page in range(state.extent))
+    label = state.page_option
+    choices = tuple(sem.Choice(str(page), label(page + 1)) for page in seek_pages(state.index, state.extent))
+    placeholder = state.seek_label or None
     picker = (
-        sem.RoutedChoices(
-            state.seek_key, choices, seek, placeholder=state.seek_label or None, selected=(str(state.index),)
-        )
+        sem.RoutedChoices(state.seek_key, choices, seek, placeholder=placeholder, selected=(str(state.index),))
         if isinstance(seek, str)
-        else sem.Choices(state.seek_key, choices, selection=Controlled((str(state.index),), _SeekChoice(seek)))
+        else sem.Choices(
+            state.seek_key,
+            choices,
+            selection=Controlled((str(state.index),), SeekPageSelection(seek)),
+            placeholder=placeholder,
+        )
     )
-    return (*default_nav(context), picker)
+    return (_controls(context), picker)
+
+
+def page_jump_nav(context: NavigationContext) -> Sequence[NavNode]:
+    """`default_nav` plus a button that opens a page-number form for an addressable pager.
+
+    Opt in per mount (``nav=page_jump_nav``). Unlike a jump menu, the form accepts
+    every page. A routed pager shows its host's `jump_route` button instead.
+    """
+    state, seek = context.state, context.on_seek
+    if state.index is None or state.extent is None or state.extent < 2:
+        return default_nav(context)
+    label = state.seek_label or context.chrome.jump_to_page
+    if context.jump_route is not None:
+        return (_controls(context, sem.RoutedAction(f"{state.seek_key}.jump", label, context.jump_route)),)
+    if not callable(seek):
+        return default_nav(context)
+    trigger = sem.FormTrigger(
+        f"{state.seek_key}.jump",
+        label,
+        page_jump_form(state.index, state.extent, title=label, chrome=context.chrome),
+        SubmitPageJump(seek),
+        mode=ActionMode.REBASE,
+        unavailable=context.chrome.page_jump_unavailable,
+    )
+    return (_controls(context, trigger),)

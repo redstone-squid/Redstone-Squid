@@ -107,9 +107,9 @@ def test_response_policy_overlays_in_documented_order() -> None:
 @pytest.mark.parametrize(
     "screen_nav,call_nav,expected",
     [
-        (UNSET, UNSET, sd.navigation_controls.page_select_nav),
-        (sd.navigation_controls.page_jump_nav, UNSET, sd.navigation_controls.page_jump_nav),
-        (sd.navigation_controls.page_jump_nav, sd.navigation_controls.default_nav, sd.navigation_controls.default_nav),
+        (UNSET, UNSET, sl.page_select_nav),
+        (sl.page_jump_nav, UNSET, sl.page_jump_nav),
+        (sl.page_jump_nav, sl.default_nav, sl.default_nav),
     ],
 )
 async def test_navigation_policy_reaches_the_presented_pager(screen_nav, call_nav, expected) -> None:
@@ -120,14 +120,12 @@ async def test_navigation_policy_reaches_the_presented_pager(screen_nav, call_na
         def render(self):
             return primitives.Lines(tuple(str(index) for index in range(40))).paged(key="rows", page_size=1)
 
-    config = sd.Config(responses=sd.ResponseSpec(nav=sd.navigation_controls.page_select_nav))
+    config = sd.Config(responses=sd.ResponseSpec(nav=sl.page_select_nav))
     overrides = {} if call_nav is UNSET else {"nav": call_nav}
     async with stage(Pages(), owner=object(), config=config, **overrides) as ui:
         assert ui.root.nav is expected
         assert ui.root.plan is not None
-        assert ("__cursor_seek.rows.jump" in ui.root.plan.form_bindings) == (
-            expected is sd.navigation_controls.page_jump_nav
-        )
+        assert ("__cursor_seek.rows.jump" in ui.root.plan.form_bindings) == (expected is sl.page_jump_nav)
 
 
 async def test_private_interaction_is_ephemeral() -> None:

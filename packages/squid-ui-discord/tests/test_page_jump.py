@@ -10,14 +10,13 @@ import squid_ui as sl
 from squid_ui import testing as engine
 from squid_ui.chrome import DEFAULT_CHROME
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, Everyone, MessageRoot, Owner
-from squid_ui.ext.discord.navigation_controls import page_jump_nav
-from squid_ui.ext.discord.primitives import Lines, Row, Text
+from squid_ui.ext.discord.primitives import Lines, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordTarget
 from squid_ui.ext.discord.testing import commit_classic_render, commit_render, interaction_harness, query
 from squid_ui.interactions.forms import IntField
 from squid_ui.planning import PartitionHintCache, plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.pagination.navigation import NavigationContext, NavigationState
+from squid_ui.planning.pagination.navigation import NavigationContext, NavigationState, page_jump_nav
 from squid_ui.selectors import select as select_node
 
 
@@ -213,7 +212,7 @@ def test_jump_is_omitted_without_an_addressable_range(page, pages, seekable: boo
 
     rows = page_jump_nav(NavigationContext(state, turn, turn, seek if seekable else None))
     assert len(rows) == 1
-    assert isinstance(rows[0], Row)
+    assert isinstance(rows[0], sl.semantic.Actions)
     assert len(rows[0].items) == 2
 
 

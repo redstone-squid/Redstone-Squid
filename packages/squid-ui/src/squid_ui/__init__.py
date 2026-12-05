@@ -165,6 +165,7 @@ from squid_ui.layout import (
 )
 from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
+from squid_ui.planning.pagination.navigation import default_nav, page_jump_nav, page_select_nav
 from squid_ui.presentation_state import Focusable
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.error_boundary import ErrorBoundary
@@ -252,6 +253,7 @@ __all__ = [
     "columns",
     "computed",
     "context",
+    "default_nav",
     "details",
     "download",
     "element_ref",
@@ -288,6 +290,8 @@ __all__ = [
     "note",
     "operation",
     "operations",
+    "page_jump_nav",
+    "page_select_nav",
     "pages",
     "paginated",
     "palette",

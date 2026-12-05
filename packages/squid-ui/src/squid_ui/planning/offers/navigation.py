@@ -17,6 +17,7 @@ from squid_ui.authoring.semantic import Document, DocumentLike
 from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.factories.containers import context as contextual
 from squid_ui.interactions import ActionBinding, ActionMode
+from squid_ui.interactions.forms import FormBinding
 from squid_ui.layout import Known, LayoutContext
 from squid_ui.native import NativeValue
 from squid_ui.planning import controls
@@ -31,7 +32,7 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
 )
 from squid_ui.planning.composition_input import RootRegion
-from squid_ui.planning.interaction_handlers import ChoiceCommit, SelectChoices
+from squid_ui.planning.interaction_handlers import ChoiceCommit, PresentForm, SelectChoices
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, NavigationChoice
 from squid_ui.planning.pagination.navigation import PlannedNav, default_nav
 from squid_ui.planning.realizations import (
@@ -42,6 +43,9 @@ from squid_ui.planning.realizations import (
     TextRealization,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
+from squid_ui.target_types import Capability
+
+_FORM_CAPABILITIES = frozenset({Capability.FORMS_MODAL, Capability.FORMS_INLINE})
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +128,7 @@ def navigation_candidate[R, C](
     context.work.consume()
     children = ()
     binding = None
+    form = None
     if isinstance(node, sem.Paragraph):
         payload = TextRealization(resolve_text(node.content, context.localization).nodes)
     elif isinstance(node, sem.Actions):
@@ -133,7 +138,8 @@ def navigation_candidate[R, C](
                 child, replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, str(index)))), context
             )
             for index, child in enumerate(node.items)
-            if disabled_controls or not isinstance(child, sem.Action | sem.RoutedAction) or child.available
+            if (disabled_controls or not isinstance(child, sem.Action | sem.RoutedAction) or child.available)
+            and (not isinstance(child, sem.FormTrigger) or _FORM_CAPABILITIES.intersection(context.capabilities))
         )
     elif isinstance(node, sem.Action | sem.RoutedAction):
         label = "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes)
@@ -155,6 +161,24 @@ def navigation_candidate[R, C](
                 label=node.label,
                 record=node.record,
             )
+    elif isinstance(node, sem.FormTrigger):
+        spec = node.spec.adapt(context.capabilities)
+        form = FormBinding(
+            node.key, spec, node.on_submit, node.mode, node.label, node.record, unavailable=node.unavailable
+        )
+        payload = ControlRealization(
+            "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes),
+            action=node.key,
+            style=controls.button_style(node.tone, node.emphasis),
+            mode=node.mode,
+        )
+        binding = ActionBinding(
+            node.key,
+            PresentForm(spec, node.key, node.on_submit, node.mode, node.label, node.record),
+            node.mode,
+            guard=node.guard,
+            label=node.label,
+        )
     elif isinstance(node, sem.Choices | sem.RoutedChoices):
         selected = node.selected if isinstance(node, sem.RoutedChoices) else node.selection.value
         options = tuple(
@@ -165,19 +189,15 @@ def navigation_candidate[R, C](
             )
             for item in node.choices
         )
+        placeholder = (
+            "".join(tree.plain(part) for part in resolve_text(node.placeholder, context.localization).nodes)
+            if node.placeholder is not None
+            else None
+        )
         payload = SelectRealization(
-            controls.RoutedSelect(
-                options,
-                node.route_id,
-                "".join(tree.plain(part) for part in resolve_text(node.placeholder, context.localization).nodes)
-                if node.placeholder is not None
-                else None,
-                node.minimum,
-                node.maximum,
-                not node.available,
-            )
+            controls.RoutedSelect(options, node.route_id, placeholder, node.minimum, node.maximum, not node.available)
             if isinstance(node, sem.RoutedChoices)
-            else controls.Select(options, node.key, min_values=node.minimum, max_values=node.maximum),
+            else controls.Select(options, node.key, placeholder, min_values=node.minimum, max_values=node.maximum),
             navigation=True,
         )
         if isinstance(node, sem.Choices):
@@ -187,7 +207,12 @@ def navigation_candidate[R, C](
         raise UnsupportedSemanticError(message)
     return CandidateComposition(
         RealizationOffer[R, C, Realization](
-            occurrence, "navigation", payload, tuple(child.offer.occurrence for child in children), binding=binding
+            occurrence,
+            "navigation",
+            payload,
+            tuple(child.offer.occurrence for child in children),
+            binding=binding,
+            form=form,
         ),
         children,
     )

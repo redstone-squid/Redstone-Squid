@@ -11,13 +11,12 @@ from squid_ui import scene, testing
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_message
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.modal import build_form_modal
-from squid_ui.ext.discord.navigation_controls import default_nav, page_jump_nav, page_select_nav
 from squid_ui.ext.discord.primitives import Lines
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.testing import interaction_harness, query
 from squid_ui.pages import PagePosition, RoutedPage
 from squid_ui.planning import ExactPlanCache, PartitionHintCache, Target, plan
-from squid_ui.planning.pagination.navigation import page_jump_form
+from squid_ui.planning.pagination.navigation import default_nav, page_jump_form, page_jump_nav, page_select_nav
 from squid_ui.presentation_state import CursorUpdate, PresentationState
 from squid_ui.selectors import select as select_node
 from squid_ui_widgets import testing as wt

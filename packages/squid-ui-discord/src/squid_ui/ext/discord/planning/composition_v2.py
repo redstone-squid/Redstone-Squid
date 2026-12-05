@@ -1,6 +1,5 @@
 """Direct Components V2 rules for the shared composition boundary."""
 
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -14,7 +13,6 @@ from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.navigation_controls import default_nav, page_select_nav
 from squid_ui.ext.discord.planning.composition_discord import (
     button_violations,
     constrain_offers,
@@ -56,7 +54,6 @@ from squid_ui.planning.composition import (
     UnsupportedCapability,
 )
 from squid_ui.planning.offers import semantic_offers
-from squid_ui.planning.pagination.navigation import default_nav as portable_nav
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
@@ -90,19 +87,15 @@ class V2CompositionRules[RenderTargetT, ContextT]:
 
     def independent_page_parts(
         self, root: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext
-    ) -> (
-        tuple[
-            tuple[CandidateComposition[RenderTargetT, ContextT, Realization], ...],
-            Callable[[tuple[scene.ComponentsV2, ...]], scene.ComponentsV2],
-        ]
-        | None
-    ):
-        """Flatten transparent groups around flow and text with additive V2 costs."""
+    ) -> tuple[CandidateComposition[RenderTargetT, ContextT, Realization], ...] | None:
+        """Split a flow root into top-level text and uncontrolled pagers.
+
+        Transparent groups around them flatten away. Each part's V2 components and
+        characters then add up, so the joined message needs no further checks.
+        """
         if (
-            type(self) is not V2CompositionRules
-            or context.assets
+            context.assets
             or context.capacities != self.limits.capacities
-            or not any(context.navigation is nav for nav in (None, default_nav, page_select_nav, portable_nav))
             or type(root.offer.payload) is not FlowRealization
         ):
             return None
@@ -134,10 +127,9 @@ class V2CompositionRules[RenderTargetT, ContextT]:
                 parts.append(part)
             pending.extend((child, top_level and not standalone) for child in reversed(part.children))
 
-        return tuple(parts), self._join_independent_pages
+        return tuple(parts)
 
-    @staticmethod
-    def _join_independent_pages(parts: tuple[scene.ComponentsV2, ...]) -> scene.ComponentsV2:
+    def join_independent_pages(self, parts: tuple[scene.ComponentsV2, ...]) -> scene.ComponentsV2:
         return scene.ComponentsV2(tuple(node for part in parts for node in part.children))
 
     def offers(

@@ -114,7 +114,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
     )
     _pending_action: tuple[TagDefinition, str] | None = sl.state(default=None)
 
-    policy = sd.ResponseSpec(nav=sd.navigation_controls.page_jump_nav, timeout=300, session=sd.SessionSpec("tags"))
+    policy = sd.ResponseSpec(nav=sl.page_jump_nav, timeout=300, session=sd.SessionSpec("tags"))
 
     def __init__(
         self,

@@ -14,11 +14,11 @@ from squid_ui import scene
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import DISCORD_V2_DPY27, primitives
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, http_error, interaction_harness
 from squid_ui.pages import PageEvent, PagePosition, RoutedPage
 from squid_ui.planning import plan
+from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState

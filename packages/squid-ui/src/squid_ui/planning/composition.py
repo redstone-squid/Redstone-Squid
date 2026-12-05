@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import pairwise
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.authoring.presentations import AtomicNode, FidelityEffect, Omission, SemanticRef, Shortening
@@ -551,6 +551,30 @@ class TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Preparati
     def validate(
         self, body: BodyT, expected: Evaluation[ResourceT, PreparationT], context: PlanningContext
     ) -> None: ...
+
+
+@runtime_checkable
+class IndependentPageRules[RenderTargetT, ContextT, PayloadT, BodyT](Protocol):
+    """Optional target rules for messages that are a sequence of independent parts.
+
+    With several pagers on one message, certifying every combination of their pages
+    is a product. Rules implementing this let certification check each top-level
+    part's pages once and bound every combination by summing per-part peaks. The
+    target promises that joining built parts adds no checks beyond additive costs.
+    Certification still falls back when a part's navigation is not portable text,
+    actions, and selects, or when parts declare forms, shared resources, or the
+    same binding.
+    """
+
+    def independent_page_parts(
+        self, root: CandidateComposition[RenderTargetT, ContextT, PayloadT], context: PlanningContext
+    ) -> tuple[CandidateComposition[RenderTargetT, ContextT, PayloadT], ...] | None:
+        """Split ``root`` into top-level parts, or return None when it cannot be split."""
+        ...
+
+    def join_independent_pages(self, parts: tuple[BodyT, ...]) -> BodyT:
+        """Concatenate built parts into one message body."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)

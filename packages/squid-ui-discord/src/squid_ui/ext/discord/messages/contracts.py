@@ -18,13 +18,13 @@ from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import NEUTRAL, Localization, TextLike
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.access import AccessPolicy
-from squid_ui.ext.discord.navigation_controls import NavFactory
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache, RenderProgramCacheSnapshot
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionMiddleware
 from squid_ui.interactions.guards import Challenge
 from squid_ui.palette import DEFAULT_PALETTE, Palette
+from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.result import PlanMetrics, PlanReport
 from squid_ui.planning.target import Target
 from squid_ui.profiling import Profiler

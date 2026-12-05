@@ -17,7 +17,6 @@ from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot, confor
 from squid_ui.ext.discord import V2_LIMITS as LIMITS
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.modal import LabelSpec, ModalSpec, TextInputSpec, build_modal
-from squid_ui.ext.discord.navigation_controls import default_nav, page_select_nav
 from squid_ui.ext.discord.planning import components_v2_target
 from squid_ui.ext.discord.primitives import Button, Code, Heading, Lines, Row
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
@@ -25,6 +24,7 @@ from squid_ui.ext.discord.testing import assert_within_limits, commit_render, in
 from squid_ui.pages import PagePosition, resolve_page_position
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
+from squid_ui.planning.pagination.navigation import default_nav, page_select_nav
 from squid_ui.planning.target import AdapterProfile
 from squid_ui.runtime import PresentationState
 from squid_ui.selectors import select as select_node
