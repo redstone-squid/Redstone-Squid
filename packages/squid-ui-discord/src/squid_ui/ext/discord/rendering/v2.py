@@ -38,8 +38,8 @@ from squid_ui.ext.discord.rendering.controls import (
 )
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
-from squid_ui.planning.adapter import AdapterProfileView
 from squid_ui.planning.result import PlanResult
+from squid_ui.planning.target import AdapterProfileView
 
 type Accessory = (
     scene.Thumbnail | scene.Link | scene.PremiumButton | scene.Button | scene.RoutedButton | scene.Extension

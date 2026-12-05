@@ -9,7 +9,7 @@ from packaging.version import InvalidVersion, Version
 
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack.target_types import SlackSdk343Adapter, SlackSdkAdapter
-from squid_ui.planning.adapter import AdapterProfile, AdapterProfileView
+from squid_ui.planning.target import AdapterProfile, AdapterProfileView
 
 
 class SlackAdapterCapability(StrEnum):

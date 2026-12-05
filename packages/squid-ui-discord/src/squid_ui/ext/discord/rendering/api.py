@@ -22,8 +22,7 @@ from squid_ui.ext.discord.rendering.v2 import V2Renderer, Wire
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter
 from squid_ui.palette import DEFAULT_PALETTE, Palette
-from squid_ui.planning.exact_plan_cache import ExactPlanCache
-from squid_ui.planning.partition_hints import PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOptions
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.target import Target

@@ -13,11 +13,10 @@ from squid_ui.ext.discord.planning.discord import classic_target, components_v2_
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.semantic_correspondence import check_alternative
-from squid_ui.planning.target import Target
+from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation

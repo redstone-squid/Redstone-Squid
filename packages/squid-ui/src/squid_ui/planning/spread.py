@@ -30,8 +30,7 @@ from squid_ui import scene
 from squid_ui.authoring.adaptations import KeepWithNext
 from squid_ui.authoring.semantic import ComponentPlacement, Document, DocumentLike, LayoutNode, List, Stack
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
-from squid_ui.planning.exact_plan_cache import ExactPlanCache
-from squid_ui.planning.partition_hints import PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult

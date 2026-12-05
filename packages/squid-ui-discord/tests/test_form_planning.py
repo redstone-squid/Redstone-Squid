@@ -19,7 +19,7 @@ from squid_ui.ext.discord.target import DISCORD_V1_DPY27, DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
 from squid_ui.interactions.forms import ChoiceField, ChoiceOption, FormSpec, ScaleField, TextField
-from squid_ui.planning.partition_hints import PartitionHintCache
+from squid_ui.planning.caches import PartitionHintCache
 from squid_ui.planning.planner import plan
 from squid_ui.planning.target import AnyTarget
 

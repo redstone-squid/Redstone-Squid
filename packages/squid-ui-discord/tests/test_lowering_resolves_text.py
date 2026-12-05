@@ -36,9 +36,9 @@ from squid_ui.ext.discord.primitives.nodes import (
 )
 from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
 from squid_ui.planning import plan
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionUnsupportedError
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.target_types import Renderable
 
 ADAPTER = AdapterProfile(DiscordAdapter, "text-tests", "1")

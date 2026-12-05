@@ -20,8 +20,7 @@ from squid_ui.ext.slack.target_types import (
     SlackSdk343Adapter,
     SlackSdkAdapter,
 )
-from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.target import Target
+from squid_ui.planning.target import AdapterProfile, Target
 
 
 def message[ProfileT: SlackSdkAdapter = SlackSdk343Adapter](

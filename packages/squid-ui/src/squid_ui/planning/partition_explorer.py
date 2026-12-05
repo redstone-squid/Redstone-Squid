@@ -12,8 +12,8 @@ from itertools import count
 from math import ceil
 
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.planning.allocation_frontier import preference_tree
 from squid_ui.planning.allocation_policy import AllocationQuality, RegionPolicy, compare_quality
-from squid_ui.planning.allocation_scoring import preference_tree
 from squid_ui.planning.composition import (
     CandidateComposition,
     CandidateViolation,

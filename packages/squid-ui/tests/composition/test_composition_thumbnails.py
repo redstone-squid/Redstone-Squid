@@ -23,10 +23,9 @@ from squid_ui.planning import (
     OccurrenceId,
     plan,
 )
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.resources import ResourceCost
-from squid_ui.planning.target import Target
+from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation

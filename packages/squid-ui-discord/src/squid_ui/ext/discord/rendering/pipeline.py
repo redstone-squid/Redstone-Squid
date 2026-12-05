@@ -17,13 +17,12 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.rendering.controls import Wire
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
-from squid_ui.planning.exact_plan_cache import ExactPlanCache
-from squid_ui.planning.partition_hints import PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult, PlanSeverity
+from squid_ui.planning.target import Renderer
 from squid_ui.profiling import OperationRecorder, SpanRecorder
-from squid_ui.renderer import Renderer
 
 logger = logging.getLogger(__name__)
 

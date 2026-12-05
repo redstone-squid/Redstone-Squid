@@ -4,8 +4,8 @@ from collections.abc import Callable
 
 import pytest
 
+from squid_ui.planning.caches import PartitionHintCache
 from squid_ui.planning.composition import OccurrenceId
-from squid_ui.planning.partition_hints import PartitionHintCache
 
 
 @pytest.fixture

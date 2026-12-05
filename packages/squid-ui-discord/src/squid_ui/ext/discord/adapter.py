@@ -20,10 +20,15 @@ from squid_ui.ext.discord.planning.native_extensions import NativeComposition, N
 from squid_ui.ext.discord.primitives.nodes import RawItem
 from squid_ui.ext.discord.target_types import DiscordPy27Adapter, DiscordPyAdapter
 from squid_ui.interactions.forms import FormSpec
-from squid_ui.planning.adapter import AdapterProfile, AdapterProfileView, ExtensionAdapter, PreparedExtension
 from squid_ui.planning.composition import AtomicContract, PlanningContext, ResourceIdentity, SharedUse
 from squid_ui.planning.resources import ResourceCost
-from squid_ui.planning.target import PlanningTarget
+from squid_ui.planning.target import (
+    AdapterProfile,
+    AdapterProfileView,
+    ExtensionAdapter,
+    PlanningTarget,
+    PreparedExtension,
+)
 from squid_ui.target_types import Axis, ExtensionKind
 
 type ItemFactory = Callable[[], discord.ui.Item[Any]]

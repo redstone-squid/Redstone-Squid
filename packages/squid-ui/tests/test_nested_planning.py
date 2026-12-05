@@ -5,7 +5,7 @@ from squid_ui import scene
 from squid_ui.ext.discord.planning import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import plan
-from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.target import AdapterProfile
 
 
 def test_container_interiors_are_planned() -> None:

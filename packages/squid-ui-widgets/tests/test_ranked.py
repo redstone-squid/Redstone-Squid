@@ -14,7 +14,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.html import target as html_target
 from squid_ui.ext.slack.target import message as slack_message
 from squid_ui.interactions.ownership import Controlled
-from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.target import AdapterProfile
 from squid_ui_widgets import testing as wt
 
 ROUTED_TARGET = components_v2_target(AdapterProfile(DiscordAdapter, "widget-tests", "1"))

@@ -28,7 +28,7 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.palette import Palette
-from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.target import AdapterProfile
 
 
 async def _ignore(_event: object) -> None: ...

@@ -13,8 +13,7 @@ from squid_ui.authoring.semantic import ComponentPlacement, Document, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.planning.exact_plan_cache import ExactPlanCache
-from squid_ui.planning.partition_hints import PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.presentation_state import PresentationState, RevealsConsumed
 from squid_ui.runtime.definition import AnyComponent, Component
 from squid_ui.runtime.expansion import render_component_tree

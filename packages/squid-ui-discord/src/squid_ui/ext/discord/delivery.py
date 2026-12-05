@@ -26,7 +26,7 @@ from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload, message_mode
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
-from squid_ui.planning.adapter import AdapterProfileView
+from squid_ui.planning.target import AdapterProfileView
 from squid_ui.profiling import OperationRecorder
 
 _logger = logging.getLogger(__name__)

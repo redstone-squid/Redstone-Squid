@@ -18,7 +18,7 @@ from squid_ui.ext.discord._preview_styles import PREVIEW_CSS as PREVIEW_CSS
 from squid_ui.ext.html.markup import markdown
 from squid_ui.ext.html.safety import safe_url as _safe_url
 from squid_ui.planning.result import PlanResult
-from squid_ui.renderer import AssetResolver
+from squid_ui.planning.target import AssetResolver
 
 type FileResolver = Callable[[scene.File | scene.GalleryItem], str | None]
 

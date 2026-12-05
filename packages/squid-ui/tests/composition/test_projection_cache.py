@@ -20,10 +20,10 @@ from squid_ui.interactions.guards import ADMIT, GuardDecision, GuardLedger
 from squid_ui.interactions.handlers import FrontendHandler
 from squid_ui.planning import CompositionOptions, OccurrenceId, composition_state, plan
 from squid_ui.planning.action_projection import ActionAllocation, ActionGroupSlot, ActionPage, ActionSlot
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.allocation import AllocationSnapshot, CertifiedPage, RegionPages
 from squid_ui.planning.resources import EMPTY_COST
 from squid_ui.planning.result import PlanResult
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
 from squid_ui.runtime.histories import History
 from tests.support.planning import retained_allocation

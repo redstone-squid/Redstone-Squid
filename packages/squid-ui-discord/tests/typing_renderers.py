@@ -11,7 +11,7 @@ from squid_ui.ext.discord.rendering.pipeline import MountedRenderer
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.html import Renderer as HtmlRenderer
 from squid_ui.ext.html import scene as html_scene
-from squid_ui.renderer import Renderer
+from squid_ui.planning.target import Renderer
 
 
 def accepts_v2_renderer(value: Renderer[discord_scene.ComponentsV2, MessagePayload]) -> None:

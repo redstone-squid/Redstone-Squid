@@ -14,11 +14,11 @@ from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.target_types import SlackAdapter, SlackMessageTarget
 from squid_ui.interactions import ActionEvent, SubmitEvent, forms
 from squid_ui.planning import ExactPlanCache, PartitionHintCache, ResourceCost
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanReuse, PlanSeverity
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.runtime import PresentationState
 from tests.support.planning import retained_allocation
 

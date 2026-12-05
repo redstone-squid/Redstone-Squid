@@ -33,7 +33,7 @@ from squid_ui.target_types import Axis
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
-    from squid_ui.planning.adapter import ExtensionAdapter
+    from squid_ui.planning.target import ExtensionAdapter
 
 
 @dataclass(frozen=True, slots=True)

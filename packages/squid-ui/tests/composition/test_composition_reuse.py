@@ -13,12 +13,12 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.interactions.handlers import FrontendHandler, HandlerSet
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
-from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.caches import PartitionHintCache
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.pagination.navigation import TurnPage
-from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.result import PlanReuse
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
 from squid_ui.scene.model import ActionMode
 from tests.support.planning import retained_allocation

@@ -12,10 +12,9 @@ from squid_ui.authoring.semantic import Document
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.text import Localization, resolve_text
 from squid_ui.native import NativeNode, NativeTraits
-from squid_ui.planning.adapter import ExtensionAdapter
-from squid_ui.planning.dialect import InputPolicy, NativeInput
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
+from squid_ui.planning.target import ExtensionAdapter, InputPolicy, NativeInput
 from squid_ui.target_types import Renderable, RenderTarget
 
 

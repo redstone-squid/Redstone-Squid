@@ -24,8 +24,8 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, interaction_harness, query
 from squid_ui.pages import PagePosition, resolve_page_position
 from squid_ui.planning import plan
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.runtime import PresentationState
 from squid_ui.selectors import select as select_node
 from squid_ui.target_types import Axis

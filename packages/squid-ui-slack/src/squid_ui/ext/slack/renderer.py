@@ -64,7 +64,7 @@ from squid_ui.ext.slack.adapter import (
 )
 from squid_ui.ext.slack.protocol import SLACK_HOME_LIMITS, SLACK_MESSAGE_LIMITS, SLACK_MODAL_LIMITS, SlackLimits
 from squid_ui.planning.result import PlanResult
-from squid_ui.renderer import AssetResolver, Renderer
+from squid_ui.planning.target import AssetResolver, Renderer
 
 
 class MessagePayloadKwargs(TypedDict):

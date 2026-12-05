@@ -25,7 +25,7 @@ def test_exact_replay_skips_preparation_and_only_delivery_commits() -> None:
     snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
     first = plan(document, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot)
     assert snapshot.committed is None
-    with patch("squid_ui.planning.composition_planner.prepare_composition", side_effect=AssertionError):
+    with patch("squid_ui.planning.planner.prepare_composition", side_effect=AssertionError):
         retry = plan(document, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot)
     assert retry.metrics.reuse is PlanReuse.EXACT
     assert snapshot.committed is None

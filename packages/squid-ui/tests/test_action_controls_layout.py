@@ -18,7 +18,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.interactions import ActionEvent, SubmitEvent, forms
-from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.testing import keys
 

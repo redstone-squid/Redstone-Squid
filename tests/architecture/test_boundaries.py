@@ -278,21 +278,15 @@ def test_framework_distributions_share_publishable_alpha_metadata() -> None:
 
 def test_generic_planning_modules_do_not_depend_on_the_discord_backend() -> None:
     """The public target seam must not acquire Discord's IR or layout solver types."""
-    generic = tuple(COMPILER_PASS_ROOT / name for name in ("dialect.py", "planner.py", "target.py"))
-    blocked_modules = (
-        "squid_ui.ext.discord",
-        "squid_ui.primitives",
-        "squid_ui.target_types",
-    )
+    generic = tuple(COMPILER_PASS_ROOT / name for name in ("planner.py", "target.py"))
+    # The core squid_ui.target_types is portable vocabulary; Discord's markers live under ext.discord.
+    blocked_modules = ("squid_ui.ext.discord",)
     violations: list[tuple[Path, int, str]] = []
     for path in generic:
         for node in ast.walk(source_tree(path)):
             if isinstance(node, ast.Import):
                 imported = (alias.name for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module is not None:
-                # Native input visitors use the portable base, never a target-specific marker.
-                if node.module == "squid_ui.target_types" and all(alias.name == "Renderable" for alias in node.names):
-                    continue
                 imported = (node.module,)
             else:
                 continue

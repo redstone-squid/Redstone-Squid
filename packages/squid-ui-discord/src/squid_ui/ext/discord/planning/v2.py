@@ -7,9 +7,9 @@ from squid_ui.ext.discord.limits import LIMITS, V2Limits
 from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.discord.planning.input import V2Input
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.planning.composition_planner import RuleComposition
-from squid_ui.planning.dialect import InputPolicy, TargetComposition
 from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.planning.planner import RuleComposition
+from squid_ui.planning.target import InputPolicy, TargetComposition
 from squid_ui.target_types import Capability
 
 

@@ -15,10 +15,9 @@ from squid_ui.ext.discord.planning.discord import classic_target, components_v2_
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
-from squid_ui.planning.target import Target
+from squid_ui.planning.target import AdapterProfile, Target
 from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "optional.discord", "1")

@@ -20,7 +20,6 @@ from squid_ui.planning import (
     CompositionRejectedError,
     FixedComposition,
 )
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import (
     AtomicContract,
     CandidateComposition,
@@ -37,6 +36,7 @@ from squid_ui.planning.composition import (
 from squid_ui.planning.composition_search import CompositionUnsupportedError
 from squid_ui.planning.realizations import DownloadRealization, Realization, TextRealization
 from squid_ui.planning.resources import ResourceCost
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 

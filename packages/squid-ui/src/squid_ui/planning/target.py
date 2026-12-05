@@ -1,23 +1,170 @@
-"""A render target: one protocol dialect paired with the adapter that realizes it."""
+"""Describe a render target: its protocol dialect, the adapter library that realizes it, and the renderer contract."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any, Protocol, Self
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from squid_ui import scene
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.planning.adapter import (
-    AdapterProfile,
-    ExtensionAdapter,
-    extension_capability,
-)
-from squid_ui.planning.adapter import (
-    PreparedExtension as PreparedExtension,
-)
-from squid_ui.planning.dialect import TargetDialect
+from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.resources import EMPTY_COST as EMPTY_COST
-from squid_ui.planning.resources import ResourceCost, TargetLimits
+from squid_ui.planning.resources import ResourceCost as ResourceCost
+from squid_ui.planning.resources import TargetLimits
+from squid_ui.scene.model import JsonValue
 from squid_ui.target_types import Axis
+from squid_ui.target_types import ExtensionKind as ExtensionKind
+
+if TYPE_CHECKING:
+    from squid_ui.authoring.semantic import DocumentLike
+    from squid_ui.content.text import Localization
+    from squid_ui.interactions.forms import FormSpec
+    from squid_ui.planning.caches import PartitionHintCache
+    from squid_ui.planning.composition_input import InputPreparation
+    from squid_ui.planning.pagination.navigation import PlannedNav
+    from squid_ui.planning.request import CompositionOptions, PlanRequest
+    from squid_ui.planning.result import PlanResult
+    from squid_ui.target_types import Renderable
+
+
+class FormPlanner(Protocol):
+    """Prepare a declared form for presentation without constructing frontend controls."""
+
+    def __call__(
+        self, spec: FormSpec, *, target: PlanningTarget[Any, Any, Any, Any], localization: Localization, strict: bool
+    ) -> object: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedExtension[ResourceT]:
+    """An extension's measured cost, portable scene payload, and live renderer resource.
+
+    The resource remains process-local; only the scene payload is serialized.
+    The caller controls how often the adapter prepares it.
+    """
+
+    cost: ResourceCost
+    scene_payload: Mapping[str, JsonValue]
+    resource: ResourceT
+
+
+class ExtensionAdapter[PayloadT, ResourceT](Protocol):
+    """Prepare a logical extension payload for target planning and drawing."""
+
+    def prepare(self, payload: PayloadT) -> PreparedExtension[ResourceT]: ...
+
+
+def extension_capability(kind: str) -> str:
+    """Return the shared capability name for an extension kind."""
+    return f"extension.{kind}"
+
+
+class AdapterProfileView[FamilyT](Protocol):
+    """Adapter information a renderer reads when checking SDK support."""
+
+    @property
+    def family(self) -> type[FamilyT]: ...
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def version_expression(self) -> str: ...
+
+    @property
+    def capabilities(self) -> frozenset[str]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class AdapterProfile[AdapterT]:
+    """Verified behavior supplied by one library family and version range."""
+
+    escape_text: Callable[[str], str] | None = field(default=None, kw_only=True, repr=False, compare=False)
+    """Escape literal text for the protocol's Markdown serializer."""
+
+    frontend: str | None = field(default=None, kw_only=True)
+    """Dispatch identity used to select frontend-specific callback implementations."""
+    form_planner: FormPlanner | None = field(default=None, kw_only=True, repr=False, compare=False)
+    """Optional preparation for forms opened from this adapter's message controls."""
+
+    family: type[AdapterT]
+    name: str
+    version_expression: str
+    capabilities: frozenset[str] = frozenset()
+    extensions: Mapping[str, ExtensionAdapter[Any, Any]] = field(default_factory=dict)
+    """Extension adapters keyed by wire name. Each kind has its own payload and resource types."""
+
+    def __post_init__(self) -> None:
+        if not self.name:
+            message = "adapter profile name cannot be empty"
+            raise ValueError(message)
+        if not self.version_expression:
+            message = "adapter profile version expression cannot be empty"
+            raise ValueError(message)
+        object.__setattr__(self, "capabilities", frozenset(self.capabilities))
+        object.__setattr__(self, "extensions", MappingProxyType(dict(sorted(self.extensions.items()))))
+
+    @property
+    def extension_capabilities(self) -> frozenset[str]:
+        """Capabilities contributed by this profile's target extensions."""
+        return frozenset(extension_capability(kind) for kind in self.extensions)
+
+    def combine_capabilities(self, protocol: frozenset[str]) -> frozenset[str]:
+        """Combine protocol, behavior, and extension capabilities."""
+        return protocol | self.capabilities | self.extension_capabilities
+
+
+class NativeInput(Protocol):
+    """A target's native vocabulary visitor, scoped to one input preparation."""
+
+    def visit(self, node: Renderable[Any]) -> Renderable[Any] | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class InputPolicy:
+    """Vocabulary and sizing facts used before shared allocation search."""
+
+    text_ladder: int = 1
+    character_axis: bool = False
+    native: Callable[[InputPreparation], NativeInput] | None = None
+    budget_ladder: bool = False
+    inspect: bool = True
+
+
+class TargetComposition[RenderTargetT, BodyT: scene.Body](Protocol):
+    """Bound target rules that return pages with frontend bindings prepared."""
+
+    def plan[AdapterT](
+        self,
+        rendered: DocumentLike[RenderTargetT],
+        request: PlanRequest[BodyT, RenderTargetT, AdapterT],
+        options: CompositionOptions,
+        cache: PartitionHintCache | None = None,
+    ) -> PlanResult[BodyT]: ...
+
+
+class TargetDialect[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT](Protocol):
+    """A target's identity, capabilities, limits, and scene contract."""
+
+    id: str
+    version: int
+
+    @property
+    def capabilities(self) -> frozenset[str]: ...
+
+    @property
+    def render_target(self) -> type[RenderTargetT]: ...
+
+    body_type: type[BodyT]
+    default_limits: LimitsT
+    realizes_extensions: bool
+
+    @property
+    def navigation(self) -> PlannedNav | None: ...
+
+    def input_policy(self, limits: LimitsT) -> InputPolicy: ...
+
+    def composer[R](self, document: DocumentLike[R], limits: LimitsT) -> TargetComposition[R, BodyT]: ...
 
 
 class TargetIdentity(Protocol):
@@ -85,8 +232,6 @@ class Target[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT, AdapterT]:
     _fingerprint: str = field(init=False, repr=False, compare=False, metadata={"stable_identity": False})
 
     def __post_init__(self) -> None:
-        from squid_ui.planning.identity import stable_fingerprint
-
         object.__setattr__(
             self,
             "_fingerprint",
@@ -211,3 +356,18 @@ class Target[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT, AdapterT]:
 
 type AnyTarget = Target[Any, Any, Any, Any]
 """A target with erased type parameters for code that uses multiple target families."""
+
+
+type AssetResolver = Callable[[scene.Asset], str | None]
+"""Resolve planned asset metadata to a frontend-consumable reference, if available."""
+
+
+class Renderer[BodyT: scene.Body, OutputT](Protocol):
+    """Draw a resolved scene without changing layout decisions.
+
+    BodyT identifies the scene body this renderer accepts; OutputT identifies the
+    frontend payload it produces. Plan resources carry runtime objects omitted from
+    the serializable scene.
+    """
+
+    def draw(self, document: scene.Scene[BodyT], *, plan: PlanResult[BodyT] | None = None) -> OutputT: ...

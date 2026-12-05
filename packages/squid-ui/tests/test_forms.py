@@ -13,7 +13,7 @@ from squid_ui.ext.discord.limits import LIMITS, V2Limits
 from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.interactions import ActionMode
-from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.target import AdapterProfile
 
 
 def _target(name: str, *, capabilities: frozenset[str] = frozenset(), limits: V2Limits = LIMITS):

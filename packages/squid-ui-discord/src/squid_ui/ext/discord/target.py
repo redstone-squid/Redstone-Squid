@@ -13,8 +13,7 @@ from squid_ui.ext.discord.planning.discord import (
 )
 from squid_ui.ext.discord.primitives.nodes import Extension, Node
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter
-from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.target import Target
+from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.target_types import Renderable
 
 V2_CAPABILITIES = DISCORD_PY_27_ADAPTER.combine_capabilities(V2_PROTOCOL_CAPABILITIES)

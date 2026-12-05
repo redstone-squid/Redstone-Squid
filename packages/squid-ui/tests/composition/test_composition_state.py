@@ -18,11 +18,10 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.pages import PagePosition
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.pagination.navigation import TurnPage
 from squid_ui.planning.resources import TargetLimits
-from squid_ui.planning.target import Target
+from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
@@ -52,7 +51,7 @@ def test_navigation_is_certified_and_cursor_only_selection_reuses_allocation(mon
     def fail(*args: object, **kwargs: object) -> None:
         pytest.fail("a cursor turn reran allocation search")
 
-    monkeypatch.setattr("squid_ui.planning.composition_planner.search_composition", fail)
+    monkeypatch.setattr("squid_ui.planning.planner.search_composition", fail)
     monkeypatch.setattr("squid_ui.planning.composition_state.semantic_graph", fail)
     next_page = plan(document, target=V2, session=session, nav=page_select_nav, composition=OPTIONS)
     assert retained_allocation(next_page) is allocation
@@ -184,7 +183,7 @@ def test_controlled_cursor_movement_retains_allocation(monkeypatch: pytest.Monke
     def fail(*args: object, **kwargs: object) -> None:
         pytest.fail("controlled page movement reran search")
 
-    monkeypatch.setattr("squid_ui.planning.composition_planner.search_composition", fail)
+    monkeypatch.setattr("squid_ui.planning.planner.search_composition", fail)
     second = plan(
         replace(node, page=Controlled(1, change)), target=V2, session=session, nav=default_nav, composition=OPTIONS
     )

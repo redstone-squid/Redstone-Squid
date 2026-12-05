@@ -22,10 +22,10 @@ from squid_ui.planning import (
     CompositionSearchExhaustedError,
     SearchCompletion,
 )
-from squid_ui.planning.adapter import AdapterProfile
+from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.composition import CertificateScope, OccurrenceId
-from squid_ui.planning.exact_plan_cache import ExactPlanCache
 from squid_ui.planning.resources import ResourceCost
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
@@ -93,7 +93,7 @@ def test_default_allowance_returns_a_certified_larger_layout() -> None:
 
 def test_exhaustion_has_one_debug_log_and_a_structured_note(caplog: pytest.LogCaptureFixture) -> None:
     node = sl.paginated(*(sl.paragraph("x" * 10, key=str(i)) for i in range(8)), key="r", title="R")
-    with caplog.at_level(logging.DEBUG, logger="squid_ui.planning.composition_planner"):
+    with caplog.at_level(logging.DEBUG, logger="squid_ui.planning.planner"):
         result = sl.planning.plan(
             node,
             target=replace(V2, limits=V2Limits(total_text=35)),
@@ -109,7 +109,7 @@ def test_exhaustion_has_one_debug_log_and_a_structured_note(caplog: pytest.LogCa
 
 def test_exhaustion_before_discovery_is_structured(caplog: pytest.LogCaptureFixture) -> None:
     with (
-        caplog.at_level(logging.DEBUG, logger="squid_ui.planning.composition_planner"),
+        caplog.at_level(logging.DEBUG, logger="squid_ui.planning.planner"),
         pytest.raises(CompositionSearchExhaustedError) as caught,
     ):
         sl.planning.plan(sl.paragraph("Body"), target=V2, composition=CompositionOptions(automatic=True, work_limit=1))

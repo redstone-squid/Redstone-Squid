@@ -69,8 +69,7 @@ from squid_ui.ext.discord.target import DISCORD_V1_DPY27
 from squid_ui.ext.discord.target_types import ClassicTarget, DiscordPy27Adapter, DiscordPyAdapter
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Color, Palette
-from squid_ui.planning.exact_plan_cache import ExactPlanCache
-from squid_ui.planning.partition_hints import PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOptions
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.result import PlanReport, PlanResult

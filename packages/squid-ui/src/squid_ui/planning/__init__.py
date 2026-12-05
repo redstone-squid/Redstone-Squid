@@ -16,19 +16,15 @@ families using preferences, fidelity, soft goals, and page turns.
 """
 
 from squid_ui.pages import PagePosition, PagePositionPolicy, resolve_page_position
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.allocation_policy import AllocationGoal, RegionPolicy, SearchCompletion, SearchDiagnostics
+from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.composition import AtomicContract, CertificateScope, OccurrenceId
-from squid_ui.planning.composition_planner import AutomaticComposition, CompositionRejectedError, FixedComposition
 from squid_ui.planning.composition_search import (
     CompositionInfeasibleError,
     CompositionSearchExhaustedError,
     CompositionUnsupportedError,
 )
-from squid_ui.planning.dialect import TargetDialect
-from squid_ui.planning.exact_plan_cache import ExactPlanCache
-from squid_ui.planning.partition_hints import PartitionHintCache
-from squid_ui.planning.planner import plan
+from squid_ui.planning.planner import AutomaticComposition, CompositionRejectedError, FixedComposition, plan
 from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.result import (
@@ -40,7 +36,7 @@ from squid_ui.planning.result import (
     PlanSeverity,
 )
 from squid_ui.planning.spread import MessageSpread, plan_spread
-from squid_ui.planning.target import PlanningTarget, PreparedExtension, Target
+from squid_ui.planning.target import AdapterProfile, PlanningTarget, PreparedExtension, Target, TargetDialect
 from squid_ui.target_types import Renderable, RenderTarget
 
 __all__ = [

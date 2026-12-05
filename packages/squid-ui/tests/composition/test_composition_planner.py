@@ -19,9 +19,9 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, CompositionRejectedError, ExactPlanCache, PartitionHintCache
-from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CapacityExceeded, OccurrenceId
 from squid_ui.planning.resources import ResourceCost
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
 

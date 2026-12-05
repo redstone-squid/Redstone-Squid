@@ -14,7 +14,7 @@ from squid_ui.ext.html.markup import markdown
 from squid_ui.ext.html.safety import attribute as _attribute
 from squid_ui.ext.html.safety import safe_url as _safe_url
 from squid_ui.planning.result import PlanResult
-from squid_ui.renderer import AssetResolver
+from squid_ui.planning.target import AssetResolver
 
 DEFAULT_CSS = """
 :root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}
