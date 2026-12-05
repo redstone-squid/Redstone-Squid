@@ -187,6 +187,54 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
         self._build_node = await self._render_build(build)
 
 
+class _SearchBuildCard(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+    """A search hit's build card, loaded when placed."""
+
+    _node: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
+
+    def __init__(
+        self,
+        hit: BuildSearchHit,
+        build_id: int,
+        *,
+        load_build: BuildLoader | None,
+        render_build: BuildRenderer | None,
+    ) -> None:
+        self.hit = hit
+        self.build_id = build_id
+        self._load_build = load_build
+        self._render_build = render_build
+
+    @override
+    async def on_load(self) -> None:
+        if self._load_build is None or self._render_build is None:
+            self._node = sl.section(sl.paragraph(_detail_text(self.hit)), title=sl.heading(build_label(self.hit)))
+            return
+        build = await self._load_build(self.build_id, context=ActingContext.current())
+        if build is None or build.submission_status is not BuildStatus.APPROVED:
+            self._node = sl.note(tr(t"build-search-build-unavailable = That build is no longer available."))
+        else:
+            self._node = await self._render_build(build)
+
+    @override
+    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        assert self._node is not None
+        return self._node
+
+
+def _build_card_failed(
+    boundary: sl.ErrorBoundary[ComponentsV2Target, sd.Request[Any, RedstoneSquid]],
+) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    return sl.stack(
+        sl.note(tr(t"search-build-load-failed = Could not load this build.")),
+        sl.actions(
+            sl.action(tr(t"bot-submission-search-view-retry = Retry"), boundary.retry, key="search-build-retry"),
+            key="search-build-retry-actions",
+            overflow="menu",
+        ),
+    )
+
+
 class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
     _show_records: bool = sl.state(False)
     _holder_id: int | None = sl.state(None)
@@ -207,7 +255,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         self._load_build = load_build
         self._render_build = render_build
         self._build_detail = build_detail
-        self._full_build = build_detail(int(hit.source_id)) if build_detail is not None else None
+        self._full_build = self._build_view(int(hit.source_id))
         self._records_label = (
             tr(t"search-grouped-matching-records = Matching records")
             if scope is SearchScope.RECORDS
@@ -251,18 +299,14 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
                     break
         self._show_records = focus.show_records
 
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
-    async def card(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
-        build_id = self._holder_id or int(self.hit.source_id)
-        if self._load_build is None or self._render_build is None:
-            return sl.section(
-                sl.paragraph(_detail_text(self.hit)),
-                title=sl.heading(build_label(self.hit)),
-            )
-        build = await self._load_build(build_id, context=ActingContext.current())
-        if build is None or build.submission_status is not BuildStatus.APPROVED:
-            return sl.note(tr(t"build-search-build-unavailable = That build is no longer available."))
-        return await self._render_build(build)
+    def _build_view(self, build_id: int) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        """The host's full build view, or a card that loads after the rest of the message."""
+        if self._build_detail is not None:
+            return self._build_detail(build_id)
+        card = _SearchBuildCard(self.hit, build_id, load_build=self._load_build, render_build=self._render_build)
+        return sl.ErrorBoundary(
+            sl.Suspense(card, sl.note(tr(t"search-grouped-loading-build = Loading build…"))), _build_card_failed
+        )
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
@@ -279,10 +323,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
                     overflow="menu",
                 ),
             )
-        if self._holder_id is not None:
-            node = self._holder_build if self._holder_build is not None else self._card_node()
-        else:
-            node = self._full_build if self._full_build is not None else self._card_node()
+        node = self._holder_build if self._holder_build is not None else self._full_build
         if self._holder_id is not None:
             return (
                 node,
@@ -311,21 +352,6 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             )
         return (node,)
 
-    def _card_node(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
-        state = self.card.status
-        if isinstance(state, sl.resources.Ready):
-            return state.value
-        if isinstance(state, sl.resources.Failed):
-            return sl.stack(
-                sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),
-                sl.actions(
-                    sl.action(tr(t"bot-submission-search-view-retry = Retry"), self._retry, key="search-build-retry"),
-                    key="search-build-retry-actions",
-                    overflow="menu",
-                ),
-            )
-        return sl.note(tr(t"search-grouped-loading-build = Loading build…"))
-
     def _record_detail(
         self, record: RecordSearchHit
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
@@ -346,18 +372,15 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
 
     def _select_holder(self, build_id: int) -> None:
         self._holder_id = build_id
-        if self._build_detail is not None:
-            self._holder_build = self._build_detail(build_id)
+        self._holder_build = self._build_view(build_id)
 
     async def _back_to_records(self, _event: sl.ActionEvent[Any]) -> None:
         self._holder_id = None
+        self._holder_build = None
         self._show_records = True
 
     async def _back_to_build(self, _event: sl.ActionEvent[Any]) -> None:
         self._show_records = False
-
-    async def _retry(self, _event: sl.ActionEvent[Any]) -> None:
-        self.card.invalidate()
 
 
 class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):

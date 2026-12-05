@@ -540,6 +540,32 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
         ui.assert_within_limits()
 
 
+async def test_a_build_card_that_fails_to_load_offers_a_retry_in_its_place() -> None:
+    failures = [ConnectionError("database unavailable")]
+
+    async def load(build_id: int, *, context: ActingContext) -> Build:
+        if failures:
+            raise failures.pop()
+        return Door(id=build_id, submission_status=BuildStatus.APPROVED)
+
+    async def render(build: Build) -> sl.LayoutNode:
+        return sl.paragraph(f"Build card #{build.id}")
+
+    hit = grouped_build()
+    screen = SearchScreen(
+        RecordingSearch(),
+        SearchRequest("2x2", group_by_build=True),
+        SearchPage((hit,), total=1, next=None, prev=None),
+        load_build=load,
+        render_build=render,
+    )
+    async with stage(screen, owner=object()) as ui:
+        await ui.select("search.open", ["build:42"])
+        assert "-# Could not load this build." in ui.texts()
+        await ui.press("search-build-retry")
+        assert "Build card #42" in ui.texts()
+
+
 async def test_many_grouped_records_and_ties_remain_browsable_within_discord_limits() -> None:
     hit = grouped_build()
     hit = replace(

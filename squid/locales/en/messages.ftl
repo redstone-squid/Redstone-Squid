@@ -310,10 +310,10 @@ account-credits-builds = Your builds
 # squid/bot/accounts/presentation.py:10
 account-discord-linked = Your Discord account is now linked to **{ $name }**.
 
-# squid/bot/accounts/overview.py:339
+# squid/bot/accounts/overview.py:335
 account-discord-unlink-warning = This is the Discord account you are using now. The bot will stop recognising you here.
 
-# squid/bot/accounts/overview.py:348
+# squid/bot/accounts/overview.py:344
 account-hidden-page-credit-note = Your profile is hidden. Your credited names still appear on your builds.
 
 # squid/bot/accounts/overview.py:270, squid/bot/accounts/overview.py:282
@@ -337,7 +337,7 @@ account-link-heading = Connect Minecraft
 # squid/bot/accounts/workspace.py:289
 account-link-help = Run `/link` in Minecraft on the community server, then enter the code here.
 
-# squid/bot/accounts/overview.py:334
+# squid/bot/accounts/overview.py:330
 account-linked-identity-remove-warning = Remove { $identity_label }? Any build credit you hold is unaffected.
 
 # squid/bot/accounts/workspace.py:549
@@ -379,7 +379,7 @@ account-search-credit-names = Search credited names
 # squid/bot/accounts/workspace.py:527
 account-submit-claim = Submit claim
 
-# squid/bot/accounts/overview.py:309
+# squid/bot/accounts/overview.py:305
 account-view-account-option = { $provider } — { $name }
 
 # squid/bot/accounts/profile_editor.py:92
@@ -394,7 +394,7 @@ account-view-creator-page = Profile
 # squid/bot/accounts/overview.py:144
 account-view-creator-profile = Creator profile
 
-# squid/bot/accounts/overview.py:308
+# squid/bot/accounts/overview.py:304
 account-view-current-discord = Your Discord account
 
 # squid/bot/accounts/profile_editor.py:80
@@ -409,7 +409,7 @@ account-view-edit-profile = Edit profile
 # squid/bot/accounts/profile_editor.py:131
 account-view-edit-your-creator-page = Edit your creator page
 
-# squid/bot/accounts/overview.py:316
+# squid/bot/accounts/overview.py:312
 account-view-hidden = Hidden from your profile
 
 # squid/bot/accounts/overview.py:188
@@ -424,7 +424,7 @@ account-view-https-url = HTTPS URL
 # squid/bot/accounts/profile_editor.py:106
 account-view-label = Label
 
-# squid/bot/accounts/overview.py:295
+# squid/bot/accounts/overview.py:291
 account-view-linked-accounts = Linked accounts
 
 # squid/bot/accounts/profile_editor.py:30
@@ -433,7 +433,7 @@ account-view-links = { $count } links
 # squid/bot/accounts/profile_editor.py:100, squid/bot/accounts/profile_editor.py:123
 account-view-links-2 = Links
 
-# squid/bot/accounts/overview.py:296
+# squid/bot/accounts/overview.py:292
 account-view-none-yet = _None yet._
 
 # squid/bot/accounts/profile_editor.py:74
@@ -451,7 +451,7 @@ account-view-pronouns = Pronouns
 # squid/bot/accounts/overview.py:193
 account-view-public-page = View public page
 
-# squid/bot/accounts/overview.py:332
+# squid/bot/accounts/overview.py:328
 account-view-remove-this-linked-account = Remove this linked account?
 
 # squid/bot/accounts/profile_editor.py:134
@@ -469,19 +469,19 @@ account-view-shown = Public
 # squid/bot/accounts/overview.py:203
 account-view-shown-on-page = Shown
 
-# squid/bot/accounts/overview.py:314
+# squid/bot/accounts/overview.py:310
 account-view-shown-publicly = Shown on your profile
 
-# squid/bot/accounts/overview.py:324
+# squid/bot/accounts/overview.py:320
 account-view-unknown = unknown
 
 # squid/bot/accounts/overview.py:208
 account-view-unlink = Unlink account
 
-# squid/bot/accounts/overview.py:343
+# squid/bot/accounts/overview.py:339
 account-view-value = { $warning } { $consequence }
 
-# squid/bot/accounts/overview.py:326
+# squid/bot/accounts/overview.py:322
 account-view-verified = { $visibility } · verified { $age }
 
 # squid/bot/accounts/profile_editor.py:196
@@ -1319,62 +1319,62 @@ bot-submission-schematics-tick-gt-after-input = tick { $tick } ({ $duration } gt
 # squid/bot/submission/cog.py:174
 bot-submission-search-open-this-build-directly = Open this build directly.
 
-# squid/bot/catalogue/search/results.py:754
+# squid/bot/catalogue/search/results.py:777
 bot-submission-search-view-build-base-title =
     { "*" }*Build**
     { $build_title } ({ $build_id })
     { "*" }*Record criterion**
     { $criterion } · { $version_scope }
 
-# squid/bot/catalogue/search/results.py:581
+# squid/bot/catalogue/search/results.py:604
 bot-submission-search-view-creator = Creator
 
-# squid/bot/catalogue/search/results.py:788
+# squid/bot/catalogue/search/results.py:811
 bot-submission-search-view-kind =
     { "*" }*Kind**
     { $kind }
 
-# squid/bot/catalogue/search/results.py:765
+# squid/bot/catalogue/search/results.py:788
 bot-submission-search-view-metrics =
     { $fields }
     { "*" }*Metrics**
     { $metrics }
 
-# squid/bot/catalogue/search/results.py:577
+# squid/bot/catalogue/search/results.py:600
 bot-submission-search-view-pattern = Pattern
 
-# squid/bot/catalogue/search/results.py:575
+# squid/bot/catalogue/search/results.py:598
 bot-submission-search-view-restriction = Restriction
 
-# squid/bot/catalogue/search/results.py:322, squid/bot/catalogue/search/results.py:415
+# squid/bot/catalogue/search/results.py:231, squid/bot/catalogue/search/results.py:438
 bot-submission-search-view-retry = Retry
 
-# squid/bot/catalogue/search/results.py:388
+# squid/bot/catalogue/search/results.py:411
 bot-submission-search-view-search-results = Search results
 
-# squid/bot/catalogue/search/results.py:579
+# squid/bot/catalogue/search/results.py:602
 bot-submission-search-view-showcase-tag = Showcase tag
 
-# squid/bot/catalogue/search/results.py:777
+# squid/bot/catalogue/search/results.py:800
 bot-submission-search-view-status =
     { "*" }*Status**
     { $status }
 
-# squid/bot/catalogue/search/results.py:585
+# squid/bot/catalogue/search/results.py:608
 bot-submission-search-view-tag = Tag
 
-# squid/bot/catalogue/search/results.py:797
+# squid/bot/catalogue/search/results.py:820
 bot-submission-search-view-tags =
     { $fields }
     { "*" }*Tags**
     { $tags }
 
-# squid/bot/catalogue/search/results.py:805
+# squid/bot/catalogue/search/results.py:828
 bot-submission-search-view-value =
     { $description }
     { $fields }
 
-# squid/bot/catalogue/search/results.py:583
+# squid/bot/catalogue/search/results.py:606
 bot-submission-search-view-version = Version
 
 # squid/bot/catalogue/search/results.py:165
@@ -2137,19 +2137,19 @@ build-schematic-tools-hide = Hide schematic tools
 # squid/bot/catalogue/browse.py:281
 build-schematic-tools-show = Schematic tools
 
-# squid/bot/catalogue/search/results.py:181, squid/bot/catalogue/search/results.py:185, squid/bot/catalogue/search/results.py:264, squid/bot/catalogue/search/results.py:320
+# squid/bot/catalogue/search/results.py:181, squid/bot/catalogue/search/results.py:185, squid/bot/catalogue/search/results.py:215
 build-search-build-unavailable = That build is no longer available.
 
-# squid/bot/catalogue/search/results.py:414
+# squid/bot/catalogue/search/results.py:437
 build-search-load-failed = Could not load search results.
 
-# squid/bot/catalogue/search/results.py:413
+# squid/bot/catalogue/search/results.py:436
 build-search-loading = Loading search results…
 
 # squid/bot/submission/cog.py:113
 build-search-matching-mode-help = Use keyword matching or smart meaning-based matching.
 
-# squid/bot/catalogue/search/results.py:544
+# squid/bot/catalogue/search/results.py:567
 build-search-no-results = No results match this query.
 
 # squid/bot/submission/cog.py:123
@@ -4096,19 +4096,19 @@ draft-options-name = Name contains
 # squid/bot/submission/ui/sections.py:259
 draft-options-search = Search choices
 
-# squid/bot/edit_controller.py:266, squid/bot/edit_history.py:59
+# squid/bot/edit_controller.py:266, squid/bot/edit_history.py:56
 edit-history-conflict = This edit changed elsewhere or is no longer permitted.
 
-# squid/bot/edit_history.py:65
+# squid/bot/edit_history.py:62
 edit-history-failed = The edit could not be reversed.
 
-# squid/bot/edit_controller.py:231, squid/bot/edit_history.py:81
+# squid/bot/edit_controller.py:231, squid/bot/edit_history.py:78
 edit-history-redo = Redo
 
-# squid/bot/edit_history.py:62
+# squid/bot/edit_history.py:59
 edit-history-uncertain = The saved result needs checking. Refresh before editing again.
 
-# squid/bot/edit_controller.py:230, squid/bot/edit_history.py:79
+# squid/bot/edit_controller.py:230, squid/bot/edit_history.py:76
 edit-history-undo = Undo
 
 # squid/bot/submission/ui/sections.py:374
@@ -5898,7 +5898,7 @@ record-browse-pending = Newer inputs are waiting to be checked.
 # squid/bot/catalogue/record_display.py:40
 record-browse-tie-count = { $count } tied builds
 
-# squid/bot/catalogue/record_browser.py:111, squid/bot/catalogue/search/results.py:391
+# squid/bot/catalogue/record_browser.py:111, squid/bot/catalogue/search/results.py:414
 record-browse-title = Records
 
 # squid/bot/catalogue/browse.py:791
@@ -6421,7 +6421,10 @@ search-boolean-minimum-operands = Boolean expressions require at least two opera
 # squid/core/search/application/ranking.py:75
 search-branch-limit-positive = branch_limit must be positive
 
-# squid/bot/catalogue/search/results.py:645
+# squid/bot/catalogue/search/results.py:229
+search-build-load-failed = Could not load this build.
+
+# squid/bot/catalogue/search/results.py:668
 search-close-match = close spelling
 
 # squid/core/search/application/fields.py:61
@@ -6490,25 +6493,25 @@ search-filter-not = Not: { $inner }
 # squid/bot/catalogue/search/labels.py:91
 search-filter-range = { $name } { $lower } to { $upper }
 
-# squid/bot/catalogue/search/results.py:537
+# squid/bot/catalogue/search/results.py:560
 search-grouped-build-count = { $total } builds
 
-# squid/bot/catalogue/search/results.py:274
+# squid/bot/catalogue/search/results.py:318
 search-grouped-build-details = Build details
 
-# squid/bot/catalogue/search/results.py:327
+# squid/bot/catalogue/search/results.py:308
 search-grouped-loading-build = Loading build…
 
-# squid/bot/catalogue/search/results.py:212
+# squid/bot/catalogue/search/results.py:260
 search-grouped-matching-records = Matching records
 
-# squid/bot/catalogue/search/results.py:737
+# squid/bot/catalogue/search/results.py:760
 search-grouped-more-records = +{ $count } more records
 
-# squid/bot/catalogue/search/results.py:214
+# squid/bot/catalogue/search/results.py:262
 search-grouped-records = Records
 
-# squid/bot/catalogue/search/results.py:539
+# squid/bot/catalogue/search/results.py:562
 search-grouped-result-count = { $total } results
 
 # squid/bot/catalogue/record_display.py:73
@@ -6517,13 +6520,13 @@ search-grouped-tied-holders = Tied holders
 # squid/core/search/application/ranking.py:73
 search-k-positive = k must be positive
 
-# squid/bot/catalogue/search/results.py:634
+# squid/bot/catalogue/search/results.py:657
 search-match-holder = Holder
 
 # squid/core/search/domain/query.py:197
 search-query-incompatible-scope = This query contains filters that cannot be used in { $scope }.
 
-# squid/bot/catalogue/search/results.py:542
+# squid/bot/catalogue/search/results.py:565
 search-records-indexing = Records are still being indexed.
 
 # squid/bot/catalogue/search/help.py:195
