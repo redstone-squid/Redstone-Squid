@@ -100,6 +100,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/cli_devices.sql
 \ir public/TABLES/cli_session_challenges.sql
 \ir public/TABLES/cli_sessions.sql
+\ir public/TABLES/collection_entries.sql
+\ir public/TABLES/collections.sql
 \ir public/TABLES/creator_alias_claims.sql
 \ir public/SEQUENCES/creator_alias_claims_id_seq.sql
 \ir public/TABLES/creator_aliases.sql

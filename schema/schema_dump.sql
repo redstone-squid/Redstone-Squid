@@ -3290,6 +3290,53 @@ COMMENT ON TABLE public.cli_sessions IS 'A short-lived CLI bearer session storin
 
 
 --
+-- Name: collection_entries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.collection_entries (
+    id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    "position" integer NOT NULL,
+    note text,
+    build_id bigint,
+    record_id bigint,
+    creator_id integer,
+    tag_id bigint,
+    CONSTRAINT collection_entries_target CHECK ((num_nonnulls(build_id, record_id, creator_id, tag_id) = 1))
+);
+
+
+--
+-- Name: TABLE collection_entries; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.collection_entries IS 'One position and note referring to a single catalogue object.';
+
+
+--
+-- Name: collections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.collections (
+    id uuid NOT NULL,
+    owner_account_id integer NOT NULL,
+    title text NOT NULL,
+    public boolean NOT NULL,
+    revision integer NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT collections_title_length CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 160)))
+);
+
+
+--
+-- Name: TABLE collections; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.collections IS 'An account''s ordered catalogue collection.';
+
+
+--
 -- Name: creator_alias_claims; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8123,6 +8170,30 @@ ALTER TABLE ONLY public.cli_sessions
 
 
 --
+-- Name: collection_entries collection_entries_order; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collection_entries
+    ADD CONSTRAINT collection_entries_order UNIQUE (collection_id, "position") DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: collection_entries collection_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collection_entries
+    ADD CONSTRAINT collection_entries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: collections collections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collections
+    ADD CONSTRAINT collections_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: creator_alias_claims creator_alias_claims_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9983,6 +10054,41 @@ CREATE INDEX ix_build_credits_account_id ON public.build_credits USING btree (ac
 --
 
 CREATE INDEX ix_build_credits_proposed_account_id ON public.build_credits USING btree (proposed_account_id);
+
+
+--
+-- Name: ix_collection_entries_build_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_collection_entries_build_id ON public.collection_entries USING btree (build_id);
+
+
+--
+-- Name: ix_collection_entries_creator_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_collection_entries_creator_id ON public.collection_entries USING btree (creator_id);
+
+
+--
+-- Name: ix_collection_entries_record_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_collection_entries_record_id ON public.collection_entries USING btree (record_id);
+
+
+--
+-- Name: ix_collection_entries_tag_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_collection_entries_tag_id ON public.collection_entries USING btree (tag_id);
+
+
+--
+-- Name: ix_collections_owner_account_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_collections_owner_account_id ON public.collections USING btree (owner_account_id);
 
 
 --
@@ -12110,6 +12216,54 @@ ALTER TABLE ONLY public.cli_session_challenges
 
 ALTER TABLE ONLY public.cli_sessions
     ADD CONSTRAINT cli_sessions_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.cli_devices(id) ON DELETE CASCADE;
+
+
+--
+-- Name: collection_entries collection_entries_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collection_entries
+    ADD CONSTRAINT collection_entries_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+
+--
+-- Name: collection_entries collection_entries_collection_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collection_entries
+    ADD CONSTRAINT collection_entries_collection_id_fkey FOREIGN KEY (collection_id) REFERENCES public.collections(id) ON DELETE CASCADE;
+
+
+--
+-- Name: collection_entries collection_entries_creator_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collection_entries
+    ADD CONSTRAINT collection_entries_creator_id_fkey FOREIGN KEY (creator_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: collection_entries collection_entries_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collection_entries
+    ADD CONSTRAINT collection_entries_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: collection_entries collection_entries_tag_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collection_entries
+    ADD CONSTRAINT collection_entries_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tag_definitions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: collections collections_owner_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.collections
+    ADD CONSTRAINT collections_owner_account_id_fkey FOREIGN KEY (owner_account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
 
 
 --
