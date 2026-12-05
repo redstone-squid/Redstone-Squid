@@ -14,7 +14,7 @@ import asyncio
 import logging
 import secrets
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -141,14 +141,21 @@ class _RecoveryReportBuilder:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class _DurableRoot:
+    """How one live message root is stored: its id in the record, recipe, and message."""
+
+    id: str
+    recipe: str
+    address: DurableAddress
+
+
 @dataclass(slots=True)
 class _ActiveSession:
     session: DurableSession
     token: ClaimToken
     expires_at: float | None
-    message_root_ids: dict[MessageRoot, str]
-    recipes: dict[MessageRoot, str]
-    addresses: dict[MessageRoot, DurableAddress]
+    roots: dict[MessageRoot, _DurableRoot]
     health: DurabilityHealth = DurabilityHealth.HEALTHY
     # Capture and save together, so a slower writer cannot land its older snapshot after a
     # newer one. Membership makes this ordinary: joins are far more frequent than attaches.
@@ -379,27 +386,8 @@ class DurableSessionRuntime:
                     not_durable = promoted
                     raise _NotDurableOpen(promoted)
                 assert isinstance(promoted, Promoted)
-                record = DurableSessionRecord(
-                    protocol=DurableSessionCodec.protocol,
-                    id=snapshot.id,
-                    key=key,
-                    actor_id=actor_id,
-                    opened_at=snapshot.opened_at.timestamp(),
-                    expires_at=expires_at,
-                    message_roots=(
-                        SessionRootRecord(
-                            "root",
-                            self.components.capture(message_root, recipe),
-                            promoted.address,
-                            None,
-                            actor_id,
-                        ),
-                    ),
-                    members=newcomer.members,
-                    capacity=capacity,
-                    quota=newcomer.quota,
-                    domain=newcomer.domain,
-                )
+                roots = {message_root: _DurableRoot("root", recipe, promoted.address)}
+                record = self._capture(newcomer, roots, expires_at)
                 # Persist the live session projection; the opening request has no participants yet.
                 # Publishing that empty projection could authorize another user's replacement.
                 token = await self.store.commit(
@@ -415,14 +403,7 @@ class DurableSessionRuntime:
                     raise MessageRootStateError(message)
                 consumed = True
                 assert isinstance(newcomer, DurableSession)
-                self._bind(
-                    newcomer,
-                    token,
-                    expires_at=expires_at,
-                    message_root_ids={message_root: "root"},
-                    recipes={message_root: recipe},
-                    addresses={message_root: promoted.address},
-                )
+                self._bind(newcomer, token, expires_at=expires_at, roots=roots)
 
             try:
                 return await self.sessions._open_coordinated(
@@ -573,9 +554,10 @@ class DurableSessionRuntime:
                     session,
                     token,
                     expires_at=record.expires_at,
-                    message_root_ids={by_id[state.id]: state.id for state in remaining},
-                    recipes={by_id[state.id]: state.state.component_key for state in remaining},
-                    addresses={by_id[state.id]: state.address for state in remaining},
+                    roots={
+                        by_id[state.id]: _DurableRoot(state.id, state.state.component_key, state.address)
+                        for state in remaining
+                    },
                 )
                 report.restored.append(_item_from_record(record, "restored"))
                 self._request_checkpoint(record.id)
@@ -630,11 +612,8 @@ class DurableSessionRuntime:
             if isinstance(promoted, NotDurable):
                 return promoted
             active = self._active_for(session)
-            message_root_id = str(uuid4())
             session._attach_existing(message_root, parent=parent, actor_id=actor_id)
-            active.message_root_ids[message_root] = message_root_id
-            active.recipes[message_root] = recipe
-            active.addresses[message_root] = promoted.address
+            active.roots[message_root] = _DurableRoot(str(uuid4()), recipe, promoted.address)
             self._observe(active, message_root)
         await self._checkpoint(active)
         return Opened(session, result)
@@ -645,11 +624,9 @@ class DurableSessionRuntime:
         token: ClaimToken,
         *,
         expires_at: float | None,
-        message_root_ids: dict[MessageRoot, str],
-        recipes: dict[MessageRoot, str],
-        addresses: dict[MessageRoot, DurableAddress],
+        roots: dict[MessageRoot, _DurableRoot],
     ) -> None:
-        active = _ActiveSession(session, token, expires_at, message_root_ids, recipes, addresses)
+        active = _ActiveSession(session, token, expires_at, roots)
         self._active[token.key] = active
         self._by_session[session] = token.key
         session._durable_runtime = self
@@ -664,9 +641,7 @@ class DurableSessionRuntime:
             if finished_root is active.session.root:
                 await self._finish_record(active.token.key)
                 return
-            active.message_root_ids.pop(finished_root, None)
-            active.recipes.pop(finished_root, None)
-            active.addresses.pop(finished_root, None)
+            active.roots.pop(finished_root, None)
             self._request_checkpoint(active.token.key)
 
         message_root.on_committed(committed)
@@ -700,7 +675,7 @@ class DurableSessionRuntime:
     async def _checkpoint(self, active: _ActiveSession) -> bool:
         try:
             async with active.writes:
-                record = self._capture(active)
+                record = self._capture(active.session, active.roots, active.expires_at)
                 saved = await self.store.save(
                     active.token,
                     dumps_snapshot(active.session.snapshot),
@@ -717,8 +692,9 @@ class DurableSessionRuntime:
         active.health = DurabilityHealth.HEALTHY
         return True
 
-    def _capture(self, active: _ActiveSession) -> DurableSessionRecord:
-        session = active.session
+    def _capture(
+        self, session: Session, roots: Mapping[MessageRoot, _DurableRoot], expires_at: float | None
+    ) -> DurableSessionRecord:
         # `Session.key` is `Hashable | None` because an ad-hoc session need not be keyed. A
         # durable one always is: the key is how recovery finds the record again.
         if not isinstance(session.key, SessionKey):
@@ -726,10 +702,10 @@ class DurableSessionRuntime:
             raise MessageRootStateError(message)
         message_roots = tuple(
             SessionRootRecord(
-                active.message_root_ids[message_root],
-                self.components.capture(message_root, active.recipes[message_root]),
-                active.addresses[message_root],
-                None if (parent := session.parent_of(message_root)) is None else active.message_root_ids[parent],
+                roots[message_root].id,
+                self.components.capture(message_root, roots[message_root].recipe),
+                roots[message_root].address,
+                None if (parent := session.parent_of(message_root)) is None else roots[parent].id,
                 session.actor_for(message_root),
             )
             for message_root in session.message_roots
@@ -740,7 +716,7 @@ class DurableSessionRuntime:
             session.key,
             session.snapshot.actor_id,
             session.opened_at.timestamp(),
-            active.expires_at,
+            expires_at,
             message_roots,
             members=session.members,
             capacity=session.capacity,
