@@ -223,6 +223,10 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         run yet cannot say what it reads and may still be handed a value by `replace`.
         """
 
+    @override
+    def __str__(self) -> str:
+        return self._label
+
     @property
     @override
     def address(self) -> CellAddress:
@@ -285,7 +289,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         if not isinstance(self._status, Pending):
             return self._status
         # Check for a cycle before joining a load, or the loader could wait on itself.
-        with settling(self, self._label):
+        with settling(self):
             return await self._loaded()
 
     async def reload(self) -> ResourceStatus[ValueT]:

@@ -405,6 +405,10 @@ class _Derived(_ReactiveSource):
         self.owner = owner
         self._memo = _ComputedMemo(reuse=reuse)
 
+    @override
+    def __str__(self) -> str:
+        return self._label
+
     @property
     @override
     def address(self) -> None:
@@ -482,7 +486,7 @@ class _ComputedMemo:
             with (
                 capture_reusable_reads(enabled=capture_enabled) as capture,
                 _DEPENDENCY_COLLECTOR.set(cache),
-                settling(node, node._label),
+                settling(node),
                 read_only(),
             ):
                 value = node._function(node.owner)

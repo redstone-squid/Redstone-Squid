@@ -112,10 +112,13 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
     ) -> None:
         self._loader = loader
         self.context = context
-        self._label = context.name
         self._signal = Signal()
         self._status: OperationStatus[ValueT, ProgressT] = Pending(initial)
         self._execution: _Execution[OperationStatus[ValueT, ProgressT]] = _Execution()
+
+    @override
+    def __str__(self) -> str:
+        return self.context.name
 
     @property
     def status(self) -> OperationStatus[ValueT, ProgressT]:
@@ -152,7 +155,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
     @override
     async def resolve(self) -> OperationStatus[ValueT, ProgressT]:
         """Run or join this execution and return its status instead of unwrapping its value."""
-        with settling(self, self._label):
+        with settling(self):
             return await self._execution.run(self._execute, lambda: self._status)
 
     def _set_progress(self, value: ProgressT) -> None:

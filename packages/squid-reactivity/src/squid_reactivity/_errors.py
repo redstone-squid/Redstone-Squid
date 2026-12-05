@@ -32,7 +32,7 @@ class _AtomicResourcePending(ResourceNotReadyError):
 
     def __init__(self, resource: Resource[Any]) -> None:
         self.resource = resource
-        super().__init__(f"atomic resource {resource._label!r} is pending")
+        super().__init__(f"atomic resource {str(resource)!r} is pending")
 
 
 class ReactiveWriteError(ReactivityError, RuntimeError):
