@@ -459,7 +459,11 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
         original = {
             (row.criterion, row.title.category.identity): (row.id, row.record_id)
             for row in (
-                await session.scalars(select(RecordDefinition).options(selectinload(RecordDefinition.title)))
+                await session.scalars(
+                    select(RecordDefinition).options(
+                        selectinload(RecordDefinition.title).selectinload(TimelineTitle.category)
+                    )
+                )
             ).all()
         }
     with record_queries(sessions) as repeated_queries:
@@ -482,7 +486,11 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
 
     async with sessions() as session:
         definitions = (
-            await session.scalars(select(RecordDefinition).options(selectinload(RecordDefinition.title)))
+            await session.scalars(
+                select(RecordDefinition).options(
+                    selectinload(RecordDefinition.title).selectinload(TimelineTitle.category)
+                )
+            )
         ).all()
         tags = (await session.scalars(select(RecordDefinitionTag))).all()
     assert len(definitions) == 221 * len(RecordCriterion)
@@ -535,7 +543,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
         next_definitions = (
             await session.scalars(
                 select(RecordDefinition)
-                .options(selectinload(RecordDefinition.title))
+                .options(selectinload(RecordDefinition.title).selectinload(TimelineTitle.category))
                 .where(RecordDefinition.rules_revision_id == next_rules_revision_id)
             )
         ).all()

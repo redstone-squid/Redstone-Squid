@@ -10,6 +10,7 @@ from uuid import uuid4
 import anyio
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import selectinload
 from whenever import Instant
 
 from squid.core.accounts.models import Account
@@ -298,7 +299,7 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     assert smallest.outcome == "holds"
     assert smallest.record_id is not None
     async with sessions() as session:
-        title = await session.get(TimelineTitle, smallest.record_id)
+        title = await session.get(TimelineTitle, smallest.record_id, options=[selectinload(TimelineTitle.category)])
     assert title is not None
     assert (title.category.identity, title.base_title) == (CategoryIdentity(DoorShape("2x2", "Door")), "smallest")
     assert smallest.edition == "Java"

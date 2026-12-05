@@ -173,7 +173,7 @@ class TimelineTitle(Base, kw_only=True):
     build_kind: Mapped[str] = mapped_column(Text)
     edition: Mapped[str] = mapped_column(Text)
     category_id: Mapped[int] = mapped_column(ForeignKey("record_categories.id", ondelete="RESTRICT"))
-    category: Mapped[RecordCategory] = relationship(lazy="selectin", init=False, repr=False)
+    category: Mapped[RecordCategory] = relationship(lazy="raise_on_sql", init=False, repr=False)
     base_title: Mapped[str] = mapped_column(Text)
     fingerprint: Mapped[bytes] = mapped_column(LargeBinary)
     """A digest of the title's periods, empty while it has none."""

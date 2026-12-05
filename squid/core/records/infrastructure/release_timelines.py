@@ -32,7 +32,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, selectinload
 from whenever import Instant
 
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -483,7 +483,7 @@ async def title_standing(
     retired. Return None for an unknown title or scope, or when nothing was held at
     `at` or published by `as_published_at`.
     """
-    title = await session.get(TimelineTitle, title_id)
+    title = await session.get(TimelineTitle, title_id, options=[selectinload(TimelineTitle.category)])
     if title is None:
         return None
     release = await _resolve_scope(session, title.edition, version)
@@ -656,7 +656,7 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
     Ties and contenders' missing facts may differ inside a run. Holders are left for the
     caller to describe.
     """
-    title = await session.get(TimelineTitle, title_id)
+    title = await session.get(TimelineTitle, title_id, options=[selectinload(TimelineTitle.category)])
     if title is None:
         return ()
     rows = await session.execute(
@@ -742,6 +742,7 @@ async def title_definitions(
         select(TimelineTitle, RecordDefinition)
         .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
         .where(TimelineTitle.id.in_(title_ids))
+        .options(selectinload(TimelineTitle.category))
     )
     return {title.id: (title, definition) for title, definition in rows}
 
@@ -894,6 +895,7 @@ def standing_rows(scope: frozenset[int] | None) -> Select[TimelineTitle, dict[st
         .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
         .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
         .with_only_columns(TimelineTitle, TimelineOutcome.payload, Version)
+        .options(selectinload(TimelineTitle.category))
     )
     return type_cast(Select[TimelineTitle, dict[str, object], Version | None], statement)
 
