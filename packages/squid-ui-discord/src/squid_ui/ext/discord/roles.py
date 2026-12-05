@@ -15,7 +15,7 @@ from typing import Any, Protocol, override
 import discord
 from squid_ui.authoring.presentations import change_interaction, corresponds, losses, ref
 from squid_ui.authoring.semantic import LayoutNode
-from squid_ui.content.emoji import EmojiLike, normalize_emoji
+from squid_ui.content.emoji import Emoji, EmojiLike, normalize_emoji
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.primitives.nodes import (
     ControlGroup,
@@ -71,14 +71,19 @@ class RoleOption:
 
     role_id: int
     label: TextLike
-    emoji: EmojiLike | None = None
+    emoji: Emoji | None = None
     description: TextLike | None = None
 
-    def __post_init__(self) -> None:
-        if type(self.role_id) is not int or self.role_id <= 0:
+    def __init__(
+        self, role_id: int, label: TextLike, emoji: EmojiLike | None = None, description: TextLike | None = None
+    ) -> None:
+        if type(role_id) is not int or role_id <= 0:
             message = "RoleOption.role_id must be a positive integer"
             raise ValueError(message)
-        object.__setattr__(self, "emoji", normalize_emoji(self.emoji))
+        object.__setattr__(self, "role_id", role_id)
+        object.__setattr__(self, "label", label)
+        object.__setattr__(self, "emoji", normalize_emoji(emoji))
+        object.__setattr__(self, "description", description)
 
 
 @dataclass(frozen=True, slots=True)

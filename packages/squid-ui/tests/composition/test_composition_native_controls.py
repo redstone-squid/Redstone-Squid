@@ -84,7 +84,7 @@ def test_premium_button_alternative_cannot_silently_change_the_sku() -> None:
 def test_native_rows_preserve_keys_emoji_and_routed_controls(target: Target[Any, Any, Any, Any]) -> None:
     controls = native.Row(
         (
-            native.Button(None, untouched, "emoji", emoji="✅"),
+            native.Button(None, untouched, "emoji", emoji=native.Emoji("✅")),
             native.RoutedButton("Route", "test.route", disabled=True),
             native.LinkButton("Docs", "https://example.com", disabled=True),
         )

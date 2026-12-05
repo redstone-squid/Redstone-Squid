@@ -5,7 +5,7 @@
 import pytest
 
 import squid_ui.ext.discord as sd
-from squid_i18n import plain
+from squid_i18n import plain, source_text
 from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.ext.discord.primitives import (
     ActionStyle,
@@ -21,6 +21,7 @@ from squid_ui.ext.discord.primitives import (
     Gallery,
     GalleryItem,
     Heading,
+    Lines,
     Panel,
     Row,
     Section,
@@ -51,6 +52,16 @@ def test_v2_factories_build_the_exact_primitive_ir() -> None:
     assert sd.v2.gallery("https://example.com/a.png", sd.v2.gallery_item("b.png", spoiler=True)) == Gallery(
         (GalleryItem("https://example.com/a.png"), GalleryItem("b.png", spoiler=True))
     )
+
+
+def test_lines_capture_templates_once_at_construction() -> None:
+    values = ["first"]
+    template = t"{values}"
+    node = Lines((template,))
+    assert node == sd.v2.lines(template)
+
+    values.append("second")
+    assert tuple(map(source_text, node.lines)) == ("['first']",)
 
 
 def test_v2_file_factory_reads_the_asset_metadata() -> None:
