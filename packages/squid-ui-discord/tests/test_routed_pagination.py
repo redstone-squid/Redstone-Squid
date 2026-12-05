@@ -15,7 +15,6 @@ from squid_ui.ext.discord.navigation_controls import default_nav, page_jump_nav,
 from squid_ui.ext.discord.primitives import Lines, Paginate
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.testing import interaction_harness, query
-from squid_ui.interactions.ownership import Uncontrolled
 from squid_ui.overflow import RoutedPage
 from squid_ui.pages import PagePosition
 from squid_ui.planning import ExactPlanCache, PartitionHintCache, Target, plan
@@ -259,9 +258,7 @@ async def test_semantic_list_preserves_global_numbering_and_controlled_turns() -
 
 
 def test_uncontrolled_semantic_region_accepts_last_page_seed() -> None:
-    document = sl.stack(*(sl.paragraph(str(index) * 20) for index in range(4))).paged(
-        key="region", chars=40, page=Uncontrolled(-1)
-    )
+    document = sl.stack(*(sl.paragraph(str(index) * 20) for index in range(4))).paged(key="region", chars=40, page=-1)
     result = plan(document, target=DISCORD_V2_DPY27, nav=default_nav)
     assert result.scene.pagers[0].pages is not None
     assert result.scene.pagers[0].page == result.scene.pagers[0].pages - 1

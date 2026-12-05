@@ -56,7 +56,7 @@ class InputPreparation:
         match node:
             case adaptations.Paged() | sem.List() | sem.Navigation():
                 if isinstance(node, adaptations.Paged):
-                    if not self.policy.character_axis:
+                    if node.chars is not None and not self.policy.character_axis:
                         msg = "Paged requires one shared character axis; use regions with this target's resource limits"
                         raise UnsupportedSemanticError(msg)
                     return replace(node, node=self.visit(node.node))

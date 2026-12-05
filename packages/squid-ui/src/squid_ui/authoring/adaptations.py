@@ -9,7 +9,7 @@ nearest one wins. `intact` withdraws it for a subtree, such as a warning inside 
 section.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from enum import IntEnum
@@ -17,7 +17,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from squid_ui.content.text import TextLike
-from squid_ui.overflow import FIRST_PAGE, PageOwnership
+from squid_ui.overflow import FIRST_PAGE, PageEvent, PageOwnership, RoutedPage, page_owner
+from squid_ui.pages import InitialPage
 from squid_ui.target_types import Axis, Renderable, RenderTarget, Structure
 
 if TYPE_CHECKING:
@@ -87,16 +88,29 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         self,
         *,
         key: str,
-        chars: int,
+        chars: int | None = None,
         min: int = 0,
         stretch: int = 0,
         min_fill: int = 0,
         widows: int = 1,
-        page: PageOwnership = FIRST_PAGE,
+        page: int | InitialPage | RoutedPage = 0,
+        on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
         footer: Callable[[LayoutContext], TextLike] | None = None,
-    ) -> Budgeted[RenderTargetT, ContextT]:
-        """Split this node's children into pages of about ``chars`` characters, keyed by ``key``."""
-        return Budgeted(Paged(self, key, chars, min_fill, widows, page, footer), CharacterBudget(min, chars, stretch))
+    ) -> Paged[RenderTargetT, ContextT] | Budgeted[RenderTargetT, ContextT]:
+        """Split this node into pages keyed by ``key``.
+
+        Pages fill the space the message has left, or about ``chars`` characters each.
+        ``min`` and ``stretch`` budget a ``chars`` page against its neighbours. ``page``
+        is where it opens; ``-1`` opens on the last page. With ``on_change`` the
+        application keeps the page.
+        """
+        paged = Paged(self, key, chars, min_fill, widows, page_owner(page, on_change), footer)
+        if chars is None:
+            if min or stretch:
+                message = "paged() needs chars to budget min or stretch"
+                raise ValueError(message)
+            return paged
+        return Budgeted(paged, CharacterBudget(min, chars, stretch))
 
 
 class Wrapper[RenderTargetT = RenderTarget, ContextT = object](Renderable[RenderTargetT, ContextT]):
@@ -234,11 +248,14 @@ class KeepWithNext[RenderTargetT = RenderTarget, ContextT = object](
 class Paged[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
-    """Paginate a keyed region's children, resolving `page` after measuring their sizes."""
+    """Paginate a keyed region's children, resolving `page` after measuring their sizes.
+
+    Without ``chars``, a page takes whatever space the message has left.
+    """
 
     node: Renderable[RenderTargetT, ContextT]
     key: str
-    chars: int
+    chars: int | None
     min_fill: int = 0
     widows: int = 1
     page: PageOwnership = FIRST_PAGE
@@ -248,7 +265,7 @@ class Paged[RenderTargetT = RenderTarget, ContextT = object](
         if not self.key:
             message = "paged region key must not be empty"
             raise ValueError(message)
-        if self.chars < 1:
+        if self.chars is not None and self.chars < 1:
             message = "paged region chars must be positive"
             raise ValueError(message)
         if self.min_fill < 0:
