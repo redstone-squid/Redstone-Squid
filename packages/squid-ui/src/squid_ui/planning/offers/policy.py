@@ -130,7 +130,9 @@ class OfferScope[RenderTargetT, ContextT]:
     def page_breaks(self, payload: TextRealization) -> FragmentContract[Realization] | None:
         """Where long text may continue on the next page, or None when it is short.
 
-        Code breaks only between lines, except inside a line longer than half a page.
+        Code breaks only between lines, except every few hundred characters inside a line
+        longer than half a page. Breaks closer than a sixty-fourth of a page are skipped, so
+        a run of empty lines cannot flood the search with page ends.
         """
         capacity = self.text_capacity
         length = sum(len(tree.plain(node)) for node in payload.nodes)
@@ -140,15 +142,22 @@ class OfferScope[RenderTargetT, ContextT]:
         ends = text_ends(payload.nodes)
         if payload.role == "code":
             plain = "".join(tree.plain(node) for node in payload.nodes)
+            legal = set(ends)
+            step, gap = max(1, min(256, capacity // 8)), max(1, capacity // 64)
             breaks: list[int] = []
-            start = 0
-            for line in plain.splitlines(keepends=True):
-                end = start + len(line)
+            last = start = 0
+            for line in plain.split("\n"):
+                end = start + len(line) + 1
                 if len(line) > capacity // 2:
-                    breaks.extend(cut for cut in ends if start < cut < end)
-                breaks.append(end)
+                    for cut in ends:
+                        if start < cut < end and cut - last >= step:
+                            breaks.append(cut)
+                            last = cut
+                if end - last >= gap:
+                    breaks.append(end)
+                    last = end
                 start = end
-            ends = tuple(cut for cut in dict.fromkeys(breaks) if cut in set(ends))
+            ends = tuple(cut for cut in dict.fromkeys((*breaks, length)) if cut in legal and cut <= length)
         return FragmentContract(
             (frozenset({self.occurrence.reference}),) * length, ends, payload.fragment, continuations=True
         )
