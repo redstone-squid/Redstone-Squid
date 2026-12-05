@@ -74,9 +74,9 @@ class OfferScope[RenderTargetT, ContextT]:
 
     Attributes:
         text_capacity: Characters the occurrence's text may use, or None when unconstrained.
-        keep: Which end of the text a `Truncated` or `BestEffort` ancestor lets shortening keep.
-            None means the text may not be shortened.
-        spill: Whether a `Spilled` or `BestEffort` ancestor lets text continue onto later pages.
+        keep: Which end of the text the nearest `Truncated` or `BestEffort` ancestor lets shortening
+            keep. None means the text may not be shortened.
+        spill: Whether the nearest `Spilled` or `BestEffort` ancestor lets text continue onto later pages.
         inside_panel: Whether a block, section, article, aside, panel, or card encloses the occurrence.
     """
 
@@ -99,18 +99,19 @@ class OfferScope[RenderTargetT, ContextT]:
         text_capacity = context.capacities.get(Axis.DISPLAY_TEXT, policy.text_limit)
         keep: Literal["head", "tail"] | None = None
         spill = False
-        inside_panel = False
-        for ancestor in occurrence.ancestors():
-            inside_panel |= (
-                isinstance(ancestor, sem.Section | sem.Article | sem.Aside) or NativeTraits.of(ancestor).panel
-            )
-            if isinstance(ancestor, adaptations.Truncated):
-                keep = ancestor.keep
-                spill = False
-            elif isinstance(ancestor, adaptations.Spilled):
-                keep, spill = None, True
-            elif isinstance(ancestor, adaptations.BestEffort):
+        match adaptations.text_loss_permission(occurrence.ancestors()):
+            case adaptations.Truncated(keep=keep):
+                pass
+            case adaptations.Spilled():
+                spill = True
+            case adaptations.BestEffort():
                 keep, spill = "head", True
+            case None:
+                pass
+        inside_panel = any(
+            isinstance(ancestor, sem.Section | sem.Article | sem.Aside) or NativeTraits.of(ancestor).panel
+            for ancestor in occurrence.ancestors()
+        )
         if inside_panel and policy.panel_text_limit is not None:
             text_capacity = policy.panel_text_limit
         for ancestor in occurrence.ancestors():

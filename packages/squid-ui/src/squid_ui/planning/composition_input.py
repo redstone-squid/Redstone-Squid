@@ -79,6 +79,12 @@ class InputPreparation:
                     return replace(node, node=self.visit(node.node))
                 finally:
                     self.shortening_depth -= 1
+            case adaptations.Intact():
+                depth, self.shortening_depth = self.shortening_depth, 0
+                try:
+                    return replace(node, node=self.visit(node.node))
+                finally:
+                    self.shortening_depth = depth
             case sem.Fields():
                 return node
             case adaptations.Unbreakable() | adaptations.KeepWithNext() | adaptations.Budgeted():

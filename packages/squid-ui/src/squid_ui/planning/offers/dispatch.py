@@ -145,6 +145,7 @@ def semantic_offers[RenderTargetT, ContextT](
             | adaptations.Truncated()
             | adaptations.Spilled()
             | adaptations.BestEffort()
+            | adaptations.Intact()
             | sem.Paginated()
             | adaptations.Paged()
             | adaptations.Budgeted()

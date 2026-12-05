@@ -3,9 +3,13 @@
 Each wrapper grants the planner one permission or constraint over the node it wraps,
 such as shortening prose or keeping a region on one page. Framework nodes build them
 with the `Adaptable` methods, for example ``sl.paragraph(text).truncate()``.
+
+Permission to lose text (`truncate`, `spill`, `best_effort`) reaches every descendant, and the
+nearest one wins. `intact` withdraws it for a subtree, such as a warning inside a best-effort
+section.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from enum import IntEnum
@@ -43,6 +47,10 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
     def spill(self) -> Spilled[RenderTargetT, ContextT]:
         """Allow a static collection in this node to omit its lowest-priority entries."""
         return Spilled(self)
+
+    def intact(self) -> Intact[RenderTargetT, ContextT]:
+        """Keep this node's text whole even when an ancestor allows shortening or spilling it."""
+        return Intact(self)
 
     def optional(self, *, importance: Importance = Importance.LOW) -> OptionalContent[RenderTargetT, ContextT]:
         """Allow the whole node to disappear as an explicit last resort."""
@@ -117,6 +125,26 @@ class Spilled[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
     node: Renderable[RenderTargetT, ContextT]
+
+
+@dataclass(frozen=True, slots=True)
+class Intact[RenderTargetT = RenderTarget, ContextT = object](
+    Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
+):
+    node: Renderable[RenderTargetT, ContextT]
+
+
+def text_loss_permission(ancestors: Iterable[object]) -> Truncated | Spilled | BestEffort | None:
+    """The nearest ancestor that lets text be shortened or spilled, given ancestors nearest first.
+
+    None when no ancestor grants it, or when an `Intact` comes first.
+    """
+    for ancestor in ancestors:
+        if isinstance(ancestor, Truncated | Spilled | BestEffort):
+            return ancestor
+        if isinstance(ancestor, Intact):
+            return None
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,6 +265,7 @@ __all__ = [
     "Budgeted",
     "CharacterBudget",
     "Importance",
+    "Intact",
     "KeepWithNext",
     "OptionalContent",
     "Paged",
@@ -244,4 +273,5 @@ __all__ = [
     "Truncated",
     "Unbreakable",
     "Wrapper",
+    "text_loss_permission",
 ]

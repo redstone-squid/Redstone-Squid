@@ -1,6 +1,6 @@
 """Check presentation correspondence and preserved layout boundaries."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import cast
@@ -256,7 +256,7 @@ def budget_floor[RenderTargetT, ContextT](
     reference: SemanticRef,
     inherited: Iterable[SemanticValue[RenderTargetT, ContextT]] = (),
 ) -> int:
-    """Return the hard character reservation after explicit best-effort permission."""
+    """Return the hard character reservation, which a best-effort ancestor outside any `Intact` waives."""
     unit = graph.units[reference]
     budget = unit.value
     if (
@@ -265,14 +265,19 @@ def budget_floor[RenderTargetT, ContextT](
         or isinstance(budget.node, adaptations.BestEffort)
     ):
         return 0
-    if any(isinstance(value, adaptations.BestEffort) for value in inherited):
-        return 0
-    parent = unit.parent
-    while parent is not None:
-        ancestor = graph.units[parent]
-        if isinstance(ancestor.value, adaptations.BestEffort):
+
+    def ancestors() -> Iterator[object]:
+        parent = unit.parent
+        while parent is not None:
+            yield graph.units[parent].value
+            parent = graph.units[parent].parent
+        yield from inherited
+
+    for ancestor in ancestors():
+        if isinstance(ancestor, adaptations.Intact):
+            break
+        if isinstance(ancestor, adaptations.BestEffort):
             return 0
-        parent = ancestor.parent
     return budget.characters.minimum
 
 

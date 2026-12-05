@@ -3,7 +3,7 @@
 import pytest
 
 from squid_ui.authoring.adaptations import Importance
-from squid_ui.authoring.semantic import Paragraph
+from squid_ui.authoring.semantic import Paragraph, Stack
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.planning import plan
@@ -20,6 +20,25 @@ def test_truncate_explicitly_grants_prose_loss() -> None:
 
     assert len(result.scene.expect_body(discord_scene.ComponentsV2).children[0].content) == 4000  # type: ignore[union-attr]
     assert result.report.events[0].severity.value == "degradation"
+
+
+def test_the_nearest_shortening_permission_wins() -> None:
+    body = "HEAD " + "x" * 5000 + " TAIL"
+    result = plan(Stack((Paragraph(body).truncate(keep="tail"),)).truncate(), target=DISCORD_V2_DPY27)
+
+    content = result.scene.expect_body(discord_scene.ComponentsV2).children[0].content  # type: ignore[union-attr]
+    assert content.endswith("TAIL") and "HEAD" not in content
+
+
+def test_intact_withdraws_an_inherited_permission() -> None:
+    with pytest.raises(CompositionInfeasibleError):
+        plan(Stack((Paragraph("x" * 5000).intact(),)).best_effort(), target=DISCORD_V2_DPY27)
+
+
+def test_a_permission_inside_intact_applies_again() -> None:
+    result = plan(Stack((Paragraph("x" * 5000).truncate(),)).intact(), target=DISCORD_V2_DPY27)
+
+    assert len(result.scene.expect_body(discord_scene.ComponentsV2).children[0].content) == 4000  # type: ignore[union-attr]
 
 
 def test_optional_explicitly_grants_whole_node_loss() -> None:

@@ -107,6 +107,7 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
     adaptations.Spilled: lambda: sl.paragraph("spillable").spill(),
     adaptations.OptionalContent: lambda: sl.paragraph("optional").optional(),
     adaptations.BestEffort: lambda: sl.paragraph("best effort").best_effort(),
+    adaptations.Intact: lambda: sl.paragraph("intact").intact(),
     adaptations.Budgeted: lambda: sl.paragraph("budgeted").budget(min=0, prefer=200),
     adaptations.Unbreakable: lambda: sl.paragraph("atomic").unbreakable(),
     adaptations.KeepWithNext: lambda: sl.paragraph("attached").keep_with_next(),

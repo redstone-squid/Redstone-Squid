@@ -24,6 +24,7 @@ from squid_ui.authoring.adaptations import (
     BestEffort,
     Budgeted,
     Importance,
+    Intact,
     KeepWithNext,
     OptionalContent,
     Paged,
@@ -826,6 +827,7 @@ type Adaptation[RenderTargetT = RenderTarget, ContextT = object] = (
     | Spilled[RenderTargetT, ContextT]
     | OptionalContent[RenderTargetT, ContextT]
     | BestEffort[RenderTargetT, ContextT]
+    | Intact[RenderTargetT, ContextT]
     | Budgeted[RenderTargetT, ContextT]
     | Unbreakable[RenderTargetT, ContextT]
     | KeepWithNext[RenderTargetT, ContextT]

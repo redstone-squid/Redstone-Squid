@@ -209,6 +209,7 @@ def region_cursor_key[RenderTargetT, ContextT](occurrence: SemanticOccurrence[Re
             | adaptations.Truncated
             | adaptations.Spilled
             | adaptations.BestEffort
+            | adaptations.Intact
             | RootRegion,
         ):
             parts.append(quote(ref.keys[-1], safe=""))

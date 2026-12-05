@@ -632,6 +632,7 @@ def container_offers[RenderTargetT, ContextT](
     | adaptations.Truncated[RenderTargetT, ContextT]
     | adaptations.Spilled[RenderTargetT, ContextT]
     | adaptations.BestEffort[RenderTargetT, ContextT]
+    | adaptations.Intact[RenderTargetT, ContextT]
     | sem.Paginated[RenderTargetT, ContextT]
     | adaptations.Paged[RenderTargetT, ContextT]
     | adaptations.Budgeted[RenderTargetT, ContextT]
