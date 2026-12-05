@@ -30,6 +30,7 @@ from squid_ui.ext.discord.messages.wiring import AnyMountedView
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
+from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.result import PlanResult
 from squid_ui.profiling import NOOP_OPERATION, GenerationDecision, OperationRecorder
 from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
@@ -87,6 +88,18 @@ class _PublishedMessage:
         )
 
 
+class _PlanCaches:
+    """The planner caches one message root keeps between renders.
+
+    `hints` remembers partition choices across documents. `exact` holds the committed
+    plan, so an unchanged document and presentation revision skip planning entirely.
+    """
+
+    def __init__(self) -> None:
+        self.hints = PartitionHintCache(32)
+        self.exact: ExactPlanCache = ExactPlanCache()
+
+
 class _MessagePublication[RenderTargetT: DiscordTarget]:
     """Track the adopted plan and each message's confirmed display.
 
@@ -113,6 +126,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self._committed = committed
         self._presented = presented
         self._track = track
+        self.plans = _PlanCaches()
         self.status = MessageRootStatus.ACTIVE
         self._adopted: _AdoptedPlan[RenderTargetT] | None = None
         self.messages: tuple[_PublishedMessage, ...] = (_PublishedMessage(),)
@@ -295,7 +309,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self._behind = False
         presentation = self._runtime.presentation
         presentation.apply_updates(candidate.session_updates)
-        self._runtime.exact_plan_cache.commit(candidate.plan, presentation)
+        self.plans.exact.commit(candidate.plan, presentation)
         plans = (candidate.plan, *(part.plan for part in candidate.planned_continuations))
         visible = (
             None
@@ -460,8 +474,9 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             self._track()
 
     def close(self) -> None:
-        """End any staged test render and stop the committed view."""
+        """End any staged test render, stop the committed view, and release the committed plan."""
         self.supersede()
+        self.plans.exact.clear()
         for message in self.messages:
             if message.view is not None:
                 message.view.stop()

@@ -106,17 +106,12 @@ def test_finish_releases_live_planning_generations() -> None:
     receiver = Receiver()
     reference = weakref.ref(receiver)
     document = ui.Document((ui.actions(ui.action("Run", receiver.handle, key="run"), key="actions", overflow="menu"),))
-    result = ui.planning.plan(
-        document, target=DISCORD_V2_DPY27, session=runtime.presentation, snapshot=runtime.exact_plan_cache
-    )
+    result = ui.planning.plan(document, target=DISCORD_V2_DPY27, session=runtime.presentation)
     runtime.presentation.apply_updates(result.session_updates)
-    runtime.exact_plan_cache.commit(result, runtime.presentation)
     del result, document, receiver
     gc.collect()
     assert reference() is not None
     runtime.finish()
     gc.collect()
     assert reference() is None
-    assert runtime.exact_plan_cache.committed is None
     assert runtime.presentation.retained_composition is None
-    assert runtime.exact_plan_cache.fingerprints.snapshot().entries == 0

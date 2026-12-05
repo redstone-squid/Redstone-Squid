@@ -119,7 +119,7 @@ async def test_a_single_message_in_a_spread_commits_the_exact_plan() -> None:
 
     assert len(delivery.sent) == 1
     assert root.plan is not None
-    assert root.runtime.exact_plan_cache.committed is root.plan
+    assert root._publication.plans.exact.committed is root.plan
 
 
 async def test_a_single_message_root_still_fails_to_lay_out() -> None:

@@ -12,7 +12,6 @@ from squid_ui.authoring.semantic import ComponentPlacement, Document, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.presentation_state import PresentationState, RevealsConsumed
 from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
 from squid_ui.runtime.definition import AnyComponent, Component
@@ -75,7 +74,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         on_invalidate: Callable[[], None] | None = None,
         on_reactive_invalidate: Callable[[DependencyAddress], None] | None = None,
         context: Mapping[ContextKey[Any], object] | None = None,
-        partition_hint_cache: PartitionHintCache | None = None,
         execution_host: UIExecutionHost | None = None,
         on_service_error: ServiceFailure | None = None,
     ) -> None:
@@ -93,8 +91,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self.subscriptions = Subscriptions(self._reactive_changed)
         self._context = dict(context or {})
         self._context_view = MappingProxyType(self._context)
-        self.partition_hint_cache = partition_hint_cache if partition_hint_cache is not None else PartitionHintCache(32)
-        self.exact_plan_cache = ExactPlanCache()
         self._visible: dict[str, AnyComponent] = {}
         self._visible_view = MappingProxyType(self._visible)
         self._components: dict[str, AnyComponent] = {}
@@ -570,7 +566,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._components.clear()
         self._cache.clear()
         self.queries.publish(())
-        self.exact_plan_cache.clear()
         self.presentation.retained_composition = None
         errors = self._take_hook_errors()
         if errors is not None:
