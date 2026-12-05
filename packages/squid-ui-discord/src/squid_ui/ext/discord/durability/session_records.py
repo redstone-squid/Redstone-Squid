@@ -22,7 +22,6 @@ from squid_ui.ext.discord.sessions import (
     UserScope,
 )
 
-from . import FrontendAddress, MessageRootState, MessageRootStateCodec, MessageRootStateError
 from ._wire import (
     WireAddress,
     WireCustomScope,
@@ -34,6 +33,7 @@ from ._wire import (
     WireUserGuildScope,
     WireUserScope,
 )
+from .state import FrontendAddress, MessageRootState, MessageRootStateCodec, MessageRootStateError
 
 
 @dataclass(frozen=True, slots=True)

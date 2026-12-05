@@ -11,7 +11,7 @@ from typing import Protocol
 
 import discord
 from squid_ui.ext.discord.delivery import Abandoned, DeliveryResult, EditHandle, StaleHandleError, handle_for
-from squid_ui.ext.discord.durability import FrontendAddress
+from squid_ui.ext.discord.durability.state import FrontendAddress
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
 from squid_ui.ext.discord.messages.root import MessageRoot
 

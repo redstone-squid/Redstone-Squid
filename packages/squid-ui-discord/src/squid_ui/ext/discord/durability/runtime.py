@@ -44,7 +44,6 @@ from squid_ui.ext.discord.sessions import (
     SessionSnapshot,
 )
 
-from . import ComponentRegistry, FrontendAddress, MessageRootStateError, RestoreContext
 from .frontend import (
     DurableFrontend,
     Missing,
@@ -62,6 +61,7 @@ from .session_records import (
     encode_session_key,
     encode_session_scope,
 )
+from .state import ComponentRegistry, FrontendAddress, MessageRootStateError, RestoreContext
 
 logger = logging.getLogger(__name__)
 
