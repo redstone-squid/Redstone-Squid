@@ -17,7 +17,7 @@ from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
-from squid_ui.profiling import OperationRecorder, PresentationStatus
+from squid_ui.profiling import NOOP_OPERATION, OperationRecorder, PresentationStatus
 
 
 class Counter(Component[ComponentsV2Target]):
@@ -45,7 +45,7 @@ def capture_renewals(root: MessageRoot, monkeypatch: pytest.MonkeyPatch) -> list
     candidates: list[_LifecycleCandidate] = []
     draw = root._draw_renewal
 
-    def capture(*, disabled: bool = False, profile: OperationRecorder | None = None) -> _LifecycleCandidate:
+    def capture(*, disabled: bool = False, profile: OperationRecorder = NOOP_OPERATION) -> _LifecycleCandidate:
         candidate = draw(disabled=disabled, profile=profile)
         candidates.append(candidate)
         return candidate
@@ -362,7 +362,7 @@ async def test_suppression_observer_error_does_not_roll_back_committed_state(
     monkeypatch.setattr(root._publication, "_committed", fail)
 
     with caplog.at_level("ERROR"):
-        assert await root._present_async_update(through=None, profile=None) is None
+        assert await root._present_async_update(through=None, profile=NOOP_OPERATION) is None
 
     assert "suppression observer failed" in caplog.text
     assert "already settled" not in caplog.text

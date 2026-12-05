@@ -26,7 +26,7 @@ from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOptions
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.target import Target
-from squid_ui.profiling import OperationRecorder
+from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
 from squid_ui.runtime.definition import Component
 
 if TYPE_CHECKING:
@@ -41,7 +41,7 @@ def render_message[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     target: Target[V2Limits, scene.ComponentsV2, ComponentsV2Target, ProfileT] = DISCORD_V2_DPY27,
     cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[scene.ComponentsV2] | None = None,
-    profile: OperationRecorder | None = None,
+    profile: OperationRecorder = NOOP_OPERATION,
     **options: Unpack[PlanOptions],
 ) -> RenderedMessage[discord.ui.LayoutView, scene.ComponentsV2]:
     """Plan a logical document, then draw its resolved Components V2 scene."""

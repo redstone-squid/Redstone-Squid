@@ -74,7 +74,7 @@ from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOption
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.result import PlanReport, PlanResult
 from squid_ui.planning.target import Target
-from squid_ui.profiling import OperationRecorder
+from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
 from squid_ui.runtime.definition import Component
 from squid_ui.target_types import Renderable
 
@@ -151,7 +151,7 @@ def render_message[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     target: Target[ClassicLimits, scene.ClassicMessage, ClassicTarget, ProfileT] = DISCORD_V1_DPY27,
     cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[scene.ClassicMessage] | None = None,
-    profile: OperationRecorder | None = None,
+    profile: OperationRecorder = NOOP_OPERATION,
     **options: Unpack[PlanOptions],
 ) -> RenderedMessage[discord.ui.View | None, scene.ClassicMessage]:
     """Plan a logical document, then draw the complete classic message it resolves to."""

@@ -807,7 +807,7 @@ class MessageRoot[
             raise RuntimeError(message)
         render = self.runtime.prepare(terminal=self.finished)
         try:
-            candidate = self._draw(self._plan_tree(render, None), disabled=disabled)
+            candidate = self._draw(self._plan_tree(render), disabled=disabled)
         except BaseException:
             render.discard()
             raise
@@ -838,7 +838,7 @@ class MessageRoot[
         )
 
     def _plan_tree(
-        self, render: RenderCandidate[RenderTargetT], profile: OperationRecorder | None
+        self, render: RenderCandidate[RenderTargetT], profile: OperationRecorder = NOOP_OPERATION
     ) -> _PlannedCandidate[RenderTargetT]:
         """Plan one complete component tree without constructing Discord objects."""
         tree = render.tree
@@ -847,10 +847,9 @@ class MessageRoot[
             if component.event_frontend is not None and component.event_frontend != frontend:
                 message = f"{type(component).__name__} requires frontend {component.event_frontend!r}, got {frontend!r}"
                 raise TypeError(message)
-        context = profile.span("planner") if profile is not None else nullcontext(None)
         later: tuple[PlanResult, ...] = ()
         anchors: tuple[str | None, ...] = ()
-        with context as planner_span:
+        with profile.span("planner") as planner_span:
             try:
                 if self.max_messages > 1:
                     spread = plan_spread(
@@ -892,18 +891,16 @@ class MessageRoot[
             except (UnsolvableLayoutError, LayoutSearchExhaustedError) as error:
                 error.context["screen"] = f"{type(self.component).__module__}.{type(self.component).__qualname__}"
                 raise
-            if planner_span is not None:
-                planner_span.set_attribute("cache_hit", result.metrics.cache_hit)
-                planner_span.set_attribute("reuse", result.metrics.reuse.value)
-                planner_span.set_attribute("target_evaluations", result.metrics.target_evaluations)
-                planner_span.set_attribute("work_used", result.metrics.work_used)
-                planner_span.set_attribute("generated_states", result.metrics.generated_states)
-        if profile is not None:
-            profile.increment("planner.calls")
-            profile.increment("planner.cache_hits", int(result.metrics.cache_hit))
-            profile.increment("planner.target_evaluations", result.metrics.target_evaluations)
-            profile.increment("planner.work_used", result.metrics.work_used)
-            profile.increment("planner.generated_states", result.metrics.generated_states)
+            planner_span.set_attribute("cache_hit", result.metrics.cache_hit)
+            planner_span.set_attribute("reuse", result.metrics.reuse.value)
+            planner_span.set_attribute("target_evaluations", result.metrics.target_evaluations)
+            planner_span.set_attribute("work_used", result.metrics.work_used)
+            planner_span.set_attribute("generated_states", result.metrics.generated_states)
+        profile.increment("planner.calls")
+        profile.increment("planner.cache_hits", int(result.metrics.cache_hit))
+        profile.increment("planner.target_evaluations", result.metrics.target_evaluations)
+        profile.increment("planner.work_used", result.metrics.work_used)
+        profile.increment("planner.generated_states", result.metrics.generated_states)
         # Adaptation events record ordinary layout choices, such as showing actions as buttons.
         # Only lost content or a warning is worth logging.
         degraded = tuple(
@@ -930,7 +927,7 @@ class MessageRoot[
         staged: _PlannedCandidate[RenderTargetT],
         *,
         disabled: bool = False,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
     ) -> _Candidate[RenderTargetT]:
         """Draw a planned tree into a candidate generation."""
         generation = self._publication.issue_generation()
@@ -955,16 +952,13 @@ class MessageRoot[
             handlers.clear()
             renderer = self._renderer(self._remaining_timeout())
             before = self.render_cache.snapshot()
-            context = profile.span("renderer") if profile is not None else nullcontext(None)
-            with context as renderer_span:
+            with profile.span("renderer") as renderer_span:
                 presentation = renderer.draw(staged.plan.scene, plan=staged.plan, wire=wire)
                 after = self.render_cache.snapshot()
                 hit = after.hits > before.hits
-                if renderer_span is not None:
-                    renderer_span.set_attribute("program_cache_hit", hit)
-            if profile is not None:
-                profile.increment("renderer.program_hits", int(hit))
-                profile.increment("renderer.program_misses", int(not hit))
+                renderer_span.set_attribute("program_cache_hit", hit)
+            profile.increment("renderer.program_hits", int(hit))
+            profile.increment("renderer.program_misses", int(not hit))
             rendered = RenderedMessage(presentation, staged.plan)
             view = rendered.payload.view
             if not isinstance(view, MountedView | ClassicMountedView):
@@ -1016,20 +1010,21 @@ class MessageRoot[
         self,
         render: RenderCandidate[RenderTargetT],
         *,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
     ) -> _ApplicationCandidate[RenderTargetT]:
         """Plan first, returning an undrawn candidate only when the live scene already matches."""
         reused = self._publication.reuse_adopted(render)
         if reused is not None:
-            if profile is not None:
-                profile.increment("planner.owner_hits")
+            profile.increment("planner.owner_hits")
             return reused
         planned = self._plan_tree(render, profile)
         if self._publication.same_as_live(planned):
             return planned
         return self._draw(planned, profile=profile)
 
-    def _draw_renewal(self, *, disabled: bool = False, profile: OperationRecorder | None = None) -> _LifecycleCandidate:
+    def _draw_renewal(
+        self, *, disabled: bool = False, profile: OperationRecorder = NOOP_OPERATION
+    ) -> _LifecycleCandidate:
         """Plan the compact framework-owned renewal generation without rendering the component."""
         policy = self.expiry
         if not isinstance(policy, RenewEphemeral):
@@ -1238,7 +1233,7 @@ class MessageRoot[
         self: MessageRoot[TargetT, AdapterT],
         *,
         disabled: bool = False,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
         preflight: Literal[False] = False,
         reuse_committed: bool = False,
     ) -> _Candidate[TargetT]: ...
@@ -1248,7 +1243,7 @@ class MessageRoot[
         self: MessageRoot[TargetT, AdapterT],
         *,
         disabled: Literal[True],
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
         preflight: bool,
         reuse_committed: bool = False,
     ) -> _Candidate[TargetT]: ...
@@ -1258,7 +1253,7 @@ class MessageRoot[
         self: MessageRoot[TargetT, AdapterT],
         *,
         disabled: bool = False,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
         preflight: bool,
         reuse_committed: bool = False,
     ) -> _ApplicationCandidate[TargetT]: ...
@@ -1267,7 +1262,7 @@ class MessageRoot[
         self: MessageRoot[TargetT, AdapterT],
         *,
         disabled: bool = False,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
         preflight: bool = False,
         reuse_committed: bool = False,
     ) -> _ApplicationCandidate[TargetT]:
@@ -1280,17 +1275,11 @@ class MessageRoot[
         # Error routing downstream of a mount is isinstance-based, so a lone load failure
         # must escape the preparation task group as itself.
         with _unwrapped():
-            render = await self.runtime.load(
-                reuse_committed=reuse_committed, profile=NOOP_OPERATION if profile is None else profile
-            )
+            render = await self.runtime.load(reuse_committed=reuse_committed, profile=profile)
         try:
             if preflight and not disabled:
-                if profile is None:
-                    return self._preflight(render)
                 with profile.span("preflight"):
                     return self._preflight(render, profile=profile)
-            if profile is None:
-                return self._draw(self._plan_tree(render, None), disabled=disabled)
             with profile.span("draw"):
                 return self._draw(self._plan_tree(render, profile), disabled=disabled, profile=profile)
         except BaseException:
@@ -1303,7 +1292,7 @@ class MessageRoot[
         committed: _ApplicationCandidate[RenderTargetT],
         *,
         through: deliver.EditHandle | None = None,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
     ) -> None:
         """Advance explicit async bindings through progress and terminal paints."""
         if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
@@ -1361,15 +1350,7 @@ class MessageRoot[
 
             self._settlement_wake = wake
             try:
-                context = (
-                    profile.span(
-                        "resource_settle.visible",
-                        attributes={"count": len(bindings), "pass": pass_index},
-                    )
-                    if profile is not None
-                    else nullcontext()
-                )
-                with context:
+                with profile.span("resource_settle.visible", attributes={"count": len(bindings), "pass": pass_index}):
                     async with anyio.create_task_group() as tasks:
                         tasks.start_soon(settle)
                         tasks.start_soon(reconcile)
@@ -1388,7 +1369,7 @@ class MessageRoot[
         self,
         *,
         through: deliver.EditHandle | None,
-        profile: OperationRecorder | None,
+        profile: OperationRecorder,
     ) -> _ApplicationCandidate[RenderTargetT] | None:
         """Present the latest coalesced status of async bindings, if it changed the scene."""
         try:
@@ -1403,7 +1384,7 @@ class MessageRoot[
         self,
         candidate: _ApplicationCandidate[RenderTargetT],
         *,
-        profile: OperationRecorder | None,
+        profile: OperationRecorder,
         through: deliver.EditHandle | None = None,
         interaction: discord.Interaction | None = None,
         background: bool = False,
@@ -1412,14 +1393,14 @@ class MessageRoot[
         with self._publication.attempt(candidate):
             try:
                 if self._publication.same_as_live(candidate):
-                    with profile.span("suppress") if profile is not None else nullcontext():
+                    with profile.span("suppress"):
                         self._publication.suppress(candidate, profile)
                     return _MessageUpdate(PresentationStatus.UNCHANGED, candidate)
                 drawn = _drawn(candidate)
                 try:
                     outcome = await self._deliver(drawn, through=through, profile=profile, interaction=interaction)
                 except Exception:
-                    with profile.span("rollback") if profile is not None else nullcontext():
+                    with profile.span("rollback"):
                         self._rollback(drawn)
                     raise
             except Exception:
@@ -1428,10 +1409,10 @@ class MessageRoot[
                 logger.exception("mount %s could not deliver an async binding update", self.id)
                 return _MessageUpdate(PresentationStatus.FAILED)
             if not outcome.committable:
-                with profile.span("rollback") if profile is not None else nullcontext():
+                with profile.span("rollback"):
                     self._rollback(drawn)
                 return _MessageUpdate(PresentationStatus.ABANDONED)
-            with profile.span("commit") if profile is not None else nullcontext():
+            with profile.span("commit"):
                 self._publication.commit_presented(drawn, outcome)
             return _MessageUpdate(PresentationStatus.WRITTEN, drawn, outcome.interaction_written)
 
@@ -1513,7 +1494,7 @@ class MessageRoot[
         *,
         through: deliver.EditHandle | None = None,
         files: bool = True,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
         interaction: discord.Interaction | None = None,
         everything: bool = False,
     ) -> _DeliveryReport:
@@ -1562,7 +1543,7 @@ class MessageRoot[
         *,
         through: deliver.EditHandle | None,
         keep_attachments: bool,
-        profile: OperationRecorder | None,
+        profile: OperationRecorder,
         interaction: discord.Interaction | None,
         everything: bool,
     ) -> _DeliveryReport:
@@ -1639,7 +1620,7 @@ class MessageRoot[
         *,
         keep_attachments: bool,
         through: deliver.EditHandle | None,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
     ) -> deliver.EditHandle | None:
         """Write one payload through the first usable handle, and say which one that was.
 
@@ -3071,12 +3052,12 @@ class MessageRoot[
             yield
 
     @asynccontextmanager
-    async def _rendering(self, profile: OperationRecorder | None = None) -> AsyncIterator[None]:
+    async def _rendering(self, profile: OperationRecorder = NOOP_OPERATION) -> AsyncIterator[None]:
         """Hold the render lock for delivery, then wait for service cleanup.
 
         Cleanup can render again, so release the lock before waiting for it.
         """
-        with profile.span("render_lock") if profile is not None else nullcontext():
+        with profile.span("render_lock"):
             await self._render_lock.acquire()
         try:
             with self._presentation_scope():

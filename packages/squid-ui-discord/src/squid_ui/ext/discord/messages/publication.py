@@ -31,7 +31,7 @@ from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.planning.result import PlanResult
-from squid_ui.profiling import GenerationDecision, OperationRecorder
+from squid_ui.profiling import NOOP_OPERATION, GenerationDecision, OperationRecorder
 from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
 from squid_ui.runtime.tree import ComponentTree
 
@@ -378,7 +378,9 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             for index, plan in enumerate(planned)
         )
 
-    def suppress(self, candidate: _ApplicationCandidate[RenderTargetT], profile: OperationRecorder | None) -> None:
+    def suppress(
+        self, candidate: _ApplicationCandidate[RenderTargetT], profile: OperationRecorder = NOOP_OPERATION
+    ) -> None:
         """Commit application state while retaining the visible generation and view."""
         errors = self._commit_application(candidate)
         if isinstance(candidate, _Candidate):
@@ -387,8 +389,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
                 drawn.view.stop()
         self._committed()
         self.suppressed += 1
-        if profile is not None:
-            profile.increment("mount.suppressed", 1)
+        profile.increment("mount.suppressed", 1)
         logger.debug("mount %s: render identical to the live generation, edit suppressed", self._mount_id)
         if errors is not None:
             raise errors

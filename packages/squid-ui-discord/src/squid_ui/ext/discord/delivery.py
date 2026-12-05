@@ -27,7 +27,7 @@ from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload, message_mode
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
 from squid_ui.planning.target import AdapterProfileView
-from squid_ui.profiling import OperationRecorder
+from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
 
 _logger = logging.getLogger(__name__)
 
@@ -151,7 +151,7 @@ class _MessageDelivery:
         *,
         keep_attachments: bool,
         through: EditHandle | None,
-        profile: OperationRecorder | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
     ) -> EditHandle | None:
         """Try interaction then standing authority, forgetting a stale standing handle."""
         candidates = (through,) if through is self.handle else (through, self.handle)
@@ -159,13 +159,10 @@ class _MessageDelivery:
             if handle is None or handle.expired():
                 continue
             try:
-                if profile is None:
+                source = "interaction" if handle is through else "standing"
+                handle_type = f"{type(handle).__module__}.{type(handle).__qualname__}"
+                with profile.span("discord_write", attributes={"source": source, "handle": handle_type}):
                     await handle.write(payload, keep_attachments=keep_attachments)
-                else:
-                    source = "interaction" if handle is through else "standing"
-                    handle_type = f"{type(handle).__module__}.{type(handle).__qualname__}"
-                    with profile.span("discord_write", attributes={"source": source, "handle": handle_type}):
-                        await handle.write(payload, keep_attachments=keep_attachments)
             except StaleHandleError:
                 _logger.debug("discarded a stale edit handle for message %s", self.message_id, exc_info=True)
                 if handle is self.handle:
