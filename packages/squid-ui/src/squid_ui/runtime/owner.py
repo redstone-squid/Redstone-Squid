@@ -200,9 +200,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
     def _release_unused_claims(self, retained: set[AnyComponent]) -> None:
         retained.add(self.root)
         for component in self._claimed - retained:
-            if component._runtime is self:
-                component._runtime = None
-                component._parent = None
+            component._detach(self)
         self._claimed.intersection_update(retained)
         for component in self.preparation.reports.keys() - retained:
             del self.preparation.reports[component]
@@ -492,9 +490,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             reverse=True,
         ):
             self._unmount(component)
-            component._runtime = None
-            if path != "$":
-                component._parent = None
+            component._detach(self)
             if self._components.get(path) is component:
                 self._components.pop(path)
             self._cache.remove_path(component)
@@ -604,9 +600,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
                 visited.add(component)
                 self._unmount(component)
         for component in self._claimed:
-            if component._runtime is self:
-                component._runtime = None
-                component._parent = None
+            component._detach(self)
         self._claimed.clear()
         self.preparation.reports.clear()
         self._components.clear()
@@ -616,7 +610,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self.queries.publish(())
         self.exact_plan_cache.clear()
         self.presentation.retained_composition = None
-        self.root._runtime = None
         errors = self._take_hook_errors()
         if errors is not None:
             raise errors

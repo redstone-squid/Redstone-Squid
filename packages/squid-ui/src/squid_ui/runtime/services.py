@@ -468,13 +468,21 @@ class ServiceOwner:
         for service in self._services:
             self._current[id(service)] = host._start(service, self._current.get(id(service)), on_error)
 
-    def cancel(self) -> None:
-        """Ask all current runs to stop. The services stay registered for reuse."""
-        self._cancel_after(())
+    @property
+    def active(self) -> bool:
+        """Whether the owner has been activated and not cancelled since."""
+        return self._active
 
-    def _cancel_after(self, dependencies: tuple[ServiceRun, ...]) -> None:
+    def cancel(self, *, after: Iterable[ServiceOwner] = ()) -> None:
+        """Ask all current runs to stop. The services stay registered for reuse.
+
+        Args:
+            after: Owners whose current and cancelled runs must finish cleanup before
+                these runs are asked to stop, so they can keep using these services.
+        """
         if not self._active:
             return
+        dependencies = tuple(run for owner in after for run in owner._unfinished_runs())
         runs = tuple(self._current.values())
         if dependencies:
 
@@ -515,9 +523,6 @@ class ServiceOwner:
 
     def _owns_activity(self) -> bool:
         return _owns_current_activity((*self._current.values(), *self._retired))
-
-    def _has_retired_runs(self) -> bool:
-        return bool(self._retired)
 
     async def _wait(self, snapshot: _ShutdownSnapshot) -> None:
         pending, observed = snapshot.pending, snapshot.observed
@@ -561,16 +566,17 @@ class ServiceOwner:
 class _ServiceLifecycle:
     """Coordinate services across the committed component tree.
 
-    Descendant runs finish cleanup before an ancestor's services are cancelled, so
-    children can still use parent-provided services while shutting down.
+    Each owner is tracked with the path of the component that activated it until it is
+    inactive and its cancelled runs have been awaited. Descendant runs finish cleanup
+    before an ancestor's services are cancelled, so children can still use
+    parent-provided services while shutting down.
     """
 
     def __init__(self, host: UIExecutionHost | None, on_error: ServiceFailure | None) -> None:
         self.host = host
         self.on_error = on_error
-        self._active: set[ServiceOwner] = set()
-        self._retired: set[ServiceOwner] = set()
-        self._paths: dict[ServiceOwner, str] = {}
+        # Removed components keep their path here while their cleanup may still need an ancestor.
+        self._owners: dict[ServiceOwner, str] = {}
 
     def validate(self) -> UIExecutionHost:
         """Check that services have a running host before delivering the tree."""
@@ -581,38 +587,37 @@ class _ServiceLifecycle:
         return self.host
 
     def activate(self, owner: ServiceOwner, path: str) -> None:
-        self._paths[owner] = path
+        self._owners[owner] = path
         owner.activate(self.validate(), on_error=self.on_error)
-        self._active.add(owner)
 
     def cancel(self, owner: ServiceOwner) -> None:
-        path = self._paths.get(owner)
-        dependencies = tuple(
-            run
-            for child, child_path in self._paths.items()
-            if child is not owner and path is not None and (path == "$" or child_path.startswith(f"{path}."))
-            for run in child._unfinished_runs()
+        path = self._owners.get(owner)
+        descendants = (
+            ()
+            if path is None
+            else tuple(
+                child
+                for child, child_path in self._owners.items()
+                if child is not owner and (path == "$" or child_path.startswith(f"{path}."))
+            )
         )
-        owner._cancel_after(dependencies)
-        self._active.discard(owner)
-        self._retired.add(owner)
+        owner.cancel(after=descendants)
 
     async def wait_ready(self) -> None:
         # Capture the runs now so a remount during the wait belongs to the next call.
-        runs = tuple(run for owner in self._active for run in owner._ready_runs())
+        runs = tuple(run for owner in self._owners if owner.active for run in owner._ready_runs())
         await _wait_ready(runs)
 
     def check_wait(self) -> None:
         """Reject service activity that would wait for its own component's shutdown."""
-        owners = self._active | self._retired
-        if any(owner._owns_activity() for owner in owners):
+        if any(owner._owns_activity() for owner in self._owners):
             message = "service activity cannot await its own component's shutdown"
             raise RuntimeError(message)
 
     async def wait(self, *, allow_reentry: bool) -> None:
         # Capture every owner's runs before awaiting any cleanup: another waiter or
         # remount may change the owner while an earlier one is still stopping.
-        pending = tuple((owner, owner._shutdown_snapshot()) for owner in self._retired)
+        pending = tuple((owner, owner._shutdown_snapshot()) for owner in self._owners if owner._retired)
         if _owns_current_activity(run for _, snapshot in pending for run in snapshot.pending):
             if allow_reentry:
                 return
@@ -625,10 +630,7 @@ class _ServiceLifecycle:
             except Exception as error:
                 errors.append(error)
         # Release owners whose cleanup finished, even if another owner failed.
-        self._retired.difference_update(owner for owner, _ in pending if not owner._has_retired_runs())
-        self._paths = {
-            owner: path for owner, path in self._paths.items() if owner in self._active or owner in self._retired
-        }
+        self._owners = {owner: path for owner, path in self._owners.items() if owner.active or owner._retired}
         if errors:
             message = "component service shutdown failed"
             raise ExceptionGroup(message, errors)

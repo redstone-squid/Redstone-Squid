@@ -216,13 +216,11 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         inherited_context: dict[ContextKey[Any], object],
     ) -> _ComponentRender[RenderTargetT, ContextT]:
         """This component's render snapshot, reused when nothing it read has moved."""
-        vars(component)["_ownership_sealed"] = True
-        if (owner := component._owned_services) is not None:
-            owner.seal()
+        component._seal_ownership()
         incremental = self.incremental
         render_cache = incremental.render_cache
         cached = render_cache.get((component, path))
-        revision = vars(component).get("_state_revision", 0)
+        revision = component._state_revision
         dependency_check = component in incremental.dirty and component not in incremental.forced
         if (
             cached is not None

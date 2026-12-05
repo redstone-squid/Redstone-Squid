@@ -108,7 +108,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
                 cached = self._renders.get((component, path))
                 if (
                     cached is None
-                    or cached.revision != component.__dict__.get("_state_revision", 0)
+                    or cached.revision != component._state_revision
                     or not cached.observation.current()
                     or cached.observation.addresses() != cached.addresses
                 ):
@@ -145,7 +145,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
             ):
                 continue
             cached = self._renders.get((component, path))
-            if cached is None or cached.revision != component.__dict__.get("_state_revision", 0):
+            if cached is None or cached.revision != component._state_revision:
                 continue
             atomic = {
                 id(binding): binding

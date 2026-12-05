@@ -97,13 +97,30 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     _runtime: RuntimeOwner | None = None
     _parent: AnyComponent | None = None
     _owned_services: ServiceOwner | None = None
+    _ownership_sealed: bool = False
     _loaded: bool = False
     """Whether this instance's :meth:`on_load` has completed. Owned by the frontend."""
-    _reactive_internal_attributes = frozenset({"_runtime", "_parent", "_loaded", "_state_revision"})
+    _state_revision: int = 0
+    """Bumped when a transaction rolls back this instance's state, so cached renders stop matching."""
+    _reactive_internal_attributes = frozenset(
+        {"_runtime", "_parent", "_owned_services", "_ownership_sealed", "_loaded", "_state_revision"}
+    )
 
     @override
     def on_state_rollback(self) -> None:
-        vars(self)["_state_revision"] = vars(self).get("_state_revision", 0) + 1
+        self._state_revision += 1
+
+    def _seal_ownership(self) -> None:
+        """Reject further ``own`` calls once this instance has rendered."""
+        self._ownership_sealed = True
+        if self._owned_services is not None:
+            self._owned_services.seal()
+
+    def _detach(self, runtime: RuntimeOwner) -> None:
+        """Forget ``runtime`` and the parent it placed this instance under, unless another runtime claimed it."""
+        if self._runtime is runtime:
+            self._runtime = None
+            self._parent = None
 
     event_frontend: ClassVar[str | None] = None
     """An explicit dispatch requirement; None leaves the component portable."""
@@ -154,14 +171,12 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
 
         Remounting uses the same instance and starts a fresh run after cleanup finishes.
         """
-        if vars(self).get("_ownership_sealed", False):
+        if self._ownership_sealed:
             msg = "component service ownership must be declared before rendering"
             raise RuntimeError(msg)
-        owner = self._owned_services
-        if owner is None:
-            owner = ServiceOwner()
-            vars(self)["_owned_services"] = owner
-        return owner.own(service)
+        if self._owned_services is None:
+            self._owned_services = ServiceOwner()
+        return self._owned_services.own(service)
 
     def provide[ValueT](self, key: ContextKey[ValueT], value: ValueT) -> None:
         """Provide a value to descendants for this render.
