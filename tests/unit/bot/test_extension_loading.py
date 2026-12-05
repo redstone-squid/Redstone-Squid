@@ -97,6 +97,7 @@ async def test_submission_extension_reloads_with_its_own_command_group() -> None
                 "drafts",
                 "issues",
                 "report-compatibility",
+                "reports",
                 "change-category",
             }
             assert all(
