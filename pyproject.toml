@@ -97,6 +97,8 @@ dev = [
     "redstone-squid[schematics,observability]",
     # The default test and type-check suites include the Slack workspace member.
     "squid-ui-slack",
+    # UI galleries and scripts/ui_preview.py draw Discord scenes as HTML.
+    "squid-ui-discord[preview]",
     "simcord==4.0.1",
     "wrapture==1.0.0b4",
 ]

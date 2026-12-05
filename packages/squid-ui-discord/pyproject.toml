@@ -17,7 +17,6 @@ classifiers = [
 dependencies = [
     "squid-i18n==0.1.0a1",
     "squid-ui[services]==0.1.0a1",
-    "squid-ui-html==0.1.0a1",
     # Imported directly by message roots, managed operations, and devtools. Do not rely on
     # squid-ui's transitive dependency to make this available.
     "squid-reactivity==0.1.0a1",
@@ -28,8 +27,6 @@ dependencies = [
     # PEP 728 open TypedDicts (`extra_items=`) for the command decorators' native kwargs;
     # the stdlib TypedDict on 3.14 does not accept the keyword yet.
     "typing-extensions>=4.13",
-    "htpy>=26.5.1",
-    "markupsafe>=3.0.4",
 ]
 
 [project.optional-dependencies]
@@ -38,6 +35,9 @@ dependencies = [
 # modules that name its types do so under TYPE_CHECKING.
 durable = ["squid-storage==0.1.0a1"]
 postgres = ["squid-storage[postgres]==0.1.0a1"]
+# `squid_ui.ext.discord.preview` draws scenes as HTML for galleries and scripts. It reuses the
+# HTML backend's safe Markdown and URL handling, so it needs that package; the runtime does not.
+preview = ["squid-ui-html==0.1.0a1", "htpy>=26.5.1", "markupsafe>=3.0.4"]
 
 # Widget integration tests need this sibling package, but the Discord runtime does not.
 # Keep it out of wheel dependencies; tests/architecture/test_boundaries.py enforces the boundary.

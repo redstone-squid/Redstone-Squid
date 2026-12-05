@@ -14,6 +14,7 @@ from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import _preview_controls as controls
 from squid_ui.ext.discord import scene
+from squid_ui.ext.discord._preview_markdown import DISCORD_MARKDOWN
 from squid_ui.ext.discord._preview_styles import PREVIEW_CSS as PREVIEW_CSS
 from squid_ui.ext.html.markup import markdown
 from squid_ui.ext.html.safety import safe_url as _safe_url
@@ -136,7 +137,11 @@ class DiscordPreviewRenderer:
         content = (
             node.content
             if node.markup is Markup.PLAIN
-            else SafeHtml(markdown(node.content, block=True, discord=node.markup is Markup.DISCORD_MARKDOWN))
+            else SafeHtml(
+                (DISCORD_MARKDOWN.render if node.markup is Markup.DISCORD_MARKDOWN else markdown)(
+                    node.content, block=True
+                )
+            )
         )
         return h.div(class_="squid-text", data_squid_markup=node.markup.value)[content]
 

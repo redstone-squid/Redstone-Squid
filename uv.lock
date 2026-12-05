@@ -2435,6 +2435,7 @@ dev = [
     { name = "redstone-squid", extra = ["observability", "schematics"] },
     { name = "ruff" },
     { name = "simcord" },
+    { name = "squid-ui-discord", extra = ["preview"] },
     { name = "squid-ui-slack" },
     { name = "testcontainers" },
     { name = "types-psycopg2" },
@@ -2511,6 +2512,7 @@ dev = [
     { name = "redstone-squid", extras = ["schematics", "observability"] },
     { name = "ruff", specifier = ">=0.5.1" },
     { name = "simcord", specifier = "==4.0.1" },
+    { name = "squid-ui-discord", extras = ["preview"], editable = "packages/squid-ui-discord" },
     { name = "squid-ui-slack", editable = "packages/squid-ui-slack" },
     { name = "testcontainers", specifier = ">=4.10.0" },
     { name = "types-psycopg2", specifier = ">=2.9" },
@@ -2884,14 +2886,11 @@ source = { editable = "packages/squid-ui-discord" }
 dependencies = [
     { name = "anyio" },
     { name = "discord-py" },
-    { name = "htpy" },
-    { name = "markupsafe" },
     { name = "packaging" },
     { name = "pydantic" },
     { name = "squid-i18n" },
     { name = "squid-reactivity" },
     { name = "squid-ui", extra = ["services"] },
-    { name = "squid-ui-html" },
     { name = "typing-extensions" },
 ]
 
@@ -2901,6 +2900,11 @@ durable = [
 ]
 postgres = [
     { name = "squid-storage", extra = ["postgres"] },
+]
+preview = [
+    { name = "htpy" },
+    { name = "markupsafe" },
+    { name = "squid-ui-html" },
 ]
 
 [package.dev-dependencies]
@@ -2912,8 +2916,8 @@ test = [
 requires-dist = [
     { name = "anyio", specifier = ">=4.14,<5" },
     { name = "discord-py", specifier = ">=2.7,<3" },
-    { name = "htpy", specifier = ">=26.5.1" },
-    { name = "markupsafe", specifier = ">=3.0.4" },
+    { name = "htpy", marker = "extra == 'preview'", specifier = ">=26.5.1" },
+    { name = "markupsafe", marker = "extra == 'preview'", specifier = ">=3.0.4" },
     { name = "packaging", specifier = ">=24,<27" },
     { name = "pydantic", specifier = ">=2.14,<3" },
     { name = "squid-i18n", editable = "packages/squid-i18n" },
@@ -2921,10 +2925,10 @@ requires-dist = [
     { name = "squid-storage", marker = "extra == 'durable'", editable = "packages/squid-storage" },
     { name = "squid-storage", extras = ["postgres"], marker = "extra == 'postgres'", editable = "packages/squid-storage" },
     { name = "squid-ui", extras = ["services"], editable = "packages/squid-ui" },
-    { name = "squid-ui-html", editable = "packages/squid-ui-html" },
+    { name = "squid-ui-html", marker = "extra == 'preview'", editable = "packages/squid-ui-html" },
     { name = "typing-extensions", specifier = ">=4.13" },
 ]
-provides-extras = ["durable", "postgres"]
+provides-extras = ["durable", "postgres", "preview"]
 
 [package.metadata.requires-dev]
 test = [{ name = "squid-ui-widgets", editable = "packages/squid-ui-widgets" }]
