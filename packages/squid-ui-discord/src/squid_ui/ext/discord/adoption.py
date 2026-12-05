@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 import discord
 from squid_reactivity import state
-from squid_ui.authoring.document import Document
+from squid_ui.authoring.semantic import Document
 from squid_ui.content.assets import Asset, StoredAsset
 from squid_ui.content.emoji import Emoji, normalize_emoji
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
@@ -46,8 +46,8 @@ from squid_ui.ext.discord.primitives.nodes import (
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import EntitySelectionEvent, PressEvent, SelectionEvent, Visibility
+from squid_ui.palette import ActionStyle
 from squid_ui.runtime.definition import Component
-from squid_ui.styles import ActionStyle
 
 type Item = discord.ui.Item[Any]
 type KeyFactory = Callable[[Item], str]

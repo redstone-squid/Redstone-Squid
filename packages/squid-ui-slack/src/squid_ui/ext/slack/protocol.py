@@ -1,7 +1,6 @@
 """Slack Block Kit target identities and hard limits."""
 
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.capabilities import Capability
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack._forms import modal_form
 from squid_ui.ext.slack.composition import SlackCompositionRules
@@ -38,6 +37,7 @@ from squid_ui.planning.composition_planner import RuleComposition
 from squid_ui.planning.dialect import InputPolicy, TargetComposition
 from squid_ui.planning.pagination.navigation import PlannedNav, default_nav
 from squid_ui.planning.target import Target
+from squid_ui.target_types import Capability
 
 _COMMON_CAPABILITIES = frozenset(
     {

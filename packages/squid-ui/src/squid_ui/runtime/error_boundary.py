@@ -6,7 +6,7 @@ from typing import Any, override
 
 from squid_reactivity import state
 from squid_reactivity.resources import Ready
-from squid_ui.authoring.document import DocumentLike
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.interactions import ActionEvent
 from squid_ui.runtime.definition import AnyComponent, Component
 from squid_ui.runtime.suspense import Suspense

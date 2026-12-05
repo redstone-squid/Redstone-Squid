@@ -14,9 +14,9 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from squid_reactivity.transactions import Transaction, TransactionContext
 from squid_ui._placements import placement_scope
-from squid_ui.action_mode import ActionMode as ActionMode
 from squid_ui.content.entity import EntityRef
 from squid_ui.content.text import TextLike
+from squid_ui.scene.model import ActionMode as ActionMode
 
 if TYPE_CHECKING:
     from squid_ui.interactions.forms import FormIssue, FormLike, SubmitHandler

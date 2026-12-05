@@ -10,8 +10,7 @@ import pytest
 import squid_ui.ext.discord.rendering.classic as classic_renderer_module
 import squid_ui.ext.discord.rendering.v2 as renderer_module
 from squid_ui import Component, state
-from squid_ui.authoring.document import Document
-from squid_ui.authoring.semantic import Action, Actions
+from squid_ui.authoring.semantic import Action, Actions, Document
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, Everyone, MessageRoot
 from squid_ui.ext.discord.primitives import Text

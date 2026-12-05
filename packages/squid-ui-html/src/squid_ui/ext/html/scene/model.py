@@ -7,10 +7,9 @@ from typing import Annotated, ClassVar
 
 from pydantic import Field
 
-from squid_ui.action_mode import ActionMode
 from squid_ui.content.text import Markup
-from squid_ui.scene.model import Body, SceneNode
-from squid_ui.styles import Color
+from squid_ui.palette import Color
+from squid_ui.scene.model import ActionMode, Body, SceneNode
 
 
 class HtmlTag(StrEnum):

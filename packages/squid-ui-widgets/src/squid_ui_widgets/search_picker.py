@@ -6,8 +6,7 @@ from typing import override
 
 from squid_reactivity import state
 from squid_reactivity.operations import Failed, Pending
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlOverflow, LayoutNode, Tone
+from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, LayoutNode, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (

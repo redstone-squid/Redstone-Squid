@@ -7,7 +7,7 @@ import jsonschema
 import pytest
 
 from squid_ui import scene
-from squid_ui.authoring.document import Document
+from squid_ui.authoring.semantic import Document
 from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.text import Markup
@@ -15,7 +15,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.primitives.nodes import Text
 from squid_ui.interactions import ActionMode
-from squid_ui.styles import ActionStyle
+from squid_ui.palette import ActionStyle
 
 
 def _scene() -> scene.Scene:

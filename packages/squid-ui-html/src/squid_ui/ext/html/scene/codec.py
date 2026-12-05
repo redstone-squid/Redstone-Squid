@@ -7,8 +7,7 @@ from pydantic import TypeAdapter, ValidationError
 from squid_ui.ext.html.scene import model
 from squid_ui.ext.html.scene.model import HtmlBody, HtmlElement, HtmlNode, HtmlText
 from squid_ui.ext.html.scene.schema import SCHEMA
-from squid_ui.scene._json import JsonObject, JsonReader
-from squid_ui.scene.codec import CodecError, SceneDialect
+from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect
 
 _json = JsonReader(CodecError)
 _html_text_adapter = TypeAdapter(HtmlText)

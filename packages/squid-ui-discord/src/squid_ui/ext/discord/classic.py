@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Unpack, cast
 
 import discord
-from squid_ui.authoring.document import DocumentLike
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.assets import Asset
 from squid_ui.content.temporal import ZonedDateTime
@@ -68,7 +68,7 @@ from squid_ui.ext.discord.rendering.pipeline import RenderedMessage, plan_and_dr
 from squid_ui.ext.discord.target import DISCORD_V1_DPY27
 from squid_ui.ext.discord.target_types import ClassicTarget, DiscordPy27Adapter, DiscordPyAdapter
 from squid_ui.pages import PagePosition
-from squid_ui.palette import DEFAULT_PALETTE, Palette
+from squid_ui.palette import DEFAULT_PALETTE, Color, Palette
 from squid_ui.planning.exact_plan_cache import ExactPlanCache
 from squid_ui.planning.partition_hints import PartitionHintCache
 from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOptions
@@ -77,7 +77,6 @@ from squid_ui.planning.result import PlanReport, PlanResult
 from squid_ui.planning.target import Target
 from squid_ui.profiling import OperationRecorder
 from squid_ui.runtime.definition import Component
-from squid_ui.styles import Color
 from squid_ui.target_types import Renderable
 
 if TYPE_CHECKING:

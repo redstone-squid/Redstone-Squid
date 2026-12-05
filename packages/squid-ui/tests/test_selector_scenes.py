@@ -8,7 +8,7 @@ from squid_ui import scene as s
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack import scene as slack_scene
-from squid_ui.scene.base import SceneNode
+from squid_ui.scene.model import SceneNode
 from squid_ui.selectors import index_tree, query, select
 from squid_ui.selectors.tree import scene_children
 

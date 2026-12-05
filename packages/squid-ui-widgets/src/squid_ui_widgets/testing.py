@@ -18,13 +18,20 @@ from dataclasses import dataclass, field
 from typing import Any, cast, overload
 
 from squid_ui import testing as engine
-from squid_ui.authoring.document import Document, DocumentLike
-from squid_ui.authoring.semantic import Action, AnyLayoutNode, LayoutNode, RoutedAction, RoutedChoices
+from squid_ui.authoring.semantic import (
+    Action,
+    AnyLayoutNode,
+    Document,
+    DocumentLike,
+    LayoutNode,
+    RoutedAction,
+    RoutedChoices,
+)
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.planning import PlanResult, Target, plan
 from squid_ui.planning.identity import has_routed_page
 from squid_ui.planning.pagination.navigation import PlannedNav, default_nav
-from squid_ui.scene.base import SceneNode
+from squid_ui.scene.model import SceneNode
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.drivers import (
     _MISSING_INITIAL_STATE,

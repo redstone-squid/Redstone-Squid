@@ -5,11 +5,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from squid_ui import scene
-from squid_ui._contextual import evaluate_contextual
-from squid_ui.authoring.document import Document, DocumentLike
-from squid_ui.authoring.semantic import Contextual, Group, LayoutNode, PreparedSlot
+from squid_ui.authoring.semantic import Boundary, Contextual, Document, DocumentLike, Group, LayoutNode, PreparedSlot
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
-from squid_ui.boundary import Boundary
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 from squid_ui.layout import (
@@ -251,7 +248,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 )
                 ctx._locate = _AuthoredLocations(self.authored_capture, ctx._locate, block._scope, block.key)
                 try:
-                    output = evaluate_contextual(block, ctx)
+                    output = block.evaluate(ctx)
                     old_assets = self.generated_assets.get(identity, ())
                     nodes = self._output(block, output)
                     if stable_fingerprint(old_assets, consume=self.work.consume) != stable_fingerprint(

@@ -12,11 +12,11 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol, overload, override, runtime_checkable
 
 from squid_reactivity import state
-from squid_ui.authoring.document import DocumentLike
 from squid_ui.authoring.semantic import (
     Action,
     Choice,
     Choices,
+    DocumentLike,
     Emphasis,
     FormTrigger,
     LayoutNode,

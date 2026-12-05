@@ -28,8 +28,7 @@ from typing import Any
 
 from squid_ui import scene
 from squid_ui.authoring.adaptations import KeepWithNext
-from squid_ui.authoring.document import Document, DocumentLike
-from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode, List, Stack
+from squid_ui.authoring.semantic import ComponentPlacement, Document, DocumentLike, LayoutNode, List, Stack
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.planning.exact_plan_cache import ExactPlanCache
 from squid_ui.planning.partition_hints import PartitionHintCache

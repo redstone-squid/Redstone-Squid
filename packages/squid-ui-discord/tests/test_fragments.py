@@ -6,7 +6,7 @@ import discord
 import pytest
 
 import squid_ui.ext.discord
-from squid_ui.authoring.document import Document
+from squid_ui.authoring.semantic import Document
 from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.ext.discord import (
     V2_LIMITS as LIMITS,

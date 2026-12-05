@@ -10,10 +10,10 @@ from urllib.parse import quote
 from squid_i18n import tree
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.presentations import (
     SemanticRef,
 )
+from squid_ui.authoring.semantic import Document, DocumentLike
 from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.factories.containers import context as contextual
 from squid_ui.interactions import ActionBinding, ActionMode

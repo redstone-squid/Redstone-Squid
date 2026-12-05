@@ -5,8 +5,7 @@ from dataclasses import dataclass
 from string.templatelib import Template
 
 from squid_i18n import Text as TextExpression
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlOverflow, LayoutNode
+from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, LayoutNode
 from squid_ui.content.text import TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, stack

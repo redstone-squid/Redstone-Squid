@@ -4,8 +4,7 @@ from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass
 from typing import override
 
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlOverflow, Emphasis, Tone
+from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Emphasis, Tone
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import stack, status

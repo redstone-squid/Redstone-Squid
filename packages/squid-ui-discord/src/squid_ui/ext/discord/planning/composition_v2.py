@@ -7,7 +7,6 @@ from datetime import datetime
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
-from squid_ui.capabilities import Capability
 from squid_ui.content.assets import Asset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Markup
@@ -80,7 +79,7 @@ from squid_ui.planning.realizations import (
 )
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.semantic_index import StructuralGroup
-from squid_ui.target_types import Axis
+from squid_ui.target_types import Axis, Capability
 
 _COMPONENT_COSTS = (EMPTY_COST, *(ResourceCost({Axis.COMPONENTS: count}) for count in range(1, 4)))
 

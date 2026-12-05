@@ -5,8 +5,7 @@ from dataclasses import dataclass
 from typing import Literal, override
 
 from squid_reactivity import state
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlOverflow, Emphasis, Tone
+from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Emphasis, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, bullet, bullets, stack, status

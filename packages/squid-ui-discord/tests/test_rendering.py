@@ -20,13 +20,13 @@ import squid_ui.runtime.owner as owner_module
 from squid_reactivity import Reactive
 from squid_reactivity.topics import CellAddress
 from squid_ui import Component, ContextKey, PressEvent, state
-from squid_ui.authoring.document import Document
 from squid_ui.authoring.semantic import (
     Action,
     Actions,
     Choice,
     Choices,
     Controlled,
+    Document,
     Group,
     LayoutNode,
     List,

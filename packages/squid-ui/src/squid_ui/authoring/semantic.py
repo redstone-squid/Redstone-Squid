@@ -11,7 +11,8 @@ squid_ui.authoring.adaptations. These declarations are frozen, but referenced
 application objects need not be.
 """
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextvars import ContextVar
 from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -19,6 +20,8 @@ from enum import IntEnum, StrEnum
 from types import UnionType
 from typing import TYPE_CHECKING, Any, ClassVar, TypeAliasType, TypeIs, get_args, get_origin, overload
 
+from squid_reactivity import capture_reads
+from squid_reactivity.transactions import read_only
 from squid_ui.authoring.adaptations import (
     Adaptable,
     BestEffort,
@@ -32,11 +35,11 @@ from squid_ui.authoring.adaptations import (
     Truncated,
     Unbreakable,
 )
-from squid_ui.boundary import Boundary
 from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Text, TextLike, timestamp_text
+from squid_ui.errors import LayoutError, LayoutInvariantError
 from squid_ui.interactions import (
     ActionMode,
     BusySpec,
@@ -56,8 +59,8 @@ from squid_ui.palette import INHERIT, Accent, Palette, Role, Tone
 from squid_ui.target_types import Renderable, RenderTarget, Structure
 
 if TYPE_CHECKING:
-    from squid_ui.authoring.document import DocumentLike
     from squid_ui.layout import LayoutContext
+    from squid_ui.runtime.definition import Component
     from squid_ui.runtime.histories import History
 
 
@@ -159,6 +162,30 @@ class Group[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTar
     key: str | None = None
 
 
+EVALUATING_CONTEXTUAL: ContextVar[bool] = ContextVar("squid_ui_context_evaluating", default=False)
+"""Set while a Contextual callback runs, so components can refuse construction there."""
+
+
+@dataclass(frozen=True, slots=True)
+class Boundary[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTargetT, ContextT]):
+    """Place a child component in the layout under its own control and presentation keys.
+
+    The runtime replaces this node with the child's rendered layout before planning.
+    Component.keyed constructs it while preserving the child's target and context requirements.
+    """
+
+    component: Component[RenderTargetT, ContextT]
+    key: str
+
+    def __post_init__(self) -> None:
+        if not self.key:
+            message = "Boundary key must not be empty"
+            raise ValueError(message)
+        if "." in self.key:
+            message = "Boundary key must not contain '.'"
+            raise ValueError(message)
+
+
 @dataclass(frozen=True, slots=True)
 class Contextual[RenderTargetT = RenderTarget, ContextT = object](Group[RenderTargetT, ContextT]):
     """Pure contextual content with component placements declared before planning."""
@@ -170,6 +197,19 @@ class Contextual[RenderTargetT = RenderTarget, ContextT = object](Group[RenderTa
     _prepared: tuple[Group[RenderTargetT, ContextT], ...] = field(default=(), kw_only=True, repr=False)
     _scope: str = field(default="$", kw_only=True, repr=False)
     _identity: str = field(default="", kw_only=True, repr=False)
+
+    def evaluate(self, context: LayoutContext) -> Document[RenderTargetT, ContextT]:
+        """Run the callback for one layout attempt, rejecting reactive reads and effects."""
+        token = EVALUATING_CONTEXTUAL.set(True)
+        try:
+            with read_only(), capture_reads() as reads:
+                output = Document.of(self.callback(context))
+            if reads.sources:
+                message = f"context {self.key}: capture reactive inputs in render before defining the callback"
+                raise LayoutError(message)
+            return output
+        finally:
+            EVALUATING_CONTEXTUAL.reset(token)
 
 
 @dataclass(frozen=True, slots=True)
@@ -911,6 +951,43 @@ portable vocabulary or BuiltinLayoutNode for all framework-defined nodes.
 """
 
 
+@dataclass(frozen=True, slots=True)
+class Document[RenderTargetT = RenderTarget, ContextT = object]:
+    """The layout to display, together with the files that layout needs.
+
+    A component can return a Document when it needs to declare assets as well as
+    content. Returning a node or a sequence of nodes is shorthand for a document
+    without separate asset declarations; `Document.of` normalizes those forms before planning.
+    """
+
+    STRUCTURE: ClassVar[Structure] = Structure(layout=("children",))
+
+    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
+    assets: tuple[Asset, ...] = ()
+    key: str | None = None
+
+    @staticmethod
+    def of[R, C](rendered: DocumentLike[R, C]) -> Document[R, C]:
+        """Normalize one node or node sequence into a complete document."""
+        if isinstance(rendered, Document):
+            return rendered
+        if isinstance(rendered, str | bytes):
+            # A string is a Sequence, so the branch below would take one apart into a node per
+            # character and plan it. Text is not a render result; the factories promote it.
+            message = "render() returned text; wrap it in a node, e.g. `return sl.paragraph(...)`"
+            raise LayoutInvariantError(message)
+        if isinstance(rendered, Sequence):
+            return Document(tuple(rendered))
+        return Document((rendered,))
+
+
+type DocumentLike[RenderTargetT = RenderTarget, ContextT = object] = (
+    Document[RenderTargetT, ContextT]
+    | LayoutNode[RenderTargetT, ContextT]
+    | Sequence[LayoutNode[RenderTargetT, ContextT]]
+)
+
+
 def _node_types(annotation: object) -> Iterator[type]:
     """Flatten aliases and unions into concrete classes for runtime membership tests.
 
@@ -1026,6 +1103,7 @@ __all__ = [
     "AnyLayoutNode",
     "Article",
     "Aside",
+    "Boundary",
     "Choice",
     "ChoiceOwnership",
     "ChoiceRow",
@@ -1039,6 +1117,8 @@ __all__ = [
     "Controlled",
     "Details",
     "DisclosureOwnership",
+    "Document",
+    "DocumentLike",
     "Download",
     "Emphasis",
     "EntityChoice",

@@ -8,12 +8,12 @@ import squid_ui as sl
 import squid_ui.ext.discord
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.palette import ActionStyle
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.runtime import PresentationState
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import query, select
-from squid_ui.styles import ActionStyle
 from tests.support.planning import retained_allocation
 
 TARGET = squid_ui.ext.discord.DISCORD_V2_DPY27

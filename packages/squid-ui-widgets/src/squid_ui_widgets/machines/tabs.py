@@ -3,8 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlOverflow, Emphasis, LayoutNode
+from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Emphasis, LayoutNode
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, stack

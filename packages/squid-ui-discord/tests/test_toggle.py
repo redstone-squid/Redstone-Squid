@@ -9,9 +9,9 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import ActionMode, Actor, PressEvent, Visibility
 from squid_ui.interactions.forms import FormLike, SubmitHandler
+from squid_ui.palette import ActionStyle
 from squid_ui.planning.result import PlanResult
 from squid_ui.runtime.expansion import render_component_tree
-from squid_ui.styles import ActionStyle
 
 
 async def _ignore(_event: object) -> None: ...

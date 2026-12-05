@@ -12,7 +12,6 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
 
-from squid_ui._contextual import evaluate_contextual
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.pages import FIRST_PAGE, PageOwnership
@@ -130,7 +129,7 @@ class PageFamily[RenderTargetT, ContextT, PayloadT]:
         if coverage is not None and coverage.logical in self.regions:
             chrome = self.regions[coverage.logical].contract.chrome
             scoped = layout._evaluating(context.work.consume, containing=coverage.logical)
-            output = evaluate_contextual(chrome.content, scoped)
+            output = chrome.content.evaluate(scoped)
             generated = chrome.realize(output, context)
             children = (
                 *(child for child in children if child.offer.occurrence.placement != Placement.FOOTER),

@@ -7,12 +7,11 @@ from threading import RLock
 from types import MappingProxyType
 from typing import Any
 
-from squid_ui._query_index import QueryIndexOwner
 from squid_ui.authoring import semantic as s
-from squid_ui.boundary import Boundary
+from squid_ui.authoring.semantic import Boundary
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.tree import ComponentTree
-from squid_ui.scene.base import SceneNode
+from squid_ui.scene.model import QueryIndexOwner, SceneNode
 from squid_ui.target_types import Structure
 
 type Children = Callable[[object], Iterable[tuple[str, object]]]

@@ -1,7 +1,6 @@
 """Discord Components V2 composition dialect."""
 
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.capabilities import Capability
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import LIMITS, V2Limits
@@ -11,6 +10,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning.composition_planner import RuleComposition
 from squid_ui.planning.dialect import InputPolicy, TargetComposition
 from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.target_types import Capability
 
 
 class V2Dialect:

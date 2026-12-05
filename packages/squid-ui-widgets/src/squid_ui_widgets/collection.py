@@ -6,8 +6,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ControlOverflow, FormTrigger, Tone
+from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, FormTrigger, Tone
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions

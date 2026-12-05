@@ -9,11 +9,11 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     SemanticRef,
 )
-from squid_ui.capabilities import Capability
 from squid_ui.content.text import resolve_text
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.ownership import Controlled
+from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     FragmentContract,
@@ -56,7 +56,7 @@ from squid_ui.planning.realizations import (
 )
 from squid_ui.planning.semantic_index import ItemBranch
 from squid_ui.planning.structure import disclosure_state, navigation_current, opened_item
-from squid_ui.styles import ActionStyle
+from squid_ui.target_types import Capability
 
 
 def _item_summary_offers[RenderTargetT, ContextT](

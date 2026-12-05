@@ -35,14 +35,12 @@ from squid_ui import (
     scene,
     sources,
 )
-from squid_ui.authoring import adaptations, document, semantic
+from squid_ui.authoring import adaptations, semantic
 from squid_ui.authoring import presentations as presentations
-from squid_ui.authoring.document import (
-    Document,
-    DocumentLike,
-)
 from squid_ui.authoring.semantic import (
     Contextual,
+    Document,
+    DocumentLike,
     LayoutNode,
     Tone,
     fallback,
@@ -128,7 +126,6 @@ from squid_ui.factories import (
     toggle,
     zoned_timestamp,
 )
-from squid_ui.focus import Focusable
 from squid_ui.interactions import (
     ActionEvent,
     ActionEventView,
@@ -168,6 +165,7 @@ from squid_ui.layout import (
 )
 from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
+from squid_ui.presentation_state import Focusable
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.suspense import Suspense
@@ -255,7 +253,6 @@ __all__ = [
     "computed",
     "context",
     "details",
-    "document",
     "download",
     "element_ref",
     "emoji",

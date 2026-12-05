@@ -6,13 +6,11 @@ from typing import Annotated, ClassVar
 
 from pydantic import Field
 
-from squid_ui.action_mode import ActionMode
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.text import Markup
-from squid_ui.scene.model import Body, JsonValue, SceneNode
-from squid_ui.scene.values import SceneValue
-from squid_ui.styles import ActionStyle, Color
+from squid_ui.palette import ActionStyle, Color
+from squid_ui.scene.model import ActionMode, Body, JsonValue, SceneNode, SceneValue
 
 
 @dataclass(frozen=True, slots=True)

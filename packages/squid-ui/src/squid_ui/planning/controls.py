@@ -5,12 +5,11 @@ from typing import Annotated
 
 from pydantic import Field
 
-from squid_ui.action_mode import ActionMode
 from squid_ui.authoring.semantic import Emphasis
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
-from squid_ui.palette import Role, Tone
-from squid_ui.styles import ActionStyle
+from squid_ui.palette import ActionStyle, Role, Tone
+from squid_ui.scene.model import ActionMode
 
 
 @dataclass(frozen=True, slots=True)

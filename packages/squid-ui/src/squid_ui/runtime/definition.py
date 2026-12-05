@@ -10,10 +10,8 @@ from itertools import count
 from typing import Any, ClassVar, Generic, Protocol, Self, TypeVar, cast, overload, override
 
 from squid_reactivity import Reactive
-from squid_ui._contextual import EVALUATING
 from squid_ui._placements import PlacementScopes
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.boundary import Boundary
+from squid_ui.authoring.semantic import EVALUATING_CONTEXTUAL, Boundary, DocumentLike
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.runtime.services import ManagedService, ServiceOwner
@@ -85,7 +83,7 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     """
 
     def __new__(cls, *args: Any, **kwargs: Any) -> Self:
-        if _CURRENT_CONTEXT.get() is not None or EVALUATING.get():
+        if _CURRENT_CONTEXT.get() is not None or EVALUATING_CONTEXTUAL.get():
             message = (
                 f"{cls.__name__} was constructed during rendering or layout evaluation. "
                 "Create and retain child components during setup or an action; render only places them."

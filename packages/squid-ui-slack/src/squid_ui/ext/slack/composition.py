@@ -8,7 +8,6 @@ from squid_i18n import tree
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
-from squid_ui.capabilities import Capability
 from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityType
 from squid_ui.content.text import resolve_text
@@ -16,6 +15,7 @@ from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack._forms import SlackFormRenderer, form_texts
 from squid_ui.ext.slack.limits import SlackAxis, SlackHomeLimits, SlackMessageLimits, SlackModalLimits
+from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -54,7 +54,7 @@ from squid_ui.planning.realizations import (
     record_text,
 )
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
-from squid_ui.styles import ActionStyle
+from squid_ui.target_types import Capability
 
 
 def _plain(nodes: tuple[tree.Node, ...]) -> str | None:

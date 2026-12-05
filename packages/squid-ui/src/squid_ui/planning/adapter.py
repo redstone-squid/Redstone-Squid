@@ -5,10 +5,10 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol
 
-from squid_ui.extensions import ExtensionKind as ExtensionKind
 from squid_ui.planning.resources import EMPTY_COST as EMPTY_COST
 from squid_ui.planning.resources import ResourceCost as ResourceCost
 from squid_ui.scene.model import JsonValue
+from squid_ui.target_types import ExtensionKind as ExtensionKind
 
 if TYPE_CHECKING:
     from squid_ui.content.text import Localization

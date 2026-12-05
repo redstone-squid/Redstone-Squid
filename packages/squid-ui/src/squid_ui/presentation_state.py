@@ -8,7 +8,7 @@ frontends apply those updates after successful delivery.
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from squid_ui._placements import PlacementScope, PlacementScopes
 from squid_ui.layout import ElementRef
@@ -225,3 +225,26 @@ Planning only reads the session, and returns what it would have written. A front
 applies these once its render has actually reached the user, so a failed delivery leaves
 the reader exactly where the message still shows them.
 """
+
+
+@runtime_checkable
+class Focusable[Target](Protocol):
+    """Reveal named content, independently of keyboard focus or delivery target.
+
+    Each call changes the current location once; rendering must not reapply it.
+    Implementations may defer a request until loading completes. Calling focus
+    again replaces that request or changes the location of an already loaded item.
+    Targets describe public locations, not paths through the rendered tree.
+    """
+
+    def focus_targets(self) -> frozenset[Target]:
+        """Return the locations currently available to this instance."""
+        ...
+
+    def focus(self, target: Target) -> None:
+        """Reveal a location, raising ValueError if it is unavailable.
+
+        This changes presentation state without firing user-action callbacks.
+        The host remains responsible for delivering the resulting render.
+        """
+        ...

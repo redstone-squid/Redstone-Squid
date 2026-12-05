@@ -9,8 +9,7 @@ delivery. These helpers construct messages without sending them or mounting comp
 from typing import TYPE_CHECKING, Any, Unpack
 
 import discord
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import LayoutNode
+from squid_ui.authoring.semantic import DocumentLike, LayoutNode
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.ext.discord import scene

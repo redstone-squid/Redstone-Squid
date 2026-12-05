@@ -1,9 +1,8 @@
 """Resolve authored palette and control state for semantic occurrences."""
 
 from squid_ui.authoring.semantic import Controlled, Details, ItemDisplay, Items, Navigation, Uncontrolled
-from squid_ui.palette import Accent, AccentDefault, AccentRole, Palette, Role, Tone
+from squid_ui.palette import Accent, AccentDefault, AccentRole, Color, Palette, Role, Tone
 from squid_ui.presentation_state import PresentationState
-from squid_ui.styles import Color
 
 
 def resolve_accent(accent: Accent, palette: Palette) -> Color | None:

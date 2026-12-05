@@ -9,8 +9,8 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import FidelityEffect
+from squid_ui.authoring.semantic import Document
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.handlers import bind_handlers

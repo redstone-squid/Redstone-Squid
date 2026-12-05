@@ -4,13 +4,15 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING
 
 from squid_i18n import Text, TextLike
-from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import (
     Article,
     Aside,
+    Boundary,
     Cluster,
     Contextual,
     Details,
+    Document,
+    DocumentLike,
     Heading,
     LayoutNode,
     Paginated,
@@ -20,7 +22,6 @@ from squid_ui.authoring.semantic import (
     Themed,
     Tone,
 )
-from squid_ui.boundary import Boundary
 from squid_ui.factories._inputs import ChildLike, _children
 from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner

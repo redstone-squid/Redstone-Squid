@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 import squid_ui as sl
-from squid_ui.authoring.document import Document
+from squid_ui.authoring.semantic import Document
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits

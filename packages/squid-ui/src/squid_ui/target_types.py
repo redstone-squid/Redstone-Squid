@@ -1,7 +1,8 @@
-"""Dependency-leaf static vocabulary for portable render targets."""
+"""Dependency-leaf vocabulary shared by portable nodes, the planner, and target packages."""
 
 from dataclasses import dataclass, fields, is_dataclass
-from typing import ClassVar, Generic, TypeVar
+from enum import StrEnum
+from typing import ClassVar, Generic, TypeVar, override
 
 from squid_ui.errors import LayoutInvariantError
 
@@ -25,6 +26,40 @@ Axis.COMPONENTS = Axis("components")
 Axis.ATTACHMENTS = Axis("attachments")
 Axis.ROWS = Axis("rows")
 Axis.CONTROLS = Axis("controls")
+
+
+class Capability(StrEnum):
+    """Shared semantic capabilities; targets may add their own native string tags."""
+
+    ACTIONS_BUTTONS = "actions.buttons"
+    ACTIONS_ENTITY = "actions.entity"
+    ACTIONS_SELECT = "actions.select"
+    FORMS_MODAL = "forms.modal"
+    FORMS_INLINE = "forms.inline"
+    LAYOUT_CONTAINER = "layout.container"
+    LAYOUT_ALERT = "layout.alert"
+    LAYOUT_CARD = "layout.card"
+    LAYOUT_CAROUSEL = "layout.carousel"
+    LAYOUT_GALLERY = "layout.gallery"
+    LAYOUT_SECTION = "layout.section"
+    LAYOUT_SEMANTIC = "layout.semantic"
+    LAYOUT_TABLE = "layout.table"
+
+
+@dataclass(frozen=True, slots=True)
+class ExtensionKind[PayloadT = object, ResourceT = object]:
+    """Identify an extension and relate its authored payload to its prepared resource type.
+
+    Declare a module-level constant beside its adapter. The name is the stable wire
+    identifier and contributes to the extension's capability string; type parameters
+    check the payload/resource pairing without changing that encoding.
+    """
+
+    name: str
+
+    @override
+    def __str__(self) -> str:
+        return self.name
 
 
 class RenderTarget:

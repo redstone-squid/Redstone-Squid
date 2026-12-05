@@ -8,8 +8,7 @@ if TYPE_CHECKING:
 
 import discord
 from discord.ext import commands
-from squid_ui.authoring.document import Document
-from squid_ui.authoring.semantic import LayoutNode
+from squid_ui.authoring.semantic import Document, LayoutNode
 from squid_ui.content.text import Localization
 from squid_ui.ext.discord.delivery import Messageable, Replyable
 from squid_ui.ext.discord.messages.payload import MessagePayload

@@ -14,14 +14,13 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
 from squid_ui.authoring.adaptations import Adaptable, Wrapper
-from squid_ui.boundary import Boundary
+from squid_ui.authoring.semantic import Boundary
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Text as TextExpression
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordTarget
-from squid_ui.extensions import ExtensionKind
 from squid_ui.interactions import (
     ActionBinding,
     ActionMode,
@@ -33,8 +32,8 @@ from squid_ui.interactions import (
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.guards import Guard
 from squid_ui.native import NativeNode, NativeValue
-from squid_ui.styles import ActionStyle, Color
-from squid_ui.target_types import Renderable, Structure
+from squid_ui.palette import ActionStyle, Color
+from squid_ui.target_types import ExtensionKind, Renderable, Structure
 
 if TYPE_CHECKING:
     from squid_ui.authoring.presentations import Correspondence

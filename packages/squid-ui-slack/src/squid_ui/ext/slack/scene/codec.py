@@ -37,8 +37,7 @@ from squid_ui.ext.slack.scene.model import (
     SlackTimePicker,
 )
 from squid_ui.ext.slack.scene.schema import SCHEMA
-from squid_ui.scene._json import JsonObject, JsonReader
-from squid_ui.scene.codec import CodecError, SceneDialect
+from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect
 
 
 class SlackSceneCodecError(CodecError):

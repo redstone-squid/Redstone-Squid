@@ -5,8 +5,7 @@ from functools import partial
 from typing import override
 
 from squid_reactivity.operations import Failed, Pending
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import Actions, LayoutNode, List, ListItem
+from squid_ui.authoring.semantic import Actions, DocumentLike, LayoutNode, List, ListItem
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import action, heading, note, stack

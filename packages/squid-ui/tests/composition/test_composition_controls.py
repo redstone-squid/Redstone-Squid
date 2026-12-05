@@ -7,7 +7,6 @@ import pytest
 
 import squid_ui as sl
 from squid_ui.authoring.presentations import alternative, alternatives, equivalent, losses, omit, ref
-from squid_ui.capabilities import Capability
 from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
@@ -26,7 +25,7 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.realizations import Realization
 from squid_ui.planning.semantic_index import semantic_graph
-from squid_ui.target_types import Axis, Renderable, RenderTarget
+from squid_ui.target_types import Axis, Capability, Renderable, RenderTarget
 
 
 async def forbidden(event: sl.PressEvent[object]) -> None:

@@ -12,6 +12,7 @@
       "type": "string"
     },
     "ActionStyle": {
+      "description": "Portable button styles that targets lower to their own.",
       "enum": [
         "primary",
         "secondary",

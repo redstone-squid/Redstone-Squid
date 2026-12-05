@@ -8,7 +8,7 @@ from squid_ui import scene
 from squid_ui.planning.resources import TargetLimits
 
 if TYPE_CHECKING:
-    from squid_ui.authoring.document import DocumentLike
+    from squid_ui.authoring.semantic import DocumentLike
     from squid_ui.planning.composition_input import InputPreparation
     from squid_ui.planning.pagination.navigation import PlannedNav
     from squid_ui.planning.partition_hints import PartitionHintCache

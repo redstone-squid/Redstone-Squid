@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import override
 
 from squid_reactivity.resources import resource
-from squid_ui.authoring.document import DocumentLike
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.runtime.definition import Component
 from squid_ui.target_types import RenderTarget
 

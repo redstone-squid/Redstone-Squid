@@ -3,7 +3,7 @@
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import EntityRef
 from squid_ui.ext.discord.scene import model as m
-from squid_ui.scene.schema import SceneSchema
+from squid_ui.scene.codec import SceneSchema
 
 SCHEMA = SceneSchema(
     tagged=(

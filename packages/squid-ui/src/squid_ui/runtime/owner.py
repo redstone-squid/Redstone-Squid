@@ -9,8 +9,7 @@ from squid_reactivity import Subscriptions
 from squid_reactivity.resources import AsyncBinding
 from squid_reactivity.topics import BusAddress, DependencyAddress
 from squid_ui._placements import PlacementScopes
-from squid_ui.authoring.document import Document
-from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode
+from squid_ui.authoring.semantic import ComponentPlacement, Document, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError

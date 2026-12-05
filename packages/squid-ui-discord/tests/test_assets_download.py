@@ -11,7 +11,7 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.discord
 from squid_ui import scene
-from squid_ui.authoring.document import DocumentLike
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.content.text import Markup
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot, delivery
 from squid_ui.ext.discord import scene as discord_scene

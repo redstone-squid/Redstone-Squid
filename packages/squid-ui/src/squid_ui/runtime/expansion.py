@@ -22,10 +22,16 @@ from squid_reactivity.resources import (
 )
 from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
-from squid_ui.authoring.document import Document, DocumentLike
-from squid_ui.authoring.semantic import ComponentPlacement, Contextual, Group, LayoutNode
+from squid_ui.authoring.semantic import (
+    Boundary,
+    ComponentPlacement,
+    Contextual,
+    Document,
+    DocumentLike,
+    Group,
+    LayoutNode,
+)
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
-from squid_ui.boundary import Boundary
 from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError

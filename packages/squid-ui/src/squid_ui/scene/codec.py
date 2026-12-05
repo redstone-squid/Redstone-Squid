@@ -1,17 +1,185 @@
-"""Canonical scene envelopes with codecs supplied by target packages."""
+"""Scene wire encoding and JSON schemas, extended by target packages."""
 
 import hashlib
 import json
 from collections.abc import Callable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Never, cast
 
 from pydantic import TypeAdapter, ValidationError
 
 from squid_ui.errors import SquidUiError
-from squid_ui.scene._json import JsonObject, JsonReader
 from squid_ui.scene.model import Asset, Body, Pager, Scene
-from squid_ui.scene.schema import SceneSchema
+
+type JsonObject = Mapping[str, object]
+type JsonArray = list[object]
+
+
+class JsonReader:
+    """Read decoded JSON fields using the owning codec's error type."""
+
+    def __init__(self, error: Callable[[str], Exception]) -> None:
+        self.error = error
+
+    def require_object(self, value: object, *, name: str | None = None) -> JsonObject:
+        """Copy a decoded dict after checking string keys."""
+        message = "expected an object" if name is None else f"{name} must be an object"
+        if not isinstance(value, dict):
+            raise self.error(message)
+        narrowed: dict[str, object] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                msg = f"{message}; object keys must be strings"
+                raise self.error(msg)
+            narrowed[key] = item
+        return narrowed
+
+    def array(self, raw: JsonObject, key: str) -> JsonArray:
+        value = raw.get(key)
+        if not isinstance(value, list):
+            msg = f"{key} must be an array"
+            raise self.error(msg)
+        return value
+
+    def array_value(self, value: object, message: str) -> JsonArray:
+        if not isinstance(value, list):
+            raise self.error(message)
+        return value
+
+    def string(self, raw: JsonObject, key: str) -> str:
+        value = raw.get(key)
+        if not isinstance(value, str):
+            msg = f"{key} must be a string"
+            raise self.error(msg)
+        return value
+
+    def optional_string(self, raw: JsonObject, key: str) -> str | None:
+        value = raw.get(key)
+        if value is not None and not isinstance(value, str):
+            msg = f"{key} must be a string or null"
+            raise self.error(msg)
+        return value
+
+    def integer(self, raw: JsonObject, key: str) -> int:
+        value = raw.get(key)
+        if isinstance(value, bool) or not isinstance(value, int):
+            msg = f"{key} must be an integer"
+            raise self.error(msg)
+        return value
+
+    def optional_integer(self, raw: JsonObject, key: str) -> int | None:
+        value = raw.get(key)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+            msg = f"{key} must be an integer or null"
+            raise self.error(msg)
+        return value
+
+    def boolean(self, raw: JsonObject, key: str, *, default: bool | None = None) -> bool:
+        value = raw.get(key, default)
+        if not isinstance(value, bool):
+            msg = f"{key} must be a boolean"
+            raise self.error(msg)
+        return value
+
+    def string_array(self, raw: JsonObject, key: str) -> list[str]:
+        value = raw.get(key)
+        if not isinstance(value, list):
+            msg = f"{key} must be an array of strings"
+            raise self.error(msg)
+        strings: list[str] = []
+        for item in value:
+            if not isinstance(item, str):
+                msg = f"{key} must be an array of strings"
+                raise self.error(msg)
+            strings.append(item)
+        return strings
+
+
+@dataclass(frozen=True, slots=True)
+class SceneSchema:
+    """JSON schema declarations for one target's scene vocabulary."""
+
+    tagged: tuple[tuple[type, str, str], ...]
+    bodies: tuple[type, ...]
+    plain: tuple[tuple[str, Any], ...] = ()
+    required: Mapping[type, tuple[str, ...]] = field(default_factory=dict)
+    unions: Mapping[str, tuple[type, ...]] = field(default_factory=dict)
+    renames: Mapping[type, Mapping[str, str]] = field(default_factory=dict)
+
+    def fragment(self) -> dict[str, Any]:
+        definitions: dict[str, Any] = {}
+        tagged: dict[str, Any] = {}
+        for model, name, kind in self.tagged:
+            generated = TypeAdapter(model).json_schema(ref_template="#/$defs/{model}")
+            definitions.update(generated.pop("$defs", {}))
+            if "$ref" in generated:
+                generated = definitions[model.__name__]
+            properties = dict(generated["properties"])
+            for old, new in self.renames.get(model, {}).items():
+                properties[new] = properties.pop(old)
+            contract = {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {"kind": {"const": kind}, **properties},
+                "required": ["kind", *properties],
+            }
+            definitions[name] = contract
+            tagged[model.__name__] = contract
+        definitions.update(tagged)
+        for name, model in self.plain:
+            generated = TypeAdapter(model).json_schema(ref_template="#/$defs/{model}")
+            definitions.update(generated.pop("$defs", {}))
+            definitions[name] = generated
+        definitions.update(tagged)
+        for model, required in self.required.items():
+            definition = definitions[model.__name__]
+            definition["additionalProperties"] = False
+            definition["required"] = list(required)
+        for name, model in self.plain:
+            if isinstance(model, type) and model in self.required:
+                definitions[name] = definitions[model.__name__]
+        definitions.update(
+            {
+                name: {"oneOf": [{"$ref": f"#/$defs/{model.__name__}"} for model in models]}
+                for name, models in self.unions.items()
+            }
+        )
+        return {"$defs": definitions, "bodies": [model.__name__ for model in self.bodies]}
+
+    @staticmethod
+    def envelope(fragments: tuple[dict[str, Any], ...]) -> dict[str, Any]:
+        definitions: dict[str, Any] = {}
+        bodies: list[str] = []
+        for fragment in fragments:
+            for name, definition in deepcopy(fragment["$defs"]).items():
+                if name in definitions and definitions[name] != definition:
+                    message = f"scene schema definition {name!r} has conflicting declarations"
+                    raise ValueError(message)
+                definitions[name] = definition
+            bodies.extend(fragment["bodies"])
+        for name, model in (("asset", Asset), ("pager", Pager)):
+            generated = TypeAdapter(model).json_schema(ref_template="#/$defs/{model}")
+            definitions.update(generated.pop("$defs", {}))
+            definitions[name] = generated
+        definitions["body"] = {"oneOf": [{"$ref": f"#/$defs/{name}"} for name in bodies]} if bodies else {"not": {}}
+        return {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "https://redstone-squid.github.io/Redstone-Squid/schema/scene-v1.schema.json",
+            "title": "squid-ui resolved scene protocol 1",
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "protocol": {"const": 1},
+                "target": {"type": "string"},
+                "target_version": {"type": "integer", "minimum": 0},
+                "body": {"$ref": "#/$defs/body"},
+                "assets": {"type": "array", "items": {"$ref": "#/$defs/asset"}},
+                "pagers": {"type": "array", "items": {"$ref": "#/$defs/pager"}},
+            },
+            "required": ["protocol", "target", "target_version", "body", "assets", "pagers"],
+            "$defs": definitions,
+        }
 
 
 class CodecError(SquidUiError, ValueError):

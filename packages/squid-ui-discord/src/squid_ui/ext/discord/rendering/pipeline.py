@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol, cast, override
 
 import discord
-from squid_ui.authoring.document import DocumentLike
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.content.assets import Asset
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.messages.payload import MessagePayload

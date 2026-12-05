@@ -12,9 +12,8 @@ from typing import Annotated
 
 from pydantic import Field
 
-from squid_ui.action_mode import ActionMode
 from squid_ui.content.entity import ConversationType
-from squid_ui.scene.base import Body, SceneNode
+from squid_ui.scene.model import ActionMode, Body, SceneNode
 
 
 class SlackTextKind(StrEnum):

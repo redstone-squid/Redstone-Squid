@@ -49,7 +49,7 @@ from squid_ui.ext.discord.primitives.nodes import (
     as_nodes,
     card_text,
 )
-from squid_ui.styles import ActionStyle, Color
+from squid_ui.palette import ActionStyle, Color
 
 __all__ = [
     "ActionStyle",

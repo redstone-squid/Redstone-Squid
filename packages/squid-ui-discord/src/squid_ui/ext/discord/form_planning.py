@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import discord
-from squid_ui.capabilities import Capability
 from squid_ui.content.emoji import EmojiLike
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
 from squid_ui.content.text import NEUTRAL, Localization, TextLike, resolve_text
@@ -35,6 +34,7 @@ from squid_ui.interactions.forms import (
     TimeField,
     ZonedDateTimeField,
 )
+from squid_ui.target_types import Capability
 
 logger = logging.getLogger(__name__)
 

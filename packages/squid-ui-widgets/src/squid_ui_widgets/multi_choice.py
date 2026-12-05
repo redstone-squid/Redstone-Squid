@@ -4,8 +4,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import Choice, ControlOverflow, Tone, fallback
+from squid_ui.authoring.semantic import Choice, ControlOverflow, DocumentLike, Tone, fallback
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions

@@ -1,18 +1,82 @@
-"""Portable scene envelopes, assets, and pager coordinates."""
+"""Portable scene envelopes, the values they carry, and the contracts target scenes build on."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, ClassVar, cast
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from squid_ui._query_index import QueryIndexOwner
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.scene.base import Body as Body
-from squid_ui.scene.base import SceneNode as SceneNode
-from squid_ui.scene.values import SceneValue
 
 type JsonValue = str | int | float | bool | Sequence[JsonValue] | Mapping[str, JsonValue] | None
+
+
+class ActionMode(StrEnum):
+    """The dispatch policy requested by an interactive control.
+
+    Mounted frontends track a render generation so a press can be recognized as coming
+    from an older display. EXCLUSIVE serializes actions and rejects stale presses;
+    REBASE serializes them but resolves the current binding before invoking it.
+    IMMEDIATE skips that lock and generation check. PARALLEL_READ also skips them,
+    but runs the handler in a read-only state transaction.
+    """
+
+    EXCLUSIVE = "exclusive"
+    REBASE = "rebase"
+    PARALLEL_READ = "parallel_read"
+    IMMEDIATE = "immediate"
+
+
+class QueryIndexOwner:
+    """Keep a render's lazily built query index out of dataclass fields, equality, and serialization.
+
+    Frozen slotted dataclasses inherit this slot without initializing it. Their generated
+    copy/pickle state includes only declared fields, so copies start without an index.
+    """
+
+    __slots__ = ("_query_index",)
+    _query_index: object
+
+
+class SceneNode:
+    """A resolved display value with edges and route metadata declared by its target."""
+
+    __slots__ = ()
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ()
+    ROUTE_FIELDS: ClassVar[tuple[str, ...]] = ()
+
+    def route_ids(self) -> tuple[str, ...]:
+        """Return the durable route IDs carried directly by this scene value."""
+        return tuple(cast(str, getattr(self, name)) for name in self.ROUTE_FIELDS)
+
+
+class Body(SceneNode):
+    """An open, target-owned scene body with a registered wire kind."""
+
+    __slots__ = ()
+    KIND: ClassVar[str]
+
+
+class SceneValue(BaseModel, SceneNode):
+    """An immutable, validated scene value."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    @field_validator("instant", check_fields=False)
+    @classmethod
+    def _aware_instant(cls, value: str) -> str:
+        # Keep the instant's source text for renderers while checking the wire format.
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError as error:
+            message = "instant must be an ISO-8601 date-time"
+            raise ValueError(message) from error
+        if parsed.utcoffset() is None:
+            message = "instant must include a UTC offset"
+            raise ValueError(message)
+        return value
 
 
 class Asset(SceneValue):

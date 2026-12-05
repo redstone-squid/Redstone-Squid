@@ -19,7 +19,7 @@ from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
 
 if TYPE_CHECKING:
-    from squid_ui.authoring.document import DocumentLike
+    from squid_ui.authoring.semantic import DocumentLike
     from squid_ui.planning.result import PlanResult
 
 

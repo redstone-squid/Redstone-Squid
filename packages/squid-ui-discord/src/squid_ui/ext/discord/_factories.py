@@ -40,7 +40,7 @@ from squid_ui.interactions import (
     SelectionHandler,
 )
 from squid_ui.interactions.guards import Guard
-from squid_ui.styles import ActionStyle
+from squid_ui.palette import ActionStyle
 
 if TYPE_CHECKING:
     from squid_ui.runtime.histories import History

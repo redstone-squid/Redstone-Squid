@@ -5,8 +5,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import Action, ControlOverflow, LayoutNode, Link, RoutedAction, Tone
+from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, LayoutNode, Link, RoutedAction, Tone
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import field, fields, heading, note, progress, stack

@@ -3,8 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
-from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import LayoutNode, List, ListItem
+from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
 from squid_ui.content.text import Text, TextLike, md
 from squid_ui.factories import heading, stack
 from squid_ui.target_types import RenderTarget

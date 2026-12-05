@@ -5,7 +5,16 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 
-from squid_ui.styles import Color
+type Color = int
+
+
+class ActionStyle(StrEnum):
+    """Portable button styles that targets lower to their own."""
+
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+    SUCCESS = "success"
+    DANGER = "danger"
 
 
 class Tone(StrEnum):

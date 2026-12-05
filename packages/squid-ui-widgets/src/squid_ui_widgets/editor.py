@@ -5,12 +5,13 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Generic, TypeVar, cast
 
-from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import (
     Action,
     Choice,
     Choices,
     ControlOverflow,
+    Document,
+    DocumentLike,
     Emphasis,
     FormTrigger,
     LayoutNode,

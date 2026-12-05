@@ -15,7 +15,6 @@ from squid_ui import testing
 
 ROOT_NAMESPACES = (
     "chrome",
-    "document",
     "emoji",
     "entity",
     "errors",
@@ -40,7 +39,7 @@ ROOT_NAMESPACES = (
 @pytest.mark.parametrize(
     ("package", "names"),
     (
-        ("authoring", ("document", "semantic", "presentations")),
+        ("authoring", ("semantic", "presentations")),
         ("content", ("assets", "emoji", "entity", "temporal", "text")),
         ("interactions", ("forms", "guards", "ownership")),
     ),

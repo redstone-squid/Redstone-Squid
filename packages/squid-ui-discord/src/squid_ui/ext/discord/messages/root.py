@@ -41,8 +41,7 @@ from squid_reactivity.transactions import (
     readonly_transaction,
     transaction,
 )
-from squid_ui.authoring.document import Document
-from squid_ui.authoring.semantic import Status
+from squid_ui.authoring.semantic import Document, Status
 from squid_ui.chrome import CHROME_CONTEXT, LOCALIZATION_CONTEXT, localize_chrome
 from squid_ui.content.text import Localization, TextLike, localization_scope, resolve_text
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError

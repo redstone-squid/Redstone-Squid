@@ -1,7 +1,7 @@
 """Wire schema declarations owned by the Slack target."""
 
 from squid_ui.ext.slack.scene import model as m
-from squid_ui.scene.schema import SceneSchema
+from squid_ui.scene.codec import SceneSchema
 
 SCHEMA = SceneSchema(
     tagged=(

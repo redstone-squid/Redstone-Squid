@@ -18,13 +18,13 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.emoji import Emoji
 from squid_ui.interactions import ActionMode
 from squid_ui.native import NativeRealization
+from squid_ui.palette import ActionStyle, Color
 from squid_ui.planning import controls
 from squid_ui.planning.text_presentations import (
     ResolvedText,
     join_text,
     slice_text,
 )
-from squid_ui.styles import ActionStyle, Color
 
 
 @dataclass(frozen=True, slots=True)

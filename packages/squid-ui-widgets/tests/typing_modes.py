@@ -8,7 +8,7 @@ from typing import assert_type, override
 
 import squid_ui as sl
 import squid_ui_widgets as sp
-from squid_ui.authoring.document import DocumentLike
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.discord.primitives import Panel, Text
 from squid_ui.ext.discord.target import classic, v2
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target

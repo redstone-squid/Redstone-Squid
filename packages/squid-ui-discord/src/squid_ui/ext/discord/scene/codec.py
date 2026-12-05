@@ -31,8 +31,7 @@ from squid_ui.ext.discord.scene.model import (
     ZonedTime,
 )
 from squid_ui.ext.discord.scene.schema import SCHEMA
-from squid_ui.scene._json import JsonObject, JsonReader
-from squid_ui.scene.codec import CodecError, SceneDialect
+from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect
 
 _json = JsonReader(CodecError)
 _text_adapter = TypeAdapter(Text)

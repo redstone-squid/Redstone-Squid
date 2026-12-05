@@ -7,11 +7,11 @@ import pytest
 
 import squid_ui as sl
 from squid_ui import testing
-from squid_ui.action_mode import ActionMode
 from squid_ui.context_keys import ContextKey
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.planning.result import PlanResult
 from squid_ui.presentation_state import PresentationState, SessionUpdate
+from squid_ui.scene.model import ActionMode
 
 SOURCE = Path(sl.__file__).parent
 

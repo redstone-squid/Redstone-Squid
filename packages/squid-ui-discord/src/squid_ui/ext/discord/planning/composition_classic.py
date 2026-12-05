@@ -4,7 +4,6 @@ from dataclasses import asdict, dataclass
 
 from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
-from squid_ui.capabilities import Capability
 from squid_ui.content.assets import Asset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import resolve_text
@@ -61,7 +60,7 @@ from squid_ui.planning.realizations import (
     record_text,
 )
 from squid_ui.planning.resources import ResourceCost
-from squid_ui.target_types import Axis
+from squid_ui.target_types import Axis, Capability
 
 
 def embed_text_size(embed: scene.Embed) -> int:

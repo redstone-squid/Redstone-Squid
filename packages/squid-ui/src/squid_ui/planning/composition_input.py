@@ -7,8 +7,8 @@ from typing import Any
 from squid_ui import scene
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import Alternatives, TextPresentation
+from squid_ui.authoring.semantic import Document
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.text import Localization, resolve_text
 from squid_ui.native import NativeNode, NativeTraits
