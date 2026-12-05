@@ -193,7 +193,24 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
         if slot is None:
             message = f"Editor state does not contain section {self.key!r}"
             raise KeyError(message)
-        return self.dump(cast(StateT, slot.state))
+        return self.current(slot)
+
+    def state_of(self, slot: EditorSectionState) -> StateT:
+        """This section's interaction state, read from its slot.
+
+        Slots store state as ``object`` because sections differ in state type. Only this
+        section's ``initial``, ``load``, or machine transitions write its slot, so the
+        value has this section's state type.
+        """
+        return cast(StateT, slot.state)
+
+    def current(self, slot: EditorSectionState) -> ValueT:
+        """The value the slot's state would commit now."""
+        return self.dump(self.state_of(slot))
+
+    def committed(self, slot: EditorSectionState) -> EditorSectionState:
+        """The slot with its current value recorded as committed."""
+        return replace(slot, committed=self.current(slot))
 
     def form_prefill(self, state: StateT) -> FormValues:
         """Project a form section to string-keyed values, rejecting a mismatched adapter."""
@@ -301,7 +318,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
     def values(self, state: EditorState) -> EditorValues:
         """Project all current section states to their public values."""
-        return MappingProxyType({slot.key: self._sections[slot.key].dump(slot.state) for slot in state.sections})
+        return MappingProxyType({slot.key: self._sections[slot.key].current(slot) for slot in state.sections})
 
     def committed_values(self, state: EditorState) -> EditorValues:
         """Return the last committed value of every section."""
@@ -310,7 +327,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     def dirty_sections(self, state: EditorState) -> frozenset[str]:
         """Return sections whose projected value differs from their commit snapshot."""
         return frozenset(
-            slot.key for slot in state.sections if self._sections[slot.key].dump(slot.state) != slot.committed
+            slot.key for slot in state.sections if self._sections[slot.key].current(slot) != slot.committed
         )
 
     def issues(self, state: EditorState) -> tuple[FormIssue, ...]:
@@ -319,7 +336,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         for slot in state.sections:
             section = self._sections[slot.key]
             if section.issues is not None:
-                issues.extend(section.issues(slot.state))
+                issues.extend(section.issues(section.state_of(slot)))
         if self.validate is not None:
             issues.extend(self.validate(self.values(state)))
         return tuple(issues)
@@ -341,8 +358,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         return replace(
             state,
             sections=tuple(
-                replace(slot, committed=self._sections[slot.key].dump(slot.state)) if slot.key in dirty else slot
-                for slot in state.sections
+                self._sections[slot.key].committed(slot) if slot.key in dirty else slot for slot in state.sections
             ),
         )
 
@@ -374,8 +390,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             return replace(
                 state,
                 sections=tuple(
-                    replace(slot, committed=self._sections[slot.key].dump(slot.state)) if slot.key in dirty else slot
-                    for slot in state.sections
+                    self._sections[slot.key].committed(slot) if slot.key in dirty else slot for slot in state.sections
                 ),
             )
         if (key := match_keyed_action(action, "edit")) is not None:
@@ -395,7 +410,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         slot = self._slot(state, section.key)
         assert slot is not None and section.machine is not None
         nested_state = section.machine.transition(
-            slot.state,
+            section.state_of(slot),
             nested_action,
             values=values,
             submitted=submitted,
@@ -410,7 +425,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             slot = self._slot(state, key)
             if section is None or section.form is None or slot is None:
                 return None
-            return section.form.with_prefill(section.form_prefill(slot.state))
+            return section.form.with_prefill(section.form_prefill(section.state_of(slot)))
         nested = self._nested_action(action)
         if nested is None:
             return None
@@ -419,7 +434,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         machine = section.machine
         if slot is None or not isinstance(machine, FormPresentingMachine):
             return None
-        return machine.form_for(slot.state, nested_action)
+        return machine.form_for(section.state_of(slot), nested_action)
 
     @staticmethod
     def _committed_changes(previous: EditorState, state: EditorState) -> frozenset[str]:
@@ -436,13 +451,8 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             slot = self._slot(state, state.editing)
             if section is not None and section.machine is not None and slot is not None:
                 nested = section.machine.render(
-                    slot.state,
-                    _NestedControls(
-                        controls,
-                        self.key,
-                        section.key,
-                        getattr(section.machine, "key", None),
-                    ),
+                    section.state_of(slot),
+                    _NestedControls(controls, self.key, section.key, section.machine.key),
                 )
                 return stack(
                     heading(self.title),
@@ -465,10 +475,10 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         for section in self.sections:
             slot = self._slot(state, section.key)
             assert slot is not None
-            value = section.dump(slot.state)
+            value = section.current(slot)
             if section.form is not None:
                 edit = controls.form(
-                    section.form.with_prefill(section.form_prefill(slot.state)),
+                    section.form.with_prefill(section.form_prefill(section.state_of(slot))),
                     keyed_action("submit", section.key),
                     key=f"{self.key}.{section.key}",
                     label=controls.chrome.edit,
@@ -521,7 +531,7 @@ class _NestedControls[ParentStateT, ChildStateT, RenderTargetT: RenderTarget, Co
         parent: MachineControls[ParentStateT, RenderTargetT, ContextT],
         editor_key: str,
         section_key: MachineKeySegment,
-        pattern_key: str | None,
+        pattern_key: str,
     ) -> None:
         self.parent = parent
         self.editor_key = editor_key
@@ -535,8 +545,7 @@ class _NestedControls[ParentStateT, ChildStateT, RenderTargetT: RenderTarget, Co
 
     def _key(self, key: str) -> str:
         """Namespace a child control key under its editor section."""
-        if self.pattern_key is not None:
-            key = key.removeprefix(f"{self.pattern_key}.")
+        key = key.removeprefix(f"{self.pattern_key}.")
         return f"{self.editor_key}.{self.section_key}.{key}"
 
     def content(

@@ -42,6 +42,8 @@ class Echo(sl.Component[ComponentsV2Target]):
 class Probe:
     """Request a button, picker, and form from either driver."""
 
+    key = "probe"
+
     def __init__(self, *, embed: bool = False) -> None:
         self.child = Echo() if embed else None
 
@@ -94,6 +96,8 @@ class Probe:
 
 
 class OptionalProbe:
+    key = "optional"
+
     @property
     def initial_state(self) -> str | None:
         return "machine default"

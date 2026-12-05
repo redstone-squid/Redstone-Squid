@@ -94,6 +94,11 @@ class StateMachine[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT 
     """
 
     @property
+    def key(self) -> str:
+        """Prefix of this machine's control keys. An editor swaps it for its own when nesting the machine."""
+        ...
+
+    @property
     def initial_state(self) -> StateT: ...
 
     def render(
