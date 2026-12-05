@@ -15,8 +15,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import ElementRef, Known, RegionRef
 from squid_ui.pages import FIRST_PAGE, InitialPage, PagePosition, RoutedPage
-from squid_ui.planning.action_projection import prepare_action_allocation
-from squid_ui.planning.allocation import AllocationSelection
+from squid_ui.planning.action_projection import BoundAllocation, ControlTable
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
 from squid_ui.planning.identity import requires_live_preparation, stable_fingerprint
 from squid_ui.planning.interaction_semantics import ItemSummary
@@ -52,7 +51,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
     request: PlanRequest[BodyT, RenderTargetT, AdapterT]
     environment: tuple[object, ...]
     options: CompositionOptions
-    allocation: AllocationSelection[PlanResult[BodyT]] = field(repr=False)
+    allocation: BoundAllocation[BodyT] = field(repr=False)
     report: PlanReport
     metrics: PlanMetrics
     graph: SemanticGraph[RenderTargetT, Any] = field(repr=False, compare=False)
@@ -65,16 +64,13 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         document: Document[RenderTargetT],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         options: CompositionOptions,
-        allocation: AllocationSelection[PlanResult[BodyT]],
+        allocation: BoundAllocation[BodyT],
         report: PlanReport,
         metrics: PlanMetrics,
     ) -> RetainedComposition[BodyT, RenderTargetT, AdapterT]:
         """Capture allocation inputs, excluding the transient page coordinates."""
         graph = semantic_graph(Group(document.children, key=document.key or "@document"))
         fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
-        if request.session is not None:
-            frontend = request.target.adapter.frontend or request.target.adapter.name
-            allocation = prepare_action_allocation(allocation, graph, frontend, request.presentation.placements)
         return cls(
             document,
             request,
@@ -96,11 +92,10 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         """Present matching certified cuts with the current authored ownership values."""
         # Controlled coordinates do not invalidate cuts, but their new values must
         # participate in cursor resolution. Unchanged snapshots keep the prepared graph.
-        owner = (
-            self
-            if document == self.document
-            else self.prepare(document, request, options, self.allocation, self.report, self.metrics)
-        )
+        owner = self
+        if document != self.document:
+            owner = self.prepare(document, request, options, self.allocation, self.report, self.metrics)
+            owner = replace(owner, allocation=self.allocation.rebind(ControlTable.of(owner.graph), request))
         return owner.present(options.pages, request=request, options=options)
 
     def matches(

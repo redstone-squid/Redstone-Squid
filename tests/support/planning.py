@@ -2,13 +2,13 @@
 
 from functools import partial
 
-from squid_ui.planning.allocation import AllocationSelection
+from squid_ui.planning.action_projection import BoundAllocation
 from squid_ui.planning.composition_state import RetainedComposition
 from squid_ui.planning.result import PlanResult
 from squid_ui.scene.model import Body
 
 
-def retained_allocation[BodyT: Body](result: PlanResult[BodyT]) -> AllocationSelection[PlanResult[BodyT]]:
+def retained_allocation[BodyT: Body](result: PlanResult[BodyT]) -> BoundAllocation[BodyT]:
     """Get the certified allocation for tests of search reuse and binding projection."""
     selector = result._select_page
     assert isinstance(selector, partial)

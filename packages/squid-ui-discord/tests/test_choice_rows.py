@@ -57,7 +57,7 @@ def test_explicit_matrix_table_is_dense_and_authoritative() -> None:
 
     assert text.splitlines()[1].split() == ["Name", "Value"]
     assert "-+-" not in text
-    assert isinstance(retained_allocation(result), AllocationSnapshot)
+    assert isinstance(retained_allocation(result).source, AllocationSnapshot)
     assert any(selection == "matrix" for _, selection in result.report.selected_offers)
 
 

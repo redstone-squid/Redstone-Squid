@@ -4,7 +4,6 @@ import logging
 from collections.abc import Mapping
 from dataclasses import replace
 from hashlib import sha256
-from types import MappingProxyType
 from typing import Any
 
 from squid_ui import scene
@@ -15,6 +14,7 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError, LayoutInvariantError, LayoutSearchExhaustedError
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
+from squid_ui.planning.action_projection import BoundAllocation, ControlTable, DetachedPage
 from squid_ui.planning.allocation_policy import SearchCompletion, SearchDiagnostics
 from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.composition import (
@@ -340,24 +340,14 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         raise CompositionRejectedError((UnsupportedCapability(OccurrenceId(("root",)), error.kind),)) from error
     root = next(ref for ref, unit in graph.units.items() if unit.parent is None)
     if automatic:
+        controls = ControlTable.of(graph)
 
         def finalize(
             built: BuiltComposition[ResourceT, BodyT, PreparationT, object], work_context: PlanningContext
-        ) -> PlanResult[BodyT]:
-            output = prepare_bindings(
-                _output(built, request, work_context, ()), request, consume=work_context.work.consume
-            )
-            work_context.work.consume(
-                1 + len(output.bindings) + len(output.form_bindings) + len(output.form_plans) + len(output.resources)
-            )
-            return replace(
-                output,
-                bindings=MappingProxyType(dict(output.bindings)),
-                form_bindings=MappingProxyType(dict(output.form_bindings)),
-                form_plans=MappingProxyType(dict(output.form_plans)),
-                resources=MappingProxyType(dict(output.resources)),
-                certificate=request.certificate_scope,
-            )
+        ) -> DetachedPage[BodyT]:
+            # Handlers are bound once, when a page is presented, not for every certified page.
+            output = replace(_output(built, request, work_context, ()), certificate=request.certificate_scope)
+            return DetachedPage.detach(output, controls)
 
         try:
             result = search_composition(
@@ -389,7 +379,8 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             certified_combinations=result.diagnostics.certified_combinations,
         )
         report = PlanReport(search=result.diagnostics, selected_offers=result.allocation.selection)
-        presented = RetainedComposition.prepare(document, request, options, result.allocation, report, metrics).present(
+        allocation = BoundAllocation(result.allocation, controls, request)
+        presented = RetainedComposition.prepare(document, request, options, allocation, report, metrics).present(
             options=options
         )
         if cache is not None:

@@ -121,7 +121,6 @@ def test_select_option_count_guides_page_splits() -> None:
     picker = sl.choices(*(sl.choice(str(i), key=str(i)) for i in range(26)), key="picker", on_change=_ignore)
     result = _planned([picker])
     allocation = retained_allocation(result)
-    assert isinstance(allocation, AllocationSnapshot)
     (region,) = allocation.regions.values()
     assert len(region.cuts) == 2
     assert region.cuts[0] <= 25
@@ -142,7 +141,7 @@ def test_button_limit_leaves_a_valid_select_representation() -> None:
 
 
 def _selected_rungs(result: PlanResult[discord_scene.ComponentsV2]) -> list[int]:
-    assert isinstance(retained_allocation(result), AllocationSnapshot)
+    assert isinstance(retained_allocation(result).source, AllocationSnapshot)
     return [int(key.removeprefix("rung-")) for _, key in result.report.selected_offers if key.startswith("rung-")]
 
 

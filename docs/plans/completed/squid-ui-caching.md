@@ -18,7 +18,7 @@ runtime rather than combined into one general-purpose cache.
 | Component runtime | Expanded subtrees and reactive observations | Observed dependencies remain valid; lifecycle reconciliation still runs |
 | `PlanningSnapshot` | Candidate and committed live plans | Same authored object, environment, presentation identity and revision |
 | `RetainedComposition` | Certified allocation, prepared semantic graph, content fingerprints | Compatible authored structure, binding policy, environment and composition options |
-| `ActionAllocation` | Bounded projections of display pages | Same certified page and current binding generation |
+| `BoundAllocation` | Bounded cache of bound display pages | Same certified page and current binding generation |
 | `FingerprintCache` | Immutable subtree digests | The exact deeply immutable object is still present |
 | `PlanCache` | Callback-free partition hints | Always recertified against current inputs |
 | Renderer | Drawing instructions and audit status | Matching Scene and renderer/extension dependencies; each draw creates fresh SDK objects |
@@ -30,29 +30,24 @@ supports callers that use `plan()` without a runtime or snapshot.
 
 ## Display and live behavior
 
-Built-in live allocations prepare `ActionPage` templates. Each page stores its Scene,
-cost, effects, diagnostics, action slots and page slot directly.
-It contains no `PlanResult`, handlers, form schemas, file providers or presentation
-updates. Navigation geometry retains neutral page ownership rather than owner callbacks.
+Certification produces `DetachedPage`s: the page's unbound `PlanResult` with ordinary
+semantic actions replaced by action slots, so a certified page holds no ordinary action
+callbacks. Navigation geometry retains neutral page ownership rather than owner callbacks.
 
 `AllocationSnapshot` stores certified pages, navigation metadata and selected choices.
-Search constructs it directly and releases the search graph; callback rebinding maps its
-pages to templates without introducing another allocation type.
+Search constructs it directly and releases the search graph.
 
-The live `ActionAllocation` supplies current ordinary controls, region ownership and
-`PageBindings` tables for forms, resources and unsupported actions. Projection resolves
-the slots and applies frontend handler selection. Ordinary `ActionControl.on_trigger`
-changes replace this live generation while keeping the certified templates. Grouped
-controls retain scoped route mappings, including repeated local keys in different groups.
-Guards, busy state, labels and history remain allocation dependencies.
+`BoundAllocation` pairs that snapshot with the owner's current `ControlTable`. Selecting a
+page fills its slots, resolves frontend handlers and prepares form plans, once per page.
+Ordinary `Action.on_trigger` changes replace this view while keeping the certified pages.
+Grouped controls retain scoped route mappings, including repeated local keys in different
+groups. Guards, busy state, labels and history remain allocation dependencies.
 
 Forms, native controls and actions inside alternative/fallback presentations use
-conservative allocation comparison. Their live values are separated from display data,
-but changes still require certification. Static plans and custom allocation selectors
+conservative allocation comparison. They stay on the detached page, and changes still
+require certification. Static plans and custom allocation selectors
 keep their existing contracts. No artifacts are shared across owners automatically.
 
-A retained diagnostic envelope has no obsolete page bindings. Holding only a built-in
-display template therefore does not keep its form receiver or resource provider alive.
 Holding a projected result intentionally keeps the bindings needed to dispatch it.
 
 ## Refresh and delivery

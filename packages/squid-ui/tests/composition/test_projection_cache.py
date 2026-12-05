@@ -4,7 +4,6 @@ import gc
 import weakref
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -19,8 +18,9 @@ from squid_ui.interactions.forms import FormBinding, FormSpec, SubmitEvent, Text
 from squid_ui.interactions.guards import ADMIT, GuardDecision, GuardLedger
 from squid_ui.interactions.handlers import FrontendHandler
 from squid_ui.planning import CompositionOptions, OccurrenceId, composition_state, plan
-from squid_ui.planning.action_projection import ActionAllocation, ActionGroupSlot, ActionPage, ActionSlot
+from squid_ui.planning.action_projection import ActionGroupSlot, ActionSlot, BoundAllocation, ControlTable, DetachedPage
 from squid_ui.planning.allocation import AllocationSnapshot, CertifiedPage, RegionPages
+from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.resources import EMPTY_COST
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AdapterProfile
@@ -31,6 +31,7 @@ from tests.support.planning import retained_allocation
 TARGET = components_v2_target(AdapterProfile(DiscordAdapter, "projection", ">=1"))
 REGION = OccurrenceId(("root", "r"))
 OPTIONS = CompositionOptions(automatic=True, partitions={REGION: (1, 2)})
+REQUEST = PlanRequest(target=TARGET)
 
 
 async def ignored(event: sl.PressEvent) -> None:
@@ -39,6 +40,10 @@ async def ignored(event: sl.PressEvent) -> None:
 
 async def page_changed(event: sl.PageEvent) -> None:
     pass
+
+
+def controls(handler: PressHandler) -> ControlTable:
+    return ControlTable({"open": sl.action("Open", handler, key="open")}, {})
 
 
 def document(
@@ -73,7 +78,7 @@ async def test_page_revisits_keep_projection_but_new_handlers_start_a_fresh_cach
     current = plan(document(first), target=TARGET, session=session, composition=OPTIONS)
     session.apply_updates(current.session_updates)
     allocation = retained_allocation(current)
-    assert isinstance(allocation, ActionAllocation)
+    assert isinstance(allocation, BoundAllocation)
     page = allocation.select({REGION: 0})
     allocation.select({REGION: 1})
     assert allocation.select({REGION: -1}) is page  # Clamping selects the same certified output.
@@ -85,7 +90,7 @@ async def test_page_revisits_keep_projection_but_new_handlers_start_a_fresh_cach
     session.apply_updates(turned.session_updates)
     updated = plan(document(second), target=TARGET, session=session, composition=OPTIONS)
     updated_allocation = retained_allocation(updated)
-    assert isinstance(updated_allocation, ActionAllocation)
+    assert isinstance(updated_allocation, BoundAllocation)
     assert updated_allocation is not allocation
     assert updated_allocation.identity == allocation.identity
     assert updated_allocation.source is allocation.source  # Existing slots need no further detachment.
@@ -102,24 +107,19 @@ class Outputs:
     regions: Mapping[OccurrenceId, RegionPages] = {}
 
     def __init__(self, result: PlanResult[discord_scene.ComponentsV2]) -> None:
-        controls = {"open": sl.action("Open", ignored, key="open")}
-        prepared = tuple(ActionPage.prepare(replace(result), controls, slot=index) for index in range(3))
-        self.outputs = tuple(page for page, _ in prepared)
-        self.live = {page.slot: live for page, live in prepared}
+        self.outputs = tuple(DetachedPage.detach(replace(result), controls(ignored)) for _ in range(3))
 
     def visible(self, coordinates: Mapping[OccurrenceId, int]) -> Mapping[OccurrenceId, int]:
         return {REGION: max(0, min(2, coordinates.get(REGION, 0)))}
 
-    def select(self, coordinates: Mapping[OccurrenceId, int] | None = None) -> ActionPage[discord_scene.ComponentsV2]:
+    def select(self, coordinates: Mapping[OccurrenceId, int] | None = None) -> DetachedPage[discord_scene.ComponentsV2]:
         return self.outputs[self.visible(coordinates or {})[REGION]]
 
 
 def test_projection_lru_evicts_and_recomputes_without_mutating_source() -> None:
     original = plan(sl.actions(sl.action("Open", ignored, key="open"), key="actions", overflow="menu"), target=TARGET)
-    controls: dict[str, sl.semantic.Action[Any]] = {"open": sl.action("Open", ignored, key="open")}
     source = Outputs(original)
-    allocation = ActionAllocation(source, controls, "projection", source.live, source.regions, capacity=2)
-    controls.clear()
+    allocation = BoundAllocation(source, controls(ignored), REQUEST, capacity=2)
     first = allocation.select({REGION: 0})
     second = allocation.select({REGION: 1})
     assert allocation.select({REGION: 0}) is first
@@ -128,16 +128,14 @@ def test_projection_lru_evicts_and_recomputes_without_mutating_source() -> None:
     assert allocation.select({REGION: 1}) is not second
     assert allocation.cache_snapshot().entries == 2
     assert allocation.cache_snapshot().evictions == 2
-    assert source.select({REGION: 0}).bindings["open"] == ActionSlot("open")
-    assert not hasattr(source.select({REGION: 0}), "form_bindings")
-    assert "open" in allocation.controls
+    assert source.select({REGION: 0}).slots["open"] == ActionSlot("open")
+    assert "open" not in source.select({REGION: 0}).result.bindings
 
 
 def test_failed_binding_does_not_cache_a_projection() -> None:
     original = plan(sl.actions(sl.action("Open", ignored, key="open"), key="actions", overflow="menu"), target=TARGET)
-    controls = {"open": sl.action("Open", FrontendHandler("different", ignored), key="open")}
     source = Outputs(original)
-    allocation = ActionAllocation(source, controls, "projection", source.live, source.regions)
+    allocation = BoundAllocation(source, controls(FrontendHandler("different", ignored)), REQUEST)
     for _ in range(2):
         with pytest.raises(TypeError, match="cannot be bound"):
             allocation.select()
@@ -271,13 +269,13 @@ async def test_initial_live_templates_do_not_retain_action_receivers() -> None:
     session = PresentationState()
     result = plan(document(receiver.handle), target=TARGET, session=session, composition=OPTIONS)
     allocation = retained_allocation(result)
-    assert isinstance(allocation, ActionAllocation)
+    assert isinstance(allocation, BoundAllocation)
     templates = allocation.source
     assert isinstance(templates, AllocationSnapshot)
     del allocation, result, receiver, session
     gc.collect()
     assert reference() is None
-    slot = templates.select({REGION: 0}).bindings["open"]
+    slot = templates.select({REGION: 0}).slots["open"]
     assert isinstance(slot, ActionSlot)
     assert not callable(slot)
     assert not hasattr(slot, "handler")
@@ -308,8 +306,8 @@ async def test_live_templates_preserve_selected_fallback_handlers() -> None:
     session = PresentationState()
     result = plan(node, target=TARGET, session=session, composition=options)
     allocation = retained_allocation(result)
-    assert isinstance(allocation, ActionAllocation)
-    assert set(allocation.controls) == {"other"}
+    assert isinstance(allocation, BoundAllocation)
+    assert set(allocation.controls.actions) == {"other"}
     for binding in result.bindings.values():
         await binding.handler(testing.press_event())
     assert sorted(calls) == ["ordinary", "replacement"]
@@ -334,7 +332,7 @@ async def test_action_templates_release_live_dispatch_policy(display: sl.semanti
     session = PresentationState()
     result = plan(sl.actions(control, key="actions", overflow=display), target=TARGET, session=session)
     allocation = retained_allocation(result)
-    assert isinstance(allocation, ActionAllocation)
+    assert isinstance(allocation, BoundAllocation)
     templates = allocation.source
     root = next(iter(result.bindings.values()))
     binding = root.routed(("run",))
@@ -346,21 +344,22 @@ async def test_action_templates_release_live_dispatch_policy(display: sl.semanti
     gc.collect()
     assert receiver_ref() is None
     assert history_ref() is None
-    assert all(isinstance(slot, ActionSlot | ActionGroupSlot) for slot in templates.select().bindings.values())
+    page = templates.select()
+    assert not page.result.bindings
+    assert all(isinstance(slot, ActionSlot | ActionGroupSlot) for slot in page.slots.values())
 
 
 def test_projection_byte_limit_skips_oversized_entries() -> None:
     original = plan(sl.actions(sl.action("Open", ignored, key="open"), key="actions", overflow="menu"), target=TARGET)
-    controls = {"open": sl.action("Open", ignored, key="open")}
     source = Outputs(original)
-    allocation = ActionAllocation(source, controls, "projection", source.live, source.regions, max_bytes=1)
+    allocation = BoundAllocation(source, controls(ignored), REQUEST, max_bytes=1)
     first = allocation.select()
     assert allocation.select() is not first
     assert allocation.cache_snapshot().entries == allocation.cache_snapshot().retained_bytes == 0
-    measured = ActionAllocation(source, controls, "projection", source.live, source.regions)
+    measured = BoundAllocation(source, controls(ignored), REQUEST)
     measured.select()
     size = measured.cache_snapshot().retained_bytes
-    bounded = ActionAllocation(source, controls, "projection", source.live, source.regions, max_bytes=size)
+    bounded = BoundAllocation(source, controls(ignored), REQUEST, max_bytes=size)
     bounded.select({REGION: 0})
     bounded.select({REGION: 1})
     assert bounded.cache_snapshot().entries == 1
@@ -368,7 +367,7 @@ def test_projection_byte_limit_skips_oversized_entries() -> None:
     assert bounded.cache_snapshot().retained_bytes <= size
 
 
-def test_display_template_releases_forms_providers_and_unsupported_actions() -> None:
+def test_detached_page_keeps_forms_providers_and_unsupported_actions() -> None:
     class Owner:
         async def press(self, event: sl.PressEvent) -> None:
             pass
@@ -377,21 +376,17 @@ def test_display_template_releases_forms_providers_and_unsupported_actions() -> 
             pass
 
     owner = Owner()
-    reference = weakref.ref(owner)
     form = FormBinding("form", FormSpec("Name", (TextField(key="name", label="Name"),), on_submit=owner.submit))
     original = plan(sl.paragraph("Hello"), target=TARGET)
     original = replace(
         original,
         bindings={"unsupported": ActionBinding("unsupported", owner.press)},
         form_bindings={"form": form},
-        form_plans={"form": owner},
         resources={"resource": owner},
     )
-    template, live = ActionPage.prepare(original, {})
-    projected = template.bind({}, "projection", live)
-    assert projected.form_bindings["form"] is form
-    assert projected.resources["resource"] is owner
-    del projected, original, live, form, owner
-    gc.collect()
-    assert reference() is None
-    assert template.scene is not None
+    page = DetachedPage.detach(original, controls(ignored))
+    assert not page.slots
+    bound = page.bind(controls(ignored), REQUEST)
+    assert bound.bindings["unsupported"].handler == owner.press
+    assert bound.form_bindings["form"] is form
+    assert bound.resources["resource"] is owner

@@ -29,7 +29,6 @@ from squid_ui.ext.discord.primitives.nodes import Node
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
-from squid_ui.planning.action_projection import ActionAllocation
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.allocation_policy import SearchCompletion
 from squid_ui.planning.composition import CertificateScope
@@ -57,7 +56,7 @@ def _text_variants(*nodes: Node, priority: int = 0) -> Variants[Any]:
 
 def _visible_action_keys(result: Any) -> set[str]:
     allocation = retained_allocation(result)
-    source = allocation.source if isinstance(allocation, ActionAllocation) else allocation
+    source = allocation.source
     assert isinstance(source, AllocationSnapshot)
     keys: set[str] = set()
     for page in source.pages:
@@ -377,7 +376,7 @@ def test_opening_a_fallback_abandons_the_decisions_under_the_old_branch() -> Non
     rendered = _texts(result)
 
     assert result.report.search is not None
-    assert isinstance(retained_allocation(result), AllocationSnapshot)
+    assert isinstance(retained_allocation(result).source, AllocationSnapshot)
     assert not any("outer-actions" in identity.path for identity, _ in result.report.selected_offers)
     assert "outer 0" not in rendered
     assert "inner primary 0" not in rendered
