@@ -1845,8 +1845,10 @@ def test_record_terminology_preserves_identities_and_json(
             title_id = connection.execute(
                 text("""
                 INSERT INTO record_competitions (record_class, build_kind, version_scope, category_key)
-                VALUES ('fastest', 'door', 'current', 'migration-test') RETURNING public_id
-            """)
+                VALUES ('fastest', 'door', 'current', :key) RETURNING public_id
+            """),
+                # The key must parse, since the test upgrades to head.
+                {"key": "door:door|2x2|t[]|Door:r[]:p[]"},
             ).scalar_one()
             document_id = connection.execute(
                 text("""
@@ -3717,5 +3719,102 @@ def test_per_version_records_fold_into_titles(migration_database_url: str, monke
         with engine.connect() as connection:
             restored = connection.execute(text("SELECT id, version_id FROM record_titles ORDER BY id")).all()
         assert [tuple(row) for row in restored] == [(all_time, None), (fresh, None)]
+    finally:
+        engine.dispose()
+
+
+def test_record_category_keys_become_rows(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Parse each category key into a row that titles, memberships and documents reference, and back."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "e2aa4fe3c7b1")
+    engine = create_engine(migration_database_url)
+    # Sorted by key, which numbers the new rows.
+    keys = (
+        "door:door|2x2x3|t[]|Skydoor:r[]:p[]:bedrock",
+        "door:door|3x3|t[1,5]|Door:r[44]:p[]",
+        "door:door|nx3|t[]|Trapdoor:r[44,45]:p[44:<=:3,45:at_least:1:5]",
+        "extender:extender|Horizontal|None|t[Regular]:r[]:p[]",
+    )
+    document = {"category_key": keys[2], "kept": 1}
+    try:
+        with engine.begin() as connection:
+            for key in keys:
+                kind = key.split(":", 1)[0]
+                connection.execute(
+                    text("""
+                    INSERT INTO record_timeline_titles (build_kind, edition, category_key, base_title, fingerprint)
+                    VALUES (:kind, :edition, :key, 'smallest', '')
+                    """),
+                    {"kind": kind, "edition": "Bedrock" if key.endswith(":bedrock") else "Java", "key": key},
+                )
+                connection.execute(
+                    text("""
+                    INSERT INTO record_category_memberships (build_kind, version_id, category_key, build_ids)
+                    VALUES (:kind, NULL, :key, ARRAY[:build]::bigint[])
+                    """),
+                    {"kind": kind, "key": key, "build": len(key)},
+                )
+            connection.execute(
+                text(
+                    "INSERT INTO search_documents (resource_kind, source_key, title, normalized_title, heading_terms, "
+                    "search_vector, document_data, source_hash, embedding_hash) VALUES ('record', 'record:1', "
+                    "'Door', 'door', '{}', ''::tsvector, CAST(:data AS jsonb), 'h', 'e')"
+                ),
+                {"data": json.dumps(document)},
+            )
+
+        command.upgrade(config, "b5c71e9a3d20")
+        with engine.connect() as connection:
+            categories = connection.execute(
+                text("""
+                SELECT id, build_kind, edition, door_size, door_width, door_height, door_depth, extender_length,
+                       orientation, type_ids, type_names, restriction_ids, restriction_values
+                FROM record_categories ORDER BY id
+                """)
+            ).all()
+            titles = connection.execute(
+                text("SELECT category_id, edition FROM record_timeline_titles ORDER BY category_id")
+            ).all()
+            memberships = connection.execute(
+                text("SELECT category_id, build_ids FROM record_category_memberships ORDER BY category_id")
+            ).all()
+            upgraded = connection.execute(text("SELECT document_data FROM search_documents")).scalar_one()
+        assert [tuple(row) for row in categories] == [
+            (1, "door", "Bedrock", "2x2x3", 2, 2, 3, None, "Skydoor", [], [], [], []),
+            (2, "door", "Java", "3x3", 3, 3, 1, None, "Door", [1, 5], [], [44], []),
+            (
+                3,
+                "door",
+                "Java",
+                "nx3",
+                None,
+                None,
+                None,
+                None,
+                "Trapdoor",
+                [],
+                [],
+                [44, 45],
+                [[44, "<=", "3"], [45, "at_least", "1:5"]],
+            ),
+            (4, "extender", "Java", None, None, None, None, None, "Horizontal", [], ["Regular"], [], []),
+        ]
+        assert [tuple(row) for row in titles] == [(1, "Bedrock"), (2, "Java"), (3, "Java"), (4, "Java")]
+        assert [tuple(row) for row in memberships] == [(id, [len(key)]) for id, key in enumerate(keys, 1)]
+        assert upgraded == {"kept": 1, "category_id": 3, "edition": "Java", "restriction_ids": [44, 45]}
+
+        command.downgrade(config, "e2aa4fe3c7b1")
+        with engine.connect() as connection:
+            titles = connection.execute(
+                text("SELECT category_key, edition FROM record_timeline_titles ORDER BY category_key")
+            ).all()
+            memberships = connection.execute(
+                text("SELECT category_key, build_ids FROM record_category_memberships ORDER BY category_key")
+            ).all()
+            restored = connection.execute(text("SELECT document_data FROM search_documents")).scalar_one()
+        assert [key for key, _ in titles] == list(keys)
+        assert [tuple(row) for row in memberships] == [(key, [len(key)]) for key in keys]
+        assert restored == document
     finally:
         engine.dispose()

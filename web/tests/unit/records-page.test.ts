@@ -90,7 +90,7 @@ describe("records page", () => {
     const category: RecordCategorySummary = {
       build_kind: "door",
       edition: "Java",
-      category_key: "door:door|3x3|t[]|Door:r[]:p[]",
+      category_id: 3,
       catalogue_name: { formal: { first_line: "3×3 door", second_line: null }, inline: "3×3 door" },
       changed_at: record.changed_at ?? null,
       records: [{ ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] }],
@@ -126,7 +126,7 @@ describe("records page", () => {
         {
           build_kind: "door",
           edition: "Java",
-          category_key: "door:door|3x3|t[]|Door:r[]:p[]",
+          category_id: 3,
           catalogue_name: {
             formal: { first_line: "3×3 door", second_line: null },
             inline: "3×3 door",
@@ -351,7 +351,7 @@ describe("records page", () => {
       {
         build_kind: "door",
         edition: "Java",
-        category_key: "door:door|3x3|t[]|Door:r[]:p[]",
+        category_id: 3,
         catalogue_name: {
           formal: { first_line: "3×3 door", second_line: null },
           inline: "3×3 door",
@@ -422,7 +422,7 @@ describe("records page", () => {
   const series = (records: SeriesRecord[]): RecordSeries => ({
     build_kind: "door",
     edition: "Java",
-    series_key: "door:door|t[]|Door:r[]:p[]",
+    series_id: 3,
     catalogue_name: {
       formal: { first_line: "Seamless door", second_line: "Observerless" },
       inline: "Seamless door (Observerless)",

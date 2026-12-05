@@ -36,6 +36,7 @@ from squid.core.voting.domain import PollScope, VoteChoice, VoteKind, VoteSessio
 from squid.core.voting.models import GenericVoteSession, Vote, VoteSession, VoteSessionOption
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.record_categories import stored_category
 
 
 @pytest.mark.parametrize(
@@ -240,7 +241,7 @@ async def test_record_key_merge_replay_and_stale_delivery_completion_are_idempot
             base_title=RecordCriterion.FASTEST,
             build_kind=BuildKind.DOOR,
             edition="Java",
-            category_key="account-merge-test",
+            category_id=await stored_category(session),
             fingerprint=b"",
         )
         session.add(record)

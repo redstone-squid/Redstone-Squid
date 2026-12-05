@@ -42,8 +42,8 @@ class RecordSnapshot:
     def for_edition(self, edition: Edition) -> RecordSnapshot:
         """Partition inputs before deriving thresholds, projecting families or finding retirements."""
 
-        def belongs(key: str) -> bool:
-            return CategoryIdentity.edition_from_key(key) == edition
+        def belongs(category: CategoryIdentity) -> bool:
+            return category.edition == edition
 
         return replace(
             self,

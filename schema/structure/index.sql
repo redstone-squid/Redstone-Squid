@@ -171,6 +171,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/permission_roles_id_seq.sql
 \ir public/TABLES/profile_clear_audit.sql
 \ir public/TABLES/public_account_redirects.sql
+\ir public/TABLES/record_categories.sql
+\ir public/SEQUENCES/record_categories_id_seq.sql
 \ir public/TABLES/record_category_memberships.sql
 \ir public/SEQUENCES/record_category_memberships_id_seq.sql
 \ir public/TABLES/record_computation_runs.sql

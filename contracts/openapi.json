@@ -48368,8 +48368,12 @@
               }
             ]
           },
-          "category_key": {
-            "type": "string"
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
@@ -48429,19 +48433,11 @@
             },
             "type": "array",
             "default": []
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
           }
         },
         "type": "object",
         "required": [
           "catalogue_name",
-          "category_key",
           "criterion",
           "current_holders",
           "edition",
@@ -49453,8 +49449,8 @@
           "build_kind": {
             "$ref": "#/components/schemas/BuildKind"
           },
-          "category_key": {
-            "type": "string"
+          "category_id": {
+            "type": "integer"
           },
           "edition": {
             "type": "string",
@@ -49542,7 +49538,7 @@
         "required": [
           "build_kind",
           "catalogue_name",
-          "category_key",
+          "category_id",
           "criterion",
           "edition",
           "holder_build_ids",
@@ -50726,8 +50722,8 @@
               "Bedrock"
             ]
           },
-          "category_key": {
-            "type": "string"
+          "category_id": {
+            "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
@@ -50784,7 +50780,7 @@
         "required": [
           "build_kind",
           "catalogue_name",
-          "category_key",
+          "category_id",
           "changed_at",
           "edition",
           "records"
@@ -51607,8 +51603,8 @@
               "Bedrock"
             ]
           },
-          "series_key": {
-            "type": "string"
+          "series_id": {
+            "type": "integer"
           },
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
@@ -51648,7 +51644,7 @@
           "changed_at",
           "edition",
           "records",
-          "series_key"
+          "series_id"
         ],
         "title": "RecordSeries"
       },
@@ -51730,8 +51726,8 @@
           "criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
           },
-          "category_key": {
-            "type": "string"
+          "category_id": {
+            "type": "integer"
           },
           "edition": {
             "type": "string",
@@ -51915,7 +51911,7 @@
         "required": [
           "build_kind",
           "catalogue_name",
-          "category_key",
+          "category_id",
           "criterion",
           "edition",
           "holder_builds",

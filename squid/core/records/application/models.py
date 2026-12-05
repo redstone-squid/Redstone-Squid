@@ -225,8 +225,8 @@ class HolderHistoryEntry:
     held_until: datetime | None
 
 
-type ScopedCategory = tuple[int | None, str]
-"""A category key within one version scope; a null version means all versions."""
+type ScopedCategory = tuple[int | None, CategoryIdentity]
+"""A category within one version scope; a null version means all versions."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -482,9 +482,8 @@ class TitleStanding:
 
     title_id: int
     version_id: int | None
-    edition: Edition
-    build_kind: BuildKind
-    category_key: str
+    category_id: int
+    category: CategoryIdentity
     criterion: RecordCriterion
     outcome: StandingOutcome
     catalogue_name: CatalogueName | None = None
@@ -501,6 +500,14 @@ class TitleStanding:
     """When the current holders' period began, from completion dates."""
     refresh_pending: bool = False
     """Whether the kind has queued work that could still change the standing."""
+
+    @property
+    def edition(self) -> Edition:
+        return self.category.edition
+
+    @property
+    def build_kind(self) -> BuildKind:
+        return self.category.kind
 
     @property
     def holder_build_ids(self) -> tuple[int, ...]:
@@ -579,7 +586,7 @@ class PublicRecordSummary:
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     build_kind: BuildKind
-    category_key: str
+    category_id: int
     edition: Edition
     release: RecordRelease | None
     status: RecordStatus
@@ -600,7 +607,7 @@ class PublicRecordSummary:
             catalogue_name=standing.name,
             criterion=standing.criterion,
             build_kind=standing.build_kind,
-            category_key=standing.category_key,
+            category_id=standing.category_id,
             edition=standing.edition,
             release=standing.release,
             status=standing.status,
@@ -637,7 +644,7 @@ class RecordCategorySummary:
 
     build_kind: BuildKind
     edition: Edition
-    category_key: str
+    category_id: int
     catalogue_name: CatalogueName
     changed_at: datetime | None
     records: tuple[CategoryRecord, ...]
@@ -651,7 +658,7 @@ class RecordCategorySummary:
         return cls(
             build_kind=first.build_kind,
             edition=first.edition,
-            category_key=first.category_key,
+            category_id=first.category_id,
             catalogue_name=records[0].category_name,
             changed_at=_latest(record.standing.changed_at for record in records),
             release=first.release,
@@ -711,7 +718,8 @@ class RecordSeries:
 
     build_kind: BuildKind
     edition: Edition
-    series_key: str
+    series_id: int
+    """The lowest category ID among the listed categories of the series."""
     catalogue_name: CatalogueName
     changed_at: datetime | None
     records: tuple[SeriesRecord, ...]
@@ -719,13 +727,13 @@ class RecordSeries:
 
     @classmethod
     def of(
-        cls, series_key: str, records: tuple[GroupedStanding, ...], mentions: Mapping[int, PublicBuildMention]
+        cls, series_id: int, records: tuple[GroupedStanding, ...], mentions: Mapping[int, PublicBuildMention]
     ) -> Self:
         first = records[0].standing
         return cls(
             build_kind=first.build_kind,
             edition=first.edition,
-            series_key=series_key,
+            series_id=series_id,
             catalogue_name=records[0].series_name,
             changed_at=_latest(record.standing.changed_at for record in records),
             release=first.release,
@@ -738,7 +746,7 @@ class RecordSeries:
                     tuple(mentions[id] for id in standing.holder_build_ids if id in mentions),
                     standing.holder_since,
                     record.door_opening,
-                    identity.length if (identity := CategoryIdentity.from_key(standing.category_key)) else None,
+                    standing.category.length,
                     tuple(
                         SeriesFrontierPoint(
                             point.volume,
@@ -864,7 +872,7 @@ class PublicRecordDetail:
     catalogue_name: CatalogueName
     build_kind: BuildKind
     criterion: RecordCriterion
-    category_key: str
+    category_id: int
     edition: Edition
     release: RecordRelease | None
     holder_builds: tuple[PublicBuildSummary, ...]
@@ -908,7 +916,7 @@ class PublicRecordDetail:
             catalogue_name=standing.name,
             build_kind=standing.build_kind,
             criterion=standing.criterion,
-            category_key=standing.category_key,
+            category_id=standing.category_id,
             edition=standing.edition,
             release=standing.release,
             holder_builds=tuple(builds[id] for id in outcome.holder_build_ids if id in builds),

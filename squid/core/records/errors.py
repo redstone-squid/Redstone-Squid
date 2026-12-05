@@ -25,9 +25,6 @@ class NoMatchingRecordCategoryError(NotFoundError):
     default_code = ErrorCode.RECORD_NOT_FOUND
     default_resource = "record_category"
 
-    def __init__(self, *, kind: str, category_key: str) -> None:
-        # The category key is an internal identity string; logs keep it, API payloads do not.
-        super().__init__(
-            context={"kind": kind, "category_key": category_key},
-            public_context={"kind": kind},
-        )
+    def __init__(self, *, kind: str, category: str) -> None:
+        # Logs keep the requested category; API payloads do not.
+        super().__init__(context={"kind": kind, "category": category}, public_context={"kind": kind})

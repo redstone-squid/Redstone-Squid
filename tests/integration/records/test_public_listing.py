@@ -25,6 +25,7 @@ from squid.core.records.application.models import (
     RecordStatus,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.categories import DoorShape
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
 from squid_i18n import localization_scope
@@ -110,7 +111,8 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             (summary,) = await uow.builds.get_public_summaries([small_id])
             assert summary.catalogue_name == build.catalogue_name
             assert all("最小" in r.name.inline and "门" in r.name.inline for r in translated.items)
-        assert two.category_key.startswith("door:door|2x2|")
+        assert isinstance(two.category.shape, DoorShape)
+        assert two.category.shape.size == "2x2"
         assert two.holder_since == datetime(2020, 1, 1, tzinfo=UTC)
         assert two.metrics["volume"] == RecordMetric(32, MetricUnit.BLOCKS, "32 blocks")
         assert two.metrics["opening_time"].value == 10
@@ -138,12 +140,14 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert categories.total == 2
         assert categories.next is not None
         (first_category,) = categories.items
-        assert {record.standing.category_key for record in first_category} == {two.category_key}
+        assert {record.standing.category_id for record in first_category} == {two.category_id}
         criteria = [record.standing.criterion for record in first_category]
         assert criteria == sorted(criteria, key=list(RecordCriterion).index)
         three = replace(all_time, door_opening=DoorOpeningFilter.parse("3x1-3"))
         (sized,) = (await records.list_record_categories(filters=three, page_size=5)).items
-        assert sized[0].standing.category_key.startswith("door:door|3x3|")
+        sized_shape = sized[0].standing.category.shape
+        assert isinstance(sized_shape, DoorShape)
+        assert sized_shape.size == "3x3"
         assert sized[0].door_opening == DoorOpeningSize(3, 3, 1)
         choices = await records.record_category_choices(filters=three)
         assert choices.openings == ("2x2", "3x3", "nxn")
@@ -504,7 +508,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         assert {record.series_name for record in plain} == {plain[0].series_name}
         assert "2x2" in plain[0].category_name.inline
         assert "2x2" not in plain[0].series_name.inline
-        assert "|2x2|" not in key
+        assert key == min(record.standing.category_id for record in plain)
         ((_, (only,)),) = (
             await uow.records.list_record_series(selector=first.next.selector(), filters=smallest, page_size=1)
         ).items

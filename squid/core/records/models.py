@@ -11,7 +11,6 @@ backstop recompute found but no queued change explained.
 """
 
 import uuid
-from collections.abc import Sequence
 
 from sqlalchemy import (
     UUID,
@@ -26,12 +25,8 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
-    and_,
-    cast,
     false,
     func,
-    literal,
-    or_,
     select,
     text,
 )
@@ -178,18 +173,18 @@ class RecordDefinition(Base, kw_only=True):
     def display_name(self) -> CatalogueName:
         if display_baseline.get() is None:
             return self.catalogue_name
-        return self.name_for_category(self.category_key, self.criterion)
+        return self.name_for_category(self.title.category.identity, self.criterion)
 
     def name_for_category(
-        self, key: str, criterion: str, *, omit_criterion: bool = False, omit_size: bool = False
+        self, category: CategoryIdentity, criterion: str, *, omit_criterion: bool = False, omit_size: bool = False
     ) -> CatalogueName:
-        """The record's name as `key`'s category shows it.
+        """The record's name as `category` shows it.
 
         `omit_size` names the category's series, the categories differing only in door opening or
         extender length. Definitions without title parts cannot drop it and keep their size.
         """
         baseline = display_baseline.get()
-        identity = CategoryIdentity.from_key(key) if baseline else None
+        identity = category if baseline else None
         if self.title_parts:
             title = FormattedTitle.from_parts(self.title_parts)
             if omit_size:
@@ -209,10 +204,6 @@ class RecordDefinition(Base, kw_only=True):
     @property
     def build_kind(self) -> BuildKind:
         return BuildKind(self.title.build_kind)
-
-    @property
-    def category_key(self) -> str:
-        return self.title.category_key
 
 
 class RecordDefinitionTag(Base, kw_only=True):
@@ -241,40 +232,6 @@ class RecordDefinitionTag(Base, kw_only=True):
         primary_key=True,
     )
     display_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
-
-    @classmethod
-    def matches(
-        cls,
-        definition_id: SQLColumnExpression[int],
-        category_key: SQLColumnExpression[str],
-        tag_id: int | InstrumentedAttribute[int],
-    ) -> ColumnElement[bool]:
-        """Whether a record has `tag_id` as a restriction of its definition or a pattern of its category."""
-        restriction = (
-            select(cls.tag_id)
-            .where(cls.definition_id == definition_id, cls.tag_id == tag_id)
-            .correlate_except(cls)
-            .exists()
-        )
-        # Patterns live in the category key as whole IDs inside t[3,17].
-        identity = literal(str(tag_id)) if isinstance(tag_id, int) else cast(tag_id, Text)
-        pattern = category_key.regexp_match(literal(r"\|t\[([0-9]+,)*") + identity + r"(,[0-9]+)*\]")
-        return or_(restriction, pattern)
-
-    @classmethod
-    def only(
-        cls, definition_id: SQLColumnExpression[int], category_key: SQLColumnExpression[str], tag_ids: Sequence[int]
-    ) -> ColumnElement[bool]:
-        """Whether every type and restriction of a record is one of `tag_ids`."""
-        # Legacy extender types are names, not IDs, so they never match.
-        types = func.string_to_array(func.substring(category_key, r"\|t\[([^]]*)\]"), ",", type_=ARRAY(Text))
-        other_restriction = (
-            select(cls.tag_id)
-            .where(cls.definition_id == definition_id, cls.tag_id.not_in(tag_ids))
-            .correlate_except(cls)
-            .exists()
-        )
-        return and_(types.contained_by(literal([str(tag_id) for tag_id in tag_ids], ARRAY(Text))), ~other_restriction)
 
 
 class RecordInputGeneration(Base, kw_only=True):
@@ -326,9 +283,8 @@ class RecordCategoryMembership(Base, kw_only=True):
     __tablename__ = "record_category_memberships"
     __table_args__ = (
         UniqueConstraint(
-            "build_kind",
             "version_id",
-            "category_key",
+            "category_id",
             postgresql_nulls_not_distinct=True,
             name="record_category_memberships_scope_key",
         ),
@@ -338,7 +294,7 @@ class RecordCategoryMembership(Base, kw_only=True):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind))
     version_id: Mapped[int | None] = mapped_column(SmallInteger, ForeignKey("versions.id"))
-    category_key: Mapped[str] = mapped_column(Text)
+    category_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("record_categories.id", ondelete="RESTRICT"))
     build_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
 
 

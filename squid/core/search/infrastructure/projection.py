@@ -108,7 +108,8 @@ class RecordProjectionSource:
     record_id: int
     criterion: str
     build_kind: str
-    category_key: str
+    category_id: int
+    category: CategoryIdentity
     catalogue_name: CatalogueName
     retired: bool = False
     title_parts: list[StoredTitleTerm] | None = None
@@ -585,11 +586,12 @@ class SearchProjectionLoader:
                 record_id=key.record_id,
                 criterion=standing.criterion,
                 build_kind=standing.build_kind,
-                category_key=standing.category_key,
+                category_id=standing.category_id,
+                category=standing.category,
                 catalogue_name=standing.name,
                 retired=not current,
                 title_parts=title_parts,
-                category_values=await self._record_category_values(standing.category_key),
+                category_values=await self._record_category_values(standing.category),
                 former_holder_ids=tuple(former),
                 tied_build_ids=outcome.ties,
                 release=standing.release,
@@ -597,11 +599,7 @@ class SearchProjectionLoader:
             holders,
         )
 
-    async def _record_category_values(self, key: str) -> tuple[FieldValue, ...]:
-        identity = CategoryIdentity.from_key(key)
-        if identity is None:
-            return ()
-
+    async def _record_category_values(self, identity: CategoryIdentity) -> tuple[FieldValue, ...]:
         values: list[FieldValue] = []
         pattern_ids: frozenset[int] = frozenset()
         if identity.kind is BuildKind.DOOR and (door := door_category_lookup(identity)) is not None:
@@ -826,7 +824,9 @@ def build_record_projection(
             "base_title": source.criterion,
             "build_kind": source.build_kind,
             "release": asdict(source.release) if source.release is not None else None,
-            "category_key": source.category_key,
+            "category_id": source.category_id,
+            "edition": source.category.edition,
+            "restriction_ids": list(source.category.restriction_ids),
             "holder_build_ids": holder_ids,
             "build_title": first_holder.title if first_holder is not None else source.catalogue_name.formal.first_line,
             "holder_metrics": {str(holder.build_id): holder.metric for holder in holders},

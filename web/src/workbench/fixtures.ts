@@ -147,7 +147,7 @@ function record(
     criterion: "fastest",
     build_kind: "door",
     edition: "Java",
-    category_key: `door:story-${id}`,
+    category_id: id,
     release: null,
     status: "resolved",
     holder_build_ids: holderIds,
@@ -235,7 +235,7 @@ export function recordSeriesFixtures(): RecordSeries[] {
     {
       build_kind: "door",
       edition: "Java",
-      series_key: "door:door|t[]|Door:r[]:p[]",
+      series_id: 911,
       catalogue_name: fixtureName(m.storyObserverlessIris(), m.storyFullFlushSeamless()),
       changed_at: "2026-01-12T00:00:00Z",
       records: [
@@ -247,7 +247,7 @@ export function recordSeriesFixtures(): RecordSeries[] {
     {
       build_kind: "extender",
       edition: "Java",
-      series_key: "extender:extender|Upward|t[]:r[]:p[]",
+      series_id: 921,
       catalogue_name: fixtureName(m.storySlimExtender()),
       changed_at: "2026-01-12T00:00:00Z",
       records: [
@@ -258,7 +258,7 @@ export function recordSeriesFixtures(): RecordSeries[] {
     {
       build_kind: "door",
       edition: "Java",
-      series_key: "door:door|t[]|Door:r[]:p[]:frontier",
+      series_id: 931,
       catalogue_name: fixtureName(m.storyObserverlessIris()),
       changed_at: "2026-01-12T00:00:00Z",
       records: [
@@ -354,7 +354,7 @@ export function recordDetail(
       "catalogue_name",
       "build_kind",
       "criterion",
-      "category_key",
+      "category_id",
       "edition",
       "metrics",
       "frontier",

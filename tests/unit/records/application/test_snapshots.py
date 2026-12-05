@@ -8,6 +8,7 @@ from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
 from squid.core.records.application.models import CandidateBuild, CandidateTag
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, RecordTagRole, TimingVariant
 from squid.core.records.domain.resolution import resolve_record
 from tests.unit.records.application.test_live import family
@@ -74,16 +75,16 @@ def test_editions_keep_independent_all_time_and_current_holders() -> None:
         full=True,
     )
     batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot)
-    java_key = "door:door|2x2|t[]|Door:r[]:p[]"
+    java_key = CategoryIdentity(DoorShape("2x2", "Door"))
     assert {
-        (r.version_id, r.category.identity.key): r.resolution.holder_ids
+        (r.version_id, r.category.identity): r.resolution.holder_ids
         for r in batch.records
         if r.criterion is RecordCriterion.SMALLEST
     } == {
         (None, java_key): (1,),
         (1, java_key): (1,),
-        (None, java_key + ":bedrock"): (2,),
-        (2, java_key + ":bedrock"): (2,),
+        (None, replace(java_key, edition="Bedrock")): (2,),
+        (2, replace(java_key, edition="Bedrock")): (2,),
     }
 
 

@@ -13,7 +13,7 @@ restrictions, including ones *b* is not in.
 
 To notice that, compare what is observed now with what was observed before.
 "Before" is what the unchanged builds contribute plus every threshold and size
-in a live category key: a published category exists only while its threshold
+in a live category: a published category exists only while its threshold
 and size are observed. A threshold that only *b* had and no live category
 used has nothing to retire, so leaving it out of "before" at worst recomputes
 categories that come out unchanged.
@@ -39,19 +39,19 @@ class ScopeCategories:
     """
 
     version_id: int | None
-    categories: Mapping[str, CategoryCandidates]
+    categories: Mapping[CategoryIdentity, CategoryCandidates]
     thresholds: Mapping[int, frozenset[Threshold]]
     fixed_categories: Mapping[int, CategoryIdentity]
     requested_bases: frozenset[CategoryIdentity]
 
-    def affected(self, changed: frozenset[int], prior: PriorPublication) -> frozenset[str]:
-        """Return the category keys in this scope that changes to `changed` can affect.
+    def affected(self, changed: frozenset[int], prior: PriorPublication) -> frozenset[CategoryIdentity]:
+        """Return the categories in this scope that changes to `changed` can affect.
 
-        The result can include keys that no longer exist; their records retire.
+        The result can include categories that no longer exist; their records retire.
         """
         if not changed:
             return frozenset()
-        live = {key for version, key in prior.live if version == self.version_id}
+        live = {category for version, category in prior.live if version == self.version_id}
         affected = {
             key
             for build_id in changed
@@ -63,28 +63,23 @@ class ScopeCategories:
             for key, category in self.categories.items()
             if any(candidate.build_id in changed for candidate in category.candidates)
         )
-        live_identities = tuple(identity for key in live if (identity := CategoryIdentity.from_key(key)) is not None)
 
         thresholds_now = _union(self.thresholds.values())
         thresholds_before = _union(values for build_id, values in self.thresholds.items() if build_id not in changed)
-        thresholds_before |= {
-            _threshold(value) for identity in live_identities for value in identity.restriction_values
-        }
+        thresholds_before |= {_threshold(value) for identity in live for value in identity.restriction_values}
         touched_thresholds = thresholds_now ^ thresholds_before
 
         bases_now = set(self.fixed_categories.values()) | self.requested_bases
         bases_before = {key for build_id, key in self.fixed_categories.items() if build_id not in changed}
-        bases_before |= self.requested_bases | {identity.without_restrictions() for identity in live_identities}
+        bases_before |= self.requested_bases | {identity.without_restrictions() for identity in live}
         touched_bases = bases_now ^ bases_before
 
         if touched_thresholds or touched_bases:
-            for key in self.categories.keys() | live:
-                identity = CategoryIdentity.from_key(key)
-                if identity is not None and (
-                    identity.without_restrictions() in touched_bases
-                    or any(_threshold(value) in touched_thresholds for value in identity.restriction_values)
+            for identity in self.categories.keys() | live:
+                if identity.without_restrictions() in touched_bases or any(
+                    _threshold(value) in touched_thresholds for value in identity.restriction_values
                 ):
-                    affected.add(key)
+                    affected.add(identity)
         return frozenset(affected)
 
 

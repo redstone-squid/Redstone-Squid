@@ -61,6 +61,7 @@ from squid.core.records.domain import (
     RecordFact,
     RecordVersionShortcut,
 )
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRegionAnalysis
 from tests.support.catalogue import catalogue_name
 from tests.unit.api.fakes import build_services
@@ -73,9 +74,8 @@ _DEPENDENCIES = {
 _STANDING = TitleStanding(
     2222,
     None,
-    "Java",
-    BuildKind.DOOR,
-    "door:door|2x3|t[]|Door:r[]:p[]",
+    1,
+    CategoryIdentity(DoorShape("2x3", "Door")),
     RecordCriterion.FASTEST,
     StandingOutcome((StandingHolder(42, {}),)),
     catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
@@ -233,7 +233,7 @@ async def test_record_listing_serializes_holders_and_metrics_and_passes_filters(
     ]
     assert item["metrics"] == {"opening_time": {"value": 8, "unit": "game_ticks", "display": "8 gt"}}
     assert item["holder_since"] == "2026-08-01T00:00:00Z"
-    assert item["category_key"] == "door:door|2x3|t[]|Door:r[]:p[]"
+    assert item["category_id"] == 1
     assert item["status"] == "resolved"
     kwargs = records.list_page.call_args.kwargs
     assert kwargs["sort"] is RecordListSort.TITLE
@@ -304,7 +304,7 @@ async def test_record_detail_serializes_the_application_read_model() -> None:
         "catalogue_name": asdict(catalogue_name("Fastest 2x3 door", "All versions")),
         "build_kind": "door",
         "criterion": "fastest",
-        "category_key": "door:door|2x3|t[]|Door:r[]:p[]",
+        "category_id": 1,
         "edition": "Java",
         "release": None,
         "tied_builds": [],

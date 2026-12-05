@@ -64,7 +64,7 @@
   captionHidden
   {columns}
   rows={categories}
-  getRowId={(category) => category.category_key}
+  getRowId={(category) => String(category.category_id)}
   labels={tableLabels()}
 >
   {#snippet cell(category, column)}

@@ -21,6 +21,7 @@ from squid.core.records.infrastructure.repository import (
     PostgresRecordRepository,
 )
 from squid.core.records.models import RecordDefinition
+from squid.core.records.timeline_models import RecordCategory
 from squid.core.tags.domain import TagSemanticKind
 
 
@@ -31,24 +32,27 @@ def test_fastest_holder_snapshot_includes_volume_and_timing() -> None:
 
 
 @pytest.mark.parametrize(
-    ("shape", "fields"),
+    "shape",
     [
-        (DoorShape("2x3", "Door", (20,)), "door:door|2x3|t[20]|Door"),
-        (DoorShape("2x3x4", "Skydoor"), "door:door|2x3x4|t[]|Skydoor"),
-        (DoorShape("Nonex3", "Door"), "door:door|Nonex3|t[]|Door"),
-        (ExtenderShape(3, "Upward", (20,)), "extender:extender|Upward|3|t[20]"),
-        (ExtenderShape(3, "Horizontal", type_names=("Regular",)), "extender:extender|Horizontal|3|t[Regular]"),
+        DoorShape("2x3", "Door", (20,)),
+        DoorShape("2x3x4", "Skydoor"),
+        DoorShape("Nonex3", "Door"),
+        ExtenderShape(3, "Upward", (20,)),
+        ExtenderShape(None, "Horizontal", type_names=("Regular",)),
     ],
 )
-def test_requested_category_key_round_trips(shape: DoorShape | ExtenderShape, fields: str) -> None:
+def test_category_columns_round_trip(shape: DoorShape | ExtenderShape) -> None:
     category = CategoryIdentity(shape, (2, 4), ((4, "at_most", "3"),), "Bedrock")
-    assert category.key == f"{fields}:r[2,4]:p[4:at_most:3]:bedrock"
-    assert CategoryIdentity.from_key(category.key) == category
+    # `values` is typed for inserts, not the mapped constructor.
+    assert RecordCategory(**RecordCategory.values(category)).identity == category  # type: ignore[bad-argument-type]
     assert category.without_restrictions() == CategoryIdentity(shape, edition="Bedrock")
 
 
-def test_requested_category_parser_ignores_malformed_legacy_key() -> None:
-    assert CategoryIdentity.from_key("not-a-record-category") is None
+def test_category_columns_split_fixed_door_openings() -> None:
+    values = RecordCategory.values(CategoryIdentity(DoorShape("2x3x4", "Skydoor")))
+    assert (values["door_width"], values["door_height"], values["door_depth"]) == (2, 3, 4)
+    variable = RecordCategory.values(CategoryIdentity(DoorShape("Nonex3", "Door")))
+    assert (variable["door_width"], variable["door_height"], variable["door_depth"]) == (None, None, None)
 
 
 def test_title_definitions_persist_canonical_title_metadata() -> None:
@@ -82,5 +86,4 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
         assert "versions.id IN (3)" in sql
         assert "record_timeline_titles.build_kind = 'door'" in sql
         assert "jsonb_array_length" in sql
-        assert "title_definition_tags.tag_id = 17" in sql
-        assert "(,[0-9]+)*" in sql
+        assert "17 = ANY (record_categories.type_ids) OR 17 = ANY (record_categories.restriction_ids)" in sql

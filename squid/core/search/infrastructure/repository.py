@@ -5,14 +5,14 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import override
 
-from sqlalchemy import Integer, Text, cast, func, literal, or_, select, true
+from sqlalchemy import BigInteger, Integer, Text, cast, func, literal, or_, select, true
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from squid.core.catalogue.domain.titles import FormattedTitle
-from squid.core.records.infrastructure.catalogue_order import category_order_key
+from squid.core.records.timeline_models import RecordCategory
 from squid.core.search.application import (
     RankedCandidate,
     RankingBranch,
@@ -233,7 +233,10 @@ class PostgresSearchBackend(SearchBackend):
             heading_rank = -func.cardinality(SearchDocument.heading_terms)
             if request.scope is SearchScope.RECORDS and not request.group_by_build:
                 # Select candidates in browse order before the branch limit cuts off equally relevant headings.
-                category = category_order_key(SearchDocument.document_data["category_key"].astext)
+                category_id = SearchDocument.document_data["category_id"].astext.cast(BigInteger)
+                category = (
+                    select(RecordCategory.catalogue_order).where(RecordCategory.id == category_id).scalar_subquery()
+                )
                 heading_rank = -func.dense_rank().over(
                     order_by=(category, func.cardinality(SearchDocument.heading_terms))
                 )

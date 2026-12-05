@@ -10,6 +10,7 @@ from itertools import pairwise
 from squid.core.records.application.history import DoorHolderPeriod
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.models import ComputedRecordResult, StandingHolder, StandingOutcome
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.domain.models import RecordCriterion
 from squid.core.versions.domain import Edition
@@ -17,8 +18,7 @@ from squid.core.versions.domain import Edition
 
 @dataclass(frozen=True, slots=True)
 class ReleasePeriod:
-    edition: Edition
-    category_key: str
+    category: CategoryIdentity
     criterion: RecordCriterion
     held_from: datetime | None
     held_until: datetime | None
@@ -26,6 +26,10 @@ class ReleasePeriod:
     """Half-open runs of actual version IDs in this edition, or None for all-time."""
     outcome: StandingOutcome
     current: bool
+
+    @property
+    def edition(self) -> Edition:
+        return self.category.edition
 
 
 @dataclass(slots=True)
@@ -36,19 +40,19 @@ class _Coverage:
     # so a population that keeps the outcome across a boundary leaves it unchanged.
     boundaries: dict[datetime, set[int]] = field(default_factory=lambda: defaultdict(set))
 
-    def periods(self, edition: Edition, key: str, criterion: RecordCriterion) -> Iterable[ReleasePeriod]:
+    def periods(self, category: CategoryIdentity, criterion: RecordCriterion) -> Iterable[ReleasePeriod]:
         releases: set[int] = set()
         start = None
         for date, changes in sorted(self.boundaries.items()):
             if releases:
-                yield ReleasePeriod(edition, key, criterion, start, date, _runs(releases), self.outcome, current=False)
+                yield ReleasePeriod(category, criterion, start, date, _runs(releases), self.outcome, current=False)
             releases.symmetric_difference_update(changes)
             start = date
         if releases:
-            yield ReleasePeriod(edition, key, criterion, start, None, _runs(releases), self.outcome, current=False)
+            yield ReleasePeriod(category, criterion, start, None, _runs(releases), self.outcome, current=False)
         if self.current_releases:
             yield ReleasePeriod(
-                edition, key, criterion, None, None, _runs(self.current_releases), self.outcome, current=True
+                category, criterion, None, None, _runs(self.current_releases), self.outcome, current=True
             )
 
 
@@ -61,24 +65,24 @@ class ReleaseHistory:
     All-time periods are kept apart, with null releases.
     """
 
-    _titles: dict[tuple[Edition, str, RecordCriterion], dict[str, _Coverage]] = field(
+    _titles: dict[tuple[CategoryIdentity, RecordCriterion], dict[str, _Coverage]] = field(
         default_factory=lambda: defaultdict(dict)
     )
     _all_time: list[ReleasePeriod] = field(default_factory=list)
 
-    def add(self, edition: Edition, releases: frozenset[int] | None, record: ComputedRecordResult) -> None:
+    def add(self, releases: frozenset[int] | None, record: ComputedRecordResult) -> None:
         """Add a population's result and its reconstructed holder periods."""
-        key = record.category.identity.key
+        category = record.category.identity
         if releases is None:
             self._all_time.append(
-                ReleasePeriod(edition, key, record.criterion, None, None, None, self._current(record), current=True)
+                ReleasePeriod(category, record.criterion, None, None, None, self._current(record), current=True)
             )
             self._all_time.extend(
-                ReleasePeriod(edition, key, record.criterion, start, end, None, outcome, current=False)
+                ReleasePeriod(category, record.criterion, start, end, None, outcome, current=False)
                 for start, end, outcome in self._past(record)
             )
             return
-        outcomes = self._titles[edition, key, record.criterion]
+        outcomes = self._titles[category, record.criterion]
 
         def coverage(outcome: StandingOutcome) -> _Coverage:
             key = json.dumps(outcome.payload(), sort_keys=True, separators=(",", ":"))
@@ -96,9 +100,9 @@ class ReleaseHistory:
             *self._all_time,
             *(
                 period
-                for (edition, key, criterion), outcomes in sorted(self._titles.items())
+                for (category, criterion), outcomes in self._titles.items()
                 for coverage in outcomes.values()
-                for period in coverage.periods(edition, key, criterion)
+                for period in coverage.periods(category, criterion)
             ),
         )
 

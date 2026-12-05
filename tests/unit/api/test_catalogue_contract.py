@@ -22,7 +22,8 @@ from squid.core.records.application.models import (
     StandingOutcome,
     TitleStanding,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
@@ -64,9 +65,8 @@ def published_record(*holder_build_ids: int) -> TitleStanding:
     return TitleStanding(
         2222,
         None,
-        "Java",
-        BuildKind.DOOR,
-        "door:door|2x3|t[]|Door:r[]:p[]",
+        1,
+        CategoryIdentity(DoorShape("2x3", "Door")),
         RecordCriterion.FASTEST,
         StandingOutcome(tuple(StandingHolder(id_, {}) for id_ in holder_build_ids)),
         catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),

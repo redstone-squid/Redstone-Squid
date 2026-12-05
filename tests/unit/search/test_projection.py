@@ -13,6 +13,7 @@ from whenever import Instant
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.catalogue.domain.titles import StoredTitleTerm
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import FieldValue
@@ -56,7 +57,8 @@ def _record_source(**changes: object) -> RecordProjectionSource:
         record_id=_RECORD_ID,
         criterion="fastest",
         build_kind="door",
-        category_key="door:door|2x2|t[20]|Door:r[]:p[]",
+        category_id=3,
+        category=CategoryIdentity(DoorShape("2x2", "Door", (20,)), (5,), edition="Bedrock"),
         catalogue_name=catalogue_name("Fastest 2x2 Door", "All-time"),
     )
     return replace(source, **changes)  # type: ignore[arg-type]
@@ -73,7 +75,9 @@ def test_record_documents_keep_category_text_apart_from_holder_text() -> None:
     assert FieldValue("title", "Fastest 2x2 Door") in projection.values
     assert FieldValue("subtitle", "All-time") in projection.values
     assert FieldValue("base_title", "fastest") in projection.values
-    assert projection.document_data["category_key"] == source.category_key
+    assert projection.document_data["category_id"] == 3
+    assert projection.document_data["edition"] == "Bedrock"
+    assert projection.document_data["restriction_ids"] == [5]
 
     held = build_record_projection(
         source,

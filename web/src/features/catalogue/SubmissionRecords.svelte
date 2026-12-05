@@ -53,7 +53,7 @@
       />
     {/if}
     <Layout as="ul" pattern="stack" gap="md">
-      {#each preview.records as row (JSON.stringify( [row.category_key, row.criterion, row.release?.version_id] ))}
+      {#each preview.records as row (JSON.stringify( [row.edition, row.catalogue_name.inline, row.criterion, row.release?.version_id] ))}
         {@const outcome = outcomes[row.outcome]}
         <Card as="li">
           <Layout pattern="split" align="start">

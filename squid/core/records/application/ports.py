@@ -69,7 +69,7 @@ class StoredRecord:
     kind: BuildKind
     criterion: RecordCriterion
     version_id: int | None
-    category_key: str
+    category: CategoryIdentity
     holder_build_ids: tuple[int, ...]
     gaps: tuple[CandidateGap, ...]
     member_build_ids: tuple[int, ...]
@@ -187,7 +187,7 @@ class RecordRunRepository(Protocol):
 
     async def list_record_series(
         self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
-    ) -> Page[tuple[str, tuple[GroupedStanding, ...]]]: ...
+    ) -> Page[tuple[int, tuple[GroupedStanding, ...]]]: ...
 
     async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
 

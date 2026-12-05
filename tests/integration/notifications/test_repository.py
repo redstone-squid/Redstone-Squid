@@ -42,9 +42,11 @@ from squid.core.permissions.models import (
 from squid.core.persistence.base import Base
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import record_queries
+from tests.support.record_categories import stored_category
 from tests.support.unit_of_work import transact
 
 _TABLES = [
@@ -61,6 +63,7 @@ _TABLES = [
     Base.metadata.tables["notification_profiles"],
     # Record follows reference titles and name a scope.
     Base.metadata.tables["versions"],
+    Base.metadata.tables["record_categories"],
     Base.metadata.tables["record_timeline_titles"],
     Base.metadata.tables["notification_subscriptions"],
     Base.metadata.tables["notifications"],
@@ -351,7 +354,7 @@ async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
                 base_title=RecordCriterion.FASTEST,
                 build_kind=BuildKind.DOOR,
                 edition="Java",
-                category_key=f"unfollow-test-{index}",
+                category_id=await stored_category(session, CategoryIdentity(DoorShape(f"{index}x{index}", "Door"))),
                 fingerprint=b"",
             )
             for index in (1, 2)

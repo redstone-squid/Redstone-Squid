@@ -547,7 +547,7 @@ describe("record showcase", () => {
   const category = (size: number, records: RecordCategorySummary["records"]) => ({
     build_kind: "door" as const,
     edition: "Java" as const,
-    category_key: `door:door|${String(size)}x${String(size)}|t[1]|Door:r[]:p[]`,
+    category_id: size,
     catalogue_name: name(`${String(size)}×${String(size)} door`),
     changed_at: "2026-01-01T00:00:00Z",
     door_opening: { width: size, height: size, depth: 1 },

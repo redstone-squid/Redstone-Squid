@@ -27,6 +27,7 @@ from squid.core.records.application.models import (
     ScopedCategory,
 )
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion, TimingVariant
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordTagRole
 
 _PIN = 2
@@ -105,7 +106,7 @@ def _builds(draw: st.DrawFn, build_id: int) -> CandidateBuild:
 class _Publication:
     """What the repository would store: live record contents and live category members."""
 
-    records: dict[tuple[int | None, str, RecordCriterion], object] = field(default_factory=dict)
+    records: dict[tuple[int | None, CategoryIdentity, RecordCriterion], object] = field(default_factory=dict)
     members: dict[ScopedCategory, frozenset[int]] = field(default_factory=dict)
 
     def prior(self, changed: frozenset[int]) -> PriorPublication:
@@ -123,7 +124,7 @@ class _Publication:
             for key in [key for key in self.records if key[:2] == category]:
                 del self.records[key]
         for record in batch.records:
-            category = (record.version_id, record.category.identity.key)
+            category = (record.version_id, record.category.identity)
             assert category in batch.affected_categories
             self.records[(*category, record.criterion)] = (record.resolution, record.frontier, record.title)
             self.members[category] = frozenset(candidate.build_id for candidate in record.category.candidates)
@@ -196,7 +197,7 @@ def test_a_new_threshold_reaches_categories_without_the_changed_build() -> None:
         _snapshot(sources, full=False, changed_builds=frozenset({2}), prior=publication.prior(frozenset({2})))
     )
     keys = {key for version_id, key in batch.affected_categories if version_id is None}
-    assert "door:door|2x2|t[20]|Door:r[1,7]:p[7:at_most:3]" in keys
+    assert CategoryIdentity(DoorShape("2x2", "Door", (20,)), (1, 7), ((7, "at_most", "3"),)) in keys
 
 
 def test_reclassifying_a_java_door_plans_both_openings() -> None:
@@ -215,13 +216,13 @@ def test_reclassifying_a_java_door_plans_both_openings() -> None:
     changed = frozenset({1})
     snapshot = _snapshot({1: corrected}, changed_builds=changed, full=False, prior=publication.prior(changed))
 
-    old_key = "door:door|3x3|t[]|Door:r[]:p[]"
-    new_key = "door:door|4x4|t[]|Door:r[]:p[]"
+    old_key = CategoryIdentity(DoorShape("3x3", "Door"))
+    new_key = CategoryIdentity(DoorShape("4x4", "Door"))
     assert service.planner.plan(snapshot, "Java").keys == {old_key, new_key}
     assert not service.planner.plan(snapshot, "Bedrock").keys
     batch = service.compute_snapshot(snapshot)
     assert batch.affected_categories == {(version, key) for version in (None, _PIN) for key in (old_key, new_key)}
-    assert {(record.version_id, record.category.identity.key) for record in batch.records} == {
+    assert {(record.version_id, record.category.identity) for record in batch.records} == {
         (None, new_key),
         (_PIN, new_key),
     }

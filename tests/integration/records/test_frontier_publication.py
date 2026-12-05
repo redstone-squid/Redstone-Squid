@@ -145,7 +145,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
         stored = await uow.records.stored_record(record_id)
     assert stored is not None
-    assert stored.category_key.endswith(":bedrock")
+    assert stored.category.edition == "Bedrock"
     async with build_edit_session(sessions) as session:
         door = await session.get(Door, build_id)
         assert door is not None

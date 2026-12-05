@@ -116,7 +116,7 @@ class CatalogueExports:
                             "id": str(record.record_id),
                             "catalogue_name": asdict(record.catalogue_name),
                             "criterion": record.criterion,
-                            "category": record.category_key,
+                            "category_id": record.category_id,
                             "version_id": record.release.version_id if record.release else None,
                             "release": record.release.name(record.edition) if record.release else None,
                             "holder_build_ids": [str(holder.build_id) for holder in record.holders],

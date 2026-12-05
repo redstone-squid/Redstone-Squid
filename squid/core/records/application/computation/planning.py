@@ -66,8 +66,8 @@ class EditionRecordPlan:
     edition: Edition
     snapshot: RecordSnapshot
     populations: tuple[Population, ...]
-    keys: frozenset[str] | None
-    expected_keys: frozenset[str] | None
+    keys: frozenset[CategoryIdentity] | None
+    expected_keys: frozenset[CategoryIdentity] | None
     refresh_door_regions: bool
 
     @property
@@ -81,15 +81,15 @@ class RecordPlanner:
         self.category_limit = category_limit
 
     def plan(self, inputs: RecordSnapshot, edition: Edition) -> EditionRecordPlan:
-        """Group releases into populations and find the category keys a batch must rank.
+        """Group releases into populations and find the categories a batch must rank.
 
-        An incremental batch works out the affected keys in every population and
+        An incremental batch works out the affected categories in every population and
         ranks their union everywhere, so each title is complete across releases.
         """
         snapshot = inputs.for_edition(edition)
         populations = self._populations(snapshot, edition)
-        keys: set[str] | None = None
-        expected: set[str] | None = None
+        keys: set[CategoryIdentity] | None = None
+        expected: set[CategoryIdentity] | None = None
         if not snapshot.full:
             targets = {key for _, key in snapshot.targets}
             keys = set(targets)
@@ -144,7 +144,7 @@ class RecordPlanner:
             projection
             for candidate in scoped
             if candidate.parameterization is not None
-            for identity in sorted(concrete, key=lambda category: category.key)
+            for identity in sorted(concrete)
             if (projection := family_at_category(candidate, identity, competing_only=True)) is not None
         )
         contributors = (*fixed, *projected)
@@ -152,7 +152,7 @@ class RecordPlanner:
         for identity in snapshot.requested:
             category = self.requested_category(identity, scoped, competing_only=True)
             if category is not None:
-                categories[identity.key] = category
+                categories[identity] = category
         thresholds: dict[int, frozenset[Threshold]] = {}
         for source in contributors:
             values = frozenset(
@@ -175,20 +175,20 @@ class RecordPlanner:
         self,
         candidates: Sequence[CandidateBuild],
         edition: Edition,
-    ) -> dict[str, CategoryCandidates]:
+    ) -> dict[CategoryIdentity, CategoryCandidates]:
         """Generate categories from observed restrictions, bounded by category_limit.
 
         A build can compete in several categories, including the unrestricted one.
         The limit bounds combinations generated here; explicitly requested exact
         categories are added separately so the limit does not hide those results.
         """
-        grouped: dict[str, list[tuple[CandidateBuild, tuple[CandidateTag, ...]]]] = defaultdict(list)
+        grouped: dict[CategoryIdentity, list[tuple[CandidateBuild, tuple[CandidateTag, ...]]]] = defaultdict(list)
         thresholds = observed_thresholds(candidates)
         for source in candidates:
             choices = restriction_choice_groups(source, thresholds)
             for selected in restriction_combinations(choices, max_size=self.category_limit):
                 identity = _identity(source, edition, selected)
-                grouped[identity.key].append((source, selected))
+                grouped[identity].append((source, selected))
         return {
             key: self._make_category(items, edition, source=MaterializationSource.EAGER)
             for key, items in grouped.items()

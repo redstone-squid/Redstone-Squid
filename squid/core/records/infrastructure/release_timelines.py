@@ -11,10 +11,10 @@ from typing import Literal
 from typing import cast as type_cast
 
 from sqlalchemy import (
+    BigInteger,
     DateTime,
     Integer,
     Select,
-    String,
     all_,
     and_,
     any_,
@@ -49,8 +49,10 @@ from squid.core.records.application.models import (
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
+from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.models import (
     ComputationRun,
     RecordDefinition,
@@ -58,6 +60,7 @@ from squid.core.records.models import (
     RecordVersionAlias,
 )
 from squid.core.records.timeline_models import (
+    RecordCategory,
     TimelineCurrent,
     TimelineOutcome,
     TimelineOutcomeBuild,
@@ -78,14 +81,14 @@ async def replace_release_timelines(
     session: AsyncSession,
     kind: BuildKind,
     periods: Sequence[ReleasePeriod],
-    keys: Collection[str] | None = None,
+    categories: Collection[CategoryIdentity] | None = None,
     *,
-    skip: Collection[str] = (),
+    skip: Collection[CategoryIdentity] = (),
     run: ComputationRun | None = None,
     frontier_baselined: bool = True,
     restore_all_time: bool = False,
 ) -> tuple[RecordChange, ...]:
-    """Replace the titles of the category `keys`, or every title of the kind when None.
+    """Replace the titles of `categories`, or every title of the kind when None.
 
     A title among them without periods retires. Categories in `skip`, which a newer
     batch has published, are left as they are. Changed standings are archived for
@@ -94,26 +97,29 @@ async def replace_release_timelines(
     until the kind's frontier is baselined. With `restore_all_time`, adding a missing
     all-time standing to an existing title produces no record change.
     """
+    ids = await category_ids(session, kind, {*(period.category for period in periods), *(categories or ()), *skip})
+    keys = None if categories is None else {ids[category] for category in categories}
+    skipped = {ids[category] for category in skip}
     if run is not None:
-        # Bind the keys as arrays: a full batch can name more categories than PostgreSQL has parameters.
+        # Bind the IDs as arrays: a full batch can name more categories than PostgreSQL has parameters.
         replaced = update(TimelineTitle).where(
             TimelineTitle.build_kind == kind,
-            TimelineTitle.category_key != all_(literal(sorted(skip), type_=ARRAY(String))),
+            TimelineTitle.category_id != all_(literal(sorted(skipped), type_=ARRAY(BigInteger))),
         )
         if keys is not None:
-            replaced = replaced.where(TimelineTitle.category_key == any_(literal(sorted(keys), type_=ARRAY(String))))
+            replaced = replaced.where(TimelineTitle.category_id == any_(literal(sorted(keys), type_=ARRAY(BigInteger))))
         await session.execute(replaced.values(input_generation=run.input_generation))
     titles = await session.scalars(select(TimelineTitle).where(TimelineTitle.build_kind == kind))
     existing = {
-        (title.edition, title.category_key, title.base_title): title
+        (title.category_id, title.base_title): title
         for title in titles
-        if (keys is None or title.category_key in keys) and title.category_key not in skip
+        if (keys is None or title.category_id in keys) and title.category_id not in skipped
     }
-    grouped: dict[tuple[str, str, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
+    grouped: dict[tuple[int, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
     payloads: dict[bytes, dict[str, object]] = {}
     outcomes: dict[bytes, StandingOutcome] = {}
     for period in periods:
-        if period.category_key in skip:
+        if period.category in skip:
             continue
         payload = period.outcome.payload()
         digest = hashlib.sha256(
@@ -121,7 +127,7 @@ async def replace_release_timelines(
         ).digest()
         payloads.setdefault(digest, payload)
         outcomes.setdefault(digest, period.outcome)
-        grouped[period.edition, period.category_key, period.criterion.value].append((period, digest))
+        grouped[ids[period.category], period.criterion.value].append((period, digest))
 
     changed: list[tuple[TimelineTitle, list[tuple[ReleasePeriod, bytes]]]] = []
     replaced_ids: list[int] = []
@@ -148,11 +154,11 @@ async def replace_release_timelines(
         fingerprint = hashlib.sha256(b"".join(sorted(rows))).digest()
         title = existing.pop(key, None)
         if title is None:
-            edition, category, criterion = key
+            category_id, criterion = key
             title = TimelineTitle(
                 build_kind=kind,
-                edition=edition,
-                category_key=category,
+                edition=entries[0][0].edition,
+                category_id=category_id,
                 base_title=criterion,
                 fingerprint=fingerprint,
                 input_generation=run.input_generation if run is not None else None,
@@ -446,17 +452,17 @@ async def _last_frontier_entrants(
 async def release_outcome_at(
     session: AsyncSession,
     *,
-    kind: BuildKind,
-    category_key: str,
+    category: CategoryIdentity,
     criterion: RecordCriterion,
     version_id: int,
     at: datetime | None = None,
 ) -> StandingOutcome | None:
     """Return a release's current outcome, or its reconstructed outcome at a UTC instant."""
+    ids = await category_ids(session, category.kind, [category], create=False)
+    if category not in ids:
+        return None
     query = _release_rows(version_id, at).where(
-        TimelineTitle.build_kind == kind,
-        TimelineTitle.category_key == category_key,
-        TimelineTitle.base_title == criterion,
+        TimelineTitle.category_id == ids[category], TimelineTitle.base_title == criterion
     )
     row = (await session.execute(query)).one_or_none()
     return StandingOutcome.from_payload(row.payload) if row is not None else None
@@ -692,10 +698,7 @@ async def title_criteria(session: AsyncSession, title_id: int) -> tuple[RecordCr
     titles = (
         await session.scalars(
             select(TimelineTitle)
-            .join(
-                title,
-                and_(title.build_kind == TimelineTitle.build_kind, title.category_key == TimelineTitle.category_key),
-            )
+            .join(title, title.category_id == TimelineTitle.category_id)
             .where(title.id == title_id)
         )
     ).all()
@@ -724,7 +727,7 @@ async def _name_standings(session: AsyncSession, standings: tuple[TitleStanding,
 async def _names(session: AsyncSession, title_ids: Collection[int]) -> dict[int, CatalogueName]:
     titles = await title_definitions(session, title_ids)
     return {
-        title.id: definition.name_for_category(title.category_key, title.base_title)
+        title.id: definition.name_for_category(title.category.identity, title.base_title)
         for title, definition in titles.values()
     }
 
@@ -827,7 +830,7 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
         found[build_id]["tied" if tied else "held" if current else "former"].append(
             BuildTitle(
                 title.id,
-                definition.name_for_category(title.category_key, title.base_title),
+                definition.name_for_category(title.category.identity, title.base_title),
                 RecordCriterion(title.base_title),
                 type_cast(Edition, title.edition),
                 all_time=standing.all_time,
@@ -862,13 +865,15 @@ def standing_rows(scope: frozenset[int] | None) -> Select[TimelineTitle, dict[st
     """Select every title's current outcome in a scope, with the release it is read at.
 
     `scope` is None for all-time, otherwise the releases to read; a title is read at the
-    one in its edition. Callers filter and order the rows, then pass them to `describe_standings`.
+    one in its edition. The rows join each title's `RecordCategory` for filtering. Callers filter
+    and order the rows, then pass them to `describe_standings`.
     """
     current = TimelineCurrent
     statement = (
         select(TimelineTitle, TimelineOutcome.payload, Version)
         .select_from(current)
         .join(TimelineTitle, TimelineTitle.id == current.title_id)
+        .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
         .join(TimelineOutcome, TimelineOutcome.id == current.outcome_id)
     )
     if scope is None:
@@ -956,9 +961,8 @@ def _standing(title: TimelineTitle, outcome: StandingOutcome, release: Version |
     return TitleStanding(
         title.id,
         release.id if release is not None else None,
-        type_cast(Edition, title.edition),
-        BuildKind(title.build_kind),
-        title.category_key,
+        title.category_id,
+        title.category.identity,
         RecordCriterion(title.base_title),
         outcome,
         metrics=holder_metrics(title.build_kind, first.measurement) if first is not None else {},

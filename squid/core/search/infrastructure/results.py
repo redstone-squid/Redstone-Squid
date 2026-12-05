@@ -12,14 +12,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any
 
-from sqlalchemy import case, func, literal, select, union_all
+from sqlalchemy import BigInteger, case, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.elements import ColumnElement
-from sqlalchemy.sql.selectable import CTE
+from sqlalchemy.sql.selectable import CTE, ScalarSelect
 
 from squid.core.pagination import MAX_PAGE_OFFSET
-from squid.core.records.infrastructure.catalogue_order import category_order_key
+from squid.core.records.timeline_models import RecordCategory
 from squid.core.search.application.explanation import explain
 from squid.core.search.application.ports import SearchSlice
 from squid.core.search.application.query_analysis import positive_text_expressions, tag_keywords
@@ -120,12 +120,12 @@ class ResultPager:
             else set()
         )
         if category_order:
-            category = SearchDocument.document_data["category_key"].astext
+            category = _document_category(RecordCategory.catalogue_order)
             statement = statement.join(SearchDocument, SearchDocument.id == units.c.unit_id).add_columns(
-                func.min(category_order_key(category)).label("category_order")
+                func.min(category).label("category_order")
             )
             if requested_sizes:
-                size = func.substring(category, r"^door:door\|([0-9x]+)\|")
+                size = _document_category(RecordCategory.door_size)
                 statement = statement.add_columns(func.bool_or(size.in_(requested_sizes)).label("size_match"))
         paged = statement.cte("result_units")
         total = await self.session.scalar(select(func.count()).select_from(paged)) or 0
@@ -424,3 +424,9 @@ class ResultPager:
     def _match(document: SearchDocument, candidate: RankedCandidate | None) -> SearchMatch:
         kind, source_id = public_identity(document)
         return SearchMatch(kind, source_id, tuple(branch.value for branch in candidate.branches) if candidate else ())
+
+
+def _document_category[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
+    """Read `column` of a record document's category."""
+    category_id = SearchDocument.document_data["category_id"].astext.cast(BigInteger)
+    return select(column).where(RecordCategory.id == category_id).scalar_subquery()

@@ -184,7 +184,11 @@ class RecordComputationService:
             return tuple(
                 sorted(
                     rows,
-                    key=lambda row: (row.release.version_id if row.release else 0, row.category_key, row.criterion),
+                    key=lambda row: (
+                        row.release.version_id if row.release else 0,
+                        row.catalogue_name.inline,
+                        row.criterion,
+                    ),
                 )
             )
 
@@ -209,7 +213,7 @@ class RecordComputationService:
         affected: set[ScopedCategory] = set(snapshot.prior.live) if snapshot.full else set()
         expected: set[ScopedCategory] = set()
         for plan in plans:
-            ranked: set[str] = set()
+            ranked: set[CategoryIdentity] = set()
             for population in plan.populations:
                 record_rebuild_checkpoint("planning categories")
                 scope = self.planner.scope_categories(plan.snapshot, population.version_id, plan.edition)
@@ -217,7 +221,7 @@ class RecordComputationService:
                 for key in sorted(keys):
                     ranked.add(key)
                     for record in self._resolve_category(plan.snapshot, population.version_id, scope.categories[key]):
-                        history.add(plan.edition, population.releases, record)
+                        history.add(population.releases, record)
                         records.extend(record.at_version(version) for version in population.scopes)
                     record_rebuild_checkpoint("ranking categories")
             keys = plan.keys if plan.keys is not None else ranked | {key for _, key in plan.snapshot.prior.live}
@@ -367,13 +371,12 @@ class RecordComputationService:
         """Compute one stored record in its scope from current builds, without publishing, and compare the two."""
         record_id = stored.record_id
         snapshot = await self._capture(stored.kind, RecomputeLease(kind=stored.kind, records=frozenset({record_id})))
-        identity = CategoryIdentity.from_key(stored.category_key)
-        edition = identity.edition if identity else "Java"
+        edition = stored.category.edition
 
         def compute() -> tuple[ComputedRecordResult | None, set[int]]:
             scoped = snapshot.for_edition(edition)
             scope = self.planner.scope_categories(scoped, stored.version_id, edition)
-            members = scope.categories.get(stored.category_key)
+            members = scope.categories.get(stored.category)
             if members is None:
                 return None, set()
             records = self._resolve_category(scoped, stored.version_id, members)

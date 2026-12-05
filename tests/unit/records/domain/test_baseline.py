@@ -61,8 +61,8 @@ def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
         assert subtitle.endswith("Workshop A")
         assert definition.source_name == english
         with display_baseline.set(SLIMELESS):
-            key = CategoryIdentity(DoorShape("3x3", "Door"), (21,)).key
-            assert definition.name_for_category(key, "smallest", omit_criterion=True) == door.catalogue_name
+            category = CategoryIdentity(DoorShape("3x3", "Door"), (21,))
+            assert definition.name_for_category(category, "smallest", omit_criterion=True) == door.catalogue_name
             assert door.catalogue_name.inline == "无侦测器3x3门（Workshop A）"  # noqa: RUF001
             door.component_restrictions = []
             assert door.catalogue_name.inline == "使用黏液块3x3门（Workshop A）"  # noqa: RUF001

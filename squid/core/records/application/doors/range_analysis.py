@@ -93,19 +93,20 @@ class DoorRangeQuery(DoorRecordCategory):
         """The requested openings, with width varying and height and depth fixed."""
         return OpeningLine((0, self.height, self.depth), (1, 0, 0)).grid(self.minimum, self.maximum)
 
-    def covers(self, category_key: str, version_id: int | None, *, current_version_id: int | None = None) -> bool:
+    def covers(
+        self, identity: CategoryIdentity, version_id: int | None, *, current_version_id: int | None = None
+    ) -> bool:
         """Whether this query includes the opening at the record's concrete release."""
         if self.follow_current_version and current_version_id is None:
             return False
-        identity = CategoryIdentity.from_key(category_key)
-        if identity is None or not isinstance(identity.shape, DoorShape) or identity.shape.opening is None:
+        if not isinstance(identity.shape, DoorShape) or identity.shape.opening is None:
             return False
         width, height, depth = identity.shape.opening
         effective_version = current_version_id if self.follow_current_version else self.version_id
         return (
             effective_version == version_id
             and self.domain.contains((width, height, depth))
-            and self.identity_for_opening((width, height, depth)).key == category_key
+            and self.identity_for_opening((width, height, depth)) == identity
         )
 
     @model_validator(mode="after")

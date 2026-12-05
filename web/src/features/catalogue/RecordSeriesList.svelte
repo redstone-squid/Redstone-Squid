@@ -56,7 +56,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  {#each series as group (`${String(group.release?.version_id)}:${group.series_key}`)}
+  {#each series as group (`${String(group.release?.version_id)}:${String(group.series_id)}`)}
     <Section
       title={group.catalogue_name.formal.first_line}
       description={group.catalogue_name.formal.second_line ?? undefined}

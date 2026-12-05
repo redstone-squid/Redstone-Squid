@@ -108,7 +108,6 @@ function previewed(
 ): PreviewRecord {
   return {
     record_id: null,
-    category_key: title,
     edition: "Java",
     catalogue_name: { formal: { first_line: title, second_line: null }, inline: title },
     criterion: "fastest",

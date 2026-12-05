@@ -26,7 +26,7 @@ from squid.core.records.infrastructure.candidates import (
     extender_candidate,
 )
 from squid.core.records.infrastructure.repository import PostgresRecordRepository
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import RecordCategory, TimelineTitle
 from squid.core.submissions.application.build_answers import BuildAnswers, patch_from_answers
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
@@ -195,11 +195,11 @@ class PostgresPreviewReader:
             captured_at=at,
         )
         identities = {
-            (key, RecordCriterion(criterion)): title_id
-            for key, criterion, title_id in await session.execute(
-                select(TimelineTitle.category_key, TimelineTitle.base_title, TimelineTitle.id).where(
-                    TimelineTitle.build_kind == kind
-                )
+            (category.identity, RecordCriterion(criterion)): title_id
+            for category, criterion, title_id in await session.execute(
+                select(RecordCategory, TimelineTitle.base_title, TimelineTitle.id)
+                .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
+                .where(TimelineTitle.build_kind == kind)
             )
         }
         ranked = [version for version in snapshot.version_ids if version is not None]

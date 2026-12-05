@@ -106,9 +106,7 @@ class PublicRecordQueryService:
         items = tuple(
             replace(
                 RecordCategorySummary.of(records, mentions),
-                range_query_id=_covering_range(
-                    ranges, records[0].standing.category_key, records[0].standing.version_id
-                ),
+                range_query_id=_covering_range(ranges, records[0].standing.category, records[0].standing.version_id),
             )
             for records in page.items
         )
@@ -146,7 +144,7 @@ class PublicRecordQueryService:
         mentions = {
             mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids, context=context)
         }
-        items = tuple(RecordSeries.of(key, records, mentions) for key, records in page.items)
+        items = tuple(RecordSeries.of(series_id, records, mentions) for series_id, records in page.items)
         return Page(items, page.total, page.next, page.prev), choices
 
     async def holder_changes(
@@ -196,11 +194,10 @@ class PublicRecordQueryService:
             pending = await uow.records.refresh_pending(standing.build_kind)
             ranges = await _registered_ranges(uow) if standing.build_kind is BuildKind.DOOR else ()
             regions: tuple[DoorWinningRegion, ...] = ()
-            identity = CategoryIdentity.from_key(standing.category_key)
+            identity = standing.category
             # Regions are compared at one release, so only that scope shows them.
             if (
                 current
-                and identity is not None
                 and standing.criterion is RecordCriterion.SMALLEST
                 and (query := DoorRecordQuery.comparing(identity, standing.version_id)) is not None
                 and (publication := await uow.record_regions.current(query)) is not None
@@ -246,7 +243,7 @@ class PublicRecordQueryService:
             criteria=criteria,
             changed_at=standing.changed_at,
             refresh_pending=pending,
-            range_query_id=_covering_range(ranges, standing.category_key, standing.version_id),
+            range_query_id=_covering_range(ranges, standing.category, standing.version_id),
             opening_regions=OpeningRegions(regions, region_builds) if region_builds else None,
         )
 
@@ -268,10 +265,10 @@ async def _registered_ranges(uow: PublicRecordUnitOfWork) -> tuple[tuple[int, Do
 
 
 def _covering_range(
-    ranges: Sequence[tuple[int, DoorRangeQuery]], category_key: str, version_id: int | None
+    ranges: Sequence[tuple[int, DoorRangeQuery]], category: CategoryIdentity, version_id: int | None
 ) -> int | None:
     """Return the newest registered range query whose widths include a door record's opening."""
     return max(
-        (query_id for query_id, query in ranges if query.covers(category_key, version_id)),
+        (query_id for query_id, query in ranges if query.covers(category, version_id)),
         default=None,
     )

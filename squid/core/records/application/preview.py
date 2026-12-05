@@ -1,7 +1,7 @@
 """Compare one proposed candidate with the approved population at a point in time."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol
@@ -67,7 +67,7 @@ class PreviewRecord:
     """
 
     record_id: int | None
-    category_key: str
+    edition: Edition
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     release: RecordRelease | None
@@ -77,10 +77,6 @@ class PreviewRecord:
     frontier_gained: tuple[FrontierPoint, ...] = ()
     frontier_matched: tuple[FrontierPoint, ...] = ()
     frontier_displaced: tuple[FrontierPoint, ...] = ()
-    edition: Edition = field(init=False)
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "edition", CategoryIdentity.edition_from_key(self.category_key))
 
 
 @dataclass(frozen=True)
@@ -109,7 +105,7 @@ _FACT_FIELDS = {
 }
 
 
-type TitleKey = tuple[str, RecordCriterion]
+type TitleKey = tuple[CategoryIdentity, RecordCriterion]
 
 
 def preview_record(
@@ -189,7 +185,7 @@ def preview_record(
         holders.append(PreviewHolder(holder, None, None, tuple(deltas)))
     return PreviewRecord(
         record_id,
-        proposed.category.identity.key,
+        proposed.category.identity.edition,
         proposed.title.catalogue_name,
         proposed.criterion,
         release,

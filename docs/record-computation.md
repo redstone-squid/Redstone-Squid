@@ -1,7 +1,8 @@
 # Record computation
 
 A **category** groups eligible builds by edition, kind, and features such as opening
-and restrictions. The **criterion** says how to compare them, such as smallest or
+and restrictions. Each is a `record_categories` row whose columns listings filter
+and sort by. The **criterion** says how to compare them, such as smallest or
 fastest. A **title** is one criterion in one category, with a stable public ID.
 Its wording lives in `title_definitions`, one row per rules revision.
 
@@ -63,8 +64,8 @@ causes an individual catalogue record to exist.
    builds, both edition pins, rules revision and prior publication in a snapshot.
 2. [RecordPlanner.plan](../squid/core/records/application/computation/planning.py) partitions the snapshot by edition and groups
    releases into **populations**: releases with the same eligible builds.
-   All-time is one more population. It lists the category keys to rank: every
-   key the changes can affect in any population, ranked in every population.
+   All-time is one more population. It lists the categories to rank: every
+   category the changes can affect in any population, ranked in every population.
    Correcting a Java door from 3×3 to 4×4 affects both openings.
 3. The computation ranks each population once and
    [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py)

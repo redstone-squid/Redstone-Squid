@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.records.timeline_models import TimelineOutcome, TimelinePeriod, TimelineTitle
+from tests.support.record_categories import stored_category
 
 
 async def test_exclude_conflicting_release_and_time(
@@ -17,7 +18,11 @@ async def test_exclude_conflicting_release_and_time(
     split = datetime(2025, 1, 1, tzinfo=UTC)
     async with migrated_session_factory() as session:
         title = TimelineTitle(
-            build_kind="door", base_title="fastest", category_key="3x3", edition="Java", fingerprint=b"x"
+            build_kind="door",
+            base_title="fastest",
+            category_id=await stored_category(session),
+            edition="Java",
+            fingerprint=b"x",
         )
         outcome = TimelineOutcome(digest=b"x", payload={})
         session.add_all((title, outcome))

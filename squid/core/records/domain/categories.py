@@ -1,4 +1,4 @@
-"""Record category identities and their stored keys."""
+"""Record category identities."""
 
 from dataclasses import dataclass, replace
 from typing import Self
@@ -41,7 +41,8 @@ class ExtenderShape:
 class CategoryIdentity:
     """A stable category identity shared by qualifying builds.
 
-    Callers provide sorted restriction IDs and values; `key` preserves their order.
+    Callers provide sorted type IDs, restriction IDs and values, so equal categories compare equal.
+    Identities sort in an arbitrary but stable order, for deterministic batches.
     """
 
     shape: DoorShape | ExtenderShape
@@ -58,6 +59,18 @@ class CategoryIdentity:
         """An extender's length; null for doors and extenders of unknown length."""
         return self.shape.length if isinstance(self.shape, ExtenderShape) else None
 
+    def __lt__(self, other: Self) -> bool:
+        return self._sort_key() < other._sort_key()
+
+    def _sort_key(self) -> tuple[object, ...]:
+        # Field-wise dataclass ordering would compare a door with an extender, or a null length with a number.
+        shape = self.shape
+        if isinstance(shape, DoorShape):
+            fields: tuple[object, ...] = (shape.size, shape.orientation, shape.type_ids)
+        else:
+            fields = (shape.length is not None, shape.length or 0, shape.orientation, shape.type_ids, shape.type_names)
+        return (self.kind.value, self.edition, *fields, self.restriction_ids, self.restriction_values)
+
     def without_restrictions(self) -> Self:
         return replace(self, restriction_ids=(), restriction_values=())
 
@@ -66,63 +79,3 @@ class CategoryIdentity:
         if baseline is not None and baseline.applies(self.kind):
             return baseline.display(name, present=baseline.id in self.restriction_ids, criterion=criterion)
         return name
-
-    @property
-    def key(self) -> str:
-        restriction_key = ",".join(str(tag_id) for tag_id in self.restriction_ids)
-        value_key = ",".join(f"{tag_id}:{operator}:{value}" for tag_id, operator, value in self.restriction_values)
-        suffix = ":bedrock" if self.edition == "Bedrock" else ""
-        shape = self.shape
-        types = ",".join(map(str, shape.type_ids))
-        if isinstance(shape, DoorShape):
-            fields = f"door|{shape.size}|t[{types}]|{shape.orientation}"
-        else:
-            fields = f"extender|{shape.orientation}|{shape.length}|t[{types or ','.join(shape.type_names)}]"
-        return f"{self.kind.value}:{fields}:r[{restriction_key}]:p[{value_key}]{suffix}"
-
-    @staticmethod
-    def edition_from_key(key: str) -> Edition:
-        return "Bedrock" if key.endswith(":bedrock") else "Java"
-
-    @classmethod
-    def from_key(cls, key: str) -> Self | None:
-        """Parse a stored category key, returning `None` for unrecognized syntax.
-
-        This checks the serialized structure, not whether the referenced tags exist
-        or their operators and values form a valid category.
-        """
-        try:
-            edition = cls.edition_from_key(key)
-            kind_value, remainder = key.removesuffix(":bedrock").split(":", maxsplit=1)
-            shape_fields, restriction_part = remainder.rsplit(":r[", maxsplit=1)
-            raw_ids, separator, raw_values = restriction_part.partition("]:p[")
-            if not separator or not raw_values.endswith("]"):
-                return None
-            restriction_ids = tuple(int(value) for value in raw_ids.split(",") if value)
-            values = tuple(
-                (int(tag_id), operator, value)
-                for item in raw_values.removesuffix("]").split(",")
-                if item
-                for tag_id, operator, value in (item.split(":", maxsplit=2),)
-            )
-            kind, first, second, third = shape_fields.split("|")
-            if kind != kind_value:
-                return None
-            raw_types = second if kind == "door" else third
-            if not raw_types.startswith("t[") or not raw_types.endswith("]"):
-                return None
-            types = tuple(raw_types[2:-1].split(",")) if raw_types[2:-1] else ()
-            shape: DoorShape | ExtenderShape
-            if kind == "door":
-                shape = DoorShape(first, third, tuple(map(int, types)))
-            elif kind == "extender":
-                length = None if second == "None" else int(second)
-                if all(value.isdecimal() for value in types):
-                    shape = ExtenderShape(length, first, tuple(map(int, types)))
-                else:
-                    shape = ExtenderShape(length, first, type_names=types)
-            else:
-                return None
-            return cls(shape, restriction_ids, values, edition)
-        except ValueError:
-            return None

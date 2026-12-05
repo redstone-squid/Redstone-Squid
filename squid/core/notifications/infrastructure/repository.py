@@ -46,15 +46,13 @@ from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import PermissionRole, PermissionRoleAssignment
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, retry_delay
-from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
-from squid.core.records.infrastructure.catalogue_order import door_opening
 from squid.core.records.models import (
     RecordDefinition,
     RecordVersionAlias,
 )
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import RecordCategory, TimelineTitle
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor
@@ -353,7 +351,7 @@ class PostgresNotificationRepository:
                 RecordDefinition.record_id,
                 RecordDefinition.inline_name.label("title"),
                 RecordDefinition.title_parts,
-                TimelineTitle.category_key,
+                TimelineTitle.edition,
             )
             .join(TimelineTitle, TimelineTitle.id == RecordDefinition.record_id)
             .distinct(RecordDefinition.record_id)
@@ -371,7 +369,7 @@ class PostgresNotificationRepository:
         )
         label = func.coalesce(latest.c.title, aliases.c.name)
         rows = await self._session().execute(
-            select(NotificationSubscription.id, label, latest.c.title_parts, latest.c.category_key)
+            select(NotificationSubscription.id, label, latest.c.title_parts, latest.c.edition)
             .outerjoin(
                 latest,
                 latest.c.record_id == NotificationSubscription.record_id,
@@ -385,9 +383,9 @@ class PostgresNotificationRepository:
         return {
             subscription_id: (
                 FormattedTitle.from_parts(parts).render().inline if parts else name,
-                None if key is None else CategoryIdentity.edition_from_key(key),
+                type_cast(Edition | None, edition),
             )
-            for subscription_id, name, parts, key in rows
+            for subscription_id, name, parts, edition in rows
         }
 
     async def tag_names(self, tag_ids: set[int]) -> Mapping[int, str]:
@@ -846,7 +844,8 @@ class PostgresNotificationRepository:
         if not title_ids:
             return {}
         rows = await session.execute(
-            select(TimelineTitle, RecordDefinition, door_opening(TimelineTitle.category_key.expression))
+            select(TimelineTitle, RecordDefinition, RecordCategory.door_size)
+            .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
             .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
             .where(TimelineTitle.id.in_(title_ids))
         )

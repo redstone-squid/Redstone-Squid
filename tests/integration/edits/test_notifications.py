@@ -42,6 +42,7 @@ from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.models import RecordDefinition, RulesRevision
 from squid.core.records.timeline_models import TimelineTitle
 from tests.support.creator_credits import publish_credits
+from tests.support.record_categories import stored_category
 
 
 async def test_follow_labels_resolve_public_names_and_latest_titles(
@@ -59,7 +60,7 @@ async def test_follow_labels_resolve_public_names_and_latest_titles(
             base_title=RecordCriterion.SMALLEST,
             build_kind=BuildKind.DOOR,
             edition="Java",
-            category_key="discovery-test",
+            category_id=await stored_category(session),
             fingerprint=b"",
         )
         session.add(title)

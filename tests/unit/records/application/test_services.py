@@ -146,7 +146,7 @@ class FakeRuns:
         self.batches: list[ComputationBatch] = []
         self.requested: dict[BuildKind, list[CategoryIdentity]] = {}
         self.categories_by_record: dict[int, ScopedCategory] = {}
-        self.requested_titles: dict[str, dict[RecordCriterion, FormattedTitle]] = {}
+        self.requested_titles: dict[CategoryIdentity, dict[RecordCriterion, FormattedTitle]] = {}
         self.record_requests: list[int] = []
         self.gap_rows: tuple[RecordGap, ...] = ()
         self.holder_changes: tuple[RecordHolderChange, ...] = ()
@@ -249,10 +249,10 @@ class FakeRuns:
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
     ) -> Page[tuple[GroupedStanding, ...]]:
-        categories: dict[str, list[GroupedStanding]] = {}
+        categories: dict[CategoryIdentity, list[GroupedStanding]] = {}
         for standing in self._in_scope(filters):
             name = standing.name.without_criterion(standing.criterion)
-            categories.setdefault(standing.category_key, []).append(GroupedStanding(standing, name, name))
+            categories.setdefault(standing.category, []).append(GroupedStanding(standing, name, name))
         return offset_page(
             [tuple(categories[key]) for key in sorted(categories)], offset=selector.offset, page_size=page_size
         )
@@ -264,7 +264,7 @@ class FakeRuns:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[tuple[str, tuple[GroupedStanding, ...]]]:
+    ) -> Page[tuple[int, tuple[GroupedStanding, ...]]]:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
@@ -286,7 +286,7 @@ class FakeRuns:
     ) -> int:
         assert rules_revision_id == 7
         self.requested.setdefault(category.kind, []).append(category)
-        self.requested_titles[category.key] = dict(titles)
+        self.requested_titles[category] = dict(titles)
         return len(titles)
 
     async def request_record_recompute(self, record_id: int) -> bool:
@@ -369,9 +369,8 @@ def _standing(*holder_build_ids: int, version_id: int | None = None) -> TitleSta
     return TitleStanding(
         2222,
         version_id,
-        "Java",
-        BuildKind.DOOR,
-        "door:door|2x3|t[]|Door:r[]:p[]",
+        1,
+        CategoryIdentity(DoorShape("2x3", "Door")),
         RecordCriterion.FASTEST,
         StandingOutcome(tuple(StandingHolder(id_, {}) for id_ in holder_build_ids)),
         catalogue_name=catalogue_name("Fastest 2x3 door"),
@@ -635,7 +634,7 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
         uow_factory=lambda: RecordScope(candidates, runs),
     )
 
-    runs.categories_by_record[42] = (None, "door:door|2x2|t[20]|Door:r[1]:p[]")
+    runs.categories_by_record[42] = (None, CategoryIdentity(DoorShape("2x2", "Door", (20,)), (1,)))
     queued = await service.restrict_record(
         42,
         frozenset(range(2, 10)),
@@ -646,10 +645,10 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
     assert queued == len(RecordCriterion)
     identity = runs.requested[BuildKind.DOOR][0]
     assert identity.restriction_ids == tuple(range(1, 10))
-    titles = runs.requested_titles[identity.key]
+    titles = runs.requested_titles[identity]
     assert set(titles) == set(RecordCriterion)
     assert all("2x2" in text.catalogue_name.inline for text in titles.values())
-    assert all(identity.key not in text.catalogue_name.inline for text in titles.values())
+    assert all("r[" not in text.catalogue_name.inline for text in titles.values())
     exact = [record for record in runs.batches[0].records if len(record.category.identity.restriction_ids) == 9]
     assert {record.criterion for record in exact} == set(RecordCriterion)
     assert all(record.category.source == "public_lookup" for record in exact)
@@ -965,8 +964,8 @@ async def test_a_build_lease_recomputes_only_the_categories_of_that_build() -> N
         DoorShape("2x2", "Door", (20,))
     }
     assert {key for _version, key in batch.affected_categories} == {
-        "door:door|2x2|t[20]|Door:r[]:p[]",
-        "door:door|2x2|t[20]|Door:r[1]:p[]",
+        CategoryIdentity(DoorShape("2x2", "Door", (20,))),
+        CategoryIdentity(DoorShape("2x2", "Door", (20,)), (1,)),
     }
 
 

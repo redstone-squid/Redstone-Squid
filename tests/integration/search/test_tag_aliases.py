@@ -19,6 +19,7 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.models import StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.infrastructure.release_timelines import replace_release_timelines
 from squid.core.records.models import (
     MaterializationSource,
@@ -36,6 +37,7 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition, TagRelation, TagSlug
 from tests.support.build_edits import build_edit_session
 from tests.support.public_builds import public_builds
+from tests.support.record_categories import stored_category
 
 
 async def _refresh(sessions: async_sessionmaker[AsyncSession]) -> None:
@@ -302,18 +304,18 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
             (
                 BuildKind.DOOR,
                 (
-                    f"door:door|2x3|t[{pattern_id}]|Trapdoor:r[{restriction_id}]:p[]",
-                    "door:door|2x4x2|t[]|Door:r[]:p[]",
+                    CategoryIdentity(DoorShape("2x3", "Trapdoor", (pattern_id,)), (restriction_id,)),
+                    CategoryIdentity(DoorShape("2x4x2", "Door")),
                 ),
             ),
-            (BuildKind.EXTENDER, ("extender:extender|Horizontal|4|t[Double]:r[]:p[]",)),
+            (BuildKind.EXTENDER, (CategoryIdentity(ExtenderShape(4, "Horizontal", type_names=("Double",))),)),
         ):
-            for key in categories:
+            for category in categories:
                 record = TimelineTitle(
                     build_kind=kind,
                     edition="Java",
                     base_title=RecordCriterion.SMALLEST,
-                    category_key=key,
+                    category_id=await stored_category(session, category),
                     fingerprint=b"",
                 )
                 session.add(record)
@@ -330,8 +332,8 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
                 result_ids.append(f"record:{record.id}")
             # A current all-time standing without holders, as for a category whose entrants all have gaps.
             periods = [
-                ReleasePeriod("Java", key, RecordCriterion.SMALLEST, None, None, None, StandingOutcome(), current=True)
-                for key in categories
+                ReleasePeriod(category, RecordCriterion.SMALLEST, None, None, None, StandingOutcome(), current=True)
+                for category in categories
             ]
             await replace_release_timelines(session, kind, periods)
     await _refresh(migrated_session_factory)

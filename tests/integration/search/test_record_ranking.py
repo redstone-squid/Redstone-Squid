@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.search.application import SearchService
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit
 from squid.core.search.domain import FieldValue, SearchRequest, SearchScope
@@ -21,9 +22,11 @@ from squid.core.search.infrastructure.projection import (
 )
 from tests.support.catalogue import catalogue_name
 from tests.support.public_builds import NoPublicBuilds
+from tests.support.record_categories import stored_category
 
 GENERAL = 1
 RESTRICTED = 2
+_DOOR = CategoryIdentity(DoorShape("2x2", "Door"))
 
 
 async def _builds(store: SearchProjectionRepository, *holders: RecordHolderProjectionSource) -> None:
@@ -41,16 +44,17 @@ async def _builds(store: SearchProjectionRepository, *holders: RecordHolderProje
 
 
 async def test_record_heading_and_holder_matches(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
-    source = RecordProjectionSource(
-        record_id=GENERAL,
-        criterion="fastest",
-        build_kind="door",
-        category_key="door",
-        catalogue_name=catalogue_name("Fastest 2x2 Door", None),
-    )
     alice = RecordHolderProjectionSource(42, "Seamless 2x2 Door", {}, ("Alice",))
     bob = RecordHolderProjectionSource(57, "Flush Door", {}, ("Bob",))
     async with migrated_session_factory.begin() as session:
+        source = RecordProjectionSource(
+            record_id=GENERAL,
+            criterion="fastest",
+            build_kind="door",
+            category_id=await stored_category(session, _DOOR),
+            category=_DOOR,
+            catalogue_name=catalogue_name("Fastest 2x2 Door", None),
+        )
         store = SearchProjectionRepository(session)
         await _builds(store, alice, bob)
         await store.replace(
@@ -92,17 +96,18 @@ async def test_record_heading_and_holder_matches(migrated_session_factory: async
 async def test_record_measurements_match_one_known_holder(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    source = RecordProjectionSource(
-        record_id=GENERAL,
-        criterion="fastest",
-        build_kind="door",
-        category_key="door",
-        catalogue_name=catalogue_name("Fastest", None),
-    )
     large = RecordHolderProjectionSource(42, "Large", {"volume": 120, "timing": [10, 8]})
     compact = RecordHolderProjectionSource(57, "Compact", {"volume": 80, "timing": [10, 15]})
     unknown = RecordHolderProjectionSource(60, "Unknown", {"volume": None, "timing": [10, 0]})
     async with migrated_session_factory.begin() as session:
+        source = RecordProjectionSource(
+            record_id=GENERAL,
+            criterion="fastest",
+            build_kind="door",
+            category_id=await stored_category(session, _DOOR),
+            category=_DOOR,
+            catalogue_name=catalogue_name("Fastest", None),
+        )
         store = SearchProjectionRepository(session)
         await _builds(store, large, compact, unknown)
         await store.replace(build_record_projection(source, (large, compact, unknown)))
@@ -222,11 +227,13 @@ async def test_record_category_order_across_openings(
         await _builds(store, holder)
         for index, (size, extra) in enumerate((("10x10", False), ("3x3", True), ("3x4", False), ("3x3", False)), 1):
             title = f"Smallest {size} No Clocks{' Contained' if extra else ''} Door"
+            category = CategoryIdentity(DoorShape(size, "Door"), (1, 2) if extra else (1,))
             source = RecordProjectionSource(
                 record_id=index,
                 criterion="smallest",
                 build_kind="door",
-                category_key=f"door:door|{size}|t[]|Door:r[{'1,2' if extra else '1'}]:p[]",
+                category_id=await stored_category(session, category),
+                category=category,
                 catalogue_name=catalogue_name(title),
                 category_values=(FieldValue("restriction", "No Clocks"),),
             )

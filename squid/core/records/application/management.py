@@ -125,12 +125,9 @@ class RecordService:
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             categories = await uow.records.record_categories(frozenset({record_id}))
-        for _, key in categories:
-            if (identity := CategoryIdentity.from_key(key)) is not None:
-                narrowed = replace(
-                    identity, restriction_ids=tuple(sorted(restrictions.union(identity.restriction_ids)))
-                )
-                return await self.lookup_or_materialize(narrowed, context=context)
+        for _, identity in categories:
+            narrowed = replace(identity, restriction_ids=tuple(sorted(restrictions.union(identity.restriction_ids))))
+            return await self.lookup_or_materialize(narrowed, context=context)
         raise RecordNotFoundError(record_id)
 
     @application_operation
@@ -146,7 +143,7 @@ class RecordService:
             source = tuple(await uow.record_candidates.list_confirmed(identity.kind))
             category = self._computation.planner.requested_category(identity, source, competing_only=True)
             if category is None:
-                raise NoMatchingRecordCategoryError(kind=identity.kind.value, category_key=identity.key)
+                raise NoMatchingRecordCategoryError(kind=identity.kind.value, category=repr(identity))
             rules_revision_id = await uow.records.active_rules_revision_id()
             queued = await uow.records.save_requested_category(
                 rules_revision_id, identity, self._computation.format_record_titles(category)

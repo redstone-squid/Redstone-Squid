@@ -3,12 +3,16 @@
 A null `releases` holds the all-time scope.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
+from typing import cast as type_cast
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Computed,
     ForeignKey,
     Identity,
     Index,
@@ -16,32 +20,160 @@ from sqlalchemy import (
     LargeBinary,
     Text,
     UniqueConstraint,
+    and_,
+    any_,
     cast,
+    func,
     literal,
+    or_,
     text,
 )
-from sqlalchemy.dialects.postgresql import INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.dialects.postgresql import ARRAY, INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
+from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relationship
+from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from whenever import Instant
 
+from squid.core.builds.domain import FLIPPABLE_ORIENTATIONS
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
+from squid.core.versions.domain import Edition
+
+
+class RecordCategory(Base, kw_only=True):
+    """One `CategoryIdentity`, stored as columns so listings can filter and sort by them.
+
+    Doors fill the `door_` columns and extenders `extender_length`; both use `orientation`.
+    Door axes are null for a size without fixed dimensions, such as `variable`.
+    """
+
+    __tablename__ = "record_categories"
+    __table_args__ = (
+        UniqueConstraint(
+            "build_kind",
+            "edition",
+            "door_size",
+            "extender_length",
+            "orientation",
+            "type_ids",
+            "type_names",
+            "restriction_ids",
+            "restriction_values",
+            postgresql_nulls_not_distinct=True,
+            name="record_categories_identity",
+        ),
+        {"comment": "One record category identity, stored as columns."},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    build_kind: Mapped[str] = mapped_column(Text)
+    edition: Mapped[str] = mapped_column(Text)
+    door_size: Mapped[str | None] = mapped_column(Text)
+    door_width: Mapped[int | None] = mapped_column(Integer)
+    door_height: Mapped[int | None] = mapped_column(Integer)
+    door_depth: Mapped[int | None] = mapped_column(Integer)
+    extender_length: Mapped[int | None] = mapped_column(Integer)
+    orientation: Mapped[str] = mapped_column(Text)
+    type_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
+    type_names: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    """Legacy extender types stored by name; empty when `type_ids` names them."""
+    restriction_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
+    restriction_values: Mapped[list[tuple[int, str, str]]] = mapped_column(JSONB)
+    """`[tag_id, operator, value]` triples, in `CategoryIdentity.restriction_values` order."""
+    catalogue_order: Mapped[str] = mapped_column(
+        Text,
+        Computed(
+            "lpad(cardinality(restriction_ids)::text, 10, '0')"
+            " || lpad(coalesce(coalesce(door_width, extender_length)::text, '9999999999'), 10, '0')"
+            " || lpad(coalesce(door_height::text, '9999999999'), 10, '0')"
+            " || lpad(coalesce(door_depth, 1)::text, 10, '0')",
+            persisted=True,
+        ),
+        init=False,
+        comment="Fewer restrictions first, then smaller openings or lengths; fixed width for string cursors.",
+    )
+
+    @staticmethod
+    def values(identity: CategoryIdentity) -> dict[str, object]:
+        """The column values that store `identity`."""
+        shape = identity.shape
+        door = shape if isinstance(shape, DoorShape) else None
+        opening = door.opening if door is not None else None
+        return {
+            "build_kind": identity.kind.value,
+            "edition": identity.edition,
+            "door_size": door.size if door is not None else None,
+            "door_width": opening[0] if opening else None,
+            "door_height": opening[1] if opening else None,
+            "door_depth": opening[2] if opening else None,
+            "extender_length": shape.length if isinstance(shape, ExtenderShape) else None,
+            "orientation": shape.orientation,
+            "type_ids": list(shape.type_ids),
+            "type_names": list(shape.type_names) if isinstance(shape, ExtenderShape) else [],
+            "restriction_ids": list(identity.restriction_ids),
+            "restriction_values": [list(value) for value in identity.restriction_values],
+        }
+
+    @property
+    def identity(self) -> CategoryIdentity:
+        shape: DoorShape | ExtenderShape
+        if self.door_size is not None:
+            shape = DoorShape(self.door_size, self.orientation, tuple(self.type_ids))
+        else:
+            shape = ExtenderShape(self.extender_length, self.orientation, tuple(self.type_ids), tuple(self.type_names))
+        values = tuple((tag_id, operator, value) for tag_id, operator, value in self.restriction_values)
+        return CategoryIdentity(shape, tuple(self.restriction_ids), values, type_cast(Edition, self.edition))
+
+    @property
+    def flippable(self) -> bool:
+        return self.orientation in FLIPPABLE_ORIENTATIONS
+
+    @classmethod
+    def has_tag(cls, tag_id: int | SQLColumnExpression[int]) -> ColumnElement[bool]:
+        """Whether the category has `tag_id` as a type (pattern) or a restriction."""
+        tag = literal(tag_id, BigInteger) if isinstance(tag_id, int) else tag_id
+        return or_(tag == any_(cls.type_ids), tag == any_(cls.restriction_ids))
+
+    @classmethod
+    def only_tags(cls, tag_ids: Sequence[int]) -> ColumnElement[bool]:
+        """Whether every type and restriction of the category is one of `tag_ids`.
+
+        Legacy extender types are names, not IDs, so they never match.
+        """
+        allowed = literal(list(tag_ids), ARRAY(BigInteger))
+        return and_(
+            cls.type_ids.contained_by(allowed),
+            cls.restriction_ids.contained_by(allowed),
+            func.cardinality(cls.type_names) == 0,
+        )
+
+    @classmethod
+    def series(cls) -> tuple[InstrumentedAttribute[Any], ...]:
+        """The columns shared by categories that differ only in door size or extender length."""
+        return (
+            cls.build_kind,
+            cls.edition,
+            cls.orientation,
+            cls.type_ids,
+            cls.type_names,
+            cls.restriction_ids,
+            cls.restriction_values,
+        )
 
 
 class TimelineTitle(Base, kw_only=True):
     """One criterion and category shared by an edition's release timelines."""
 
     __tablename__ = "record_timeline_titles"
-    __table_args__ = (
-        UniqueConstraint("build_kind", "edition", "category_key", "base_title", name="record_timeline_titles_identity"),
-    )
+    __table_args__ = (UniqueConstraint("category_id", "base_title", name="record_timeline_titles_identity"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     """Titles that existed before the merge keep their all-time record's ID."""
+    # These repeat the category's, so title queries can filter without joining it.
     build_kind: Mapped[str] = mapped_column(Text)
     edition: Mapped[str] = mapped_column(Text)
-    category_key: Mapped[str] = mapped_column(Text)
+    category_id: Mapped[int] = mapped_column(ForeignKey("record_categories.id", ondelete="RESTRICT"))
+    category: Mapped[RecordCategory] = relationship(lazy="selectin", init=False, repr=False)
     base_title: Mapped[str] = mapped_column(Text)
     fingerprint: Mapped[bytes] = mapped_column(LargeBinary)
     """A digest of the title's periods, empty while it has none."""

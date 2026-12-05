@@ -80,7 +80,7 @@ def _summary(
         catalogue_name=name,
         criterion=criterion,
         build_kind=BuildKind.DOOR,
-        category_key="door:door|2x3|t[]|Door:r[]:p[]",
+        category_id=1,
         edition="Java",
         release=release,
         status=RecordStatus.RESOLVED,

@@ -18,6 +18,7 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.models import StandingHolder, StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordRelease
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.release_timelines import (
@@ -42,6 +43,7 @@ from squid.core.records.timeline_models import (
     TimelineTitle,
 )
 from squid.core.versions.models import Version
+from tests.support.record_categories import stored_category
 
 
 async def test_release_timeline_lookup_and_replacement(migrated_session_factory: async_sessionmaker[AsyncSession]):
@@ -54,8 +56,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         switch = start + timedelta(days=1)
         versions[0].released_at = Instant(switch)
         original = ReleasePeriod(
-            edition="Java",
-            category_key="door:door|2x3|t[]|Trapdoor:r[]:p[]",
+            category=CategoryIdentity(DoorShape("2x3", "Trapdoor")),
             criterion=RecordCriterion.SMALLEST,
             held_from=start,
             held_until=switch,
@@ -73,8 +74,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         lookup = partial(
             release_outcome_at,
             session,
-            kind=BuildKind.DOOR,
-            category_key=original.category_key,
+            category=original.category,
             criterion=RecordCriterion.SMALLEST,
         )
         await publish([original, successor, live])
@@ -132,7 +132,8 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             TimelineTitle.build_kind == BuildKind.DOOR, TimelineTitle.base_title == RecordCriterion.SMALLEST
         )
         original_title_id = await session.scalar(door_title_id)
-        await replace_release_timelines(session, BuildKind.UTILITY, [live])
+        extender = replace(live, category=CategoryIdentity(ExtenderShape(3, "Horizontal")))
+        await replace_release_timelines(session, BuildKind.EXTENDER, [extender])
         await publish([])
         assert await lookup(version_id=first) is None
         assert await session.scalar(door_title_id) == original_title_id
@@ -141,7 +142,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert await session.scalar(door_title_id) == original_title_id
         assert await lookup(version_id=first) == live.outcome
         await publish([])
-        await replace_release_timelines(session, BuildKind.UTILITY, [])
+        await replace_release_timelines(session, BuildKind.EXTENDER, [])
         assert await session.scalar(select(func.count()).select_from(TimelineOutcome)) == 0
 
 
@@ -155,8 +156,7 @@ async def test_release_publication_keeps_the_old_outcome_and_records_retirement(
         await session.flush()
         start = datetime(2026, 1, 1, tzinfo=UTC)
         original = ReleasePeriod(
-            edition="Java",
-            category_key="door:door|2x2|t[]|Door:r[]:p[]",
+            category=CategoryIdentity(DoorShape("2x2", "Door")),
             criterion=RecordCriterion.SMALLEST,
             held_from=None,
             held_until=None,
@@ -204,8 +204,7 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
         session.add(version)
         await session.flush()
         release = ReleasePeriod(
-            edition="Java",
-            category_key="door:door|2x2|t[]|Door:r[]:p[]",
+            category=CategoryIdentity(DoorShape("2x2", "Door")),
             criterion=RecordCriterion.SMALLEST,
             held_from=None,
             held_until=None,
@@ -225,8 +224,7 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
         assert (await session.scalars(select(TimelineTitle.id))).all() == [title_id]
         outcome = await release_outcome_at(
             session,
-            kind=BuildKind.DOOR,
-            category_key=release.category_key,
+            category=release.category,
             criterion=release.criterion,
             version_id=version.id,
         )
@@ -254,8 +252,7 @@ async def test_build_titles_list_each_title_once_with_its_scopes(
         session.add(RecordVersionAlias(edition="Java", name="java-server", version_id=ids[2]))
         start = datetime(2026, 1, 1, tzinfo=UTC)
         current = ReleasePeriod(
-            edition="Java",
-            category_key="door:door|2x2|t[]|Door:r[]:p[]",
+            category=CategoryIdentity(DoorShape("2x2", "Door")),
             criterion=RecordCriterion.SMALLEST,
             held_from=None,
             held_until=None,
@@ -267,7 +264,7 @@ async def test_build_titles_list_each_title_once_with_its_scopes(
             build_kind=BuildKind.DOOR,
             edition="Java",
             base_title=current.criterion,
-            category_key=current.category_key,
+            category_id=await stored_category(session, current.category),
             fingerprint=b"",
         )
         session.add(record)
@@ -347,8 +344,7 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
         session.add(run)
         await session.flush()
         held = ReleasePeriod(
-            edition="Java",
-            category_key="door:door|3x3|t[]|Door:r[]:p[]",
+            category=CategoryIdentity(DoorShape("3x3", "Door")),
             criterion=RecordCriterion.SMALLEST,
             held_from=None,
             held_until=None,
@@ -397,7 +393,7 @@ async def test_record_follows_hear_only_their_scope(migrated_session_factory: as
             build_kind=BuildKind.DOOR,
             edition="Java",
             base_title=RecordCriterion.SMALLEST,
-            category_key="door:door|4x4|t[]|Door:r[]:p[]",
+            category_id=await stored_category(session, CategoryIdentity(DoorShape("4x4", "Door"))),
             fingerprint=b"",
         )
         session.add(record)
@@ -412,8 +408,7 @@ async def test_record_follows_hear_only_their_scope(migrated_session_factory: as
             )
         )
         period = ReleasePeriod(
-            edition="Java",
-            category_key=record.category_key,
+            category=CategoryIdentity(DoorShape("4x4", "Door")),
             criterion=RecordCriterion.SMALLEST,
             held_from=None,
             held_until=None,
@@ -474,8 +469,7 @@ async def test_release_runs_merge_releases_that_differ_only_by_ties(
         await session.flush()
         first, middle, last = (version.id for version in versions)
         tied = ReleasePeriod(
-            edition="Java",
-            category_key="door:door|2x3|t[]|Trapdoor:r[]:p[]",
+            category=CategoryIdentity(DoorShape("2x3", "Trapdoor")),
             criterion=RecordCriterion.SMALLEST,
             held_from=None,
             held_until=None,

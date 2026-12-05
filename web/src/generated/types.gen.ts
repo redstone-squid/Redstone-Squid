@@ -2868,7 +2868,7 @@ export type PreviewHolder = {
  */
 export type PreviewRecord = {
     record_id: number | null;
-    category_key: string;
+    edition: 'Java' | 'Bedrock';
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     release: RecordRelease | null;
@@ -2878,7 +2878,6 @@ export type PreviewRecord = {
     frontier_gained?: Array<FrontierPoint>;
     frontier_matched?: Array<FrontierPoint>;
     frontier_displaced?: Array<FrontierPoint>;
-    edition: 'Java' | 'Bedrock';
 };
 
 /**
@@ -3109,7 +3108,7 @@ export type PublicRecordSummary = {
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     build_kind: BuildKind;
-    category_key: string;
+    category_id: number;
     edition: 'Java' | 'Bedrock';
     release: RecordRelease | null;
     status: RecordStatus;
@@ -3413,7 +3412,7 @@ export type RecordCategorySort = 'catalogue' | 'recently_changed';
 export type RecordCategorySummary = {
     build_kind: BuildKind;
     edition: 'Java' | 'Bedrock';
-    category_key: string;
+    category_id: number;
     catalogue_name: CatalogueName;
     changed_at: string | null;
     records: Array<CategoryRecord>;
@@ -3689,7 +3688,7 @@ export type RecordSearchResult = {
 export type RecordSeries = {
     build_kind: BuildKind;
     edition: 'Java' | 'Bedrock';
-    series_key: string;
+    series_id: number;
     catalogue_name: CatalogueName;
     changed_at: string | null;
     records: Array<SeriesRecord>;
@@ -3729,7 +3728,7 @@ export type RecordView = {
     catalogue_name: CatalogueName;
     build_kind: BuildKind;
     criterion: RecordCriterion;
-    category_key: string;
+    category_id: number;
     edition: 'Java' | 'Bedrock';
     release: RecordRelease | null;
     holder_builds: Array<PublicBuildSummary>;

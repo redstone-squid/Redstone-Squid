@@ -93,18 +93,11 @@ from squid.core.records.domain import (
     RecordFact,
     RecordVersionShortcut,
 )
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.events import RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, RecordRelease
-from squid.core.records.infrastructure.catalogue_order import (
-    category_door_orientation,
-    category_opening_flippable,
-    category_order_key,
-    category_restriction_count,
-    category_series,
-    door_opening_axes,
-)
+from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.release_timelines import (
     describe_standings,
@@ -130,6 +123,7 @@ from squid.core.records.models import (
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
 from squid.core.records.timeline_models import (
+    RecordCategory,
     TimelineCurrent,
     TimelineOutcome,
     TimelineOutcomeBuild,
@@ -179,10 +173,10 @@ class _DefinitionWrite:
     """A title definition's mutable presentation and canonical tag membership."""
 
     criterion: RecordCriterion
-    category_key: str
+    category: CategoryIdentity
+    category_id: int
     title: FormattedTitle
     source: MaterializationSource
-    tags: tuple[tuple[RecordTagRole, int], ...]
 
     def values(self, rules_revision_id: int, record_id: int) -> dict[str, object]:
         name = self.title.catalogue_name
@@ -198,8 +192,12 @@ class _DefinitionWrite:
         }
 
     @property
-    def key(self) -> tuple[RecordCriterion, str]:
-        return self.criterion, self.category_key
+    def key(self) -> tuple[RecordCriterion, int]:
+        return self.criterion, self.category_id
+
+    @property
+    def tags(self) -> tuple[tuple[RecordTagRole, int], ...]:
+        return tuple((RecordTagRole.RESTRICTION, tag_id) for tag_id in self.category.restriction_ids)
 
 
 class PostgresRecordRepository:
@@ -382,27 +380,31 @@ class PostgresRecordRepository:
         session = self._session()
         releases = await self.catalogue_releases(kind)
         live: set[ScopedCategory] = set()
-        for key, ranges in await session.execute(
-            select(TimelineTitle.category_key, TimelineCurrent.releases)
+        for category, ranges in await session.execute(
+            select(RecordCategory, TimelineCurrent.releases)
+            .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
             .join(TimelineCurrent, TimelineCurrent.title_id == TimelineTitle.id)
             .where(TimelineTitle.build_kind == kind)
             .distinct()
         ):
+            identity = category.identity
             if ranges is None:
-                live.add((None, key))
+                live.add((None, identity))
             else:
-                live.update((id_, key) for id_ in release_ids(ranges) if id_ in releases)
+                live.update((id_, identity) for id_ in release_ids(ranges) if id_ in releases)
         memberships: dict[int, set[ScopedCategory]] = defaultdict(set)
         if build_ids:
-            rows = await session.scalars(
-                select(RecordCategoryMembership).where(
+            rows = await session.execute(
+                select(RecordCategoryMembership, RecordCategory)
+                .join(RecordCategory, RecordCategory.id == RecordCategoryMembership.category_id)
+                .where(
                     RecordCategoryMembership.build_kind == kind,
                     RecordCategoryMembership.build_ids.overlap(sorted(build_ids)),
                 )
             )
-            for row in rows:
+            for row, category in rows:
                 for build_id in build_ids.intersection(row.build_ids):
-                    memberships[build_id].add((row.version_id, row.category_key))
+                    memberships[build_id].add((row.version_id, category.identity))
         return PriorPublication(
             live=frozenset(live),
             region_queries=await self.regions.registered() if kind is BuildKind.DOOR else (),
@@ -436,10 +438,12 @@ class PostgresRecordRepository:
     async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]:
         if not record_ids:
             return frozenset()
-        keys = await self._session().scalars(
-            select(TimelineTitle.category_key).where(_id_in(TimelineTitle.id, record_ids))
+        categories = await self._session().scalars(
+            select(RecordCategory)
+            .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
+            .where(_id_in(TimelineTitle.id, record_ids))
         )
-        return frozenset((None, key) for key in keys)
+        return frozenset((None, category.identity) for category in categories)
 
     async def publish(self, batch: ComputationBatch) -> RebuildSummary:
         """Publish a batch's affected categories in the caller's transaction.
@@ -479,17 +483,21 @@ class PostgresRecordRepository:
         session.add(run)
         await session.flush()
 
-        keys = None if batch.full else {key for _, key in batch.affected_categories}
-        newer_titles = select(TimelineTitle.category_key).where(
+        affected = {category for _, category in batch.affected_categories}
+        ids = await category_ids(
+            session, batch.kind, {*affected, *(record.category.identity for record in batch.records)}
+        )
+        newer_titles = select(TimelineTitle.category_id).where(
             TimelineTitle.build_kind == batch.kind, TimelineTitle.input_generation > batch.input_generation
         )
-        if keys is not None:
+        if not batch.full:
             newer_titles = newer_titles.where(
-                TimelineTitle.category_key == any_(literal(sorted(keys), type_=ARRAY(String)))
+                TimelineTitle.category_id == any_(literal(sorted(ids[c] for c in affected), type_=ARRAY(BigInteger)))
             )
-        newer = set(await session.scalars(newer_titles.distinct()))
+        newer_ids = set(await session.scalars(newer_titles.distinct()))
+        newer = {category for category, id_ in ids.items() if id_ in newer_ids}
         categories = frozenset(category for category in batch.affected_categories if category[1] not in newer)
-        records = tuple(record for record in batch.records if record.category.identity.key not in newer)
+        records = tuple(record for record in batch.records if record.category.identity not in newer)
         definitions = await self._write_definitions(
             session,
             rules_revision_id=batch.rules_revision_id,
@@ -497,34 +505,34 @@ class PostgresRecordRepository:
             writes=[
                 _DefinitionWrite(
                     record.criterion,
-                    record.category.identity.key,
+                    record.category.identity,
+                    ids[record.category.identity],
                     record.title,
                     MaterializationSource(record.category.source),
-                    tuple((RecordTagRole.RESTRICTION, tag_id) for tag_id in record.category.identity.restriction_ids),
                 )
                 for record in records
             ],
         )
-        memberships = await _category_memberships(session, batch.kind, categories)
+        memberships = await _category_memberships(session, categories, ids)
         members: dict[ScopedCategory, frozenset[int]] = dict.fromkeys(categories, frozenset())
         for record in records:
-            members[record.version_id, record.category.identity.key] = frozenset(
+            members[record.version_id, record.category.identity] = frozenset(
                 candidate.build_id for candidate in record.category.candidates
             )
         drift: list[RecordDriftRow] = []
         if batch.expected_changes is not None:
             unexpected = categories - batch.expected_changes
-            published = await _published_standings(session, batch.kind, unexpected)
+            published = await _published_standings(session, unexpected, ids)
             computed = {
-                (record.version_id, record.category.identity.key, record.criterion): record
+                (record.version_id, record.category.identity, record.criterion): record
                 for record in records
-                if (record.version_id, record.category.identity.key) in unexpected
+                if (record.version_id, record.category.identity) in unexpected
             }
             for scope in published.keys() | computed.keys():
                 version_id, key, criterion = scope
                 standing = published.get(scope)
                 record = computed.get(scope)
-                title_id = standing[0] if standing is not None else definitions[criterion, key].record_id
+                title_id = standing[0] if standing is not None else definitions[criterion, ids[key]].record_id
                 old: dict[str, object] = {}
                 new: dict[str, object] = {}
                 if standing is not None:
@@ -553,7 +561,10 @@ class PostgresRecordRepository:
                 if build_ids:
                     session.add(
                         RecordCategoryMembership(
-                            build_kind=batch.kind, version_id=version_id, category_key=key, build_ids=sorted(build_ids)
+                            build_kind=batch.kind,
+                            version_id=version_id,
+                            category_id=ids[key],
+                            build_ids=sorted(build_ids),
                         )
                     )
             elif not build_ids:
@@ -573,7 +584,7 @@ class PostgresRecordRepository:
             session,
             batch.kind,
             batch.release_periods,
-            keys,
+            None if batch.full else affected,
             skip=newer,
             run=run,
             frontier_baselined=bool(frontier_baselined),
@@ -591,11 +602,11 @@ class PostgresRecordRepository:
             )
         return RebuildSummary(
             run_ids=(run.id,),
-            records=len({(record.criterion, record.category.identity.key) for record in batch.records}),
+            records=len({(record.criterion, record.category.identity) for record in batch.records}),
             changed=len({change.record_id for change in changes if change.kind is not RecordChangeKind.RETIRED}),
             retired=sum(change.kind is RecordChangeKind.RETIRED and change.releases is None for change in changes),
             with_gaps=len(
-                {(record.criterion, record.category.identity.key) for record in batch.records if record.resolution.gaps}
+                {(record.criterion, record.category.identity) for record in batch.records if record.resolution.gaps}
             ),
             drift=len(drift),
         )
@@ -619,7 +630,7 @@ class PostgresRecordRepository:
         return tuple(
             RecordGap(
                 record_id=title_id,
-                catalogue_name=definition.name_for_category(title.category_key, title.base_title),
+                catalogue_name=definition.name_for_category(title.category.identity, title.base_title),
                 criterion=RecordCriterion(title.base_title),
                 build_ids=tuple(build_id for build_id, _ in sorted(gaps[title_id])),
                 fields=tuple(RecordFact(fact) for _, fact in sorted(gaps[title_id])),
@@ -657,8 +668,10 @@ class PostgresRecordRepository:
         standing = await title_standing(session, title_id=title_id, version=version)
         if standing is None:
             return None
-        category = (standing.version_id, standing.category_key)
-        memberships = await _category_memberships(session, standing.build_kind, frozenset({category}))
+        category = (standing.version_id, standing.category)
+        memberships = await _category_memberships(
+            session, frozenset({category}), {standing.category: standing.category_id}
+        )
         membership = memberships.get(category)
         return StoredRecord(
             record_id=title_id,
@@ -666,7 +679,7 @@ class PostgresRecordRepository:
             kind=standing.build_kind,
             criterion=standing.criterion,
             version_id=standing.version_id,
-            category_key=standing.category_key,
+            category=standing.category,
             holder_build_ids=standing.holder_build_ids,
             gaps=standing.outcome.gaps,
             member_build_ids=tuple(membership.build_ids) if membership else (),
@@ -707,9 +720,9 @@ class PostgresRecordRepository:
     ) -> Page[tuple[GroupedStanding, ...]]:
         """List one offset-addressed page of categories, each as its current standings in criterion order."""
         session = self._session()
-        key = TimelineTitle.category_key
+        key = RecordCategory.id
         listing = (await self._standings(filters)).with_only_columns(key).group_by(key)
-        order = category_order_key(key.expression)
+        order = RecordCategory.catalogue_order
         if sort is RecordCategorySort.RECENTLY_CHANGED:
             order = func.max(_changed_at()).desc().nulls_last()
         offset = selector.offset or 0
@@ -721,10 +734,10 @@ class PostgresRecordRepository:
         if not page:
             total = await session.scalar(select(func.count()).select_from(listing.subquery())) if offset else 0
             return offset_page((), offset=offset, page_size=page_size, total=total or 0)
-        keys = [category for category, _ in page]
+        ids = [category_id for category_id, _ in page]
         total = page[0][1]
-        by_key = await self._grouped(keys, filters)
-        items = tuple(tuple(by_key[key]) for key in keys if by_key[key])
+        by_id = await self._grouped(ids, filters)
+        items = tuple(tuple(by_id[id_]) for id_ in ids if by_id[id_])
         return offset_page(items, offset=offset, page_size=page_size, total=total)
 
     async def list_record_series(
@@ -734,25 +747,32 @@ class PostgresRecordRepository:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[tuple[str, tuple[GroupedStanding, ...]]]:
-        """List one offset-addressed page of series, each as its key and its categories' standings by size.
+    ) -> Page[tuple[int, tuple[GroupedStanding, ...]]]:
+        """List one offset-addressed page of series, each as its ID and its categories' standings by size.
 
-        A series is the categories that differ only in door opening or extender length. Catalogue
-        order puts fewer restrictions first, then larger series; within a series, smaller sizes
-        come first. Pass one criterion in `filters`, since a series compares one measurement.
+        A series is the categories that differ only in door opening or extender length, and its
+        ID is its lowest category ID among the listed ones. Catalogue order puts fewer
+        restrictions first, then larger series; within a series, smaller sizes come first.
+        Pass one criterion in `filters`, since a series compares one measurement.
         """
         session = self._session()
-        key = TimelineTitle.category_key
+        category = RecordCategory
         categories = (
             (await self._standings(filters))
-            .with_only_columns(key, category_series(key).label("series"), _changed_at().label("changed_at"))
+            .with_only_columns(
+                category.id.label("category_id"),
+                category.catalogue_order,
+                func.cardinality(category.restriction_ids).label("restrictions"),
+                func.min(category.id).over(partition_by=category.series()).label("series"),
+                _changed_at().label("changed_at"),
+            )
             .subquery()
         )
         series = (
             select(
                 categories.c.series,
-                func.min(category_restriction_count(categories.c.category_key)).label("restrictions"),
-                func.count(categories.c.category_key.distinct()).label("size"),
+                func.min(categories.c.restrictions).label("restrictions"),
+                func.count(categories.c.category_id.distinct()).label("size"),
                 func.max(categories.c.changed_at).label("changed_at"),
             )
             .group_by(categories.c.series)
@@ -778,61 +798,57 @@ class PostgresRecordRepository:
             return offset_page((), offset=offset, page_size=page_size, total=total)
         members = (
             await session.execute(
-                select(categories.c.series, categories.c.category_key)
-                .group_by(categories.c.series, categories.c.category_key)
-                .where(categories.c.series.in_([key for key, _ in page]))
-                .order_by(categories.c.series, category_order_key(categories.c.category_key))
+                select(categories.c.series, categories.c.category_id)
+                .group_by(categories.c.series, categories.c.category_id, categories.c.catalogue_order)
+                .where(categories.c.series.in_([id_ for id_, _ in page]))
+                .order_by(categories.c.series, categories.c.catalogue_order)
             )
         ).all()
-        by_key = await self._grouped([category for _, category in members], filters)
-        by_series: dict[str, list[GroupedStanding]] = defaultdict(list)
-        for key_, category in members:
-            by_series[key_].extend(by_key[category])
-        items = tuple((key_, tuple(by_series[key_])) for key_, _ in page if by_series[key_])
+        by_category = await self._grouped([category_id for _, category_id in members], filters)
+        by_series: dict[int, list[GroupedStanding]] = defaultdict(list)
+        for series_id, category_id in members:
+            by_series[series_id].extend(by_category[category_id])
+        items = tuple((id_, tuple(by_series[id_])) for id_, _ in page if by_series[id_])
         return offset_page(items, offset=offset, page_size=page_size, total=page[0][1])
 
     async def _grouped(
-        self, category_keys: Sequence[str], filters: RecordListFilters
-    ) -> dict[str, list[GroupedStanding]]:
-        """Load the current standings in `category_keys` that match `filters`, in criterion order."""
+        self, category_ids: Sequence[int], filters: RecordListFilters
+    ) -> dict[int, list[GroupedStanding]]:
+        """Load the current standings in `category_ids` that match `filters`, in criterion order."""
         session = self._session()
         listing = (await self._standings(replace(filters, door_opening=ANY_DOOR_OPENING))).where(
-            TimelineTitle.category_key.in_(category_keys)
+            TimelineTitle.category_id.in_(category_ids)
         )
-        rows = (await session.execute(listing.add_columns(*door_opening_axes(TimelineTitle.category_key)))).all()
-        openings = {
-            title.id: DoorOpeningSize(width, height, depth)
-            if width is not None and height is not None and depth is not None
-            else None
-            for title, _, _, width, height, depth in rows
-        }
-        standings = await describe_standings(
-            session, [(title, payload, release) for title, payload, release, *_ in rows]
-        )
-        definitions = await title_definitions(session, openings.keys())
+        standings = await describe_standings(session, (await session.execute(listing)).tuples().all())
+        definitions = await title_definitions(session, [standing.title_id for standing in standings])
         criteria = list(RecordCriterion)
-        by_key: dict[str, list[GroupedStanding]] = defaultdict(list)
+        by_id: dict[int, list[GroupedStanding]] = defaultdict(list)
         for standing in sorted(standings, key=lambda standing: criteria.index(standing.criterion)):
             _, definition = definitions[standing.title_id]
-            key, criterion = standing.category_key, standing.criterion
-            by_key[key].append(
+            category, criterion = standing.category, standing.criterion
+            opening = category.shape.opening if isinstance(category.shape, DoorShape) else None
+            by_id[standing.category_id].append(
                 GroupedStanding(
                     standing,
-                    definition.name_for_category(key, criterion, omit_criterion=True),
-                    definition.name_for_category(key, criterion, omit_criterion=True, omit_size=True),
-                    openings[standing.title_id],
+                    definition.name_for_category(category, criterion, omit_criterion=True),
+                    definition.name_for_category(category, criterion, omit_criterion=True, omit_size=True),
+                    DoorOpeningSize(*opening) if opening else None,
                 )
             )
-        return by_key
+        return by_id
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         """Find structural choices without joining holders to count builds."""
         session = self._session()
-        title = TimelineTitle
         broad = replace(filters, criteria=(), door_opening=ANY_DOOR_OPENING, door_orientations=())
-        orientation = category_door_orientation(title.category_key)
-        width, height, depth = door_opening_axes(title.category_key)
-        dimensions = (title.base_title, orientation, width, height, depth)
+        category = RecordCategory
+        dimensions = (
+            TimelineTitle.base_title,
+            category.orientation,
+            category.door_width,
+            category.door_height,
+            category.door_depth,
+        )
         sizes: dict[tuple[int, int, bool], int] = defaultdict(int)
         openings: set[tuple[int, int, int, bool]] = set()
         criteria: set[str] = set()
@@ -866,9 +882,7 @@ class PostgresRecordRepository:
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
             openings=tuple(suggestions),
             door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
-            patterns=await self._tag_options(TagSemanticKind.PATTERN, replace(filters, any_pattern_slugs=())),
-            restrictions=await self._tag_options(TagSemanticKind.RESTRICTION, replace(filters, unrestricted=False)),
-            tags=await self._tag_options(TagSemanticKind.SHOWCASE, filters),
+            **await self._tag_options(filters),
             creators=await self._creator_options(replace(filters, creator_name_ids=())),
         )
 
@@ -887,60 +901,67 @@ class PostgresRecordRepository:
         )
         return tuple(RecordFilterOption(str(id_), name) for id_, name in await self._session().execute(creators))
 
-    async def _tag_options(self, role: TagSemanticKind, filters: RecordListFilters) -> tuple[RecordFilterOption, ...]:
-        """The published tags of `role` on the standings matching `filters`.
+    async def _tag_options(self, filters: RecordListFilters) -> dict[str, tuple[RecordFilterOption, ...]]:
+        """The published patterns, restrictions and showcase tags the listing could be narrowed to.
 
-        Showcase tags come from current holders' builds; patterns and restrictions from the categories.
+        Patterns and restrictions come from the matching categories, each ignoring its own filter.
+        A door category with an expansion subtype also offers the generic Expandable tag.
+        Showcase tags come from current holders' builds.
         """
-        standings = await self._standings(filters)
-        if role is TagSemanticKind.SHOWCASE:
-            outcomes = standings.with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
-            available = (
+        session = self._session()
+        pattern_filters = replace(filters, any_pattern_slugs=())
+        restriction_filters = replace(filters, unrestricted=False)
+        types, _, _ = found = await self._category_tags(pattern_filters)
+        if restriction_filters != pattern_filters:
+            found = await self._category_tags(restriction_filters)
+        _, restrictions, door_restrictions = found
+        outcomes = (await self._standings(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        showcase = set(
+            await session.scalars(
                 select(TagAssignment.tag_id)
                 .select_from(outcomes)
                 .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == outcomes.c.outcome_id)
                 .join(TagAssignment, TagAssignment.build_id == TimelineOutcomeBuild.build_id)
                 .where(~TimelineOutcomeBuild.tied)
+                .distinct()
             )
-        else:
-            title = TimelineTitle
-            keys = standings.with_only_columns(title.category_key, title.build_kind).distinct().subquery()
-            pattern = r"\|t\[([0-9,]*)\]" if role is TagSemanticKind.PATTERN else r":r\[([0-9,]*)\]:p\["
-            tagged = select(
-                func.unnest(func.string_to_array(func.substring(keys.c.category_key, pattern), ","))
-                .cast(BigInteger)
-                .label("tag_id"),
-                keys.c.build_kind,
-            ).subquery()
-            available = select(tagged.c.tag_id)
-            if role is TagSemanticKind.RESTRICTION:
-                subtypes = select(TagDefinition.id).where(
-                    TagDefinition.stable_key.in_(EXPANSION_TAGS - {EXPANDABLE}), ~TagDefinition.withdrawn
-                )
-                expandable = select(TagDefinition.id).where(
-                    TagDefinition.stable_key == EXPANDABLE,
-                    exists(
-                        select(tagged.c.tag_id).where(
-                            tagged.c.build_kind == BuildKind.DOOR, tagged.c.tag_id.in_(subtypes)
-                        )
-                    ),
-                )
-                available = union(available, expandable)
+        )
+        tags = (await session.scalars(select(TagDefinition).where(~TagDefinition.withdrawn))).all()
+        subtypes = {tag.id for tag in tags if tag.stable_key in EXPANSION_TAGS - {EXPANDABLE}}
+        if door_restrictions & subtypes:
+            restrictions |= {tag.id for tag in tags if tag.stable_key == EXPANDABLE}
 
-        tags = (
-            select(TagDefinition.slug, TagDefinition.display_name, TagDefinition.restriction_type)
-            .where(
-                TagDefinition.id.in_(available),
-                TagDefinition.semantic_kind == role,
-                TagDefinition.moderation_status == TagModerationStatus.APPROVED,
-                ~TagDefinition.withdrawn,
+        def options(role: TagSemanticKind, available: set[int]) -> tuple[RecordFilterOption, ...]:
+            return tuple(
+                RecordFilterOption(
+                    tag.slug, tag.display_name, cast(RestrictionTypeLiteral | None, tag.restriction_type)
+                )
+                for tag in sorted(tags, key=lambda tag: (tag.display_name, tag.id))
+                if tag.id in available
+                and tag.semantic_kind == role
+                and tag.moderation_status == TagModerationStatus.APPROVED
             )
-            .order_by(TagDefinition.display_name, TagDefinition.id)
+
+        return {
+            "patterns": options(TagSemanticKind.PATTERN, types),
+            "restrictions": options(TagSemanticKind.RESTRICTION, restrictions),
+            "tags": options(TagSemanticKind.SHOWCASE, showcase),
+        }
+
+    async def _category_tags(self, filters: RecordListFilters) -> tuple[set[int], set[int], set[int]]:
+        """The type IDs, restriction IDs and door restriction IDs of the categories matching `filters`."""
+        types: set[int] = set()
+        restrictions: set[int] = set()
+        door_restrictions: set[int] = set()
+        rows = (await self._standings(filters)).with_only_columns(
+            RecordCategory.build_kind, RecordCategory.type_ids, RecordCategory.restriction_ids
         )
-        return tuple(
-            RecordFilterOption(slug, name, cast(RestrictionTypeLiteral | None, restriction_type))
-            for slug, name, restriction_type in await self._session().execute(tags)
-        )
+        for kind, type_ids, restriction_ids in await self._session().execute(rows.distinct()):
+            types.update(type_ids)
+            restrictions.update(restriction_ids)
+            if kind == BuildKind.DOOR:
+                door_restrictions.update(restriction_ids)
+        return types, restrictions, door_restrictions
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
@@ -1039,8 +1060,7 @@ class PostgresRecordRepository:
 
     async def _filtered[S: Select[*tuple[Any, ...]]](self, statement: S, filters: RecordListFilters) -> S:
         """Apply list filters other than the scope to a statement over `standing_rows`."""
-        title = TimelineTitle
-        definition_id = RecordDefinition.latest_id(title.id)
+        title, category = TimelineTitle, RecordCategory
         if filters.edition is not None:
             statement = statement.where(title.edition == filters.edition)
         for build_kind in filters.build_kinds:
@@ -1050,8 +1070,10 @@ class PostgresRecordRepository:
         statement = statement.where(
             *door_opening_conditions(
                 filters.door_opening,
-                *door_opening_axes(title.category_key),
-                flippable=category_opening_flippable(title.category_key),
+                category.door_width,
+                category.door_height,
+                category.door_depth,
+                flippable=category.orientation.in_(FLIPPABLE_ORIENTATIONS),
             )
         )
         for status in filters.statuses:
@@ -1066,17 +1088,17 @@ class PostgresRecordRepository:
             if kind is TagSemanticKind.SHOWCASE:
                 statement = statement.where(_holder_has_tag(tag_id))
         has_expansion_subtype = (
-            select(RecordDefinitionTag.tag_id)
-            .join(TagDefinition, TagDefinition.id == RecordDefinitionTag.tag_id)
+            select(TagDefinition.id)
             .where(
-                RecordDefinitionTag.definition_id == definition_id,
+                TagDefinition.id == any_(category.restriction_ids),
                 TagDefinition.stable_key.in_(EXPANSION_TAGS - {EXPANDABLE}),
                 ~TagDefinition.withdrawn,
             )
+            .correlate(category)
             .exists()
         )
         for tag_id in dict.fromkeys(tag_ids):
-            matches = RecordDefinitionTag.matches(definition_id, title.category_key, tag_id)
+            matches = category.has_tag(tag_id)
             if not filters.exact_tags:
                 generic_expansion = (
                     select(TagDefinition.id)
@@ -1089,16 +1111,12 @@ class PostgresRecordRepository:
             statement = statement.where(matches)
         if filters.any_pattern_slugs:
             patterns = await self._tag_kinds((), filters.any_pattern_slugs, partial=True) or {}
-            statement = statement.where(
-                or_(false(), *(RecordDefinitionTag.matches(definition_id, title.category_key, id_) for id_ in patterns))
-            )
+            statement = statement.where(or_(false(), *(category.has_tag(id_) for id_ in patterns)))
             tag_ids.extend(patterns)
         if filters.exact_tags:
-            statement = statement.where(RecordDefinitionTag.only(definition_id, title.category_key, tag_ids))
+            statement = statement.where(category.only_tags(tag_ids))
         if filters.unrestricted:
-            statement = statement.where(
-                ~select(RecordDefinitionTag.tag_id).where(RecordDefinitionTag.definition_id == definition_id).exists()
-            )
+            statement = statement.where(func.cardinality(category.restriction_ids) == 0)
         for creator_name_id in filters.creator_name_ids:
             statement = statement.where(
                 select(TimelineOutcomeBuild.build_id)
@@ -1112,7 +1130,7 @@ class PostgresRecordRepository:
                 .exists()
             )
         if filters.door_orientations:
-            statement = statement.where(category_door_orientation(title.category_key).in_(filters.door_orientations))
+            statement = statement.where(category.orientation.in_(filters.door_orientations))
         return statement
 
     async def _tag_kinds(
@@ -1150,8 +1168,9 @@ class PostgresRecordRepository:
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
         """Return exact categories previously accepted through public lookup."""
-        keys = await self._session().scalars(
-            select(TimelineTitle.category_key)
+        categories = await self._session().scalars(
+            select(RecordCategory)
+            .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
             .join(RecordDefinition, RecordDefinition.record_id == TimelineTitle.id)
             .where(
                 TimelineTitle.build_kind == kind,
@@ -1159,7 +1178,7 @@ class PostgresRecordRepository:
             )
             .distinct()
         )
-        return tuple(identity for key in keys if (identity := CategoryIdentity.from_key(key)) is not None)
+        return tuple(category.identity for category in categories)
 
     async def save_requested_category(
         self,
@@ -1169,18 +1188,13 @@ class PostgresRecordRepository:
     ) -> int:
         """Persist an accepted category's titles and queue them; return how many titles it has."""
         session = self._session()
+        ids = await category_ids(session, category.kind, [category])
         definitions = await self._write_definitions(
             session,
             rules_revision_id=rules_revision_id,
             kind=category.kind,
             writes=[
-                _DefinitionWrite(
-                    criterion,
-                    category.key,
-                    title,
-                    MaterializationSource.PUBLIC_LOOKUP,
-                    tuple((RecordTagRole.RESTRICTION, tag_id) for tag_id in category.restriction_ids),
-                )
+                _DefinitionWrite(criterion, category, ids[category], title, MaterializationSource.PUBLIC_LOOKUP)
                 for criterion, title in titles.items()
             ],
         )
@@ -1306,7 +1320,7 @@ class PostgresRecordRepository:
         rules_revision_id: int,
         kind: BuildKind,
         writes: Sequence[_DefinitionWrite],
-    ) -> dict[tuple[RecordCriterion, str], RecordDefinition]:
+    ) -> dict[tuple[RecordCriterion, int], RecordDefinition]:
         """Persist titles' wording in bulk, creating missing titles and keeping explicit public requests."""
         if not writes:
             return {}
@@ -1321,8 +1335,8 @@ class PostgresRecordRepository:
             [
                 {
                     "build_kind": kind,
-                    "edition": CategoryIdentity.edition_from_key(write.category_key),
-                    "category_key": write.category_key,
+                    "edition": write.category.edition,
+                    "category_id": write.category_id,
                     "base_title": write.criterion,
                     "fingerprint": b"",
                 }
@@ -1330,11 +1344,10 @@ class PostgresRecordRepository:
             ],
         )
         titles = await session.execute(
-            select(TimelineTitle.base_title, TimelineTitle.category_key, TimelineTitle.id).where(
-                TimelineTitle.build_kind == kind,
+            select(TimelineTitle.base_title, TimelineTitle.category_id, TimelineTitle.id).where(
                 TimelineTitle.base_title.in_({write.criterion for write in ordered}),
-                TimelineTitle.category_key
-                == any_(literal(sorted({write.category_key for write in ordered}), type_=ARRAY(String))),
+                TimelineTitle.category_id
+                == any_(literal(sorted({write.category_id for write in ordered}), type_=ARRAY(BigInteger))),
             )
         )
         title_ids = {(RecordCriterion(criterion), key): id_ for criterion, key, id_ in titles}
@@ -1458,7 +1471,7 @@ def _title_order(sort: RecordListSort, definition: type[RecordDefinition]) -> Ke
     """Return the keyset order a standing listing displays in, given the titles' latest definition."""
     match sort:
         case RecordListSort.CATEGORY:
-            key = category_order_key(TimelineTitle.category_key.expression) + func.lower(definition.inline_name)
+            key = RecordCategory.catalogue_order + func.lower(definition.inline_name)
             return KeysetOrder(sort, key, TimelineTitle.id, descending=False)
         case RecordListSort.ID:
             return KeysetOrder(sort, TimelineTitle.id, TimelineTitle.id, descending=True)
@@ -1470,51 +1483,49 @@ def _title_order(sort: RecordListSort, definition: type[RecordDefinition]) -> Ke
 
 
 async def _category_memberships(
-    session: AsyncSession, kind: BuildKind, categories: frozenset[ScopedCategory]
+    session: AsyncSession, categories: frozenset[ScopedCategory], ids: Mapping[CategoryIdentity, int]
 ) -> dict[ScopedCategory, RecordCategoryMembership]:
     model = RecordCategoryMembership
-    by_version: dict[int | None, list[str]] = defaultdict(list)
-    for version_id, key in categories:
-        by_version[version_id].append(key)
+    by_id = {id_: category for category, id_ in ids.items()}
+    by_version: dict[int | None, list[int]] = defaultdict(list)
+    for version_id, category in categories:
+        by_version[version_id].append(ids[category])
     populations = {}
-    for version_id, keys in by_version.items():
-        for chunk in batched(keys, _CATEGORY_FILTER_LIMIT, strict=False):
+    for version_id, wanted in by_version.items():
+        for chunk in batched(wanted, _CATEGORY_FILTER_LIMIT, strict=False):
             rows = await session.scalars(
-                select(model).where(
-                    model.build_kind == kind,
-                    model.version_id.is_not_distinct_from(version_id),
-                    model.category_key.in_(chunk),
-                )
+                select(model).where(model.version_id.is_not_distinct_from(version_id), model.category_id.in_(chunk))
             )
-            populations.update(((row.version_id, row.category_key), row) for row in rows)
+            populations.update(((row.version_id, by_id[row.category_id]), row) for row in rows)
     return populations
 
 
 async def _published_standings(
-    session: AsyncSession, kind: BuildKind, categories: frozenset[ScopedCategory]
-) -> dict[tuple[int | None, str, RecordCriterion], tuple[int, StandingOutcome]]:
+    session: AsyncSession, categories: frozenset[ScopedCategory], ids: Mapping[CategoryIdentity, int]
+) -> dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, StandingOutcome]]:
     """Read the title and current outcome of each criterion in `categories`' scopes."""
-    scopes: dict[str, set[int | None]] = defaultdict(set)
-    for version_id, key in categories:
-        scopes[key].add(version_id)
-    standings: dict[tuple[int | None, str, RecordCriterion], tuple[int, StandingOutcome]] = {}
+    by_id = {id_: category for category, id_ in ids.items()}
+    scopes: dict[int, set[int | None]] = defaultdict(set)
+    for version_id, category in categories:
+        scopes[ids[category]].add(version_id)
+    standings: dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, StandingOutcome]] = {}
     for chunk in batched(sorted(scopes), _CATEGORY_FILTER_LIMIT, strict=False):
         rows = await session.execute(
             select(
                 TimelineTitle.id,
-                TimelineTitle.category_key,
+                TimelineTitle.category_id,
                 TimelineTitle.base_title,
                 TimelineCurrent.releases,
                 TimelineOutcome.payload,
             )
             .join(TimelineCurrent, TimelineCurrent.title_id == TimelineTitle.id)
             .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
-            .where(TimelineTitle.build_kind == kind, TimelineTitle.category_key.in_(chunk))
+            .where(TimelineTitle.category_id.in_(chunk))
         )
-        for title_id, key, criterion, releases, payload in rows:
+        for title_id, category_id, criterion, releases, payload in rows:
             covered: set[int | None] = {None} if releases is None else set(release_ids(releases))
-            for version_id in scopes[key] & covered:
-                standings[version_id, key, RecordCriterion(criterion)] = (
+            for version_id in scopes[category_id] & covered:
+                standings[version_id, by_id[category_id], RecordCriterion(criterion)] = (
                     title_id,
                     StandingOutcome.from_payload(payload),
                 )

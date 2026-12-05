@@ -23,13 +23,14 @@ from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.models import ComputationBatch, RebuildSummary, StandingHolder, StandingOutcome
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.infrastructure.release_timelines import release_outcome_at
 from squid.core.records.models import (
     RecordCategoryMembership,
     RecordInputGeneration,
     RecordRecomputeQueueItem,
 )
-from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelineTitle
+from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineOutcome, TimelineTitle
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
@@ -71,7 +72,9 @@ async def test_membership_is_shared_and_follows_a_build_to_its_new_category(
     async with sessions() as session:
         category = (await session.scalars(select(RecordCategoryMembership))).one()
         assert category.build_ids == [first, second]
-        old_key = category.category_key
+        old_id = category.category_id
+        old_category = await session.get_one(RecordCategory, old_id)
+        old_key = old_category.identity
 
     async with build_edit_session(sessions) as session:
         door = await session.get(Door, second)
@@ -86,8 +89,8 @@ async def test_membership_is_shared_and_follows_a_build_to_its_new_category(
     async with sessions() as session:
         rows = (await session.scalars(select(RecordCategoryMembership))).all()
         assert len(rows) == 2
-        assert {row.category_key: row.build_ids for row in rows}[old_key] == [first]
-        assert [row.build_ids for row in rows if row.category_key != old_key] == [[second]]
+        assert {row.category_id: row.build_ids for row in rows}[old_id] == [first]
+        assert [row.build_ids for row in rows if row.category_id != old_id] == [[second]]
 
 
 async def test_older_snapshot_cannot_replace_a_newer_publication(
@@ -147,8 +150,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
         outcome = partial(
             release_outcome_at,
             session,
-            kind=BuildKind.DOOR,
-            category_key="door:door|2x2|t[]|Door:r[]:p[]",
+            category=CategoryIdentity(DoorShape("2x2", "Door")),
             criterion=RecordCriterion.SMALLEST,
         )
         historical = await outcome(version_id=release_id, at=completed)
@@ -298,7 +300,8 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     async with sessions() as session:
         title = await session.get(TimelineTitle, smallest.record_id)
     assert title is not None
-    assert (title.category_key, title.base_title) == (smallest.category_key, "smallest")
+    assert (title.category.identity, title.base_title) == (CategoryIdentity(DoorShape("2x2", "Door")), "smallest")
+    assert smallest.edition == "Java"
     pinned = [row.release for row in result.records if row.release is not None]
     assert all(release.version_id == pinned[0].version_id for release in pinned)
     assert [holder.build_id for holder in smallest.current_holders] == [incumbent]

@@ -245,7 +245,7 @@ const records = [
     criterion: "fastest_smallest",
     build_kind: "door",
     edition: "Java",
-    category_key: "door:door|5x5|t[]|Door:r[]:p[]",
+    category_id: 5,
     release: null,
     status: "resolved",
     holder_build_ids: [1],
@@ -268,7 +268,7 @@ const records = [
     build_kind: "extender",
     edition: "Java",
     release: { version_id: 7, major: 1, minor: 21, patch: 7 },
-    category_key: "extender:extender|Upward|3|t[]:r[]:p[]",
+    category_id: 12,
     status: "resolved",
     holder_build_ids: [3],
     holders: [
@@ -285,7 +285,7 @@ const records = [
 
 const recordDetail: RecordView = {
   ...pick(records[0], ["record_id", "catalogue_name", "criterion", "build_kind", "edition"]),
-  ...pick(records[0], ["category_key", "metrics"]),
+  ...pick(records[0], ["category_id", "metrics"]),
   release: null,
   holder_builds: [builds[0]],
   holder_media: detail.media,
@@ -413,7 +413,7 @@ function showcasePage(url: URL): RecordCategoryPage {
   const category = {
     build_kind: door.build_kind,
     edition: door.edition,
-    category_key: door.category_key,
+    category_id: door.category_id,
     catalogue_name: fixtureName("5×5 seamless door"),
     changed_at: frozenDate,
     door_opening: { width: 5, height: 5, depth: 1 },
@@ -463,7 +463,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
       ? {
           build_kind: extender.build_kind,
           edition: extender.edition,
-          category_key: extender.category_key,
+          category_id: extender.category_id,
           catalogue_name: fixtureName("Piston extender"),
           changed_at: frozenDate,
           records: [cell(extender)],
@@ -471,7 +471,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
       : {
           build_kind: door.build_kind,
           edition: door.edition,
-          category_key: door.category_key,
+          category_id: door.category_id,
           catalogue_name: fixtureName("5×5 seamless door", "Observerless Directional"),
           changed_at: frozenDate,
           records: [
@@ -560,7 +560,7 @@ function recordSeriesPage(url: URL): RecordSeriesPage {
       {
         build_kind: category.build_kind,
         edition: category.edition,
-        series_key: category.category_key.replace(/\|\d+x\d+\|/, "|"),
+        series_id: category.category_id,
         catalogue_name: fixtureName(name, category.catalogue_name.formal.second_line),
         changed_at: frozenDate,
         records,
@@ -907,7 +907,6 @@ async function routeRequest(request: Request): Promise<Response> {
       records: [
         {
           record_id: null,
-          category_key: "door:2x2",
           edition: "Java",
           catalogue_name: fixtureName("First 2×2 door"),
           criterion: "first",

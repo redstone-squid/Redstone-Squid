@@ -25,6 +25,7 @@ from squid.core.records.application.models import (
     RecordReleaseAlias,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordVersionAlias
@@ -70,7 +71,8 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
     assert {lease.kind for lease in leases} == {BuildKind.DOOR, BuildKind.EXTENDER}
     async with factory() as uow:
         await uow.records.refresh_current_version()
-        await uow.records.publish(ComputationBatch(revision, BuildKind.DOOR, 0, frozenset({(other_id, "door")}), ()))
+        category = CategoryIdentity(DoorShape("2x2", "Door"))
+        await uow.records.publish(ComputationBatch(revision, BuildKind.DOOR, 0, frozenset({(other_id, category)}), ()))
         await uow.commit()
     async with factory() as uow:
         assert await uow.records.active_current_version_id() == current_id

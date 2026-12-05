@@ -13,12 +13,11 @@ def batch_with_records(batch: ComputationBatch, records: tuple[ComputedRecordRes
     """
     history = ReleaseHistory()
     for record in records:
-        identity = record.category.identity
-        history.add(identity.edition, None if record.version_id is None else frozenset({record.version_id}), record)
+        history.add(None if record.version_id is None else frozenset({record.version_id}), record)
     return replace(
         batch,
         records=records,
         affected_categories=batch.affected_categories
-        | {(record.version_id, record.category.identity.key) for record in records},
+        | {(record.version_id, record.category.identity) for record in records},
         release_periods=history.periods(),
     )

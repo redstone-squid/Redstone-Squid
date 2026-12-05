@@ -6,7 +6,6 @@ from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, StoredTitleTerm
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.domain import RecordCriterion
-from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import RecordRelease
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
 from squid.core.search.models import SearchDocument
@@ -51,13 +50,17 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         criterion = RecordCriterion(_string(data, "base_title", ""))
         if formatted:
             name = formatted.render()
-        if (baseline := display_baseline.get()) is not None and (
-            identity := CategoryIdentity.from_key(_string(data, "category_key", ""))
+        restriction_ids = data.get("restriction_ids")
+        if (
+            (baseline := display_baseline.get()) is not None
+            and isinstance(restriction_ids, list)
+            and baseline.applies(_string(data, "build_kind", ""))
         ):
-            if formatted and baseline.applies(identity.kind):
-                name = baseline.render(formatted, present=baseline.id in identity.restriction_ids)
+            present = baseline.id in restriction_ids
+            if formatted:
+                name = baseline.render(formatted, present=present)
             else:
-                name = identity.display_name(name, criterion)
+                name = baseline.display(name, present=present, criterion=criterion)
         return RecordSearchHit(
             source_id=document.source_key,
             catalogue_name=name,
@@ -72,7 +75,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             release=RecordRelease(**cast(dict[str, int], release))
             if isinstance(release := data.get("release"), dict)
             else None,
-            edition=CategoryIdentity.edition_from_key(_string(data, "category_key", "")),
+            edition="Bedrock" if data.get("edition") == "Bedrock" else "Java",
         )
     if document.resource_kind == "build":
         author_name = data.get("author_name")

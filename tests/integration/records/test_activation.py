@@ -164,14 +164,22 @@ async def test_full_publication_exceeds_asyncpg_argument_limit(
     # Give the synthetic titles a newer generation so the publisher skips them
     # all without writing tens of thousands of unrelated standings.
     async with sessions.begin() as session:
+        assert computed.category.identity == CategoryIdentity(DoorShape("2x3", "Door", (20,)))
         await session.execute(
             text("""
+                WITH categories AS (
+                    INSERT INTO record_categories (
+                        build_kind, edition, door_size, door_width, door_height, door_depth, orientation,
+                        type_ids, type_names, restriction_ids, restriction_values
+                    )
+                    SELECT 'door', 'Java', width || 'x3', width, 3, 1, 'Door', '{20}', '{}', '{}', '[]'
+                    FROM generate_series(3, 32770) AS width
+                    RETURNING id
+                )
                 INSERT INTO record_timeline_titles
-                    (base_title, build_kind, edition, category_key, fingerprint, input_generation)
-                SELECT 'smallest', 'door', 'Java', replace(:category_key, '2x3', width || 'x3'), '', 2
-                FROM generate_series(3, 32770) AS width
-            """),
-            {"category_key": computed.category.identity.key},
+                    (base_title, build_kind, edition, category_id, fingerprint, input_generation)
+                SELECT 'smallest', 'door', 'Java', id, '', 2 FROM categories
+            """)
         )
 
     batch = batch_with_records(
@@ -449,7 +457,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
 
     async with sessions() as session:
         original = {
-            (row.criterion, row.category_key): (row.id, row.record_id)
+            (row.criterion, row.title.category.identity): (row.id, row.record_id)
             for row in (
                 await session.scalars(select(RecordDefinition).options(selectinload(RecordDefinition.title)))
             ).all()
@@ -482,10 +490,10 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     assert all(tag.tag_role is RecordTagRole.RESTRICTION for tag in tags)
     assert all(tag.display_order == 0 for tag in tags if tag.tag_id == 1)
     for definition in definitions:
-        key = (definition.criterion, definition.category_key)
-        if key in original:
-            assert (definition.id, definition.record_id) == original[key]
-        if definition.category_key in {identity.key, requested.key}:
+        category = definition.title.category.identity
+        if (definition.criterion, category) in original:
+            assert (definition.id, definition.record_id) == original[definition.criterion, category]
+        if category in {identity, requested}:
             assert definition.materialization_source is MaterializationSource.PUBLIC_LOOKUP
     for queries in (first_queries, repeated_queries):
         record_title_writes = [query for query in queries if query.startswith("INSERT INTO record_timeline_titles")]
@@ -534,7 +542,7 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     # A release publication words the same titles, so each title has one definition per revision.
     assert len(next_definitions) == len(RecordCriterion)
     for definition in next_definitions:
-        previous_id, previous_title_id = original[(definition.criterion, definition.category_key)]
+        previous_id, previous_title_id = original[(definition.criterion, definition.title.category.identity)]
         assert definition.id != previous_id
         assert definition.record_id == previous_title_id
 
