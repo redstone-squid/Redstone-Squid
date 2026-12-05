@@ -88,11 +88,7 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
         self.bound_rejections: set[CapacityExceeded] = set()
         self.choice_counts: dict[OccurrenceId, int] = {}
         # Keep each occurrence alive while its identity keys a cached discovery.
-        self.discoveries: dict[
-            int,
-            tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], ...]
-            | OfferDiscovery[RenderTargetT, ContextT, PayloadT],
-        ] = {}
+        self.discoveries: dict[int, OfferDiscovery[RenderTargetT, ContextT, PayloadT]] = {}
         self.discovery_owners: dict[int, SemanticOccurrence[RenderTargetT, ContextT]] = {}
 
     @cached_property
@@ -108,21 +104,14 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
 
     def _discover(
         self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], *, speculative: bool = False
-    ) -> (
-        tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], ...]
-        | OfferDiscovery[RenderTargetT, ContextT, PayloadT]
-    ):
+    ) -> OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
         discovery = self.discoveries.get(id(occurrence))
         if discovery is None:
             discovery = self.rules.offers(
                 occurrence,
                 replace(self.context, palette=occurrence.palette) if occurrence.palette is not None else self.context,
             )
-            if (
-                not speculative
-                or not isinstance(discovery, OfferDiscovery)
-                or discovery.completion != DiscoveryCompletion.EXHAUSTED
-            ):
+            if not speculative or discovery.completion != DiscoveryCompletion.EXHAUSTED:
                 self.discoveries[id(occurrence)] = discovery
                 self.discovery_owners[id(occurrence)] = occurrence
         return discovery
@@ -148,13 +137,10 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
             return cached
         self.context.work.consume()
         discovery = self._discover(occurrence, speculative=True)
-        if isinstance(discovery, OfferDiscovery):
-            if discovery.completion != DiscoveryCompletion.COMPLETE:
-                # An undiscovered offer could have a lower cost.
-                return EMPTY_COST
-            domain = discovery.offers
-        else:
-            domain = discovery
+        if discovery.completion != DiscoveryCompletion.COMPLETE:
+            # An undiscovered offer could have a lower cost.
+            return EMPTY_COST
+        domain = discovery.offers
         minimum: ResourceCost | None = None
         for offer in domain:
             self.context.work.consume()
@@ -198,18 +184,13 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
         fresh = id(occurrence) not in self.explored
         self.explored.add(id(occurrence))
         discovery = self._discover(occurrence)
-        if isinstance(discovery, OfferDiscovery):
-            offers = discovery.offers
-            if discovery.completion == DiscoveryCompletion.EXHAUSTED:
-                self.exhausted = True
-            elif discovery.completion == DiscoveryCompletion.UNSUPPORTED:
-                self.unsupported.add(occurrence.identity)
-                if discovery.limitation is not None:
-                    self.violations.append(UnsupportedCapability(occurrence.identity, discovery.limitation))
-        else:
-            offers = discovery
-            if not offers:
-                self.unsupported.add(occurrence.identity)
+        offers = discovery.offers
+        if discovery.completion == DiscoveryCompletion.EXHAUSTED:
+            self.exhausted = True
+        elif discovery.completion == DiscoveryCompletion.UNSUPPORTED:
+            self.unsupported.add(occurrence.identity)
+            if discovery.limitation is not None:
+                self.violations.append(UnsupportedCapability(occurrence.identity, discovery.limitation))
         self.context.work.consume(len(offers))
         ranks = dense_ranks(tuple(offer.preference for offer in offers))
         keys: set[str] = set()
@@ -322,7 +303,7 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
             if current.occurrence.identity in self.selected:
                 continue
             discovery = self.discoveries[id(current.occurrence)]
-            domain = discovery.offers if isinstance(discovery, OfferDiscovery) else discovery
+            domain = discovery.offers
             self.context.work.consume(len(domain))
             domain_ranks = dense_ranks(tuple(offer.preference for offer in domain))
             better = [
@@ -361,7 +342,7 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
         adjustable = 0
         for current, _ in choices:
             discovery = self.discoveries[id(current.occurrence)]
-            domain = discovery.offers if isinstance(discovery, OfferDiscovery) else discovery
+            domain = discovery.offers
             self.context.work.consume(len(domain))
             if self.choice_counts.get(current.occurrence.identity, 0) > 1 and (
                 not has_regions or any(offer.effects for offer in domain)

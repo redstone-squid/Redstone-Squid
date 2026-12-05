@@ -135,10 +135,7 @@ class V2CompositionRules[RenderTargetT, ContextT]:
 
     def offers(
         self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> (
-        tuple[RealizationOffer[RenderTargetT, ContextT, Realization], ...]
-        | OfferDiscovery[RenderTargetT, ContextT, Realization]
-    ):
+    ) -> OfferDiscovery[RenderTargetT, ContextT, Realization]:
         value = occurrence.graph.units[occurrence.reference].value
         if isinstance(value, primitive.Section) and not 1 <= len(value.texts) <= self.limits.section_texts:
             context.work.consume()
@@ -158,10 +155,8 @@ class V2CompositionRules[RenderTargetT, ContextT]:
             ),
         )
 
-        checked = constrain_offers(offers, context, self.limits.components, v2=self.limits)
-        domain = checked.offers if isinstance(checked, OfferDiscovery) else checked
-        bounded = tuple(self._bound_offer(offer, context) for offer in domain)
-        return replace(checked, offers=bounded) if isinstance(checked, OfferDiscovery) else bounded
+        checked = OfferDiscovery.of(constrain_offers(offers, context, self.limits.components, v2=self.limits))
+        return replace(checked, offers=tuple(self._bound_offer(offer, context) for offer in checked.offers))
 
     def _bound_offer(
         self, offer: RealizationOffer[RenderTargetT, ContextT, Realization], context: PlanningContext

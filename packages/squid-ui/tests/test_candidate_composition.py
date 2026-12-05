@@ -15,6 +15,7 @@ from squid_ui.planning.composition import (
     CapacityExceeded,
     Evaluation,
     OccurrenceId,
+    OfferDiscovery,
     Placement,
     PlanningContext,
     RealizationOffer,
@@ -66,9 +67,9 @@ class TextRules:
 
     def offers(
         self, occurrence: SemanticOccurrence[RenderTarget, object], context: PlanningContext
-    ) -> tuple[RealizationOffer[RenderTarget, object, str], ...]:
+    ) -> OfferDiscovery[RenderTarget, object, str]:
         context.work.consume()
-        return (RealizationOffer(occurrence, "literal", "hello"),)
+        return OfferDiscovery((RealizationOffer(occurrence, "literal", "hello"),))
 
     def evaluate(
         self, candidate: CandidateComposition[RenderTarget, object, str], context: PlanningContext
@@ -103,7 +104,7 @@ def test_one_budget_spans_offers_evaluation_construction_and_validation() -> Non
     occurrence = SemanticOccurrence(
         OccurrenceId(("root",)), semantic_graph(sl.paragraph("hello", key="text")), ref("text")
     )
-    (offer,) = rules.offers(occurrence, context)
+    (offer,) = rules.offers(occurrence, context).offers
     result = build_composition(CandidateComposition(offer), rules, context)
     assert isinstance(result, BuiltComposition)
     assert result.body == "hello"
@@ -117,7 +118,7 @@ def test_candidate_infeasibility_does_not_exhaust_or_build_the_search() -> None:
     occurrence = SemanticOccurrence(
         OccurrenceId(("root",)), semantic_graph(sl.paragraph("hello", key="text")), ref("text")
     )
-    (offer,) = rules.offers(occurrence, context)
+    (offer,) = rules.offers(occurrence, context).offers
     result = build_composition(CandidateComposition(offer), rules, context)
     assert isinstance(result, Evaluation)
     assert not result.feasible
@@ -130,7 +131,7 @@ def test_construction_mismatch_is_not_repaired_by_another_fitting_pass() -> None
     occurrence = SemanticOccurrence(
         OccurrenceId(("root",)), semantic_graph(sl.paragraph("hello", key="text")), ref("text")
     )
-    (offer,) = rules.offers(occurrence, context)
+    (offer,) = rules.offers(occurrence, context).offers
     with pytest.raises(DrawInvariantError, match="disagrees"):
         build_composition(CandidateComposition(offer), rules, context)
     assert context.work.spent == 7
@@ -173,7 +174,7 @@ def test_target_cannot_introduce_undeclared_loss_in_nonstrict_mode() -> None:
     occurrence = SemanticOccurrence(
         OccurrenceId(("root",)), semantic_graph(sl.paragraph("hello", key="text")), ref("text")
     )
-    (offer,) = rules.offers(occurrence, context)
+    (offer,) = rules.offers(occurrence, context).offers
     with pytest.raises(DrawInvariantError, match="undeclared fidelity effect"):
         build_composition(CandidateComposition(offer), rules, context)
 

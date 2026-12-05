@@ -32,7 +32,6 @@ from squid_ui.planning.composition import (
     OfferDiscovery,
     Placement,
     PlanningContext,
-    RealizationOffer,
     ResourceIdentity,
     SemanticOccurrence,
     SharedResources,
@@ -80,10 +79,7 @@ class ClassicCompositionRules[RenderTargetT, ContextT]:
 
     def offers(
         self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> (
-        tuple[RealizationOffer[RenderTargetT, ContextT, Realization], ...]
-        | OfferDiscovery[RenderTargetT, ContextT, Realization]
-    ):
+    ) -> OfferDiscovery[RenderTargetT, ContextT, Realization]:
         offers = semantic_offers(
             occurrence,
             context,
@@ -100,7 +96,7 @@ class ClassicCompositionRules[RenderTargetT, ContextT]:
             ),
         )
 
-        return constrain_offers(offers, context, self.limits.components)
+        return OfferDiscovery.of(constrain_offers(offers, context, self.limits.components))
 
     def evaluate(
         self, candidate: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext

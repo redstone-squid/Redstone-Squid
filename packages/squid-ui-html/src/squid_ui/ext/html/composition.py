@@ -17,7 +17,6 @@ from squid_ui.planning.composition import (
     OccurrenceId,
     OfferDiscovery,
     PlanningContext,
-    RealizationOffer,
     ResourceIdentity,
     SemanticOccurrence,
     SharedResources,
@@ -92,14 +91,13 @@ def _text_leaves(node: scene.HtmlNode) -> tuple[str, ...]:
 class HtmlCompositionRules[RenderTargetT, ContextT]:
     def offers(
         self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> (
-        tuple[RealizationOffer[RenderTargetT, ContextT, Realization], ...]
-        | OfferDiscovery[RenderTargetT, ContextT, Realization]
-    ):
-        return semantic_offers(
-            occurrence,
-            context,
-            OfferPolicy(table_forms=(TableForm.NATIVE, TableForm.RECORDS), panels=True, character_budgets=True),
+    ) -> OfferDiscovery[RenderTargetT, ContextT, Realization]:
+        return OfferDiscovery.of(
+            semantic_offers(
+                occurrence,
+                context,
+                OfferPolicy(table_forms=(TableForm.NATIVE, TableForm.RECORDS), panels=True, character_budgets=True),
+            )
         )
 
     def evaluate(

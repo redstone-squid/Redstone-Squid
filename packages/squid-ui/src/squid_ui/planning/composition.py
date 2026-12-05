@@ -295,16 +295,25 @@ class DiscoveryCompletion(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
-    """Explicit completeness for extensions; a complete empty domain is infeasible.
+    """The offers rules found for one occurrence, and whether that search was complete.
 
-    Existing tuple-returning rules declare complete nonempty domains and use an
-    empty tuple for unsupported vocabulary. Interrupted discovery must never look
-    like a complete empty domain.
+    A complete empty domain is infeasible; interrupted discovery must never look like one.
     """
 
     offers: tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], ...]
     completion: DiscoveryCompletion = DiscoveryCompletion.COMPLETE
     limitation: str | None = None
+
+    @classmethod
+    def of(
+        cls,
+        offers: tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], ...]
+        | OfferDiscovery[RenderTargetT, ContextT, PayloadT],
+    ) -> OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
+        """Wrap a plain offer tuple: nonempty is complete, empty is unsupported vocabulary."""
+        if isinstance(offers, OfferDiscovery):
+            return offers
+        return cls(offers, DiscoveryCompletion.COMPLETE if offers else DiscoveryCompletion.UNSUPPORTED)
 
 
 @dataclass(frozen=True, slots=True)
@@ -531,10 +540,7 @@ class Evaluation[ResourceT, PreparationT = None]:
 class TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT = None](Protocol):
     def offers(
         self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> (
-        tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], ...]
-        | OfferDiscovery[RenderTargetT, ContextT, PayloadT]
-    ):
+    ) -> OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
         """Discover realizations for an immutable occurrence and planning context.
 
         Search memoizes discovery within one call. Offers must not depend on the
@@ -601,9 +607,7 @@ def select_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prep
     multiple offers must be explicit when composition search is disabled.
     """
     context = replace(context, palette=occurrence.palette) if occurrence.palette is not None else context
-    offers = rules.offers(occurrence, context)
-    if isinstance(offers, OfferDiscovery):
-        offers = offers.offers
+    offers = rules.offers(occurrence, context).offers
     if not offers:
         return UnsupportedCapability(
             occurrence.identity, type(occurrence.graph.units[occurrence.reference].value).__name__

@@ -26,7 +26,6 @@ from squid_ui.planning.composition import (
     OccurrenceId,
     OfferDiscovery,
     PlanningContext,
-    RealizationOffer,
     SemanticOccurrence,
     SharedResources,
     SharedUse,
@@ -126,12 +125,9 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
 
     def offers(
         self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> (
-        tuple[RealizationOffer[RenderTargetT, ContextT, Realization], ...]
-        | OfferDiscovery[RenderTargetT, ContextT, Realization]
-    ):
+    ) -> OfferDiscovery[RenderTargetT, ContextT, Realization]:
         if not self.surface.admits(occurrence.graph.units[occurrence.reference].value):
-            return ()
+            return OfferDiscovery.of(())
         components = self.surface.limits.components
         discovered = semantic_offers(
             occurrence,
@@ -145,9 +141,8 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
                 row_controls=components.actions_elements,
             ),
         )
-        offers = discovered.offers if isinstance(discovered, OfferDiscovery) else discovered
-        offers = tuple(self.surface.adapt(offer) for offer in offers)
-        return replace(discovered, offers=offers) if isinstance(discovered, OfferDiscovery) else offers
+        discovery = OfferDiscovery.of(discovered)
+        return replace(discovery, offers=tuple(self.surface.adapt(offer) for offer in discovery.offers))
 
     def evaluate(
         self, candidate: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext

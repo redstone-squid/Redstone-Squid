@@ -89,7 +89,9 @@ class SemanticCapture:
 
 
 @dataclass(frozen=True, slots=True)
-class _ScopeReader:
+class ScopeReader:
+    """Answer layout queries over the captured references a scope contains."""
+
     capture: SemanticCapture
     members: frozenset[SemanticRef]
     consume: Callable[[int], None] | None = None
@@ -447,10 +449,10 @@ class LayoutSnapshot:
         capture = self.captures[coordinate]
         return LayoutContext(
             authored=DocumentScope(
-                _ScopeReader(capture, frozenset(capture.references), consume), len(capture.references)
+                ScopeReader(capture, frozenset(capture.references), consume), len(capture.references)
             ),
-            placed=DocumentScope(_ScopeReader(capture, self.placed, consume), len(capture.references)),
-            visible=DocumentScope(_ScopeReader(capture, self.visible[coordinate], consume), len(capture.references)),
+            placed=DocumentScope(ScopeReader(capture, self.placed, consume), len(capture.references)),
+            visible=DocumentScope(ScopeReader(capture, self.visible[coordinate], consume), len(capture.references)),
             regions=MappingProxyType(regions),
             locate=_LocationReader(capture, MappingProxyType(locations), regions, complete, consume),
             containing=containing,

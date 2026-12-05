@@ -26,6 +26,7 @@ from squid_ui.planning.composition import (
     CapacityExceeded,
     CertificateScope,
     Evaluation,
+    OfferDiscovery,
     Placement,
     PlanningContext,
     RealizationOffer,
@@ -63,45 +64,47 @@ class BadgeRules(V2CompositionRules[ComponentsV2Target, object]):
     @override
     def offers(
         self, occurrence: SemanticOccurrence[ComponentsV2Target, object], context: PlanningContext
-    ) -> tuple[RealizationOffer[ComponentsV2Target, object, Realization], ...]:
+    ) -> OfferDiscovery[ComponentsV2Target, object, Realization]:
         value = occurrence.graph.units[occurrence.reference].value
         if isinstance(value, Badge):
             context.work.consume()
-            return (
-                RealizationOffer(
-                    occurrence,
-                    "badge",
-                    TextRealization((tree.literal(value.label),)),
-                    effects=occurrence.scope_effects(value.effects),
-                    atomic=AtomicContract(
-                        ResourceCost(
-                            {
-                                Axis.DISPLAY_TEXT: len(value.label) + self.cost_error,
-                                Axis.COMPONENTS: int(bool(value.label)),
-                            }
+            return OfferDiscovery.of(
+                (
+                    RealizationOffer(
+                        occurrence,
+                        "badge",
+                        TextRealization((tree.literal(value.label),)),
+                        effects=occurrence.scope_effects(value.effects),
+                        atomic=AtomicContract(
+                            ResourceCost(
+                                {
+                                    Axis.DISPLAY_TEXT: len(value.label) + self.cost_error,
+                                    Axis.COMPONENTS: int(bool(value.label)),
+                                }
+                            ),
+                            capabilities=self.requires,
+                            placements=self.placements,
                         ),
-                        capabilities=self.requires,
-                        placements=self.placements,
                     ),
-                ),
+                )
             )
         if isinstance(value, FileBadge):
             context.work.consume()
-            return (
-                RealizationOffer(
-                    occurrence,
-                    "file-badge",
-                    DownloadRealization(value.asset, (), (), spoiler=False),
-                    effects=occurrence.scope_effects(value.effects),
-                    atomic=AtomicContract(
-                        ResourceCost({Axis.COMPONENTS: 1}),
-                        {ResourceIdentity("attachment", value.asset.key): ResourceCost({Axis.ATTACHMENTS: 1})},
+            return OfferDiscovery.of(
+                (
+                    RealizationOffer(
+                        occurrence,
+                        "file-badge",
+                        DownloadRealization(value.asset, (), (), spoiler=False),
+                        effects=occurrence.scope_effects(value.effects),
+                        atomic=AtomicContract(
+                            ResourceCost({Axis.COMPONENTS: 1}),
+                            {ResourceIdentity("attachment", value.asset.key): ResourceCost({Axis.ATTACHMENTS: 1})},
+                        ),
                     ),
-                ),
+                )
             )
-        offers = super().offers(occurrence, context)
-        assert isinstance(offers, tuple)
-        return offers
+        return super().offers(occurrence, context)
 
     @override
     def evaluate(

@@ -18,7 +18,6 @@ from squid_ui.planning.composition import (
     OccurrenceId,
     OfferDiscovery,
     PlanningContext,
-    RealizationOffer,
     SemanticOccurrence,
     WorkBudget,
 )
@@ -58,12 +57,10 @@ class FaultRules(V2CompositionRules[RenderTarget, object]):
     @override
     def offers(
         self, occurrence: SemanticOccurrence[RenderTarget, object], context: PlanningContext
-    ) -> tuple[RealizationOffer[RenderTarget, object, Realization], ...]:
+    ) -> OfferDiscovery[RenderTarget, object, Realization]:
         if isinstance(occurrence.graph.units[occurrence.reference].value, Paragraph):
             self.checkpoint("offers", context)
-        offers = super().offers(occurrence, context)
-        assert isinstance(offers, tuple)
-        return offers
+        return super().offers(occurrence, context)
 
     @override
     def evaluate(
@@ -217,9 +214,7 @@ def test_partial_discovery_can_return_output_without_claiming_optimality() -> No
     def partial_offers(
         occurrence: SemanticOccurrence[RenderTarget, object], context: PlanningContext
     ) -> OfferDiscovery[RenderTarget, object, Realization]:
-        offers = target.offers(occurrence, context)
-        assert isinstance(offers, tuple)
-        return OfferDiscovery(offers, DiscoveryCompletion.EXHAUSTED)
+        return replace(target.offers(occurrence, context), completion=DiscoveryCompletion.EXHAUSTED)
 
     rules = DiscoveryRules(partial_offers)
     result = search_composition(

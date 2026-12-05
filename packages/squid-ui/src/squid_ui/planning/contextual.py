@@ -20,7 +20,7 @@ from squid_ui.layout import (
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, WorkBudget
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.identity import stable_fingerprint
-from squid_ui.planning.layout_snapshot import SemanticCapture, _ScopeReader
+from squid_ui.planning.layout_snapshot import ScopeReader, SemanticCapture
 from squid_ui.planning.result import PlanEvent, PlanResult
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.presentation_state import RetainedCompositionUpdate
@@ -114,7 +114,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
         graph = semantic_graph(Group(authored_nodes, key=document.key or "@document"), consume=self.work.consume)
         capture = SemanticCapture(graph, self.work.consume, localization)
         self.authored_capture = capture
-        self.authored = DocumentScope(_ScopeReader(capture, frozenset(capture.references)), len(capture.references))
+        self.authored = DocumentScope(ScopeReader(capture, frozenset(capture.references)), len(capture.references))
 
     def _document(self, *, logical: bool = False) -> Document[R]:
         def expand(node: LayoutNode[R, Any], path: str) -> tuple[LayoutNode[R, Any], ...]:
