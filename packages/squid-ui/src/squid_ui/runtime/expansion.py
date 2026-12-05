@@ -24,13 +24,7 @@ from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
 from squid_ui.authoring.document import Asset, Document, DocumentLike
 from squid_ui.authoring.semantic import ComponentPlacement, Contextual, Group, LayoutNode
-from squid_ui.authoring.traversal import (
-    _IndexStep,
-    _LayoutRoute,
-    _map_layout_children_routed,
-    _namespace,
-    _SequenceStep,
-)
+from squid_ui.authoring.traversal import map_layout_children, namespace_keys
 from squid_ui.boundary import Boundary
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
@@ -44,18 +38,9 @@ from squid_ui.runtime.tree import (
     IncrementalRender,
     _ComponentRender,
     _ExpandedSubtree,
-    _NodeSplice,
     _SpliceResult,
 )
 from squid_ui.target_types import RenderTarget
-
-
-def _inside(route: _LayoutRoute) -> _LayoutRoute:
-    """Re-aim a sequence route at the element being descended into."""
-    last = route[-1]
-    if isinstance(last, _SequenceStep):
-        return (*route[:-1], _IndexStep(last.field, last.start))
-    return route
 
 
 def _items[RenderTargetT: RenderTarget, ContextT = object](
@@ -320,7 +305,6 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             self.runtime.claim(component)
         self.active.add(identity)
         embed_keys: set[str] = set()
-        child_splices: dict[str, _NodeSplice] = {}
         snapshot = self.rendered(component, path, inherited_context)
         context = snapshot.child_context
         # A boundary that rendered its fallback no longer catches: fallback errors go further up.
@@ -330,13 +314,12 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         )
 
         def expand_item(
-            item: LayoutNode[RenderTargetT, ContextT], item_path: str, route: _LayoutRoute
+            item: LayoutNode[RenderTargetT, ContextT], item_path: str
         ) -> list[LayoutNode[RenderTargetT, ContextT]]:
             if isinstance(item, Contextual):
                 prepared: list[Group[RenderTargetT, ContextT]] = []
                 for index, slot in enumerate(item.components):
-                    slot_route = (*_inside(route), _IndexStep("_prepared", index), _SequenceStep("children", 0))
-                    expanded = expand_item(slot, f"{item_path}.slots.{index}", slot_route)
+                    expanded = expand_item(slot, f"{item_path}.slots.{index}")
                     prepared.append(Group(tuple(expanded), key=slot.key))
                 return [replace(item, _prepared=tuple(prepared), _scope=path)]
             if isinstance(item, Component):
@@ -362,24 +345,22 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                     self.deferred.append(child_component)
                     self.deferred_paths[child_path] = child_component
                     return []
-                expanded = _namespace(self.expand(child_component, child_path, context), item.key)
-                child_splices[child_path] = _NodeSplice(route, 1, item.key)
-                return [ComponentPlacement(tuple(expanded), key=item.key, placement=child_path)]
-            return [_map_layout_children_routed(item, item_path, _inside(route), expand_item)]
+                expanded = namespace_keys(self.expand(child_component, child_path, context), item.key)
+                return [ComponentPlacement(expanded, key=item.key, placement=child_path)]
+            return [map_layout_children(item, item_path, expand_item)]
 
         def expand_nodes(
             items: Sequence[LayoutNode[RenderTargetT, ContextT]],
         ) -> list[LayoutNode[RenderTargetT, ContextT]]:
             nodes: list[LayoutNode[RenderTargetT, ContextT]] = []
             for index, item in enumerate(items):
-                nodes.extend(expand_item(item, f"{path}.{index}", (_SequenceStep(None, len(nodes)),)))
+                nodes.extend(expand_item(item, f"{path}.{index}"))
             return nodes
 
         def suspend(suspense: Suspense[RenderTargetT, ContextT]) -> list[LayoutNode[RenderTargetT, ContextT]]:
             """Drop the unfinished child and show the fallback until the child's loads settle."""
             marks.rollback(self, keep=path)
             embed_keys.clear()
-            child_splices.clear()
             if isinstance(status := suspense.loaded.status, Failed):
                 raise status.error
             suspense._settle = partial(_settle_loads, suspense.child, dict(context))
@@ -417,7 +398,6 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                     tuple(self.assets[marks.assets :]),
                     unique_async_bindings(self.observed_bindings[marks.bindings :]),
                     tuple(dict.fromkeys(self.observed_addresses[marks.observations :])),
-                    child_splices,
                 )
             else:
                 # An incomplete expansion must never be reused: the deferred child is missing.
@@ -539,8 +519,8 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
 ) -> _SpliceResult[RenderTargetT, ContextT] | None:
     """Replace dirty cached subtrees without rerendering unaffected ancestors.
 
-    Splicing requires stable node counts and unchanged assets, async bindings, and bus
-    observations so cached parent metadata and child offsets remain valid. Return None
+    Splicing requires unchanged assets, async bindings, and bus observations so cached
+    parent metadata remains valid. Return None
     when a full expansion is needed; attempted records work already rendered.
     """
     dirty = incremental.dirty
@@ -609,18 +589,10 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
         while child_path != "$":
             parent_path = "$" if "." not in child_path else child_path.rsplit(".", 1)[0]
             parent = subtree_cache.get(parent_path)
-            if (
-                parent is None
-                or (parent.component, parent_path) not in render_cache
-                or (splice := parent.child_splices.get(child_path)) is None
-            ):
+            if parent is None or (parent.component, parent_path) not in render_cache:
                 return None
-            replacement = (
-                ComponentPlacement(
-                    tuple(_namespace(list(changed_child.nodes), splice.key)), key=splice.key, placement=child_path
-                ),
-            )
-            if len(replacement) != splice.count:
+            spliced = _replace_placement(parent.nodes, child_path, changed_child.nodes)
+            if spliced is None:
                 return None
             same_topology = _same_component_map(previous_child.components, changed_child.components)
             if same_topology:
@@ -634,12 +606,11 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
             changed_parent = _ExpandedSubtree[RenderTargetT, ContextT](
                 parent.component,
                 parent.inherited_context,
-                _splice_nodes(parent.nodes, splice, replacement),
+                spliced,
                 changed_components,
                 parent.assets,
                 parent.async_bindings,
                 parent.observations,
-                parent.child_splices,
                 parent.topology if same_topology else object(),
             )
             subtree_cache[parent_path] = changed_parent
@@ -670,24 +641,28 @@ def _same_subtree_presentation_metadata[RenderTargetT: RenderTarget, ContextT = 
     )
 
 
-def _splice_nodes[RenderTargetT: RenderTarget, ContextT = object](
+def _replace_placement[RenderTargetT: RenderTarget, ContextT = object](
     nodes: tuple[LayoutNode[RenderTargetT, ContextT], ...],
-    splice: _NodeSplice,
-    replacement: tuple[LayoutNode[RenderTargetT, ContextT], ...],
-) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
-    def rewrite(value: Any, steps: _LayoutRoute) -> Any:
-        step = steps[0]
-        rest = steps[1:]
-        if isinstance(step, _SequenceStep):
-            sequence = value if step.field is None else getattr(value, step.field)
-            changed = (*sequence[: step.start], *replacement, *sequence[step.start + splice.count :])
-            return changed if step.field is None else replace(value, **{step.field: changed})
-        if isinstance(step, _IndexStep):
-            sequence = value if step.field is None else getattr(value, step.field)
-            changed_item = replacement[0] if not rest else rewrite(sequence[step.index], rest)
-            changed = (*sequence[: step.index], changed_item, *sequence[step.index + 1 :])
-            return changed if step.field is None else replace(value, **{step.field: changed})
-        changed_item = replacement[0] if not rest else rewrite(getattr(value, step.field), rest)
-        return replace(value, **{step.field: changed_item})
+    placement: str,
+    children: tuple[LayoutNode[RenderTargetT, ContextT], ...],
+) -> tuple[LayoutNode[RenderTargetT, ContextT], ...] | None:
+    """Swap the content of one child component's placement in its parent's cached render.
 
-    return rewrite(nodes, splice.route)
+    Return None when the parent did not place that child, for example because it deferred it.
+    The walk stops at every other placement: a child is always placed in its parent's own
+    render, never inside a sibling's subtree.
+    """
+    found: ComponentPlacement[RenderTargetT, ContextT] | None = None
+
+    def visit(node: LayoutNode[RenderTargetT, ContextT], path: str) -> tuple[LayoutNode[RenderTargetT, ContextT]]:
+        nonlocal found
+        if isinstance(node, ComponentPlacement):
+            if node.placement != placement:
+                return (node,)
+            assert node.key is not None, "expansion keys every placement with its boundary key"
+            found = replace(node, children=namespace_keys(children, node.key))
+            return (found,)
+        return (map_layout_children(node, path, visit),)
+
+    spliced = tuple(visit(node, f"$.{index}")[0] for index, node in enumerate(nodes))
+    return spliced if found is not None else None

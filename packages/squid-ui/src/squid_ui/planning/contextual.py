@@ -8,7 +8,7 @@ from squid_ui import scene
 from squid_ui._contextual import evaluate_contextual
 from squid_ui.authoring.document import Document, DocumentLike, as_document
 from squid_ui.authoring.semantic import Contextual, Group, LayoutNode, PreparedSlot
-from squid_ui.authoring.traversal import _namespace, map_layout_children
+from squid_ui.authoring.traversal import map_layout_children, namespace_keys
 from squid_ui.boundary import Boundary
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
@@ -97,7 +97,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 node = map_layout_children(node, path, declare)
                 assert isinstance(node, Contextual)
                 self.blocks[path] = node
-                self.working[path] = tuple(_namespace(list(node.children), node.key or path))
+                self.working[path] = namespace_keys(node.children, node.key or path)
                 return (node,)
             return (map_layout_children(node, path, declare),)
 
@@ -171,7 +171,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
             return (map_layout_children(node, path, substitute),)
 
         nodes = tuple(child for i, node in enumerate(document.children) for child in substitute(node, str(i)))
-        return tuple(_namespace(list(nodes), block.key or block._identity))
+        return namespace_keys(nodes, block.key or block._identity)
 
     def solve(
         self,

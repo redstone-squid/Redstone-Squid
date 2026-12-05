@@ -331,14 +331,14 @@ class TestRenderCaching:
         runtime = ComponentRuntime(root)
         runtime.prepare().commit()
         namespaces = 0
-        namespace = expansion_module._namespace
+        namespace = expansion_module.namespace_keys
 
         def counted_namespace(*args, **kwargs):
             nonlocal namespaces
             namespaces += 1
             return namespace(*args, **kwargs)
 
-        monkeypatch.setattr(expansion_module, "_namespace", counted_namespace)
+        monkeypatch.setattr(expansion_module, "namespace_keys", counted_namespace)
         root.leaves[500].value = 1
 
         changed = runtime.prepare(reuse_committed=True).tree
@@ -465,14 +465,14 @@ class TestRenderCaching:
         runtime = ComponentRuntime(root)
         runtime.prepare().commit()
         namespaces = 0
-        namespace = expansion_module._namespace
+        namespace = expansion_module.namespace_keys
 
         def counted_namespace(*args, **kwargs):
             nonlocal namespaces
             namespaces += 1
             return namespace(*args, **kwargs)
 
-        monkeypatch.setattr(expansion_module, "_namespace", counted_namespace)
+        monkeypatch.setattr(expansion_module, "namespace_keys", counted_namespace)
         root.middle.leaf.value = 1
 
         changed = runtime.prepare(reuse_committed=True).tree

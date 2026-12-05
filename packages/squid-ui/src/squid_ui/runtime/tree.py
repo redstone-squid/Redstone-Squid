@@ -15,7 +15,6 @@ from squid_reactivity.topics import DependencyAddress
 from squid_ui._query_index import QueryIndexOwner
 from squid_ui.authoring.document import Asset
 from squid_ui.authoring.semantic import LayoutNode
-from squid_ui.authoring.traversal import _LayoutRoute
 from squid_ui.context_keys import ContextKey
 from squid_ui.runtime.definition import AnyComponent, ContextT, RenderTargetT
 from squid_ui.target_types import RenderTarget
@@ -100,15 +99,7 @@ class _ExpandedSubtree[RenderTargetT: RenderTarget, ContextT = object]:
     assets: tuple[Asset, ...]
     async_bindings: tuple[AsyncBinding[object], ...]
     observations: tuple[DependencyAddress, ...]
-    child_splices: dict[str, _NodeSplice]
     topology: object = field(default_factory=object)
-
-
-@dataclass(frozen=True, slots=True)
-class _NodeSplice:
-    route: _LayoutRoute
-    count: int
-    key: str
 
 
 @dataclass(frozen=True, slots=True)
