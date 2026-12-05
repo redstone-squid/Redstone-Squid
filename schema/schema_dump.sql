@@ -3131,7 +3131,7 @@ COMMENT ON TABLE public.catalogue_preferences IS 'Saved catalogue filters and so
 
 CREATE TABLE public.catalogue_reports (
     id bigint NOT NULL,
-    build_id bigint NOT NULL,
+    build_id bigint,
     note character varying(2000),
     reporter_id bigint,
     reviewer_id bigint,
@@ -3140,10 +3140,12 @@ CREATE TABLE public.catalogue_reports (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     status text DEFAULT 'open'::text NOT NULL,
     resolved_at timestamp with time zone,
+    record_id bigint,
     CONSTRAINT catalogue_reports_category_check CHECK (((kind = 'wrong_category'::text) = (category IS NOT NULL))),
-    CONSTRAINT catalogue_reports_kind_check CHECK ((kind = ANY (ARRAY['incorrect_data'::text, 'invalid'::text, 'wrong_category'::text]))),
+    CONSTRAINT catalogue_reports_kind_check CHECK ((kind = ANY (ARRAY['incorrect_data'::text, 'invalid'::text, 'wrong_category'::text, 'better_build'::text]))),
     CONSTRAINT catalogue_reports_resolved_check CHECK (((status = 'open'::text) = (resolved_at IS NULL))),
-    CONSTRAINT catalogue_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text])))
+    CONSTRAINT catalogue_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text]))),
+    CONSTRAINT catalogue_reports_subject_check CHECK ((((kind = 'better_build'::text) = (record_id IS NOT NULL)) AND ((build_id IS NULL) = (record_id IS NOT NULL))))
 );
 
 
@@ -3151,7 +3153,7 @@ CREATE TABLE public.catalogue_reports (
 -- Name: TABLE catalogue_reports; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.catalogue_reports IS 'A member''s report that a published build is wrong, retained after review.';
+COMMENT ON TABLE public.catalogue_reports IS 'A member''s report that a published build is wrong or that another build should hold a record, retained after review.';
 
 
 --
@@ -9847,6 +9849,13 @@ CREATE INDEX catalogue_reports_open_idx ON public.catalogue_reports USING btree 
 
 
 --
+-- Name: catalogue_reports_open_record_reporter_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX catalogue_reports_open_record_reporter_key ON public.catalogue_reports USING btree (record_id, reporter_id) WHERE ((status = 'open'::text) AND (record_id IS NOT NULL));
+
+
+--
 -- Name: catalogue_reports_open_reporter_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -12168,6 +12177,14 @@ ALTER TABLE ONLY public.catalogue_preferences
 
 ALTER TABLE ONLY public.catalogue_reports
     ADD CONSTRAINT catalogue_reports_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+
+--
+-- Name: catalogue_reports catalogue_reports_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalogue_reports
+    ADD CONSTRAINT catalogue_reports_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
 
 
 --

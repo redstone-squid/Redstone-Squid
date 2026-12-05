@@ -1,4 +1,4 @@
-"""Discover accessible review queues and report published builds."""
+"""Discover accessible review queues and report published builds and records."""
 
 from typing import Annotated, Literal, Self
 
@@ -15,12 +15,14 @@ from squid.api.security import requires
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildCategory
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import NotFoundError
 from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
 from squid.core.reports.application import ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport
 from squid.core.review_queues import REVIEW_QUEUES, ReviewItem
+from squid.core.versions.domain import Edition
 
 
 class QueueLinks(BaseModel):
@@ -35,6 +37,11 @@ class ReportInput(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
     category: BuildCategory | None = None
     """Required for wrong_category: where the build belongs instead."""
+
+
+class RecordReportInput(BaseModel):
+    note: str = Field(min_length=1, max_length=2000)
+    """The build that should hold the record: a link, or a description when nobody has submitted it."""
 
 
 class Report(BaseModel):
@@ -52,10 +59,21 @@ class GroupedReport(Report):
     """The reporter's Discord name, or null when the account is gone or has none."""
 
 
-class ReportGroupView(BaseModel):
-    """Every open report of one kind on one build. Resolving closes them together."""
+class ReportedRecord(BaseModel):
+    record_id: int
+    catalogue_name: CatalogueName
+    edition: Edition
+    holder_builds: list[PublicBuildSummary]
 
-    build: PublicBuildSummary
+
+class ReportGroupView(BaseModel):
+    """Every open report of one kind on one build or record. Resolving closes them together.
+
+    `record` is set for better-build reports and `build` for every other kind.
+    """
+
+    build: PublicBuildSummary | None
+    record: ReportedRecord | None
     kind: ReportKind
     reports: list[GroupedReport]
 
@@ -66,8 +84,17 @@ class ReportGroupView(BaseModel):
             identity = None if account is None else account.most_recent_identity_for(IdentityProvider.DISCORD)
             return None if identity is None else identity.display_name
 
+        record = case.record
         return cls(
-            build=PublicBuildSummary.from_build(case.build),
+            build=None if case.build is None else PublicBuildSummary.from_build(case.build),
+            record=None
+            if record is None
+            else ReportedRecord(
+                record_id=record.record_id,
+                catalogue_name=record.catalogue_name,
+                edition=record.edition,
+                holder_builds=list(record.holder_builds),
+            ),
             kind=case.group.kind,
             reports=[
                 GroupedReport(**Report.model_validate(r).model_dump(), reporter=reporter(r)) for r in case.group.reports
@@ -116,6 +143,42 @@ async def submit_report(caller: CurrentCaller, services: Services, data: JSONBod
     )
 
 
+@post(
+    "/reports/records/{record_id:int}",
+    operation_id="catalogue_report_submit_record",
+    security=[WEB_WRITE, DEVICE],
+    guards=[requires(REPORT_SUBMIT)],
+    opt=contract(cli=transport_only(), scopes=(REPORT_SUBMIT.name,)),
+    before_request=reserve_idempotent_before_request,
+)
+async def submit_record_report(
+    caller: CurrentCaller, services: Services, record_id: FromPath[int], data: JSONBody[RecordReportInput]
+) -> int:
+    """Report that another build should hold a record and return the report ID.
+
+    Reporting the same record again updates your open report.
+    """
+    caller.require_account_id()
+    return await services.catalogue_reports.submit_for_record(record_id, data.note, context=caller.context())
+
+
+@post(
+    "/reports/records/{record_id:int}/resolve",
+    operation_id="catalogue_report_resolve_record",
+    security=[WEB_WRITE, DEVICE],
+    guards=[requires(REPORT_RESOLVE)],
+    opt=contract(cli=transport_only(), scopes=(REPORT_RESOLVE.name,)),
+    before_request=reserve_idempotent_before_request,
+    status_code=204,
+)
+async def resolve_record_reports(
+    caller: CurrentCaller, services: Services, record_id: FromPath[int], data: JSONBody[Resolution]
+) -> None:
+    """Close every open report on the record."""
+    caller.require_account_id()
+    await services.catalogue_reports.resolve_record(record_id, data.outcome, context=caller.context())
+
+
 @get(
     "/reports",
     operation_id="catalogue_report_list",
@@ -129,7 +192,7 @@ async def open_reports(
     offset: Annotated[int, QueryParameter(ge=0)] = 0,
     limit: Annotated[int, QueryParameter(ge=1, le=100)] = 20,
 ) -> list[ReportGroupView]:
-    """Page open reports grouped by build and kind, oldest first."""
+    """Page open reports grouped by build or record and kind, oldest first."""
     caller.require_account_id()
     cases = await services.catalogue_reports.open_cases(offset, limit, context=caller.context())
     return [ReportGroupView.from_case(case) for case in cases]
@@ -170,7 +233,7 @@ async def resolve_reports(
     Maintainers may settle incorrect-data reports on their own builds.
     """
     caller.require_account_id()
-    await services.catalogue_reports.resolve(build_id, kind, data.outcome, context=caller.context())
+    await services.catalogue_reports.resolve_build(build_id, kind, data.outcome, context=caller.context())
 
 
 @post(
@@ -216,5 +279,15 @@ router = Router(
     path="/review-queues",
     tags=["catalogue"],
     opt={PRIVATE_RESPONSE: True},
-    route_handlers=[list_items, list_queues, submit_report, open_reports, build_reports, resolve_reports, take_down],
+    route_handlers=[
+        list_items,
+        list_queues,
+        submit_report,
+        submit_record_report,
+        open_reports,
+        build_reports,
+        resolve_reports,
+        resolve_record_reports,
+        take_down,
+    ],
 )

@@ -1,5 +1,6 @@
-"""Moderators decide members' reports one build and kind at a time."""
+"""Moderators decide members' reports one build or record and kind at a time."""
 
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, create_autospec
 
@@ -12,6 +13,7 @@ from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import Door
+from squid.core.catalogue.domain.titles import FormalHeading
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY, REPORT_RESOLVE
 from squid.core.permissions.domain.models import PermissionNode
 from squid.core.reports.application import CatalogueReports, ReportCase
@@ -23,22 +25,38 @@ CONTEXT = ActingContext.direct(UserActor(account_id=1))
 
 
 def _report(kind: ReportKind, *, note: str | None = None, category: BuildCategory | None = None) -> CatalogueReport:
-    report = CatalogueReport(build_id=12, kind=kind, note=note, category=category, reporter_id=3)
+    if kind is ReportKind.BETTER_BUILD:
+        report = CatalogueReport(record_id=40, kind=kind, note=note, reporter_id=3)
+    else:
+        report = CatalogueReport(build_id=12, kind=kind, note=note, category=category, reporter_id=3)
     report.created_at = Instant.from_utc(2026, 12, 1)
     return report
 
 
+def _group(kind: ReportKind, *reports: CatalogueReport) -> ReportGroup:
+    if kind is ReportKind.BETTER_BUILD:
+        return ReportGroup(None, 40, kind, reports)
+    return ReportGroup(12, None, kind, reports)
+
+
 def _screen(
-    *groups: ReportGroup, held: tuple[PermissionNode, ...] = (REPORT_RESOLVE, BUILD_SUBMISSION_RECLASSIFY)
+    *groups: ReportGroup,
+    held: tuple[PermissionNode, ...] = (REPORT_RESOLVE, BUILD_SUBMISSION_RECLASSIFY),
+    record: object = None,
 ) -> tuple[ReportInboxScreen, Any]:
     build = Door(id=12, submission_status=BuildStatus.APPROVED, door_width=2, door_height=2)
     discord = AccountIdentity(provider=IdentityProvider.DISCORD, subject="555", display_name="squidder", id=1)
     reporters = {3: Account(id=3, identities=(discord,))}
-    cases = [ReportCase(group, build, reporters) for group in groups]
+    cases = [
+        ReportCase(group, None, record, reporters)  # type: ignore[arg-type]
+        if group.record_id is not None
+        else ReportCase(group, build, None, reporters)
+        for group in groups
+    ]
     reports = create_autospec(CatalogueReports, instance=True)
     reports.open_cases.side_effect = lambda offset, limit, *, context: cases[offset : offset + limit]
     grants = Grants(frozenset(held), AsyncMock(return_value=True))
-    return ReportInboxScreen(reports, CONTEXT, grants), reports
+    return ReportInboxScreen(reports, CONTEXT, grants, "https://squid.example"), reports
 
 
 def _keys(ui: object) -> set[str]:
@@ -46,7 +64,7 @@ def _keys(ui: object) -> set[str]:
 
 
 async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
-    screen, reports = _screen(ReportGroup(12, ReportKind.INVALID, (_report(ReportKind.INVALID, note="Just a meme"),)))
+    screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID, note="Just a meme")))
     await screen._load()
     async with stage(screen, owner=object()) as ui:
         ui.assert_within_limits()
@@ -63,10 +81,8 @@ async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
 
 
 async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> None:
-    wrong = ReportGroup(
-        12, ReportKind.WRONG_CATEGORY, (_report(ReportKind.WRONG_CATEGORY, category=BuildCategory.EXTENDER),)
-    )
-    data = ReportGroup(12, ReportKind.INCORRECT_DATA, (_report(ReportKind.INCORRECT_DATA, note="It is 3x3"),))
+    wrong = _group(ReportKind.WRONG_CATEGORY, _report(ReportKind.WRONG_CATEGORY, category=BuildCategory.EXTENDER))
+    data = _group(ReportKind.INCORRECT_DATA, _report(ReportKind.INCORRECT_DATA, note="It is 3x3"))
     screen, reports = _screen(wrong, data)
     await screen._load()
     async with stage(screen, owner=object()) as ui:
@@ -77,12 +93,41 @@ async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> Non
         await ui.press("next")
         assert any("Incorrect data, reported once" in text for text in ui.texts())
         await ui.press("fixed")
-    reports.resolve.assert_awaited_once_with(12, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED, context=CONTEXT)
+    reports.resolve_build.assert_awaited_once_with(
+        12, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED, context=CONTEXT
+    )
 
 
 async def test_without_resolve_permission_reports_are_read_only() -> None:
-    screen, _ = _screen(ReportGroup(12, ReportKind.INVALID, (_report(ReportKind.INVALID),)), held=())
+    screen, _ = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), held=())
     await screen._load()
     async with stage(screen, owner=object()) as ui:
         assert any("No details — <@555>" in text for text in ui.texts())
         assert not {"take-down", "dismiss", "fixed"} & _keys(ui)
+
+
+async def test_a_record_report_lists_every_holder_and_links_the_record() -> None:
+    holders = [
+        SimpleNamespace(catalogue_name=SimpleNamespace(inline=name)) for name in ("Fast 2x2 Door", "Slim 2x2 Door")
+    ]
+    record = SimpleNamespace(
+        record_id=40,
+        edition="Java",
+        catalogue_name=SimpleNamespace(formal=FormalHeading("Fastest 2x2 Door", "Piston")),
+        holder_builds=holders,
+    )
+    note = "A 0.3s door on my server, not submitted yet"
+    screen, reports = _screen(
+        _group(ReportKind.BETTER_BUILD, _report(ReportKind.BETTER_BUILD, note=note)), record=record
+    )
+    await screen._load()
+    async with stage(screen, owner=object()) as ui:
+        ui.assert_within_limits()
+        text = "\n".join(ui.texts())
+        assert "Another build should hold this, reported once" in text
+        assert "Held by Fast 2x2 Door\nHeld by Slim 2x2 Door" in text
+        assert f"{note} — <@555>" in text
+        assert ui.query('Button[url="https://squid.example/records/java/40"]').exists()
+        assert "take-down" not in _keys(ui)
+        await ui.press("fixed")
+    reports.resolve_record.assert_awaited_once_with(40, ReportStatus.ACTIONED, context=CONTEXT)

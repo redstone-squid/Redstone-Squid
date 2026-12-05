@@ -13,9 +13,15 @@ from squid.core.edits.application import EditExecutor, EditRunner
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.application.queries import PublicRecordQueryService
+from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.errors import RecordNotFoundError
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.reports.application import CatalogueReports
 from squid.core.reports.domain import ReportKind, ReportStatus
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.record_categories import stored_category
 
 
 async def test_reports_group_by_build_and_kind_until_resolved(
@@ -30,7 +36,13 @@ async def test_reports_group_by_build_and_kind_until_resolved(
     builds = create_autospec(BuildQueryService, instance=True)
     builds.get_public.return_value = build
     builds.get.return_value = build
-    reports = CatalogueReports(factory, PermissionService(uow_factory=factory), builds, create_autospec(EditRunner))
+    reports = CatalogueReports(
+        factory,
+        PermissionService(uow_factory=factory),
+        builds,
+        create_autospec(PublicRecordQueryService),
+        create_autospec(EditRunner),
+    )
 
     def as_(account_id: int, *, owner: bool = False) -> ActingContext:
         return ActingContext.direct(UserActor(account_id=account_id, is_bot_owner=owner))
@@ -52,8 +64,10 @@ async def test_reports_group_by_build_and_kind_until_resolved(
 
     # Maintainers settle data reports on their builds; moving it between categories is for moderators.
     with pytest.raises(AuthorizationError):
-        await reports.resolve(build.id, ReportKind.WRONG_CATEGORY, ReportStatus.ACTIONED, context=as_(maintainer.id))
-    closed = await reports.resolve(
+        await reports.resolve_build(
+            build.id, ReportKind.WRONG_CATEGORY, ReportStatus.ACTIONED, context=as_(maintainer.id)
+        )
+    closed = await reports.resolve_build(
         build.id, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED, context=as_(maintainer.id)
     )
     assert {r.reporter_id for r in closed} == {member.id, staff.id}
@@ -61,7 +75,7 @@ async def test_reports_group_by_build_and_kind_until_resolved(
         ReportKind.WRONG_CATEGORY
     ]
     with pytest.raises(NotFoundError):
-        await reports.resolve(
+        await reports.resolve_build(
             build.id, ReportKind.INCORRECT_DATA, ReportStatus.DISMISSED, context=as_(staff.id, owner=True)
         )
 
@@ -73,6 +87,8 @@ async def test_reports_group_by_build_and_kind_until_resolved(
         (ReportKind.WRONG_CATEGORY, None, BuildCategory.OTHER),
         (ReportKind.WRONG_CATEGORY, None, None),
         (ReportKind.INVALID, None, BuildCategory.DOOR),
+        # Better-build reports are about records, not builds.
+        (ReportKind.BETTER_BUILD, "That one", None),
     ],
 )
 async def test_reports_need_the_details_their_kind_asks_for(
@@ -81,7 +97,13 @@ async def test_reports_need_the_details_their_kind_asks_for(
     builds = create_autospec(BuildQueryService, instance=True)
     builds.get_public.return_value = OtherBuild(ai_generated=False)
     permissions = create_autospec(PermissionService, instance=True)
-    reports = CatalogueReports(create_autospec(SqlAlchemyUnitOfWork), permissions, builds, create_autospec(EditRunner))
+    reports = CatalogueReports(
+        create_autospec(SqlAlchemyUnitOfWork),
+        permissions,
+        builds,
+        create_autospec(PublicRecordQueryService),
+        create_autospec(EditRunner),
+    )
     with pytest.raises(ValidationError):
         await reports.submit(
             1, kind, note=note, category=category, context=ActingContext.direct(UserActor(account_id=1))
@@ -101,7 +123,7 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     builds = create_autospec(BuildQueryService, instance=True)
     builds.get_public.return_value = build
     edits = EditExecutor(factory, {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)})
-    reports = CatalogueReports(factory, permissions, builds, edits)
+    reports = CatalogueReports(factory, permissions, builds, create_autospec(PublicRecordQueryService), edits)
     member_context = ActingContext.direct(UserActor(account_id=member.id))
     await reports.submit(build.id, ReportKind.INVALID, context=member_context)
     await reports.submit(build.id, ReportKind.INCORRECT_DATA, note="Not 2x2", context=member_context)
@@ -117,3 +139,49 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
         stored = await uow.builds.get_by_id(build.id)
     assert stored is not None
     assert stored.submission_status is BuildStatus.REJECTED
+
+
+async def test_record_reports_name_another_build_and_only_moderators_close_them(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    async with factory() as uow:
+        member, moderator = [await uow.accounts.create() for _ in range(2)]
+        await uow.commit()
+    async with migrated_session_factory.begin() as session:
+        title = TimelineTitle(
+            base_title=RecordCriterion.FASTEST,
+            build_kind=BuildKind.DOOR,
+            edition="Java",
+            category_id=await stored_category(session, CategoryIdentity(DoorShape("2x2", "Door"))),
+            fingerprint=b"",
+        )
+        session.add(title)
+    records = create_autospec(PublicRecordQueryService, instance=True)
+    detail = object()
+    records.get.side_effect = lambda record_id, *, context: detail if record_id == title.id else None
+    builds = create_autospec(BuildQueryService, instance=True)
+    builds.get_many.return_value = []
+    reports = CatalogueReports(
+        factory, PermissionService(uow_factory=factory), builds, records, create_autospec(EditRunner)
+    )
+    as_member = ActingContext.direct(UserActor(account_id=member.id))
+    as_moderator = ActingContext.direct(UserActor(account_id=moderator.id, is_bot_owner=True))
+
+    with pytest.raises(ValidationError):
+        await reports.submit_for_record(title.id, "  ", context=as_member)
+    with pytest.raises(RecordNotFoundError):
+        await reports.submit_for_record(title.id + 1, "Mine", context=as_member)
+    first = await reports.submit_for_record(title.id, "https://example.com/door", context=as_member)
+    again = await reports.submit_for_record(title.id, "An unsubmitted 0.4s door on my server", context=as_member)
+    assert again == first
+
+    [case] = await reports.open_cases(0, 10, context=as_moderator)
+    assert (case.build, case.record, case.group.kind) == (None, detail, ReportKind.BETTER_BUILD)
+    assert [r.note for r in case.group.reports] == ["An unsubmitted 0.4s door on my server"]
+
+    with pytest.raises(AuthorizationError):
+        await reports.resolve_record(title.id, ReportStatus.DISMISSED, context=as_member)
+    closed = await reports.resolve_record(title.id, ReportStatus.ACTIONED, context=as_moderator)
+    assert [r.id for r in closed] == [first]
+    assert await reports.open_cases(0, 10, context=as_moderator) == []

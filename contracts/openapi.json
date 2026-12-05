@@ -25672,7 +25672,7 @@
           "catalogue"
         ],
         "summary": "OpenReports",
-        "description": "Page open reports grouped by build and kind, oldest first.",
+        "description": "Page open reports grouped by build or record and kind, oldest first.",
         "operationId": "catalogue_report_list",
         "parameters": [
           {
@@ -25870,6 +25870,116 @@
         ]
       }
     },
+    "/v1/review-queues/reports/records/{record_id}": {
+      "post": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "SubmitRecordReport",
+        "description": "Report that another build should hold a record and return the report ID.\n\nReporting the same record again updates your open report.",
+        "operationId": "catalogue_report_submit_record",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Document created, URL follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "catalogue.report.submit"
+        ]
+      }
+    },
     "/v1/review-queues/reports/builds/{build_id}": {
       "get": {
         "tags": [
@@ -26061,6 +26171,109 @@
         "x-squid-cli": {
           "classification": "transport-only"
         }
+      }
+    },
+    "/v1/review-queues/reports/records/{record_id}/resolve": {
+      "post": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "ResolveRecordReports",
+        "description": "Close every open report on the record.",
+        "operationId": "catalogue_report_resolve_record",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Resolution"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Request fulfilled, nothing follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "catalogue.report.resolve"
+        ]
       }
     },
     "/v1/review-queues/reports/builds/{build_id}/take-down": {
@@ -53950,6 +54163,20 @@
         ],
         "title": "RecordReleaseAlias"
       },
+      "RecordReportInput": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "title": "RecordReportInput"
+      },
       "RecordResolution": {
         "properties": {
           "holder_ids": {
@@ -54596,7 +54823,24 @@
       "ReportGroupView": {
         "properties": {
           "build": {
-            "$ref": "#/components/schemas/PublicBuildSummary"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicBuildSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "record": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReportedRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "$ref": "#/components/schemas/ReportKind"
@@ -54612,6 +54856,7 @@
         "required": [
           "build",
           "kind",
+          "record",
           "reports"
         ],
         "title": "ReportGroupView"
@@ -54659,9 +54904,41 @@
         "enum": [
           "incorrect_data",
           "invalid",
-          "wrong_category"
+          "wrong_category",
+          "better_build"
         ],
         "title": "ReportKind"
+      },
+      "ReportedRecord": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "holder_builds": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "edition",
+          "holder_builds",
+          "record_id"
+        ],
+        "title": "ReportedRecord"
       },
       "RequiredValue": {
         "additionalProperties": false,

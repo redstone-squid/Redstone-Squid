@@ -6117,97 +6117,119 @@ redstoner-role-restored = { $member } — just kidding, here is your role back.
 # squid/bot/give_redstoner_cog.py:263
 redstoner-role-self-removed = { $owner }, { $member } has removed their own redstoner role.
 
-# squid/bot/catalogue/report_inbox.py:88
+# squid/bot/catalogue/report_inbox.py:298
+report-inbox-better-build =
+    { $count ->
+        [one] Another build should hold this, reported once
+       *[other] Another build should hold this, reported { $count } times
+    }
+
+# squid/bot/catalogue/report_inbox.py:93
 report-inbox-build = { $title }
 
-# squid/bot/catalogue/report_inbox.py:141
+# squid/bot/catalogue/report_inbox.py:150
 report-inbox-change-category = Change category
 
-# squid/bot/catalogue/report_inbox.py:148
+# squid/bot/catalogue/report_inbox.py:157, squid/bot/catalogue/report_inbox.py:173
 report-inbox-dismiss = Dismiss
 
-# squid/bot/catalogue/report_inbox.py:206
+# squid/bot/catalogue/report_inbox.py:232
 report-inbox-dismissed = Dismissed.
 
-# squid/bot/catalogue/report_inbox.py:82
+# squid/bot/catalogue/report_inbox.py:87
 report-inbox-empty = No reports are waiting.
 
-# squid/bot/catalogue/report_inbox.py:147
+# squid/bot/catalogue/report_inbox.py:156, squid/bot/catalogue/report_inbox.py:172
 report-inbox-fixed = Mark fixed
 
-# squid/bot/catalogue/report_inbox.py:202
+# squid/bot/catalogue/report_inbox.py:228
 report-inbox-fixed-done = Marked fixed and closed its reports.
 
-# squid/bot/catalogue/report_inbox.py:77
+# squid/bot/catalogue/report_inbox.py:82
 report-inbox-heading = Reports
 
-# squid/bot/catalogue/report_inbox.py:230
+# squid/bot/catalogue/report_inbox.py:268
+report-inbox-holder = Held by { $holder }
+
+# squid/bot/catalogue/report_inbox.py:277
 report-inbox-incorrect-data =
     { $count ->
         [one] Incorrect data, reported once
        *[other] Incorrect data, reported { $count } times
     }
 
-# squid/bot/catalogue/report_inbox.py:244
+# squid/bot/catalogue/report_inbox.py:291
 report-inbox-invalid =
     { $count ->
         [one] Not a real build, reported once
        *[other] Not a real build, reported { $count } times
     }
 
-# squid/bot/catalogue/report_inbox.py:180
+# squid/bot/catalogue/report_inbox.py:206
 report-inbox-line = No details — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:176
+# squid/bot/catalogue/report_inbox.py:202
 report-inbox-line-category = **{ $category }** — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:174
+# squid/bot/catalogue/report_inbox.py:200
 report-inbox-line-category-note = **{ $category }**: { $note } — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:178
+# squid/bot/catalogue/report_inbox.py:204
 report-inbox-line-note = { $note } — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:93
+# squid/bot/catalogue/report_inbox.py:102
 report-inbox-more = …and { $hidden } more.
 
-# squid/bot/catalogue/report_inbox.py:109
+# squid/bot/catalogue/report_inbox.py:118
 report-inbox-next = Next
 
-# squid/bot/catalogue/report_inbox.py:150
+# squid/bot/catalogue/report_inbox.py:159
 report-inbox-open-build = Open build
 
-# squid/bot/catalogue/report_inbox.py:104
+# squid/bot/catalogue/report_inbox.py:176
+report-inbox-open-record = Open record
+
+# squid/bot/catalogue/report_inbox.py:113
 report-inbox-previous = Previous
 
-# squid/bot/catalogue/report_inbox.py:131
+# squid/bot/catalogue/report_inbox.py:260
+report-inbox-record = { $title }
+
+# squid/bot/catalogue/report_inbox.py:262
+report-inbox-record-subtitle = { $subtitle }
+
+# squid/bot/catalogue/report_inbox.py:140
 report-inbox-take-down = Take down
 
-# squid/bot/catalogue/report_inbox.py:121
+# squid/bot/catalogue/report_inbox.py:130
 report-inbox-take-down-reason = Reason for its maintainers
 
-# squid/bot/catalogue/report_inbox.py:117
+# squid/bot/catalogue/report_inbox.py:126
 report-inbox-take-down-title = Take this build down
 
-# squid/bot/catalogue/report_inbox.py:220
+# squid/bot/catalogue/report_inbox.py:250
 report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed.
 
-# squid/bot/catalogue/report_inbox.py:165
+# squid/bot/catalogue/report_inbox.py:191
 report-inbox-unknown-reporter = a former member
 
-# squid/bot/catalogue/report_inbox.py:237
+# squid/bot/catalogue/report_inbox.py:284
 report-inbox-wrong-category =
     { $count ->
         [one] Wrong category, reported once
        *[other] Wrong category, reported { $count } times
     }
 
-# squid/core/reports/application.py:97
+# squid/core/reports/application.py:118
+reports-better-build-required = Say which build should hold this record.
+
+# squid/core/reports/application.py:105
 reports-category-required = Choose the category this build belongs in instead.
 
-# squid/core/reports/application.py:92
+# squid/core/reports/application.py:240
 reports-note-length = Keep the note under 2000 characters.
 
-# squid/core/reports/application.py:94
+# squid/core/reports/application.py:102
 reports-note-required = Say what is wrong so it can be fixed.
 
 # squid/bot/catalogue/schematics/presentation.py:77

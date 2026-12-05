@@ -9,6 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
 
+# The kind says whether a report names a build or a record, so the kind and whichever ID is set
+# identify its group.
+_GROUP = (CatalogueReport.kind, func.coalesce(CatalogueReport.build_id, CatalogueReport.record_id))
+
 
 class CatalogueReportRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
@@ -18,17 +22,25 @@ class CatalogueReportRepository:
         """Store an open report, or replace the note and category of the reporter's open one."""
         values = {
             "build_id": report.build_id,
+            "record_id": report.record_id,
             "kind": report.kind,
             "category": report.category,
             "note": report.note,
             "reporter_id": report.reporter_id,
         }
         query = insert(CatalogueReport).values(values)
-        query = query.on_conflict_do_update(
-            index_elements=["build_id", "kind", "reporter_id"],
-            index_where=text("status = 'open'"),
-            set_={"note": query.excluded.note, "category": query.excluded.category},
-        )
+        if report.record_id is None:
+            query = query.on_conflict_do_update(
+                index_elements=["build_id", "kind", "reporter_id"],
+                index_where=text("status = 'open'"),
+                set_={"note": query.excluded.note, "category": query.excluded.category},
+            )
+        else:
+            query = query.on_conflict_do_update(
+                index_elements=["record_id", "reporter_id"],
+                index_where=text("status = 'open' AND record_id IS NOT NULL"),
+                set_={"note": query.excluded.note},
+            )
         report_id = await self._session().scalar(query.returning(CatalogueReport.id))
         assert report_id is not None
         return report_id
@@ -36,36 +48,43 @@ class CatalogueReportRepository:
     async def open_groups(self, offset: int, limit: int) -> list[ReportGroup]:
         """Page open groups by their oldest report."""
         keys = (
-            select(CatalogueReport.build_id, CatalogueReport.kind)
+            select(*_GROUP)
             .where(CatalogueReport.status == ReportStatus.OPEN)
-            .group_by(CatalogueReport.build_id, CatalogueReport.kind)
+            .group_by(*_GROUP)
             .order_by(func.min(CatalogueReport.id))
             .offset(offset)
             .limit(limit)
         )
-        order = [(row.build_id, row.kind) for row in await self._session().execute(keys)]
+        order = [tuple(row) for row in await self._session().execute(keys)]
         if not order:
             return []
-        reports = await self._open(tuple_(CatalogueReport.build_id, CatalogueReport.kind).in_(order))
-        return [
-            ReportGroup(build_id, kind, tuple(r for r in reports if (r.build_id, r.kind) == (build_id, kind)))
-            for build_id, kind in order
-        ]
+        reports = await self._open(tuple_(*_GROUP).in_(order))
+        groups = []
+        for kind, subject_id in order:
+            members = tuple(r for r in reports if (r.kind, r.build_id or r.record_id) == (kind, subject_id))
+            groups.append(ReportGroup(members[0].build_id, members[0].record_id, kind, members))
+        return groups
 
     async def open_for_build(self, build_id: int) -> list[CatalogueReport]:
         return await self._open(CatalogueReport.build_id == build_id)
 
-    async def resolve(
+    async def resolve_build(
         self, build_id: int, kind: ReportKind | None, status: ReportStatus, reviewer_id: int
     ) -> Sequence[CatalogueReport]:
         """Close every open report of the kind on the build, or of every kind for None, and return them."""
+        kinds = true() if kind is None else CatalogueReport.kind == kind
+        return await self._resolve(CatalogueReport.build_id == build_id, kinds, status=status, reviewer_id=reviewer_id)
+
+    async def resolve_record(self, record_id: int, status: ReportStatus, reviewer_id: int) -> Sequence[CatalogueReport]:
+        """Close every open report on the record and return them."""
+        return await self._resolve(CatalogueReport.record_id == record_id, status=status, reviewer_id=reviewer_id)
+
+    async def _resolve(
+        self, *conditions: ColumnElement[bool], status: ReportStatus, reviewer_id: int
+    ) -> Sequence[CatalogueReport]:
         query = (
             update(CatalogueReport)
-            .where(
-                CatalogueReport.build_id == build_id,
-                true() if kind is None else CatalogueReport.kind == kind,
-                CatalogueReport.status == ReportStatus.OPEN,
-            )
+            .where(*conditions, CatalogueReport.status == ReportStatus.OPEN)
             .values(status=status, reviewer_id=reviewer_id, resolved_at=func.now())
             .returning(CatalogueReport)
             .execution_options(synchronize_session=False)

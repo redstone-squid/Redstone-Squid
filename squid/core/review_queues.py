@@ -139,10 +139,13 @@ class CatalogueReportQueue(ReviewQueue):
         self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
     ) -> list[ReviewItem]:
         groups = await sources.catalogue_reports.open_groups(offset, limit, context=context)
-        return [
-            ReviewItem(f"{group.build_id}:{group.kind}", "build", str(group.build_id), group.kind.value)
-            for group in groups
-        ]
+        items = []
+        for group in groups:
+            subject, subject_id = (
+                ("build", group.build_id) if group.build_id is not None else ("record", group.record_id)
+            )
+            items.append(ReviewItem(f"{subject_id}:{group.kind}", subject, str(subject_id), group.kind.value))
+        return items
 
 
 class VersionResultQueue(ReviewQueue):
