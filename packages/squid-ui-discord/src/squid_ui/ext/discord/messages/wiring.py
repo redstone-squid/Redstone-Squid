@@ -7,7 +7,7 @@ the actor clicked, allowing the root to reject or rebind an outdated action.
 
 import hashlib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, TypedDict, override
 
 import discord
@@ -19,6 +19,7 @@ from squid_ui.content.entity import ConversationType, EntityKind, EntityRef, Ent
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.emoji import discord_emoji
+from squid_ui.interactions import ActionBinding
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
@@ -278,6 +279,35 @@ def _wired_entity_select(
         item = _WiredMentionableSelect(**kwargs)
     item._wire(message_root, key, generation)
     return item
+
+
+@dataclass(slots=True)
+class _Wiring:
+    """Wire a drawn scene's controls to one root at one render generation.
+
+    Every draw of a root uses one: new candidates, the renewal screen, and repaints of
+    the confirmed scene. A busy repaint names the pressed control in `relabel` to show
+    its pending label; disabling the controls is left to `_disable_all`. `keys` records
+    each binding the renderer wired, so a draw can check it matches its plan.
+    """
+
+    root: AnyMessageRoot
+    generation: int
+    relabel: tuple[str, str] | None = None
+    keys: set[str] = field(default_factory=set)
+
+    def __call__(
+        self, node: scene.Button | scene.Select | scene.EntitySelect, binding: ActionBinding
+    ) -> discord.ui.Item[Any]:
+        key = binding.key
+        self.keys.add(key)
+        if isinstance(node, scene.Button):
+            if self.relabel is not None and self.relabel[0] == key:
+                node = replace(node, label=self.relabel[1])
+            return _WiredButton(node, self.root, key, self.generation)
+        if isinstance(node, scene.EntitySelect):
+            return _wired_entity_select(node, self.root, key, self.generation)
+        return _WiredSelect(node, self.root, key, self.generation)
 
 
 def _disable_all(view: discord.ui.LayoutView | discord.ui.View) -> None:

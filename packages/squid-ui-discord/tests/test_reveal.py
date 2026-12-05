@@ -127,9 +127,9 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
     candidate = root._stage()
     root.presentation.request_reveal(scope, reference)
     latest = tuple(root.presentation.pending_reveals.values())
-    root.presentation.apply_updates(candidate.session_updates)
+    root.presentation.apply_updates(candidate.planned.session_updates)
     assert tuple(root.presentation.pending_reveals.values()) == latest
-    root._rollback(candidate)
+    root._publication.discard(candidate)
     await root.finish()
 
 

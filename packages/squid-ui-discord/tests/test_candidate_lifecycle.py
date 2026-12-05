@@ -11,13 +11,14 @@ from squid_ui import Component, LayoutNode, PressEvent, action, state
 from squid_ui import actions as build_actions
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, RenewEphemeral, delivery
-from squid_ui.ext.discord.messages.candidates import _Candidate, _DeliveryReport, _LifecycleCandidate, _PlannedCandidate
+from squid_ui.ext.discord.messages.candidates import _Candidate, _DeliveryReport, _PlannedRender
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.payload import MessagePayload
+from squid_ui.ext.discord.messages.publication import _Message
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
-from squid_ui.profiling import NOOP_OPERATION, OperationRecorder, PresentationStatus
+from squid_ui.profiling import NOOP_OPERATION, PresentationStatus
 
 
 class Counter(Component[ComponentsV2Target]):
@@ -28,30 +29,25 @@ class Counter(Component[ComponentsV2Target]):
         return Text(str(self.count))
 
 
-def capture_draws(root: MessageRoot, monkeypatch: pytest.MonkeyPatch) -> list[_Candidate[Any]]:
+def capture_draws(
+    root: MessageRoot, monkeypatch: pytest.MonkeyPatch, *, renewal: bool = False
+) -> list[_Candidate[Any]]:
+    """Record the root's application draws, or with `renewal` its renewal-screen draws."""
     candidates: list[_Candidate[Any]] = []
     draw = root._draw
 
-    def capture(planned: _PlannedCandidate[Any], **kwargs: Any) -> _Candidate[Any]:
+    def capture(planned: _PlannedRender[Any], **kwargs: Any) -> _Candidate[Any]:
         candidate = draw(planned, **kwargs)
-        candidates.append(candidate)
+        if candidate.renewal is renewal:
+            candidates.append(candidate)
         return candidate
 
     monkeypatch.setattr(root, "_draw", capture)
     return candidates
 
 
-def capture_renewals(root: MessageRoot, monkeypatch: pytest.MonkeyPatch) -> list[_LifecycleCandidate]:
-    candidates: list[_LifecycleCandidate] = []
-    draw = root._draw_renewal
-
-    def capture(*, disabled: bool = False, profile: OperationRecorder = NOOP_OPERATION) -> _LifecycleCandidate:
-        candidate = draw(disabled=disabled, profile=profile)
-        candidates.append(candidate)
-        return candidate
-
-    monkeypatch.setattr(root, "_draw_renewal", capture)
-    return candidates
+def capture_renewals(root: MessageRoot, monkeypatch: pytest.MonkeyPatch) -> list[_Candidate[Any]]:
+    return capture_draws(root, monkeypatch, renewal=True)
 
 
 async def test_superseding_a_staged_view_settles_its_candidate() -> None:
@@ -63,14 +59,14 @@ async def test_superseding_a_staged_view_settles_its_candidate() -> None:
     root._stage_view()
     second = root._publication.pending
 
-    assert first.settled and first.view.is_finished()
+    assert first.settled and first.views[0].is_finished()
     assert second is not None and not second.settled
     with pytest.raises(LayoutInvariantError, match="already settled"):
-        root._rollback(first)
+        root._publication.discard(first)
 
     await root.send(delivered_to(message_harness()))
 
-    assert second.settled and second.view.is_finished()
+    assert second.settled and second.views[0].is_finished()
     assert root.generation == 3
     assert root._publication.pending is None
 
@@ -86,7 +82,7 @@ async def test_teardown_settles_a_staged_view(delivered: bool) -> None:
 
     await root.finish(disable=delivered)
 
-    assert candidate.settled and candidate.view.is_finished()
+    assert candidate.settled and candidate.views[0].is_finished()
     assert root._publication.pending is None
     assert root._subscriptions.staged is None
 
@@ -103,7 +99,9 @@ async def test_failed_commit_releases_stage_only_ownership_before_teardown() -> 
     assert candidate is not None
 
     with pytest.raises(ExceptionGroup, match="component lifecycle hooks failed"):
-        root._publication.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
+        root._publication.commit(
+            candidate, _DeliveryReport(committable=True, written=frozenset({0}), interaction_written=False)
+        )
 
     assert candidate.settled
     assert root._publication.pending is None
@@ -117,7 +115,7 @@ async def test_cancelling_send_discards_the_candidate_and_allows_retry(monkeypat
     with anyio.CancelScope() as scope:
 
         async def cancelled_destination(payload: MessagePayload) -> delivery.DeliveryResult:
-            assert payload.view is candidates[0].view
+            assert payload.view is candidates[0].views[0]
             scope.cancel()
             await anyio.lowlevel.checkpoint()
             raise AssertionError("the destination should have been cancelled")
@@ -125,7 +123,7 @@ async def test_cancelling_send_discards_the_candidate_and_allows_retry(monkeypat
         await root.send(cancelled_destination)
 
     assert scope.cancelled_caught
-    assert candidates[0].settled and candidates[0].view.is_finished()
+    assert candidates[0].settled and candidates[0].views[0].is_finished()
     assert root._subscriptions.staged is None
     assert root.generation == 0 and root.pending
 
@@ -155,7 +153,7 @@ async def test_cancelling_refresh_preserves_live_state(monkeypatch: pytest.Monke
             await root.refresh()
 
     assert scope.cancelled_caught
-    assert candidates[0].settled and candidates[0].view.is_finished()
+    assert candidates[0].settled and candidates[0].views[0].is_finished()
     assert root._publication.view is live_view and root.plan is live_plan
     assert live_view is not None and not live_view.is_finished()
     assert root.generation == 1 and root.pending
@@ -197,7 +195,7 @@ async def test_cancelling_renewal_discards_only_the_framework_view(monkeypatch: 
             await root.refresh()
 
     assert scope.cancelled_caught
-    assert candidates[0].settled and candidates[0].view.is_finished()
+    assert candidates[0].settled and candidates[0].views[0].is_finished()
     assert root._publication.view is live_view
     assert root.runtime.components == committed
     assert root.snapshot().lifecycle is MessageRootStatus.ACTIVE
@@ -213,16 +211,18 @@ async def test_renewal_and_its_terminal_view_settle_without_application_commit(m
     assert await root.refresh() is PresentationStatus.WRITTEN
 
     renewed = candidates[0]
-    assert renewed.settled and not renewed.view.is_finished()
+    assert renewed.settled and not renewed.views[0].is_finished()
     assert applications == []
     with pytest.raises(LayoutInvariantError, match="already settled"):
-        root._publication.commit_renewal(renewed)
+        root._publication.commit(
+            renewed, _DeliveryReport(committable=True, written=frozenset({0}), interaction_written=False)
+        )
 
     await root.finish()
 
     terminal = candidates[1]
-    assert terminal.settled and terminal.view.is_finished()
-    assert renewed.view.is_finished()
+    assert terminal.settled and terminal.views[0].is_finished()
+    assert renewed.views[0].is_finished()
     assert applications == []
 
 
@@ -255,7 +255,7 @@ async def test_terminal_application_view_is_discarded_without_mounting_children(
     await root.finish()
 
     assert len(candidates) == 1
-    assert candidates[0].settled and candidates[0].view.is_finished()
+    assert candidates[0].settled and candidates[0].views[0].is_finished()
     assert mounts == []
     assert root._subscriptions.staged is None
     assert root.generation == 1
@@ -273,14 +273,14 @@ async def test_terminal_acknowledgement_error_does_not_settle_twice(monkeypatch:
     async def fail_acknowledgement(*args: Any, **kwargs: Any) -> None:
         raise failure
 
-    monkeypatch.setattr(root, "_write", abandoned)
+    monkeypatch.setattr(_Message, "write", abandoned)
     monkeypatch.setattr(root, "_acknowledge", fail_acknowledgement)
 
     with pytest.raises(ExceptionGroup) as caught:
         await root.finish_via(interaction_harness())
 
     assert caught.value.exceptions == (failure,)
-    assert candidates[0].settled and candidates[0].view.is_finished()
+    assert candidates[0].settled and candidates[0].views[0].is_finished()
     assert root._publication.view is None
 
 
@@ -313,11 +313,11 @@ async def test_controls_work_after_a_component_mount_failure(monkeypatch: pytest
         await root.send(delivered_to(message_harness()))
 
     assert caught.value.exceptions == (failure,)
-    assert candidates[0].settled and not candidates[0].view.is_finished()
+    assert candidates[0].settled and not candidates[0].views[0].is_finished()
     assert root.runtime.components == {"$": panel}
     assert root._subscriptions.staged is None
     assert root.generation == candidates[0].generation
-    assert root._publication.view is candidates[0].view
+    assert root._publication.view is candidates[0].views[0]
 
     await root.dispatch("increment", interaction_harness(), generation=candidates[0].generation)
 
@@ -343,9 +343,9 @@ async def test_error_after_publication_keeps_the_delivered_generation(
         await root.send(delivered_to(message_harness()))
 
     assert caught.value is failure
-    assert candidates[0].settled and not candidates[0].view.is_finished()
+    assert candidates[0].settled and not candidates[0].views[0].is_finished()
     assert root.generation == 1
-    assert root._publication.view is candidates[0].view
+    assert root._publication.view is candidates[0].views[0]
     assert root._subscriptions.staged is None
 
 
@@ -362,7 +362,7 @@ async def test_suppression_observer_error_does_not_roll_back_committed_state(
     monkeypatch.setattr(root._publication, "_committed", fail)
 
     with caplog.at_level("ERROR"):
-        assert await root._present_async_update(through=None, profile=NOOP_OPERATION) is None
+        assert await root._present_async_update(through=None, source=0, profile=NOOP_OPERATION) is None
 
     assert "suppression observer failed" in caplog.text
     assert "already settled" not in caplog.text

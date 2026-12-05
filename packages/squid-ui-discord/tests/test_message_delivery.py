@@ -6,8 +6,9 @@ import discord
 import pytest
 
 import squid_ui as sl
-from squid_ui.ext.discord.delivery import _MessageDelivery, handle_for, handle_for_original, handle_from
+from squid_ui.ext.discord.delivery import handle_for, handle_for_original, handle_from
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
+from squid_ui.ext.discord.messages.publication import _Message
 from squid_ui.ext.discord.testing import http_error, interaction_harness, message_harness, stale_http_error
 
 
@@ -18,7 +19,7 @@ async def test_stale_authority_is_attempted_once_before_fallback(shared: bool) -
     message = message_harness(components_v2=False)
     stale = handle_for_original(interaction, mode=MessageMode.CLASSIC)
     fallback = stale if shared else handle_for(message)
-    delivery = _MessageDelivery(handle=fallback)
+    delivery = _Message(handle=fallback)
     payload = MessagePayload.classic(content="Updated")
 
     used = await delivery.write(payload, keep_attachments=True, through=stale)
@@ -44,7 +45,7 @@ async def test_other_write_errors_do_not_retry_through_standing_authority() -> N
     message = message_harness()
     through = handle_for_original(interaction, mode=MessageMode.CLASSIC)
     fallback = handle_for(message)
-    delivery = _MessageDelivery(handle=fallback)
+    delivery = _Message(handle=fallback)
 
     with pytest.raises(discord.HTTPException) as raised:
         await delivery.write(MessagePayload.classic(content="Updated"), keep_attachments=False, through=through)

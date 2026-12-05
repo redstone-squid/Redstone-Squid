@@ -16,6 +16,7 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import Localization, TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.messages.attachments import attachment_assets
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.wiring import AnyMountedView
@@ -116,24 +117,16 @@ class _MessagePlan[BodyT = scene.Body]:
 class _DeliveryReport:
     """Which messages delivery wrote or missed, and whether it answered the press.
 
-    Message 0 is the primary. A spread can be adopted even if no message was
-    reachable, so publication can track stale messages for repair.
+    Message 0 is the first message. A spread can be adopted even if no message was
+    reachable, so publication can track stale messages for repair. `sent` is what a
+    destination returned for a root's first send.
     """
 
     committable: bool
     written: frozenset[int]
     interaction_written: bool
     missed: frozenset[int] = frozenset()
-
-    @classmethod
-    def sent(cls, count: int, *, total: int) -> _DeliveryReport:
-        """Record a primary send and the consecutive follow-ups that succeeded."""
-        return cls(
-            committable=True,
-            written=frozenset(range(count)),
-            interaction_written=False,
-            missed=frozenset(range(count, total)),
-        )
+    sent: DeliveryResult | None = None
 
 
 @dataclass(slots=True)
@@ -142,7 +135,6 @@ class _DeliveryAttempt:
 
     written: set[int] = field(default_factory=set)
     writing: int | None = None
-    trimmed_to: int | None = None
 
     def completed(self, *, written: bool) -> None:
         if written:
@@ -152,8 +144,34 @@ class _DeliveryAttempt:
 
 
 @dataclass(slots=True)
-class _DrawnContinuation:
-    """A planned continuation drawn into a view."""
+class _PlannedRender[RenderTargetT: DiscordTarget]:
+    """A planned generation: one plan per message, and what committing it would adopt.
+
+    `render` is the component render it came from. The framework's renewal screen has
+    none, because it replaces the first message without committing component state.
+    """
+
+    messages: tuple[_MessagePlan, ...]
+    render: RenderCandidate[RenderTargetT] | None
+    handlers: Mapping[str, ActionBinding]
+    form_bindings: Mapping[str, FormBinding] = field(default_factory=dict)
+    # Presentation writes this render earned; a failed delivery simply drops them.
+    session_updates: tuple[SessionUpdate, ...] = ()
+    anchors: tuple[str | None, ...] = ()
+    """What starts each message after the first; see `squid_ui.planning.spread`."""
+
+    @property
+    def plan(self) -> PlanResult:
+        return self.messages[0].plan
+
+    @property
+    def assets(self) -> tuple[Asset, ...]:
+        return self.messages[0].assets
+
+
+@dataclass(slots=True)
+class _DrawnMessage:
+    """One planned message drawn into a native view."""
 
     planned: _MessagePlan
     view: AnyMountedView
@@ -161,91 +179,44 @@ class _DrawnContinuation:
 
     @property
     def payload(self) -> MessagePayload:
+        """The complete message the render built, in whichever mode the target chose."""
         return self.rendered.payload
 
 
 @dataclass(slots=True)
 class _Candidate[RenderTargetT: DiscordTarget]:
-    """One staged render generation, which becomes the mount's state only when committed."""
+    """One staged generation, which becomes the root's state only when publication commits it.
 
-    view: AnyMountedView
-    rendered: RenderedMessage[Any, Any]
-    render: RenderCandidate[RenderTargetT]
-    handlers: dict[str, ActionBinding]
-    form_bindings: Mapping[str, FormBinding]
-    generation: int
-    primary: _MessagePlan
-    # Presentation writes this render earned; a failed delivery simply drops them.
-    session_updates: tuple[SessionUpdate, ...]
-    continuations: tuple[_DrawnContinuation, ...] = ()
-    anchors: tuple[str | None, ...] = ()
-    """What starts each continuation; see `squid_ui.planning.spread`."""
+    `drawn` holds one view per planned message. It is None when planning found that the
+    live messages already show this plan, so committing it needs no Discord write. Every
+    candidate owes exactly one commit or discard.
+    """
+
+    planned: _PlannedRender[RenderTargetT]
+    drawn: tuple[_DrawnMessage, ...] | None = None
+    generation: int = 0
+    settled: bool = False
 
     @property
     def tree(self) -> ComponentTree[RenderTargetT, Any]:
-        return self.render.tree
+        render = self.planned.render
+        if render is None:
+            message = "the renewal screen has no component tree"
+            raise LayoutInvariantError(message)
+        return render.tree
 
     @property
-    def settled(self) -> bool:
-        return self.render.settled
-
-    @property
-    def planned_continuations(self) -> tuple[_MessagePlan, ...]:
-        return tuple(continuation.planned for continuation in self.continuations)
-
-    @property
-    def assets(self) -> tuple[Asset, ...]:
-        return self.primary.assets
-
-    @property
-    def payload(self) -> MessagePayload:
-        """The complete message this render delivers to.
-
-        The render already built it, in whichever mode the target chose. A message root does
-        not reassemble one, because doing so would be a second place that has to know what
-        each mode is allowed to carry.
-        """
-        return self.rendered.payload
-
-    @property
-    def plan(self) -> PlanResult:
-        return self.rendered.plan
-
-
-@dataclass(slots=True)
-class _PlannedCandidate[RenderTargetT: DiscordTarget]:
-    """A staged application render whose visible identity was checked before drawing."""
-
-    primary: _MessagePlan
-    render: RenderCandidate[RenderTargetT]
-    handlers: dict[str, ActionBinding]
-    form_bindings: Mapping[str, FormBinding]
-    session_updates: tuple[SessionUpdate, ...]
-    continuations: tuple[_MessagePlan, ...] = ()
-    anchors: tuple[str | None, ...] = ()
-
-    @property
-    def plan(self) -> PlanResult:
-        return self.primary.plan
+    def renewal(self) -> bool:
+        """Whether this is the framework's renewal screen rather than an application render."""
+        return self.planned.render is None
 
     @property
     def assets(self) -> tuple[Asset, ...]:
-        return self.primary.assets
+        return self.planned.assets
 
     @property
-    def tree(self) -> ComponentTree[RenderTargetT, Any]:
-        return self.render.tree
-
-    @property
-    def settled(self) -> bool:
-        return self.render.settled
-
-    @property
-    def planned_continuations(self) -> tuple[_MessagePlan, ...]:
-        return self.continuations
-
-
-type _ApplicationCandidate[RenderTargetT: DiscordTarget] = _Candidate[RenderTargetT] | _PlannedCandidate[RenderTargetT]
+    def views(self) -> tuple[AnyMountedView, ...]:
+        return () if self.drawn is None else tuple(message.view for message in self.drawn)
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,30 +231,6 @@ class _PlanEnvironment:
     nav: NavFactory
     status: TextLike | None
     presentation_revision: int
-
-
-def _drawn[RenderTargetT: DiscordTarget](
-    candidate: _ApplicationCandidate[RenderTargetT],
-) -> _Candidate[RenderTargetT]:
-    if not isinstance(candidate, _Candidate):
-        message = "an undrawn preflight candidate did not match the live scene"
-        raise LayoutInvariantError(message)
-    return candidate
-
-
-@dataclass(slots=True)
-class _LifecycleCandidate:
-    """A framework-owned visible generation that commits no component runtime state."""
-
-    view: AnyMountedView
-    rendered: RenderedMessage[Any, Any]
-    handlers: dict[str, ActionBinding]
-    generation: int
-    settled: bool = False
-
-    @property
-    def payload(self) -> MessagePayload:
-        return self.rendered.payload
 
 
 @dataclass(slots=True)
@@ -386,7 +333,9 @@ class _BusyPaint:
             pending = self._busy.pending
             label = self._root._chrome_text(self._root.chrome.working if pending is None else pending)
             source = self._root._source(self._interaction, resumed=self._resumed)
-            wrote = await self._root._repaint(self._key, label, through=source)
+            wrote = await self._root._repaint(
+                self._key, label, through=source, source=self._root._message_index(self._interaction)
+            )
             if wrote is None:
                 # Nothing could write, so the click is still unanswered: the watchdog goes
                 # on to defer it at the usual deadline.
@@ -407,4 +356,9 @@ class _BusyPaint:
             if not self._shown or self._root.finished:
                 return
             self._shown = False
-            await self._root._repaint(None, None, through=self._root._source(self._interaction, resumed=self._resumed))
+            await self._root._repaint(
+                None,
+                None,
+                through=self._root._source(self._interaction, resumed=self._resumed),
+                source=self._root._message_index(self._interaction),
+            )

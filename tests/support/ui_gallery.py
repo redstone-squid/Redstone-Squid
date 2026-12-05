@@ -72,7 +72,9 @@ class GalleryRecorder:
 
         def _draw(root: MessageRoot, *args: Any, **kwargs: Any) -> Any:
             candidate = original(root, *args, **kwargs)
-            recorder.record(type(root.component), candidate.plan)
+            # The framework's renewal screen is not the component's render.
+            if not candidate.renewal:
+                recorder.record(type(root.component), candidate.planned.plan)
             return candidate
 
         MessageRoot._draw = _draw  # type: ignore[method-assign]

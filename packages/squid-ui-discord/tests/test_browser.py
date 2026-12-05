@@ -121,7 +121,7 @@ async def test_a_page_too_big_for_one_message_continues_in_the_next() -> None:
         text = " ".join(ui.texts())
         assert all(f"Entry {index}:" in text for index in range(8))
         assert "Page too big to fit" not in text
-        assert len(ui.root._continuations.slots) == 2
+        assert len(ui.root._publication.continuations) == 2
 
 
 async def test_a_page_that_cannot_fit_is_split_and_says_so() -> None:

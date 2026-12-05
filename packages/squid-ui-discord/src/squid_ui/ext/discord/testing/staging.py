@@ -291,10 +291,11 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
     def _views(self) -> list[tuple[discord.ui.LayoutView, int, int | None]]:
         """Each message's live view, with its generation and, after the first, its message id."""
         views: list[tuple[discord.ui.LayoutView, int, int | None]] = [(self._view(), self.root.generation, None)]
-        slots = self.root._continuations.slots
-        for live, slot in zip(self.root._publication.continuations, slots, strict=False):
-            if isinstance(live.view, discord.ui.LayoutView):
-                views.append((live.view, live.generation, slot.message_id))
+        views.extend(
+            (live.view, live.generation, live.message_id)
+            for live in self.root._publication.continuations
+            if live.sent and isinstance(live.view, discord.ui.LayoutView)
+        )
         return views
 
 

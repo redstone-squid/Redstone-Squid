@@ -77,19 +77,19 @@ class TestPresentation:
         message_root = message_root_for(DISCORD_V1_DPY27)
         message_root._stage_view()
         candidate = message_root._publication.pending
-        assert candidate is not None
+        assert candidate is not None and candidate.drawn is not None
 
-        assert candidate.payload.mode is MessageMode.CLASSIC
-        assert candidate.payload.embeds[0].title == "Piston door"
+        assert candidate.drawn[0].payload.mode is MessageMode.CLASSIC
+        assert candidate.drawn[0].payload.embeds[0].title == "Piston door"
 
     def test_a_v2_message_root_delivers_a_layout_and_no_embeds(self) -> None:
         message_root = message_root_for(DISCORD_V2_DPY27)
         message_root._stage_view()
         candidate = message_root._publication.pending
-        assert candidate is not None
+        assert candidate is not None and candidate.drawn is not None
 
-        assert candidate.payload.mode is MessageMode.COMPONENTS_V2
-        assert candidate.payload.embeds == ()
+        assert candidate.drawn[0].payload.mode is MessageMode.COMPONENTS_V2
+        assert candidate.drawn[0].payload.embeds == ()
 
 
 @pytest.mark.parametrize("target", TARGETS)

@@ -308,7 +308,7 @@ async def test_a_discarded_staged_render_leaves_no_permanent_follow() -> None:
         address(workspace, "selected"),
         address(workspace, "detail"),
     }
-    message_root._rollback(candidate)
+    message_root._publication.discard(candidate)
 
     panel.show_detail = False
     await message_root.refresh()
@@ -332,7 +332,7 @@ async def test_a_discarded_staged_render_keeps_the_visible_generations_follow() 
 
     panel.other = True
     candidate = message_root._stage()
-    message_root._rollback(candidate)
+    message_root._publication.discard(candidate)
     assert address(workspace, "selected") in message_root.followed
 
     refreshes = 0

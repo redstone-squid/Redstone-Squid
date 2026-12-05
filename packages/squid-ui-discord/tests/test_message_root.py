@@ -244,20 +244,22 @@ class TestCandidateSettlement:
         await message_root.send(delivered_to(message_harness()))
         candidate = message_root._stage()
 
-        message_root._rollback(candidate)
+        message_root._publication.discard(candidate)
 
         with pytest.raises(LayoutInvariantError, match="already settled"):
-            message_root._rollback(candidate)
+            message_root._publication.discard(candidate)
 
     async def test_a_committed_candidate_cannot_be_rolled_back(self) -> None:
         message_root = MessageRoot(Counter(), access=Everyone())
         await message_root.send(delivered_to(message_harness()))
         candidate = message_root._stage()
 
-        message_root._publication.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
+        message_root._publication.commit(
+            candidate, _DeliveryReport(committable=True, written=frozenset({0}), interaction_written=False)
+        )
 
         with pytest.raises(LayoutInvariantError, match="already settled"):
-            message_root._rollback(candidate)
+            message_root._publication.discard(candidate)
 
     async def test_only_one_candidate_may_be_outstanding_at_a_time(self) -> None:
         """Staging a second render must not replace the candidate still awaiting settlement."""
@@ -446,7 +448,7 @@ class TestEphemeralRenewal:
                 raise delivery.StaleHandleError("expired")
 
         stale = StaleHandle()
-        message_root._primary.handle = stale
+        message_root._publication.first.handle = stale
         message_root._queue_expiry_arm(stale)
         interaction.response.edit_message.records.clear()
 
@@ -1997,7 +1999,7 @@ class TestLifecycle:
         message_root = MessageRoot(component, access=Everyone(), timeout=None)
         await message_root.send(delivered_to(message_harness()))
         component._loaded = False
-        message_root._primary.handle = delivery.handle_from(interaction_harness(expired=True))
+        message_root._publication.first.handle = delivery.handle_from(interaction_harness(expired=True))
         issued = message_root._publication.issued
 
         await message_root.refresh()
@@ -3107,7 +3109,7 @@ class TestEditHandles:
         await message_root.send(
             delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(interaction_harness()))
         )
-        message_root._primary.handle = delivery.handle_from(interaction_harness(expired=True))
+        message_root._publication.first.handle = delivery.handle_from(interaction_harness(expired=True))
         component.count += 1
 
         await message_root.refresh()
@@ -3142,7 +3144,7 @@ class TestEditHandles:
         await message_root.send(
             delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(interaction_harness()))
         )
-        message_root._primary.handle = _Stale()
+        message_root._publication.first.handle = _Stale()
         component.count += 1
 
         await message_root.refresh()

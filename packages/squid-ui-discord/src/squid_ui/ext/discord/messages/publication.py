@@ -1,4 +1,8 @@
-"""Own candidate settlement and the state published by a Discord message root.
+"""Own a message root's Discord messages and the candidates it publishes to them.
+
+A root shows one message, or several when it spreads a long document over continuations.
+Each `_Message` keeps, for one position, the authority to write that message and the
+plan, view, and generation it last confirmed. Position 0 is the first message.
 
 Delivery stays with the root. Once it has a candidate, an attempt either publishes it
 or discards its staged resources, including when delivery is cancelled. Application
@@ -11,21 +15,23 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum, auto
-from typing import Any
+from typing import cast
 
+import discord
 from squid_ui.content.assets import Asset
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.ext.discord import delivery as deliver
+from squid_ui.ext.discord.delivery import DeleteHandle, DeliveryResult, EditHandle, StaleHandleError, _is_stale
 from squid_ui.ext.discord.messages.candidates import (
-    _ApplicationCandidate,
     _Candidate,
     _DeliveryAttempt,
     _DeliveryReport,
-    _LifecycleCandidate,
     _MessagePlan,
     _PlanEnvironment,
-    _PlannedCandidate,
+    _PlannedRender,
 )
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
+from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.wiring import AnyMountedView
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, ActionMode
@@ -34,23 +40,8 @@ from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.result import PlanResult
 from squid_ui.profiling import NOOP_OPERATION, GenerationDecision, OperationRecorder
 from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
-from squid_ui.runtime.tree import ComponentTree
 
 logger = logging.getLogger(__name__)
-
-type _SettlementCandidate[RenderTargetT: DiscordTarget] = _ApplicationCandidate[RenderTargetT] | _LifecycleCandidate
-
-
-@dataclass(frozen=True, slots=True)
-class _AdoptedPlan[RenderTargetT: DiscordTarget]:
-    """The application plan whose bindings and presentation updates are in force."""
-
-    messages: tuple[_MessagePlan, ...]
-    handlers: dict[str, ActionBinding]
-    form_bindings: Mapping[str, FormBinding]
-    tree: ComponentTree[RenderTargetT, Any]
-    environment: _PlanEnvironment
-    anchors: tuple[str | None, ...]
 
 
 class _MessageStatus(Enum):
@@ -66,10 +57,21 @@ class _ControlDisposition(Enum):
     REFRESH = auto()
 
 
-@dataclass(frozen=True, slots=True)
-class _PublishedMessage:
-    """The last confirmed display at one position and whether it needs repair."""
+@dataclass(slots=True, eq=False)
+class _Message:
+    """One of a root's Discord messages: the authority to write it and what it shows.
 
+    `sent` says whether Discord has the message. A planned position whose send failed
+    keeps its place, marked MISSED, until a later delivery sends it.
+
+    Interaction handles are attempted before standing authority. Renewal keeps permanent
+    authority and otherwise adopts both edit and delete capabilities of a fresh token.
+    """
+
+    message_id: int | None = None
+    handle: EditHandle | None = None
+    delete_handle: DeleteHandle | None = None
+    sent: bool = False
     confirmed: _MessagePlan | None = None
     view: AnyMountedView | None = None
     generation: int = 0
@@ -87,6 +89,77 @@ class _PublishedMessage:
             and planned.shows(self.confirmed)
         )
 
+    def show(self, planned: _MessagePlan, view: AnyMountedView, generation: int, status: _MessageStatus) -> None:
+        """Record a display, stopping the view it replaces."""
+        if self.view is not None and self.view is not view:
+            self.view.stop()
+        self.confirmed, self.view, self.generation, self.status = planned, view, generation, status
+
+    def take(self, result: DeliveryResult) -> None:
+        """Adopt the message and authority a destination created."""
+        self.message_id, self.handle, self.delete_handle = result.message_id, result.handle, result.delete_handle
+        self.sent = True
+
+    def renew(self, handle: EditHandle) -> None:
+        if self.handle is not None and self.handle.permanent:
+            return
+        self.adopt(handle)
+
+    def adopt(self, handle: EditHandle) -> bool:
+        """Accept replacement authority unless it would downgrade a permanent handle."""
+        if self.handle is not None and self.handle.permanent and not handle.permanent:
+            return False
+        self.handle = handle
+        if hasattr(handle, "delete"):
+            self.delete_handle = cast(DeleteHandle, handle)
+        return True
+
+    async def write(
+        self,
+        payload: MessagePayload,
+        *,
+        keep_attachments: bool,
+        through: EditHandle | None,
+        profile: OperationRecorder = NOOP_OPERATION,
+    ) -> EditHandle | None:
+        """Try interaction then standing authority, forgetting a stale standing handle.
+
+        Returns the handle that wrote, or None when neither could.
+        """
+        candidates = (through,) if through is self.handle else (through, self.handle)
+        for handle in candidates:
+            if handle is None or handle.expired():
+                continue
+            try:
+                source = "interaction" if handle is through else "standing"
+                handle_type = f"{type(handle).__module__}.{type(handle).__qualname__}"
+                with profile.span("discord_write", attributes={"source": source, "handle": handle_type}):
+                    await handle.write(payload, keep_attachments=keep_attachments)
+            except StaleHandleError:
+                logger.debug("discarded a stale edit handle for message %s", self.message_id, exc_info=True)
+                if handle is self.handle:
+                    self.handle = None
+                continue
+            return handle
+        return None
+
+    async def delete(self, mount_id: str) -> None:
+        """Delete the message from Discord, logging rather than raising when it cannot."""
+        if not self.sent:
+            return
+        self.sent = False
+        if self.delete_handle is None:
+            logger.warning("mount %s cannot delete a message it no longer needs", mount_id)
+            return
+        try:
+            await self.delete_handle.delete()
+        except StaleHandleError, discord.NotFound:
+            logger.debug("mount %s could not delete a message it no longer needs", mount_id, exc_info=True)
+
+    def stop(self) -> None:
+        if self.view is not None:
+            self.view.stop()
+
 
 class _PlanCaches:
     """The planner caches one message root keeps between renders.
@@ -100,8 +173,16 @@ class _PlanCaches:
         self.exact: ExactPlanCache = ExactPlanCache()
 
 
+@dataclass(frozen=True, slots=True)
+class _AdoptedPlan:
+    """The application plan whose bindings and presentation updates are in force."""
+
+    planned: _PlannedRender
+    environment: _PlanEnvironment
+
+
 class _MessagePublication[RenderTargetT: DiscordTarget]:
-    """Track the adopted plan and each message's confirmed display.
+    """Track the adopted plan and each of the root's messages.
 
     The root serializes attempts with its render lock. A spread can adopt an
     application plan even when some messages still show an earlier one. Check
@@ -128,13 +209,19 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self._track = track
         self.plans = _PlanCaches()
         self.status = MessageRootStatus.ACTIVE
-        self._adopted: _AdoptedPlan[RenderTargetT] | None = None
-        self.messages: tuple[_PublishedMessage, ...] = (_PublishedMessage(),)
+        self._adopted: _AdoptedPlan | None = None
+        self.messages: list[_Message] = [_Message()]
+        self.follow_up: deliver.MessageDestination | None = None
+        """Sends another message beside the first, when the first delivery offered a way."""
         self.issued = 0
         self.pending: _Candidate[RenderTargetT] | None = None
         self.dirty = False
         self.suppressed = 0
         self._behind = False
+
+    @property
+    def first(self) -> _Message:
+        return self.messages[0]
 
     @property
     def view(self) -> AnyMountedView | None:
@@ -145,7 +232,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         return self.messages[0].generation
 
     @property
-    def continuations(self) -> tuple[_PublishedMessage, ...]:
+    def continuations(self) -> list[_Message]:
         return self.messages[1:]
 
     @property
@@ -157,20 +244,20 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         if self.status is MessageRootStatus.RENEWAL_ARMED:
             confirmed = self.messages[0].confirmed
             return None if confirmed is None else confirmed.plan
-        return None if self._adopted is None else self._adopted.messages[0].plan
+        return None if self._adopted is None else self._adopted.planned.plan
 
     @property
     def handlers(self) -> Mapping[str, ActionBinding]:
         if self.status is MessageRootStatus.RENEWAL_ARMED:
             confirmed = self.messages[0].confirmed
             return {} if confirmed is None else confirmed.bindings
-        return {} if self._adopted is None else self._adopted.handlers
+        return {} if self._adopted is None else self._adopted.planned.handlers
 
     @property
     def form_bindings(self) -> Mapping[str, FormBinding]:
         if self._adopted is None or self.status is MessageRootStatus.RENEWAL_ARMED:
             return {}
-        return self._adopted.form_bindings
+        return self._adopted.planned.form_bindings
 
     @property
     def assets(self) -> tuple[Asset, ...]:
@@ -179,35 +266,36 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
 
     @property
     def anchors(self) -> tuple[str | None, ...]:
-        return () if self._adopted is None else self._adopted.anchors
+        return () if self._adopted is None else self._adopted.planned.anchors
 
-    def reuse_adopted(self, render: RenderCandidate[RenderTargetT]) -> _PlannedCandidate[RenderTargetT] | None:
-        """Reuse the adopted layout while the render and every published message agree."""
+    def index_of(self, message_id: int | None) -> int:
+        """Which message has this id; 0 for the first message and for any unknown id."""
+        if message_id is not None:
+            for index, message in enumerate(self.messages[1:], start=1):
+                if message.message_id == message_id:
+                    return index
+        return 0
+
+    def reuse_adopted(self, render: RenderCandidate[RenderTargetT]) -> _PlannedRender[RenderTargetT] | None:
+        """Reuse the adopted layout while the render and every message agree."""
         adopted = self._adopted
         if (
             adopted is None
-            or render.tree is not adopted.tree
+            or adopted.planned.render is None
+            or render.tree is not adopted.planned.render.tree
             or self.status is not MessageRootStatus.ACTIVE
             or adopted.environment != self._environment()
             or any(message.needs_repair for message in self.messages)
         ):
             return None
-        return _PlannedCandidate(
-            adopted.messages[0],
-            render,
-            adopted.handlers,
-            adopted.form_bindings,
-            (),
-            adopted.messages[1:],
-            adopted.anchors,
-        )
+        return replace(adopted.planned, render=render, session_updates=())
 
     def repaint_plan(self) -> PlanResult | None:
         """Return the confirmed application scene that can keep its existing control IDs."""
-        primary = self.messages[0]
-        if self.status is MessageRootStatus.RENEWAL_ARMED or primary.confirmed is None or primary.needs_repair:
+        first = self.messages[0]
+        if self.status is MessageRootStatus.RENEWAL_ARMED or first.confirmed is None or first.needs_repair:
             return None
-        return primary.confirmed.plan
+        return first.confirmed.plan
 
     def message_generation(self, index: int) -> int:
         return self.messages[index].generation if 0 <= index < len(self.messages) else 0
@@ -236,7 +324,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
     ) -> tuple[_ControlDisposition, GenerationDecision]:
         """Check the current generation under the binding's action mode.
 
-        Forms and screen results use the primary generation. Their interaction can
+        Forms and screen results use the first message's generation. Their interaction can
         still identify a different message that an exclusive action must repair.
         """
         active = self.message_generation(index)
@@ -257,7 +345,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         return _ControlDisposition.RUN, decision
 
     def can_renew(self, binding: ActionBinding, generation: int | None) -> bool:
-        """Check that the primary message still shows this renewal control."""
+        """Check that the first message still shows this renewal control."""
         return (
             self.status is MessageRootStatus.RENEWAL_ARMED
             and generation == self.generation
@@ -286,7 +374,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             self.discard(self.pending)
 
     @contextmanager
-    def attempt(self, candidate: _SettlementCandidate[RenderTargetT]) -> Generator[None]:
+    def attempt(self, candidate: _Candidate[RenderTargetT]) -> Generator[None]:
         """Discard an unsettled candidate on every exit, including cancellation."""
         try:
             yield
@@ -294,70 +382,62 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             if not candidate.settled:
                 self.discard(candidate)
 
-    def _settle(self, candidate: _SettlementCandidate[RenderTargetT], ending: str) -> None:
+    def _settle(self, candidate: _Candidate[RenderTargetT], ending: str) -> None:
         if candidate.settled:
-            generation = "undrawn" if isinstance(candidate, _PlannedCandidate) else candidate.generation
+            generation = "undrawn" if candidate.drawn is None else candidate.generation
             message = f"mount {self._mount_id}: candidate generation {generation} already settled, cannot {ending}"
             raise LayoutInvariantError(message)
-        if isinstance(candidate, _LifecycleCandidate):
-            candidate.settled = True
+        candidate.settled = True
         if self.pending is candidate:
             self.pending = None
 
-    def _commit_application(self, candidate: _ApplicationCandidate[RenderTargetT]) -> ExceptionGroup[Exception] | None:
+    def _commit_application(self, candidate: _Candidate[RenderTargetT]) -> ExceptionGroup[Exception] | None:
         self._settle(candidate, "commit")
+        planned = candidate.planned
+        assert planned.render is not None
         self._behind = False
         presentation = self._runtime.presentation
-        presentation.apply_updates(candidate.session_updates)
-        self.plans.exact.commit(candidate.plan, presentation)
-        plans = (candidate.plan, *(part.plan for part in candidate.planned_continuations))
+        presentation.apply_updates(planned.session_updates)
+        self.plans.exact.commit(planned.plan, presentation)
+        plans = tuple(message.plan for message in planned.messages)
         visible = (
             None
             if any(plan.visible_components is None for plan in plans)
             else {"$"}.union(*(plan.visible_components or frozenset() for plan in plans))
         )
-        errors = self._runtime.commit(candidate.render, visible=visible, document=candidate.plan.query_document)
-        self._adopted = _AdoptedPlan(
-            (candidate.primary, *candidate.planned_continuations),
-            candidate.handlers,
-            candidate.form_bindings,
-            candidate.tree,
-            self._environment(),
-            candidate.anchors,
-        )
+        errors = self._runtime.commit(planned.render, visible=visible, document=planned.plan.query_document)
+        self._adopted = _AdoptedPlan(replace(planned, session_updates=()), self._environment())
         self.dirty = self._runtime.dirty
         return errors
 
-    def commit_presented(self, candidate: _Candidate[RenderTargetT], delivery: _DeliveryReport) -> None:
-        """Adopt the plan and retain confirmed displays for messages it missed."""
+    def commit(self, candidate: _Candidate[RenderTargetT], delivery: _DeliveryReport) -> None:
+        """Publish a delivered candidate: an application render, or the renewal screen."""
         if not delivery.committable:
             message = "an abandoned delivery cannot be published"
             raise LayoutInvariantError(message)
+        if candidate.renewal:
+            self._commit_renewal(candidate)
+        else:
+            self._commit_presented(candidate, delivery)
+
+    def _commit_presented(self, candidate: _Candidate[RenderTargetT], delivery: _DeliveryReport) -> None:
+        """Adopt the plan and retain confirmed displays for messages it missed."""
+        assert candidate.drawn is not None
         errors = self._commit_application(candidate)
-        planned = (candidate.primary, *candidate.planned_continuations)
-        views = (candidate.view, *(drawn.view for drawn in candidate.continuations))
-        published: list[_PublishedMessage] = []
-        for index, (plan, view) in enumerate(zip(planned, views, strict=True)):
-            previous = self.messages[index] if index < len(self.messages) else _PublishedMessage()
+        for index, drawn in enumerate(candidate.drawn):
+            message = self._at(index)
             if index in delivery.written:
-                if previous.view is not None and previous.view is not view:
-                    previous.view.stop()
-                published.append(_PublishedMessage(plan, view, candidate.generation))
-            else:
-                view.stop()
-                status = _MessageStatus.MISSED if index in delivery.missed else _MessageStatus.CURRENT
-                # A missed retry cannot resolve the display left by an interrupted write.
-                if index in delivery.missed and previous.needs_repair:
-                    status = previous.status
-                published.append(replace(previous, status=status))
-        for dropped in self.messages[len(planned) :]:
-            if dropped.view is not None:
-                dropped.view.stop()
-        self.messages = tuple(published)
+                message.show(drawn.planned, drawn.view, candidate.generation, _MessageStatus.CURRENT)
+                continue
+            drawn.view.stop()
+            # A missed retry cannot resolve the display left by an interrupted write.
+            if not (index in delivery.missed and message.needs_repair):
+                message.status = _MessageStatus.MISSED if index in delivery.missed else _MessageStatus.CURRENT
+        for dropped in self.messages[len(candidate.drawn) :]:
+            dropped.stop()
+        del self.messages[len(candidate.drawn) :]
         if 0 in delivery.written:
-            self.status = MessageRootStatus.ACTIVE
-            candidate.view.timeout = self._remaining_timeout()
-            self._track()
+            self._activate(candidate)
         if delivery.missed:
             self.dirty = True
         self._committed()
@@ -365,42 +445,46 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         if errors is not None:
             raise errors
 
-    def same_as_live(self, candidate: _ApplicationCandidate[RenderTargetT]) -> bool:
+    def _activate(self, candidate: _Candidate[RenderTargetT]) -> None:
+        """Make the first message's newly written view the one that times the root out."""
+        assert candidate.drawn is not None
+        self.status = MessageRootStatus.ACTIVE
+        candidate.drawn[0].view.timeout = self._remaining_timeout()
+        self._track()
+
+    def same_as_live(self, planned: _PlannedRender[RenderTargetT]) -> bool:
         """Whether the plan can use the existing views and control IDs."""
-        planned = (candidate.primary, *candidate.planned_continuations)
         return (
             self.status is MessageRootStatus.ACTIVE
-            and len(planned) == len(self.messages)
-            and all(message.shows(plan) for message, plan in zip(self.messages, planned, strict=True))
+            and len(planned.messages) == len(self.messages)
+            and all(message.shows(plan) for message, plan in zip(self.messages, planned.messages, strict=True))
         )
 
     def needs_spread_delivery(self, candidate: _Candidate[RenderTargetT], *, max_messages: int) -> bool:
-        """Use spread delivery to manage continuations or repair a previous attempt."""
-        return (
-            bool(candidate.continuations)
+        """Use spread delivery to manage continuations or repair a previous attempt.
+
+        The renewal screen replaces only the first message and never spreads.
+        """
+        return not candidate.renewal and (
+            len(candidate.planned.messages) > 1
             or len(self.messages) > 1
             or (max_messages > 1 and any(message.needs_repair for message in self.messages))
         )
 
     def needs_write(self, candidate: _Candidate[RenderTargetT]) -> tuple[bool, ...]:
         """Which messages need a write to show the candidate."""
-        planned = (candidate.primary, *candidate.planned_continuations)
         return tuple(
             (index == 0 and self.status is not MessageRootStatus.ACTIVE)
             or index >= len(self.messages)
             or not self.messages[index].shows(plan)
-            for index, plan in enumerate(planned)
+            for index, plan in enumerate(candidate.planned.messages)
         )
 
-    def suppress(
-        self, candidate: _ApplicationCandidate[RenderTargetT], profile: OperationRecorder = NOOP_OPERATION
-    ) -> None:
+    def suppress(self, candidate: _Candidate[RenderTargetT], profile: OperationRecorder = NOOP_OPERATION) -> None:
         """Commit application state while retaining the visible generation and view."""
         errors = self._commit_application(candidate)
-        if isinstance(candidate, _Candidate):
-            candidate.view.stop()
-            for drawn in candidate.continuations:
-                drawn.view.stop()
+        for view in candidate.views:
+            view.stop()
         self._committed()
         self.suppressed += 1
         profile.increment("mount.suppressed", 1)
@@ -408,76 +492,92 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         if errors is not None:
             raise errors
 
-    def commit_renewal(self, candidate: _LifecycleCandidate) -> None:
+    def _commit_renewal(self, candidate: _Candidate[RenderTargetT]) -> None:
         """Publish renewal controls while retaining the hidden application runtime."""
         self._settle(candidate, "commit renewal")
+        assert candidate.drawn is not None
+        drawn = candidate.drawn[0]
         # Renewal changes controls while the delivery keeps the existing attachments.
-        plan = _MessagePlan(candidate.rendered.plan, candidate.handlers, self.assets)
-        previous = self.messages[0].view
-        if previous is not None:
-            previous.stop()
-        candidate.view.timeout = self._remaining_timeout()
-        self.messages = (_PublishedMessage(plan, candidate.view, candidate.generation), *self.messages[1:])
+        planned = replace(drawn.planned, assets=self.assets)
+        self.messages[0].show(planned, drawn.view, candidate.generation, _MessageStatus.CURRENT)
+        drawn.view.timeout = self._remaining_timeout()
         self.status = MessageRootStatus.RENEWAL_ARMED
         self._track()
         self._presented()
 
-    def discard(self, candidate: _SettlementCandidate[RenderTargetT]) -> None:
+    def discard(self, candidate: _Candidate[RenderTargetT]) -> None:
         """Release staged resources without applying proposed presentation updates."""
         self._settle(candidate, "roll back")
-        if not isinstance(candidate, _PlannedCandidate) and candidate.view is not self.view:
-            candidate.view.stop()
-        if isinstance(candidate, _Candidate):
-            for index, drawn in enumerate(candidate.continuations, start=1):
-                if index >= len(self.messages) or drawn.view is not self.messages[index].view:
-                    drawn.view.stop()
-        if not isinstance(candidate, _LifecycleCandidate):
-            self._runtime.discard(candidate.render)
+        for index, view in enumerate(candidate.views):
+            if index >= len(self.messages) or view is not self.messages[index].view:
+                view.stop()
+        if candidate.planned.render is not None:
+            self._runtime.discard(candidate.planned.render)
         self.mark_dirty()
 
     @contextmanager
-    def delivery(self, candidate: _Candidate[RenderTargetT] | _LifecycleCandidate) -> Generator[_DeliveryAttempt]:
+    def delivery(self, candidate: _Candidate[RenderTargetT]) -> Generator[_DeliveryAttempt]:
         """Record completed and uncertain writes if the transport is interrupted."""
         attempt = _DeliveryAttempt()
         try:
             yield attempt
         except BaseException:
-            if isinstance(candidate, _Candidate):
+            if not candidate.renewal:
                 self._record_interruption(candidate, attempt)
             raise
 
     def _record_interruption(self, candidate: _Candidate[RenderTargetT], attempt: _DeliveryAttempt) -> None:
-        messages = list(self.messages)
-        if attempt.trimmed_to is not None:
-            for message in messages[attempt.trimmed_to :]:
-                if message.view is not None:
-                    message.view.stop()
-            del messages[attempt.trimmed_to :]
-        planned = (candidate.primary, *candidate.planned_continuations)
-        views = (candidate.view, *(drawn.view for drawn in candidate.continuations))
-        for index, (plan, view) in enumerate(zip(planned, views, strict=True)):
+        assert candidate.drawn is not None
+        for index, drawn in enumerate(candidate.drawn):
             if index not in attempt.written and index != attempt.writing:
                 continue
-            messages.extend(_PublishedMessage() for _ in range(index + 1 - len(messages)))
-            previous = messages[index]
+            message = self._at(index)
             if index == attempt.writing:
-                if previous.status is not _MessageStatus.UNADOPTED:
-                    messages[index] = replace(previous, status=_MessageStatus.UNCERTAIN)
+                if message.status is not _MessageStatus.UNADOPTED:
+                    message.status = _MessageStatus.UNCERTAIN
                 continue
-            if previous.view is not None and previous.view is not view:
-                previous.view.stop()
-            messages[index] = _PublishedMessage(plan, view, candidate.generation, _MessageStatus.UNADOPTED)
-        self.messages = tuple(messages)
+            message.show(drawn.planned, drawn.view, candidate.generation, _MessageStatus.UNADOPTED)
         if 0 in attempt.written:
-            self.status = MessageRootStatus.ACTIVE
-            candidate.view.timeout = self._remaining_timeout()
-            self._track()
+            self._activate(candidate)
+
+    def _at(self, index: int) -> _Message:
+        """The message at `index`, keeping unsent places for any positions before it."""
+        while len(self.messages) <= index:
+            self.messages.append(_Message())
+        return self.messages[index]
+
+    async def create(self, index: int, payload: MessagePayload, destination: deliver.MessageDestination | None) -> bool:
+        """Send the message at `index`, returning False when nothing can send it right now."""
+        if destination is None:
+            return False
+        try:
+            result = await destination(payload)
+        except StaleHandleError:
+            return False
+        except discord.HTTPException as error:
+            if not _is_stale(error):
+                raise
+            return False
+        self._at(index).take(result)
+        return True
+
+    async def trim(self, count: int) -> None:
+        """Delete the messages after the first `count`, forgetting any that cannot be deleted.
+
+        `trim(0)` deletes the first message too but keeps its place, so the root still
+        reports the generation it last showed.
+        """
+        while len(self.messages) > max(count, 1):
+            message = self.messages.pop()
+            message.stop()
+            await message.delete(self._mount_id)
+        if count == 0:
+            await self.messages[0].delete(self._mount_id)
 
     def close(self) -> None:
-        """End any staged test render, stop the committed view, and release the committed plan."""
+        """End any staged test render, stop the committed views, and release the committed plan."""
         self.supersede()
         self.plans.exact.clear()
         for message in self.messages:
-            if message.view is not None:
-                message.view.stop()
-        self.messages = tuple(replace(message, view=None) for message in self.messages)
+            message.stop()
+            message.view = None

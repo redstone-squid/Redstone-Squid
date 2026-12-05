@@ -22,7 +22,7 @@ import squid_ui as sl
 from squid_ui import scene
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.messages.candidates import _DeliveryReport, _drawn
+from squid_ui.ext.discord.messages.candidates import _Candidate, _DeliveryReport
 from squid_ui.ext.discord.primitives import ActionStyle, RoutedButton, Row
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
@@ -193,6 +193,13 @@ class _ButtonRoot(sl.Component[ComponentsV2Target]):
         return tuple(row.keyed(str(index)) for index, row in enumerate(self.rows))
 
 
+def _commit(message_root: MessageRoot, candidate: _Candidate) -> None:
+    assert candidate.drawn is not None, "the changed row must be drawn"
+    message_root._publication.commit(
+        candidate, _DeliveryReport(committable=True, written=frozenset({0}), interaction_written=False)
+    )
+
+
 def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
     """Time render and preflight after changing one row, committing outside each sample."""
     root = _ButtonRoot(controls)
@@ -200,7 +207,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
     commit_render(message_root)
     root.rows[0].alternate = True
     candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
-    message_root._publication.commit_presented(_drawn(candidate), _DeliveryReport.sent(1, total=1))
+    _commit(message_root, candidate)
     elapsed: list[int] = []
     gc.collect()
     gc_enabled = gc.isenabled()
@@ -211,7 +218,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
             started = time.perf_counter_ns()
             candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
             elapsed.append(time.perf_counter_ns() - started)
-            message_root._publication.commit_presented(_drawn(candidate), _DeliveryReport.sent(1, total=1))
+            _commit(message_root, candidate)
     finally:
         if gc_enabled:
             gc.enable()

@@ -26,6 +26,7 @@ from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import interaction_harness, message_harness, payload_texts
 from squid_ui.presentation_state import RegionLayoutUpdate
+from squid_ui.profiling import NOOP_OPERATION
 
 # A paragraph costs one component and a button row two, so a message holds four paragraphs.
 TARGET = replace(DISCORD_V2_DPY27, limits=replace(DISCORD_V2_DPY27.limits, total_components=4))
@@ -243,7 +244,7 @@ async def test_a_message_that_could_not_be_sent_arrives_with_the_next_press() ->
 async def test_an_unreachable_message_goes_stale_and_is_repainted_when_pressed() -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
-    root._primary.handle = None  # as for an ephemeral first message nobody pressed for 15 minutes
+    root._publication.first.handle = None  # as for an ephemeral first message nobody pressed for 15 minutes
 
     await root.dispatch("rename", press_from(delivery, 1))
 
@@ -263,7 +264,7 @@ async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_messa
     delivery = Delivery()
     root, panel = await mounted(delivery)
     before = root._publication.messages[0]
-    root._primary.handle = None
+    root._publication.first.handle = None
     panel.title = "Updated"
     panel.count = 7
 
@@ -289,7 +290,7 @@ async def test_an_interrupted_spread_can_repair_a_message_already_written(monkey
     root, panel = await mounted(delivery)
     adopted = root.plan
     before = root._publication.messages[1]
-    continuation = root._continuations.slots[0]
+    continuation = root._publication.continuations[0]
     delivery_type = type(continuation)
     write = delivery_type.write
 
@@ -327,7 +328,7 @@ async def test_a_press_renews_the_credentials_that_delete_its_message() -> None:
     grown = press_from(delivery, 1)
     panel.notes = 6
     await root.refresh(grown)
-    third = root._continuations.slots[1]
+    third = root._publication.continuations[1]
     # The follow-up's own token has expired; a later press on the message still reaches it.
     grown.expired = True
     assert third.message_id is not None
@@ -372,20 +373,29 @@ async def test_editing_another_ephemeral_message_acknowledges_before_the_webhook
 async def test_unreachable_spread_commits_for_recovery_without_claiming_a_write() -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
-    root._primary.handle = None
-    for slot in root._continuations.slots:
+    root._publication.first.handle = None
+    for slot in root._publication.continuations:
         slot.handle = None
     panel.title = "Changed while unreachable"
     panel.count = 7
 
     candidate = root._stage()
     with root._publication.attempt(candidate):
-        outcome = await root._deliver(candidate)
+        outcome = await root._deliver(
+            candidate,
+            destination=None,
+            through=None,
+            source=0,
+            interaction=None,
+            files=True,
+            everything=False,
+            profile=NOOP_OPERATION,
+        )
         assert outcome.committable
         assert outcome.written == frozenset()
         assert outcome.missed == {0, 1}
         assert not outcome.interaction_written
-        root._publication.commit_presented(candidate, outcome)
+        root._publication.commit(candidate, outcome)
 
     assert root._publication.stale == {0, 1}
     assert root.pending
@@ -402,10 +412,10 @@ async def test_a_press_renews_primary_delete_authority_too() -> None:
     delivery = Delivery()
     root, _ = await mounted(delivery)
     old = press_from(delivery, 0)
-    root._primary.handle = None
+    root._publication.first.handle = None
     handle = handle_from(old)
     assert handle is not None
-    root._primary.renew(handle)
+    root._publication.first.renew(handle)
     old.expired = True
     fresh = press_from(delivery, 0)
 

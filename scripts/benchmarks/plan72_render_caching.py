@@ -115,10 +115,12 @@ def _result(name: str, components: int, samples: list[int]) -> ChangeScenarioRes
 
 
 def _commit_candidate(message_root: MessageRoot, candidate: Any) -> PresentationStatus:
-    if message_root._publication.same_as_live(candidate):
+    if candidate.drawn is None:
         message_root._publication.suppress(candidate)
         return PresentationStatus.UNCHANGED
-    message_root._publication.commit_presented(candidate, _DeliveryReport.sent(1, total=1))
+    message_root._publication.commit(
+        candidate, _DeliveryReport(committable=True, written=frozenset({0}), interaction_written=False)
+    )
     return PresentationStatus.WRITTEN
 
 
@@ -201,7 +203,7 @@ def measure_case(
             started = time.perf_counter_ns()
             render = message_root.runtime.prepare(reuse_committed=True)
             candidate = message_root._preflight(render)
-            assert message_root._publication.same_as_live(candidate)
+            assert candidate.drawn is None
             message_root._publication.suppress(candidate)
             unchanged.append(time.perf_counter_ns() - started)
     finally:

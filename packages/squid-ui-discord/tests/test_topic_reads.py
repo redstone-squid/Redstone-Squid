@@ -263,7 +263,7 @@ async def test_a_discarded_staged_render_leaves_no_permanent_follow() -> None:
 
     panel.topic = OTHER
     candidate = message_root._stage()
-    message_root._rollback(candidate)
+    message_root._publication.discard(candidate)
 
     panel.topic = BUILD
     await message_root.refresh()
