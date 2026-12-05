@@ -46,8 +46,8 @@ services:
     volumes:
       - squid-objects:/var/lib/app/objects
     depends_on:
-      db:
-        condition: service_healthy
+      db-statements:
+        condition: service_completed_successfully
 
   api:
     <<: *app
@@ -129,7 +129,8 @@ services:
 
   db:
     logging: *logging
-    image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    image: &postgres-image pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -144,7 +145,7 @@ services:
       - squid-pgdata:/var/lib/postgresql
     shm_size: 256mb
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -152,6 +153,24 @@ services:
     # SIGTERM is a smart shutdown that waits out open sessions; SIGINT ends them promptly.
     stop_signal: SIGINT
     stop_grace_period: 30s
+
+  db-statements:
+    logging: *logging
+    image: *postgres-image
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PGDATABASE: ${POSTGRES_DB:-redstone_squid}
+    entrypoint:
+      - psql
+      - --no-psqlrc
+      - --set=ON_ERROR_STOP=1
+      - --command=CREATE EXTENSION IF NOT EXISTS pg_stat_statements
 
   pgweb:
     logging: *logging

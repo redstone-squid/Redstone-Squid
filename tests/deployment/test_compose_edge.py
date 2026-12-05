@@ -50,6 +50,18 @@ def test_default_development_stays_independent_of_the_gateway(compose_project: P
     assert "migrate" in config["services"]["api"]["depends_on"]
 
 
+def test_statement_statistics_are_installed_before_migrations(compose_project: Path) -> None:
+    services = compose_config(compose_project)["services"]
+    database = services["db"]
+    installer = services["db-statements"]
+
+    assert "shared_preload_libraries=pg_stat_statements" in database["command"]
+    assert installer["image"] == database["image"]
+    assert installer["depends_on"]["db"]["condition"] == "service_healthy"
+    assert installer["entrypoint"][-1] == "--command=CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+    assert services["migrate"]["depends_on"]["db-statements"]["condition"] == "service_completed_successfully"
+
+
 @pytest.mark.parametrize("with_renderer", [False, True])
 def test_plain_compose_preserves_host_routing_and_local_mounts(compose_project: Path, with_renderer: bool) -> None:
     files = ["compose.yml"]
@@ -152,6 +164,7 @@ def test_release_and_rollback_preserve_host_selection(
         assert services["api"]["image"] == (previous_app if rolling_back else app)
         assert services["worker"]["image"] == (previous_worker if rolling_back else worker)
         assert services["migrate"]["image"] == services["api"]["image"]
+        assert services["migrate"]["depends_on"]["db-statements"]["condition"] == "service_completed_successfully"
         assert "migrate" not in services["api"]["depends_on"]
         if gateway:
             assert not services["api"].get("ports")
