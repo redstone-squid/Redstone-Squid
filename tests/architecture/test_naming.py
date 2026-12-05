@@ -198,6 +198,7 @@ AGENT_NOUNS = {
     "Scheduler": "schedule",
     "Selector": "select",
     "Supervisor": "supervise",
+    "Wrapper": "wrap",
 }
 """Approved class suffixes and the operations their names describe."""
 
@@ -250,7 +251,6 @@ SAME_CONCEPT_TWO_LAYERS = {
     # protocol; both values carry rendered output to message delivery.
     "MessagePayload",
     # Authoring nodes and their scene equivalents use their namespaces for distinction.
-    "Asset",
     "Button",
     "EntitySelect",
     "Extension",
