@@ -849,8 +849,8 @@ class BuildRepository:
             )
         else:
             build.submission_time = build.submission_time or build.edited_time
-        if not (build.completion_time or "").strip():
-            build.completion_time = (build.completion_at or build.submission_time).to_stdlib().date().isoformat()
+        if build.completion_at is None and not (build.completion_time or "").strip():
+            build.completion_at = build.submission_time
         for name, value in zip(
             (
                 "sponsor_installation_id",

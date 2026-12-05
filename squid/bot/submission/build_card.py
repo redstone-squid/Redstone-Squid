@@ -498,6 +498,8 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
 
     if build.completion_time:
         fields["Date Of Completion"] = build.completion_time
+    elif build.completion_at is not None:
+        fields["Date Of Completion"] = build.completion_at.to_stdlib().date().isoformat()
 
     if sponsor := build.sponsor:
         credit = sponsor.display_name or sponsor.address or "Public Paper server"

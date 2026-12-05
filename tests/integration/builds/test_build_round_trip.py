@@ -650,7 +650,8 @@ async def test_source_messages_round_trip(
     loaded = await transact(repository, lambda uow: uow.builds.get_by_id(frozen.id))
     assert loaded is not None
     assert loaded.submission_time == request_time
-    assert loaded.completion_time == request_time.to_stdlib().date().isoformat()
+    assert loaded.completion_time is None
+    assert loaded.completion_at == request_time
     assert loaded.source_messages == (
         MessageRef(request_id, channel_id=5000, guild_id=4000),
         MessageRef(attachment_id, channel_id=5000, guild_id=4000),
