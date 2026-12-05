@@ -1,4 +1,5 @@
 import * as m from "@/locales/messages.gen";
+import { buildDetailScenarios } from "./fixtures";
 import type {
   DraftMediaListResponse,
   DraftSchematicResponse,
@@ -8,7 +9,7 @@ import type {
   PreviewRecord,
   RecordPreview,
   StoredDraftResponse,
-  SubmissionDetail,
+  SubmissionView,
   VoteSessionDetail,
 } from "@/generated/types.gen";
 
@@ -20,9 +21,9 @@ const facts = () => ({
 });
 
 function submission(
-  overrides: Partial<SubmissionDetail["submission"]> = {},
-  detail: Partial<SubmissionDetail> = {},
-): SubmissionDetail {
+  overrides: Partial<SubmissionView["submission"]> = {},
+  detail: Partial<SubmissionView> = {},
+): SubmissionView {
   return {
     submission: {
       id: "story-submission",
@@ -72,13 +73,28 @@ function vote(overrides: Partial<VoteSessionDetail> = {}): VoteSessionDetail {
   };
 }
 
-/** A submission as each kind of visitor sees it, with the review vote it links to, if any. */
+/**
+ * A submission as each kind of visitor sees it, with the review vote it links to, if any. The
+ * reviewer's carries the build page of the reviewed revision; the others show their details.
+ */
 export function submissionScenarios() {
   return {
     reviewer: {
       detail: submission(
         {},
-        { vote_session_id: 1, review_revision: 2, can_approve: true, can_reject: true },
+        {
+          vote_session_id: 1,
+          review_revision: 2,
+          can_approve: true,
+          can_reject: true,
+          build: {
+            ...buildDetailScenarios().door,
+            status: "pending",
+            approved_at: null,
+            records_held: [],
+            records_former: [],
+          },
+        },
       ),
       vote: vote(),
     },

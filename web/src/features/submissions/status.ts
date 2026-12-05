@@ -6,7 +6,7 @@ import { recordFactLabel } from "@/locales/vocabulary.gen";
 const STATUSES = {
   approved: { label: m.creatorClaimApproved, tone: "success" },
   rejected: { label: m.creatorClaimRejected, tone: "danger" },
-  cancelled: { label: m.submissionCancelled, tone: "neutral" },
+  cancelled: { label: m.submissionCancelled, tone: "info" },
   stale: { label: m.submissionReviewStale, tone: "warning" },
   pending: { label: m.creatorClaimPending, tone: "info" },
 } as const;
@@ -16,7 +16,7 @@ const status = (value: string) =>
 
 export const statusLabel = (value: string): string => status(value).label();
 
-/** The `Badge` tone for a submission status. */
+/** The `Notice` tone for a submission status. */
 export const statusTone = (value: string) => status(value).tone;
 
 const FIELD_LABELS: Record<string, () => string> = {

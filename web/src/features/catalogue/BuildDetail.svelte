@@ -41,10 +41,21 @@
    * the releases it works in, its specifications, credits, downloads, and the server that
    * sponsors it. The page passes `media`, a hydrated `BuildMedia`, so only the gallery ships
    * JavaScript, and `versions`, a `BuildVersions` with its forms. The edit button posts to
-   * `/builds/{id}/edit`; Report beside it links to its own page.
+   * `/builds/{id}/edit`; Report beside it links to its own page and is offered once the build
+   * is approved.
+   *
+   * A submission page shows the build under review with a status `notice` above the title,
+   * `records` in place of the records it holds, and its review as `children` at the end.
    */
-  type Props = { build: BuildDetail; media?: Snippet; versions?: Snippet };
-  let { build, media, versions }: Props = $props();
+  type Props = {
+    build: BuildDetail;
+    media?: Snippet;
+    versions?: Snippet;
+    notice?: Snippet;
+    records?: Snippet;
+    children?: Snippet;
+  };
+  let { build, media, versions, notice, records: recordsSection, children }: Props = $props();
   const subtitle = $derived(build.catalogue_name.formal.second_line);
   const details = $derived(build.details);
   const timings = $derived.by(() => {
@@ -166,7 +177,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader description={subtitle ?? undefined}>
+  <PageHeader description={subtitle ?? undefined} {notice}>
     {#snippet title()}<BuildLabel {build} formal />{/snippet}
     {#snippet meta()}
       {#if build.author_name}<Text as="span" size="sm">{build.author_name}</Text>{/if}
@@ -195,9 +206,11 @@
           </Button>
         </form>
       {/if}
-      <Button href={localizePath(`/builds/${build.id}/report`)} icon={Flag}>
-        {m.buildReport()}
-      </Button>
+      {#if build.status === "approved"}
+        <Button href={localizePath(`/builds/${build.id}/report`)} icon={Flag}>
+          {m.buildReport()}
+        </Button>
+      {/if}
     {/snippet}
   </PageHeader>
   {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
@@ -258,7 +271,9 @@
       {/if}
     </Layout>
   </Layout>
-  {#if records.length > 0}
+  {#if recordsSection}
+    {@render recordsSection()}
+  {:else if records.length > 0}
     <Section title={m.buildRecords()}>
       <List>
         {#each records as { record, former } (record.record_id)}
@@ -316,4 +331,5 @@
   {#if history.length > 0}
     <DescriptionList layout="inline" size="sm" items={history} />
   {/if}
+  {@render children?.()}
 </Layout>

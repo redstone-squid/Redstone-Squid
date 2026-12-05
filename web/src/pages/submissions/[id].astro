@@ -1,6 +1,108 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
+import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
+import { buildName } from "@/features/catalogue/presentation";
+import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
+import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
+import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
+import {
+  submissionRecordPreview,
+  submissionsDecide,
+  submissionsGet,
+  voteCast,
+  voteClear,
+  voteSessionGet,
+} from "@/generated/sdk.gen";
+import { ApiError } from "@/api-client/api-error";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { requireSession, writeHeaders } from "@/server/session";
+
+// The submitter and reviewers read the submission here. While the reviewed revision is the
+// build's current one, the API sends it as a build page, which this page shows; otherwise it
+// falls back to the submitted details. The vote and decision forms post here and redirect back.
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+const reviewSession = Astro.url.searchParams.get("review_session_id");
+const query = reviewSession === null ? {} : { review_session_id: Number(reviewSession) };
+const detail = await load(
+  submissionsGet({ client, headers, query, path: { submission_id: Astro.params.id ?? "" } }),
+);
+const row = detail.submission;
+const votePath =
+  detail.vote_session_id === null ? null : { vote_session_id: detail.vote_session_id };
+if (Astro.request.method === "POST") {
+  const writes = writeHeaders(Astro);
+  if (!writes) throw new ApiError(403);
+  const form = await Astro.request.formData();
+  const decision = form.get("decision");
+  if (decision === "approve" || decision === "reject") {
+    await load(
+      submissionsDecide({
+        client,
+        headers: writes,
+        path: { submission_id: row.id },
+        body: {
+          decision,
+          revision: Number(form.get("revision")),
+          feedback:
+            decision === "reject" ? String(form.get("feedback") ?? "").trim() || null : null,
+        },
+      }),
+    );
+    return Astro.redirect(localizePath(`/submissions/${row.id}`), 303);
+  }
+  if (!votePath || Number(form.get("vote_session_id")) !== detail.vote_session_id)
+    throw new ApiError(409);
+  const option = form.get("option");
+  if (typeof option !== "string") throw new ApiError(400);
+  if (option)
+    await load(voteCast({ client, headers: writes, path: votePath, body: { option_id: option } }));
+  else await load(voteClear({ client, headers: writes, path: votePath }));
+  return Astro.redirect(localizePath(`/submissions/${row.id}`) + Astro.url.search, 303);
+}
+const [vote, records] = await Promise.all([
+  votePath ? load(voteSessionGet({ client, headers, path: votePath })) : null,
+  load(submissionRecordPreview({ client, headers, query, path: { submission_id: row.id } })),
+]);
+const build = detail.build ?? null;
+const title = build
+  ? buildName(build)
+  : (row.title ?? m.submissionBuildNumber({ id: row.build_id }));
+const api = Astro.locals.config.apiBaseUrl;
+const primary = build?.schematics?.primary;
+const schematic = primary
+  ? {
+      url: new URL(primary.download_url, api).href,
+      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
+    }
+  : undefined;
 ---
 
-<PlaceholderPage title={m.accountSubmissions} />
+<CatalogueLayout {title} noindex>
+  {build ? (
+    <BuildDetail {build}>
+      <SubmissionStatus slot="notice" {detail} />
+      <BuildMedia
+        slot="media"
+        client:visible
+        {schematic}
+        build={{
+          media: build.media,
+          catalogue_name: build.catalogue_name,
+          author_name: build.author_name,
+          preview: build.preview,
+        }}
+      />
+      <SubmissionRecords slot="records" preview={records} />
+      <SubmissionVote {detail} {vote} />
+    </BuildDetail>
+  ) : (
+    <SubmissionReview {title} {detail} {vote}>
+      <SubmissionRecords preview={records} />
+    </SubmissionReview>
+  )}
+</CatalogueLayout>

@@ -9,7 +9,6 @@ const routes = [
   "/cli/link?user_code=example",
   "/minecraft/link?user_code=example",
   "/tags/zero-tick",
-  "/submissions/1",
 ];
 
 for (const [prefix, locale] of [

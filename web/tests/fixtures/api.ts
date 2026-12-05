@@ -13,12 +13,15 @@ import type {
   InboxNotificationDetail,
   QueueLinks,
   RecalculationProposalResponse,
+  RecordPreview,
   ReviewItem,
   ReviewVoteSummary,
+  SubmissionView,
   TagProposalDetail,
   ReportGroupView,
   ReportInput,
   VersionResults,
+  VoteSessionDetail,
   PublicBuildSummary,
   SearchResultPage as SearchPage,
   BuildsListResponse,
@@ -1503,6 +1506,56 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           submitted_by: actor,
         },
       ] satisfies ReviewVoteSummary[]);
+    }
+    case "/v1/submissions/00000000-0000-4000-8000-000000000031": {
+      return json({
+        submission: {
+          id: "00000000-0000-4000-8000-000000000031",
+          build_id: 1,
+          title: detail.catalogue_name.inline,
+          kind: "new_build",
+          status: "pending",
+          submitted_at: week,
+          published: false,
+          decided_revision: null,
+        },
+        base_revision: null,
+        vote_session_id: 3,
+        facts: {},
+        review_revision: detail.revision,
+        reviewed_facts: {},
+        can_approve: true,
+        can_reject: true,
+        build: { ...detail, status: "pending" },
+      } satisfies SubmissionView);
+    }
+    case "/v1/submissions/00000000-0000-4000-8000-000000000031/record-preview": {
+      return json({
+        revision: detail.revision,
+        evaluated_at: frozenDate,
+        missing_fields: [],
+        records: [],
+      } satisfies RecordPreview);
+    }
+    case "/v1/vote-sessions/3": {
+      return json({
+        id: 3,
+        kind: "build",
+        status: "open",
+        result: "pending",
+        pass_threshold: 3,
+        fail_threshold: -3,
+        build_id: 1,
+        options: [
+          { id: "up", label: null, choice: "up", multiplier: 1, position: 0 },
+          { id: "down", label: null, choice: "down", multiplier: -1, position: 1 },
+        ],
+        tallies: { raw: {}, weighted: {}, upvotes: 2, downvotes: 1, net: 1 },
+        poll: null,
+        own_selection: null,
+        voters: null,
+        viewer: { eligible: true, weight: 1 },
+      } satisfies VoteSessionDetail);
     }
     case "/v1/submissions/inbox": {
       return page([] satisfies DraftSummaryResponse[]);

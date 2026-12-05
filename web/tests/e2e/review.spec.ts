@@ -87,3 +87,24 @@ test("members who can't read any queue don't see the review queue in their menu"
   await page.getByRole("button", { name: "Copper Fan" }).click();
   await expect(page.getByRole("link", { name: m.submissionReviewQueue("en") })).toHaveCount(0);
 });
+
+test("a moderator reads a submitted build from the queue and votes on it", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "moderator");
+  await page.goto("/review");
+  await page.getByRole("main").getByRole("link", { name: "Copper Bolt 5×5" }).click();
+  await expect(page).toHaveURL(/\/submissions\/00000000-0000-4000-8000-000000000031$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toContainText("Copper Bolt 5×5");
+  await expect(main.getByText(m.creatorClaimPending("en"), { exact: true })).toBeVisible();
+  // Nobody can report a build before it is approved.
+  await expect(main.getByRole("link", { name: m.buildReport("en") })).toHaveCount(0);
+  const review = main.getByRole("region", { name: m.submissionReviewTitle("en") });
+  await expect(
+    review.getByRole("button", { name: m.submissionApprove("en"), exact: true }),
+  ).toBeVisible();
+  await expect(review.getByRole("button", { name: m.submissionDecideReject("en") })).toBeVisible();
+  await expect(page).toPassAxe();
+});
