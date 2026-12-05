@@ -350,6 +350,7 @@ async def list_record_categories(
 )
 async def get_record_choices(
     records: PublicRecords,
+    caller: CurrentCaller,
     door_opening: DoorOpening,
     version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
     edition: FromQuery[Edition | None] = None,
@@ -384,7 +385,7 @@ async def get_record_choices(
         unrestricted=unrestricted,
         creator_name_id=creator_name_id,
     )
-    return await records.choices(version_scope=version_scope, filters=filters)
+    return await records.choices(version_scope=version_scope, filters=filters, context=caller.context())
 
 
 @get(

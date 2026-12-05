@@ -121,7 +121,11 @@ class PublicRecordQueryService:
         return Page(items, page.total, page.next, page.prev), criteria
 
     async def choices(
-        self, *, version_scope: RecordVersionShortcut, filters: RecordListFilters = ALL_RECORDS
+        self,
+        *,
+        version_scope: RecordVersionShortcut,
+        filters: RecordListFilters = ALL_RECORDS,
+        context: ActingContext,
     ) -> RecordCategoryChoices:
         """Return what a category or series listing in `version_scope` could be narrowed to.
 

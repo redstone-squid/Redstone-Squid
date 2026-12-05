@@ -827,7 +827,11 @@ async def test_choices_are_cached_until_a_publication_or_expiry(monkeypatch: pyt
     monkeypatch.setattr(FakeRuns, "record_category_choices", counted)
 
     async def read(filters: RecordListFilters = doors) -> None:
-        await service.choices(version_scope=RecordVersionShortcut.ALL_TIME, filters=filters)
+        await service.choices(
+            version_scope=RecordVersionShortcut.ALL_TIME,
+            filters=filters,
+            context=ActingContext.direct(AnonymousActor()),
+        )
 
     await read()
     await read()
