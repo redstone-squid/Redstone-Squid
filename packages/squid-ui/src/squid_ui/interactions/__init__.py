@@ -146,6 +146,25 @@ class ActionEvent[ContextT = object]:
             raise RuntimeError(message)
         return self._transaction
 
+    def recast[EventT: ActionEvent[Any]](
+        self, event_type: Callable[..., EventT], /, *values: object, **fields: object
+    ) -> EventT:
+        """Describe the same interaction as another event type, such as a press as a ChoiceEvent.
+
+        The actor, responder, locale, metadata, context, and transaction carry over; ``values``
+        and ``fields`` fill the new type's own fields.
+        """
+        return event_type(
+            self.actor,
+            self.responder,
+            self.locale,
+            self.metadata,
+            *values,
+            context=self.context,
+            _transaction=self._transaction,
+            **fields,
+        )
+
     def reveal(self, reference: ElementRef[object]) -> None:
         """Reveal content after this action commits, consuming the request after delivery.
 

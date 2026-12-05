@@ -6,7 +6,7 @@ invalidate the mounted view. Dataclass fields let cached plans reconstruct these
 adapters with the current render's callbacks and state.
 """
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Self, cast, override
 
@@ -32,6 +32,7 @@ from squid_ui.interactions import (
     NavigateEvent,
     OpenEvent,
     PressEvent,
+    ScaleEvent,
     SelectionEvent,
     ToggleEvent,
 )
@@ -88,16 +89,11 @@ class ChoiceCommit[ContextT = object](_HandlerComposition):
 
     async def commit(self, event: ActionEvent[ContextT], selected: tuple[str, ...]) -> None:
         await self.ownership.on_change(
-            ChoiceEvent(
-                event.actor,
-                event.responder,
-                event.locale,
-                event.metadata,
+            event.recast(
+                ChoiceEvent,
                 selected,
                 tuple(key for key in selected if key not in self.previous),
                 tuple(key for key in self.previous if key not in selected),
-                context=event.context,
-                _transaction=event._transaction,
             )
         )
 
@@ -149,16 +145,11 @@ class EntityCommit[ContextT = object](_HandlerComposition):
 
     async def commit(self, event: ActionEvent[ContextT], selected: tuple[EntityRef, ...]) -> None:
         await self.ownership.on_change(
-            EntityEvent(
-                event.actor,
-                event.responder,
-                event.locale,
-                event.metadata,
+            event.recast(
+                EntityEvent,
                 selected,
                 tuple(value for value in selected if value not in self.previous),
                 tuple(value for value in self.previous if value not in selected),
-                context=event.context,
-                _transaction=event._transaction,
             )
         )
 
@@ -204,17 +195,7 @@ class ItemCommit[ContextT = object](_HandlerComposition):
     async def commit(self, event: ActionEvent[ContextT], opened: str | None) -> None:
         match self.ownership:
             case Controlled(on_change=on_change):
-                await on_change(
-                    OpenEvent(
-                        event.actor,
-                        event.responder,
-                        event.locale,
-                        event.metadata,
-                        opened=opened,
-                        context=event.context,
-                        _transaction=event._transaction,
-                    )
-                )
+                await on_change(event.recast(OpenEvent, opened=opened))
             case Uncontrolled():
                 await event.acknowledge()
                 self.session.set_node_value(self.key, opened)
@@ -261,17 +242,7 @@ class NavigationCommit[ContextT = object](_HandlerComposition):
     async def commit(self, event: ActionEvent[ContextT], destination: str) -> None:
         match self.ownership:
             case Controlled(on_change=on_change):
-                await on_change(
-                    NavigateEvent(
-                        event.actor,
-                        event.responder,
-                        event.locale,
-                        event.metadata,
-                        destination,
-                        context=event.context,
-                        _transaction=event._transaction,
-                    )
-                )
+                await on_change(event.recast(NavigateEvent, destination))
             case Uncontrolled():
                 await event.acknowledge()
                 self.session.set_node_value(self.key, destination)
@@ -324,21 +295,27 @@ class ToggleDetails[ContextT = object](_HandlerComposition):
     async def __call__(self, event: PressEvent[ContextT]) -> None:
         match self.node.open:
             case Controlled(on_change=on_change):
-                await on_change(
-                    OpenEvent(
-                        event.actor,
-                        event.responder,
-                        event.locale,
-                        event.metadata,
-                        opened=not self.open,
-                        context=event.context,
-                        _transaction=event._transaction,
-                    )
-                )
+                await on_change(event.recast(OpenEvent, opened=not self.open))
             case Uncontrolled():
                 await event.acknowledge()
                 self.session.set_node_value(self.node.key, not disclosure_state(self.node, self.session))
                 event.invalidate()
+
+
+@dataclass(frozen=True, slots=True)
+class PickScalePoint[ContextT = object](_HandlerComposition):
+    """Report a rating's choice as its integer point; clearing the choice reports nothing."""
+
+    on_change: Callable[[ScaleEvent[ContextT]], Awaitable[None]]
+
+    @override
+    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
+        on_change = binder.callback(self.on_change)
+        return replace(self, on_change=on_change) if on_change is not self.on_change else self
+
+    async def __call__(self, event: ChoiceEvent[ContextT]) -> None:
+        if event.selected:
+            await self.on_change(event.recast(ScaleEvent, int(event.selected[0])))
 
 
 @dataclass(frozen=True, slots=True)
@@ -356,17 +333,7 @@ class FlipToggle[ContextT = object](_HandlerComposition):
         return replace(self, node=node) if node is not self.node else self
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
-        await self.node.on.on_change(
-            ToggleEvent(
-                event.actor,
-                event.responder,
-                event.locale,
-                event.metadata,
-                not self.on,
-                context=event.context,
-                _transaction=event._transaction,
-            )
-        )
+        await self.node.on.on_change(event.recast(ToggleEvent, not self.on))
 
 
 @dataclass(frozen=True, slots=True)

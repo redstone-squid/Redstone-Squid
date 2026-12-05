@@ -60,17 +60,7 @@ class PageCommit(_HandlerComposition):
         page = max(0, min(page, self.extent - 1))
         match self.owner:
             case Controlled(on_change=on_change):
-                await on_change(
-                    PageEvent(
-                        event.actor,
-                        event.responder,
-                        event.locale,
-                        event.metadata,
-                        page,
-                        context=event.context,
-                        _transaction=event._transaction,
-                    )
-                )
+                await on_change(event.recast(PageEvent, page))
             case Uncontrolled():
                 # No explicit acknowledgement: the frontend answers the press by editing the
                 # message in place, so a page turn costs one response instead of two.

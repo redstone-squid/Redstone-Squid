@@ -34,7 +34,7 @@ from squid_ui.factories._inputs import ChildLike, Conditional, TextValue, _child
 from squid_ui.factories.containers import stack
 from squid_ui.factories.content import media_item, progress
 from squid_ui.factories.controls import choice, choices, routed_choices
-from squid_ui.interactions import ChoiceEvent, OpenEvent, SelectionEvent
+from squid_ui.interactions import ChoiceEvent, OpenEvent
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.overflow import PageEvent, RoutedPage, page_owner
 from squid_ui.pages import InitialPage
@@ -193,13 +193,17 @@ def tally[ContextT = object](
     options: Sequence[TallyOption],
     *,
     key: str,
-    on_vote: Callable[[SelectionEvent[ContextT]], Awaitable[None]] | None = None,
+    on_vote: Callable[[ChoiceEvent[ContextT]], Awaitable[None]] | None = None,
     route_id: str | None = None,
     total: int | None = None,
     show_bars: bool = True,
     chrome: Chrome = DEFAULT_CHROME,
 ) -> Stack[RenderTarget, ContextT]:
-    """Show one count per option, such as votes for each build in a poll."""
+    """Show one count per option, such as votes for each build in a poll.
+
+    ``on_vote`` receives the reader's whole new selection, so a withdrawn vote arrives as
+    an empty ``selected``.
+    """
     if not options:
         message = "sl.tally() needs at least one option"
         raise ValueError(message)
@@ -222,13 +226,11 @@ def tally[ContextT = object](
     )
     entries = tuple(choice(_tally_label(option, chrome), key=option.key) for option in options)
     if on_vote is not None:
-        vote = _TallySelection(on_vote)
-
         control: LayoutNode[RenderTarget, ContextT] = choices(
             *entries,
             key=key,
             selection=tuple(option.key for option in options if option.mine),
-            on_change=vote,
+            on_change=on_vote,
         )
     elif route_id is not None:
         control = routed_choices(*entries, route_id=route_id, key=key)
@@ -278,22 +280,3 @@ def media(
         display,
         flexibility,
     )
-
-
-@dataclass(frozen=True, slots=True)
-class _TallySelection[ContextT]:
-    callback: Callable[[SelectionEvent[ContextT]], Awaitable[None]]
-
-    async def __call__(self, event: ChoiceEvent[ContextT]) -> None:
-        if event.selected:
-            await self.callback(
-                SelectionEvent(
-                    event.actor,
-                    event.responder,
-                    event.locale,
-                    event.metadata,
-                    event.selected,
-                    context=event.context,
-                    _transaction=event._transaction,
-                )
-            )

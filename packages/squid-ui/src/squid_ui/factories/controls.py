@@ -1,7 +1,6 @@
 """Build actions, forms, selection controls, and their ownership bindings."""
 
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, cast
 
 from squid_i18n import Text
@@ -45,6 +44,7 @@ from squid_ui.interactions.forms import FormLike, SubmitHandler, bind_form
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.palette import Role
+from squid_ui.planning.interaction_handlers import PickScalePoint
 
 if TYPE_CHECKING:
     from squid_ui.runtime.histories import History
@@ -326,7 +326,7 @@ def rating[ContextT = object](
         choice(named[point] if point in named else _stars(point, maximum), key=str(point)) for point in points
     )
     selected = () if value is None else (str(value),)
-    return Choices(key, entries, Controlled(selected, _RatingSelection(on_change)), minimum=1, maximum=1)
+    return Choices(key, entries, Controlled(selected, PickScalePoint(on_change)), minimum=1, maximum=1)
 
 
 def _stars(point: int, maximum: int) -> str:
@@ -387,22 +387,3 @@ def navigation[ContextT = object](
         display,
         flexibility,
     )
-
-
-@dataclass(frozen=True, slots=True)
-class _RatingSelection[ContextT]:
-    callback: Callable[[ScaleEvent[ContextT]], Awaitable[None]]
-
-    async def __call__(self, event: ChoiceEvent[ContextT]) -> None:
-        if event.selected:
-            await self.callback(
-                ScaleEvent(
-                    event.actor,
-                    event.responder,
-                    event.locale,
-                    event.metadata,
-                    int(event.selected[0]),
-                    context=event.context,
-                    _transaction=event._transaction,
-                )
-            )

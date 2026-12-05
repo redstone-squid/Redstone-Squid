@@ -27,9 +27,9 @@ def test_inert_tally_renders_counts_bars_and_reader_emphasis() -> None:
 
 
 async def test_mounted_tally_dispatches_the_selected_value() -> None:
-    seen: list[sl.SelectionEvent] = []
+    seen: list[sl.ChoiceEvent] = []
 
-    async def vote(event: sl.SelectionEvent) -> None:
+    async def vote(event: sl.ChoiceEvent) -> None:
         seen.append(event)
 
     result = sl.planning.plan(sl.tally(OPTIONS, key="vote", on_vote=vote), target=squid_ui.ext.discord.DISCORD_V2_DPY27)
@@ -43,11 +43,11 @@ async def test_mounted_tally_dispatches_the_selected_value() -> None:
         )
     )
 
-    assert seen[0].values == ("yes",)
+    assert seen[0].selected == ("yes",)
 
 
 def test_mounted_tally_inherits_select_adaptation_for_many_options() -> None:
-    async def vote(_event: sl.SelectionEvent) -> None: ...
+    async def vote(_event: sl.ChoiceEvent) -> None: ...
 
     options = tuple(sp.TallyOption(str(index), f"Option {index}", index) for index in range(6))
     result = sl.planning.plan(sl.tally(options, key="vote", on_vote=vote), target=squid_ui.ext.discord.DISCORD_V2_DPY27)
@@ -67,7 +67,7 @@ def test_routed_tally_uses_one_restart_surviving_selection_route() -> None:
 
 
 def test_tally_rejects_invalid_inputs() -> None:
-    async def vote(_event: sl.SelectionEvent) -> None: ...
+    async def vote(_event: sl.ChoiceEvent) -> None: ...
 
     with pytest.raises(ValueError, match="at least one option"):
         sl.tally((), key="vote")
