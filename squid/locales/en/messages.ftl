@@ -860,25 +860,25 @@ admin-synced-the-tree-to = Synced the tree to { $synced }/{ $total }.
 # squid/bot/admin_cog.py:101
 admin-that-message-is-not-from-this-server = That message is not from this server.
 
-# squid/api/errors.py:263
+# squid/api/errors.py:270
 api-errors-http-error = HTTP error
 
-# squid/api/errors.py:215, squid/api/errors.py:284
+# squid/api/errors.py:222, squid/api/errors.py:291
 api-errors-internal-server-error = Internal server error
 
-# squid/api/errors.py:238
+# squid/api/errors.py:245
 api-errors-invalid-request = Invalid request
 
-# squid/api/errors.py:213
+# squid/api/errors.py:220
 api-errors-service-unavailable = Service unavailable
 
-# squid/api/errors.py:45
+# squid/api/errors.py:46
 api-internal-server-error-occurred = An internal server error occurred.
 
-# squid/api/errors.py:239
+# squid/api/errors.py:246
 api-request-validation-failed = The request did not pass validation.
 
-# squid/api/errors.py:46
+# squid/api/errors.py:47
 api-service-unavailable = A required service is temporarily unavailable. Please try again later.
 
 # squid/core/artifacts/infrastructure.py:107, squid/core/artifacts/infrastructure.py:255
@@ -6117,7 +6117,7 @@ redstoner-role-restored = { $member } — just kidding, here is your role back.
 # squid/bot/give_redstoner_cog.py:263
 redstoner-role-self-removed = { $owner }, { $member } has removed their own redstoner role.
 
-# squid/bot/catalogue/report_inbox.py:298
+# squid/bot/catalogue/report_inbox.py:296
 report-inbox-better-build =
     { $count ->
         [one] Another build should hold this, reported once
@@ -6127,93 +6127,93 @@ report-inbox-better-build =
 # squid/bot/catalogue/report_inbox.py:93
 report-inbox-build = { $title }
 
-# squid/bot/catalogue/report_inbox.py:150
+# squid/bot/catalogue/report_inbox.py:148
 report-inbox-change-category = Change category
 
-# squid/bot/catalogue/report_inbox.py:157, squid/bot/catalogue/report_inbox.py:173
+# squid/bot/catalogue/report_inbox.py:155, squid/bot/catalogue/report_inbox.py:171
 report-inbox-dismiss = Dismiss
 
-# squid/bot/catalogue/report_inbox.py:232
+# squid/bot/catalogue/report_inbox.py:230
 report-inbox-dismissed = Dismissed.
 
 # squid/bot/catalogue/report_inbox.py:87
 report-inbox-empty = No reports are waiting.
 
-# squid/bot/catalogue/report_inbox.py:156, squid/bot/catalogue/report_inbox.py:172
+# squid/bot/catalogue/report_inbox.py:154, squid/bot/catalogue/report_inbox.py:170
 report-inbox-fixed = Mark fixed
 
-# squid/bot/catalogue/report_inbox.py:228
+# squid/bot/catalogue/report_inbox.py:226
 report-inbox-fixed-done = Marked fixed and closed its reports.
 
 # squid/bot/catalogue/report_inbox.py:82
 report-inbox-heading = Reports
 
-# squid/bot/catalogue/report_inbox.py:268
+# squid/bot/catalogue/report_inbox.py:266
 report-inbox-holder = Held by { $holder }
 
-# squid/bot/catalogue/report_inbox.py:277
+# squid/bot/catalogue/report_inbox.py:275
 report-inbox-incorrect-data =
     { $count ->
         [one] Incorrect data, reported once
        *[other] Incorrect data, reported { $count } times
     }
 
-# squid/bot/catalogue/report_inbox.py:291
+# squid/bot/catalogue/report_inbox.py:289
 report-inbox-invalid =
     { $count ->
         [one] Not a real build, reported once
        *[other] Not a real build, reported { $count } times
     }
 
-# squid/bot/catalogue/report_inbox.py:206
+# squid/bot/catalogue/report_inbox.py:204
 report-inbox-line = No details — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:202
+# squid/bot/catalogue/report_inbox.py:200
 report-inbox-line-category = **{ $category }** — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:200
+# squid/bot/catalogue/report_inbox.py:198
 report-inbox-line-category-note = **{ $category }**: { $note } — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:204
+# squid/bot/catalogue/report_inbox.py:202
 report-inbox-line-note = { $note } — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:102
+# squid/bot/catalogue/report_inbox.py:100
 report-inbox-more = …and { $hidden } more.
 
-# squid/bot/catalogue/report_inbox.py:118
+# squid/bot/catalogue/report_inbox.py:116
 report-inbox-next = Next
 
-# squid/bot/catalogue/report_inbox.py:159
+# squid/bot/catalogue/report_inbox.py:157
 report-inbox-open-build = Open build
 
-# squid/bot/catalogue/report_inbox.py:176
+# squid/bot/catalogue/report_inbox.py:174
 report-inbox-open-record = Open record
 
-# squid/bot/catalogue/report_inbox.py:113
+# squid/bot/catalogue/report_inbox.py:111
 report-inbox-previous = Previous
 
-# squid/bot/catalogue/report_inbox.py:260
+# squid/bot/catalogue/report_inbox.py:258
 report-inbox-record = { $title }
 
-# squid/bot/catalogue/report_inbox.py:262
+# squid/bot/catalogue/report_inbox.py:260
 report-inbox-record-subtitle = { $subtitle }
 
-# squid/bot/catalogue/report_inbox.py:140
+# squid/bot/catalogue/report_inbox.py:138
 report-inbox-take-down = Take down
 
-# squid/bot/catalogue/report_inbox.py:130
+# squid/bot/catalogue/report_inbox.py:128
 report-inbox-take-down-reason = Reason for its maintainers
 
-# squid/bot/catalogue/report_inbox.py:126
+# squid/bot/catalogue/report_inbox.py:124
 report-inbox-take-down-title = Take this build down
 
-# squid/bot/catalogue/report_inbox.py:250
+# squid/bot/catalogue/report_inbox.py:248
 report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed.
 
-# squid/bot/catalogue/report_inbox.py:191
+# squid/bot/catalogue/report_inbox.py:189
 report-inbox-unknown-reporter = a former member
 
-# squid/bot/catalogue/report_inbox.py:284
+# squid/bot/catalogue/report_inbox.py:282
 report-inbox-wrong-category =
     { $count ->
         [one] Wrong category, reported once
@@ -6226,7 +6226,7 @@ reports-better-build-required = Say which build should hold this record.
 # squid/core/reports/application.py:105
 reports-category-required = Choose the category this build belongs in instead.
 
-# squid/core/reports/application.py:240
+# squid/core/reports/application.py:238
 reports-note-length = Keep the note under 2000 characters.
 
 # squid/core/reports/application.py:102
